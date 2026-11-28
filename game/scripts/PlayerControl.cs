@@ -76,7 +76,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Sabotage, Climb, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Sabotage, Climb, FairyPath, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -275,6 +275,10 @@ public partial class PlayerControl : Node
                             SabotageAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.FairyPath:
+                            PathAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Climb:
                             ClimbAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -394,6 +398,7 @@ public partial class PlayerControl : Node
                 else if (key.ShiftPressed) ToggleAutoAll();
                 else ToggleAutoSelected();
                 break;
+            case Key.P when key.CtrlPressed: ToggleFairyPath(); break;
             case Key.P:
                 if (key.ShiftPressed) ToggleRebuild();
                 else ToggleRepeat();
@@ -1507,6 +1512,67 @@ public partial class PlayerControl : Node
         var b = BuildingUnder(screen);
         if (b == null || !_sim.Economy.Sabotageable(LocalPlayer, b)) return;
         _sim.Schedule(_sim.Tick, new SabotageCommand(LocalPlayer, ready.ToArray(), b.Id));
+        _rings.ShowMarker(new Vector3(b.X + b.Def.SizeX / 2f, b.Y, b.Z + b.Def.SizeZ / 2f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>
+    /// The selected units of yours that could take the fairy paths (see <see cref="Rts.Sim.Content.TechEffectType.FairyPaths"/>):
+    /// none without the tech or with fewer than two finished fairy rings.
+    /// </summary>
+    public List<int> OwnPathfarers()
+    {
+        var list = new List<int>();
+        if (!_sim.Economy.HasFairyPaths(LocalPlayer)) return list;
+        int rings = 0;
+        foreach (var b in _sim.Buildings.All)
+            if (b.Owner == LocalPlayer && CombatSystem.IsFinishedRing(b)) rings++;
+        if (rings < 2) return list;
+        list = OwnSelected();
+        list.RemoveAll(id => !_sim.Combat.CanTakePath(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>The selected units (indexes) of yours standing by one of your fairy rings that could take the paths.</summary>
+    private List<int> PathfarerIndexes()
+    {
+        var list = new List<int>();
+        foreach (int id in OwnPathfarers()) list.Add(_sim.Units.IndexOf(id));
+        return list;
+    }
+
+    /// <summary>Whether the selected units can take the fairy paths to the building under the mouse, and why not; null with no building there.</summary>
+    public PathResult? PathHere()
+    {
+        var b = BuildingUnder(_mousePos);
+        return b == null ? null : _sim.Combat.CheckFairyPath(LocalPlayer, PathfarerIndexes(), b);
+    }
+
+    /// <summary>The Fairy path button and key (Ctrl+P): with units that could take the paths selected, click the fairy ring to come out of.</summary>
+    public void ToggleFairyPath()
+    {
+        if (Tool == ToolMode.FairyPath) SetTool(ToolMode.Select);
+        else if (OwnPathfarers().Count > 0) SetTool(ToolMode.FairyPath);
+    }
+
+    /// <summary>
+    /// The selected units standing by your fairy rings step through to the ring under the mouse; then the tool is put
+    /// away. A building they cannot go to keeps the tool out.
+    /// </summary>
+    private void PathAt(Vector2 screen)
+    {
+        var units = PathfarerIndexes();
+        if (units.Count == 0)
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        var b = BuildingUnder(screen);
+        if (b == null || _sim.Combat.CheckFairyPath(LocalPlayer, units, b) != PathResult.Ok) return;
+        var ids = new int[units.Count];
+        for (int k = 0; k < units.Count; k++) ids[k] = _sim.Units.Id[units[k]];
+        _sim.Schedule(_sim.Tick, new FairyPathCommand(LocalPlayer, ids, b.Id));
         _rings.ShowMarker(new Vector3(b.X + b.Def.SizeX / 2f, b.Y, b.Z + b.Def.SizeZ / 2f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
         Changed?.Invoke();
         SetTool(ToolMode.Select);
@@ -3016,7 +3082,7 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
