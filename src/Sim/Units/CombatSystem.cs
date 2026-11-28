@@ -215,6 +215,7 @@ public sealed partial class CombatSystem
         HashSmoke(Mix);
         HashShadowSteps(Mix);
         HashGlamour(Mix);
+        HashFairyPaths(Mix);
         return h;
     }
 
@@ -273,6 +274,7 @@ public sealed partial class CombatSystem
         StepSmoke();
         StepShadowSteps();
         StepGlamour();
+        StepFairyPaths();
         BuildGrid();
         Rally();
         StepDrums();

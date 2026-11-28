@@ -586,6 +586,7 @@ public sealed class Simulation
             case SmokeCommand sm: Combat.Apply(sm); break;
             case ShadowStepCommand ss: Combat.Apply(ss); break;
             case GlamourCommand gl: Combat.Apply(gl); break;
+            case FairyPathCommand fp: Combat.Apply(fp); break;
             case PenCommand pn: ApplyPen(pn); break;
             case StampedeCommand sd: Combat.Apply(sd); break;
             case GazeCommand gz: Economy.Apply(gz); break;

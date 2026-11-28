@@ -78,6 +78,9 @@ public sealed class CombatRules
     /// <summary>How the Fey's enchanters weave illusions (see <see cref="GlamourRules"/>).</summary>
     public GlamourRules Glamour { get; internal set; } = new();
 
+    /// <summary>How the Fey's units step from one fairy ring to another (see <see cref="FairyPathRules"/>).</summary>
+    public FairyPathRules FairyPaths { get; internal set; } = new();
+
     /// <summary>How Clan Kage's saboteurs wreck enemy buildings (see <see cref="SabotageRules"/>).</summary>
     public SabotageRules Sabotage { get; internal set; } = new();
 
@@ -166,6 +169,24 @@ public sealed class GlamourRules
     public int Mana { get; internal set; } = 15;
     /// <summary>Ticks a caster waits, from the weaving, before it can weave again.</summary>
     public int WaitTicks { get; internal set; } = 40 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Fairy paths (a tech's <see cref="TechEffectType.FairyPaths"/> effect, the Fey's): units standing by one of their
+/// player's finished fairy rings step through it and out of another (see <c>Units/CombatSystem.FairyPaths.cs</c>).
+/// </summary>
+public sealed class FairyPathRules
+{
+    /// <summary>Most columns off a ring's footprint a unit may stand and still step through it.</summary>
+    public int Gather { get; internal set; } = 3;
+    /// <summary>Most units a ring takes through at once.</summary>
+    public int Carry { get; internal set; } = 12;
+    /// <summary>Columns round the far ring's footprint within which they come out.</summary>
+    public int Spread { get; internal set; } = 3;
+    /// <summary>Mana each unit taken through costs.</summary>
+    public int Mana { get; internal set; } = 2;
+    /// <summary>Ticks a ring rests, once units have gone through it, before it takes more.</summary>
+    public int WaitTicks { get; internal set; } = 30 * Simulation.TicksPerSecond;
 }
 
 public sealed class ShadowStepRules

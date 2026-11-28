@@ -11,7 +11,8 @@ namespace Rts.Game;
 /// the ground where it was thrown, as wide as the cloud reaches, swelling as it is thrown, churning slowly, and thinning
 /// out in its last seconds. A cloud shows where you can see its middle; the units in it are hidden by the rules.
 /// Their shadow steps (see <see cref="CombatSystem.ShadowSteps"/>) as a swirl of dark violet puffs where the units went
-/// into the shadows and where they came out, for a moment after the step, where you can see.
+/// into the shadows and where they came out, for a moment after the step, where you can see. The Fey's fairy paths (see
+/// <see cref="CombatSystem.FairyPaths"/>) the same way at both rings, in pale green fey light.
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -24,7 +25,7 @@ varying float v_shade;
 varying float v_world_y;
 varying float v_dark;
 void vertex() {
-    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow
+    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light
     v_dark = c.w;
     float t = TIME * 0.6 + c.x * 40.0;
     vec3 churn = vec3(sin(t), sin(t * 0.7 + 1.3) * 0.5 + 0.5, cos(t * 0.8)) * 0.18;
@@ -37,8 +38,9 @@ void fragment() {
     if (v_world_y > slice_y) discard;
     vec3 grey = vec3(v_shade, v_shade, v_shade * 1.03);
     vec3 shadow = vec3(0.19, 0.08, 0.30) + vec3(0.10, 0.04, 0.14) * (v_shade - 0.52) * 6.0;
-    ALBEDO = mix(grey, shadow, v_dark);
-    ALPHA = v_alpha * mix(0.7, 0.55, v_dark);
+    vec3 fey = vec3(0.55, 0.95, 0.55) + vec3(0.35, 0.10, 0.25) * fract(v_shade * 13.0);
+    ALBEDO = v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
+    ALPHA = v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
 }
 ";
 
@@ -86,14 +88,21 @@ void fragment() {
         foreach (var c in clouds)
             if (_fog.Sees(c.X.FloorToInt(), c.Z.FloorToInt())) shown.Add(c);
         // Each end of a step made lately that you can see.
-        var ends = new List<(float X, float Y, float Z, float Age, float Left, uint Seed)>();
+        var ends = new List<(float X, float Y, float Z, float Age, float Left, uint Seed, float Kind)>();
         float show = CombatSystem.StepShowTicks / tps;
         foreach (var st in _sim.Combat.ShadowSteps)
         {
             float age = show - st.Left / tps, left = st.Left / tps;
             uint seed = (uint)(st.FromX * 73856093 ^ st.ToZ * 19349663 ^ st.Left / 1000);
-            if (_fog.Sees(st.FromX, st.FromZ)) ends.Add((st.FromX + 0.5f, st.FromY, st.FromZ + 0.5f, age, left, seed));
-            if (_fog.Sees(st.ToX, st.ToZ)) ends.Add((st.ToX + 0.5f, st.ToY, st.ToZ + 0.5f, age, left, seed * 31 + 7));
+            if (_fog.Sees(st.FromX, st.FromZ)) ends.Add((st.FromX + 0.5f, st.FromY, st.FromZ + 0.5f, age, left, seed, 1));
+            if (_fog.Sees(st.ToX, st.ToZ)) ends.Add((st.ToX + 0.5f, st.ToY, st.ToZ + 0.5f, age, left, seed * 31 + 7, 1));
+        }
+        foreach (var fp in _sim.Combat.FairyPaths)
+        {
+            float age = show - fp.Left / tps, left = fp.Left / tps;
+            uint seed = (uint)(fp.FromX * 83492791 ^ fp.ToZ * 19349663 ^ fp.Left / 1000);
+            if (_fog.Sees(fp.FromX, fp.FromZ)) ends.Add((fp.FromX + 0.5f, fp.FromY, fp.FromZ + 0.5f, age, left, seed, 2));
+            if (_fog.Sees(fp.ToX, fp.ToZ)) ends.Add((fp.ToX + 0.5f, fp.ToY, fp.ToZ + 0.5f, age, left, seed * 31 + 7, 2));
         }
         _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs;
         int k = 0;
@@ -110,7 +119,7 @@ void fragment() {
                 float size = 0.35f + ((h >> 28) & 15) / 15f * 0.4f;
                 var at = new Vector3((e.X + MathF.Cos(a) * d) * s, (e.Y + 0.3f + up) * s, (e.Z + MathF.Sin(a) * d) * s);
                 _multi.SetInstanceTransform(k, new Transform3D(Basis.FromScale(Vector3.One * size), at));
-                _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, swell, 1));
+                _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, swell, e.Kind));
                 k++;
             }
         }

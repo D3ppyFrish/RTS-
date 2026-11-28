@@ -310,6 +310,11 @@ public enum TechEffectType : byte
     /// table (<see cref="CombatRules.Glamour"/>).
     /// </summary>
     Glamour,
+    /// <summary>
+    /// The Fey's Fairy paths: the player's units standing by one of their finished fairy rings can step through it to
+    /// another (see <see cref="FairyPathCommand"/>). The numbers are in the role table (<see cref="CombatRules.FairyPaths"/>).
+    /// </summary>
+    FairyPaths,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

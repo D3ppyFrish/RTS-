@@ -1621,7 +1621,7 @@ honour and the goods for it and none living or queued; it then fights in the arm
 
 The Fey are the eighth faction, the design doc's tricksters of old magic: cheap, frail units, strong spells, and mana
 drawn from nature instead of crystal (`FeyTests`; `Economy/EconomySystem.Nature.cs`). Their illusions came
-next (Glamour, below); their teleporting is still to come, and the design doc leaves them to be refined as they are built.
+next (Glamour, below), then their teleporting (Fairy paths, below); the design doc leaves them to be refined as they are built.
 
 - **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **sprites** instead of spearmen and
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
@@ -1667,6 +1667,18 @@ next (Glamour, below); their teleporting is still to come, and the design doc le
   Its own side sees it shimmer pale, and its panel says "an illusion" and the seconds it has left; the enemy sees a
   sprite. So an enchanter caught by a charge can turn the first blows, and the illusions can draw a rival's archers off
   the real line.
+- **Fairy paths** (`fey_fairy_paths`, no tech before it; the `fairy_paths` tech effect, `Units/CombatSystem.FairyPaths.cs`;
+  numbers in `fairyPaths` in `data/roles.json`; `FairyPathTests`): the old paths between the rings open again
+  (`FairyPathCommand`, Ctrl+P or the Fairy path button, then click one of your fairy rings). Each of the selected units
+  standing within 3 columns of the footprint of another of its player's finished fairy rings (the nearest, within 4
+  levels) steps through that ring and comes out round the clicked one at once, on the standing spots within 3 columns of
+  its footprint (the nearest first), with no orders. Each unit costs 2 mana, the lowest ids going first while the mana
+  lasts, and a ring takes up to 12 at a time. The ring they went through then rests 30 seconds (`Building.PathWait`)
+  before it takes more; the ring they come out of does not rest, so several rings can send units to one. Units not by a
+  ring stay where they are, as do beaten, routed, aboard, penned and burrowed ones, ships and siege engines. Only
+  finished rings of your own count, at either end. A swirl of pale green fey light shows at both rings, and a ring's
+  panel says whether its path is open. So rings out in the woods are a quick way home to defend the town, or out to the
+  front; a rival who burns or razes a ring cuts the path.
 - **Their final tech** is the High Court (after Wild woods, Basic magic and Smelting), which opens their great work, **the Hollow
   Hill**, the fey court under a living hill (see [Ascendancy and great works](#ascendancy-and-great-works)). They tend
   the dusk tree and take up the Dusk Staff, as the Settlers and Elves do (see [The dusk tree](#the-dusk-tree)).
@@ -1674,10 +1686,13 @@ next (Glamour, below); their teleporting is still to come, and the design doc le
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, after their other techs. At every level, each of their enchanters that is
+`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, after their other techs. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within
-16 columns, and are never counted in their army (`AI/AiPlayer.Glamour.cs`). They train wisps and enchanters only with the mana
+16 columns, and are never counted in their army (`AI/AiPlayer.Glamour.cs`). With Fairy paths, at every level, while a
+rival soldier stands within 32 columns of their town hall, their soldiers fighting nothing and at least 40 columns from
+it that stand by one of their fairy rings take the paths to their finished ring nearest the rival, if that one is within
+32 columns of it; their defence then sends them at it (`AI/AiPlayer.FairyPaths.cs`). They train wisps and enchanters only with the mana
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
 

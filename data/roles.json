@@ -40,6 +40,11 @@
 // blood, loss or kill) and fades by itself after "time" seconds. It takes no housing and works no job. Each caster then
 // waits "wait" seconds (from the weaving) before the next. First guesses for playtesting.
 //
+// fairyPaths: with a tech's fairy_paths effect (the Fey's Fairy paths), units standing within "gather" columns of one of
+// their player's finished fairy rings step through it and out of another of theirs, within "spread" columns of its
+// footprint, up to "carry" at a time, for "mana" mana each. The ring they went through then rests "wait" seconds before
+// it takes more; the far ring does not rest. First guesses for playtesting.
+//
 // shadowStep: units that can step through the shadows (a tech's shadow_step effect, Clan Kage's Shadow step, their
 // shadow casters) take the units of theirs within "gather" columns (up to "carry" in all, the caster too) through the
 // shadows to a spot up to "range" columns off that their side has seen, for "mana" mana: they come out of the shadows
@@ -65,6 +70,7 @@
   "smoke": { "radius": 3, "height": 2, "time": 8, "wait": 45 },
   "shadowStep": { "range": 80, "gather": 5, "carry": 8, "spread": 3, "mana": 30, "wait": 90 },
   "glamour": { "count": 3, "unit": "sprite", "spread": 2, "time": 20, "mana": 15, "wait": 40 },
+  "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "shieldWall": { "front": 25, "charge": 25, "repel": 100, "stagger": 2, "drop": 1, "cover": 1.5 },

@@ -286,6 +286,12 @@ public static class UiIcons
             "..kvttvvvk..", ".kvvtvvvvvk.", ".kvvvvvvvvk.", "..kvvvvvvk..", "...kkvvkk...", ".....kk.....",
         },
         // Fairy ring: a ring of red-capped toadstools in the grass, sparks of old magic rising in the middle.
+        // Fairy paths: two rings of green, a trail of sparks leaping from one to the other.
+        ["fairy_path"] = new[]
+        {
+            ".....tv..gg.", "...v....gGGg", "..t.....g..g", ".v......gGGg", ".t.......gg.", "v...........",
+            "t.....y.....", ".gg.........", "gGGg.....y..", "g..g........", "gGGg...y....", ".gg.........",
+        },
         ["fairy_ring"] = new[]
         {
             "............", "....v..t....", "..rr..v..rr.", ".rwrr...rwrr", "..kk.tv..kk.", "rr..v.t...rr",

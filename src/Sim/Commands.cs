@@ -511,6 +511,14 @@ public sealed record SmokeCommand(int PlayerId, int[] Units) : UnitsCommand(Play
 public sealed record GlamourCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Fairy paths (the Fey's, see <see cref="Content.TechEffectType.FairyPaths"/>): the units standing by one of their
+/// player's finished fairy rings that is ready step through it and come out round the fairy ring <paramref name="Ring"/>
+/// (a building id), another of the player's, finished. Each unit costs mana; each ring they went through then rests a
+/// while (see <c>Units/CombatSystem.FairyPaths.cs</c>).
+/// </summary>
+public sealed record FairyPathCommand(int PlayerId, int[] Units, int Ring) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// Shadow step (Clan Kage's shadow casters, see <see cref="Content.TechEffectType.ShadowStep"/>): the first ready caster
 /// among the units takes itself and the others of them standing round it through the shadows to column
 /// (<paramref name="X"/>, <paramref name="Z"/>), a spot its side has seen, out of the daylight (see

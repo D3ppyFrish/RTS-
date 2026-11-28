@@ -129,6 +129,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's buildings with thorns prick those who strike them (a <see cref="TechEffectType.Thorns"/> tech).</summary>
     public bool HasThorns(int player) => Find(player)?.Thorns ?? false;
 
+    /// <summary>True if the player's units can step from one of their fairy rings to another (a <see cref="TechEffectType.FairyPaths"/> tech).</summary>
+    public bool HasFairyPaths(int player) => Find(player)?.FairyPaths ?? false;
+
     /// <summary>True if the player's gates with murder holes drop stones (a <see cref="TechEffectType.MurderHoles"/> tech).</summary>
     public bool HasMurderHoles(int player) => Find(player)?.MurderHoles ?? false;
 
@@ -221,7 +224,7 @@ public sealed partial class EconomySystem
     private void UpdateBonuses(PlayerEconomy p)
     {
         var units = Content.Units;
-        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = false;
+        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = false;
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
@@ -249,6 +252,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.FieldRepairs: p.FieldRepairs = true; break;
                     case TechEffectType.CutWebs: p.CutWebs = true; break;
                     case TechEffectType.Thorns: p.Thorns = true; break;
+                    case TechEffectType.FairyPaths: p.FairyPaths = true; break;
                     case TechEffectType.Grudges: p.GrudgePercent = Math.Max(p.GrudgePercent, e.Percent); break;
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;

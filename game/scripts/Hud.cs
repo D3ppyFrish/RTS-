@@ -115,7 +115,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _stepButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
@@ -776,6 +776,16 @@ public partial class Hud : CanvasLayer
         _glamourButton.Pressed += () => _control.WeaveGlamour();
         _glamourButton.Visible = false;
         column.AddChild(_glamourButton);
+        var paths = _sim.Content.Combat.FairyPaths;
+        _pathButton = MakeToolButton("Fairy path  [Ctrl+P]");
+        _pathButton.Name = "fairy_path";
+        _pathButton.Icon = UiIcons.Get("fairy_path");
+        _pathButton.TooltipText = $"Click one of your fairy rings: the selected units standing within {paths.Gather} columns of another of your " +
+            $"finished rings step through it and out of that one at once, up to {paths.Carry} a ring, {paths.Mana} mana each. " +
+            $"The ring they went through then rests {paths.WaitTicks / Simulation.TicksPerSecond} seconds. (The Fey, needs Fairy paths.)";
+        _pathButton.Pressed += () => _control.ToggleFairyPath();
+        _pathButton.Visible = false;
+        column.AddChild(_pathButton);
         var step = _sim.Content.Combat.ShadowStep;
         _stepButton = MakeToolButton("Shadow step  [Ctrl+H]");
         _stepButton.Name = "shadow_step";
@@ -1493,6 +1503,14 @@ public partial class Hud : CanvasLayer
         _letOutButton.Disabled = kept == 0;
     }
 
+    /// <summary>The Fairy path button: shown with units that could take the paths selected (you know them and have two rings).</summary>
+    private void RefreshFairyPath()
+    {
+        bool tool = _control.Tool == PlayerControl.ToolMode.FairyPath;
+        _pathButton.Visible = _control.OwnPathfarers().Count > 0 || tool;
+        _pathButton.SetPressedNoSignal(tool);
+    }
+
     /// <summary>
     /// The Shadow step button: shown with shadow casters that can step selected, greyed out with the seconds left until
     /// the first is ready, or the mana it needs.
@@ -1662,6 +1680,7 @@ public partial class Hud : CanvasLayer
         RefreshSmoke();
         RefreshGlamour();
         RefreshShadowStep();
+        RefreshFairyPath();
         RefreshSabotage();
         RefreshClimb();
         RefreshPen();
@@ -2565,6 +2584,21 @@ public partial class Hud : CanvasLayer
                        (kept == 0 ? "   (no beasts in the pen)" : "") +
                        "\nRight click or Esc to stop";
             }
+            case PlayerControl.ToolMode.FairyPath:
+            {
+                var rules = _sim.Content.Combat.FairyPaths;
+                return (_control.PathHere() switch
+                       {
+                           PathResult.Ok => "Fairy path: click to step through to this ring",
+                           PathResult.NotRing => "Fairy path: not one of your finished fairy rings",
+                           PathResult.NoneNear => $"Fairy path: none of them stands within {rules.Gather} columns of another of your rings",
+                           PathResult.Resting => "Fairy path: the rings they stand by are resting",
+                           PathResult.NoMana => $"Fairy path: needs {rules.Mana} mana a unit",
+                           PathResult.NoGround => "Fairy path: nowhere to come out round this ring",
+                           _ => "Fairy path: click one of your fairy rings",
+                       }) +
+                       $"\nUp to {rules.Carry} a ring, {rules.Mana} mana each; the ring they leave rests {rules.WaitTicks / Simulation.TicksPerSecond}s   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Sabotage:
             {
                 var target = _control.SabotageHere(out bool any);
@@ -2881,6 +2915,8 @@ public partial class Hud : CanvasLayer
                 parts.Add(trees == 0 ? $"no trees within {ring.Reach} columns: it channels nothing (plant some with Grow Forest)"
                     : $"channels {trees * b.Def.Mana} mana every {b.Def.ChannelTicks / Simulation.TicksPerSecond}s from {trees} trees" +
                       (trees >= _sim.Economy.MostTrees(b.Def, b.Owner) ? " (the most it counts)" : $" (up to {_sim.Economy.MostTrees(b.Def, b.Owner)})"));
+                if (b.Owner == PlayerControl.LocalPlayer && _sim.Economy.HasFairyPaths(b.Owner) && b.State == BuildingState.Active)
+                    parts.Add(b.PathWait > 0 ? $"its path rests {(b.PathWait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s" : "its path is open (Ctrl+P)");
             }
             else if (b.Def.Kind == BuildingKind.Shrine)
                 parts.Add(b.SmeltTicks > 0

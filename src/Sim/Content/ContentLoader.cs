@@ -1245,7 +1245,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "sabotage", "climb", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1328,6 +1328,18 @@ public static class ContentLoader
                     Ticks = (glam.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
                     Mana = glam.Int("mana", 0, 1000, 15),
                     WaitTicks = (glam.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(40), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "fairyPaths", "{ \"gather\": 3, \"carry\": 12, \"spread\": 3, \"mana\": 2, \"wait\": 30 }") is { } paths)
+            {
+                paths.Keys("gather", "carry", "spread", "mana", "wait");
+                combat.FairyPaths = new FairyPathRules
+                {
+                    Gather = paths.Int("gather", 1, 16, 3),
+                    Carry = paths.Int("carry", 1, 64, 12),
+                    Spread = paths.Int("spread", 1, 8, 3),
+                    Mana = paths.Int("mana", 0, 1000, 2),
+                    WaitTicks = (paths.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(30), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "sabotage", "{ \"time\": 6, \"guard\": 3, \"stall\": 45, \"spoil\": 25, \"wait\": 60 }") is { } sab)
@@ -1583,6 +1595,7 @@ public static class ContentLoader
                     case TechEffectType.FieldRepairs:
                     case TechEffectType.CutWebs:
                     case TechEffectType.Thorns:
+                    case TechEffectType.FairyPaths:
                         o.Keys("type");
                         effects.Add(new TechEffect { Type = type });
                         break;
