@@ -44,6 +44,7 @@ public sealed class PlayerEconomy
         Glamour = new bool[content.Units.Count];
         Sabotage = new bool[content.Units.Count];
         Climb = new bool[content.Units.Count];
+        Plague = new bool[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -118,6 +119,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Sabotage;
     /// <summary>Which unit types (by index) can climb walls and cliffs (see <see cref="TechEffectType.WallClimbing"/>).</summary>
     internal readonly bool[] Climb;
+    /// <summary>Which unit types (by index) carry the plague in their blows (see <see cref="TechEffectType.Plague"/>).</summary>
+    internal readonly bool[] Plague;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).

@@ -87,6 +87,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's climbers scale walls and cliffs (see <see cref="ClimbRules"/>).</summary>
     public ClimbRules Climb { get; internal set; } = new();
 
+    /// <summary>How Clan Kage's plague sickens and spreads (see <see cref="PlagueRules"/>).</summary>
+    public PlagueRules Plague { get; internal set; } = new();
+
     public bool StrongAgainst(UnitRole attacker, UnitRole target) => _strong[(int)attacker * RoleCount + (int)target];
 
     public bool StrongAgainstStructures(UnitRole role) => _structures[(int)role];
@@ -236,6 +239,25 @@ public sealed class ClimbRules
     public int Height { get; internal set; } = 10;
     /// <summary>Columns round the spot clicked within which a climber looks for a face to climb.</summary>
     public int Reach { get; internal set; } = 2;
+}
+
+/// <summary>
+/// The plague (a tech's <see cref="TechEffectType.Plague"/> effect, Clan Kage's Plague): a blow of a carrier's that lands
+/// makes the enemy struck sick, and the sick pass it to their own side's units beside them (see
+/// <c>Units/CombatSystem.Plague.cs</c>).
+/// </summary>
+public sealed class PlagueRules
+{
+    /// <summary>Ticks a unit stays sick.</summary>
+    public int Ticks { get; internal set; } = 24 * Simulation.TicksPerSecond;
+    /// <summary>Hit points a sick unit loses each second.</summary>
+    public int Damage { get; internal set; } = 1;
+    /// <summary>Columns within which a sick unit passes the sickness on.</summary>
+    public int Spread { get; internal set; } = 2;
+    /// <summary>Ticks between a sick unit's passing it on.</summary>
+    public int EveryTicks { get; internal set; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a unit over the sickness (or cured) cannot catch it again.</summary>
+    public int ImmuneTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
 }
 
 public sealed class MoltRules

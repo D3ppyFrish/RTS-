@@ -48,7 +48,7 @@ public class HiddenVillageTests
         foreach (var f in content.Factions)
             if (f.Id != "kage") Assert.Equal(0, f.HiddenVillage);
         // Not a tech: Clan Kage stay at six.
-        Assert.Equal(6, content.Techs.Count(t => t.Faction?.Id == "kage"));
+        Assert.Equal(7, content.Techs.Count(t => t.Faction?.Id == "kage"));
     }
 
     [Fact]

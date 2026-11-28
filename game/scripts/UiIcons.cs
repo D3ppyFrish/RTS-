@@ -207,6 +207,12 @@ public static class UiIcons
             "..y......l..", ".y.y....li..", "..y....li...", "..kkkkli.k..", ".kcckli.kck.", "kcckli.kcck.",
             "kckliCCkcck.", "kclikkCkcck.", ".kkckkkcck..", "..kcccccck..", "...kkckkk...", "....kk......",
         },
+        // Plague: a rat's skull in a sickly green miasma.
+        ["plague"] = new[]
+        {
+            ".g....g...g.", "g..g.g..g...", "...kkkkkk.g.", "g.kllllllk..", ".klkkllkklk.", ".klkgllkgkl.",
+            "g.klllllllk.", "..kllkkllk.g", "...klllkk...", ".g..klk..g..", "g..k.k.k..g.", "..g..g...g..",
+        },
         // Smoke bombs: a black bomb, its fuse alight, and puffs of smoke.
         ["smoke_bomb"] = new[]
         {

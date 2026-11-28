@@ -305,6 +305,12 @@ public enum TechEffectType : byte
     /// </summary>
     WallClimbing,
     /// <summary>
+    /// Clan Kage's Plague: matching units' blows that land make the enemy unit struck sick; it loses hit points and passes
+    /// the sickness to its own side's units beside it (see <c>Units/CombatSystem.Plague.cs</c>). The numbers are in the
+    /// role table (<see cref="CombatRules.Plague"/>).
+    /// </summary>
+    Plague,
+    /// <summary>
     /// The Fey's Glamour: matching units can weave illusions round them (see <see cref="GlamourCommand"/>), decoys that
     /// look like one of the player's units, strike for nothing and fade at the first blow. The numbers are in the role
     /// table (<see cref="CombatRules.Glamour"/>).

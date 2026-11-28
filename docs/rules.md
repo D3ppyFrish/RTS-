@@ -1553,6 +1553,21 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   no climb. Up on anyone's wall it holds its ground there and fights as anyone posted on one does, and sent on it climbs
   down the side it is going to (`UnitMovement.ClimbDown`), so a town's walls do not keep the clan out. A climber that is
   hit lets go and fights, as a raider does; beaten, running away, aboard a ship or in a pen it cannot climb.
+- **Plague** (`kage_plague`, after Shadow step; the `plague` tech effect, `Units/CombatSystem.Plague.cs`, `PlagueTests`;
+  numbers in `plague` in `data/roles.json`): the clan's "curses and plague" from the design doc. Their shadow casters
+  curse their bolts with the plague the ratfolk carry: each bolt that lands (not one a shield stops) makes the enemy
+  unit struck **sick** for 24 seconds (`UnitStore.Plagued`, `CombatSystem.Infect`). A sick unit:
+  - loses 1 hit point a second, landing with the tick's hits as poison does; it can kill, and the kill is the caster's;
+  - every 4 seconds (spread over units by id) passes the sickness to the nearest unit of its owner's within 2 columns
+    and 2 levels that can catch it (ties to the lowest id; `CombatSystem.PassOn`), so it runs through a crowded army,
+    a shield wall or a busy town, but never across to another side.
+
+  A fresh bolt does not start the time again. One over it cannot catch it again for 60 seconds
+  (`UnitStore.PlagueFree`, `CombatSystem.PlagueImmune`), and a healer that heals a sick unit cures it, as it draws out
+  poison, with the same 60 seconds after (`CombatSystem.Cure`). Clan Kage's own units never catch it, researched or not
+  (a faction with a plague tech of its own: `EconomySystem.PlagueFree`), nor do ships, machines, monsters, illusions or
+  units aboard a ship (`CombatSystem.Catches`). The game draws a sick unit a sickly green, and its panel says "sick with
+  the plague" and how long, or "over the plague". Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has
@@ -1598,7 +1613,7 @@ Computer players go by hidden villages as anyone does: they know only the buildi
 while a rival plays Clan Kage under fog of war, a scout looking for its town goes right up to each place it looks at
 (within 8 columns, half the scouting grid) instead of being done with it once it has seen it from afar, and every place
 it passes that near on the way is done too (`AiPlayer.RivalHides`, `HiddenLook`, `PassBy`). Computer players play Clan Kage as a waves faction and research Strike from the shadows, Smoke bombs and Shadow step
-after their other techs, then Saboteurs and Wall climbing. From Easy up, a wave within siege reach of its target that
+after their other techs, then Saboteurs, Wall climbing and Plague (their shadow casters' bolts then carry it with no more said). From Easy up, a wave within siege reach of its target that
 knows of a rival wall, gate or tower near it sends up to 6 of its climbers that are free and not fighting up the face
 of it nearest the wave; each one up on top attack-moves on at the target (fighting the defenders up there, then
 climbing down inside). The wave's orders leave the climbers be while they climb, up to 40 seconds; more go 20 seconds

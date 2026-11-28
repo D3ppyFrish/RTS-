@@ -156,6 +156,30 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can weave illusions (a <see cref="TechEffectType.Glamour"/> tech).</summary>
     public bool CanGlamour(int player, UnitDef def) => Find(player)?.Glamour[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type carry the plague in their blows (a <see cref="TechEffectType.Plague"/> tech).</summary>
+    public bool CanPlague(int player, UnitDef def) => Find(player)?.Plague[def.Index] ?? false;
+
+    // Which factions (by index) have a plague tech of their own: their units carry it and never sicken of it.
+    private bool[]? _plagueFactions;
+
+    /// <summary>
+    /// True if the player's units never catch the plague: their faction has a <see cref="TechEffectType.Plague"/> tech of
+    /// its own (Clan Kage carries it), researched or not.
+    /// </summary>
+    public bool PlagueFree(int player)
+    {
+        if (Find(player) is not { } p) return false;
+        if (_plagueFactions == null)
+        {
+            var free = new bool[Content.Factions.Count];
+            foreach (var t in Content.Techs)
+                foreach (var e in t.Effects)
+                    if (t.Faction != null && e.Type == TechEffectType.Plague) free[t.Faction.Index] = true;
+            _plagueFactions = free;
+        }
+        return p.Faction.Index < _plagueFactions.Length && _plagueFactions[p.Faction.Index];
+    }
+
     /// <summary>True if the player's units of this type can sabotage enemy buildings (a <see cref="TechEffectType.Sabotage"/> tech).</summary>
     public bool CanSabotage(int player, UnitDef def) => Find(player)?.Sabotage[def.Index] ?? false;
 
@@ -234,6 +258,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.ShadowStep);
         Array.Clear(p.Glamour);
         Array.Clear(p.Sabotage);
+        Array.Clear(p.Climb);
+        Array.Clear(p.Plague);
         Array.Clear(p.FellTicks);
         Array.Clear(p.ProspectTicks);
         p.FellCrush = p.ProspectRadius = 0;
@@ -288,6 +314,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.WallClimbing:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Climb[d.Index] = true;
+                        break;
+                    case TechEffectType.Plague:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.Plague[d.Index] = true;
                         break;
                     case TechEffectType.Felling:
                     case TechEffectType.Prospecting:
