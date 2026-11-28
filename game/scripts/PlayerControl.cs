@@ -3082,7 +3082,7 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
@@ -3216,6 +3216,15 @@ public partial class PlayerControl : Node
 
     /// <summary>Units of yours hiding as they stand still (Clan Kage's shinobi and kunoichi).</summary>
     /// <summary>Illusions of yours (the Fey's Glamour).</summary>
+    /// <summary>Units sick with Clan Kage's plague now, anyone's (for the scripted-input print).</summary>
+    private int SickUnits()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Units.Plagued[i] > 0) n++;
+        return n;
+    }
+
     private int OwnIllusions()
     {
         int n = 0;

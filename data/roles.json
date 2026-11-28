@@ -56,6 +56,11 @@
 // it does no work for "stall" seconds (no training, research, smelting, sawing or yield) and "spoil" percent of each
 // good in it is lost. Each saboteur then waits "wait" seconds before the next. First guesses for playtesting.
 //
+// plague: units whose blows carry the plague (a tech's plague effect, Clan Kage's Plague, their shadow casters' bolts)
+// make an enemy unit they strike sick for "time" seconds: it loses "damage" hit points a second (as poison does, and it
+// can kill), and every "every" seconds passes the sickness to the nearest unit of its owner's within "spread" columns
+// that is not sick. One over it (or cured by a healer) cannot catch it again for "immune" seconds. First guesses.
+//
 // climb: units that can climb walls (a tech's wall_climbing effect, Clan Kage's Wall climbing) climb up the face of a
 // wall, gate, tower or cliff from the ground beside it, or down one, without a ladder: from 2 to "height" levels, "time"
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
@@ -73,6 +78,7 @@
   "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
+  "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },
   "shieldWall": { "front": 25, "charge": 25, "repel": 100, "stagger": 2, "drop": 1, "cover": 1.5 },
   "roles": [
     { "role": "worker", "job": "Gather, dig, build, haul",

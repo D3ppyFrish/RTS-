@@ -276,6 +276,7 @@ public sealed partial class CombatSystem
         StepGlamour();
         StepFairyPaths();
         BuildGrid();
+        StepPlague();
         Rally();
         StepDrums();
         StepStampede();
@@ -1025,6 +1026,7 @@ public sealed partial class CombatSystem
                 Ensnare(i, def, t); // a relic of spider silk (CombatSystem.Webs.cs)
                 Envenom(i, def, t); // a giant spider's bite
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
+                Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
             }
         }
         // The unit answers the nearest of the tick's attackers (ties to the lowest id), whoever struck first.
@@ -1342,6 +1344,7 @@ public sealed partial class CombatSystem
             if (u.Bleeding[best] != 0) Stemmed++;
             u.StopBleeding(best); // a healer stems every bleeding wound at once
             u.Poisoned[best] = u.PoisonRate[best] = 0; // and draws out the poison
+            Cure(best); // and the plague (CombatSystem.Plague.cs)
             u.Hp[best] = Math.Min(bestMax, u.Hp[best] + _sim.DuskTree.HealOf(i));
             Mend(best, u.Hp[best] - was, u.Hp[best] >= bestMax);
         }

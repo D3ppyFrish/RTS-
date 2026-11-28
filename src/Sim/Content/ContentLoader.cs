@@ -1245,7 +1245,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1362,6 +1362,18 @@ public static class ContentLoader
                     TicksPerLevel = Math.Max(1, (climb.Decimal("time", Fix64.Zero, Fix64.FromInt(60), Fix64.One, required: false) * Tps).RoundToInt()),
                     Height = climb.Int("height", 2, 32, 10),
                     Reach = climb.Int("reach", 0, 8, 2),
+                };
+            }
+            if (Part(table, "plague", "{ \"time\": 24, \"damage\": 1, \"spread\": 2, \"every\": 4, \"immune\": 60 }") is { } plague)
+            {
+                plague.Keys("time", "damage", "spread", "every", "immune");
+                combat.Plague = new PlagueRules
+                {
+                    Ticks = (plague.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(24), required: false) * Tps).RoundToInt(),
+                    Damage = plague.Int("damage", 0, 100, 1),
+                    Spread = plague.Int("spread", 0, 16, 2),
+                    EveryTicks = Math.Max(1, (plague.Decimal("every", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(4), required: false) * Tps).RoundToInt()),
+                    ImmuneTicks = (plague.Decimal("immune", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
                 };
             }
             if (!doc.RootElement.TryGetProperty("roles", out var list) || list.ValueKind != JsonValueKind.Array)
@@ -1541,6 +1553,7 @@ public static class ContentLoader
                     case TechEffectType.Sabotage:
                     case TechEffectType.WallClimbing:
                     case TechEffectType.Glamour:
+                    case TechEffectType.Plague:
                     {
                         o.Keys("type", "role", "unit");
                         UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
@@ -1558,6 +1571,7 @@ public static class ContentLoader
                                 TechEffectType.Sabotage => "needs a \"role\" or a \"unit\": which units can sabotage enemy buildings",
                                 TechEffectType.WallClimbing => "needs a \"role\" or a \"unit\": which units can climb walls",
                                 TechEffectType.Glamour => "needs a \"role\" or a \"unit\": which units can weave illusions",
+                                TechEffectType.Plague => "needs a \"role\" or a \"unit\": whose blows carry the plague",
                                 _ => "needs a \"role\" or a \"unit\": which units can form the wall",
                             });
                         effects.Add(new TechEffect { Type = type, Role = role, Unit = unit });

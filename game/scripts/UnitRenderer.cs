@@ -130,18 +130,21 @@ varying vec4 v_col;
 varying float v_world_y;
 // A hive unit molting or soft after it is drawn paler: its new shell not yet hardened (custom alpha 2 + paleness).
 varying float v_pale;
+// A unit sick with Clan Kage's plague is drawn a sickly green (custom alpha 4 + how green).
+varying float v_sick;
 // Colours are picked as on screen (sRGB) and turned linear for lighting, like the terrain's.
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 void vertex() {
     v_team = INSTANCE_CUSTOM.rgb;
     v_col = COLOR;
-    v_pale = INSTANCE_CUSTOM.a > 1.5 ? clamp(INSTANCE_CUSTOM.a - 2.0, 0.0, 1.0) : 0.0;
+    v_pale = INSTANCE_CUSTOM.a > 1.5 && INSTANCE_CUSTOM.a < 3.5 ? clamp(INSTANCE_CUSTOM.a - 2.0, 0.0, 1.0) : 0.0;
+    v_sick = INSTANCE_CUSTOM.a > 3.5 ? clamp(INSTANCE_CUSTOM.a - 4.0, 0.0, 1.0) : 0.0;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
     vec3 albedo = v_col.a < 0.5 ? v_team * v_col.r : v_col.rgb;
-    ALBEDO = linear_of(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale));
+    ALBEDO = linear_of(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick));
     ROUGHNESS = 0.9;
 }
 ";
@@ -349,6 +352,8 @@ void fragment() {
                 pale = 0.45f + 0.2f * (0.5f + 0.5f * Mathf.Sin(_time * 6f + id));
                 y += 0.06f * Mathf.Sin(_time * 3f + id);
             }
+            // Sick with Clan Kage's plague: a sickly green that comes and goes.
+            float sick = pale == 0f && u.Plagued[i] > 0 ? 0.4f + 0.15f * (0.5f + 0.5f * Mathf.Sin(_time * 4f + id)) : 0f;
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[u.Owner[i] & 7];
 
@@ -356,7 +361,7 @@ void fragment() {
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[u.Owner[i] & 7][u.Def[i]];
             float d2 = at.DistanceSquaredTo(eye);
-            if (detailed && camera != null && pale == 0f && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2))
+            if (detailed && camera != null && pale == 0f && sick == 0f && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2))
             {
                 if (id >= _phaseById.Length)
                 {
@@ -373,7 +378,7 @@ void fragment() {
                 if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _time, id))
                     continue;
             }
-            Write(b, c, s, x * bs, y * bs, z * bs, team, pale);
+            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick);
         }
         foreach (var town in _sim.Cities.Towns)
             if (_fog.HasSeen(town.X, town.Z)) WriteTotem(town, bs);
@@ -403,7 +408,7 @@ void fragment() {
         _sim.DuskTree.HasStaff(i) ? _staff : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
 
     /// <summary>Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>.</summary>
-    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f)
+    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f)
     {
         int o = b.Count++ * FloatsPerInstance;
         var buf = b.Buffer;
@@ -411,6 +416,6 @@ void fragment() {
         buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = y;
         buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = pale > 0f ? 2f + pale : 1f;
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = sick > 0f ? 4f + sick : pale > 0f ? 2f + pale : 1f;
     }
 }
