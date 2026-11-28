@@ -237,6 +237,12 @@ public static class UiIcons
             "............", "............", "............", "............", "..kkk..kkk..", ".kgykk.kgyk.",
             "kgggggggggkk", "nnkkkkkkkknn", "nnnnntnnnnnn", "nntnnnnnnnnn", "nnnnnnnntnnn", "nnnnnnnnnnnn",
         },
+        // Raptor pens: a raptor's head, its jaws open on a row of teeth.
+        ["raptor"] = new[]
+        {
+            "............", "....kkkkk...", "...kgggggk..", "..kgykgggGk.", "..kggggggggk", "..kgggkkkkkk",
+            "..kgGkwkwkw.", "..kgGkkkkkkk", "..kgGGGGGGk.", ".kgGk.kkkk..", ".kgGk.......", "kgGk........",
+        },
         // Grow Forest: trees sprung up from the ground, with sparks of magic.
         ["grow_forest"] = new[]
         {

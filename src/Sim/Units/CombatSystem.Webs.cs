@@ -16,6 +16,11 @@ namespace Rts.Sim.Units;
 /// every second for the poison's time, landing with the tick's hits like bleeding (and killing if bleeding does). A fresh
 /// bite starts the time again. Ships, machines and units that poison themselves are not poisoned; a healer draws the
 /// poison out when it stems bleeding.
+///
+/// A raptor's bite that lands (<see cref="UnitDef.Hobble"/>, the Reptilians' raptor riders) hobbles the unit bitten:
+/// for the bite's time it walks at the bite's pace, a fresh bite starting the time again, so a worker, a caravan or an
+/// archer it catches cannot get away. It is no web: a spider and a player with silk knives are hobbled as anyone, and
+/// a webbed unit hobbled walks slower still. Ships and machines are not hobbled, nor a unit whose own bite hobbles.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -23,6 +28,8 @@ public sealed partial class CombatSystem
     public long Webs { get; private set; }
     /// <summary>Webs spat since the match began.</summary>
     public long Spat { get; private set; }
+    /// <summary>Units hobbled since the match began.</summary>
+    public long Hobbles { get; private set; }
     /// <summary>Units poisoned since the match began.</summary>
     public long Poisonings { get; private set; }
 
@@ -31,6 +38,9 @@ public sealed partial class CombatSystem
 
     /// <summary>True if unit i is caught in a web now.</summary>
     public bool IsWebbed(int i) => (uint)i < (uint)U.Count && U.Webbed[i] > 0;
+
+    /// <summary>True if unit i is hobbled now.</summary>
+    public bool IsHobbled(int i) => (uint)i < (uint)U.Count && U.Hobbled[i] > 0;
 
     /// <summary>True if unit i is poisoned now.</summary>
     public bool IsPoisoned(int i) => (uint)i < (uint)U.Count && U.Poisoned[i] > 0;
@@ -58,6 +68,18 @@ public sealed partial class CombatSystem
         Webs++;
     }
 
+    /// <summary>Unit i's blow has landed on unit t: hobbles it, if i's bite hobbles and t can be hobbled.</summary>
+    private void Hobble(int i, UnitDef def, int t)
+    {
+        if (def.Hobble is not { } bite) return;
+        var target = Def(t);
+        if (target.Machine || target.IsBoat || target.Hobble != null) return;
+        var u = U;
+        u.HobblePace[t] = u.Hobbled[t] > 0 ? Math.Min(u.HobblePace[t], bite.Pace) : bite.Pace;
+        u.Hobbled[t] = Math.Max(u.Hobbled[t], bite.Ticks);
+        Hobbles++;
+    }
+
     /// <summary>Unit i's blow has landed on unit t: poisons it, if i's blows poison and t can be poisoned.</summary>
     private void Envenom(int i, UnitDef def, int t)
     {
@@ -81,6 +103,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Webbed[i] > 0 && --u.Webbed[i] == 0) u.WebPace[i] = 0;
+            if (u.Hobbled[i] > 0 && --u.Hobbled[i] == 0) u.HobblePace[i] = 0;
             if (u.SpitWait[i] > 0) { u.SpitWait[i]--; continue; }
             if (u.Target[i] == 0) continue;
             var def = Def(i);

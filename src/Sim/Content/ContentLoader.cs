@@ -464,11 +464,14 @@ public static class ContentLoader
             };
         }
 
-        /// <summary>A webbing blow, from <c>"web": { "pace": 40, "time": 3 }</c> on a unit or a relic.</summary>
-        private WebDef? Web(Obj owner, bool spits)
+        /// <summary>
+        /// A webbing blow, from <c>"web": { "pace": 40, "time": 3 }</c> on a unit or a relic; or, with
+        /// <paramref name="key"/> <c>"hobble"</c>, a hobbling bite of the same shape (no range).
+        /// </summary>
+        private WebDef? Web(Obj owner, bool spits, string key = "web")
         {
-            if (!owner.E.TryGetProperty("web", out var e)) return null;
-            var o = new Obj(_errors, owner.File, "web", $"{owner.Where}, web", e);
+            if (!owner.E.TryGetProperty(key, out var e)) return null;
+            var o = new Obj(_errors, owner.File, key, $"{owner.Where}, {key}", e);
             if (e.ValueKind != JsonValueKind.Object)
             {
                 o.Error("should be an object: { \"pace\": 40, \"time\": 3 }");
@@ -879,7 +882,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -970,6 +973,7 @@ public static class ContentLoader
                 Burst = o.Int("burst", 0, 500, 0),
                 Drums = Drums(o),
                 Web = Web(o, spits: true),
+                Hobble = Web(o, spits: false, key: "hobble"),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
             };
@@ -979,6 +983,8 @@ public static class ContentLoader
                 o.Error("a war drummer (\"drums\") needs \"rally\" (its earshot) and is no hero, machine, ship or monster");
             if (def.Web != null && !def.CanAttack)
                 o.Error("only a unit that attacks can web (\"web\")");
+            if (def.Hobble != null && (!def.CanAttack || def.IsRanged))
+                o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
                 o.Error("only a monster (a beast a taming faction keeps) is kept in a pen (\"pen\")");
             if (def.MinRange > Fix64.Zero && def.MinRange >= def.Range)
@@ -2068,6 +2074,12 @@ public static class ContentLoader
                     h.Add(web.Ticks);
                     h.Add(web.Range.Raw);
                     h.Add(web.EveryTicks);
+                }
+                if (u.Hobble is { } hobble)
+                {
+                    h.Add(82);
+                    h.Add(hobble.Pace);
+                    h.Add(hobble.Ticks);
                 }
                 if (u.Poison is { } poison)
                 {

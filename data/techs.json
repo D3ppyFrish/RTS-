@@ -131,6 +131,8 @@
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "ambush", "percent": 100 } ] },
+  { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
 
   { "id": "kage_shadow_strike", "icon": "shadow_strike", "name": "Strike from the shadows", "faction": "kage", "description": "The clan learns to wait unseen. A unit of yours hiding (a shinobi or kunoichi standing still) strikes twice as hard with its first blow out of hiding, so a kunoichi left by a road is a trap for the first worker or caster to pass.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,

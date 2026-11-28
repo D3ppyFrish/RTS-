@@ -1461,12 +1461,21 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
 - **Lurkers' strike** (`reptile_lurkers`, an `ambush` tech effect with a `percent`): once researched, a unit of theirs
   lying in wait in the water (`CombatSystem.LyingInWait`) deals twice the damage with its first blow coming up out of it
   at someone (`SpringLurker`), as a bog horror's ambush. A pool their shamans flood across an enemy's way is a trap.
+- **Raptor pens** (`reptile_raptors`, 50 food and 40 wood) breaks the swamp's raptors to the saddle and gives the brood
+  the cavalry it otherwise lacks (`RaptorTests`): the barracks trains **raptor riders** (cavalry, 95 hit points, speed
+  8, 10 slashing damage a second, 55 food and 30 wood), as fast as a rider, amphibious, regenerating and cold-blooded
+  like the rest of the brood. A raptor's bite hobbles (`"hobble": { "pace": 50, "time": 2 }`, `UnitDef.Hobble`,
+  `CombatSystem.Hobble` in `CombatSystem.Webs.cs`): every blow of its that lands makes the bitten walk at half its pace
+  for 2 seconds, a fresh bite starting the time again, so a worker, a caravan, an archer or a broken unit it runs down
+  cannot get away. It is a bite, not a web: silk knives do not help, a webbed unit bitten walks slower still, and ships,
+  machines and other raptors are not hobbled. The unit panel says "hobbled by a raptor's bite (Ns)".
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
   down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Reptilians as a waves faction and research Lurkers' strike after their other techs. From
+Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, after their
+other techs; once they have the pens their barracks train raptor riders as any cavalry. From
 Normal up their marsh shamans cast Flood in the fighting (`AiPlayer.Floods.cs`): under the enemy soldiers near them
 who are not amphibious, along the line (across or along, through one of them) that catches the most, if it catches
 at least 2 (`FloodLeast`), with as many ready shamans in range as the mana pays for (up to 3). They flood no line
