@@ -565,6 +565,13 @@
     "speed": 4, "hp": 45, "model": "marsh_shaman", "damage": 8, "attackTime": 2, "range": 8, "sight": 9, "splash": 1,
     "attack": "crush", "armor": { "torso": 1 }, "flood": true, "regen": 1, "amphibious": true, "coldBlooded": true,
     "cost": { "food": 50, "wood": 20 }, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The raptor rider (Raptor pens): the brood's cavalry. A raptor's bite hobbles ("hobble"): whoever it bites walks at
+  // half pace for 2 seconds, so nobody it runs down gets away.
+  { "id": "raptor_rider", "name": "Raptor rider", "faction": "reptilians", "role": "cavalry",
+    "description": "A lizard warrior on a long-legged swamp raptor. Fast, and the raptor's bite hobbles whoever it catches: for 2 seconds they walk at half their pace, so workers, caravans and archers cannot run from it. Wades as fast as it runs and lies hidden in the water. Regenerates; cold-blooded, and slow at night and in the hills like all the brood.",
+    "speed": 8, "hp": 95, "model": "raptor_rider", "damage": 10, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "slash", "armor": { "head": 1, "torso": 1 }, "hobble": { "pace": 50, "time": 2 }, "regen": 1, "amphibious": true, "coldBlooded": true,
+    "cost": { "food": 55, "wood": 30 }, "trainTime": 18, "trainedAt": "barracks", "requires": "reptile_raptors", "start": false },
 
   // Clan Kage's own (see "replaces" in factions.json): ratfolk ninja, natives of the continent. Frail in open battle, they
   // hide while they stand still (shinobi and kunoichi), strike harder in the shadowed wilds and softer in the daylight.

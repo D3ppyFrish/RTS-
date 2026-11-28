@@ -1044,6 +1044,7 @@ public sealed partial class CombatSystem
             {
                 Ensnare(i, def, t); // a relic of spider silk (CombatSystem.Webs.cs)
                 Envenom(i, def, t); // a giant spider's bite
+                Hobble(i, def, t); // a raptor's bite (CombatSystem.Webs.cs)
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
             }

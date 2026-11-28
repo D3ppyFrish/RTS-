@@ -3,7 +3,8 @@
 # (six factions to choose from), and the match starts with their own units by your town hall in the west: workers,
 # scale guards, blowpipers and marsh shamans, no spearmen, riders, archers or mages. Then, in test mode as the
 # Reptilians: two marsh shamans flood a line of grass into a shallow pool (Ctrl+Y), scale guards lie hidden in it, and
-# Settler spearmen come at them. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# Settler spearmen come at them. Last, raptor riders (Raptor pens) go at Settler workers and hobble them with their
+# bites. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-reptilians-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/reptilians}")"
@@ -95,5 +96,32 @@ mapfile -t UI < <(grep '^UI ' "$LOG2")
 [ "$(field "${UI[0]}" floods)" -eq 0 ] || fail "the ground flooded before letting go: ${UI[0]}"
 [ "$(field "${UI[1]}" floods)" -eq 1 ] && [ "$(field "${UI[1]}" flood_water)" -ge 12 ] || fail "the ground did not flood: ${UI[1]}"
 [ "$(field "${UI[2]}" lurking)" -ge 3 ] || fail "no scale guards lie in the pool: ${UI[2]}"
-[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" | awk -F: '{s+=$2} END {print s}')" -eq 6 ] || fail "missing screenshots"
+
+# Raptor riders by Settler workers go at them on their own and hobble them with their bites.
+STEPS="
+wait 20
+clickui test_tab_world
+spawn worker 162,400 4 1
+spawn raptor_rider 154,400 3
+ticks 5
+camera 164,400 20 40 16
+wait 3
+ticks 60
+print
+wait 5
+shot $OUT/ui-reptilians-raptors.png
+camera 163,400 200 25 7
+wait 5
+shot $OUT/ui-reptilians-raptors-close.png
+"
+LOG3="$OUT/ui-reptilians-raptors.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --test-mode --factions=reptilians,settlers --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG3"
+
+! grep -q '^Input script' "$LOG3" || fail "a scripted step failed: $(grep '^Input script' "$LOG3")"
+mapfile -t UI < <(grep '^UI ' "$LOG3")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
+[ "$(field "${UI[0]}" hobbles)" -ge 1 ] || fail "no raptor bite hobbled anyone: ${UI[0]}"
+[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 8 ] || fail "missing screenshots"
 echo "UI Reptilians screenshot test OK: $OUT"

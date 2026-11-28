@@ -262,6 +262,12 @@ public sealed class UnitDef
     /// </summary>
     public WebDef? Web { get; init; }
     /// <summary>
+    /// The Reptilians' raptor's bite (<c>"hobble"</c>, see <c>CombatSystem.Webs.cs</c>): each of its blows that lands
+    /// hobbles the unit struck, which walks at the bite's <see cref="WebDef.Pace"/> for its time, so nobody it catches
+    /// outruns it. Not a web: silk knives do not cut it, and webbed units are hobbled too. Null for every other unit.
+    /// </summary>
+    public WebDef? Hobble { get; init; }
+    /// <summary>
     /// The giant spider's bite (see <c>CombatSystem.Webs.cs</c>): each of its blows that lands poisons the unit struck,
     /// which loses hit points every second for a while. Null for a unit whose blows do not poison.
     /// </summary>

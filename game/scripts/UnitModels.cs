@@ -120,6 +120,8 @@ public static class UnitModels
     private static readonly Color LizardScaleDark = new(0.2f, 0.34f, 0.18f);
     private static readonly Color LizardBelly = new(0.72f, 0.7f, 0.42f);
     private static readonly Color LizardEye = new(1f, 0.78f, 0.15f);
+    private static readonly Color RaptorHide = new(0.42f, 0.42f, 0.2f);
+    private static readonly Color RaptorStripe = new(0.24f, 0.22f, 0.12f);
     private static readonly Color Obsidian = new(0.1f, 0.09f, 0.13f);
     private static readonly Color RatFur = new(0.5f, 0.45f, 0.4f);
     private static readonly Color RatFurDark = new(0.36f, 0.32f, 0.29f);
@@ -181,6 +183,26 @@ public static class UnitModels
                 .Box(-1, top - 1, back - 3, 0, top, back - 1, coat)                                   // tail
                 .Box(-2, head, front, 1, head + 2, front, Team);                                      // collar
         }
+
+        /// <summary>
+        /// A swamp raptor of the Reptilians facing +Z, big enough to ride: long hind legs with heavy thighs, a body held
+        /// level with its back at 7 (a rider sits at lift 5), a neck reaching up and forward to a long toothed head, a
+        /// stiff tail straight out behind, dark stripes down its olive hide and a halter of its owner's colour.
+        /// </summary>
+        public Builder Raptor() =>
+            Box(-2, 0, -1, -1, 4, 0, RaptorStripe).Box(1, 0, -1, 2, 4, 0, RaptorStripe)                // shanks
+            .Box(-2, 0, 1, -1, 0, 2, Bone).Box(1, 0, 1, 2, 0, 2, Bone)                                   // claws
+            .Box(-3, 5, -2, -1, 6, 1, RaptorHide).Box(1, 5, -2, 3, 6, 1, RaptorHide)                     // thighs
+            .Box(-2, 5, -4, 2, 7, 3, RaptorHide).Box(-1, 5, -3, 1, 5, 2, LizardBelly)                   // body, pale belly
+            .Box(-2, 7, -3, -2, 7, 2, RaptorStripe).Box(2, 7, -3, 2, 7, 2, RaptorStripe)                 // stripes
+            .Box(-1, 7, 3, 1, 10, 4, RaptorHide)                                                         // neck
+            .Box(-1, 10, 4, 1, 12, 7, RaptorHide).Box(-1, 10, 8, 1, 11, 9, RaptorHide)                   // head and long snout
+            .Box(-1, 10, 6, 1, 10, 9, Bone)                                                              // teeth along the jaw
+            .Box(-2, 12, 6, -2, 12, 6, LizardEye).Box(2, 12, 6, 2, 12, 6, LizardEye)                     // eyes
+            .Box(-1, 13, 4, 1, 13, 5, RaptorStripe)                                                      // crest
+            .Box(-2, 9, 4, 2, 9, 4, Team)                                                                // halter
+            .Box(-1, 6, -7, 1, 7, -5, RaptorHide).Box(0, 6, -10, 0, 7, -8, RaptorStripe)                 // tail
+            .Box(-3, 1, 1, -3, 1, 1, Bone).Box(3, 1, 1, 3, 1, 1, Bone);                                  // sickle claws
 
         public Builder Humanoid(int lift = 0, bool legs = true)
         {
@@ -462,27 +484,27 @@ public static class UnitModels
         /// <summary>
         /// A lizardfolk of the Reptilians: green-scaled, as tall as a person, with a long snout and yellow eyes, a crest
         /// down the back of the head, a pale belly, a long tail behind, and a sash and loincloth of its owner's colour.
-        /// Hands at x = -3 and 2, at y = 5.
+        /// Hands at x = -3 and 2, at y = lift + 5.
         /// </summary>
-        public Builder Lizard(bool legs = true)
+        public Builder Lizard(bool legs = true, int lift = 0)
         {
             if (legs)
             {
-                Box(-2, 0, -1, -1, 4, 0, LizardScale);
-                Box(0, 0, -1, 1, 4, 0, LizardScale);
-                Box(-2, 0, 1, -1, 0, 1, LizardScaleDark).Box(0, 0, 1, 1, 0, 1, LizardScaleDark); // clawed feet
+                Box(-2, lift, -1, -1, lift + 4, 0, LizardScale);
+                Box(0, lift, -1, 1, lift + 4, 0, LizardScale);
+                Box(-2, lift, 1, -1, lift, 1, LizardScaleDark).Box(0, lift, 1, 1, lift, 1, LizardScaleDark); // clawed feet
             }
-            Box(-2, 5, -1, 1, 9, 0, LizardScale);                                  // body
-            Box(-1, 5, 1, 0, 8, 1, LizardBelly);                                   // pale belly
-            Box(-2, 4, -1, 1, 5, 0, Team).Box(-2, 9, -1, -1, 9, 0, TeamDark);      // loincloth and sash
-            Box(-3, 6, -1, -3, 9, 0, LizardScaleDark);                             // arms
-            Box(2, 6, -1, 2, 9, 0, LizardScaleDark);
-            Box(-3, 5, -1, -3, 5, 0, LizardScaleDark).Box(2, 5, -1, 2, 5, 0, LizardScaleDark); // hands
-            Box(-2, 10, -2, 1, 12, 1, LizardScale);                                // head
-            Box(-1, 10, 2, 0, 11, 3, LizardScale).Box(-1, 10, 3, 0, 10, 3, LizardBelly); // snout and jaw
-            Box(-2, 12, 1, -2, 12, 1, LizardEye).Box(1, 12, 1, 1, 12, 1, LizardEye);     // eyes either side
-            Box(-1, 13, -1, 0, 13, 0, TeamDark).Box(-1, 12, -2, 0, 12, -3, TeamDark);   // crest
-            Box(-1, 4, -2, 0, 5, -3, LizardScale).Box(-1, 3, -4, 0, 3, -5, LizardScaleDark).Box(-1, 2, -6, 0, 2, -7, LizardScaleDark); // tail
+            Box(-2, lift + 5, -1, 1, lift + 9, 0, LizardScale);                                  // body
+            Box(-1, lift + 5, 1, 0, lift + 8, 1, LizardBelly);                                   // pale belly
+            Box(-2, lift + 4, -1, 1, lift + 5, 0, Team).Box(-2, lift + 9, -1, -1, lift + 9, 0, TeamDark);      // loincloth and sash
+            Box(-3, lift + 6, -1, -3, lift + 9, 0, LizardScaleDark);                             // arms
+            Box(2, lift + 6, -1, 2, lift + 9, 0, LizardScaleDark);
+            Box(-3, lift + 5, -1, -3, lift + 5, 0, LizardScaleDark).Box(2, lift + 5, -1, 2, lift + 5, 0, LizardScaleDark); // hands
+            Box(-2, lift + 10, -2, 1, lift + 12, 1, LizardScale);                                // head
+            Box(-1, lift + 10, 2, 0, lift + 11, 3, LizardScale).Box(-1, lift + 10, 3, 0, lift + 10, 3, LizardBelly); // snout and jaw
+            Box(-2, lift + 12, 1, -2, lift + 12, 1, LizardEye).Box(1, lift + 12, 1, 1, lift + 12, 1, LizardEye);     // eyes either side
+            Box(-1, lift + 13, -1, 0, lift + 13, 0, TeamDark).Box(-1, lift + 12, -2, 0, lift + 12, -3, TeamDark);   // crest
+            Box(-1, lift + 4, -2, 0, lift + 5, -3, LizardScale).Box(-1, lift + 3, -4, 0, lift + 3, -5, LizardScaleDark).Box(-1, lift + 2, -6, 0, lift + 2, -7, LizardScaleDark); // tail
             return this;
         }
 
@@ -597,6 +619,12 @@ public static class UnitModels
         "blowpiper" => new Builder().Lizard()
             .Box(0, 11, 4, 0, 11, 10, Reed).Box(0, 11, 10, 0, 11, 10, Toxic)                                     // blowpipe, a venom-green dart
             .Box(1, 6, 1, 1, 7, 1, Leather).Box(-2, 7, -2, -1, 9, -2, Leather),                                  // dart pouch, quiver
+        // A raptor rider: a lizard warrior on a swamp raptor, a bone-headed spear couched under its arm.
+        "raptor_rider" => new Builder().Raptor()
+            .Box(-3, 7, -3, 2, 8, 2, TeamDark)                                                                   // saddle cloth down the flanks
+            .Lizard(legs: false, lift: 4)
+            .Box(-2, 11, -1, 1, 12, 0, LizardScaleDark)                                                          // thick scales
+            .Box(2, 8, 1, 2, 22, 1, Wood).Box(2, 23, 1, 2, 25, 1, Bone),                                         // bone-headed spear
         // A marsh shaman: a reed cloak, a frog-skull necklace and a crooked staff hung with a glowing bog light.
         "marsh_shaman" => new Builder().Lizard(legs: false).Box(-2, 0, -1, 1, 4, 0, Reed).Box(-2, 0, -1, 1, 0, 0, LizardScaleDark)
             .Box(-2, 6, -2, 1, 9, -2, Reed).Box(-1, 9, 1, 0, 9, 1, Bone)                                         // reed cloak, skull necklace
