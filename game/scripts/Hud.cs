@@ -115,7 +115,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
@@ -797,6 +797,17 @@ public partial class Hud : CanvasLayer
         _stepButton.Pressed += () => _control.ToggleShadowStep();
         _stepButton.Visible = false;
         column.AddChild(_stepButton);
+        var dark = _sim.Content.Combat.Darkness;
+        _darkButton = MakeToolButton("Blinding dark  [Ctrl+T]");
+        _darkButton.Name = "darkness";
+        _darkButton.Icon = UiIcons.Get("darkness");
+        _darkButton.TooltipText = $"Click a spot up to {dark.Range} columns from a shadow caster: it casts a pall of darkness there for " +
+            $"{dark.Ticks / Simulation.TicksPerSecond} seconds, {dark.Radius} columns round. Enemies in it see nothing further than {dark.Sight} columns, " +
+            "so their archers and casters cannot shoot out of it. Your units see in it as ever, and it counts as shadow. " +
+            $"{dark.Mana} mana; each caster then needs {dark.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Blinding dark.)";
+        _darkButton.Pressed += () => _control.ToggleDarkness();
+        _darkButton.Visible = false;
+        column.AddChild(_darkButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -1512,6 +1523,33 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Blinding dark button: shown with shadow casters that can cast darkness selected, greyed out with the seconds
+    /// left until the first is ready, or the mana it needs.
+    /// </summary>
+    private void RefreshDarkness()
+    {
+        var casters = _control.OwnDarkeners();
+        bool tool = _control.Tool == PlayerControl.ToolMode.Darkness;
+        _darkButton.Visible = casters.Count > 0 || tool;
+        _darkButton.SetPressedNoSignal(tool);
+        if (casters.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in casters)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToDarken(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.DarkWait[i]));
+        }
+        int mana = _sim.Content.Combat.Darkness.Mana;
+        bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
+        _darkButton.Disabled = (ready == 0 || poor) && !tool;
+        _darkButton.Text = ready == 0 && wait != int.MaxValue ? $"Dark ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : poor ? $"Blinding dark: needs {mana} mana"
+            : "Blinding dark  [Ctrl+T]";
+    }
+
+    /// <summary>
     /// The Shadow step button: shown with shadow casters that can step selected, greyed out with the seconds left until
     /// the first is ready, or the mana it needs.
     /// </summary>
@@ -1680,6 +1718,7 @@ public partial class Hud : CanvasLayer
         RefreshSmoke();
         RefreshGlamour();
         RefreshShadowStep();
+        RefreshDarkness();
         RefreshFairyPath();
         RefreshSabotage();
         RefreshClimb();
@@ -2631,6 +2670,18 @@ public partial class Hud : CanvasLayer
                        }) +
                        $"\nThe caster takes up to {rules.Carry - 1} of the selected units within {rules.Gather} columns of it   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Darkness:
+            {
+                var rules = _sim.Content.Combat.Darkness;
+                return (_control.DarkHere() switch
+                       {
+                           DarkResult.Ok => "Blinding dark: click to cast a pall of darkness here",
+                           DarkResult.TooFar => $"Blinding dark: too far (at most {rules.Range} columns from a ready caster)",
+                           DarkResult.NoMana => $"Blinding dark: needs {rules.Mana} mana",
+                           _ => "Blinding dark: click a spot near a shadow caster",
+                       }) +
+                       $"\nEnemies within {rules.Radius} columns of it see only {rules.Sight} columns for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Gaze:
             {
                 var lens = _control.SelectedLens();
@@ -2678,7 +2729,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+B: smoke bomb   Ctrl+H: shadow step   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+B: smoke bomb   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -2728,6 +2779,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Bears(PlayerControl.LocalPlayer, i)) heals += " (marked by your grudge)";
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.Lurking(i)) heals += _sim.Combat.Hiding(i) ? " (hidden)" : " (hidden in the water)";
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
+            if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)
                 heals += $" (an illusion, fades in {(u.Illusion[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";

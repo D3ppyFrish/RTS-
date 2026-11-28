@@ -204,13 +204,16 @@ public sealed partial class VisionSystem
             // far underground.
             int dark = def.DarkSight ? (under ? 200 : 100) : c.SightPercent(x, z, false);
             var s = sight * dark / 100;
+            // Blinded in a pall of darkness, it sees only what is right beside it (CombatSystem.Darkness.cs).
+            bool blind = _sim.Combat.Blinded(i);
+            if (blind) s = Fix64.Min(s, _sim.Combat.BlindSight);
             _viewer = (x, z, u.Y[i]);
             Stamp(p, x, z, x, z, (s * s).FloorToInt());
             int hear = Math.Max(HearClose, def.Hearing);
             Hear(p, x, z, x, z, under ? Math.Max((s * s).FloorToInt(), hear * hear) : hear * hear);
             if (!under) Fill(_close[p] ??= new byte[_sizeX * _sizeZ], _closeMarks[p] ??= new Stretches(_sizeX, _sizeZ), x, z, x, z, SpotSubmerged * SpotSubmerged);
             int lit = lights ? c.SightPercent(x, z, true) : dark;
-            if (lit > dark)
+            if (lit > dark && !blind)
             {
                 s = sight * lit / 100;
                 Stamp(p, x, z, x, z, (s * s).FloorToInt(), litOnly: true);

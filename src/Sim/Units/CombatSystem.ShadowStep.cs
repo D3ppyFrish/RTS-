@@ -69,7 +69,8 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>True if (x, y, z), feet at y, is in shadow: out of the daylight (<see cref="Conditions.InDaylight"/>), or in the shadowed wilds.</summary>
-    public bool Shadowed(int x, int y, int z) => !_sim.Conditions.InDaylight(x, y, z) || _sim.Conditions.InGloom(x, z);
+    public bool Shadowed(int x, int y, int z) =>
+        !_sim.Conditions.InDaylight(x, y, z) || _sim.Conditions.InGloom(x, z) || InDarkness(x, y, z);
 
     /// <summary>
     /// Whether caster i can step through the shadows to column (x, z) now, and if not why; the level it would come out at

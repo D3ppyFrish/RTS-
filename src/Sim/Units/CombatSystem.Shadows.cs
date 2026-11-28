@@ -42,7 +42,8 @@ public sealed partial class CombatSystem
         var u = U;
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         if (_sim.Map.BiomeAt(x, z) == Biome.Wilds) return WildsPercent;
-        return _sim.Conditions.InDaylight(x, u.Y[i], z) ? LightPercent : 100;
+        // A pall of darkness (CombatSystem.Darkness.cs) keeps the daylight off.
+        return _sim.Conditions.InDaylight(x, u.Y[i], z) && !InDarkness(x, u.Y[i], z) ? LightPercent : 100;
     }
 
     /// <summary>True if a unit of this kind is an assassin's mark (<see cref="UnitDef.Assassin"/>): a worker, a caster or a hero.</summary>

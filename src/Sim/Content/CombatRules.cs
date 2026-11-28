@@ -90,6 +90,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's plague sickens and spreads (see <see cref="PlagueRules"/>).</summary>
     public PlagueRules Plague { get; internal set; } = new();
 
+    /// <summary>How far, how wide and how long Clan Kage's shadow casters cast darkness (see <see cref="DarknessRules"/>).</summary>
+    public DarknessRules Darkness { get; internal set; } = new();
+
     public bool StrongAgainst(UnitRole attacker, UnitRole target) => _strong[(int)attacker * RoleCount + (int)target];
 
     public bool StrongAgainstStructures(UnitRole role) => _structures[(int)role];
@@ -258,6 +261,29 @@ public sealed class PlagueRules
     public int EveryTicks { get; internal set; } = 4 * Simulation.TicksPerSecond;
     /// <summary>Ticks a unit over the sickness (or cured) cannot catch it again.</summary>
     public int ImmuneTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Blinding dark (a tech's <see cref="TechEffectType.Darkness"/> effect, Clan Kage's shadow casters): a caster casts a pall
+/// of darkness on a spot near it, in which its enemies see and fight nothing further off than <see cref="Sight"/> (see
+/// <c>Units/CombatSystem.Darkness.cs</c>).
+/// </summary>
+public sealed class DarknessRules
+{
+    /// <summary>Most columns from the caster to the spot it casts on.</summary>
+    public int Range { get; internal set; } = 10;
+    /// <summary>Columns round the spot the pall reaches.</summary>
+    public int Radius { get; internal set; } = 4;
+    /// <summary>Levels up and down from the spot the pall reaches.</summary>
+    public int Height { get; internal set; } = 2;
+    /// <summary>Ticks the pall hangs there.</summary>
+    public int Ticks { get; internal set; } = 12 * Simulation.TicksPerSecond;
+    /// <summary>Columns an enemy in the pall sees (and fights) at most.</summary>
+    public int Sight { get; internal set; } = 2;
+    /// <summary>Mana a pall costs.</summary>
+    public int Mana { get; internal set; } = 20;
+    /// <summary>Ticks a caster waits, from the casting, before it can cast again.</summary>
+    public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
 }
 
 public sealed class MoltRules

@@ -1568,6 +1568,27 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   (a faction with a plague tech of its own: `EconomySystem.PlagueFree`), nor do ships, machines, monsters, illusions or
   units aboard a ship (`CombatSystem.Catches`). The game draws a sick unit a sickly green, and its panel says "sick with
   the plague" and how long, or "over the plague". Every number is a first guess to be tuned in playtests.
+- **Blinding dark** (`kage_darkness`, after Shadow step; the `darkness` tech effect, `Units/CombatSystem.Darkness.cs`,
+  `DarknessTests`; numbers in `darkness` in `data/roles.json`): the design doc's shadow casters who "blind an area".
+  A ready shadow caster casts a **pall of darkness** on a spot up to 10 columns off (`DarknessCommand`, Ctrl+T or the
+  Blinding dark button, then click the spot; of those selected, the ready caster nearest the spot casts). For 12
+  seconds it hangs there, 4 columns round and 2 levels up and down, on the ground at the spot, or at the caster's own
+  level when the caster is underground (`CombatSystem.Palls`, `InDarkness`). In it:
+  - every unit hostile to the caster's side is **blinded** (`CombatSystem.Blinded`): it sees no further than 2 columns,
+    through the fog of war too, and picks, keeps and answers no target further off (`BlindedFrom`, in `FindTarget`,
+    `Nearest` and `Sight`), so archers, casters and towers' archers in it cannot shoot out of it, and nobody in it goes
+    after anyone further off. It still fights whoever comes right up to it. One ordered to attack someone further off
+    stands and keeps the order, and goes at them once the dark lifts or it walks out of it;
+  - the clan and its allies see and fight as ever: the ratfolk are at home in the dark;
+  - it counts as **shadow** for everyone (`CombatSystem.Shadowed`, `ShadowPercent`): the clan's units are not weakened
+    by the daylight in it, and a shadow step can be made from it or into it at noon.
+
+  Casting costs 20 mana, and the caster then waits 60 seconds (`UnitStore.DarkWait`); beaten, running away, aboard a ship
+  or in a pen it cannot cast. The game draws the pall as a heap of near-black voxel puffs (`SmokeRenderer.cs`), a unit's
+  panel says "blinded by the dark", and while you pick the spot the hint says why a spot will not do. Computer players
+  at every level have each ready caster with the mana cast it on the rival archers and casters they see within its
+  range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`), and
+  research it after Plague. Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has

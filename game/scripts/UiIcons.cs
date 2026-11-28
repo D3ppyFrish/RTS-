@@ -195,6 +195,12 @@ public static class UiIcons
             "....vvvv....", "..vvkcckvv..", ".vkcCCCCckv.", ".vcCkkkkCcv.", "vkCkkkkkkCkv", ".vcCkkkkCcv.",
             ".vkcCCCCckv.", "..vvkcckvv..", "....vvvv....", "kk..........", "...kk.......", "kk....kk....",
         },
+        // Blinding dark: an eye, wide open, half swallowed by a pall of black cloud rimmed in violet.
+        ["darkness"] = new[]
+        {
+            "............", "...kkkkkk...", ".kkwwwwwwkk.", "kwwwnnnnwwwk", "kwwnnkknnwwk", "vkkkkkkkkkkv",
+            "vccCcccCccCv", ".vcccCcccv..", "vccCccccCcv.", ".vvcccCccvv.", "...vvvvvv...", "............",
+        },
         // Wall climbing: a clawed grapnel hooked over a battlement, its cord hanging down the wall.
         ["climb"] = new[]
         {

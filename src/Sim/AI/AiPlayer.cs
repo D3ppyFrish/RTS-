@@ -103,7 +103,7 @@ public sealed partial class AiPlayer
     {
         "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
         "orc_war_drums", "orc_beast_pens", "deep_chitin", "settler_guilds", "deep_warrens", "roads", "carts", "smelting",
-        "settler_drill", "elf_thornwood", "dwarf_grudges", "reptile_lurkers", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "elf_thornwood", "dwarf_grudges", "reptile_lurkers", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>The smart levels research the discovery techs they have opened after this many of their usual order.</summary>
@@ -265,6 +265,7 @@ public sealed partial class AiPlayer
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
             Glamour(sim, issue); // the Fey's illusions (AiPlayer.Glamour.cs)
+            Darkness(sim, issue); // Clan Kage's palls of darkness on rival shooters (AiPlayer.Darkness.cs)
             FairyPaths(sim, hall, issue); // the Fey's soldiers home through their fairy rings (AiPlayer.FairyPaths.cs)
             Bloom(sim, issue);
             if (Hard) HardArmy(sim, hall, issue);

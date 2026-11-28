@@ -12,7 +12,9 @@ namespace Rts.Game;
 /// out in its last seconds. A cloud shows where you can see its middle; the units in it are hidden by the rules.
 /// Their shadow steps (see <see cref="CombatSystem.ShadowSteps"/>) as a swirl of dark violet puffs where the units went
 /// into the shadows and where they came out, for a moment after the step, where you can see. The Fey's fairy paths (see
-/// <see cref="CombatSystem.FairyPaths"/>) the same way at both rings, in pale green fey light.
+/// <see cref="CombatSystem.FairyPaths"/>) the same way at both rings, in pale green fey light. Their palls of darkness
+/// (see <see cref="CombatSystem.Palls"/>) as a heap of near-black voxel puffs as wide as the pall reaches, where you can
+/// see its middle.
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -25,7 +27,7 @@ varying float v_shade;
 varying float v_world_y;
 varying float v_dark;
 void vertex() {
-    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light
+    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness
     v_dark = c.w;
     float t = TIME * 0.6 + c.x * 40.0;
     vec3 churn = vec3(sin(t), sin(t * 0.7 + 1.3) * 0.5 + 0.5, cos(t * 0.8)) * 0.18;
@@ -39,13 +41,17 @@ void fragment() {
     vec3 grey = vec3(v_shade, v_shade, v_shade * 1.03);
     vec3 shadow = vec3(0.19, 0.08, 0.30) + vec3(0.10, 0.04, 0.14) * (v_shade - 0.52) * 6.0;
     vec3 fey = vec3(0.55, 0.95, 0.55) + vec3(0.35, 0.10, 0.25) * fract(v_shade * 13.0);
-    ALBEDO = v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
-    ALPHA = v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
+    vec3 night = vec3(0.035, 0.025, 0.06) + vec3(0.03, 0.015, 0.05) * fract(v_shade * 11.0);
+    ALBEDO = v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
+    ALPHA = v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
 }
 ";
 
     /// <summary>Puffs drawn for each cloud.</summary>
     private const int Puffs = 44;
+
+    /// <summary>Puffs drawn for each pall of darkness.</summary>
+    private const int PallPuffs = 110;
 
     /// <summary>Puffs drawn at each end of a shadow step.</summary>
     private const int StepPuffs = 22;
@@ -104,8 +110,30 @@ void fragment() {
             if (_fog.Sees(fp.FromX, fp.FromZ)) ends.Add((fp.FromX + 0.5f, fp.FromY, fp.FromZ + 0.5f, age, left, seed, 2));
             if (_fog.Sees(fp.ToX, fp.ToZ)) ends.Add((fp.ToX + 0.5f, fp.ToY, fp.ToZ + 0.5f, age, left, seed * 31 + 7, 2));
         }
-        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs;
+        var palls = new List<CombatSystem.DarkPall>();
+        foreach (var pl in _sim.Combat.Palls)
+            if (_fog.Sees(pl.X, pl.Z)) palls.Add(pl);
+        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs;
         int k = 0;
+        var dark = _sim.Content.Combat.Darkness;
+        foreach (var pl in palls)
+        {
+            float age = (_sim.Tick - pl.Cast) / tps, left = pl.Left / tps;
+            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            for (int p = 0; p < PallPuffs; p++)
+            {
+                // A dome of dark over the spot, as wide as it reaches, thick to the ground.
+                uint h = Hash((uint)(pl.Cast * 37 + pl.Owner * 11 + p * 977));
+                float a = (h & 1023) / 1023f * Mathf.Tau;
+                float d = MathF.Sqrt(((h >> 10) & 1023) / 1023f) * dark.Radius * swell;
+                float up = ((h >> 20) & 255) / 255f * (1.6f + dark.Height * 0.6f) * (1f - 0.6f * d / Math.Max(1, dark.Radius));
+                float size = 0.9f + ((h >> 28) & 15) / 15f * 1.0f;
+                var at = new Vector3((pl.X + 0.5f + MathF.Cos(a) * d) * s, (pl.Y + 0.4f + up) * s, (pl.Z + 0.5f + MathF.Sin(a) * d) * s);
+                _multi.SetInstanceTransform(k, new Transform3D(Basis.FromScale(Vector3.One * size), at));
+                _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, swell, 3));
+                k++;
+            }
+        }
         foreach (var e in ends)
         {
             float swell = Mathf.Clamp(e.Age / 0.3f, 0f, 1f), thick = Mathf.Clamp(e.Left / 1.2f, 0f, 1f);

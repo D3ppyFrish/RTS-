@@ -321,6 +321,12 @@ public enum TechEffectType : byte
     /// another (see <see cref="FairyPathCommand"/>). The numbers are in the role table (<see cref="CombatRules.FairyPaths"/>).
     /// </summary>
     FairyPaths,
+    /// <summary>
+    /// Clan Kage's Blinding dark: matching units can cast a pall of darkness on a spot near them (see
+    /// <see cref="DarknessCommand"/>): enemies in it see and fight nothing further than right beside them, and it counts
+    /// as shadow. The numbers are in the role table (<see cref="CombatRules.Darkness"/>).
+    /// </summary>
+    Darkness,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

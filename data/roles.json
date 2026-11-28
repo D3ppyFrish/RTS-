@@ -61,6 +61,12 @@
 // can kill), and every "every" seconds passes the sickness to the nearest unit of its owner's within "spread" columns
 // that is not sick. One over it (or cured by a healer) cannot catch it again for "immune" seconds. First guesses.
 //
+// darkness: units that can cast darkness (a tech's darkness effect, Clan Kage's Blinding dark, their shadow casters) cast a
+// pall on a spot up to "range" columns off, for "mana" mana: for "time" seconds it hangs "radius" columns round and
+// "height" levels up and down. Units in it hostile to the caster's side see no further than "sight" columns: they pick,
+// keep and answer no target further off, so their archers cannot shoot out of it. It counts as shadow (no daylight, a
+// spot to shadow step to or from). Each caster then waits "wait" seconds before the next. First guesses for playtesting.
+//
 // climb: units that can climb walls (a tech's wall_climbing effect, Clan Kage's Wall climbing) climb up the face of a
 // wall, gate, tower or cliff from the ground beside it, or down one, without a ladder: from 2 to "height" levels, "time"
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
@@ -77,6 +83,7 @@
   "glamour": { "count": 3, "unit": "sprite", "spread": 2, "time": 20, "mana": 15, "wait": 40 },
   "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
+  "darkness": { "range": 10, "radius": 4, "height": 2, "time": 12, "sight": 2, "mana": 20, "wait": 60 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },
   "shieldWall": { "front": 25, "charge": 25, "repel": 100, "stagger": 2, "drop": 1, "cover": 1.5 },
