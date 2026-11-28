@@ -1245,7 +1245,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1328,6 +1328,20 @@ public static class ContentLoader
                     Ticks = (glam.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
                     Mana = glam.Int("mana", 0, 1000, 15),
                     WaitTicks = (glam.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(40), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "darkness", "{ \"range\": 10, \"radius\": 4, \"height\": 2, \"time\": 12, \"sight\": 2, \"mana\": 20, \"wait\": 60 }") is { } dark)
+            {
+                dark.Keys("range", "radius", "height", "time", "sight", "mana", "wait");
+                combat.Darkness = new DarknessRules
+                {
+                    Range = dark.Int("range", 1, 100, 10),
+                    Radius = dark.Int("radius", 1, 16, 4),
+                    Height = dark.Int("height", 0, 8, 2),
+                    Ticks = (dark.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(12), required: false) * Tps).RoundToInt(),
+                    Sight = dark.Int("sight", 0, 16, 2),
+                    Mana = dark.Int("mana", 0, 1000, 20),
+                    WaitTicks = (dark.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "fairyPaths", "{ \"gather\": 3, \"carry\": 12, \"spread\": 3, \"mana\": 2, \"wait\": 30 }") is { } paths)
@@ -1554,6 +1568,7 @@ public static class ContentLoader
                     case TechEffectType.WallClimbing:
                     case TechEffectType.Glamour:
                     case TechEffectType.Plague:
+                    case TechEffectType.Darkness:
                     {
                         o.Keys("type", "role", "unit");
                         UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
@@ -1572,6 +1587,7 @@ public static class ContentLoader
                                 TechEffectType.WallClimbing => "needs a \"role\" or a \"unit\": which units can climb walls",
                                 TechEffectType.Glamour => "needs a \"role\" or a \"unit\": which units can weave illusions",
                                 TechEffectType.Plague => "needs a \"role\" or a \"unit\": whose blows carry the plague",
+                                TechEffectType.Darkness => "needs a \"role\" or a \"unit\": which units can cast darkness",
                                 _ => "needs a \"role\" or a \"unit\": which units can form the wall",
                             });
                         effects.Add(new TechEffect { Type = type, Role = role, Unit = unit });

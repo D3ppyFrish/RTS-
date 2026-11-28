@@ -216,6 +216,7 @@ public sealed partial class CombatSystem
         HashShadowSteps(Mix);
         HashGlamour(Mix);
         HashFairyPaths(Mix);
+        HashDarkness(Mix);
         return h;
     }
 
@@ -275,6 +276,7 @@ public sealed partial class CombatSystem
         StepShadowSteps();
         StepGlamour();
         StepFairyPaths();
+        StepDarkness();
         BuildGrid();
         StepPlague();
         Rally();
@@ -355,6 +357,14 @@ public sealed partial class CombatSystem
             u.Target[i] = u.TargetBuilding[i] = 0;
             return;
         }
+        // Blinded in a pall of darkness, it cannot see the unit it was ordered to attack further off: it stands and keeps
+        // the order for when the dark lifts (CombatSystem.Darkness.cs).
+        if (u.Combat[i] == CombatOrder.Attack && u.Target[i] != 0 && _palls.Count > 0 && u.IndexOf(u.Target[i]) is var ot && ot >= 0
+            && BlindedFrom(i, ot))
+        {
+            if (u.Order[i] == UnitOrder.Chase) Halt(i);
+            return;
+        }
         if (!FindTarget(i, def, out int t, out var b))
         {
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
@@ -425,7 +435,8 @@ public sealed partial class CombatSystem
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
-                && !Veiled(i, t)) // lost in the smoke (CombatSystem.Smoke.cs)
+                && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
+                && !BlindedFrom(i, t)) // out of sight in the dark (CombatSystem.Darkness.cs)
                 return true;
             t = -1;
             u.Target[i] = 0;
@@ -455,6 +466,7 @@ public sealed partial class CombatSystem
         if (guarding && t >= 0 && t != by && !NearCharge(i, t, RangeOf(i)) && t != ChargeAttacker(i)) t = -1;
         if (t >= 0 && hold && !Within(i, t, Reach(i, def, t))) t = -1;
         if (t >= 0 && Veiled(i, t)) t = -1; // nobody fights in the smoke (CombatSystem.Smoke.cs)
+        if (t >= 0 && BlindedFrom(i, t)) t = -1; // nor sees far in the dark (CombatSystem.Darkness.cs)
         if (t < 0) return false;
         u.Target[i] = u.Id[t];
         u.ChaseRetry[i] = 0;
@@ -487,6 +499,12 @@ public sealed partial class CombatSystem
         int darkPct = cond.SightPercent(ox, oz, false);
         int litPct = cond.Lights.Any ? cond.SightPercent(ox, oz, true) : darkPct;
         Fix64 darkSight = def.Sight * darkPct / 100, litSight = def.Sight * litPct / 100;
+        // Blinded in a pall of darkness, it sees only what is right beside it (CombatSystem.Darkness.cs).
+        if (Blinded(i))
+        {
+            darkSight = Fix64.Min(darkSight, BlindSight);
+            litSight = Fix64.Min(litSight, BlindSight);
+        }
         Fix64 widest = def.IsRanged ? litSight * HighGroundBonus : litSight;
         int best = -1;
         Fix64 bestD = Fix64.MaxValue, closest = def.MinRange * def.MinRange;
@@ -569,6 +587,7 @@ public sealed partial class CombatSystem
         var c = _sim.Conditions;
         bool lit = c.Lights.Lit(U.X[t].FloorToInt(), U.Z[t].FloorToInt());
         var s = def.Sight * c.SightPercent(U.X[i].FloorToInt(), U.Z[i].FloorToInt(), lit) / 100;
+        if (Blinded(i)) return Fix64.Min(s, BlindSight); // in a pall of darkness (CombatSystem.Darkness.cs)
         return def.IsRanged && U.Y[i] - U.Y[t] >= HighGround ? s * HighGroundBonus : s;
     }
 

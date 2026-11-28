@@ -76,7 +76,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Sabotage, Climb, FairyPath, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Sabotage, Climb, FairyPath, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -271,6 +271,10 @@ public partial class PlayerControl : Node
                             StepAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.Darkness:
+                            DarkAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Sabotage:
                             SabotageAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -412,6 +416,7 @@ public partial class PlayerControl : Node
             case Key.S when key.CtrlPressed: ToggleStampede(); break;
             case Key.G when key.CtrlPressed: ToggleGaze(); break;
             case Key.H when key.CtrlPressed: ToggleShadowStep(); break;
+            case Key.T when key.CtrlPressed: ToggleDarkness(); break;
             case Key.N when key.CtrlPressed: ToggleSabotage(); break;
             case Key.K when key.CtrlPressed: ToggleClimb(); break;
             case Key.V when key.ShiftPressed: DefendTown(); break;
@@ -1638,6 +1643,58 @@ public partial class PlayerControl : Node
         if (!any) return;
         _sim.Schedule(_sim.Tick, new ClimbCommand(LocalPlayer, ready.ToArray(), x, z));
         _rings.ShowMarker(new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The selected shadow casters of yours that can cast darkness (see <see cref="Rts.Sim.Content.TechEffectType.Darkness"/>), ready or not.</summary>
+    public List<int> OwnDarkeners()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => !_sim.Combat.CanDarken(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>
+    /// Whether one of the selected shadow casters can cast darkness on the ground under the mouse, and if not why (the
+    /// best reason among them); null with no ready caster selected or no ground under the mouse.
+    /// </summary>
+    public DarkResult? DarkHere()
+    {
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return null;
+        DarkResult? best = null;
+        foreach (int id in OwnDarkeners())
+        {
+            int i = _sim.Units.IndexOf(id);
+            if (!_sim.Combat.ReadyToDarken(i)) continue;
+            var why = _sim.Combat.CanCastDarkness(i, x, z);
+            if (why == DarkResult.Ok) return why;
+            if (best == null || why == DarkResult.NoMana) best = why;
+        }
+        return best;
+    }
+
+    /// <summary>The Blinding dark button and key (Ctrl+T): with a ready shadow caster selected, click where the dark falls.</summary>
+    public void ToggleDarkness()
+    {
+        if (Tool == ToolMode.Darkness) SetTool(ToolMode.Select);
+        else if (OwnDarkeners().Exists(id => _sim.Combat.ReadyToDarken(_sim.Units.IndexOf(id)))) SetTool(ToolMode.Darkness);
+    }
+
+    /// <summary>
+    /// The nearest ready shadow caster selected casts a pall of darkness on the ground under the mouse; then the tool is
+    /// put away. A spot none can reach keeps the tool out.
+    /// </summary>
+    private void DarkAt(Vector2 screen)
+    {
+        var casters = OwnDarkeners();
+        if (!casters.Exists(id => _sim.Combat.ReadyToDarken(_sim.Units.IndexOf(id))))
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || DarkHere() != DarkResult.Ok) return;
+        _sim.Schedule(_sim.Tick, new DarknessCommand(LocalPlayer, casters.ToArray(), x, z));
         Changed?.Invoke();
         SetTool(ToolMode.Select);
     }
@@ -3082,7 +3139,7 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
@@ -3238,6 +3295,15 @@ public partial class PlayerControl : Node
         int n = 0;
         for (int i = 0; i < _sim.Units.Count; i++)
             if (_sim.Units.Owner[i] == LocalPlayer && _sim.Combat.Hiding(i)) n++;
+        return n;
+    }
+
+    /// <summary>Units of anyone's blinded by a pall of darkness (Clan Kage's Blinding dark).</summary>
+    private int Blinded()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Combat.Blinded(i)) n++;
         return n;
     }
 
