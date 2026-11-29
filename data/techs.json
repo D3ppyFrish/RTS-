@@ -24,6 +24,9 @@
 //                                         soft a while (numbers: molt in roles.json)
 //   smoke_bombs   { role or unit }        those units can throw a smoke bomb at their feet: a cloud no enemy sees into
 //                                         through the fog and nobody fights in (numbers: smoke in roles.json)
+//   caltrops      { role or unit }        those units can scatter caltrops at their feet: enemies on them are cut and
+//                                         hobbled, and with fog of war on the enemy does not see them (numbers:
+//                                         caltrops in roles.json)
 //   glamour       { role or unit }        those units can weave illusions round them: decoys that deal nothing and fade at
 //                                         the first blow (numbers: glamour in roles.json)
 //   fairy_paths                           the player's units standing by one of their finished fairy rings can step
@@ -162,6 +165,9 @@
   { "id": "kage_smoke_bombs", "icon": "smoke_bomb", "name": "Smoke bombs", "faction": "kage", "description": "Kunoichi, shinobi and shuriken throwers carry smoke bombs. One thrown at a unit's feet hangs in a cloud 3 columns round for 8 seconds: nobody in it is seen by the enemy through the fog, and nobody in it fights or is fought unit to unit, so your units can slip out of a losing fight. Each thrower needs 45 seconds before the next.",
     "cost": { "food": 40, "wood": 30 }, "researchTime": 40,
     "effects": [ { "type": "smoke_bombs", "unit": "kunoichi" }, { "type": "smoke_bombs", "unit": "shinobi" }, { "type": "smoke_bombs", "unit": "shuriken_thrower" } ] },
+  { "id": "kage_caltrops", "icon": "caltrops", "name": "Caltrops", "faction": "kage", "description": "Kunoichi, shinobi and shuriken throwers carry pouches of iron caltrops. One scatters them at its feet, 2 columns round, and they lie there a minute: every enemy on them loses 3 hit points a second, whatever its armour, and limps at half pace for 4 seconds after. Your own units walk over them unharmed, and under the fog of war the enemy does not see them. Scatter them on the run and whoever gives chase limps. Each scatterer needs 40 seconds before the next.",
+    "cost": { "food": 30, "wood": 30, "iron": 10 }, "researchTime": 35, "requires": [ "kage_smoke_bombs" ],
+    "effects": [ { "type": "caltrops", "unit": "kunoichi" }, { "type": "caltrops", "unit": "shinobi" }, { "type": "caltrops", "unit": "shuriken_thrower" } ] },
   { "id": "kage_shadow_step", "icon": "shadow_step", "name": "Shadow step", "faction": "kage", "description": "Shadow casters learn to walk the shadows. A caster takes up to 7 of your units standing within 5 columns of it through the shadows to any spot up to 80 columns off that you have seen, and they step out there at once. Both ends must lie out of the daylight: at dusk, by night, underground, under the trees or in the shadowed wilds. 30 mana; each caster then needs 90 seconds.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 45, "requires": [ "basic_magic" ],
     "effects": [ { "type": "shadow_step", "unit": "shadow_caster" } ] },

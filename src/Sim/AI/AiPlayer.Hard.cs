@@ -68,7 +68,7 @@ public sealed partial class AiPlayer
     {
         "farming", "tools", "crop_rotation", "deep_warrens", "horse_breeding", "roads", "carts", "archery", "masonry",
         "settler_guilds", "settler_bell", "orc_beast_pens", "orc_war_drums", "deep_chitin", "deep_swarm", "sapping", "basic_magic", "smelting",
-        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>What the player has, counted once each time Hard looks at its economy.</summary>

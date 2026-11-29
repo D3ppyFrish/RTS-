@@ -115,7 +115,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -775,6 +775,19 @@ public partial class Hud : CanvasLayer
         _smokeButton.Pressed += () => _control.ThrowSmoke();
         _smokeButton.Visible = false;
         column.AddChild(_smokeButton);
+
+        var caltrops = _sim.Content.Combat.Caltrops;
+        _caltropsButton = MakeToolButton("Caltrops  [Ctrl+F]");
+        _caltropsButton.Name = "caltrops";
+        _caltropsButton.ToggleMode = false;
+        _caltropsButton.Icon = UiIcons.Get("caltrops");
+        _caltropsButton.TooltipText = $"The selected units scatter caltrops at their feet (one patch for each group standing together), without stopping: " +
+            $"for {caltrops.Ticks / Simulation.TicksPerSecond} seconds every enemy on them, {caltrops.Radius} columns round, loses {caltrops.Damage} hit points a second " +
+            $"and limps at {caltrops.Pace}% pace. Your own units walk over them unharmed, and under the fog of war the enemy does not see them. " +
+            $"Scatter them on the run and whoever gives chase limps. Each scatterer then needs {caltrops.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Caltrops.)";
+        _caltropsButton.Pressed += () => _control.ScatterCaltrops();
+        _caltropsButton.Visible = false;
+        column.AddChild(_caltropsButton);
         var glamour = _sim.Content.Combat.Glamour;
         _glamourButton = MakeToolButton("Glamour  [Ctrl+L]");
         _glamourButton.Name = "glamour";
@@ -1501,6 +1514,28 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Caltrops button: shown with units that can scatter caltrops selected, greyed out with the seconds left until
+    /// one of them is ready.
+    /// </summary>
+    private void RefreshCaltrops()
+    {
+        var scatterers = _control.OwnScatterers();
+        _caltropsButton.Visible = scatterers.Count > 0;
+        if (scatterers.Count == 0) return;
+        var u = _sim.Units;
+        int ready = 0, wait = int.MaxValue;
+        foreach (int id in scatterers)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToCaltrop(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.CaltropWait[i]));
+        }
+        _caltropsButton.Disabled = ready == 0;
+        _caltropsButton.Text = ready > 0 ? "Caltrops  [Ctrl+F]"
+            : $"Caltrops ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+    }
+
+    /// <summary>
     /// The Glamour button: shown with enchanters that can weave illusions selected, greyed out with the seconds left until
     /// one of them is ready, or while there is too little mana.
     /// </summary>
@@ -1789,6 +1824,7 @@ public partial class Hud : CanvasLayer
         RefreshCharge();
         RefreshMolt();
         RefreshSmoke();
+        RefreshCaltrops();
         RefreshGlamour();
         RefreshShadowStep();
         RefreshDarkness();
@@ -2815,7 +2851,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -2857,7 +2893,8 @@ public partial class Hud : CanvasLayer
                 : u.PenFor[i] != 0 ? "    going into the beast pen"
                 : u.Tired[i] > 0 ? $"    tired after the stampede ({(u.Tired[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Webbed[i] > 0 ? $"    caught in a web ({(u.Webbed[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
-                : u.Hobbled[i] > 0 ? $"    hobbled by a raptor's bite ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
+                : _sim.Combat.Spiked(i) ? "    on caltrops: cut and limping"
+                : u.Hobbled[i] > 0 ? $"    hobbled ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Bewitched[i] > 0 ? $"    bewitched by the Wild Hunt, {u.BewitchCut[i]}% weaker ({(u.Bewitched[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : _sim.Combat.Charging(i) ? "    charging: its next blow gores"
                 : def.CanAttack ? $"    {StanceName(u.Stance[i])}" : "";

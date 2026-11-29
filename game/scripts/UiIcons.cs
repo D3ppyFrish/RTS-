@@ -225,6 +225,12 @@ public static class UiIcons
             "......ss.ll.", ".....slls.ls", "..f...ss..s.", ".fyf........", "..fk........", "...k........",
             "..kkkkk.....", ".kcCCcck....", "kcCcccccks..", "kcccccccksl.", ".kcccccksll.", "..kkkkk..ss.",
         },
+        // Caltrops: three four-pointed iron spikes scattered on the ground, a drop of blood on one.
+        ["caltrops"] = new[]
+        {
+            "....l.......", "....i.......", "..kiIik.....", "....I.......", "...k.k...l..", ".........i..",
+            ".......kiIik", ".l.......I..", ".i......k.k.", "kiIik.......", "..I....r....", ".k.k...R....",
+        },
         // Glamour: a little winged fey and two shimmering copies of it, with sparks of magic.
         ["glamour"] = new[]
         {

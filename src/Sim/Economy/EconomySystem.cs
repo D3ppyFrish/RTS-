@@ -40,6 +40,7 @@ public sealed class PlayerEconomy
         ShieldWall = new bool[content.Units.Count];
         Molt = new bool[content.Units.Count];
         Smoke = new bool[content.Units.Count];
+        Caltrops = new bool[content.Units.Count];
         ShadowStep = new bool[content.Units.Count];
         Glamour = new bool[content.Units.Count];
         Sabotage = new bool[content.Units.Count];
@@ -120,6 +121,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Molt;
     /// <summary>Which unit types (by index) can throw smoke bombs (see <see cref="TechEffectType.SmokeBombs"/>).</summary>
     internal readonly bool[] Smoke;
+    /// <summary>Which unit types (by index) can scatter caltrops (see <see cref="TechEffectType.Caltrops"/>).</summary>
+    internal readonly bool[] Caltrops;
     /// <summary>Which unit types (by index) can step through the shadows (see <see cref="TechEffectType.ShadowStep"/>).</summary>
     internal readonly bool[] ShadowStep;
     /// <summary>Which unit types (by index) can weave illusions (see <see cref="TechEffectType.Glamour"/>).</summary>

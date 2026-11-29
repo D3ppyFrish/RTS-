@@ -165,6 +165,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can throw smoke bombs (a <see cref="TechEffectType.SmokeBombs"/> tech).</summary>
     public bool CanSmoke(int player, UnitDef def) => Find(player)?.Smoke[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type can scatter caltrops (a <see cref="TechEffectType.Caltrops"/> tech).</summary>
+    public bool CanCaltrop(int player, UnitDef def) => Find(player)?.Caltrops[def.Index] ?? false;
+
     /// <summary>True if the player's units of this type can step through the shadows (a <see cref="TechEffectType.ShadowStep"/> tech).</summary>
     public bool CanShadowStep(int player, UnitDef def) => Find(player)?.ShadowStep[def.Index] ?? false;
 
@@ -288,6 +291,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.ShieldWall);
         Array.Clear(p.Molt);
         Array.Clear(p.Smoke);
+        Array.Clear(p.Caltrops);
         Array.Clear(p.ShadowStep);
         Array.Clear(p.Glamour);
         Array.Clear(p.Sabotage);
@@ -338,6 +342,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.SmokeBombs:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Smoke[d.Index] = true;
+                        break;
+                    case TechEffectType.Caltrops:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.Caltrops[d.Index] = true;
                         break;
                     case TechEffectType.Glamour:
                         foreach (var d in units)

@@ -289,6 +289,12 @@ public enum TechEffectType : byte
     /// </summary>
     SmokeBombs,
     /// <summary>
+    /// Clan Kage's Caltrops: matching units can scatter caltrops at their feet (see <see cref="CaltropsCommand"/>): for a
+    /// while, enemy units on them are cut and hobbled, and with fog of war on their enemies do not see them. The numbers
+    /// are in the role table (<see cref="CombatRules.Caltrops"/>).
+    /// </summary>
+    Caltrops,
+    /// <summary>
     /// Clan Kage's Shadow step: matching units can step through the shadows, with the units of theirs round them, to a
     /// spot their side has seen (see <see cref="ShadowStepCommand"/>). The numbers are in the role table
     /// (<see cref="CombatRules.ShadowStep"/>).

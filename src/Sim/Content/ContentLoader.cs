@@ -1300,7 +1300,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "ward", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "ward", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1355,6 +1355,20 @@ public static class ContentLoader
                     Height = smoke.Int("height", 0, 8, 2),
                     Ticks = (smoke.Decimal("time", Fix64.One, Fix64.FromInt(120), Fix64.FromInt(8), required: false) * Tps).RoundToInt(),
                     WaitTicks = (smoke.Decimal("wait", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(45), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "caltrops", "{ \"radius\": 2, \"height\": 1, \"time\": 60, \"damage\": 3, \"pace\": 50, \"hobble\": 4, \"wait\": 40 }") is { } caltrops)
+            {
+                caltrops.Keys("radius", "height", "time", "damage", "pace", "hobble", "wait");
+                combat.Caltrops = new CaltropRules
+                {
+                    Radius = caltrops.Int("radius", 1, 8, 2),
+                    Height = caltrops.Int("height", 0, 4, 1),
+                    Ticks = (caltrops.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
+                    Damage = caltrops.Int("damage", 0, 100, 3),
+                    Pace = caltrops.Int("pace", 1, 100, 50),
+                    HobbleTicks = (caltrops.Decimal("hobble", Fix64.Zero, Fix64.FromInt(60), Fix64.FromInt(4), required: false) * Tps).RoundToInt(),
+                    WaitTicks = (caltrops.Decimal("wait", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(40), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "shadowStep", "{ \"range\": 80, \"gather\": 5, \"carry\": 8, \"spread\": 3, \"mana\": 30, \"wait\": 90 }") is { } step)
@@ -1632,6 +1646,7 @@ public static class ContentLoader
                     case TechEffectType.ShieldWall:
                     case TechEffectType.Molt:
                     case TechEffectType.SmokeBombs:
+                    case TechEffectType.Caltrops:
                     case TechEffectType.ShadowStep:
                     case TechEffectType.Sabotage:
                     case TechEffectType.WallClimbing:
@@ -1652,6 +1667,7 @@ public static class ContentLoader
                             {
                                 TechEffectType.Molt => "needs a \"role\" or a \"unit\": which units can molt",
                                 TechEffectType.SmokeBombs => "needs a \"role\" or a \"unit\": which units can throw smoke bombs",
+                                TechEffectType.Caltrops => "needs a \"role\" or a \"unit\": which units can scatter caltrops",
                                 TechEffectType.ShadowStep => "needs a \"role\" or a \"unit\": which units can step through the shadows",
                                 TechEffectType.Sabotage => "needs a \"role\" or a \"unit\": which units can sabotage enemy buildings",
                                 TechEffectType.WallClimbing => "needs a \"role\" or a \"unit\": which units can climb walls",

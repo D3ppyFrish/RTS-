@@ -429,6 +429,11 @@ public sealed class UnitStore
     public int[] SmokeWait = Array.Empty<int>();
 
     /// <summary>
+    /// Caltrops (Clan Kage's, see <see cref="CaltropsCommand"/>): ticks the unit waits before it can scatter more.
+    /// </summary>
+    public int[] CaltropWait = Array.Empty<int>();
+
+    /// <summary>
     /// Shadow step (Clan Kage's, see <see cref="ShadowStepCommand"/>): ticks the caster waits before it can step again.
     /// </summary>
     public int[] StepWait = Array.Empty<int>();
@@ -610,7 +615,7 @@ public sealed class UnitStore
         GoreStill[i] = 0;
         Stunned[i] = 0;
         DrumLeft[i] = DrumWait[i] = ChargeMark[i] = ChargeLeft[i] = ChargeBlow[i] = 0;
-        SmokeWait[i] = StepWait[i] = SabotageWait[i] = 0;
+        SmokeWait[i] = CaltropWait[i] = StepWait[i] = SabotageWait[i] = 0;
         Illusion[i] = GlamourWait[i] = DarkWait[i] = WardWait[i] = Called[i] = 0;
         Penned[i] = PenFor[i] = RunStage[i] = RunDef[i] = Tired[i] = Webbed[i] = WebPace[i] = Hobbled[i] = HobblePace[i] = Bewitched[i] = BewitchCut[i] = Poisoned[i] = PoisonRate[i] = SpitWait[i] = 0;
         Plagued[i] = PlagueFree[i] = 0;
@@ -714,7 +719,7 @@ public sealed class UnitStore
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]);
             Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
-            Mix(SmokeWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]);
+            Mix(SmokeWait[i]); Mix(CaltropWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(WardWait[i]); Mix(Called[i]);
             Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
@@ -754,7 +759,7 @@ public sealed class UnitStore
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from];
         GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
-        SmokeWait[to] = SmokeWait[from]; StepWait[to] = StepWait[from]; SabotageWait[to] = SabotageWait[from];
+        SmokeWait[to] = SmokeWait[from]; CaltropWait[to] = CaltropWait[from]; StepWait[to] = StepWait[from]; SabotageWait[to] = SabotageWait[from];
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; WardWait[to] = WardWait[from]; Called[to] = Called[from];
         ChargeMark[to] = ChargeMark[from]; ChargeLeft[to] = ChargeLeft[from]; ChargeBlow[to] = ChargeBlow[from];
         Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; SpitWait[to] = SpitWait[from];
@@ -801,7 +806,7 @@ public sealed class UnitStore
         Array.Resize(ref Stunned, capacity);
         Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity);
         Array.Resize(ref DrumLeft, capacity); Array.Resize(ref DrumWait, capacity);
-        Array.Resize(ref SmokeWait, capacity); Array.Resize(ref StepWait, capacity); Array.Resize(ref SabotageWait, capacity);
+        Array.Resize(ref SmokeWait, capacity); Array.Resize(ref CaltropWait, capacity); Array.Resize(ref StepWait, capacity); Array.Resize(ref SabotageWait, capacity);
         Array.Resize(ref Illusion, capacity); Array.Resize(ref GlamourWait, capacity); Array.Resize(ref DarkWait, capacity); Array.Resize(ref WardWait, capacity); Array.Resize(ref Called, capacity);
         Array.Resize(ref ChargeMark, capacity); Array.Resize(ref ChargeLeft, capacity); Array.Resize(ref ChargeBlow, capacity);
         Array.Resize(ref Penned, capacity); Array.Resize(ref PenFor, capacity); Array.Resize(ref RunStage, capacity);
