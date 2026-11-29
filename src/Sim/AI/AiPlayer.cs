@@ -102,7 +102,7 @@ public sealed partial class AiPlayer
     public static readonly string[] TechOrder =
     {
         "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
-        "orc_war_drums", "orc_beast_pens", "deep_chitin", "deep_swarm", "settler_guilds", "deep_warrens", "roads", "carts", "smelting",
+        "orc_war_drums", "orc_beast_pens", "deep_chitin", "deep_swarm", "settler_guilds", "settler_bell", "deep_warrens", "roads", "carts", "smelting",
         "settler_drill", "elf_thornwood", "elf_treants", "dwarf_grudges", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "silk_knives", "field_dressings", "field_hospital",
     };
 
@@ -262,6 +262,7 @@ public sealed partial class AiPlayer
             if (Skilled) Kindle(sim, hall, issue);
             if (Smart) Raid(sim, raw);
             if (Smart) Sabotage(sim, raw);
+            Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
             Glamour(sim, issue); // the Fey's illusions (AiPlayer.Glamour.cs)

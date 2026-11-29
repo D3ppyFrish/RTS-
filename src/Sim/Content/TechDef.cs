@@ -339,6 +339,14 @@ public enum TechEffectType : byte
     /// <see cref="TechEffect.Most"/> percent (see <c>Units/CombatSystem.Swarm.cs</c>).
     /// </summary>
     Swarm,
+    /// <summary>
+    /// The Settlers' Watch bell: the player's town halls can ring the bell (see <see cref="RingBellCommand"/>): for the
+    /// effect's <see cref="TechEffect.Ticks"/> the player's workers within <see cref="TechEffect.Radius"/> columns of the hall
+    /// drop their work and defend the town, their blows dealing <see cref="TechEffect.Percent"/> more, and they do not
+    /// break; then they go back to work. The hall's bell then rests <see cref="TechEffect.Wait"/> ticks, counted from the
+    /// ringing (see <c>Units/CombatSystem.Bell.cs</c>).
+    /// </summary>
+    TownBell,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
@@ -403,6 +411,8 @@ public sealed class TechEffect
     public int Most { get; init; }
     /// <summary>For a swarm effect: how many columns off the units it counts may stand.</summary>
     public int Radius { get; init; }
+    /// <summary>For the watch bell: ticks, from the ringing, before a hall's bell can be rung again.</summary>
+    public int Wait { get; init; }
 
     /// <summary>True if a unit effect applies to units of this type.</summary>
     public bool AppliesTo(UnitDef def) =>

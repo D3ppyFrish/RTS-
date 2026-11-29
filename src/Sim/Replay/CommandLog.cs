@@ -52,6 +52,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 59 shieldwall 0 on 1,2,3          (a shield wall raised; off: lowered)
 /// 59 molt 0 1,2,3                    (badly hurt units molt)
 /// 59 charge 1 7                     (player 1's war drummer 7 beats the charge)
+/// 59 bell 0 1                       (player 0's town hall 1 rings its watch bell)
 /// 59 pen 1 12 7,8                   (player 1's beasts 7 and 8 go into beast pen 12)
 /// 59 stampede 1 12 40 50 60 50      (player 1 looses beast pen 12's beasts along the line from 40,50 to 60,50)
 /// 59 unpen 1 12                     (player 1 lets beast pen 12's beasts out)
@@ -269,6 +270,7 @@ public sealed class CommandLog
                 DarknessCommand dk => string.Create(ci, $"{tick} darkness {dk.PlayerId} {dk.X} {dk.Z} {Ids(dk.Units)}"),
                 WardCommand wd => string.Create(ci, $"{tick} ward {wd.PlayerId} {wd.X} {wd.Z} {Ids(wd.Units)}"),
                 FairyPathCommand fp => string.Create(ci, $"{tick} fairypath {fp.PlayerId} {fp.Ring} {Ids(fp.Units)}"),
+                RingBellCommand rb => string.Create(ci, $"{tick} bell {rb.PlayerId} {rb.Building}"),
                 ShadowStepCommand ss => string.Create(ci, $"{tick} shadowstep {ss.PlayerId} {ss.X} {ss.Z} {Ids(ss.Units)}"),
                 FellCommand fl => string.Create(ci, $"{tick} fell {fl.PlayerId} {fl.X} {fl.Z} {fl.DirX} {fl.DirZ} {Ids(fl.Units)}"),
                 KindleCommand kc => string.Create(ci, $"{tick} kindle {kc.PlayerId} {kc.X} {kc.Z} {Ids(kc.Units)}"),
@@ -443,6 +445,7 @@ public sealed class CommandLog
                             "darkness" => new DarknessCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "ward" => new WardCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "fairypath" => new FairyPathCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "bell" => new RingBellCommand(Int(f[2]), Int(f[3])),
                             "shadowstep" => new ShadowStepCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "fell" => new FellCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "kindle" => new KindleCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),

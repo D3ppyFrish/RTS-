@@ -83,7 +83,10 @@ public sealed partial class CombatSystem
         return b != null && b.Owner == u.Owner[i] && !b.Planned;
     }
 
-    /// <summary>True if guard i guards a town hall of its player's that has a governor: it is in the town guard.</summary>
+    /// <summary>
+    /// True if guard i guards a town hall of its player's that has a governor, or is a worker its watch bell called to
+    /// arms: it is in the town guard.
+    /// </summary>
     public bool TownGuard(int i) => TownHallGuarded(i) != null;
 
     /// <summary>The governed town hall guard i guards, or null if it is not in a town guard.</summary>
@@ -93,7 +96,7 @@ public sealed partial class CombatSystem
         if (u.Combat[i] != CombatOrder.Guard || u.GuardUnit[i] != 0) return null;
         var b = Buildings.Get(u.GuardBuilding[i]);
         return b != null && b.Owner == u.Owner[i] && !b.Planned && b.Def.Kind == BuildingKind.TownHall
-               && b.Governor != GovernorFocus.None ? b : null;
+               && (b.Governor != GovernorFocus.None || u.Called[i] > 0) ? b : null; // a worker called to arms by its bell too
     }
 
     /// <summary>How far from its charge guard i picks fights: the town for a town guard.</summary>
@@ -108,7 +111,8 @@ public sealed partial class CombatSystem
         var u = U;
         int n = 0;
         for (int i = 0; i < u.Count; i++)
-            if (u.Combat[i] == CombatOrder.Guard && u.GuardUnit[i] == 0 && u.GuardBuilding[i] == hall.Id && u.Owner[i] == hall.Owner) n++;
+            if (u.Combat[i] == CombatOrder.Guard && u.GuardUnit[i] == 0 && u.GuardBuilding[i] == hall.Id && u.Owner[i] == hall.Owner
+                && u.Called[i] == 0) n++; // workers called to arms by its bell are counted apart (CalledCount)
         return n;
     }
 

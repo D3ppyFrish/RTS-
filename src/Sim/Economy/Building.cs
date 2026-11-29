@@ -104,6 +104,12 @@ public sealed class Building
     /// </summary>
     public int PathWait { get; internal set; }
 
+    /// <summary>
+    /// The watch bell (the Settlers', see <see cref="RingBellCommand"/>): ticks until a town hall's bell can be rung again.
+    /// 0 when it is ready.
+    /// </summary>
+    public int BellWait { get; internal set; }
+
     /// <summary>Ticks left on the ingot being smelted (at a shrine, the crystal being channelled), or 0.</summary>
     public int SmeltTicks { get; internal set; }
 
@@ -311,7 +317,7 @@ public sealed class BuildingStore
             foreach (int s in b.Supply) Mix(s);
             foreach (int s in b.Due) Mix(s);
             Mix(b.RaidPlayer); Mix((int)b.Raid); Mix(b.RaidTicks); Mix(b.SmeltTicks);
-            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.PathWait);
+            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.PathWait); Mix(b.BellWait);
             Mix(b.Queue.Count);
             foreach (int q in b.Queue) Mix(q);
             Mix(b.TrainTicks);

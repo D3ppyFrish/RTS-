@@ -533,6 +533,13 @@ public sealed record WardCommand(int PlayerId, int[] Units, int X, int Z) : Unit
 public sealed record FairyPathCommand(int PlayerId, int[] Units, int Ring) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// The player's finished town hall <paramref name="Building"/> rings its watch bell, if they have the tech for it (see
+/// <see cref="Content.TechEffectType.TownBell"/>, the Settlers' Watch bell) and the bell is not resting: their workers near
+/// it are called to arms for a while and defend the town, then go back to work (see <c>Units/CombatSystem.Bell.cs</c>).
+/// </summary>
+public sealed record RingBellCommand(int PlayerId, int Building) : Command(PlayerId);
+
+/// <summary>
 /// Shadow step (Clan Kage's shadow casters, see <see cref="Content.TechEffectType.ShadowStep"/>): the first ready caster
 /// among the units takes itself and the others of them standing round it through the shadows to column
 /// (<paramref name="X"/>, <paramref name="Z"/>), a spot its side has seen, out of the daylight (see

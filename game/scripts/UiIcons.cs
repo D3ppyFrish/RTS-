@@ -535,6 +535,12 @@ public static class UiIcons
             "....kkkk....", "...kpwwpk...", "..kppwwppk..", "..kpkppkpk..", "k.kppppppk.k", "kOkkppppkkOk",
             "kObOkppkObOk", ".kObOkkObOk.", ".kOObOOObOk.", "..kOObbOOk..", "...kOOOOk...", "....kkkk....",
         },
+        // The watch bell: a bronze bell hung from a beam, its clapper swinging.
+        ["bell"] = new[]
+        {
+            "kkkkkkkkkkkk", "kBBBBBBBBBBk", "kkkkkkkkkkkk", ".....kk.....", "....kyyk....", "...kyyYYk...",
+            "...kyyYYk...", "..kyyyYYYk..", "..kyyyYYYk..", ".kyyyyYYYYk.", "kkkkkkkkkkkk", ".....kk.....",
+        },
         ["drum"] = new[]
         {
             "k........k..", ".k......k...", "..kkkkkkkkk.", ".klllllllllk", ".kwwwwwwwwwk", ".kRkrrkrrkRk",

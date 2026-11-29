@@ -589,6 +589,7 @@ public sealed class Simulation
             case DarknessCommand dk: Combat.Apply(dk); break;
             case WardCommand wd: Combat.Apply(wd); break;
             case FairyPathCommand fp: Combat.Apply(fp); break;
+            case RingBellCommand rb: Combat.Apply(rb); break;
             case PenCommand pn: ApplyPen(pn); break;
             case StampedeCommand sd: Combat.Apply(sd); break;
             case GazeCommand gz: Economy.Apply(gz); break;
