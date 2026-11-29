@@ -67,6 +67,12 @@
 // keep and answer no target further off, so their archers cannot shoot out of it. It counts as shadow (no daylight, a
 // spot to shadow step to or from). Each caster then waits "wait" seconds before the next. First guesses for playtesting.
 //
+// ward: units that can carve runes of warding (a tech's ward effect, the Dwarves' Runes of warding, their runesmiths) carve
+// a rune on a spot up to "range" columns off, for "mana" mana: for "time" seconds it glows "radius" columns round and
+// "height" levels up and down, and every blow or shot landing on a unit of the carver's side (or a side at peace with it)
+// standing on it deals "cut" percent less, after armour and shields. Runes do not add up. Each runesmith then waits "wait"
+// seconds before the next. First guesses for playtesting.
+//
 // climb: units that can climb walls (a tech's wall_climbing effect, Clan Kage's Wall climbing) climb up the face of a
 // wall, gate, tower or cliff from the ground beside it, or down one, without a ladder: from 2 to "height" levels, "time"
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
@@ -84,6 +90,7 @@
   "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "darkness": { "range": 10, "radius": 4, "height": 2, "time": 12, "sight": 2, "mana": 20, "wait": 60 },
+  "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },
   "shieldWall": { "front": 25, "charge": 25, "repel": 100, "stagger": 2, "drop": 1, "cover": 1.5 },

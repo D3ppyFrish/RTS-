@@ -518,6 +518,13 @@ public sealed record GlamourCommand(int PlayerId, int[] Units) : UnitsCommand(Pl
 public sealed record DarknessCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Runes of warding (the Dwarves' runesmiths, see <see cref="Content.TechEffectType.Ward"/>): the ready runesmith among the
+/// units nearest column (<paramref name="X"/>, <paramref name="Z"/>) carves a rune of warding there, and the blows that land
+/// on its side's units standing on it deal less (see <c>Units/CombatSystem.Wards.cs</c>).
+/// </summary>
+public sealed record WardCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// Fairy paths (the Fey's, see <see cref="Content.TechEffectType.FairyPaths"/>): the units standing by one of their
 /// player's finished fairy rings that is ready step through it and come out round the fairy ring <paramref name="Ring"/>
 /// (a building id), another of the player's, finished. Each unit costs mana; each ring they went through then rests a

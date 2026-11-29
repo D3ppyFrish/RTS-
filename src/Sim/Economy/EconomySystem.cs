@@ -46,6 +46,7 @@ public sealed class PlayerEconomy
         Climb = new bool[content.Units.Count];
         Plague = new bool[content.Units.Count];
         Darkness = new bool[content.Units.Count];
+        Ward = new bool[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -124,6 +125,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Plague;
     /// <summary>Which unit types (by index) can cast darkness (see <see cref="TechEffectType.Darkness"/>).</summary>
     internal readonly bool[] Darkness;
+    /// <summary>Which unit types (by index) can carve runes of warding (see <see cref="TechEffectType.Ward"/>).</summary>
+    internal readonly bool[] Ward;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).

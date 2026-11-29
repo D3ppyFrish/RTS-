@@ -1436,13 +1436,26 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   deals half as much again, and a grudge is never forgotten: a marked unit shows through the fog of war to them
   (`VisionSystem.SeesUnit`), wherever it goes. A unit selected that bears your grudge says so. Units killed before the
   Book was researched leave no grudge.
+- **Runes of warding** (`dwarf_wards`, after the Book of Grudges and Basic magic; the `ward` tech effect,
+  `Units/CombatSystem.Wards.cs`, `WardTests`; numbers in `ward` in `data/roles.json`): the runesmiths learn the old
+  warding runes. A ready runesmith carves a **rune of warding** on a spot up to 8 columns off (`WardCommand`, Ctrl+O or
+  the Rune of warding button, then click the spot; of those selected, the ready runesmith nearest the spot carves). For
+  15 seconds it glows there, 3 columns round and 2 levels up and down, at the ground or at the runesmith's own level when
+  it is underground (`CombatSystem.Runes`, `OnRune`). Every blow and shot that lands on a unit of the runesmith's side, or
+  of a side at peace with it, standing on it deals 35% less (`Warded`), after armour and shields, at least 1 hit point:
+  splash, a catapult's stone and a lurker's ambush too. Enemies and wild monsters standing on it are not warded, and two
+  runes do not add up. 25 mana; each runesmith then waits 50 seconds. It is a rune for a line that has to hold: the
+  ironshields on a rune at a gate or round a runesmith in a fight are very hard to bring down. The unit panel says
+  "warded by a rune"; the game draws a ring of glowing golden voxels on the ground with the rune cut across it.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges after their other techs, and with fog of
-war on they see the units that bear them a grudge.
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Runes of warding, after their other techs, and with fog of
+war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
+warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
+(`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.
 
 ## The Reptilians
 

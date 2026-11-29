@@ -76,7 +76,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Sabotage, Climb, FairyPath, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Ward, Sabotage, Climb, FairyPath, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -275,6 +275,10 @@ public partial class PlayerControl : Node
                             DarkAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.Ward:
+                            WardAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Sabotage:
                             SabotageAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -417,6 +421,7 @@ public partial class PlayerControl : Node
             case Key.G when key.CtrlPressed: ToggleGaze(); break;
             case Key.H when key.CtrlPressed: ToggleShadowStep(); break;
             case Key.T when key.CtrlPressed: ToggleDarkness(); break;
+            case Key.O when key.CtrlPressed: ToggleWard(); break;
             case Key.N when key.CtrlPressed: ToggleSabotage(); break;
             case Key.K when key.CtrlPressed: ToggleClimb(); break;
             case Key.V when key.ShiftPressed: DefendTown(); break;
@@ -1697,6 +1702,67 @@ public partial class PlayerControl : Node
         _sim.Schedule(_sim.Tick, new DarknessCommand(LocalPlayer, casters.ToArray(), x, z));
         Changed?.Invoke();
         SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The selected runesmiths of yours that can carve runes of warding (see <see cref="Rts.Sim.Content.TechEffectType.Ward"/>), ready or not.</summary>
+    public List<int> OwnWarders()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => !_sim.Combat.CanWard(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>
+    /// Whether one of the selected runesmiths can carve a rune of warding on the ground under the mouse, and if not why
+    /// (the best reason among them); null with no ready runesmith selected or no ground under the mouse.
+    /// </summary>
+    public WardResult? WardHere()
+    {
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return null;
+        WardResult? best = null;
+        foreach (int id in OwnWarders())
+        {
+            int i = _sim.Units.IndexOf(id);
+            if (!_sim.Combat.ReadyToWard(i)) continue;
+            var why = _sim.Combat.CanCarveWard(i, x, z);
+            if (why == WardResult.Ok) return why;
+            if (best == null || why == WardResult.NoMana) best = why;
+        }
+        return best;
+    }
+
+    /// <summary>The Rune of warding button and key (Ctrl+O): with a ready runesmith selected, click where the rune is carved.</summary>
+    public void ToggleWard()
+    {
+        if (Tool == ToolMode.Ward) SetTool(ToolMode.Select);
+        else if (OwnWarders().Exists(id => _sim.Combat.ReadyToWard(_sim.Units.IndexOf(id)))) SetTool(ToolMode.Ward);
+    }
+
+    /// <summary>
+    /// The nearest ready runesmith selected carves a rune of warding on the ground under the mouse; then the tool is put
+    /// away. A spot none can reach keeps the tool out.
+    /// </summary>
+    private void WardAt(Vector2 screen)
+    {
+        var smiths = OwnWarders();
+        if (!smiths.Exists(id => _sim.Combat.ReadyToWard(_sim.Units.IndexOf(id))))
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || WardHere() != WardResult.Ok) return;
+        _sim.Schedule(_sim.Tick, new WardCommand(LocalPlayer, smiths.ToArray(), x, z));
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>Units of anyone's standing warded on a rune of warding (the Dwarves' Runes of warding).</summary>
+    private int WardedUnits()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Combat.Warded(i)) n++;
+        return n;
     }
 
     /// <summary>The selected shadow casters of yours that can step through the shadows (see <see cref="Rts.Sim.Content.TechEffectType.ShadowStep"/>), ready or not.</summary>
@@ -3139,7 +3205,7 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +

@@ -39,6 +39,8 @@
 //   darkness      { role or unit }        those units can cast a pall of darkness on a spot near them: enemies in it see
 //                                         and fight only what is right beside them, and it counts as shadow (numbers:
 //                                         darkness in roles.json)
+//   ward          { role or unit }        those units can carve a rune of warding on a spot near them: blows landing on
+//                                         their side's units standing on it deal less (numbers: ward in roles.json)
 //   salvage                               workers can take down the player's own finished buildings for half their cost back
 //                                         and the goods they held (see "Salvage" in docs/rules.md)
 //   field_repairs                         workers can mend the player's damaged catapults and battering rams in the field
@@ -161,6 +163,9 @@
   { "id": "dwarf_grudges", "icon": "grudge", "name": "Book of Grudges", "faction": "dwarves", "description": "Every wrong is written down. An enemy that kills one of your units is marked with a grudge for the rest of its life, and your units deal it half as much damage again. A grudge is never forgotten: a marked enemy shows through the fog of war.",
     "cost": { "food": 40, "stone": 40 }, "researchTime": 40,
     "effects": [ { "type": "grudges", "percent": 50 } ] },
+  { "id": "dwarf_wards", "icon": "ward_rune", "name": "Runes of warding", "faction": "dwarves", "description": "Runesmiths learn the old warding runes. A runesmith carves a rune of warding on the ground up to 8 columns off: for 15 seconds, every blow and shot landing on your units (or an ally's) within 3 columns of it deals 35% less. Enemies standing on it are not warded, and two runes do not add up. 25 mana; each runesmith then needs 50 seconds.",
+    "cost": { "food": 50, "stone": 50, "iron": 10 }, "researchTime": 45, "requires": [ "dwarf_grudges", "basic_magic" ],
+    "effects": [ { "type": "ward", "unit": "runesmith" } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).

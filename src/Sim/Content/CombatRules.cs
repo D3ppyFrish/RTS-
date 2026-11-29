@@ -92,6 +92,8 @@ public sealed class CombatRules
 
     /// <summary>How far, how wide and how long Clan Kage's shadow casters cast darkness (see <see cref="DarknessRules"/>).</summary>
     public DarknessRules Darkness { get; internal set; } = new();
+    /// <summary>How far, how wide, how long and how much the Dwarves' runes of warding ward (see <see cref="WardRules"/>).</summary>
+    public WardRules Ward { get; internal set; } = new();
 
     public bool StrongAgainst(UnitRole attacker, UnitRole target) => _strong[(int)attacker * RoleCount + (int)target];
 
@@ -284,6 +286,29 @@ public sealed class DarknessRules
     public int Mana { get; internal set; } = 20;
     /// <summary>Ticks a caster waits, from the casting, before it can cast again.</summary>
     public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Runes of warding (a tech's <see cref="TechEffectType.Ward"/> effect, the Dwarves' runesmiths): a runesmith carves a rune
+/// on a spot near it, and every blow landing on a unit of its side (or an ally's) standing on it deals <see cref="Cut"/>
+/// percent less (see <c>Units/CombatSystem.Wards.cs</c>).
+/// </summary>
+public sealed class WardRules
+{
+    /// <summary>Most columns from the runesmith to the spot it carves on.</summary>
+    public int Range { get; internal set; } = 8;
+    /// <summary>Columns round the spot the rune wards.</summary>
+    public int Radius { get; internal set; } = 3;
+    /// <summary>Levels up and down from the spot the rune wards.</summary>
+    public int Height { get; internal set; } = 2;
+    /// <summary>Ticks the rune glows.</summary>
+    public int Ticks { get; internal set; } = 15 * Simulation.TicksPerSecond;
+    /// <summary>Percent less a blow on a warded unit deals (after armour and shields).</summary>
+    public int Cut { get; internal set; } = 35;
+    /// <summary>Mana a rune costs.</summary>
+    public int Mana { get; internal set; } = 25;
+    /// <summary>Ticks a runesmith waits, from the carving, before it can carve again.</summary>
+    public int WaitTicks { get; internal set; } = 50 * Simulation.TicksPerSecond;
 }
 
 public sealed class MoltRules
