@@ -487,6 +487,13 @@ public sealed class UnitStore
     /// </summary>
     public Fix64[] RootX = Array.Empty<Fix64>(), RootZ = Array.Empty<Fix64>();
     /// <summary>
+    /// A goring unit's run (a tusker, <see cref="UnitDef.Gore"/>; see <c>CombatSystem.Gore.cs</c>): where it stood at the
+    /// last look, the columns it has run since its last blow or rest, and the ticks it has stood still since it last moved.
+    /// </summary>
+    public Fix64[] GoreX = Array.Empty<Fix64>(), GoreZ = Array.Empty<Fix64>(), GoreRun = Array.Empty<Fix64>();
+    /// <summary>Ticks a goring unit has stood still (see <see cref="GoreRun"/>).</summary>
+    public int[] GoreStill = Array.Empty<int>();
+    /// <summary>
     /// Poison (a giant spider's bite, see <c>CombatSystem.Webs.cs</c>): ticks left poisoned, and the hit points it loses
     /// a second meanwhile. 0 ticks: not poisoned.
     /// </summary>
@@ -586,6 +593,10 @@ public sealed class UnitStore
         WallX[i] = WallZ[i] = Fix64.Zero;
         RootX[i] = x;
         RootZ[i] = z;
+        GoreX[i] = x;
+        GoreZ[i] = z;
+        GoreRun[i] = Fix64.Zero;
+        GoreStill[i] = 0;
         Stunned[i] = 0;
         DrumLeft[i] = DrumWait[i] = ChargeMark[i] = ChargeLeft[i] = ChargeBlow[i] = 0;
         SmokeWait[i] = StepWait[i] = SabotageWait[i] = 0;
@@ -690,6 +701,7 @@ public sealed class UnitStore
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
             Mix(Burrowed[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Grudged[i]);
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]);
+            Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
             Mix(SmokeWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(WardWait[i]);
@@ -729,6 +741,7 @@ public sealed class UnitStore
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
         Burrowed[to] = Burrowed[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from];
+        GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
         SmokeWait[to] = SmokeWait[from]; StepWait[to] = StepWait[from]; SabotageWait[to] = SabotageWait[from];
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; WardWait[to] = WardWait[from];
@@ -775,6 +788,7 @@ public sealed class UnitStore
         Array.Resize(ref Burrowed, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
         Array.Resize(ref ShieldWall, capacity); Array.Resize(ref WallX, capacity); Array.Resize(ref WallZ, capacity); Array.Resize(ref RootX, capacity); Array.Resize(ref RootZ, capacity);
         Array.Resize(ref Stunned, capacity);
+        Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity);
         Array.Resize(ref DrumLeft, capacity); Array.Resize(ref DrumWait, capacity);
         Array.Resize(ref SmokeWait, capacity); Array.Resize(ref StepWait, capacity); Array.Resize(ref SabotageWait, capacity);
         Array.Resize(ref Illusion, capacity); Array.Resize(ref GlamourWait, capacity); Array.Resize(ref DarkWait, capacity); Array.Resize(ref WardWait, capacity);

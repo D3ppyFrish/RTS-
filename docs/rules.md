@@ -1037,9 +1037,9 @@ areas, and Orcs who beat a wolf keep it.
   rather than 4 (5, 11, 5, 11 and 11; any other kind likewise), and the default map and smaller ones get as
   many as ever. Each den is at least 100 blocks from
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
-  that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a rider (the
-  Orcs' own rider sits on a war boar). A stone giant stands alone: 450 hit points, slow, heavy armour and
-  crushing blows, and pays 200 stone and 60 iron; Orcs can recruit it. A bog horror (140 hit points,
+  that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
+  Beast mounts, below). A stone giant stands alone: 450 hit points, slow, heavy armour and
+  crushing blows, and pays 200 stone and 60 iron; Orcs can recruit it or ride it (a giant rider). A bog horror (140 hit points,
   slashing claws) lurks in the swamp's pools (below), heals 2% of its hit points a second even in a fight and follows a fresh blood trail
   well past its leash; a pair pays 120 food. A giant crab (160 hit points, slow, crushing claws) is
   shelled hard all over (head 3, body 5, legs 2); a pair pays 150 food. Each leaves a den with its own
@@ -1186,7 +1186,7 @@ The den is gone from the map either way.
 | --- | --- | --- |
 | Wolf | a spearman becomes a Wolfheart | a wolf lodge |
 | Wild boar | a boar pen | a boar pen |
-| Stone giant | a fighting unit takes up the giant's heart | none: they keep the beaten giant itself |
+| Stone giant | a fighting unit takes up the giant's heart | none: they keep the beaten giant itself, or ride it |
 | Bog horror | a fighting unit takes up the bog lantern | the same: the bog lantern |
 | Giant crab | a fighting unit takes up a crab shell shield | crab pots |
 | Giant spider | a fighting unit takes up the spider silk | the same: the spider silk |
@@ -1225,6 +1225,34 @@ The den is gone from the map either way.
   wolfheart at the wolf den", or "Take up the giant's heart at the stone giant den"). A bearer's panel
   names its relic ("Spearman with the Giant's heart"). Computer players from Easy up take their prize at the
   cleared dens they know of (see "Cleared dens" under Winning and computer players).
+
+### Beast mounts
+
+`src/Sim/Units/CombatSystem.Gore.cs` (tests in `BeastMountTests`; the design doc's "Ride it: the monster becomes a mount
+for orc riders, who gain a bonus tied to that beast. Wolves give speed, boars give charge damage, stone giants give
+armour."): each beast an Orc spearman rides (`ride` in `data/units.json`, `TameCommand` with Ride, as above) gives its
+rider the beast's own strength. None of them is trained: an Orc gets one only by beating the beast.
+
+| Beast | The spearman becomes | Its strength |
+| --- | --- | --- |
+| Wolf | a **wolf rider** (110 hit points, speed 9) | speed: the fastest unit the Orcs have |
+| Wild boar | a **tusker** (cavalry, 130 hit points, speed 7, 11 piercing damage every 1.1 seconds) | its charge: it gores (below) |
+| Stone giant | a **giant rider** (heavy infantry, 480 hit points, speed 3, 22 crushing damage every 1.75 seconds) | its stone hide: armour 5 on the head, arms and legs and 6 on the torso, more than the giant's own; it does not bleed |
+
+- **The tusker's charge** (`"gore": { "run": 6, "blow": 100, "down": 1 }`, `UnitDef.Gore`): a tusker keeps count of the
+  columns it runs (`UnitStore.GoreRun`; a diagonal step counts as one). Striking any blow, or standing still for more
+  than half a second (`CombatSystem.GoreRest`), starts the count again; aboard a ship, penned, knocked down, broken or
+  beaten it runs nothing. Once it has run 6 columns it is **charging** (`CombatSystem.Charging`), and its next blow at a
+  unit gores it: twice the damage (after a war drummer's charge, a relic and the rest, before armour), and the unit
+  struck is **knocked down** for a second, neither walking nor striking, as by a stampeding beast. Machines and ships
+  take the blow but are not knocked down; a shield that stops the blow stops the gore with it, and a blow at a building
+  only ends the run. So a tusker hits hardest riding in from a distance; left in a melee it is only a rider, and the
+  way to use it is to pull it out and send it in again.
+- **In the game**: the tusker is an orc on a big war boar with long curving tusks, a bone plate over its brow and a
+  spear couched low; the giant rider an orc perched on the shoulders of a grey stone giant with a goad spear. A
+  charging tusker's panel says "charging: its next blow gores". Computer players ride every beaten beast they can, as
+  they always have, so they get tuskers and giant riders from boars and giants they beat.
+- All numbers are first guesses for playtesting.
 
 `MonsterTests` has the issue's check: Orcs clear a wolf lair, recruit one beaten wolf and ride another
 (a spearman becomes a wolf rider); Settlers who clear one get its reward instead, as does whoever beats

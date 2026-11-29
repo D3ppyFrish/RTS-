@@ -491,6 +491,25 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>A goring charge, from <c>"gore": { "run": 6, "blow": 100, "down": 1 }</c> on a unit.</summary>
+        private GoreDef? Gore(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("gore", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "gore", $"{owner.Where}, gore", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"run\": 6, \"blow\": 100, \"down\": 1 }");
+                return null;
+            }
+            o.Keys("run", "blow", "down");
+            return new GoreDef
+            {
+                Run = Fix64.FromInt(o.Int("run", 1, 64, 6)),
+                Blow = o.Int("blow", 0, 400, 100),
+                DownTicks = o.Int("down", 0, 10, 1) * Tps,
+            };
+        }
+
         /// <summary>A poisoning bite, from <c>"poison": { "damage": 2, "time": 6 }</c> on a unit.</summary>
         private PoisonDef? Poison(Obj owner)
         {
@@ -882,7 +901,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -976,6 +995,7 @@ public static class ContentLoader
                 Drums = Drums(o),
                 Web = Web(o, spits: true),
                 Hobble = Web(o, spits: false, key: "hobble"),
+                Gore = Gore(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
             };
@@ -987,6 +1007,8 @@ public static class ContentLoader
                 o.Error("only a unit that attacks can web (\"web\")");
             if (def.Hobble != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
+            if (def.Gore != null && (!def.CanAttack || def.IsRanged))
+                o.Error("only a unit that fights hand to hand can gore (\"gore\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
                 o.Error("only a monster (a beast a taming faction keeps) is kept in a pen (\"pen\")");
             if (def.MinRange > Fix64.Zero && def.MinRange >= def.Range)
@@ -2120,6 +2142,13 @@ public static class ContentLoader
                     h.Add(82);
                     h.Add(hobble.Pace);
                     h.Add(hobble.Ticks);
+                }
+                if (u.Gore is { } gore)
+                {
+                    h.Add(195);
+                    h.Add(gore.Run.Raw);
+                    h.Add(gore.Blow);
+                    h.Add(gore.DownTicks);
                 }
                 if (u.Rooted > 0 || u.FallsAsTree)
                 {
