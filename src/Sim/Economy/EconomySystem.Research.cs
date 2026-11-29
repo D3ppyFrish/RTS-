@@ -135,6 +135,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's gates with murder holes drop stones (a <see cref="TechEffectType.MurderHoles"/> tech).</summary>
     public bool HasMurderHoles(int player) => Find(player)?.MurderHoles ?? false;
 
+    /// <summary>The player's watch bell, null if their town halls have none (a <see cref="TechEffectType.TownBell"/> tech).</summary>
+    public TechEffect? TownBell(int player) => Find(player)?.Bell;
+
     /// <summary>True if the player's workers can salvage their buildings (a <see cref="TechEffectType.Salvage"/> tech).</summary>
     public bool CanSalvage(int player) => Find(player)?.Salvage ?? false;
 
@@ -266,6 +269,7 @@ public sealed partial class EconomySystem
         var units = Content.Units;
         p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = false;
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = 0;
+        p.Bell = null;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
         Array.Clear(p.ShieldWall);
@@ -299,6 +303,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.CutWebs: p.CutWebs = true; break;
                     case TechEffectType.Thorns: p.Thorns = true; break;
                     case TechEffectType.FairyPaths: p.FairyPaths = true; break;
+                    case TechEffectType.TownBell: p.Bell ??= e; break;
                     case TechEffectType.Grudges: p.GrudgePercent = Math.Max(p.GrudgePercent, e.Percent); break;
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;

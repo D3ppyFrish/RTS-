@@ -286,6 +286,7 @@ public sealed partial class CombatSystem
         Rally();
         StepSwarm();
         StepDrums();
+        StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
         for (int i = 0; i < u.Count; i++) StepUnit(i);
@@ -298,7 +299,7 @@ public sealed partial class CombatSystem
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0) StartRout(i);
     }
 
     /// <summary>
@@ -1110,6 +1111,7 @@ public sealed partial class CombatSystem
         if (U.BurstLeft[i] > 0) attack = attack * (100 + def.Burst) / 100;
         int frenzy = FrenzyOf(i); // the Deepfolk's Swarm frenzy (CombatSystem.Swarm.cs)
         if (frenzy > 0) attack = attack * (100 + frenzy) / 100;
+        attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
     }
 

@@ -415,6 +415,7 @@ public partial class PlayerControl : Node
             case Key.Delete or Key.Backspace: CancelSelectedPlan(); break;
             case Key.V when key.CtrlPressed: ToggleShieldWall(); break;
             case Key.C when key.CtrlPressed: BeatCharge(); break;
+            case Key.E when key.CtrlPressed: RingBell(); break;
             case Key.M when key.CtrlPressed: Molt(); break;
             case Key.B when key.CtrlPressed: ThrowSmoke(); break;
             case Key.S when key.CtrlPressed: ToggleStampede(); break;
@@ -1306,6 +1307,22 @@ public partial class PlayerControl : Node
         var b = _sim.Buildings.Get(SelectedBuilding);
         if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
         _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, focus));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The town hall whose watch bell Ctrl+E rings: the selected one if it is your town hall, else your first one (see
+    /// <see cref="RingBellCommand"/>). Null if you have none.
+    /// </summary>
+    public Building? BellHall() =>
+        _sim.Buildings.Get(SelectedBuilding) is { Def.Kind: BuildingKind.TownHall } b && b.Owner == LocalPlayer ? b : _sim.Economy.TownHall(LocalPlayer);
+
+    /// <summary>Rings the watch bell of <see cref="BellHall"/>, if you have Watch bell and it is not resting.</summary>
+    public void RingBell()
+    {
+        var b = BellHall();
+        if (!_sim.Combat.CanRing(LocalPlayer, b)) return;
+        _sim.Schedule(_sim.Tick, new RingBellCommand(LocalPlayer, b!.Id));
         Changed?.Invoke();
     }
 

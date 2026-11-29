@@ -685,6 +685,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   work at the usual work speed, under fire or not, so a ram can be kept going at the gate. Each step costs its share
   of half the machine's cost in materials (not food), rounded up, taken from storage; with nothing to pay with, the
   workers stop. Ships are not mended this way. Automatic workers and computer players do not mend machines.
+- **Watch bell** (the Settlers' tech, after Tools; a `town_bell` effect in `data/techs.json`, `RingBellCommand`,
+  `Units/CombatSystem.Bell.cs`, `BellTests`): every finished town hall of a Settler player with Watch bell can ring
+  its bell (the **Ring the bell** button on its panel, or Ctrl+E). Every worker of theirs within 24 columns of the
+  hall (foremen and the Master Builder too; not soldiers, not other players' workers, not those aboard a ship) is
+  **called to arms** for 40 seconds: it drops its job (it keeps what it carries), gathers at the hall and defends the
+  town as the governor's town guard does, going after the enemies its player sees within 24 columns of the hall,
+  governor or not. While called its blows land twice as hard (a worker's 3 becomes 6) and it does not break; one that
+  was running away when the bell rang rallies. When the call ends it stops where it is, and an automatic worker goes
+  back to work by itself (one that is not waits for orders). Any order the player gives a called worker ends its call.
+  The bell then rests until 2 minutes have passed from the ringing. The numbers are in the data (`radius`, `time`,
+  `wait`, `percent`). Computer players ring it when at least 3 enemies they see are in their town and outnumber their
+  own soldiers there (`AiPlayer.Bell.cs`).
 - **Yards** (every faction, no tech, no worker; `mends` on a building in `data/buildings.json`, `BuildingDef.Mends`,
   `EconomySystem.YardFor`/`StepYards` in `EconomySystem.FieldRepairs.cs`, `YardRepairTests`): a dock mends its owner's
   ships and bombard ships, and a siege workshop their catapults and battering rams, while the machine waits within 4

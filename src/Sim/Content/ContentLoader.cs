@@ -1740,6 +1740,20 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 1000, 0, required: true) });
                         break;
+                    case TechEffectType.TownBell:
+                    {
+                        // { "type": "town_bell", "radius": 24, "time": 40, "wait": 120, "percent": 100 }: workers within
+                        // "radius" columns of a hall that rings are called to arms for "time" seconds, striking "percent"
+                        // harder; the hall's bell rests "wait" seconds from the ringing.
+                        o.Keys("type", "radius", "time", "wait", "percent");
+                        int radius = o.Int("radius", 1, 64, 0, required: true);
+                        int ticks = (o.Decimal("time", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.FromInt(40), required: true) * Tps).RoundToInt();
+                        int wait = (o.Decimal("wait", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.FromInt(120), required: true) * Tps).RoundToInt();
+                        int percent = o.Int("percent", 0, 1000, 0, required: true);
+                        if (wait < ticks) o.Error($"\"wait\" is shorter than \"time\": the bell would ring again before the call ends");
+                        effects.Add(new TechEffect { Type = type, Radius = radius, Ticks = Math.Max(1, ticks), Wait = Math.Max(1, wait), Percent = percent });
+                        break;
+                    }
                     case TechEffectType.Reveal:
                         o.Keys("type", "what");
                         effects.Add(new TechEffect { Type = type, Reveal = o.Enum("what", MapFeature.Ruins, required: true) });

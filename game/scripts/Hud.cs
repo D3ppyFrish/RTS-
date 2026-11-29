@@ -117,6 +117,7 @@ public partial class Hud : CanvasLayer
     private TechTreePanel _techPanel = null!;
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
+    private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
     private SelectionBox _box = null!;
@@ -1263,6 +1264,11 @@ public partial class Hud : CanvasLayer
         _townGuardLabel.CustomMinimumSize = new Vector2(360, 0);
         _townGuardLabel.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(_townGuardLabel);
+        _bellButton = MakeToolButton("Ring the bell (Ctrl+E)");
+        _bellButton.Name = "ring_bell";
+        _bellButton.Visible = false;
+        _bellButton.Pressed += () => _control.RingBell();
+        _governorBox.AddChild(_bellButton);
         column.AddChild(_governorBox);
     }
 
@@ -1280,6 +1286,24 @@ public partial class Hud : CanvasLayer
             : guard == 0
                 ? "Town guard: none. Select soldiers and press Shift+V (or Alt+right-click this hall) to hand them to the governor"
                 : $"Town guard: {guard} soldier{(guard == 1 ? "" : "s")}, sent after enemies you see within {CombatSystem.TownReach} columns";
+        RefreshBell(b!);
+    }
+
+    /// <summary>The watch bell button of a town hall of yours (see <see cref="RingBellCommand"/>), once you have Watch bell.</summary>
+    private void RefreshBell(Building b)
+    {
+        var bell = _sim.Economy.TownBell(PlayerControl.LocalPlayer);
+        _bellButton.Visible = bell != null;
+        if (bell == null) return;
+        int called = _sim.Combat.CalledCount(b);
+        int rest = (b.BellWait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
+        _bellButton.Text = called > 0 ? $"Called to arms: {called} worker{(called == 1 ? "" : "s")} (bell rests {rest}s)"
+            : rest > 0 ? $"The bell rests {rest}s" : "Ring the bell (Ctrl+E)";
+        _bellButton.Disabled = !_sim.Combat.CanRing(PlayerControl.LocalPlayer, b);
+        _bellButton.TooltipText = $"Your workers within {bell.Radius} columns of this hall drop their work and defend the town for " +
+                                  $"{bell.Ticks / Simulation.TicksPerSecond} seconds: they gather here and go after the enemies you see in the town, " +
+                                  $"their blows land {100 + bell.Percent}% as hard and they do not break. Then they go back to work " +
+                                  $"(automatic workers by themselves). The bell rests {bell.Wait / Simulation.TicksPerSecond} seconds from the ringing.";
     }
 
     /// <summary>Shows the supply buttons for a finished storage building of yours.</summary>
@@ -2780,7 +2804,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+B: smoke bomb   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3262,6 +3286,7 @@ public partial class Hud : CanvasLayer
         int w = u.GuardUnit[i] != 0 ? u.IndexOf(u.GuardUnit[i]) : -1;
         if (w >= 0) return $"guarding a {_sim.Content.Units[u.Def[w]].Name.ToLowerInvariant()}";
         var b = _sim.Buildings.Get(u.GuardBuilding[i]);
+        if (_sim.Combat.CalledToArms(i)) return $"called to arms by the bell ({(u.Called[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
         if (_sim.Combat.TownGuard(i)) return "defending the town";
         return b != null ? $"guarding the {b.Def.Name.ToLowerInvariant()}" : "guarding";
     }
