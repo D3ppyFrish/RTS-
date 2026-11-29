@@ -249,6 +249,12 @@ public static class UiIcons
             "............", "....kkkkk...", "...kgggggk..", "..kgykgggGk.", "..kggggggggk", "..kgggkkkkkk",
             "..kgGkwkwkw.", "..kgGkkkkkkk", "..kgGGGGGGk.", ".kgGk.kkkk..", ".kgGk.......", "kgGk........",
         },
+        // Forest veil: two watching eyes between the leaves, a trunk at each side.
+        ["forest_veil"] = new[]
+        {
+            "..kk....kk..", ".kgGk..kgGk.", "kgGgGkkgGgGk", "kGgkkkkkkgGk", "kbkkwkkwkkbk", "kbkwykkykwbk",
+            "kbkkwkkwkkbk", "kbkgkkkkgkbk", "kbkGgGgGgkbk", "kbk.kgGk.kbk", "kbk..kk..kbk", "kkk......kkk",
+        },
         // Wake the wood: a treant's face, glowing eyes in the bark under a crown of leaves, branch arms raised.
         ["treant"] = new[]
         {

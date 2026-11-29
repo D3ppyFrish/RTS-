@@ -29,8 +29,14 @@ public sealed partial class CombatSystem
             && u.Combat[i] == CombatOrder.Auto;
     }
 
-    /// <summary>True if unit i is a player's unit with camouflage hiding as it stands still (Clan Kage's shinobi and kunoichi).</summary>
-    public bool Hiding(int i) => (uint)i < (uint)U.Count && Def(i).Camouflage && Lurking(i);
+    /// <summary>
+    /// True if unit i is a player's unit hiding as it stands still: with camouflage (Clan Kage's shinobi and kunoichi), or
+    /// veiled by the trees (the Elves' Forest veil, <see cref="Veiled"/>). Unlike one lying in the water, it does not lie in wait.
+    /// </summary>
+    public bool Hiding(int i) => Lurking(i) && (Def(i).Camouflage || !(Def(i).Amphibious && InWater(i)));
+
+    /// <summary>True if unit i is hiding veiled by the trees (the Elves' Forest veil), not with camouflage of its own.</summary>
+    public bool HidingInWoods(int i) => Hiding(i) && !Def(i).Camouflage;
 
     /// <summary>
     /// Percent of its damage shadowborn unit i deals where it stands: <see cref="LightPercent"/> out in the daylight
