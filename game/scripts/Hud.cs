@@ -2779,6 +2779,7 @@ public partial class Hud : CanvasLayer
                     ? $" (healing fast, at {camp.Def.Name.ToLowerInvariant()})" : " (healing fast, at home)";
             if (_sim.Combat.Bears(PlayerControl.LocalPlayer, i)) heals += " (marked by your grudge)";
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.Lurking(i)) heals += _sim.Combat.Hiding(i) ? " (hidden)" : " (hidden in the water)";
+            if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
             // Only its own side knows an illusion for what it is.

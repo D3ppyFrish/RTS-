@@ -882,7 +882,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -952,6 +952,8 @@ public static class ContentLoader
                 HealRange = o.Decimal("healRange", Fix64.One, Fix64.FromInt(32), Fix64.FromInt(5), required: false),
                 Regen = o.Int("regen", 0, 100, 0),
                 NightRegen = o.Bool("nightRegen"),
+                Rooted = o.Int("rooted", 0, 100, 0),
+                FallsAsTree = o.Bool("fallsAsTree"),
                 Hero = o.Bool("hero"),
                 Rally = o.Decimal("rally", Fix64.Zero, Fix64.FromInt(32), Fix64.Zero, required: false),
                 Steady = o.Int("steady", 0, 100, 0),
@@ -2080,6 +2082,12 @@ public static class ContentLoader
                     h.Add(82);
                     h.Add(hobble.Pace);
                     h.Add(hobble.Ticks);
+                }
+                if (u.Rooted > 0 || u.FallsAsTree)
+                {
+                    h.Add(86);
+                    h.Add(u.Rooted);
+                    h.Add(u.FallsAsTree ? 1 : 0);
                 }
                 if (u.Poison is { } poison)
                 {

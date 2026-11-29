@@ -201,6 +201,19 @@ public sealed class UnitDef
     public bool NightRegen { get; init; }
 
     /// <summary>
+    /// Percent of its hit points it heals each second while it stands rooted, not having moved since the last tick,
+    /// even in a fight (<c>"rooted"</c> in the data; the Elves' treants); 0 for none. It heals at the fastest of this,
+    /// its <see cref="Regen"/> and, out of the fight, the usual rate (see <c>CombatSystem.Rooted</c>).
+    /// </summary>
+    public int Rooted { get; init; }
+
+    /// <summary>
+    /// When it dies a full-grown tree springs up where it fell, if the ground there has room for one
+    /// (<c>"fallsAsTree"</c> in the data; the Elves' treants; see <c>CombatSystem.Treants.cs</c>).
+    /// </summary>
+    public bool FallsAsTree { get; init; }
+
+    /// <summary>
     /// A hero (the Settlers' last forms): one of a kind, so a player has at most one living unit of this type
     /// and none evolves into it while one lives, and it never breaks and runs (see <see cref="EvolutionSystem"/>,
     /// <c>CombatSystem</c>).

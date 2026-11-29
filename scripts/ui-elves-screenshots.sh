@@ -3,7 +3,8 @@
 # (four factions to choose from), and the match starts with their own units by your town hall in the west: workers,
 # glade wardens, elf archers and druids, no spearmen, archers or mages. Then, in test mode as the Elves: a stretch of
 # living wall is planted, glade wardens, elf archers and druids stand by it, and a Settler spearman hacks at it; the
-# wall is selected (a living wall, with its regrowth). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# wall is selected (a living wall, with its regrowth). Last, treants (Wake the wood) take root, Settler riders charge
+# them, and a tree springs up where one falls. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-elves-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/elves}")"
@@ -85,5 +86,44 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG2")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
 [ "$(field "${UI[0]}" building)" = living_wall ] || fail "the living wall is not selected: ${UI[0]}"
-[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" | awk -F: '{s+=$2} END {print s}')" -eq 4 ] || fail "missing screenshots"
+
+# Wake the wood: three treants stand on open grass and take root, Settler riders charge them, and where a treant falls a
+# tree springs up.
+STEPS="
+wait 20
+key plus*3
+clickui test_tab_world
+spawn treant 160,398 3
+ticks 60
+print
+camera 160,399 12 32 12
+wait 5
+shot $OUT/ui-elves-treants.png
+spawn rider 160,410 12 1
+ticks 120
+camera 160,400 18 36 14
+wait 3
+shot $OUT/ui-elves-treants-fight.png
+ticks 200
+ticks 200
+ticks 200
+ticks 200
+ticks 200
+ticks 200
+print
+camera 160,400 22 38 14
+wait 5
+shot $OUT/ui-elves-treants-fallen.png
+"
+LOG3="$OUT/ui-elves-treants.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --test-mode --factions=elves,settlers --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG3"
+
+! grep -q '^Input script' "$LOG3" || fail "a scripted step failed: $(grep '^Input script' "$LOG3")"
+mapfile -t UI < <(grep '^UI ' "$LOG3")
+[ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines, got ${#UI[@]}"
+[ "$(field "${UI[0]}" rooted)" -eq 3 ] || fail "the treants have not taken root: ${UI[0]}"
+[ "$(field "${UI[1]}" trees_fallen)" -ge 1 ] || fail "no tree sprang up where a treant fell: ${UI[1]}"
+[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 7 ] || fail "missing screenshots"
 echo "UI Elves screenshot test OK: $OUT"

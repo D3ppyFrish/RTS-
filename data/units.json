@@ -42,6 +42,9 @@
 // hit points it heals each second even in a fight (the ogres); out of the fight it heals at this rate or the
 // usual one, whichever is faster. nightRegen (optional, default false): its regen works only out of the daylight (the
 // trolls): by night, at dawn and dusk, and under rock or a roof, but not under the open sky by day.
+// rooted (optional, default 0): the percent of its hit points it heals each second, even in a fight, while it has not
+// moved since its last once-a-second look (the treants). fallsAsTree (optional, default false): where it dies a
+// full-grown tree springs up, if the ground there has room for one (the treants).
 // Evolution: a unit with evolvesFrom is a form that unit can take once it has the experience (see
 // "experience" in factions.json): it is not trained, and a form of a form needs one level more. Most
 // forms simply grow stronger; some give something and take something: less speed or a weakness (weakTo).
@@ -527,6 +530,13 @@
     "attack": "pierce", "armor": { "torso": 1 }, "growForest": true,
     "heal": 6, "healTime": 2, "healRange": 7,
     "cost": { "food": 50, "wood": 30 }, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The treant (Wake the wood): a tree of the old groves woken to fight. Slow and heavy; it takes root where it stands its
+  // ground and heals there even in a fight ("rooted"), and falls as a tree where it dies ("fallsAsTree").
+  { "id": "treant", "name": "Treant", "faction": "elves", "role": "heavy_infantry", "bleeds": false,
+    "description": "A tree of the old groves, woken by the druids' song to walk and fight. Slow, and its bark turns blades; its limbs crush. Standing its ground it takes root and heals 3% a second even in a fight. Where it falls a tree springs up.",
+    "speed": 2.5, "hp": 200, "model": "treant", "damage": 14, "attackTime": 1.5, "range": 1.75, "sight": 8,
+    "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 2, "legs": 2 }, "rooted": 3, "fallsAsTree": true,
+    "cost": { "food": 40, "wood": 90 }, "trainTime": 25, "trainedAt": "barracks", "requires": "elf_treants", "start": false },
 
   // The Dwarves' own (see "replaces" in factions.json): short, stout and iron-clad, with no horses. Their hammerers in
   // place of spearmen and riders, crossbowmen in place of archers and runesmiths in place of mages all see in the dark.

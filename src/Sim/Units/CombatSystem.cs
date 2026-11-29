@@ -1285,6 +1285,7 @@ public sealed partial class CombatSystem
                 continue;
             }
             Mourn(d);
+            FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);
@@ -1317,6 +1318,7 @@ public sealed partial class CombatSystem
                 u.RemoveAt(_dead[k]);
             }
         foreach (var (id, player) in _tamed) monsters.Subdue(u.IndexOf(id), player);
+        if (_fallen.Count > 0) PlantFallen();
         return true;
     }
 
@@ -1522,6 +1524,8 @@ public sealed partial class CombatSystem
             if (regen > 0 && def.NightRegen && _sim.Conditions.InDaylight(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt())) regen = 0;
             // The Reptilians' wounds close twice as fast in the water, and not at all in the cold (CombatSystem.Swamp.cs).
             if (regen > 0 && (def.Amphibious || def.ColdBlooded)) regen = SwampRegen(i, def, regen);
+            // Treants heal while they stand rooted, even in a fight (CombatSystem.Treants.cs).
+            if (def.Rooted > 0) regen = RootRegen(i, def, regen);
             bool resting = tick - u.LastFight[i] >= rules.RecoveryDelayTicks;
             if (!resting && regen == 0) continue;
             int max = _sim.MaxHpOf(i);

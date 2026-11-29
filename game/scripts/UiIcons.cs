@@ -243,6 +243,12 @@ public static class UiIcons
             "............", "....kkkkk...", "...kgggggk..", "..kgykgggGk.", "..kggggggggk", "..kgggkkkkkk",
             "..kgGkwkwkw.", "..kgGkkkkkkk", "..kgGGGGGGk.", ".kgGk.kkkk..", ".kgGk.......", "kgGk........",
         },
+        // Wake the wood: a treant's face, glowing eyes in the bark under a crown of leaves, branch arms raised.
+        ["treant"] = new[]
+        {
+            "..kkkkkkkk..", ".kgGggGgggk.", "kgggGgggGggk", "kGggggGgggGk", "kkkbbbbbbkkk", "kbkbykbykbkb",
+            "kbkbbbbbbkbk", ".kkbkkkkbkk.", "...bbbbbbk..", "...bbBbbbk..", "..kbbkkbbk..", ".kkbk..kbkk.",
+        },
         // Grow Forest: trees sprung up from the ground, with sparks of magic.
         ["grow_forest"] = new[]
         {
