@@ -181,6 +181,12 @@ public sealed class BuildingDef
     /// has one.
     /// </summary>
     public int Warmth { get; init; }
+    /// <summary>
+    /// A well's reach: once finished, its bucket chain puts out each burning block within this many columns of its
+    /// middle with a chance of <see cref="World.FireSystem.WellDouse"/> percent a second (see <see cref="World.FireSystem"/>);
+    /// 0 for none. Only a building of kind <see cref="BuildingKind.Light"/> has one.
+    /// </summary>
+    public int Douse { get; init; }
     public GoodAmount[] Cost { get; init; } = Array.Empty<GoodAmount>();
     /// <summary>Worker-ticks of building work: one worker takes this many ticks, two take half.</summary>
     public int BuildTicks { get; init; } = 200;

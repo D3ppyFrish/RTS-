@@ -492,6 +492,12 @@ public static class UiIcons
             ".....k..ky..", "....kik.yy..", "....kik.yk..", "....kik.yy..", "....kIk..y..", "...kssk.....",
             "...ksSk.....", "...ksSk.....", "...ksSk.....", "...ksSk.....", "..kssSSk....", "..kkkkkk....",
         },
+        // A well: a stone ring round dark water, a timber frame over it with a bucket on its rope.
+        ["well"] = new[]
+        {
+            "..bbbbbbbb..", ".bBBBBBBBBb.", "..k......k..", "..b.kkkk.b..", "..b..k...b..", "..b..k...b..",
+            "..b.kbbk.b..", "..b.kbbk.b..", ".kkkkkkkkkk.", "kSsSnnnnsSsk", "kssSSSSSSssk", ".kkkkkkkkkk.",
+        },
         ["road"] = new[]
         {
             "gggkssskgggg", "ggkssskggggg", "gkssskgggggg", "gksssskggggg", "ggksssskgggg", "gggksssskggg",

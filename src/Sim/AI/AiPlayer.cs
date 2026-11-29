@@ -478,6 +478,7 @@ public sealed partial class AiPlayer
         if (Smart) ListeningPosts(sim, hall, issue);
         if (Smart) Hospitals(sim, hall, issue);
         Rods(sim, hall, true, issue); // lightning rods over its town hall and tall buildings (AiPlayer.Rods.cs)
+        Wells(sim, hall, true, issue); // wells by its town hall and a wooden building after fires near its town (AiPlayer.Wells.cs)
         Basking(sim, hall, true, issue); // the Reptilians' basking stones by its town hall and barracks (AiPlayer.Basking.cs)
         if (Smart) CrystalLens(sim, hall, issue);
         Shrine(sim, hall, issue); // a crystal shrine at the smart levels; the Fey's fairy rings at every level

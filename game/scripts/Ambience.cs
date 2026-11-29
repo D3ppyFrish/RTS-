@@ -58,6 +58,9 @@ public partial class Ambience : Node3D
     private float _boltAge;
     private long _lastBolt = -1;
     private readonly List<Vector3> _rods = new();
+    // Wells (FireSystem's bucket chains): water in the stone ring, and a timber winch frame with its bucket over it.
+    private MeshInstance3D _wellWater = null!, _wellFrames = null!;
+    private readonly List<(Vector3 Top, float SizeX, float SizeZ)> _wells = new();
     private readonly Random _random = new(1);
 
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig, WorldLighting lighting, TerrainMaterials terrain)
@@ -96,6 +99,12 @@ public partial class Ambience : Node3D
         var ironMat = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.23f, 0.26f), Metallic = 0.8f, Roughness = 0.35f };
         _rodSpikes = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = ironMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_rodSpikes);
+        var waterMat = new StandardMaterial3D { AlbedoColor = new Color(0.16f, 0.36f, 0.55f), Roughness = 0.1f, Metallic = 0.2f };
+        _wellWater = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = waterMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_wellWater);
+        var timberMat = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.3f, 0.17f), Roughness = 0.9f };
+        _wellFrames = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = timberMat };
+        AddChild(_wellFrames);
         PlaceRain();
         PlaceStars();
         FindLava();
@@ -323,6 +332,36 @@ public partial class Ambience : Node3D
         mesh.SurfaceEnd();
     }
 
+    /// <summary>Each well: a dark pool inside its stone ring, two timber posts, the crossbar with its winch, and a bucket hanging over the water.</summary>
+    private void DrawWells()
+    {
+        var water = (ImmediateMesh)_wellWater.Mesh;
+        var frames = (ImmediateMesh)_wellFrames.Mesh;
+        water.ClearSurfaces();
+        frames.ClearSurfaces();
+        if (_wells.Count == 0) return;
+        water.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        frames.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        foreach (var (top, sx, sz) in _wells)
+        {
+            // The pool, sunk a little into the ring's top, with a rim of stone left round it.
+            Box(water, top + new Vector3(0, 0.02f * Bs, 0), new Vector3(sx - 0.7f, 0.06f, sz - 0.7f) * Bs);
+            float half = sx / 2f - 0.18f;
+            foreach (float side in new[] { -half, half })
+                Box(frames, top + new Vector3(side * Bs, 0.9f * Bs, 0), new Vector3(0.18f, 1.8f, 0.18f) * Bs);
+            Box(frames, top + new Vector3(0, 1.72f * Bs, 0), new Vector3(sx - 0.1f, 0.14f, 0.14f) * Bs); // the crossbar
+            Box(frames, top + new Vector3(0, 1.72f * Bs, 0), new Vector3(0.5f, 0.3f, 0.3f) * Bs); // the winch drum
+            Box(frames, top + new Vector3(0, 1.3f * Bs, 0), new Vector3(0.04f, 0.6f, 0.04f) * Bs); // the rope
+            Box(frames, top + new Vector3(0, 0.88f * Bs, 0), new Vector3(0.36f, 0.3f, 0.36f) * Bs); // the bucket
+            // A little pitched roof over the frame.
+            Box(frames, top + new Vector3(0, 2.0f * Bs, -0.28f * Bs), new Vector3(sx + 0.2f, 0.1f, 0.62f) * Bs);
+            Box(frames, top + new Vector3(0, 2.0f * Bs, 0.28f * Bs), new Vector3(sx + 0.2f, 0.1f, 0.62f) * Bs);
+            Box(frames, top + new Vector3(0, 2.1f * Bs, 0), new Vector3(sx + 0.2f, 0.12f, 0.2f) * Bs);
+        }
+        water.SurfaceEnd();
+        frames.SurfaceEnd();
+    }
+
     private static void Box(ImmediateMesh mesh, Vector3 c, Vector3 size)
     {
         var h = size / 2;
@@ -362,6 +401,7 @@ public partial class Ambience : Node3D
         _fires.Clear();
         _chimneys.Clear();
         _rods.Clear();
+        _wells.Clear();
         bool storm = _sim.Conditions.Weather == Weather.Storm;
         float hour = _lighting.Cycle.TrueHour(_sim.Tick);
         // Cooking fires: smoke from roofs in the morning and the evening.
@@ -376,6 +416,11 @@ public partial class Ambience : Node3D
                 _rods.Add(new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs);
                 continue;
             }
+            if (def.Douse > 0)
+            {
+                _wells.Add((new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs, def.SizeX, def.SizeZ));
+                continue;
+            }
             if (def.Kind == BuildingKind.Light)
             {
                 var top = new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs; // the middle, on bigger fire pits
@@ -388,6 +433,7 @@ public partial class Ambience : Node3D
                 _chimneys.Add((new Vector3(b.X + def.SizeX / 2f, b.Y + def.Height, b.Z + def.SizeZ / 2f) * Bs, 0.7f, seed));
         }
         DrawRods();
+        DrawWells();
         AddForestFires();
         var mm = _flames.Multimesh;
         if (mm.InstanceCount != _fires.Count) mm.InstanceCount = _fires.Count;
