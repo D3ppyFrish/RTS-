@@ -504,6 +504,12 @@ public partial class Hud : CanvasLayer
                                 $"where it falls: towers, tall trees, hilltops, and the units on them ({Rts.Sim.World.LightningSystem.UnitDamage} hit points " +
                                 $"each) and buildings ({Rts.Sim.World.LightningSystem.BuildingDamage} damage), and sets trees alight. Every bolt that " +
                                 $"falls within {def.Rod} columns of a finished rod runs down it into the ground and harms nothing.";
+            else if (def.Douse > 0)
+                b.TooltipText = $"A stone ring round a deep well, with a bucket on a winch. Once it is dug, a bucket chain puts out " +
+                                $"what burns within {def.Douse} columns of it: each burning tree or roof beside a fire goes out " +
+                                $"{Rts.Sim.World.FireSystem.WellDouse}% of the time each second, whatever the weather, and what it put out " +
+                                $"is too wet to catch again for {Rts.Sim.World.FireSystem.SoakSeconds} seconds. It helps whoever's fire it is, " +
+                                "so a well by your wooden houses and the woods beside them keeps a fire from running through your town.";
             else if (def.Warmth > 0)
                 b.TooltipText = $"Flat stones round a fire pit that hold its heat. Cold-blooded units of yours within {def.Warmth} columns " +
                                 "of finished basking stones are never sluggish in the cold: at night and up in the hills they walk, strike and " +

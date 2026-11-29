@@ -2219,6 +2219,20 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
   thatch, stakes, a frame, a door, a gate, floorboards or living wood beside a burning block takes 8 damage a second
   (once a second however many blocks burn by it), by whoever lit the fire; stone walls, towers and houses of stone
   do not burn.
+- **Wells.** A well (12 stone, 4 wood, no tech, every faction; a stone ring two columns across round dark water, with a
+  timber frame, a winch and a bucket over it) puts out fires near it once it is dug: each burning block within 10
+  columns of its middle goes out with a chance of 40% a second, whatever the weather, and is left soaked, too wet to
+  catch again for 30 seconds (`FireSystem.WellDouse`, `SoakSeconds`, `douse` in `data/buildings.json`). It works
+  whoever's well it is and whoever lit the fire, so a fire running into a town with a well dies down within a few
+  seconds and the wooden buildings beside it are scorched less. Rain still does the most; a well is for the dry
+  days. A well under construction or only planned does nothing. Its tooltip says so, and the soaked blocks are part
+  of the state hash.
+- **Wells for computer players** (`src/Sim/AI/AiPlayer.Wells.cs`, tests in `AiWellTests`), from Easy up: once a fire has
+  burned within 40 columns of its town hall and it has a finished barracks, it digs a well by its town hall, whose reach
+  takes in the hall, as soon as it can pay. After a second such fire it digs one more by its wooden building (timber or
+  thatch in its walls or roof) nearest the hall that no well of its reaches, only while it has three times the price in
+  hand: two wells at most, one at a time. Hard lays them out like the rest of its town, only while the town is calm.
+  Classic never does.
 - **In the game** (`game/scripts/Ambience.cs`, `AddForestFires`): a big flickering flame on every burning block open
   to the air that you can see, smoke from some, and at night they light the ground round them.
 - **Computer players** (`src/Sim/AI/AiPlayer.Fire.cs`, tests in `AiFireTests`), from Normal up, set woods alight by

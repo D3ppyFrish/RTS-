@@ -206,6 +206,9 @@
     "cost": { "wood": 3 }, "buildTime": 4, "sight": 3, "light": 9 },
   { "id": "lightning_rod", "name": "Lightning rod", "kind": "light", "size": [1, 1], "wallHeight": 6, "wall": "stone_brick",
     "cost": { "stone": 6, "iron": 2 }, "buildTime": 8, "sight": 3, "rod": 14 },
+  // A well (every faction, no tech): a stone ring round water, its bucket chain putting out the fires near it.
+  { "id": "well", "name": "Well", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick", "icon": "well",
+    "cost": { "stone": 12, "wood": 4 }, "buildTime": 10, "sight": 3, "douse": 10 },
   // The Reptilians' basking stones (Basking stones): a ring of flat stones round a fire pit, keeping the brood warm.
   { "id": "basking_stones", "name": "Basking stones", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick",
     "faction": "reptilians", "requires": "reptile_basking", "icon": "basking_stones",

@@ -11,6 +11,9 @@ namespace Rts.Sim.World;
 /// Once a second every burning block:
 /// <list type="bullet">
 /// <item>in rain goes out with a chance of <see cref="RainDouse"/> percent, in a storm <see cref="StormDouse"/>;</item>
+/// <item>within the reach of a finished well (a building with <see cref="BuildingDef.Douse"/>: whoever owns it, the
+/// townsfolk with buckets put out what burns near their water) goes out with a chance of <see cref="WellDouse"/>
+/// percent, whatever the weather, and is left soaked: it cannot catch again for <see cref="SoakSeconds"/> seconds;</item>
 /// <item>otherwise counts down its burning time (<see cref="LeafBurn"/> seconds for leaves, <see cref="TrunkBurn"/>
 /// for wood). Burnt out, leaves are gone and so is wood, but for the foot of a trunk (the block standing on
 /// something that is not trunk), which is left a charred stump (<see cref="BlockType.CharredWood"/>): workers dig it
@@ -53,6 +56,10 @@ public sealed class FireSystem
     public const int RainDouse = 25;
     /// <summary>Percent a second that a burning block goes out in a storm.</summary>
     public const int StormDouse = 50;
+    /// <summary>Percent a second that a burning block within a finished well's reach goes out (its bucket chain).</summary>
+    public const int WellDouse = 40;
+    /// <summary>Seconds a block a well's bucket chain put out stays too wet to catch again.</summary>
+    public const int SoakSeconds = 30;
     /// <summary>Hit points a second lost by a unit beside a burning block.</summary>
     public const int HeatDamage = 6;
     /// <summary>Damage a second to a building with timber or thatch beside a burning block.</summary>
@@ -71,6 +78,10 @@ public sealed class FireSystem
     /// <summary>Charred stumps fires have left, by key (some may have been dug since: see <see cref="Stumps"/>).</summary>
     private readonly SortedSet<long> _stumps = new();
     private readonly List<long> _dug = new();
+    /// <summary>The finished wells this second: their middle (in half columns) and reach squared (in half columns).</summary>
+    private readonly List<(int X2, int Z2, long Reach2)> _wells = new();
+    /// <summary>Blocks a well's bucket chain put out, by key: the tick until which they are too wet to catch.</summary>
+    private readonly SortedDictionary<long, long> _soaked = new();
 
     public FireSystem(Simulation sim)
     {
@@ -85,6 +96,9 @@ public sealed class FireSystem
 
     /// <summary>Fires that went out in the rain since the match began.</summary>
     public int Doused { get; private set; }
+
+    /// <summary>Fires a well's bucket chain put out since the match began.</summary>
+    public int WellDoused { get; private set; }
 
     /// <summary>True if the block can burn: a tree's trunk or crown, but not the dusk tree's nor a giant mushroom.</summary>
     public static bool CanBurn(BlockType b) =>
@@ -154,6 +168,7 @@ public sealed class FireSystem
         if (!CanBurn(b)) return false;
         long k = Harvest.Key(w, x, y, z);
         if (_burning.ContainsKey(k)) return false;
+        if (_soaked.TryGetValue(k, out long dry) && _sim.Tick < dry) return false;
         _burning[k] = (BlockInfo.IsTrunk(b) ? TrunkBurn : LeafBurn, by);
         return true;
     }
@@ -189,12 +204,14 @@ public sealed class FireSystem
     {
         // Every half minute the stumps dug since are forgotten.
         if (_stumps.Count > 0 && _sim.Tick % (30 * Simulation.TicksPerSecond) == 0) ForgetDugStumps();
+        if (_soaked.Count > 0 && _sim.Tick % Simulation.TicksPerSecond == 0) DryOut();
         if (_burning.Count == 0 || _sim.Tick % Simulation.TicksPerSecond != 0) return;
         var w = _sim.World;
         var weather = _sim.Conditions.Weather;
         int douse = weather == Weather.Storm ? StormDouse : weather == Weather.Rain ? RainDouse : 0;
         int share = WeatherPercent(weather) * (100 - _sim.Conditions.Wetness) / 100;
         ulong seed = _sim.Seed ^ (ulong)_sim.Tick * 0x9E3779B97F4A7C15UL;
+        FindWells();
         _keys.Clear();
         _keys.AddRange(_burning.Keys);
         _scorched.Clear();
@@ -215,6 +232,13 @@ public sealed class FireSystem
                 Doused++;
                 continue;
             }
+            if (_wells.Count > 0 && InWellReach(x, z) && Roll(k, 3, seed) < WellDouse)
+            {
+                _burning.Remove(k);
+                _soaked[k] = _sim.Tick + SoakSeconds * Simulation.TicksPerSecond;
+                WellDoused++;
+                continue;
+            }
             if (share > 0) Spread(x, y, z, by, share, seed);
             Scorch(x, y, z, by);
             if (--left > 0)
@@ -231,6 +255,50 @@ public sealed class FireSystem
         }
         foreach (int id in _scorched)
             if (_sim.Buildings.Get(id) is { } b) _sim.Combat.Scorch(b, BuildingScorch, _scorchBy[id]);
+    }
+
+    /// <summary>Notes the finished wells, in id order, for this second.</summary>
+    private void FindWells()
+    {
+        _wells.Clear();
+        foreach (var b in _sim.Buildings.All)
+        {
+            int r = b.Def.Douse;
+            if (r <= 0 || b.State != BuildingState.Active) continue;
+            _wells.Add((2 * b.X + b.Def.SizeX, 2 * b.Z + b.Def.SizeZ, 4L * r * r));
+        }
+    }
+
+    /// <summary>True if column (x, z) is within the reach of a finished well, measured from the well's middle to the column's.</summary>
+    private bool InWellReach(int x, int z)
+    {
+        foreach (var (wx, wz, r2) in _wells)
+        {
+            long dx = 2 * x + 1 - wx, dz = 2 * z + 1 - wz;
+            if (dx * dx + dz * dz <= r2) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The finished well whose reach takes in column (x, z) (the nearest, the lowest id of equally near ones), or
+    /// null: fires there are put out by its bucket chain (for the game's panels and computer players).
+    /// </summary>
+    public Building? WellFor(int x, int z)
+    {
+        Building? best = null;
+        long bestD = long.MaxValue;
+        foreach (var b in _sim.Buildings.All)
+        {
+            int r = b.Def.Douse;
+            if (r <= 0 || b.State != BuildingState.Active) continue;
+            long dx = 2 * x + 1 - (2 * b.X + b.Def.SizeX), dz = 2 * z + 1 - (2 * b.Z + b.Def.SizeZ);
+            long d = dx * dx + dz * dz;
+            if (d > 4L * r * r || d > bestD || d == bestD && best != null && b.Id > best.Id) continue;
+            best = b;
+            bestD = d;
+        }
+        return best;
     }
 
     /// <summary>The fire at (x, y, z) reaches out to the tree around it.</summary>
@@ -271,6 +339,19 @@ public sealed class FireSystem
         }
     }
 
+    /// <summary>Forgets the soaked blocks that have dried.</summary>
+    private void DryOut()
+    {
+        _dug.Clear();
+        foreach (var (k, dry) in _soaked)
+            if (_sim.Tick >= dry) _dug.Add(k);
+        foreach (long k in _dug) _soaked.Remove(k);
+    }
+
+    /// <summary>True if block (x, y, z) was put out by a well's bucket chain and is still too wet to catch.</summary>
+    public bool Soaked(int x, int y, int z) =>
+        _soaked.Count > 0 && _sim.World.InBounds(x, y, z) && _soaked.TryGetValue(Harvest.Key(_sim.World, x, y, z), out long dry) && _sim.Tick < dry;
+
     private void ForgetDugStumps()
     {
         var w = _sim.World;
@@ -299,6 +380,11 @@ public sealed class FireSystem
         foreach (var (k, (left, by)) in _burning)
         {
             Mix(k); Mix(left); Mix(by);
+        }
+        Mix(_soaked.Count);
+        foreach (var (k, dry) in _soaked)
+        {
+            Mix(k); Mix(dry);
         }
         return h;
     }

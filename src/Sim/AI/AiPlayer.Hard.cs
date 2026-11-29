@@ -326,6 +326,7 @@ public sealed partial class AiPlayer
         ListeningPosts(sim, hall, issue);
         if (calm) Hospitals(sim, hall, issue);
         Rods(sim, hall, calm, issue);
+        Wells(sim, hall, calm, issue);
         Basking(sim, hall, calm, issue);
         if (calm) CrystalLens(sim, hall, issue);
         if (calm) Shrine(sim, hall, issue);

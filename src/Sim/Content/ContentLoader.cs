@@ -695,7 +695,7 @@ public static class ContentLoader
             var id = o.Id();
             o.Keys("id", "name", "kind", "size", "wallHeight", "wall", "footing", "roof", "chimney", "mound", "cost", "buildTime",
                 "housing", "storage", "raidable", "workerSlots", "sight", "light", "requires", "faction", "icon", "fromDen", "yield", "yieldTime", "grow",
-                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth");
+                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse");
             if (id == null) return;
             if (_db.TryGetBuilding(id, out _))
             {
@@ -796,6 +796,7 @@ public static class ContentLoader
                 Light = o.Int("light", 0, 32, 0),
                 Rod = o.Int("rod", 1, 64, 0),
                 Warmth = o.Int("warmth", 1, 32, 0),
+                Douse = o.Int("douse", 1, 32, 0),
                 FromDen = o.Bool("fromDen"),
                 Yield = o.Cost("yield"),
                 YieldTicks = o.Int("yieldTime", 1, MaxSeconds, 0) * Tps,
@@ -826,6 +827,7 @@ public static class ContentLoader
             if (nature != null && slots > 0) o.Error("a shrine that channels from \"nature\" needs no keeper: no \"workerSlots\"");
             if (def.Rod > 0 && kind != BuildingKind.Light) o.Error("only a post (kind \"light\") is a lightning \"rod\"");
             if (def.Warmth > 0 && kind != BuildingKind.Light) o.Error("only a fire (kind \"light\") gives \"warmth\"");
+            if (def.Douse > 0 && kind != BuildingKind.Light) o.Error("only a well (kind \"light\") can \"douse\" fires");
             if (kind == BuildingKind.ListeningPost && def.Hearing == 0)
                 o.Error("a listening post needs \"hearing\" (how many columns round it it hears units underground)");
             if (kind != BuildingKind.ListeningPost && def.Hearing > 0)
