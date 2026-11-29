@@ -1764,6 +1764,12 @@ public static class ContentLoader
                         o.Keys("type", "radius");
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 4, 0, required: true) });
                         break;
+                    case TechEffectType.Stubborn:
+                        // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
+                        // of theirs within "radius" columns does not break.
+                        o.Keys("type", "radius", "kin");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 8, 0, required: true), Amount = o.Int("kin", 1, 10, 0, required: true) });
+                        break;
                     case TechEffectType.Reveal:
                         o.Keys("type", "what");
                         effects.Add(new TechEffect { Type = type, Reveal = o.Enum("what", MapFeature.Ruins, required: true) });

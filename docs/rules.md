@@ -1507,12 +1507,19 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   runes do not add up. 25 mana; each runesmith then waits 50 seconds. It is a rune for a line that has to hold: the
   ironshields on a rune at a gate or round a runesmith in a fight are very hard to bring down. The unit panel says
   "warded by a rune"; the game draws a ring of glowing golden voxels on the ground with the rune cut across it.
+- **Shoulder to shoulder** (`dwarf_stubborn`, after the Book of Grudges; the `stubborn` tech effect,
+  `Units/CombatSystem.Stubborn.cs`, `StubbornTests`): a dwarf does not run while his kin stand by him. A unit of theirs
+  whose morale falls to the breaking point does not rout while at least 2 others of theirs stand within 3 columns of it
+  (and 4 levels): kin that are not running themselves, not aboard a ship, and no siege machine or boat (`HoldsFirm`).
+  Its morale still falls, so once the line round it is cut down below that, it breaks at once, and so may the few
+  left beside it: a dwarf line holds to the last few and then goes all together. The unit panel says "shaken, holding
+  firm by their kin". 50 food and 40 stone.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.

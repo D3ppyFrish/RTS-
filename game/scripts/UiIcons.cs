@@ -671,6 +671,12 @@ public static class UiIcons
             ".kBBrRrBBkw.", ".kBBBBBBBkw.", ".kBBBBBBBkw.", ".kSBBBBBSkw.", ".kkkkkkkkkw.", "..wwwwwwwww.",
         },
         // Runes of warding (the Dwarves): a round stone carved with a glowing golden ward rune.
+        // Shoulder to shoulder: three dwarves' helmets over their shields locked in a line.
+        ["shoulder"] = new[]
+        {
+            "............", ".kk..kk..kk.", "kSSkkSSkkSSk", "kkkkkkkkkkkk", "kiikkiikkiik", "kiIkkiIkkiIk",
+            "kyykkyykkyyk", "kiIkkiIkkiIk", "kiikkiikkiik", ".kIk.kIk.kIk", "..k...k...k.", "............",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",

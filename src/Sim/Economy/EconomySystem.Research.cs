@@ -111,6 +111,12 @@ public sealed partial class EconomySystem
     /// </summary>
     public int VeilRadius(int player) => Find(player)?.VeilRadius ?? 0;
 
+    /// <summary>
+    /// The player's Shoulder to shoulder (a <see cref="TechEffectType.Stubborn"/> tech: <see cref="TechEffect.Radius"/>
+    /// columns, <see cref="TechEffect.Amount"/> kin), null if they have none.
+    /// </summary>
+    public TechEffect? Stubborn(int player) => Find(player)?.Stubborn;
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -276,6 +282,7 @@ public sealed partial class EconomySystem
         p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = false;
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
+        p.Stubborn = null;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
         Array.Clear(p.ShieldWall);
@@ -313,6 +320,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Grudges: p.GrudgePercent = Math.Max(p.GrudgePercent, e.Percent); break;
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
+                    case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:

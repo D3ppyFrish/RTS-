@@ -107,6 +107,8 @@ public sealed class PlayerEconomy
     internal int AmbushPercent;
     /// <summary>How near a tree trunk (columns) the player's units standing still are hidden, 0 for not at all (<see cref="TechEffectType.Veil"/>).</summary>
     internal int VeilRadius;
+    /// <summary>The player's Shoulder to shoulder (<see cref="TechEffectType.Stubborn"/>), null if their units break as any do.</summary>
+    internal TechEffect? Stubborn;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>
     internal TechEffect? Bell;
     // The discoveries made (bit 1 << Discovery), which open discovery techs.
