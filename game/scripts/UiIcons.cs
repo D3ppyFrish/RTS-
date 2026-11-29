@@ -469,6 +469,12 @@ public static class UiIcons
             "............", ".....y......", "....yfy.....", "...fyyyf....", "..ffyffyf...", "..rfffffr...",
             ".kbbkffkbbk.", "kBBbbkkbbBBk", ".kkbbbbbbkk.", "kssksssskssk", "kSSSSSSSSSSk", ".kkkkkkkkkk.",
         },
+        // Basking stones: flat grey stones round a fire pit, a lizard's tail curled beside them.
+        ["basking_stones"] = new[]
+        {
+            "............", ".....f......", "....fyf.....", "....fyyf....", "...kfffk....", "..kSRbbRSk..",
+            ".kssksSkssk.", "kslsSkkSslsk", "kSSSSkkSSSSk", ".kkkkkkkkkk.", "..gG....Gg..", "...gGGGGg...",
+        },
         ["lightning_rod"] = new[]
         {
             ".....k..ky..", "....kik.yy..", "....kik.yk..", "....kik.yy..", "....kIk..y..", "...kssk.....",

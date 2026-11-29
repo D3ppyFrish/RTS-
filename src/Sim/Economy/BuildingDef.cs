@@ -175,6 +175,12 @@ public sealed class BuildingDef
     /// building of kind <see cref="BuildingKind.Light"/> has one.
     /// </summary>
     public int Rod { get; init; }
+    /// <summary>
+    /// Basking stones' reach: once finished, cold-blooded units of its owner within this many columns of its middle are
+    /// never chilled (see <c>CombatSystem.Warmed</c>); 0 for none. Only a building of kind <see cref="BuildingKind.Light"/>
+    /// has one.
+    /// </summary>
+    public int Warmth { get; init; }
     public GoodAmount[] Cost { get; init; } = Array.Empty<GoodAmount>();
     /// <summary>Worker-ticks of building work: one worker takes this many ticks, two take half.</summary>
     public int BuildTicks { get; init; } = 200;

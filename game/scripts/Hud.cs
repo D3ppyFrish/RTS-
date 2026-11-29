@@ -504,6 +504,10 @@ public partial class Hud : CanvasLayer
                                 $"where it falls: towers, tall trees, hilltops, and the units on them ({Rts.Sim.World.LightningSystem.UnitDamage} hit points " +
                                 $"each) and buildings ({Rts.Sim.World.LightningSystem.BuildingDamage} damage), and sets trees alight. Every bolt that " +
                                 $"falls within {def.Rod} columns of a finished rod runs down it into the ground and harms nothing.";
+            else if (def.Warmth > 0)
+                b.TooltipText = $"Flat stones round a fire pit that hold its heat. Cold-blooded units of yours within {def.Warmth} columns " +
+                                "of finished basking stones are never sluggish in the cold: at night and up in the hills they walk, strike and " +
+                                $"heal at full strength. They keep their heat through a storm. Lights the ground {def.Light} columns around from dusk to dawn.";
             else if (def.Kind == BuildingKind.Light)
                 b.TooltipText = $"Lights the ground {def.Light} columns around it from dusk to dawn: what stands there is seen from " +
                                 "as far as by day and shot at as by day. A storm puts its open flame out until it passes.";
@@ -1717,6 +1721,8 @@ public partial class Hud : CanvasLayer
             }
             if (def != null)
             {
+                // Another faction's own building (the Reptilians' basking stones) is no button of yours.
+                button.Visible = def.Faction == null || def.Faction == econ.Faction(player);
                 needs = Needs(def.Requires, def.Faction);
                 button.Text = $"{def.Name}{(key == Key.None ? "" : $"  [{KeyText(key)}]")}\n{needs ?? CostText(def.Cost)}";
                 // What you cannot afford yet can still be placed, as a plan.
@@ -2865,6 +2871,8 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
+            if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
+            else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)

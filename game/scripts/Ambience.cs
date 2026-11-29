@@ -378,7 +378,7 @@ public partial class Ambience : Node3D
             }
             if (def.Kind == BuildingKind.Light)
             {
-                var top = new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs;
+                var top = new Vector3(b.X + def.SizeX / 2f, b.Y + def.WallHeight, b.Z + def.SizeZ / 2f) * Bs; // the middle, on bigger fire pits
                 if (storm) _chimneys.Add((top, 0.35f, seed)); // put out: a wisp of smoke
                 else _fires.Add((top, def.WallHeight <= 1 ? 0.75f : 0.42f, seed));
             }

@@ -206,6 +206,10 @@
     "cost": { "wood": 3 }, "buildTime": 4, "sight": 3, "light": 9 },
   { "id": "lightning_rod", "name": "Lightning rod", "kind": "light", "size": [1, 1], "wallHeight": 6, "wall": "stone_brick",
     "cost": { "stone": 6, "iron": 2 }, "buildTime": 8, "sight": 3, "rod": 14 },
+  // The Reptilians' basking stones (Basking stones): a ring of flat stones round a fire pit, keeping the brood warm.
+  { "id": "basking_stones", "name": "Basking stones", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick",
+    "faction": "reptilians", "requires": "reptile_basking", "icon": "basking_stones",
+    "cost": { "stone": 20, "wood": 10 }, "buildTime": 10, "sight": 3, "light": 6, "warmth": 8 },
   { "id": "wolf_lodge", "name": "Wolf lodge", "kind": "house", "size": [4, 4], "wallHeight": 2,
     "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "paw", "faction": "orcs", "fromDen": true,
     "cost": { "wood": 30 }, "buildTime": 15, "housing": 5, "yield": { "food": 5 }, "yieldTime": 15, "light": 3 },
