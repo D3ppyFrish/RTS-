@@ -299,7 +299,7 @@ public sealed partial class CombatSystem
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
     }
 
     /// <summary>

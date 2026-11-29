@@ -2866,6 +2866,7 @@ public partial class Hud : CanvasLayer
                 : _sim.Cities.HealingTown(u.Owner[i], u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt()) is { } camp
                     ? $" (healing fast, at {camp.Def.Name.ToLowerInvariant()})" : " (healing fast, at home)";
             if (_sim.Combat.Bears(PlayerControl.LocalPlayer, i)) heals += " (marked by your grudge)";
+            if (u.Morale[i] <= CombatSystem.BreakMorale && u.Rout[i] == 0 && _sim.Combat.HoldsFirm(i)) heals += " (shaken, holding firm by their kin)";
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.Lurking(i)) heals += _sim.Combat.HidingInWoods(i) ? " (hidden in the woods)" : _sim.Combat.Hiding(i) ? " (hidden)" : " (hidden in the water)";
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";

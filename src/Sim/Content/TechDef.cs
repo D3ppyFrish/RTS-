@@ -353,6 +353,12 @@ public enum TechEffectType : byte
     /// fog of war on, its enemies see it only from close by, and their soldiers do not go after it from further off.
     /// </summary>
     Veil,
+    /// <summary>
+    /// The Dwarves' Shoulder to shoulder: a unit of the player's with at least the effect's <see cref="TechEffect.Amount"/>
+    /// others of theirs standing within its <see cref="TechEffect.Radius"/> columns does not break, however low its morale
+    /// falls (see <c>Units/CombatSystem.Stubborn.cs</c>); left with fewer, it breaks as any unit does.
+    /// </summary>
+    Stubborn,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

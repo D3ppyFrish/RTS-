@@ -62,6 +62,8 @@
 //                                         and "Clan Kage" in docs/rules.md)
 //   veil          { radius }              a unit of the player's standing still within radius columns of a tree trunk is
 //                                         hidden, as a shinobi is (see "The Elves" in docs/rules.md)
+//   stubborn      { radius, kin }         a unit of the player's with at least kin others of theirs within radius columns
+//                                         does not break, however low its morale (see "The Dwarves" in docs/rules.md)
 //   bind_wounds   { after }               the player's units bind their own wounds: one out of the fight after seconds
 //                                         (3 if not given) stops bleeding, grievous wounds too (see "Bleeding" in docs/rules.md)
 // discovery (optional) makes it a discovery tech, researched only once the player has explored for it:
@@ -182,6 +184,9 @@
   { "id": "dwarf_wards", "icon": "ward_rune", "name": "Runes of warding", "faction": "dwarves", "description": "Runesmiths learn the old warding runes. A runesmith carves a rune of warding on the ground up to 8 columns off: for 15 seconds, every blow and shot landing on your units (or an ally's) within 3 columns of it deals 35% less. Enemies standing on it are not warded, and two runes do not add up. 25 mana; each runesmith then needs 50 seconds.",
     "cost": { "food": 50, "stone": 50, "iron": 10 }, "researchTime": 45, "requires": [ "dwarf_grudges", "basic_magic" ],
     "effects": [ { "type": "ward", "unit": "runesmith" } ] },
+  { "id": "dwarf_stubborn", "icon": "shoulder", "name": "Shoulder to shoulder", "faction": "dwarves", "description": "A dwarf does not run while his kin stand by him. A unit of yours with at least two others of yours within 3 blocks does not break, however many fall round it. Left with fewer, it breaks as any unit does, so a line that is cut down to a few runs all at once.",
+    "cost": { "food": 50, "stone": 40 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
+    "effects": [ { "type": "stubborn", "radius": 3, "kin": 2 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).
