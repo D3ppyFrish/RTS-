@@ -1382,12 +1382,26 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
 - **Thornwood** (`elf_thornwood`, a `thorns` tech effect; `"thorns"` in `data/buildings.json`, `BuildingDef.Thorns`):
   once researched, every blow struck at a living wall from close up costs the striker 4 hit points (piercing, at the
   legs, so leg armour helps). Ranged shots and machines (rams) are not hurt.
+- **Wake the wood** (`elf_treants`, 50 food and 60 wood) sings the old trees awake (`TreantTests`;
+  `CombatSystem.Treants.cs`): the barracks trains **treants** (heavy infantry, 200 hit points, speed 2.5, 14 crushing
+  damage every 1.5 seconds, bark on every part, 40 food and 90 wood), the slowest of the Elves' units and the hardest to
+  bring down. A treant is wood: it does not bleed.
+  - **Taking root** (`"rooted"`, `UnitDef.Rooted`, `CombatSystem.TakenRoot`): a treant that has not moved since its last
+    once-a-second look has taken root, and heals 3% of its hit points a second even in a fight (or the usual rate out of
+    the fight, if faster). One that is walking, chasing or being pushed does not, so a treant left to hold a gap mends as
+    it holds it. The unit panel says "rooted".
+  - **Falling as a tree** (`"fallsAsTree"`, `UnitDef.FallsAsTree`, `SpellSystem.GrowTreeAt`): where a treant dies a
+    full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
+    building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
+    wood for the workers.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood after their other techs.
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, after their other
+techs; once they have it their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
+in playtests.
 
 ## The Dwarves
 

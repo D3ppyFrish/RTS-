@@ -95,6 +95,9 @@ public static class UnitModels
     private static readonly Color HivePaper = new(0.84f, 0.78f, 0.64f);
     private static readonly Color HivePaperDark = new(0.6f, 0.54f, 0.44f);
     private static readonly Color DeadWood = new(0.36f, 0.3f, 0.24f);
+    private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
+    private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
+    private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
     private static readonly Color Chitin = new(0.78f, 0.76f, 0.7f);
     private static readonly Color ChitinDark = new(0.5f, 0.48f, 0.44f);
     private static readonly Color HiveChitin = new(0.27f, 0.22f, 0.2f);
@@ -592,6 +595,25 @@ public static class UnitModels
             .Box(-2, 14, -2, 1, 14, 1, Leaf).Box(-2, 15, -2, -2, 15, -2, Leaf).Box(1, 15, 1, 1, 15, 1, Leaf)   // crown of leaves
             .Box(3, 0, 1, 3, 14, 1, Wood).Box(4, 14, 1, 4, 16, 1, Wood)                                       // crooked staff
             .Box(3, 16, 0, 5, 17, 2, Leaf).Box(4, 18, 1, 4, 18, 1, Lamp),
+        // A treant (Wake the wood): a walking tree half again as tall as an elf, root legs and branch arms, eyes glowing in
+        // the bark under a crown of leaves, a sash of moss and its owner's colour round the trunk.
+        "treant" => new Builder()
+            .Box(-4, 0, -1, -2, 7, 1, Bark).Box(1, 0, -1, 3, 7, 1, Bark)                                        // root legs
+            .Box(-5, 0, 2, -3, 0, 3, BarkDark).Box(2, 0, 2, 4, 0, 3, BarkDark)                                 // root toes
+            .Box(-5, 0, -2, -5, 0, -1, BarkDark).Box(4, 0, -2, 4, 0, -1, BarkDark)
+            .Box(-4, 8, -2, 3, 18, 2, Bark)                                                                    // the trunk
+            .Box(-2, 9, 3, -2, 16, 3, BarkDark).Box(1, 8, 3, 1, 13, 3, BarkDark).Box(-4, 12, -3, 3, 12, -3, BarkDark) // grooves
+            .Box(-4, 10, -2, 3, 11, 2, Team).Box(-4, 10, 3, 3, 10, 3, Moss).Box(-1, 11, 3, 0, 11, 3, TeamDark)   // sash
+            .Box(-2, 15, 3, -2, 15, 3, TreantEye).Box(1, 15, 3, 1, 15, 3, TreantEye)                           // glowing eyes
+            .Box(-3, 16, 3, -1, 16, 3, BarkDark).Box(0, 16, 3, 2, 16, 3, BarkDark)                             // heavy brows
+            .Box(-1, 13, 3, 0, 13, 3, Dark)                                                                     // a knot of a mouth
+            .Box(-6, 9, -1, -5, 16, 0, Bark).Box(4, 9, -1, 5, 16, 0, Bark)                                     // branch arms
+            .Box(-7, 7, -1, -7, 9, 0, BarkDark).Box(6, 7, -1, 6, 9, 0, BarkDark)                               // twig fingers
+            .Box(-7, 16, -1, -7, 18, -1, Bark).Box(6, 16, -1, 6, 18, -1, Bark)                                 // shoots off the arms
+            .Box(-8, 18, -2, -6, 19, 0, Leaf).Box(5, 18, -2, 7, 19, 0, Leaf)
+            .Box(-5, 19, -3, 4, 23, 3, Leaf).Box(-4, 24, -2, 3, 25, 2, Leaf)                                    // crown of leaves
+            .Box(-5, 21, 3, -3, 22, 3, Moss).Box(2, 22, -3, 4, 23, -3, Moss).Box(-1, 25, -1, 0, 25, 0, Moss)
+            .Box(-2, 23, 3, -2, 23, 3, Team).Box(1, 20, 3, 1, 20, 3, Team).Box(3, 24, 0, 3, 24, 0, Team),        // leaves in its owner's colour
         // The Dwarves' own: short, broad and bearded, in iron and their owner's colour.
         // An ironshield: plate and a crested helm, a great iron-rimmed shield and a war hammer.
         "ironshield" => new Builder().Dwarf()

@@ -730,6 +730,27 @@ public sealed class SpellSystem
     }
 
     /// <summary>
+    /// A full-grown broadleaf tree springs up on the tree-grid square that holds column (x, z), if the square has
+    /// room for one (<see cref="GroveRoom"/>): where a fallen treant lay (see <c>CombatSystem.Treants.cs</c>). False
+    /// if nothing grew.
+    /// </summary>
+    internal bool GrowTreeAt(int x, int z)
+    {
+        var w = World;
+        if (!w.InBounds(x, 1, z)) return false;
+        int s = Math.Clamp(w.TreeScale, 1, Trees.MaxScale);
+        var (x0, z0, _) = Trees.Footprint(w, x, z);
+        if (!GroveRoom(x0, z0, s)) return false;
+        int g = Walk.GroundLevel(w, x0, z0) - 1; // the ground block the tree stands on
+        for (int dz = 0; dz < s; dz++)
+        for (int dx = 0; dx < s; dx++)
+        for (int y = g + 1; y <= g + Walk.Clearance; y++)
+            if (BlockInfo.IsLeaves(w.Get(x0 + dx, y, z0 + dz))) w.Set(x0 + dx, y, z0 + dz, BlockType.Air);
+        uint h = DeterministicRandom.Hash(x0, z0, _sim.Seed + 35);
+        return Trees.Grow(w, x0, g, z0, 4 + (int)(h & 1), (int)(h >> 1 & 3), TreeKind.Broadleaf, _sim.Seed);
+    }
+
+    /// <summary>
     /// The ground of each column of the plan with room opens <see cref="ChasmDepth"/> deep, top down. Units
     /// standing on it fall in and take <see cref="FallDamage"/>. False (nothing opens, nothing is spent) if no
     /// column has room.
