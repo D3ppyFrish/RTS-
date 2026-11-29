@@ -491,6 +491,24 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>A bewitching blow, from <c>"bewitch": { "percent": 40, "time": 3 }</c> on a unit.</summary>
+        private BewitchDef? Bewitch(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("bewitch", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "bewitch", $"{owner.Where}, bewitch", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"percent\": 40, \"time\": 3 }");
+                return null;
+            }
+            o.Keys("percent", "time");
+            return new BewitchDef
+            {
+                Percent = o.Int("percent", 5, 90, 40),
+                Ticks = o.Int("time", 1, 60, 3) * Tps,
+            };
+        }
+
         /// <summary>A goring charge, from <c>"gore": { "run": 6, "blow": 100, "down": 1 }</c> on a unit.</summary>
         private GoreDef? Gore(Obj owner)
         {
@@ -901,7 +919,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -995,6 +1013,7 @@ public static class ContentLoader
                 Drums = Drums(o),
                 Web = Web(o, spits: true),
                 Hobble = Web(o, spits: false, key: "hobble"),
+                Bewitch = Bewitch(o),
                 Gore = Gore(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
@@ -1007,6 +1026,8 @@ public static class ContentLoader
                 o.Error("only a unit that attacks can web (\"web\")");
             if (def.Hobble != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
+            if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
+                o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
             if (def.Gore != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can gore (\"gore\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
@@ -2142,6 +2163,12 @@ public static class ContentLoader
                     h.Add(82);
                     h.Add(hobble.Pace);
                     h.Add(hobble.Ticks);
+                }
+                if (u.Bewitch is { } bewitch)
+                {
+                    h.Add(196);
+                    h.Add(bewitch.Percent);
+                    h.Add(bewitch.Ticks);
                 }
                 if (u.Gore is { } gore)
                 {

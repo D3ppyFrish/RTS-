@@ -281,6 +281,12 @@ public sealed class UnitDef
     /// </summary>
     public WebDef? Hobble { get; init; }
     /// <summary>
+    /// The Fey's wild huntsman's elf-struck blow (<c>"bewitch"</c>, see <c>CombatSystem.Bewitch.cs</c>): each of its
+    /// blows that lands bewitches the unit struck, whose own blows deal <see cref="BewitchDef.Percent"/> less for its
+    /// time. Null for every other unit.
+    /// </summary>
+    public BewitchDef? Bewitch { get; init; }
+    /// <summary>
     /// The Orcs' tusker's charge (<c>"gore"</c>, see <c>CombatSystem.Gore.cs</c>): once it has run its
     /// <see cref="GoreDef.Run"/> columns without striking or resting, its next blow at a unit gores it, dealing
     /// <see cref="GoreDef.Blow"/> percent more and knocking it down. Null for every other unit.
@@ -478,6 +484,15 @@ public sealed class WebDef
     public Fix64 Range { get; init; }
     /// <summary>Ticks between two webs spat (<c>"every"</c> in the data, seconds).</summary>
     public int EveryTicks { get; init; }
+}
+
+/// <summary>A bewitching blow (<c>"bewitch"</c> on a unit): the struck unit's blows deal less for a while.</summary>
+public sealed class BewitchDef
+{
+    /// <summary>Percent less a bewitched unit's blows deal (<c>"percent"</c> in the data).</summary>
+    public int Percent { get; init; } = 40;
+    /// <summary>Ticks the bewitching lasts (<c>"time"</c> in the data, seconds).</summary>
+    public int Ticks { get; init; } = 3 * Simulation.TicksPerSecond;
 }
 
 /// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>
