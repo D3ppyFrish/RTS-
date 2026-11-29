@@ -103,7 +103,7 @@ public sealed partial class AiPlayer
     {
         "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
         "orc_war_drums", "orc_beast_pens", "deep_chitin", "deep_swarm", "settler_guilds", "settler_bell", "deep_warrens", "roads", "carts", "smelting",
-        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>The smart levels research the discovery techs they have opened after this many of their usual order.</summary>
@@ -265,6 +265,7 @@ public sealed partial class AiPlayer
             Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
+            Caltrops(sim, issue); // Clan Kage's caltrops before rival fighters coming at them (AiPlayer.Caltrops.cs)
             Glamour(sim, issue); // the Fey's illusions (AiPlayer.Glamour.cs)
             Darkness(sim, issue); // Clan Kage's palls of darkness on rival shooters (AiPlayer.Darkness.cs)
             Wards(sim, issue); // the Dwarves' runes of warding under their soldiers in a fight (AiPlayer.Wards.cs)

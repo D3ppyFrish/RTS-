@@ -503,6 +503,14 @@ public sealed record ChargeCommand(int PlayerId, int[] Units) : UnitsCommand(Pla
 public sealed record SmokeCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// The units that can scatter caltrops (see <see cref="Content.TechEffectType.Caltrops"/>, Clan Kage's) and are ready
+/// scatter them at their feet: for a while enemy units on them are cut and hobbled, and with fog of war on the enemy does
+/// not see them (see <c>Units/CombatSystem.Caltrops.cs</c>). Then each scatterer waits a while before it can scatter
+/// more. One already standing on caltrops of its side scattered this tick keeps its own. It does not stop the units.
+/// </summary>
+public sealed record CaltropsCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// The units that can weave illusions (see <see cref="Content.TechEffectType.Glamour"/>, the Fey's) and are ready weave
 /// them round themselves: decoys that look like one of their side's units to everyone, walk and strike as it does but
 /// deal no damage, and fade at the first blow or after a while (see <c>Units/CombatSystem.Glamour.cs</c>). Each weaving

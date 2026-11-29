@@ -16,6 +16,9 @@ namespace Rts.Game;
 /// (see <see cref="CombatSystem.Palls"/>) as a heap of near-black voxel puffs as wide as the pall reaches, where you can
 /// see its middle. The Dwarves' runes of warding (see <see cref="CombatSystem.Runes"/>) as a ring of glowing golden voxels
 /// on the ground as wide as the rune wards, a rune cut across its middle and sparks rising from it, where you can see it.
+/// Clan Kage's caltrops (see <see cref="CombatSystem.Caltrops"/>) as little four-pointed iron spikes strewn over the ground
+/// they cover, where you can see it and, under the fog of war, only when they are your side's or an ally's (the enemy
+/// does not see them).
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -28,11 +31,11 @@ varying float v_shade;
 varying float v_world_y;
 varying float v_dark;
 void vertex() {
-    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness, 4 for a rune of warding
+    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness, 4 for a rune of warding, 5 for caltrops
     v_dark = c.w;
     float t = TIME * 0.6 + c.x * 40.0;
     vec3 churn = vec3(sin(t), sin(t * 0.7 + 1.3) * 0.5 + 0.5, cos(t * 0.8)) * 0.18;
-    VERTEX = VERTEX * mix(0.35, 1.0, c.z) + churn * (c.w > 3.5 ? 0.12 : 1.0);
+    VERTEX = VERTEX * mix(0.35, 1.0, c.z) + churn * (c.w > 4.5 ? 0.0 : c.w > 3.5 ? 0.12 : 1.0);
     v_alpha = c.y;
     v_shade = 0.52 + 0.16 * fract(c.x * 7.0);
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
@@ -45,8 +48,9 @@ void fragment() {
     vec3 night = vec3(0.035, 0.025, 0.06) + vec3(0.03, 0.015, 0.05) * fract(v_shade * 11.0);
     float pulse = 0.85 + 0.15 * sin(TIME * 3.0 + v_shade * 20.0);
     vec3 rune = vec3(1.0, 0.78, 0.30) * pulse + vec3(0.15, 0.10, 0.0) * fract(v_shade * 9.0);
-    ALBEDO = v_dark > 3.5 ? rune : v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
-    ALPHA = v_dark > 3.5 ? v_alpha * 0.9 : v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
+    vec3 iron = vec3(0.30, 0.31, 0.34) + vec3(0.22, 0.21, 0.20) * fract(v_shade * 17.0);
+    ALBEDO = v_dark > 4.5 ? iron : v_dark > 3.5 ? rune : v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
+    ALPHA = v_dark > 4.5 ? v_alpha : v_dark > 3.5 ? v_alpha * 0.9 : v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
 }
 ";
 
@@ -58,6 +62,9 @@ void fragment() {
 
     /// <summary>Glowing voxels drawn for each rune of warding: its ring, the rune across its middle, and sparks.</summary>
     private const int RingVoxels = 40, GlyphVoxels = 20, Sparks = 12, RuneVoxels = RingVoxels + GlyphVoxels + Sparks;
+
+    /// <summary>Spikes strewn for each patch of caltrops, and the voxels drawn for each spike.</summary>
+    private const int Spikes = 26, SpikeVoxels = 3;
 
     /// <summary>Puffs drawn at each end of a shadow step.</summary>
     private const int StepPuffs = 22;
@@ -122,8 +129,40 @@ void fragment() {
         var runes = new List<CombatSystem.WardRune>();
         foreach (var r in _sim.Combat.Runes)
             if (_fog.Sees(r.X, r.Z)) runes.Add(r);
-        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs + runes.Count * RuneVoxels;
+        var spiked = new List<CombatSystem.CaltropPatch>();
+        foreach (var p in _sim.Combat.Caltrops)
+            if (_sim.Combat.SeesCaltrops(PlayerControl.LocalPlayer, p) && _fog.Sees(p.X.FloorToInt(), p.Z.FloorToInt())) spiked.Add(p);
+        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs + runes.Count * RuneVoxels
+                               + spiked.Count * Spikes * SpikeVoxels;
         int k = 0;
+        var trops = _sim.Content.Combat.Caltrops;
+        foreach (var p in spiked)
+        {
+            float left = p.Left / tps, thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            float cx = p.X.ToFloat(), cz = p.Z.ToFloat(), y = p.Y + 0.05f;
+            for (int n = 0; n < Spikes; n++)
+            {
+                // Each spike its own place and turn, the same every frame: a point standing up and two lying crossed.
+                uint h = Hash((uint)(p.Scattered * 43 + p.By * 17 + n * 1009));
+                float a = (h & 1023) / 1023f * Mathf.Tau, d = MathF.Sqrt(((h >> 10) & 1023) / 1023f) * trops.Radius;
+                float turn = ((h >> 20) & 255) / 255f * Mathf.Pi;
+                var at = new Vector3(cx + MathF.Cos(a) * d, y, cz + MathF.Sin(a) * d);
+                var spin = new Basis(Vector3.Up, turn);
+                for (int v = 0; v < SpikeVoxels; v++)
+                {
+                    var (scale, lift) = v switch
+                    {
+                        0 => (new Vector3(0.07f, 0.26f, 0.07f), 0.13f),
+                        1 => (new Vector3(0.30f, 0.06f, 0.06f), 0.03f),
+                        _ => (new Vector3(0.06f, 0.06f, 0.30f), 0.03f),
+                    };
+                    var basis = spin * Basis.FromScale(scale);
+                    _multi.SetInstanceTransform(k, new Transform3D(basis, (at + Vector3.Up * lift) * s));
+                    _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, 1f, 5));
+                    k++;
+                }
+            }
+        }
         var ward = _sim.Content.Combat.Ward;
         foreach (var r in runes)
         {

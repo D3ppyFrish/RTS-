@@ -1562,7 +1562,7 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   `CombatSystem.Hobble` in `CombatSystem.Webs.cs`): every blow of its that lands makes the bitten walk at half its pace
   for 2 seconds, a fresh bite starting the time again, so a worker, a caravan, an archer or a broken unit it runs down
   cannot get away. It is a bite, not a web: silk knives do not help, a webbed unit bitten walks slower still, and ships,
-  machines and other raptors are not hobbled. The unit panel says "hobbled by a raptor's bite (Ns)".
+  machines and other raptors are not hobbled. The unit panel says "hobbled (Ns)".
 - **Basking stones** (`reptile_basking`, 40 stone and 40 wood) keeps the sun's warmth in stone (`BaskingTests`;
   `CombatSystem.Warmed` in `CombatSystem.Swamp.cs`): workers lay **basking stones** (2 by 2, 20 stone and 10 wood, the
   Reptilians' own), a ring of flat stones round a fire pit that lights the ground 6 columns round from dusk to dawn as a
@@ -1634,6 +1634,28 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   The thrower then waits 45 seconds (from the throw) before the next (`UnitStore.SmokeWait`). Throwing it can be running
   away, but not beaten, aboard a ship or in a pen. The game draws the cloud as grey voxel puffs (`SmokeRenderer.cs`),
   and a unit's panel says "in smoke".
+- **Caltrops** (`kage_caltrops`, after Smoke bombs; the `caltrops` tech effect, `Units/CombatSystem.Caltrops.cs`,
+  `CaltropTests`; numbers in `caltrops` in `data/roles.json`): their kunoichi, shinobi and shuriken throwers carry
+  pouches of iron spikes (`CaltropsCommand`, Ctrl+F or the Caltrops button). A ready scatterer scatters them at its feet
+  without stopping, so it can do it on the run: they lie there for 60 seconds, 2 columns round and a level up and down
+  (`CombatSystem.Caltrops`). Of those selected, one standing on caltrops of its side scattered that same moment keeps
+  its own, so a group standing together scatters one patch. Every second (spread over units by id), each unit hostile to
+  the scatterer's side standing on them that treads the ground (not a ship, machine or illusion, nor anyone aboard a
+  ship) is **cut** (`CombatSystem.Spiked`, `StepCaltrops`):
+  - it loses 3 hit points, whatever its armour, landing with the tick's hits as poison does; it can kill, and the kill
+    is the scatterer's;
+  - it is **hobbled** for 4 seconds from the cut, walking at half its pace, as a raptor's bite hobbles
+    (`UnitStore.Hobbled`, `HobblePace`), so whoever chases a scatterer over its caltrops falls behind.
+
+  The clan and its allies walk over them unharmed, and with fog of war on their enemies **do not see them**
+  (`CombatSystem.SeesCaltrops`): the game draws a patch as little grey iron spikes strewn over the ground it covers
+  (`SmokeRenderer.cs`) only for its side and its allies, and wherever you can see with fog of war off. A cut unit's
+  panel says "on caltrops: cut and limping", then "hobbled". The scatterer then waits 40 seconds (from the scattering)
+  before the next (`UnitStore.CaltropWait`). Scattering them can be running away, but not beaten, aboard a ship or in
+  a pen. Computer players at every level have each ready scatterer of theirs with a rival hand-to-hand fighter it sees
+  within 5 columns (not a shooter, machine, ship or worker) scatter its caltrops (`AI/AiPlayer.Caltrops.cs`,
+  `CaltropClose`), so a hurt unit slipping home in its smoke leaves spikes behind it too, and research it after Blinding
+  dark. Every number is a first guess to be tuned in playtests.
 - **Shadow step** (`kage_shadow_step`, after Basic magic; the `shadow_step` tech effect, `CombatSystem.ShadowStep.cs`;
   numbers in `shadowStep` in `data/roles.json`): their shadow casters step units through the shadows across the map, as
   the design doc has it (`ShadowStepCommand`, Ctrl+H or the Shadow step button, then click the spot). The first ready

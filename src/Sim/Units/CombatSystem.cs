@@ -213,6 +213,7 @@ public sealed partial class CombatSystem
         Mix(_lurkers.Count);
         foreach (int id in _lurkers) Mix(id);
         HashSmoke(Mix);
+        HashCaltrops(Mix);
         HashShadowSteps(Mix);
         HashGlamour(Mix);
         HashFairyPaths(Mix);
@@ -283,6 +284,7 @@ public sealed partial class CombatSystem
         StepWards();
         BuildGrid();
         StepPlague();
+        StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
         Rally();
         StepSwarm();
         StepDrums();

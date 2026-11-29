@@ -72,6 +72,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's smoke bombs hang about (see <see cref="SmokeRules"/>).</summary>
     public SmokeRules Smoke { get; internal set; } = new();
 
+    /// <summary>How Clan Kage's caltrops cut and hobble (see <see cref="CaltropRules"/>).</summary>
+    public CaltropRules Caltrops { get; internal set; } = new();
+
     /// <summary>How far and with how many Clan Kage's shadow casters step through the shadows (see <see cref="ShadowStepRules"/>).</summary>
     public ShadowStepRules ShadowStep { get; internal set; } = new();
 
@@ -153,6 +156,28 @@ public sealed class SmokeRules
     public int Ticks { get; internal set; } = 8 * Simulation.TicksPerSecond;
     /// <summary>Ticks a thrower waits, from the throw, before it can throw the next.</summary>
     public int WaitTicks { get; internal set; } = 45 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Caltrops (a tech's <see cref="TechEffectType.Caltrops"/> effect, Clan Kage's): iron spikes scattered at the
+/// scatterer's feet that cut and hobble the enemy walking over them (see <c>Units/CombatSystem.Caltrops.cs</c>).
+/// </summary>
+public sealed class CaltropRules
+{
+    /// <summary>How far (columns) the spikes lie round where they were scattered.</summary>
+    public int Radius { get; internal set; } = 2;
+    /// <summary>How many levels up or down from where they were scattered a unit still treads on them.</summary>
+    public int Height { get; internal set; } = 1;
+    /// <summary>Ticks the spikes lie there.</summary>
+    public int Ticks { get; internal set; } = 60 * Simulation.TicksPerSecond;
+    /// <summary>Hit points an enemy unit on them loses each second (no armour stops it).</summary>
+    public int Damage { get; internal set; } = 3;
+    /// <summary>Percent of its pace an enemy unit cut by them walks at while hobbled.</summary>
+    public int Pace { get; internal set; } = 50;
+    /// <summary>Ticks an enemy unit cut by them stays hobbled (from the last cut).</summary>
+    public int HobbleTicks { get; internal set; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Ticks a scatterer waits, from the scattering, before it can scatter more.</summary>
+    public int WaitTicks { get; internal set; } = 40 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

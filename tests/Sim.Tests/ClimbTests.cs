@@ -74,7 +74,7 @@ public class ClimbTests
             tech.Effects.Where(e => e.Type == TechEffectType.WallClimbing).Select(e => e.Unit!.Id));
         var rules = content.Combat.Climb;
         Assert.Equal((Tps, 10, 2), (rules.TicksPerLevel, rules.Height, rules.Reach));
-        Assert.Equal(8, content.Techs.Count(t => t.Faction?.Id == "kage"));
+        Assert.Equal(9, content.Techs.Count(t => t.Faction?.Id == "kage"));
 
         var sim = Cliff(learn: false);
         int kunoichi = sim.SpawnUnit(0, "kunoichi", 20, 20, Foot);
