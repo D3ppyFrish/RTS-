@@ -635,6 +635,12 @@ public static class UiIcons
             "............", ".kkkkkkkkk..", ".kSBBBBBSkw.", ".kBBBBBBBkw.", ".kBBrRrBBkw.", ".kBBRrRBBkw.",
             ".kBBrRrBBkw.", ".kBBBBBBBkw.", ".kBBBBBBBkw.", ".kSBBBBBSkw.", ".kkkkkkkkkw.", "..wwwwwwwww.",
         },
+        // Runes of warding (the Dwarves): a round stone carved with a glowing golden ward rune.
+        ["ward_rune"] = new[]
+        {
+            "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",
+            "kSssssyssssk", "kSsssyysssSk", "kSssysysssSk", ".kSsyssysSk.", "..kSSSSSSk..", "...kkkkkk...",
+        },
         // An ear: the listening post, which hears units underground (see Rts.Sim.VisionSystem).
         ["ear"] = new[]
         {

@@ -217,6 +217,7 @@ public sealed partial class CombatSystem
         HashGlamour(Mix);
         HashFairyPaths(Mix);
         HashDarkness(Mix);
+        HashWards(Mix);
         return h;
     }
 
@@ -277,6 +278,7 @@ public sealed partial class CombatSystem
         StepGlamour();
         StepFairyPaths();
         StepDarkness();
+        StepWards();
         BuildGrid();
         StepPlague();
         Rally();
@@ -1030,6 +1032,7 @@ public sealed partial class CombatSystem
             if (through < damage) WallHits++;
             if (repelled) Repel(i, t, damage);
             damage = through;
+            damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;

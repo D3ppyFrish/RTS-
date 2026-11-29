@@ -162,6 +162,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can cast darkness (a <see cref="TechEffectType.Darkness"/> tech).</summary>
     public bool CanDarken(int player, UnitDef def) => Find(player)?.Darkness[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type can carve runes of warding (a <see cref="TechEffectType.Ward"/> tech).</summary>
+    public bool CanWard(int player, UnitDef def) => Find(player)?.Ward[def.Index] ?? false;
+
     // Which factions (by index) have a plague tech of their own: their units carry it and never sicken of it.
     private bool[]? _plagueFactions;
 
@@ -264,6 +267,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.Climb);
         Array.Clear(p.Plague);
         Array.Clear(p.Darkness);
+        Array.Clear(p.Ward);
         Array.Clear(p.FellTicks);
         Array.Clear(p.ProspectTicks);
         p.FellCrush = p.ProspectRadius = 0;
@@ -326,6 +330,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Darkness:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Darkness[d.Index] = true;
+                        break;
+                    case TechEffectType.Ward:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.Ward[d.Index] = true;
                         break;
                     case TechEffectType.Felling:
                     case TechEffectType.Prospecting:

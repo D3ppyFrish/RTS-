@@ -327,6 +327,12 @@ public enum TechEffectType : byte
     /// as shadow. The numbers are in the role table (<see cref="CombatRules.Darkness"/>).
     /// </summary>
     Darkness,
+    /// <summary>
+    /// The Dwarves' Runes of warding: matching units can carve a rune of warding on a spot near them (see
+    /// <see cref="WardCommand"/>): blows landing on their side's units standing on it deal less. The numbers are in the
+    /// role table (<see cref="CombatRules.Ward"/>).
+    /// </summary>
+    Ward,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

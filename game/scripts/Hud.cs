@@ -115,7 +115,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
@@ -808,6 +808,17 @@ public partial class Hud : CanvasLayer
         _darkButton.Pressed += () => _control.ToggleDarkness();
         _darkButton.Visible = false;
         column.AddChild(_darkButton);
+        var ward = _sim.Content.Combat.Ward;
+        _wardButton = MakeToolButton("Rune of warding  [Ctrl+O]");
+        _wardButton.Name = "ward";
+        _wardButton.Icon = UiIcons.Get("ward_rune");
+        _wardButton.TooltipText = $"Click a spot up to {ward.Range} columns from a runesmith: it carves a rune of warding there that glows for " +
+            $"{ward.Ticks / Simulation.TicksPerSecond} seconds, {ward.Radius} columns round. Every blow and shot landing on your units (or an ally's) " +
+            $"standing on it deals {ward.Cut}% less. Enemies on it are not warded, and two runes do not add up. " +
+            $"{ward.Mana} mana; each runesmith then needs {ward.WaitTicks / Simulation.TicksPerSecond} seconds. (Dwarves, needs Runes of warding.)";
+        _wardButton.Pressed += () => _control.ToggleWard();
+        _wardButton.Visible = false;
+        column.AddChild(_wardButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -1550,6 +1561,33 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Rune of warding button: shown with runesmiths that can carve runes selected, greyed out with the seconds left
+    /// until the first is ready, or the mana it needs.
+    /// </summary>
+    private void RefreshWard()
+    {
+        var smiths = _control.OwnWarders();
+        bool tool = _control.Tool == PlayerControl.ToolMode.Ward;
+        _wardButton.Visible = smiths.Count > 0 || tool;
+        _wardButton.SetPressedNoSignal(tool);
+        if (smiths.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in smiths)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToWard(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.WardWait[i]));
+        }
+        int mana = _sim.Content.Combat.Ward.Mana;
+        bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
+        _wardButton.Disabled = (ready == 0 || poor) && !tool;
+        _wardButton.Text = ready == 0 && wait != int.MaxValue ? $"Rune ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : poor ? $"Rune of warding: needs {mana} mana"
+            : "Rune of warding  [Ctrl+O]";
+    }
+
+    /// <summary>
     /// The Shadow step button: shown with shadow casters that can step selected, greyed out with the seconds left until
     /// the first is ready, or the mana it needs.
     /// </summary>
@@ -1719,6 +1757,7 @@ public partial class Hud : CanvasLayer
         RefreshGlamour();
         RefreshShadowStep();
         RefreshDarkness();
+        RefreshWard();
         RefreshFairyPath();
         RefreshSabotage();
         RefreshClimb();
@@ -2682,6 +2721,18 @@ public partial class Hud : CanvasLayer
                        }) +
                        $"\nEnemies within {rules.Radius} columns of it see only {rules.Sight} columns for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Ward:
+            {
+                var rules = _sim.Content.Combat.Ward;
+                return (_control.WardHere() switch
+                       {
+                           WardResult.Ok => "Rune of warding: click to carve a rune of warding here",
+                           WardResult.TooFar => $"Rune of warding: too far (at most {rules.Range} columns from a ready runesmith)",
+                           WardResult.NoMana => $"Rune of warding: needs {rules.Mana} mana",
+                           _ => "Rune of warding: click a spot near a runesmith",
+                       }) +
+                       $"\nBlows on your units within {rules.Radius} columns of it deal {rules.Cut}% less for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Gaze:
             {
                 var lens = _control.SelectedLens();
@@ -2782,6 +2833,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
+            if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)
                 heals += $" (an illusion, fades in {(u.Illusion[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";

@@ -14,7 +14,8 @@ namespace Rts.Game;
 /// into the shadows and where they came out, for a moment after the step, where you can see. The Fey's fairy paths (see
 /// <see cref="CombatSystem.FairyPaths"/>) the same way at both rings, in pale green fey light. Their palls of darkness
 /// (see <see cref="CombatSystem.Palls"/>) as a heap of near-black voxel puffs as wide as the pall reaches, where you can
-/// see its middle.
+/// see its middle. The Dwarves' runes of warding (see <see cref="CombatSystem.Runes"/>) as a ring of glowing golden voxels
+/// on the ground as wide as the rune wards, a rune cut across its middle and sparks rising from it, where you can see it.
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -27,11 +28,11 @@ varying float v_shade;
 varying float v_world_y;
 varying float v_dark;
 void vertex() {
-    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness
+    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness, 4 for a rune of warding
     v_dark = c.w;
     float t = TIME * 0.6 + c.x * 40.0;
     vec3 churn = vec3(sin(t), sin(t * 0.7 + 1.3) * 0.5 + 0.5, cos(t * 0.8)) * 0.18;
-    VERTEX = VERTEX * mix(0.35, 1.0, c.z) + churn;
+    VERTEX = VERTEX * mix(0.35, 1.0, c.z) + churn * (c.w > 3.5 ? 0.12 : 1.0);
     v_alpha = c.y;
     v_shade = 0.52 + 0.16 * fract(c.x * 7.0);
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
@@ -42,8 +43,10 @@ void fragment() {
     vec3 shadow = vec3(0.19, 0.08, 0.30) + vec3(0.10, 0.04, 0.14) * (v_shade - 0.52) * 6.0;
     vec3 fey = vec3(0.55, 0.95, 0.55) + vec3(0.35, 0.10, 0.25) * fract(v_shade * 13.0);
     vec3 night = vec3(0.035, 0.025, 0.06) + vec3(0.03, 0.015, 0.05) * fract(v_shade * 11.0);
-    ALBEDO = v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
-    ALPHA = v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
+    float pulse = 0.85 + 0.15 * sin(TIME * 3.0 + v_shade * 20.0);
+    vec3 rune = vec3(1.0, 0.78, 0.30) * pulse + vec3(0.15, 0.10, 0.0) * fract(v_shade * 9.0);
+    ALBEDO = v_dark > 3.5 ? rune : v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
+    ALPHA = v_dark > 3.5 ? v_alpha * 0.9 : v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
 }
 ";
 
@@ -52,6 +55,9 @@ void fragment() {
 
     /// <summary>Puffs drawn for each pall of darkness.</summary>
     private const int PallPuffs = 110;
+
+    /// <summary>Glowing voxels drawn for each rune of warding: its ring, the rune across its middle, and sparks.</summary>
+    private const int RingVoxels = 40, GlyphVoxels = 20, Sparks = 12, RuneVoxels = RingVoxels + GlyphVoxels + Sparks;
 
     /// <summary>Puffs drawn at each end of a shadow step.</summary>
     private const int StepPuffs = 22;
@@ -113,8 +119,51 @@ void fragment() {
         var palls = new List<CombatSystem.DarkPall>();
         foreach (var pl in _sim.Combat.Palls)
             if (_fog.Sees(pl.X, pl.Z)) palls.Add(pl);
-        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs;
+        var runes = new List<CombatSystem.WardRune>();
+        foreach (var r in _sim.Combat.Runes)
+            if (_fog.Sees(r.X, r.Z)) runes.Add(r);
+        _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs + runes.Count * RuneVoxels;
         int k = 0;
+        var ward = _sim.Content.Combat.Ward;
+        foreach (var r in runes)
+        {
+            float age = (_sim.Tick - r.Carved) / tps, left = r.Left / tps;
+            float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            float cx = r.X + 0.5f, cz = r.Z + 0.5f, y = r.Y + 0.06f, rad = ward.Radius;
+            for (int p = 0; p < RuneVoxels; p++)
+            {
+                uint h = Hash((uint)(r.Carved * 41 + r.Owner * 13 + p * 1013));
+                Vector3 at, scale;
+                if (p < RingVoxels)
+                {
+                    // The ring, flat on the ground at the edge of what it wards.
+                    float a = p / (float)RingVoxels * Mathf.Tau;
+                    at = new Vector3(cx + MathF.Cos(a) * rad, y, cz + MathF.Sin(a) * rad);
+                    scale = new Vector3(0.55f, 0.12f, 0.55f);
+                }
+                else if (p < RingVoxels + GlyphVoxels)
+                {
+                    // The rune: two strokes crossing in the middle and a bar through them.
+                    int g = p - RingVoxels, stroke = g % 3;
+                    float t = (g / 3) / (float)(GlyphVoxels / 3) * 2f - 1f;
+                    float half = rad * 0.6f;
+                    var (dx, dz) = stroke switch { 0 => (t * half, t * half), 1 => (t * half, -t * half), _ => (0f, t * half) };
+                    at = new Vector3(cx + dx, y, cz + dz);
+                    scale = new Vector3(0.45f, 0.1f, 0.45f);
+                }
+                else
+                {
+                    // Sparks rising from the rune and fading as they go.
+                    float a = (h & 1023) / 1023f * Mathf.Tau, d = MathF.Sqrt(((h >> 10) & 1023) / 1023f) * rad;
+                    float rise = (age * 0.8f + ((h >> 20) & 255) / 255f * 2f) % 2f;
+                    at = new Vector3(cx + MathF.Cos(a) * d, y + 0.2f + rise, cz + MathF.Sin(a) * d);
+                    scale = Vector3.One * (0.18f * (1f - rise * 0.4f));
+                }
+                _multi.SetInstanceTransform(k, new Transform3D(Basis.FromScale(scale), at * s));
+                _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, swell, 4));
+                k++;
+            }
+        }
         var dark = _sim.Content.Combat.Darkness;
         foreach (var pl in palls)
         {
