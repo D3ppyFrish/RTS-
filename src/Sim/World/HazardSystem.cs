@@ -106,6 +106,7 @@ public sealed class HazardSystem
     public void Step()
     {
         _sim.Fire.Step();
+        _sim.Lightning.Step();
         var u = _sim.Units;
         var w = _sim.World;
         long tick = _sim.Tick;

@@ -234,6 +234,16 @@ public sealed class InputScript
                     int.Parse(xz[1], CultureInfo.InvariantCulture), int.Parse(parts[2], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "lightning":
+            {
+                // lightning x,z: test mode calls down a bolt aimed at that column.
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                var xz = parts[1].Split(',');
+                sim.Schedule(sim.Tick, new SandboxLightningCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
+                    int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
             case "spawn":
             {
                 var sim = main.Sim;

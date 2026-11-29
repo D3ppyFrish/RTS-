@@ -469,6 +469,11 @@ public static class UiIcons
             "............", ".....y......", "....yfy.....", "...fyyyf....", "..ffyffyf...", "..rfffffr...",
             ".kbbkffkbbk.", "kBBbbkkbbBBk", ".kkbbbbbbkk.", "kssksssskssk", "kSSSSSSSSSSk", ".kkkkkkkkkk.",
         },
+        ["lightning_rod"] = new[]
+        {
+            ".....k..ky..", "....kik.yy..", "....kik.yk..", "....kik.yy..", "....kIk..y..", "...kssk.....",
+            "...ksSk.....", "...ksSk.....", "...ksSk.....", "...ksSk.....", "..kssSSk....", "..kkkkkk....",
+        },
         ["road"] = new[]
         {
             "gggkssskgggg", "ggkssskggggg", "gkssskgggggg", "gksssskggggg", "ggksssskgggg", "gggksssskggg",

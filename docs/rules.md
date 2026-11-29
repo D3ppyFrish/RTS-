@@ -2187,6 +2187,34 @@ fire runs through a forest. All the numbers are first guesses for playtesting.
 - Whether a block catches or goes out is a hash of the tick, the block and the seed; the burning blocks are part of the
   state hash, and the order is in the command log (`kindle`), so replays burn the same.
 
+## Lightning
+
+`src/Sim/World/LightningSystem.cs` (stepped with the hazards; tests in `LightningTests`): in a storm, bolts of lightning
+strike what stands tallest, and a lightning rod takes them harmlessly. All the numbers are first guesses for playtesting.
+
+- **When.** Only with day, night and weather on, and only while the weather is a storm. Once a second, each stretch of
+  256 by 256 columns of map has a 12% chance of a bolt (about one a second over the whole standard map, so a storm of an
+  hour or more of the day brings dozens).
+- **Where.** A bolt aims at a column and comes down on the highest thing within 8 columns of it: the top of a tower, a
+  tall tree, a hilltop. Of equally high ones, the nearest to where it aimed. So towers and tall trees draw it, and a
+  town on open low ground is struck less.
+- **What it does.** A tree it strikes catches fire, storm or not (the storm's rain may well put it out again: see
+  [Forest fires](#forest-fires)). A building it strikes takes 80 damage, by no one (its owner hears "Lightning struck
+  your stone tower", not "under attack"). Every unit within a column of the struck column, on it or up to 8 levels
+  below its top (archers on a tower's deck, soldiers sheltering under a tree), loses 40 hit points, by no one: armour
+  does not help, wild monsters too. Its owner hears "Lightning struck your units", and a unit it kills raises "Your
+  spearman was struck by lightning".
+- **Lightning rods.** A lightning rod (6 stone, 2 iron, no tech; a stone post six blocks high with an iron rod on top)
+  draws to itself every bolt that aims within 14 columns of it once it is finished: the bolt runs down the rod into the
+  ground and harms nothing. The nearest rod takes it. One or two by the town hall and the towers keep a town safe.
+- **In the game** (`game/scripts/Ambience.cs`, `UpdateBolt`, `DrawRods`): a jagged white bolt with forks from the
+  clouds to what it struck, on ground you see, for a few ticks, and the sky flashes with it; an iron rod and prongs on
+  each lightning rod's post.
+- **Test mode**: `SandboxLightningCommand` calls a bolt down on a column whatever the weather (`lightning X,Z` in
+  scripted input; `scripts/ui-lightning-screenshots.sh`).
+- Whether and where a bolt falls is a hash of the tick and the seed, so every machine and replay agrees; the bolts struck
+  are part of the state hash.
+
 ## City-states
 
 `src/Sim/Economy/CityStateSystem.cs`: towns of other races, too small to win, that trade with everyone
