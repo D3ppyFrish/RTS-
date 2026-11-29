@@ -282,6 +282,7 @@ public sealed partial class CombatSystem
         BuildGrid();
         StepPlague();
         Rally();
+        StepSwarm();
         StepDrums();
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
@@ -1033,6 +1034,7 @@ public sealed partial class CombatSystem
             if (repelled) Repel(i, t, damage);
             damage = through;
             damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
+            if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;
@@ -1087,14 +1089,17 @@ public sealed partial class CombatSystem
     /// Unit i's attack: its type's damage and its relic's if it bears one, and for a ranged unit near a hero
     /// that calls the volleys this tick, that many percent more (see <see cref="Rally"/>); and for a unit that has
     /// just burst out of the ground (see <see cref="StepBurst"/>), its <see cref="UnitDef.Burst"/> percent more; and for
-    /// its first blow in a charge a war drummer beat (see <see cref="Charged"/>), that charge's blow percent more.
+    /// its first blow in a charge a war drummer beat (see <see cref="Charged"/>), that charge's blow percent more; and for
+    /// one in a swarm frenzy, its frenzy's percent more (see <see cref="FrenzyOf"/>).
     /// </summary>
     public int AttackOf(int i, UnitDef def)
     {
         int attack = def.Damage + (_sim.RelicOf(i)?.Damage ?? 0);
         if (_anyRally && i < _volley.Length && _volley[i] > 0) attack = attack * (100 + _volley[i]) / 100;
         if (U.ChargeLeft[i] > 0) attack = attack * (100 + U.ChargeBlow[i]) / 100;
-        return U.BurstLeft[i] > 0 ? attack * (100 + def.Burst) / 100 : attack;
+        if (U.BurstLeft[i] > 0) attack = attack * (100 + def.Burst) / 100;
+        int frenzy = FrenzyOf(i); // the Deepfolk's Swarm frenzy (CombatSystem.Swarm.cs)
+        return frenzy > 0 ? attack * (100 + frenzy) / 100 : attack;
     }
 
     /// <summary>How long (seconds) a unit's blows deal more (<see cref="UnitDef.Burst"/>) after it comes up out of the ground.</summary>

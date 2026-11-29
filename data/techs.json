@@ -41,6 +41,9 @@
 //                                         darkness in roles.json)
 //   ward          { role or unit }        those units can carve a rune of warding on a spot near them: blows landing on
 //                                         their side's units standing on it deal less (numbers: ward in roles.json)
+//   swarm         { role or unit, fighters, percent, most, radius }  those units strike percent harder for each other
+//                                         such unit of the player's within radius columns, up to most percent (see
+//                                         "The Deepfolk" in docs/rules.md)
 //   salvage                               workers can take down the player's own finished buildings for half their cost back
 //                                         and the goods they held (see "Salvage" in docs/rules.md)
 //   field_repairs                         workers can mend the player's damaged catapults and battering rams in the field
@@ -125,6 +128,9 @@
   { "id": "deep_warrens", "icon": "brood_chamber", "name": "Brood warrens", "faction": "deepfolk", "description": "Deeper nests under every brood chamber: each houses twice as many.",
     "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "farming" ],
     "effects": [ { "type": "housing", "building": "brood_chamber", "percent": 100 } ] },
+  { "id": "deep_swarm", "icon": "swarm", "name": "Swarm frenzy", "faction": "deepfolk", "description": "The hive fights as one. Each of your fighting units strikes 8% harder for every other one of yours within 3 columns of it, up to 40% with five or more beside it, on units and buildings alike. One alone fights as it always did; a swarm packed into a breach tears it open.",
+    "cost": { "food": 80, "wood": 40 }, "researchTime": 45, "requires": [ "deep_chitin" ],
+    "effects": [ { "type": "swarm", "fighters": true, "percent": 8, "most": 40, "radius": 3 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,

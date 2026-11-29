@@ -237,6 +237,12 @@ public static class UiIcons
             "............", "............", "............", "............", "..kkk..kkk..", ".kgykk.kgyk.",
             "kgggggggggkk", "nnkkkkkkkknn", "nnnnntnnnnnn", "nntnnnnnnnnn", "nnnnnnnntnnn", "nnnnnnnnnnnn",
         },
+        // Swarm frenzy: three hive insects packed together, red-eyed.
+        ["swarm"] = new[]
+        {
+            "k..k....k..k", ".kOOk..kOOk.", ".kOrk..kOrk.", "kOOOOkkOOOOk", ".kOOk..kOOk.", "k.kk.kk.kk.k",
+            "....k..k....", "....kOOk....", "...kOrrOk...", "..kOOOOOOk..", "...kOOOOk...", "..k.kkkk.k..",
+        },
         // Raptor pens: a raptor's head, its jaws open on a row of teeth.
         ["raptor"] = new[]
         {

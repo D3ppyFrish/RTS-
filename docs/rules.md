@@ -1346,12 +1346,22 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), and their final tech, The Queen's brood,
+  farming), Swarm frenzy (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
+
+- **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
+  `CombatSystem.Swarm.cs`): the hive fights as one. Each tick, before anyone strikes, every fighting unit of theirs
+  (not workers) counts the others of theirs within 3 columns and 2 levels that are fit to fight (not broken and
+  running, not aboard a ship or penned, not an illusion), and strikes 8% harder for each, up to 40% with five or more
+  beside it (`"percent"`, `"most"`, `"radius"` in the effect), at units and buildings alike. It adds to bursting out
+  of the ground, so a packed wave pouring up out of a tunnel hits hardest of all, and a lone insect, or the last of a
+  swarm cut down round it, fights as it always did. Units in a frenzy are drawn flushed red, redder the bigger the
+  swarm, and the unit panel says "in a swarm frenzy, +N%".
 
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
+They research Swarm frenzy right after Molting; their waves already go in packed together.
 
 ## The Elves
 

@@ -2834,6 +2834,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
+            if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)
                 heals += $" (an illusion, fades in {(u.Illusion[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";

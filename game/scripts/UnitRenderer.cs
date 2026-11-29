@@ -132,19 +132,22 @@ varying float v_world_y;
 varying float v_pale;
 // A unit sick with Clan Kage's plague is drawn a sickly green (custom alpha 4 + how green).
 varying float v_sick;
+// A unit in the Deepfolk's swarm frenzy is flushed an angry red (custom alpha 6 + how red).
+varying float v_frenzy;
 // Colours are picked as on screen (sRGB) and turned linear for lighting, like the terrain's.
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 void vertex() {
     v_team = INSTANCE_CUSTOM.rgb;
     v_col = COLOR;
     v_pale = INSTANCE_CUSTOM.a > 1.5 && INSTANCE_CUSTOM.a < 3.5 ? clamp(INSTANCE_CUSTOM.a - 2.0, 0.0, 1.0) : 0.0;
-    v_sick = INSTANCE_CUSTOM.a > 3.5 ? clamp(INSTANCE_CUSTOM.a - 4.0, 0.0, 1.0) : 0.0;
+    v_sick = INSTANCE_CUSTOM.a > 3.5 && INSTANCE_CUSTOM.a < 5.5 ? clamp(INSTANCE_CUSTOM.a - 4.0, 0.0, 1.0) : 0.0;
+    v_frenzy = INSTANCE_CUSTOM.a > 5.5 ? clamp(INSTANCE_CUSTOM.a - 6.0, 0.0, 1.0) : 0.0;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
     vec3 albedo = v_col.a < 0.5 ? v_team * v_col.r : v_col.rgb;
-    ALBEDO = linear_of(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick));
+    ALBEDO = linear_of(mix(mix(mix(albedo, vec3(0.93, 0.86, 0.74), v_pale), vec3(0.52, 0.62, 0.22), v_sick), vec3(0.86, 0.16, 0.10), v_frenzy));
     ROUGHNESS = 0.9;
 }
 ";
@@ -354,6 +357,9 @@ void fragment() {
             }
             // Sick with Clan Kage's plague: a sickly green that comes and goes.
             float sick = pale == 0f && u.Plagued[i] > 0 ? 0.4f + 0.15f * (0.5f + 0.5f * Mathf.Sin(_time * 4f + id)) : 0f;
+            // In the Deepfolk's swarm frenzy: flushed red, the more the bigger the swarm, throbbing.
+            int frenzy = pale == 0f && sick == 0f ? _sim.Combat.FrenzyOf(i) : 0;
+            if (frenzy > 0) sick = -(0.15f + 0.3f * Math.Min(1f, frenzy / 40f) * (0.75f + 0.25f * Mathf.Sin(_time * 7f + id)));
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[u.Owner[i] & 7];
 
@@ -407,7 +413,10 @@ void fragment() {
     private Batch BatchOf(int i) =>
         _sim.DuskTree.HasStaff(i) ? _staff : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
 
-    /// <summary>Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>.</summary>
+    /// <summary>
+    /// Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>; a negative
+    /// <paramref name="sick"/> is the swarm frenzy's red instead of the plague's green.
+    /// </summary>
     private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f)
     {
         int o = b.Count++ * FloatsPerInstance;
@@ -416,6 +425,6 @@ void fragment() {
         buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = y;
         buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
-        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = sick > 0f ? 4f + sick : pale > 0f ? 2f + pale : 1f;
+        buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = sick < 0f ? 6f - sick : sick > 0f ? 4f + sick : pale > 0f ? 2f + pale : 1f;
     }
 }
