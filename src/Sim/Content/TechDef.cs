@@ -333,6 +333,12 @@ public enum TechEffectType : byte
     /// role table (<see cref="CombatRules.Ward"/>).
     /// </summary>
     Ward,
+    /// <summary>
+    /// The Deepfolk's Swarm frenzy: each matching unit of the player's strikes the effect's <see cref="TechEffect.Percent"/>
+    /// harder for each other matching unit of theirs within <see cref="TechEffect.Radius"/> columns of it, up to
+    /// <see cref="TechEffect.Most"/> percent (see <c>Units/CombatSystem.Swarm.cs</c>).
+    /// </summary>
+    Swarm,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
@@ -393,6 +399,10 @@ public sealed class TechEffect
     public FactionDef? Faction { get; internal set; }
     /// <summary>For felling and prospecting: the ticks of work it takes; for binding wounds, the ticks out of the fight first.</summary>
     public int Ticks { get; init; }
+    /// <summary>For a swarm effect: the most percent more it gives, however many are near.</summary>
+    public int Most { get; init; }
+    /// <summary>For a swarm effect: how many columns off the units it counts may stand.</summary>
+    public int Radius { get; init; }
 
     /// <summary>True if a unit effect applies to units of this type.</summary>
     public bool AppliesTo(UnitDef def) =>

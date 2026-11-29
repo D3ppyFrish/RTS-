@@ -1661,6 +1661,27 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Ticks = Math.Max(1, ticks) });
                         break;
                     }
+                    case TechEffectType.Swarm:
+                    {
+                        // { "type": "swarm", "fighters": true, "percent": 8, "most": 40, "radius": 3 }: matching units strike
+                        // "percent" harder for each other matching unit of theirs within "radius" columns, up to "most".
+                        o.Keys("type", "role", "unit", "fighters", "percent", "most", "radius");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        int percent = o.Int("percent", 1, 100, 0, required: true);
+                        int most = o.Int("most", 1, 1000, 0, required: true);
+                        if (percent > 0 && most > 0 && most < percent) o.Error($"\"most\" is {most}, less than \"percent\" ({percent}): it would never give that much");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Role = role, Unit = unit, Fighters = o.Bool("fighters"), Percent = percent, Most = most,
+                            Radius = o.Int("radius", 1, 16, 0, required: true),
+                        });
+                        break;
+                    }
                     case TechEffectType.Ambush:
                         // { "type": "ambush", "percent": 100 }: how much more a lurking unit's first blow out of the water deals.
                         o.Keys("type", "percent");
@@ -1959,6 +1980,7 @@ public static class ContentLoader
                     h.Add((int)e.Reveal);
                     if (e.Percent != 0) h.Add(e.Percent);
                     if (e.Fighters) h.Add(91);
+                    if (e.Most != 0 || e.Radius != 0) { h.Add(e.Most); h.Add(e.Radius); }
                 }
             }
             h.Add(db.Buildings.Count);

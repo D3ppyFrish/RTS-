@@ -165,6 +165,16 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can carve runes of warding (a <see cref="TechEffectType.Ward"/> tech).</summary>
     public bool CanWard(int player, UnitDef def) => Find(player)?.Ward[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type swarm (a <see cref="TechEffectType.Swarm"/> tech, the Deepfolk's Swarm frenzy).</summary>
+    public bool Swarms(int player, UnitDef def) => Find(player) is { SwarmPercent: > 0 } p && p.Swarm[def.Index];
+
+    /// <summary>
+    /// The player's swarm numbers (a <see cref="TechEffectType.Swarm"/> tech): percent more for each of their swarming units
+    /// near, the most percent, and how many columns off they count; all 0 if theirs do not swarm.
+    /// </summary>
+    public (int Percent, int Most, int Radius) SwarmRule(int player) =>
+        Find(player) is { } p ? (p.SwarmPercent, p.SwarmMost, p.SwarmRadius) : (0, 0, 0);
+
     // Which factions (by index) have a plague tech of their own: their units carry it and never sicken of it.
     private bool[]? _plagueFactions;
 
@@ -268,6 +278,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.Plague);
         Array.Clear(p.Darkness);
         Array.Clear(p.Ward);
+        Array.Clear(p.Swarm);
+        p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
         Array.Clear(p.ProspectTicks);
         p.FellCrush = p.ProspectRadius = 0;
@@ -330,6 +342,14 @@ public sealed partial class EconomySystem
                     case TechEffectType.Darkness:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Darkness[d.Index] = true;
+                        break;
+                    case TechEffectType.Swarm:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.Swarm[d.Index] = true;
+                        // Several swarm techs: the best of each number.
+                        p.SwarmPercent = Math.Max(p.SwarmPercent, e.Percent);
+                        p.SwarmMost = Math.Max(p.SwarmMost, e.Most);
+                        p.SwarmRadius = Math.Max(p.SwarmRadius, e.Radius);
                         break;
                     case TechEffectType.Ward:
                         foreach (var d in units)
