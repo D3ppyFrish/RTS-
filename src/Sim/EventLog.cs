@@ -116,6 +116,12 @@ public enum GameEventKind : byte
     /// found <see cref="GameEvent.Def"/> blocks of ore, coal, gold and crystal they did not know of.
     /// </summary>
     Prospected,
+    /// <summary>
+    /// Lightning struck the player's building or units in a storm (see <see cref="World.LightningSystem"/>).
+    /// <see cref="GameEvent.Subject"/> is the building or a unit struck, <see cref="GameEvent.Def"/> the building's
+    /// type, or -1 for units.
+    /// </summary>
+    LightningStruck,
 }
 
 /// <summary>
@@ -231,6 +237,10 @@ public sealed class EventLog
     /// <summary>The ground killed a unit of the player's at (x, y, z) (see <see cref="World.HazardSystem"/>).</summary>
     internal void UnitLostToHazard(int player, int unitId, int def, int x, int y, int z) =>
         Add(player, GameEventKind.UnitLostToHazard, x, y, z, unitId, def);
+
+    /// <summary>Lightning struck the player's building (def its type) or units (def -1) at (x, y, z).</summary>
+    internal void LightningStruck(int player, int x, int y, int z, int subject, int def) =>
+        Add(player, GameEventKind.LightningStruck, x, y, z, subject, def);
 
     /// <summary>The player's unit (id) found what the ruin held.</summary>
     internal void RuinSearched(int player, World.AncientRuin ruin, int unitId) =>

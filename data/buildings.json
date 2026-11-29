@@ -204,6 +204,8 @@
     "cost": { "wood": 1 }, "buildTime": 2, "sight": 2, "light": 7 },
   { "id": "campfire", "name": "Campfire", "kind": "light", "size": [1, 1], "wallHeight": 1, "wall": "stone_brick",
     "cost": { "wood": 3 }, "buildTime": 4, "sight": 3, "light": 9 },
+  { "id": "lightning_rod", "name": "Lightning rod", "kind": "light", "size": [1, 1], "wallHeight": 6, "wall": "stone_brick",
+    "cost": { "stone": 6, "iron": 2 }, "buildTime": 8, "sight": 3, "rod": 14 },
   { "id": "wolf_lodge", "name": "Wolf lodge", "kind": "house", "size": [4, 4], "wallHeight": 2,
     "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "paw", "faction": "orcs", "fromDen": true,
     "cost": { "wood": 30 }, "buildTime": 15, "housing": 5, "yield": { "food": 5 }, "yieldTime": 15, "light": 3 },

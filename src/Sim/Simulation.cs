@@ -75,6 +75,8 @@ public sealed class Simulation
     public HazardSystem Hazards { get; }
     /// <summary>Forest fires: burning trees, spreading in dry weather (see <see cref="FireSystem"/>; stepped with the hazards).</summary>
     public FireSystem Fire { get; }
+    /// <summary>Lightning in a storm: bolts striking the tallest things, drawn by lightning rods (see <see cref="LightningSystem"/>; stepped with the hazards).</summary>
+    public LightningSystem Lightning { get; }
     /// <summary>The time of day, the weather and the light, with <see cref="DayNight"/> on.</summary>
     public Conditions Conditions { get; }
     /// <summary>Test mode's tools and cheats, with <see cref="TestMode"/> on (see <see cref="Sandbox.SandboxSystem"/>).</summary>
@@ -131,6 +133,7 @@ public sealed class Simulation
         Blood = new BloodSystem(this);
         Hazards = new HazardSystem(this);
         Fire = new FireSystem(this);
+        Lightning = new LightningSystem(this);
         Events = new EventLog(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
@@ -493,6 +496,7 @@ public sealed class Simulation
         ^ Truces.ComputeHash() * 0x8CB92BA72F3D8DD7UL ^ Deals.ComputeHash() * 0xE7037ED1A0B428DBUL
         ^ Physics.ComputeHash() * 0x61C8864680B583EBUL
         ^ (Fire.Count > 0 ? Fire.ComputeHash() * 0x4CF5AD432745937FUL : 0)
+        ^ (Lightning.Struck > 0 ? Lightning.ComputeHash() * 0x8EBC6AF09C88C6E3UL : 0)
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)

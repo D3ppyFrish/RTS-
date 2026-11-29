@@ -499,7 +499,12 @@ public partial class Hud : CanvasLayer
             b.Name = "build_" + def.Id;
             b.Icon = UiIcons.Get(def.Icon.Length > 0 ? def.Icon : def.Id);
             b.Pressed += () => _control.StartBuild(def.Id);
-            if (def.Kind == BuildingKind.Light)
+            if (def.Rod > 0)
+                b.TooltipText = $"A tall stone post with an iron rod on top. In a storm, lightning strikes the tallest thing near " +
+                                $"where it falls: towers, tall trees, hilltops, and the units on them ({Rts.Sim.World.LightningSystem.UnitDamage} hit points " +
+                                $"each) and buildings ({Rts.Sim.World.LightningSystem.BuildingDamage} damage), and sets trees alight. Every bolt that " +
+                                $"falls within {def.Rod} columns of a finished rod runs down it into the ground and harms nothing.";
+            else if (def.Kind == BuildingKind.Light)
                 b.TooltipText = $"Lights the ground {def.Light} columns around it from dusk to dawn: what stands there is seen from " +
                                 "as far as by day and shot at as by day. A storm puts its open flame out until it passes.";
             if (def.IsQuarry)

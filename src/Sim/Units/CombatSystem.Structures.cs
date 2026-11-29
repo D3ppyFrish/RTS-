@@ -101,14 +101,24 @@ public sealed partial class CombatSystem
         HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, by, undermine: false);
     }
 
+    /// <summary>
+    /// Lightning strikes the building (see <see cref="World.LightningSystem"/>): it takes <paramref name="damage"/> as from a
+    /// blow at its middle, by no one, without an "under attack" alert (its owner hears of the lightning instead).
+    /// </summary>
+    internal void StruckByLightning(Building b, int damage)
+    {
+        if (damage <= 0 || b.State == BuildingState.Planned) return;
+        HitBuildingFrom(b, damage, Fix64.FromInt(b.X + b.MaxX + 1) / 2, Fix64.FromInt(b.Z + b.MaxZ + 1) / 2, -1, undermine: false, quiet: true);
+    }
+
     /// <summary><see cref="HitBuilding"/>, the blow coming from point (x, z) and player <paramref name="by"/>.</summary>
-    private void HitBuildingFrom(Building b, int damage, Fix64 x, Fix64 z, int by, bool undermine, bool blast = false)
+    private void HitBuildingFrom(Building b, int damage, Fix64 x, Fix64 z, int by, bool undermine, bool blast = false, bool quiet = false)
     {
         bool topple = blast && !undermine && b.Def.Thick;
         if (_sim.Sandbox.Invulnerable(b.Owner)) return;
         b.Damage += damage;
         if (by != b.Owner) b.LastHit = _sim.Tick;
-        _sim.Events.BuildingAttacked(b, by);
+        if (!quiet) _sim.Events.BuildingAttacked(b, by);
         if (b.Def.Kind == BuildingKind.Totem)
         {
             _sim.Cities.TotemHit(b, by);

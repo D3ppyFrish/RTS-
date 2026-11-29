@@ -182,6 +182,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
+            GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
             GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Ruins.Count}", GoodColour),
             GameEventKind.SiteLost => ($"The {Faction(e.Subject)} took one of your ancient sites", AttackColour),
@@ -249,6 +250,7 @@ public partial class Alerts : VBoxContainer
     private string HazardDeath(GameEvent e)
     {
         var below = _sim.World.Get(e.X, e.Y - 1, e.Z);
+        if (_sim.Lightning.StruckNear(e.X, e.Z, e.Tick)) return "was struck by lightning";
         if (_sim.World.Get(e.X, e.Y + 1, e.Z) == BlockType.Water) return "drowned in a flood";
         for (int dz = -2; dz <= 2; dz++)
         for (int dx = -2; dx <= 2; dx++)

@@ -52,6 +52,12 @@ public partial class Ambience : Node3D
     private double _rebuild;
     private float _wet = -1, _mud = -1; // -1 until the first frame, which starts them where the rules say
     private float _flash, _nextFlash = 4f;
+    // Lightning (the rules' bolts, LightningSystem): the bolt drawn, how long ago it fell, and the latest one seen.
+    private MeshInstance3D _bolt = null!, _rodSpikes = null!;
+    private int _boltCount;
+    private float _boltAge;
+    private long _lastBolt = -1;
+    private readonly List<Vector3> _rods = new();
     private readonly Random _random = new(1);
 
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig, WorldLighting lighting, TerrainMaterials terrain)
@@ -76,6 +82,20 @@ public partial class Ambience : Node3D
             AddChild(l);
             _fireLights.Add(l);
         }
+        var boltMat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoColor = new Color(0.86f, 0.92f, 1f),
+            EmissionEnabled = true,
+            Emission = new Color(0.7f, 0.82f, 1f),
+            EmissionEnergyMultiplier = 4f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        _bolt = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = boltMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+        AddChild(_bolt);
+        var ironMat = new StandardMaterial3D { AlbedoColor = new Color(0.22f, 0.23f, 0.26f), Metallic = 0.8f, Roughness = 0.35f };
+        _rodSpikes = new MeshInstance3D { Mesh = new ImmediateMesh(), MaterialOverride = ironMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_rodSpikes);
         PlaceRain();
         PlaceStars();
         FindLava();
@@ -193,10 +213,134 @@ public partial class Ambience : Node3D
                 _nextFlash = 5f + (float)_random.NextDouble() * 12f;
             }
         }
+        UpdateBolt(delta);
         _flash = Mathf.MoveToward(_flash, 0f, delta * 6f);
         _lighting.Flash = _flash > 0.5f || (_flash > 0.2f && _flash < 0.3f) ? _flash : 0f;
 
         UpdateFireLights(dark);
+    }
+
+    /// <summary>Ticks a bolt of lightning shows.</summary>
+    private const int BoltTicks = 7;
+
+    /// <summary>
+    /// A bolt the rules struck (see <see cref="LightningSystem"/>) on ground the player sees: a jagged white line from
+    /// the clouds down to what it hit, and a flash of the whole sky.
+    /// </summary>
+    private void UpdateBolt(float delta)
+    {
+        // Every bolt the player sees that fell in the last few ticks of the rules' clock (so a paused game keeps
+        // them), drawn again whenever that set changes. A new one flashes the sky.
+        var recent = _sim.Lightning.Recent;
+        long now = _sim.Tick, newest = -1;
+        int shown = 0;
+        foreach (var s in recent)
+            if (now - s.Tick >= 0 && now - s.Tick < BoltTicks && _fog.Sees(s.X, s.Z))
+            {
+                shown++;
+                newest = Math.Max(newest, s.Tick);
+            }
+        if (newest != _lastBolt || shown != _boltCount)
+        {
+            if (newest > _lastBolt)
+            {
+                _flash = 1f;
+                _boltAge = 0f;
+                _nextFlash = Mathf.Max(_nextFlash, 3f);
+            }
+            _lastBolt = newest;
+            _boltCount = shown;
+            var mesh = (ImmediateMesh)_bolt.Mesh;
+            mesh.ClearSurfaces();
+            if (shown > 0)
+            {
+                mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+                foreach (var s in recent)
+                    if (now - s.Tick >= 0 && now - s.Tick < BoltTicks && _fog.Sees(s.X, s.Z)) DrawBolt(mesh, s);
+                mesh.SurfaceEnd();
+            }
+        }
+        // Flickering off for a moment just after it falls.
+        _boltAge += delta;
+        _bolt.Visible = shown > 0 && !(_boltAge > 0.08f && _boltAge < 0.13f);
+    }
+
+    private static void DrawBolt(ImmediateMesh mesh, Strike s)
+    {
+        var rng = new Random((int)(s.Tick * 31 + s.X * 7 + s.Z));
+        var foot = new Vector3(s.X + 0.5f, s.Y + 1f, s.Z + 0.5f) * Bs;
+        // A burst where it hit.
+        Ribbon(mesh, foot + new Vector3(-1.2f, 0.1f, 0) * Bs, foot + new Vector3(1.2f, 0.1f, 0) * Bs, 0.5f * Bs);
+        Ribbon(mesh, foot + new Vector3(0, 0.1f, -1.2f) * Bs, foot + new Vector3(0, 0.1f, 1.2f) * Bs, 0.5f * Bs);
+        var at = foot;
+        float height = 70f * Bs, step = 4f * Bs;
+        var points = new List<Vector3> { at };
+        while (at.Y < foot.Y + height)
+        {
+            at += new Vector3((float)(rng.NextDouble() - 0.5) * 3.2f * Bs, step * (0.6f + (float)rng.NextDouble() * 0.8f), (float)(rng.NextDouble() - 0.5) * 3.2f * Bs);
+            points.Add(at);
+        }
+        for (int i = 0; i + 1 < points.Count; i++)
+        {
+            Ribbon(mesh, points[i], points[i + 1], (i < 3 ? 0.6f : 0.42f) * Bs);
+            // Now and then a fork off to the side, a few steps long.
+            if (i > 2 && rng.Next(4) == 0)
+            {
+                var from = points[i];
+                for (int k = 0; k < 3; k++)
+                {
+                    var to = from + new Vector3((float)(rng.NextDouble() - 0.5) * 4f * Bs, -step * 0.6f, (float)(rng.NextDouble() - 0.5) * 4f * Bs);
+                    Ribbon(mesh, from, to, 0.2f * Bs);
+                    from = to;
+                }
+            }
+        }
+    }
+
+    /// <summary>Two crossed strips from a to b, <paramref name="width"/> across, so the line shows from every side.</summary>
+    private static void Ribbon(ImmediateMesh mesh, Vector3 a, Vector3 b, float width)
+    {
+        foreach (var side in new[] { new Vector3(width, 0, 0), new Vector3(0, 0, width) })
+        {
+            mesh.SurfaceAddVertex(a - side); mesh.SurfaceAddVertex(a + side); mesh.SurfaceAddVertex(b + side);
+            mesh.SurfaceAddVertex(a - side); mesh.SurfaceAddVertex(b + side); mesh.SurfaceAddVertex(b - side);
+        }
+    }
+
+    /// <summary>The iron rod on top of each lightning rod's stone post, with a ring of three prongs.</summary>
+    private void DrawRods()
+    {
+        var mesh = (ImmediateMesh)_rodSpikes.Mesh;
+        mesh.ClearSurfaces();
+        if (_rods.Count == 0) return;
+        mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        foreach (var top in _rods)
+        {
+            Box(mesh, top + new Vector3(0, 0.9f * Bs, 0), new Vector3(0.12f, 1.8f, 0.12f) * Bs);
+            Box(mesh, top + new Vector3(0, 0.12f * Bs, 0), new Vector3(0.5f, 0.24f, 0.5f) * Bs);
+            Box(mesh, top + new Vector3(0, 1.85f * Bs, 0), new Vector3(0.06f, 0.3f, 0.06f) * Bs);
+        }
+        mesh.SurfaceEnd();
+    }
+
+    private static void Box(ImmediateMesh mesh, Vector3 c, Vector3 size)
+    {
+        var h = size / 2;
+        Vector3[] v =
+        {
+            c + new Vector3(-h.X, -h.Y, -h.Z), c + new Vector3(h.X, -h.Y, -h.Z), c + new Vector3(h.X, h.Y, -h.Z), c + new Vector3(-h.X, h.Y, -h.Z),
+            c + new Vector3(-h.X, -h.Y, h.Z), c + new Vector3(h.X, -h.Y, h.Z), c + new Vector3(h.X, h.Y, h.Z), c + new Vector3(-h.X, h.Y, h.Z),
+        };
+        int[][] faces = { new[] { 0, 3, 2, 1 }, new[] { 4, 5, 6, 7 }, new[] { 0, 4, 7, 3 }, new[] { 1, 2, 6, 5 }, new[] { 3, 7, 6, 2 }, new[] { 0, 1, 5, 4 } };
+        foreach (var f in faces)
+        {
+            var n = (v[f[1]] - v[f[0]]).Cross(v[f[2]] - v[f[0]]).Normalized();
+            foreach (int k in new[] { f[0], f[1], f[2], f[0], f[2], f[3] })
+            {
+                mesh.SurfaceSetNormal(n);
+                mesh.SurfaceAddVertex(v[k]);
+            }
+        }
     }
 
     /// <summary>How thick the swamp's mist is at <paramref name="hour"/> (0 to 1): it lies all night and lifts by 9:00.</summary>
@@ -217,6 +361,7 @@ public partial class Ambience : Node3D
     {
         _fires.Clear();
         _chimneys.Clear();
+        _rods.Clear();
         bool storm = _sim.Conditions.Weather == Weather.Storm;
         float hour = _lighting.Cycle.TrueHour(_sim.Tick);
         // Cooking fires: smoke from roofs in the morning and the evening.
@@ -226,6 +371,11 @@ public partial class Ambience : Node3D
             if (b.State != BuildingState.Active || !_fog.Shows(b)) continue;
             float seed = (b.Id * 0.618034f) % 1f;
             var def = b.Shape;
+            if (def.Rod > 0)
+            {
+                _rods.Add(new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs);
+                continue;
+            }
             if (def.Kind == BuildingKind.Light)
             {
                 var top = new Vector3(b.X + 0.5f, b.Y + def.WallHeight, b.Z + 0.5f) * Bs;
@@ -237,6 +387,7 @@ public partial class Ambience : Node3D
             else if (cooking && def.Kind is BuildingKind.House or BuildingKind.TownHall)
                 _chimneys.Add((new Vector3(b.X + def.SizeX / 2f, b.Y + def.Height, b.Z + def.SizeZ / 2f) * Bs, 0.7f, seed));
         }
+        DrawRods();
         AddForestFires();
         var mm = _flames.Multimesh;
         if (mm.InstanceCount != _fires.Count) mm.InstanceCount = _fires.Count;

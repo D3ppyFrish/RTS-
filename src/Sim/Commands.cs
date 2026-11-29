@@ -784,6 +784,12 @@ public sealed record SandboxGoodsCommand(int PlayerId, int Owner, int Amount) : 
 /// </summary>
 public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage) : Command(PlayerId);
 
+/// <summary>
+/// Test mode: a bolt of lightning aimed at column (X, Z) comes down now, whatever the weather, as one in a storm would
+/// (see <see cref="World.LightningSystem"/>): on the tallest thing near, or a lightning rod that reaches it.
+/// </summary>
+public sealed record SandboxLightningCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
 /// <summary>Test mode: <paramref name="Owner"/> has the tech (by id) at once, or every tech with "all".</summary>
 public sealed record SandboxTechCommand(int PlayerId, int Owner, string Tech) : Command(PlayerId);
 
