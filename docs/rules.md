@@ -1546,13 +1546,26 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   for 2 seconds, a fresh bite starting the time again, so a worker, a caravan, an archer or a broken unit it runs down
   cannot get away. It is a bite, not a web: silk knives do not help, a webbed unit bitten walks slower still, and ships,
   machines and other raptors are not hobbled. The unit panel says "hobbled by a raptor's bite (Ns)".
+- **Basking stones** (`reptile_basking`, 40 stone and 40 wood) keeps the sun's warmth in stone (`BaskingTests`;
+  `CombatSystem.Warmed` in `CombatSystem.Swamp.cs`): workers lay **basking stones** (2 by 2, 20 stone and 10 wood, the
+  Reptilians' own), a ring of flat stones round a fire pit that lights the ground 6 columns round from dusk to dawn as a
+  campfire does. Cold-blooded units of the stones' owner within 8 columns of the middle of finished stones (`"warmth"`
+  in `data/buildings.json`, `BuildingDef.Warmth`; measured across the ground only, so a camp on a hilltop is warm
+  however high it stands) are never chilled: at night and up in the hills they walk, strike and regenerate at full
+  strength. The stones keep their heat through a storm, though its flame goes out. A rival's stones, or stones still
+  being laid, warm no one. The unit panel says "sluggish in the cold" for a chilled unit and "warmed by basking stones"
+  for one the stones keep warm.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
   down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, after their
-other techs; once they have the pens their barracks train raptor riders as any cavalry. From
+Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, then Basking
+stones, after their other techs; once they have the pens their barracks train raptor riders as any cavalry. From Easy
+up, once they have Basking stones and a finished barracks, and their soldiers would ever be cold at home (day and night
+are on, or the town hall stands in the hills), they lay basking stones whose warmth takes in their town hall, then,
+while they have twice the price in hand, a second lot by their barracks if the first does not reach it
+(`AiPlayer.Basking.cs`, `MostBasking`); Hard lays them out like the rest of its town, only while the town is calm. From
 Normal up their marsh shamans cast Flood in the fighting (`AiPlayer.Floods.cs`): under the enemy soldiers near them
 who are not amphibious, along the line (across or along, through one of them) that catches the most, if it catches
 at least 2 (`FloodLeast`), with as many ready shamans in range as the mana pays for (up to 3). They flood no line

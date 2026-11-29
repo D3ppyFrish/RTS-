@@ -11,7 +11,7 @@ namespace Rts.Sim.Units;
 /// <see cref="TechEffectType.Ambush"/> tech) its first blow coming up out of the water at someone deals more
 /// (<see cref="SpringLurker"/>). They are <b>cold-blooded</b> (<see cref="UnitDef.ColdBlooded"/>): in the cold, at night
 /// or up in the hills (<see cref="Conditions.Cold"/>), they walk slower, strike softer and do not regenerate
-/// (<see cref="Chilled"/>). Their regeneration doubles with their feet in water (<see cref="SwampRegen"/>).
+/// (<see cref="Chilled"/>), unless their own basking stones keep them warm (<see cref="Warmed"/>). Their regeneration doubles with their feet in water (<see cref="SwampRegen"/>).
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -44,11 +44,44 @@ public sealed partial class CombatSystem
         return (def.Amphibious && InWater(i)) || (def.Camouflage && StandsStill(i)); // or Clan Kage hiding (CombatSystem.Shadows.cs)
     }
 
-    /// <summary>True if unit i is cold-blooded and in the cold now (see <see cref="Conditions.Cold"/>).</summary>
+    /// <summary>
+    /// True if unit i is cold-blooded and in the cold now (see <see cref="Conditions.Cold"/>), and not kept warm by its
+    /// owner's basking stones (<see cref="Warmed"/>).
+    /// </summary>
     public bool Chilled(int i)
     {
         var u = U;
-        return (uint)i < (uint)u.Count && Def(i).ColdBlooded && _sim.Conditions.Cold(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+        if ((uint)i >= (uint)u.Count || !Def(i).ColdBlooded) return false;
+        int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        return _sim.Conditions.Cold(x, z) && !Warmed(u.Owner[i], x, z);
+    }
+
+    /// <summary>True if unit i is cold-blooded and in the cold, but kept warm by its owner's basking stones (<see cref="Warmed"/>).</summary>
+    public bool KeptWarm(int i)
+    {
+        var u = U;
+        if ((uint)i >= (uint)u.Count || !Def(i).ColdBlooded) return false;
+        int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        return _sim.Conditions.Cold(x, z) && Warmed(u.Owner[i], x, z);
+    }
+
+    /// <summary>
+    /// True if the column (x, z) is within the warmth of one of the player's finished basking stones (a building with
+    /// <see cref="Economy.BuildingDef.Warmth"/>, Basking stones): measured from the stones' middle, across the ground
+    /// only, so a camp on a hilltop is warm however high it stands. The stones keep their heat through a storm.
+    /// </summary>
+    public bool Warmed(int player, int x, int z)
+    {
+        if (player >= Simulation.WildPlayer) return false;
+        foreach (var b in _sim.Buildings.All)
+        {
+            int reach = b.Def.Warmth;
+            if (reach == 0 || b.Owner != player || !b.Active) continue;
+            // Twice the distance, to measure from the middle of an even-sized footprint exactly.
+            long dx = 2L * x + 1 - (2L * b.X + b.Def.SizeX), dz = 2L * z + 1 - (2L * b.Z + b.Def.SizeZ);
+            if (dx * dx + dz * dz <= 4L * reach * reach) return true;
+        }
+        return false;
     }
 
     /// <summary>Unit i's regeneration (percent a second), <paramref name="regen"/> in the usual way: none in the cold, double in the water.</summary>

@@ -83,7 +83,7 @@ public partial class PlayerControl : Node
     {
         (Key.H, "house"), (Key.G, "storehouse"), (Key.C, "farm"), (Key.B, "barracks"), (Key.M, "smelter"), (Key.N, "town_hall"),
         (Key.None, "orchard"), (Key.None, "quarry"), (Key.None, "mine"), (Key.None, "fishing_hut"), (Key.None, "forester_lodge"), (Key.None, "hunting_lodge"), (Key.None, "sawmill"), (Key.None, "mason_yard"), (Key.None, "siege_workshop"), (Key.None, "dock"), (Key.None, "shrine"),
-        (Key.O, "barrier_gate"), (Key.Slash, "watchtower"), (Key.Backslash, "stone_tower"), (Key.None, "listening_post"), (Key.I, "torch"), (Key.Semicolon, "campfire"), (Key.None, "lightning_rod"),
+        (Key.O, "barrier_gate"), (Key.Slash, "watchtower"), (Key.Backslash, "stone_tower"), (Key.None, "listening_post"), (Key.I, "torch"), (Key.Semicolon, "campfire"), (Key.None, "lightning_rod"), (Key.None, "basking_stones"),
     };
 
     /// <summary>The building the wall tool lays, a column at a time.</summary>
@@ -2503,6 +2503,16 @@ public partial class PlayerControl : Node
         return n;
     }
 
+    /// <summary>Your units for which <paramref name="test"/> (given the unit's index) is true.</summary>
+    private int OwnUnits(Func<int, bool> test)
+    {
+        int n = 0;
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == LocalPlayer && test(i)) n++;
+        return n;
+    }
+
     private int Jobs(UnitJob job)
     {
         int n = 0;
@@ -3248,6 +3258,7 @@ public partial class PlayerControl : Node
                $"prospected={_sim.Economy.ProspectedOre(LocalPlayer).Count} felling={Jobs(UnitJob.Fell)} prospecting={Jobs(UnitJob.Prospect)} " +
                $"kindlers={OwnKindlers().Count} kindling={Jobs(UnitJob.Kindle)} burning={_sim.Fire.Count} burnt={_sim.Fire.BurntOut} " +
                $"charred={CharredNear()} struck={_sim.Lightning.Struck} grounded={_sim.Lightning.Grounded} " +
+               $"chilled={OwnUnits(_sim.Combat.Chilled)} warmed={OwnUnits(_sim.Combat.KeptWarm)} " +
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
