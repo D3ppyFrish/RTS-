@@ -2207,6 +2207,12 @@ strike what stands tallest, and a lightning rod takes them harmlessly. All the n
 - **Lightning rods.** A lightning rod (6 stone, 2 iron, no tech; a stone post six blocks high with an iron rod on top)
   draws to itself every bolt that aims within 14 columns of it once it is finished: the bolt runs down the rod into the
   ground and harms nothing. The nearest rod takes it. One or two by the town hall and the towers keep a town safe.
+- **Computer players** (`src/Sim/AI/AiPlayer.Rods.cs`, tests in `AiRodTests`), from Easy up: once one has lived
+  through a storm and has a finished barracks, it puts up a rod by its town hall, in the hall's reach, as soon as it can
+  pay. After its second storm it also puts rods by its tall buildings (6 levels or more: towers, a keep, a great work)
+  that no rod of its own reaches, three rods at most, one at a time, and only while it has three times the price in
+  hand, so soldiers and walls come first. Hard lays them out like the rest of its town, only while the town is calm.
+  Without weather it builds none; Classic never does.
 - **In the game** (`game/scripts/Ambience.cs`, `UpdateBolt`, `DrawRods`): a jagged white bolt with forks from the
   clouds to what it struck, on ground you see, for a few ticks, and the sky flashes with it; an iron rod and prongs on
   each lightning rod's post.

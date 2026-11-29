@@ -325,6 +325,7 @@ public sealed partial class AiPlayer
         if (calm) Bridges(sim, hall, issue);
         ListeningPosts(sim, hall, issue);
         if (calm) Hospitals(sim, hall, issue);
+        Rods(sim, hall, calm, issue);
         if (calm) CrystalLens(sim, hall, issue);
         if (calm) Shrine(sim, hall, issue);
         if (!armyFirst) SmartTrain(sim, issue, anyAffordable: false);
