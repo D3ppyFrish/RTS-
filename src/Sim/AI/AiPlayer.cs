@@ -476,6 +476,7 @@ public sealed partial class AiPlayer
         if (Smart) Bridges(sim, hall, issue);
         if (Smart) ListeningPosts(sim, hall, issue);
         if (Smart) Hospitals(sim, hall, issue);
+        Rods(sim, hall, true, issue); // lightning rods over its town hall and tall buildings (AiPlayer.Rods.cs)
         if (Smart) CrystalLens(sim, hall, issue);
         Shrine(sim, hall, issue); // a crystal shrine at the smart levels; the Fey's fairy rings at every level
         if (Smart) Fishing(sim, hall, issue);
