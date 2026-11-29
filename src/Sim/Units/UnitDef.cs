@@ -281,6 +281,12 @@ public sealed class UnitDef
     /// </summary>
     public WebDef? Hobble { get; init; }
     /// <summary>
+    /// The Orcs' tusker's charge (<c>"gore"</c>, see <c>CombatSystem.Gore.cs</c>): once it has run its
+    /// <see cref="GoreDef.Run"/> columns without striking or resting, its next blow at a unit gores it, dealing
+    /// <see cref="GoreDef.Blow"/> percent more and knocking it down. Null for every other unit.
+    /// </summary>
+    public GoreDef? Gore { get; init; }
+    /// <summary>
     /// The giant spider's bite (see <c>CombatSystem.Webs.cs</c>): each of its blows that lands poisons the unit struck,
     /// which loses hit points every second for a while. Null for a unit whose blows do not poison.
     /// </summary>
@@ -472,6 +478,17 @@ public sealed class WebDef
     public Fix64 Range { get; init; }
     /// <summary>Ticks between two webs spat (<c>"every"</c> in the data, seconds).</summary>
     public int EveryTicks { get; init; }
+}
+
+/// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>
+public sealed class GoreDef
+{
+    /// <summary>Columns the unit runs without striking or resting before its next blow gores (<c>"run"</c>).</summary>
+    public Fix64 Run { get; init; } = Fix64.FromInt(6);
+    /// <summary>Percent more the goring blow deals (<c>"blow"</c>).</summary>
+    public int Blow { get; init; } = 100;
+    /// <summary>Ticks the gored unit is knocked down (<c>"down"</c> in the data, seconds; 0 for none).</summary>
+    public int DownTicks { get; init; } = Simulation.TicksPerSecond;
 }
 
 /// <summary>A poisoning bite (<c>"poison"</c> on a unit): hit points a second for a while.</summary>

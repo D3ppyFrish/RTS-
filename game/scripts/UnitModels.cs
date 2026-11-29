@@ -35,6 +35,8 @@ public static class UnitModels
     private static readonly Color DarkFur = new(0.3f, 0.28f, 0.26f);
     private static readonly Color Rock = new(0.4f, 0.33f, 0.25f);
     private static readonly Color DarkRock = new(0.25f, 0.21f, 0.17f);
+    private static readonly Color GiantStone = new(0.58f, 0.57f, 0.54f);    // a ridden giant's grey stone hide
+    private static readonly Color GiantStoneDark = new(0.4f, 0.39f, 0.37f);
     private static readonly Color Moss = new(0.3f, 0.4f, 0.22f);
     private static readonly Color Mule = new(0.48f, 0.4f, 0.33f);
     private static readonly Color GoblinSkin = new(0.42f, 0.62f, 0.25f);
@@ -153,6 +155,14 @@ public static class UnitModels
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
                 Voxels[new Vector3I(x, y, z)] = c;
+            return this;
+        }
+
+        /// <summary>Paints every voxel of one colour another.</summary>
+        public Builder Recolor(Color from, Color to)
+        {
+            foreach (var key in new List<Vector3I>(Voxels.Keys))
+                if (Voxels[key] == from) Voxels[key] = to;
             return this;
         }
 
@@ -1136,6 +1146,23 @@ public static class UnitModels
             .Box(-6, 29, -8, -5, 36, -6, BlightVein).Box(4, 29, -4, 5, 37, -2, BlightVein)       // shards down its back
             .Box(-1, 29, 2, 0, 38, 4, BlightVein)
             .Box(-10, 13, -2, 9, 14, 2, TeamDark),                                               // a band, once it is someone's
+        // The Orcs' beast mounts. A tusker: an orc on a wild boar it beat, the boar's tusks grown long and curved
+        // forward, a bone plate over its brow for the charge, and its rider's spear couched low ahead of it.
+        "tusker" => new Builder().WarBoar()
+            .Box(-3, 2, 9, -3, 6, 11, Bone).Box(2, 2, 9, 2, 6, 11, Bone)                 // long tusks
+            .Box(-3, 7, 11, -3, 8, 12, Bone).Box(2, 7, 11, 2, 8, 12, Bone)               // curving up at the tips
+            .Box(-2, 8, 6, 1, 8, 8, Bone)                                                // a bone plate over the brow
+            .Box(-4, 4, -4, 3, 9, 1, TeamDark)                                           // hide cloth down the flanks
+            .Box(-4, 9, -3, -4, 10, -3, Bone).Box(3, 9, -3, 3, 10, -3, Bone)             // bone spikes on the cloth
+            .Orc(lift: 5, legs: false)
+            .Box(-2, 20, -1, 1, 20, 2, Iron).Box(-3, 20, 0, -3, 22, 0, Bone).Box(2, 20, 0, 2, 22, 0, Bone)
+            .Box(3, 10, -4, 3, 10, 12, Wood).Box(3, 10, 13, 3, 10, 14, Bone),            // spear couched for the charge
+        // A giant rider: an orc perched on the hunched shoulders of a stone giant it beat, goading it with a spear.
+        "giant_rider" => Make("stone_giant")!.Recolor(Rock, GiantStone).Recolor(DarkRock, GiantStoneDark)
+            .Box(-4, 34, -6, 3, 35, 1, TeamDark)                                         // a hide saddle cloth on its back
+            .Orc(lift: 31, legs: false)
+            .Box(-2, 46, -1, 1, 46, 2, Iron).Box(-3, 46, 0, -3, 48, 0, Bone).Box(2, 46, 0, 2, 48, 0, Bone) // horned helm
+            .Box(3, 36, 1, 3, 50, 1, Wood).Box(3, 51, 1, 3, 53, 1, Steel),              // and goad spear
         "wolf_rider" => new Builder().Wolf(DarkFur, Fur, big: true)
             .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                           // saddle cloth down the flanks
             .Orc(lift: 4, legs: false)

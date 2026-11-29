@@ -268,6 +268,7 @@ public sealed partial class CombatSystem
         StepBleeding();
         StepPoison();
         StepBurst();
+        StepGore();
         StepWalls();
         StepMolts();
         StepPens();
@@ -950,6 +951,7 @@ public sealed partial class CombatSystem
             u.ChargeLeft[i] = 0;
             return true;
         }
+        int gore = GoreBlow(i, def); // a tusker's charge (CombatSystem.Gore.cs): any blow ends the run
         if (b != null)
         {
             Fought(i);
@@ -984,7 +986,7 @@ public sealed partial class CombatSystem
             u.ChargeLeft[i] = 0;
             return true;
         }
-        var (part, dealt, blocked) = Wound(i, def, t, splash: false);
+        var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore);
         if (def.Splash > Fix64.Zero)
         {
             Near(u.X[t], u.Y[t], u.Z[t], def.Splash, 2, u.Owner[i], allies: false, _near);
@@ -1009,7 +1011,7 @@ public sealed partial class CombatSystem
     /// a blast's splash), and wounds that part. The part, the damage after armour (0 if stopped) and whether a
     /// shield stopped it. Wounds and bleeding are kept at once; the hit points come off with the tick's other hits.
     /// </summary>
-    private (BodyPart Part, int Damage, bool Blocked) Wound(int i, UnitDef def, int t, bool splash)
+    private (BodyPart Part, int Damage, bool Blocked) Wound(int i, UnitDef def, int t, bool splash, int gore = 0)
     {
         var u = U;
         var part = Location(i, t);
@@ -1028,6 +1030,11 @@ public sealed partial class CombatSystem
         {
             damage = HitDamage(i, def, t, part);
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
+            if (gore > 0)
+            {
+                damage = damage * (100 + gore) / 100; // a tusker's charge gores (CombatSystem.Gore.cs)
+                Gored(i, def, t);
+            }
             // A shield wall takes much less from the front (see CombatSystem.ShieldWall.cs).
             var (through, repelled) = ThroughWall(i, def, t, damage);
             if (through < damage) WallHits++;
