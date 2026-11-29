@@ -1758,6 +1758,12 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Radius = radius, Ticks = Math.Max(1, ticks), Wait = Math.Max(1, wait), Percent = percent });
                         break;
                     }
+                    case TechEffectType.Veil:
+                        // { "type": "veil", "radius": 2 }: the player's units standing still within "radius" columns of a
+                        // tree trunk are hidden.
+                        o.Keys("type", "radius");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 4, 0, required: true) });
+                        break;
                     case TechEffectType.Reveal:
                         o.Keys("type", "what");
                         effects.Add(new TechEffect { Type = type, Reveal = o.Enum("what", MapFeature.Ruins, required: true) });

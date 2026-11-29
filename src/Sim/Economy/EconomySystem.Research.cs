@@ -105,6 +105,12 @@ public sealed partial class EconomySystem
     /// <summary>True if wild monsters leave the player's workers alone (a <see cref="TechEffectType.SpareWorkers"/> tech).</summary>
     public bool SparesWorkers(int player) => Find(player)?.SpareWorkers ?? false;
 
+    /// <summary>
+    /// How near a tree trunk (columns) the player's units standing still are hidden, 0 if they are not (a
+    /// <see cref="TechEffectType.Veil"/> tech, the Elves' Forest veil).
+    /// </summary>
+    public int VeilRadius(int player) => Find(player)?.VeilRadius ?? 0;
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -268,7 +274,7 @@ public sealed partial class EconomySystem
     {
         var units = Content.Units;
         p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = false;
-        p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = 0;
+        p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
@@ -306,6 +312,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.TownBell: p.Bell ??= e; break;
                     case TechEffectType.Grudges: p.GrudgePercent = Math.Max(p.GrudgePercent, e.Percent); break;
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
+                    case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:

@@ -60,6 +60,8 @@
 //   ambush        { percent }             a unit of the player's lying hidden (in the water, or still with camouflage) deals
 //                                         that many percent more with its first blow out of hiding (see "The Reptilians"
 //                                         and "Clan Kage" in docs/rules.md)
+//   veil          { radius }              a unit of the player's standing still within radius columns of a tree trunk is
+//                                         hidden, as a shinobi is (see "The Elves" in docs/rules.md)
 //   bind_wounds   { after }               the player's units bind their own wounds: one out of the fight after seconds
 //                                         (3 if not given) stops bleeding, grievous wounds too (see "Bleeding" in docs/rules.md)
 // discovery (optional) makes it a discovery tech, researched only once the player has explored for it:
@@ -140,6 +142,9 @@
     "effects": [ { "type": "thorns" } ] },
   { "id": "elf_treants", "icon": "treant", "name": "Wake the wood", "faction": "elves", "description": "The druids sing the old trees awake. Your barracks trains treants: slow, heavy fighters of living wood whose bark turns blades. A treant standing its ground takes root and heals even in a fight, and where one falls a tree springs up.",
     "cost": { "wood": 60, "food": 50 }, "researchTime": 45 },
+  { "id": "elf_veil", "icon": "forest_veil", "name": "Forest veil", "faction": "elves", "description": "The glade folk learn to stand as still as the trees. A unit of yours standing still within 2 blocks of a tree trunk is hidden: the enemy sees it only from close by and does not go after it from further off. It shows once it looses or moves, so archers left in the woods by a road get the first volley.",
+    "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "archery" ],
+    "effects": [ { "type": "veil", "radius": 2 } ] },
 
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,

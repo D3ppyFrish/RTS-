@@ -1444,13 +1444,23 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
     full-grown tree springs up on the tree-grid square it lay on, as Grow Forest grows one, if that square has room (no
     building, water, unit or anything else in the way). The fallen are cover for archers and a screen in the way, and
     wood for the workers.
+- **Forest veil** (`elf_veil`, 50 wood and 40 food, needs Archery; the `veil` tech effect with a `radius`,
+  `CombatSystem.Veil.cs`): the glade folk learn to stand as still as the trees. Once researched, a unit of theirs
+  standing still (as a shinobi hides: no order to go anywhere, no job, nothing to fight, no attack, attack-move, patrol
+  or guard order, not running, not aboard a ship) within **2 columns of a tree trunk** (any trunk block in a column that
+  near, from its feet up three blocks) is hidden, as Clan Kage's shinobi are (`CombatSystem.Veiled`, through `Lurking`
+  and `Hiding`): with fog of war on, its enemies see it only within 3 columns of one of their units, and their soldiers
+  do not go after it from further off. It does not lie in wait: it goes after the enemies it sees as any soldier does,
+  and shows as it looses or moves, so elf archers left in a wood by a road get the first volley before they are seen;
+  told to hold its ground it stays put and hidden. Siege machines and boats are never veiled, and units of other
+  players by the same trees are not. The game draws it crouched, and its panel says "hidden in the woods".
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, after their other
-techs; once they have it their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, after their other
+techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 
 ## The Dwarves

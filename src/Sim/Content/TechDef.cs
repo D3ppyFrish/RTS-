@@ -347,6 +347,12 @@ public enum TechEffectType : byte
     /// ringing (see <c>Units/CombatSystem.Bell.cs</c>).
     /// </summary>
     TownBell,
+    /// <summary>
+    /// The Elves' Forest veil: a unit of the player's standing still within the effect's <see cref="TechEffect.Radius"/>
+    /// columns of a tree trunk is hidden, as Clan Kage's shinobi are (see <see cref="Units.CombatSystem.Veiled"/>): with
+    /// fog of war on, its enemies see it only from close by, and their soldiers do not go after it from further off.
+    /// </summary>
+    Veil,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

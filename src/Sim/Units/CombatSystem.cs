@@ -494,8 +494,9 @@ public sealed partial class CombatSystem
         bool guard = u.Town[i] != 0;
         bool monster = !guard && u.Owner[i] == Simulation.WildPlayer;
         // A Reptilian lying in the water lies in wait: it springs only at enemies that come close (CombatSystem.Swamp.cs).
-        // Clan Kage hiding as they stand still go after whoever they see, and show once they move (CombatSystem.Shadows.cs).
-        bool lying = Lurking(i) && !Def(i).Camouflage;
+        // Clan Kage hiding as they stand still go after whoever they see, and show once they move (CombatSystem.Shadows.cs);
+        // so do the Elves veiled by the trees (CombatSystem.Veil.cs).
+        bool lying = Lurking(i) && !Hiding(i);
         // In a cloud of smoke it sees nobody to fight, and nobody in one is picked (CombatSystem.Smoke.cs).
         if (InSmoke(i)) return -1;
         bool smoke = _clouds.Count > 0;

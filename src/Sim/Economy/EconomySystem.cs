@@ -105,6 +105,8 @@ public sealed class PlayerEconomy
     internal int WildWoodsPercent;
     /// <summary>How much more (percent) the first blow of the player's units lying in wait in the water deals, 0 for none (<see cref="TechEffectType.Ambush"/>).</summary>
     internal int AmbushPercent;
+    /// <summary>How near a tree trunk (columns) the player's units standing still are hidden, 0 for not at all (<see cref="TechEffectType.Veil"/>).</summary>
+    internal int VeilRadius;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>
     internal TechEffect? Bell;
     // The discoveries made (bit 1 << Discovery), which open discovery techs.
