@@ -1386,7 +1386,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy and Corrosive spit (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1398,10 +1398,20 @@ have no magic and their units are weak one on one; they win by surprise and numb
   swarm cut down round it, fights as it always did. Units in a frenzy are drawn flushed red, redder the bigger the
   swarm, and the unit panel says "in a swarm frenzy, +N%".
 
+- **Corrosive spit** (`deep_acid`, after Molting, 60 food and 40 wood; an `acid` tech effect, `AcidTests`,
+  `Units/CombatSystem.Acid.cs`): the spitters' acid eats through armour and hide. A spitter's shot that lands on a unit
+  (not stopped by a shield, not a shot that misses) splashes it, and for 8 seconds every blow and shot that lands on
+  that unit, from anyone, deals 25% more (`"percent"`, `"seconds"` in the effect; `Corroding`, hooked in `Wound` after
+  the hit's damage and before a shield wall or a rune of warding cuts it). A fresh shot starts the time again; two acids do not add up,
+  the stronger holds, and the shot that splashes a unit is not itself made stronger by it. Anything can be splashed,
+  machines and ships too: the acid eats wood and iron as well as hide. So spitters soften armoured troops for the
+  swarm to finish. Units being eaten by acid fizz a bright green, and the unit panel says "eaten by acid, 25% more
+  from every hit".
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy right after Molting; their waves already go in packed together.
+They research Swarm frenzy and Corrosive spit right after Molting; their waves already go in packed together.
 
 ## The Elves
 

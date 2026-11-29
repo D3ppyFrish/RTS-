@@ -49,6 +49,8 @@ public sealed class PlayerEconomy
         Darkness = new bool[content.Units.Count];
         Ward = new bool[content.Units.Count];
         Swarm = new bool[content.Units.Count];
+        AcidPercent = new int[content.Units.Count];
+        AcidTicks = new int[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -141,6 +143,9 @@ public sealed class PlayerEconomy
     internal readonly bool[] Swarm;
     /// <summary>A swarm effect's numbers: percent more for each unit near, the most percent, and the columns counted (0: no swarm).</summary>
     internal int SwarmPercent, SwarmMost, SwarmRadius;
+    /// <summary>For each unit type (by index), how many percent more hits deal on what its shots splash with acid, and
+    /// for how many ticks; 0 for none (see <see cref="TechEffectType.Acid"/>).</summary>
+    internal readonly int[] AcidPercent, AcidTicks;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).

@@ -117,6 +117,13 @@ public sealed partial class EconomySystem
     /// </summary>
     public TechEffect? Stubborn(int player) => Find(player)?.Stubborn;
 
+    /// <summary>
+    /// The player's Corrosive spit for units of this type (a <see cref="TechEffectType.Acid"/> tech): how many percent more
+    /// hits deal on a unit its shots splash, and for how many ticks; (0, 0) if its shots carry no acid.
+    /// </summary>
+    public (int Percent, int Ticks) AcidOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.AcidPercent[def.Index], p.AcidTicks[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -300,6 +307,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.Darkness);
         Array.Clear(p.Ward);
         Array.Clear(p.Swarm);
+        Array.Clear(p.AcidPercent);
+        Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
         Array.Clear(p.ProspectTicks);
@@ -378,6 +387,15 @@ public sealed partial class EconomySystem
                         p.SwarmPercent = Math.Max(p.SwarmPercent, e.Percent);
                         p.SwarmMost = Math.Max(p.SwarmMost, e.Most);
                         p.SwarmRadius = Math.Max(p.SwarmRadius, e.Radius);
+                        break;
+                    case TechEffectType.Acid:
+                        // Several acid techs on one type: the best of each number.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.AcidPercent[d.Index] = Math.Max(p.AcidPercent[d.Index], e.Percent);
+                                p.AcidTicks[d.Index] = Math.Max(p.AcidTicks[d.Index], e.Ticks);
+                            }
                         break;
                     case TechEffectType.Ward:
                         foreach (var d in units)

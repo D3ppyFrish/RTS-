@@ -357,6 +357,8 @@ void fragment() {
             }
             // Sick with Clan Kage's plague: a sickly green that comes and goes.
             float sick = pale == 0f && u.Plagued[i] > 0 ? 0.4f + 0.15f * (0.5f + 0.5f * Mathf.Sin(_time * 4f + id)) : 0f;
+            // Eaten by the Deepfolk's acid: a fizzing green, quicker than the plague's.
+            if (sick == 0f && pale == 0f && u.Corroded[i] > 0) sick = 0.55f + 0.2f * (0.5f + 0.5f * Mathf.Sin(_time * 11f + id));
             // In the Deepfolk's swarm frenzy: flushed red, the more the bigger the swarm, throbbing.
             int frenzy = pale == 0f && sick == 0f ? _sim.Combat.FrenzyOf(i) : 0;
             if (frenzy > 0) sick = -(0.15f + 0.3f * Math.Min(1f, frenzy / 40f) * (0.75f + 0.25f * Mathf.Sin(_time * 7f + id)));
