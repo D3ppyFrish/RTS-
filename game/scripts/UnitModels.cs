@@ -140,6 +140,7 @@ public static class UnitModels
     private static readonly Color FeyMoss = new(0.34f, 0.5f, 0.34f);
     private static readonly Color FeyEye = new(0.55f, 1f, 0.85f);
     private static readonly Color FeyWing = new(0.78f, 0.95f, 0.92f);
+    private static readonly Color StagWhite = new(0.9f, 0.9f, 0.86f);
     private static readonly Color WispGlow = new(0.85f, 1f, 0.7f);
     private static readonly Color WispCore = new(1f, 1f, 0.85f);
     private static readonly Color Team = new(1f, 0f, 0f, 0f);      // full-strength team colour
@@ -440,27 +441,27 @@ public static class UnitModels
         /// <summary>
         /// A fey: slight and pale green-white, with silvery-lilac hair, long pointed ears, glowing sea-green eyes and a
         /// pair of dragonfly wings off its back, pale with their inner panes in its owner's colour; moss-green leggings
-        /// and a tunic of its owner's colour. Hands at x = -3 and 2.
+        /// and a tunic of its owner's colour. Hands at x = -3 and 2, at y = lift + 5.
         /// </summary>
-        public Builder Fey(bool legs = true, bool wings = true)
+        public Builder Fey(bool legs = true, bool wings = true, int lift = 0)
         {
             if (legs)
             {
-                Box(-2, 0, -1, -2, 4, 0, FeyMoss);
-                Box(1, 0, -1, 1, 4, 0, FeyMoss);
+                Box(-2, lift, -1, -2, lift + 4, 0, FeyMoss);
+                Box(1, lift, -1, 1, lift + 4, 0, FeyMoss);
             }
-            Box(-2, 5, -1, 1, 9, 0, Team);
-            Box(-2, 5, -1, 1, 5, 0, FeyMoss);                                    // girdle of moss
-            Box(-3, 6, -1, -3, 9, 0, FeySkin).Box(2, 6, -1, 2, 9, 0, FeySkin);   // bare arms
-            Box(-3, 5, -1, -3, 5, 0, FeySkin).Box(2, 5, -1, 2, 5, 0, FeySkin);   // hands
-            Box(-2, 10, -2, 1, 13, 1, FeySkin);                                  // head
-            Box(-2, 13, -2, 1, 14, 1, FeyHair).Box(-2, 10, -2, 1, 12, -2, FeyHair); // wild hair, down the back
-            Box(-3, 11, -1, -3, 14, -1, FeySkin).Box(2, 11, -1, 2, 14, -1, FeySkin); // long pointed ears
-            Box(-1, 11, 1, -1, 11, 1, FeyEye).Box(0, 11, 1, 0, 11, 1, FeyEye);   // glowing eyes
+            Box(-2, lift + 5, -1, 1, lift + 9, 0, Team);
+            Box(-2, lift + 5, -1, 1, lift + 5, 0, FeyMoss);                                    // girdle of moss
+            Box(-3, lift + 6, -1, -3, lift + 9, 0, FeySkin).Box(2, lift + 6, -1, 2, lift + 9, 0, FeySkin);   // bare arms
+            Box(-3, lift + 5, -1, -3, lift + 5, 0, FeySkin).Box(2, lift + 5, -1, 2, lift + 5, 0, FeySkin);   // hands
+            Box(-2, lift + 10, -2, 1, lift + 13, 1, FeySkin);                                  // head
+            Box(-2, lift + 13, -2, 1, lift + 14, 1, FeyHair).Box(-2, lift + 10, -2, 1, lift + 12, -2, FeyHair); // wild hair, down the back
+            Box(-3, lift + 11, -1, -3, lift + 14, -1, FeySkin).Box(2, lift + 11, -1, 2, lift + 14, -1, FeySkin); // long pointed ears
+            Box(-1, lift + 11, 1, -1, lift + 11, 1, FeyEye).Box(0, lift + 11, 1, 0, lift + 11, 1, FeyEye);   // glowing eyes
             if (wings)
             {
-                Box(-6, 7, -2, -1, 12, -2, FeyWing).Box(0, 7, -2, 5, 12, -2, FeyWing);     // dragonfly wings
-                Box(-5, 8, -2, -2, 11, -2, Team).Box(1, 8, -2, 4, 11, -2, Team);           // their inner panes
+                Box(-6, lift + 7, -2, -1, lift + 12, -2, FeyWing).Box(0, lift + 7, -2, 5, lift + 12, -2, FeyWing);     // dragonfly wings
+                Box(-5, lift + 8, -2, -2, lift + 11, -2, Team).Box(1, lift + 8, -2, 4, lift + 11, -2, Team);           // their inner panes
             }
             return this;
         }
@@ -718,6 +719,19 @@ public static class UnitModels
             .Box(-3, 2, -2, 2, 9, -2, Leaf)                                                                      // cloak of leaves
             .Box(-3, 15, 0, -3, 17, 0, Antler).Box(-4, 17, 0, -4, 18, 0, Antler).Box(2, 15, 0, 2, 17, 0, Antler).Box(3, 17, 0, 3, 18, 0, Antler) // antlers
             .Box(3, 0, 1, 3, 14, 1, Wood).Box(3, 15, 0, 4, 16, 2, WispGlow).Box(3, 15, 1, 3, 15, 1, WispCore),   // staff and orb
+        // A wild huntsman: a fey lord of the Wild Hunt on a white stag crowned with antlers, wings folded, a long spear
+        // tipped with glowing elf-struck stone and a hunting horn at its side.
+        "wild_huntsman" => new Builder().Mount(StagWhite)
+            .Box(-2, 13, 8, -2, 15, 8, Antler).Box(-3, 15, 7, -3, 17, 7, Antler).Box(-4, 17, 7, -4, 18, 6, Antler)   // antlers
+            .Box(1, 13, 8, 1, 15, 8, Antler).Box(2, 15, 7, 2, 17, 7, Antler).Box(3, 17, 7, 3, 18, 6, Antler)
+            .Box(-2, 16, 8, -2, 16, 9, Antler).Box(1, 16, 8, 1, 16, 9, Antler)
+            .Box(-2, 12, 8, -2, 12, 8, FeyEye).Box(1, 12, 8, 1, 12, 8, FeyEye)                                   // glowing eyes
+            .Box(-3, 6, -4, 2, 9, 1, TeamDark)                                                                   // caparison down the flanks
+            .Fey(legs: false, wings: false, lift: 6)
+            .Box(-5, 14, -2, -1, 17, -2, FeyWing).Box(0, 14, -2, 4, 17, -2, FeyWing)                             // wings folded up
+            .Box(-2, 21, -2, 1, 21, 1, Leaf)                                                                     // leaf crown
+            .Box(-4, 10, 0, -4, 11, 1, Antler)                                                                   // hunting horn
+            .Box(2, 12, 1, 2, 24, 1, Wood).Box(2, 25, 1, 2, 26, 1, WispGlow),                                    // elf-struck spear
         // The Fey's versions of everyone's: a worker with a basket of mushrooms, a sapper with a digging stick, a healer with a dewdrop.
         "fey/worker" => new Builder().Fey()
             .Box(2, 3, 1, 2, 8, 1, Wood).Box(2, 8, 2, 2, 8, 3, Steel)                                            // sickle

@@ -255,6 +255,12 @@ public static class UiIcons
             "..kkkkkkkk..", ".kgGggGgggk.", "kgggGgggGggk", "kGggggGgggGk", "kkkbbbbbbkkk", "kbkbykbykbkb",
             "kbkbbbbbbkbk", ".kkbkkkkbkk.", "...bbbbbbk..", "...bbBbbbk..", "..kbbkkbbk..", ".kkbk..kbkk.",
         },
+        // The Wild Hunt: a white stag's head with a great spread of antlers.
+        ["wild_hunt"] = new[]
+        {
+            "P..P....P..P", "P.PP....PP.P", ".PP.P..P.PP.", "..PPP..PPP..", "....P..P....", "...kkkkkk...",
+            "..kwwwwwwk..", "..kwtwwtwk..", "...kwwwwk...", "...kwwwwk...", "....kwck....", ".....kk.....",
+        },
         // Grow Forest: trees sprung up from the ground, with sparks of magic.
         ["grow_forest"] = new[]
         {

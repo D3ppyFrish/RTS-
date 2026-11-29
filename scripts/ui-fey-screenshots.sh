@@ -4,6 +4,7 @@
 # wisps and enchanters, no spearmen, riders, archers or mages. Then, in test mode as the Fey: a close-up of a sprite, a
 # wisp, an enchanter and a fey worker, and a fairy ring put down in a ring of trees, which channels mana from them with
 # no keeper (its panel shown). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# Last, wild huntsmen (The Wild Hunt) go at Settler archers and bewitch them with their blows.
 # Usage: scripts/ui-fey-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/fey}")"
@@ -90,5 +91,32 @@ mapfile -t UI < <(grep '^UI ' "$LOG2")
 [ "$(field "${UI[1]}" ring_trees)" -ge 6 ] || fail "the fairy ring does not count the trees round it: ${UI[1]}"
 [ "$(field "${UI[2]}" mana)" -gt "$(field "${UI[1]}" mana)" ] || fail "the fairy ring channelled no mana: ${UI[1]} / ${UI[2]}"
 [ "$(field "${UI[3]}" building)" = fairy_ring ] || fail "the fairy ring was not selected: ${UI[3]}"
-[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" | awk -F: '{s+=$2} END {print s}')" -eq 4 ] || fail "missing screenshots"
+
+# Wild huntsmen (The Wild Hunt) by Settler archers go at them on their own and bewitch them with their blows.
+STEPS="
+wait 20
+clickui test_tab_world
+spawn archer 162,400 4 1
+spawn wild_huntsman 156,400 3
+ticks 5
+camera 160,400 200 25 9
+wait 3
+ticks 14
+print
+wait 5
+shot $OUT/ui-fey-wild-hunt-close.png
+camera 161,400 20 40 16
+wait 5
+shot $OUT/ui-fey-wild-hunt.png
+"
+LOG3="$OUT/ui-fey-wild-hunt.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --test-mode --factions=fey,settlers --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG3"
+
+! grep -q '^Input script' "$LOG3" || fail "a scripted step failed: $(grep '^Input script' "$LOG3")"
+mapfile -t UI < <(grep '^UI ' "$LOG3")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line, got ${#UI[@]}"
+[ "$(field "${UI[0]}" bewitchings)" -ge 1 ] || fail "no huntsman's blow bewitched anyone: ${UI[0]}"
+[ "$(grep -c '^Saved screenshot' "$LOG" "$LOG2" "$LOG3" | awk -F: '{s+=$2} END {print s}')" -eq 6 ] || fail "missing screenshots"
 echo "UI Fey screenshot test OK: $OUT"

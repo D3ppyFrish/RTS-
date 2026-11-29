@@ -642,5 +642,12 @@
     "description": "A tall fey in a cloak of leaves, crowned with antlers. Hurls bursts of wild magic that hit everyone near where they land, and knows every terrain spell: Earth Wall, Ice Bridge, Chasm and Grow Forest. Costs mana to call up.",
     "speed": 4, "hp": 40, "model": "enchanter", "damage": 12, "attackTime": 2, "range": 9, "sight": 10, "splash": 1.5,
     "attack": "crush", "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
-    "cost": { "food": 40, "wood": 10 }, "mana": 20, "trainTime": 18, "trainedAt": "barracks", "requires": "basic_magic" }
+    "cost": { "food": 40, "wood": 10 }, "mana": 20, "trainTime": 18, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The wild huntsman (The Wild Hunt): the Fey's cavalry, a fey lord on a white stag. Its elf-struck spear bewitches
+  // ("bewitch"): whoever it strikes deals 40% less with its own blows and shots for 3 seconds.
+  { "id": "wild_huntsman", "name": "Wild huntsman", "faction": "fey", "role": "cavalry",
+    "description": "A fey lord of the Wild Hunt on a white stag, with an elf-struck spear. Quick, but lightly built. Whoever its spear strikes is bewitched: for 3 seconds its own blows and shots deal 40% less, so the hunt takes the strength out of a line it rides into. Costs mana to call up.",
+    "speed": 8, "hp": 75, "model": "wild_huntsman", "damage": 8, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "pierce", "armor": { "torso": 1 }, "bewitch": { "percent": 40, "time": 3 },
+    "cost": { "food": 40, "wood": 15 }, "mana": 15, "trainTime": 16, "trainedAt": "barracks", "requires": "fey_wild_hunt", "start": false }
 ]

@@ -273,6 +273,7 @@ public sealed partial class CombatSystem
         StepMolts();
         StepPens();
         StepWebs();
+        StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
         StepLurkers();
         StepSmoke();
         StepShadowSteps();
@@ -1057,6 +1058,7 @@ public sealed partial class CombatSystem
                 Ensnare(i, def, t); // a relic of spider silk (CombatSystem.Webs.cs)
                 Envenom(i, def, t); // a giant spider's bite
                 Hobble(i, def, t); // a raptor's bite (CombatSystem.Webs.cs)
+                Bewitch(i, def, t); // a wild huntsman's elf-struck blow (CombatSystem.Bewitch.cs)
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
             }
@@ -1097,7 +1099,8 @@ public sealed partial class CombatSystem
     /// that calls the volleys this tick, that many percent more (see <see cref="Rally"/>); and for a unit that has
     /// just burst out of the ground (see <see cref="StepBurst"/>), its <see cref="UnitDef.Burst"/> percent more; and for
     /// its first blow in a charge a war drummer beat (see <see cref="Charged"/>), that charge's blow percent more; and for
-    /// one in a swarm frenzy, its frenzy's percent more (see <see cref="FrenzyOf"/>).
+    /// one in a swarm frenzy, its frenzy's percent more (see <see cref="FrenzyOf"/>); and for one bewitched, its
+    /// bewitching's percent less, at least 1 (see <see cref="Bewitched(int, int)"/>).
     /// </summary>
     public int AttackOf(int i, UnitDef def)
     {
@@ -1106,7 +1109,8 @@ public sealed partial class CombatSystem
         if (U.ChargeLeft[i] > 0) attack = attack * (100 + U.ChargeBlow[i]) / 100;
         if (U.BurstLeft[i] > 0) attack = attack * (100 + def.Burst) / 100;
         int frenzy = FrenzyOf(i); // the Deepfolk's Swarm frenzy (CombatSystem.Swarm.cs)
-        return frenzy > 0 ? attack * (100 + frenzy) / 100 : attack;
+        if (frenzy > 0) attack = attack * (100 + frenzy) / 100;
+        return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
     }
 
     /// <summary>How long (seconds) a unit's blows deal more (<see cref="UnitDef.Burst"/>) after it comes up out of the ground.</summary>

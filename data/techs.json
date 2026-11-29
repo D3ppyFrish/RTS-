@@ -204,6 +204,9 @@
     "cost": { "food": 50, "wood": 50 }, "researchTime": 45,
     "effects": [ { "type": "fairy_paths" } ] },
 
+  { "id": "fey_wild_hunt", "icon": "wild_hunt", "name": "The Wild Hunt", "faction": "fey", "description": "The fey lords ride out again on their white stags. Your barracks trains wild huntsmen: quick cavalry, paid in mana as well as goods, whose elf-struck spears bewitch whoever they strike, so for 3 seconds its blows and shots deal 40% less. Ships and machines are not bewitched.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
+
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },
