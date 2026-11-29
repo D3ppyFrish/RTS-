@@ -531,7 +531,10 @@ public class ContentTests
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'tools', effect 6: \"faction\" is \"orcs\", which is not a faction"));
         // And the war drummer.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'war_drummer': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(24, e.Errors.Count);
+        // And the beast mounts.
+        Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'tusker': \"faction\" is \"orcs\", which is not a faction"));
+        Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'giant_rider': \"faction\" is \"orcs\", which is not a faction"));
+        Assert.Equal(26, e.Errors.Count);
     }
 
     [Fact]

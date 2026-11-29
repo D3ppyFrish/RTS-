@@ -204,8 +204,8 @@ public class WildsTests
     }
 
     /// <summary>
-    /// The Orcs ride a wild boar they beat to war: a spearman near it climbs on and becomes a rider (the Orcs'
-    /// own rider sits on a war boar). Settlers who clear a boar herd get its food.
+    /// The Orcs ride a wild boar they beat to war: a spearman near it climbs on and becomes a tusker (see
+    /// BeastMountTests). Settlers who clear a boar herd get its food.
     /// </summary>
     [Fact]
     public void OrcsRideBeatenBoarsAndSettlersEatThem()
@@ -221,7 +221,7 @@ public class WildsTests
         sim.Schedule(sim.Tick, new TameCommand(Orcs, new[] { boar }, TameChoice.Ride));
         sim.Step();
         Assert.False(sim.Units.Exists(boar));
-        Assert.Equal("rider", sim.Content.Units[sim.Units.Def[Index(sim, spearman)]].Id);
+        Assert.Equal("tusker", sim.Content.Units[sim.Units.Def[Index(sim, spearman)]].Id);
 
         var settlers = Flat(96);
         var hall = settlers.Economy.PlaceFinished(Settlers, settlers.Content.Building("town_hall"), 10, 40)!;
