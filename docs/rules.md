@@ -2412,6 +2412,19 @@ the kobolds', the trolls', the centaurs' or the merfolk's section says otherwise
   (quick blades) and slingers, paid for in food and gold (see Gold under Economy), at most 6 ready at a time and one more every 30
   seconds, stepping out at the market and needing room in your housing; and your caravans earn 50% more
   there.
+- **Goblin gadgets: the keg bomber** (the design doc's "cheap gadgets" from the goblins; `goblin_bomber` in
+  `data/units.json`, `"keg"` and `UnitDef.Keg`, `CombatSystem.Kegs.cs`, `KegTests`): the goblins' holder can also hire
+  keg bombers (20 food, 10 wood and 15 gold; 30 hit points, speed 5, a sapper), goblins with a powder keg on their
+  back, from the same pool as the other goblins. A bomber goes only at buildings, like a battering ram: it never
+  attacks a unit, on its own or when ordered to, and an attack-move walks it past enemies. Right-click an enemy
+  building to send it (a wall in its way is broken first, see Breaching). Its first blow there lights the keg, and it
+  **blows up**: the building it struck takes 150 damage as a blast (so a thick stone wall, gate or tower topples away
+  from it, see Thick walls), every other enemy building with a block within 3 columns of the spot on its target
+  nearest the bomber (and within 3 levels) takes 75 as a plain blow, every enemy unit within 3 columns takes a 30-damage crushing blow, the open ground where the bomber stood is
+  blown out in a crater reaching 2 blocks, trees there catch fire, and the bomber dies in its own blast. Its own
+  side's buildings and units are spared. One bomber is cheap and gone in one go, so a few of them, screened by
+  soldiers to get them to the wall, open a breach quickly. Computer players do not hire them. All numbers are first
+  guesses.
 - **Healing at the town** (issue #44): while you hold the town, your hurt units within 6 columns of its
   square heal there as at home once out of the fight 10 seconds: 2% of their hit points a second, with
   their wounds bound (`"heal": { "range": 6 }` in `citystates.json`). Other players' units heal there only

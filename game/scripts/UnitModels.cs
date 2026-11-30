@@ -1374,6 +1374,12 @@ public static class UnitModels
             .Box(-2, 11, -2, 1, 12, 1, Leather)                                          // leather cap
             .Box(3, 4, 0, 3, 9, 0, Leather).Box(3, 10, -1, 3, 10, 1, Rock)               // sling and stone
             .Box(-2, 5, 1, -1, 6, 1, Leather),                                           // pouch of stones
+        "goblin_bomber" => new Builder().Goblin()
+            .Box(-2, 11, -2, 1, 11, 1, Leather).Box(-1, 12, -1, 0, 12, 0, Leather)      // leather cap
+            .Box(-3, 4, -4, 2, 10, -2, Wood).Box(-3, 5, -4, 2, 5, -2, Iron)             // the keg on its back, iron hoops
+            .Box(-3, 9, -4, 2, 9, -2, Iron).Box(-1, 11, -3, -1, 12, -3, Dark)           // and its fuse
+            .Box(-1, 13, -3, -1, 13, -3, Fire)                                          // lit
+            .Box(3, 4, 0, 3, 6, 0, Wood).Box(3, 7, 0, 3, 7, 0, Fire),                   // a torch to light it
 
         "kobold_digger" => new Builder().Kobold()
             .Box(-2, 10, -2, 1, 10, 1, Iron).Box(-1, 11, 0, 0, 11, 0, Lamp)              // helmet with a candle

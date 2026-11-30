@@ -293,6 +293,13 @@ public sealed class UnitDef
     /// </summary>
     public GoreDef? Gore { get; init; }
     /// <summary>
+    /// A powder keg it carries (<c>"keg"</c>, the goblins' gadget; see <c>CombatSystem.Kegs.cs</c>): its first blow at a
+    /// building lights it, and it blows up there and dies with it. Null for every other unit.
+    /// </summary>
+    public KegDef? Keg { get; init; }
+    /// <summary>It goes only at buildings, and only when sent at one (a battering ram, a keg bomber).</summary>
+    public bool BuildingsOnly => Ram || Keg != null;
+    /// <summary>
     /// The giant spider's bite (see <c>CombatSystem.Webs.cs</c>): each of its blows that lands poisons the unit struck,
     /// which loses hit points every second for a while. Null for a unit whose blows do not poison.
     /// </summary>
@@ -504,6 +511,22 @@ public sealed class GoreDef
     public int Blow { get; init; } = 100;
     /// <summary>Ticks the gored unit is knocked down (<c>"down"</c> in the data, seconds; 0 for none).</summary>
     public int DownTicks { get; init; } = Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// A powder keg (<c>"keg"</c> on a unit, see <see cref="UnitDef.Keg"/>): where it blows up, the building struck takes
+/// <see cref="Damage"/> as a blast and every other building of its enemies within <see cref="Radius"/> half as a
+/// plain blow, every enemy unit there takes a blow of
+/// the carrier's damage, and open ground is blown out in a crater reaching <see cref="Crater"/> blocks.
+/// </summary>
+public sealed class KegDef
+{
+    /// <summary>Damage the building struck takes, as a blast (<c>"damage"</c>); the others in reach take half.</summary>
+    public int Damage { get; init; } = 120;
+    /// <summary>How far (blocks) the blast reaches (<c>"radius"</c>).</summary>
+    public Fix64 Radius { get; init; } = Fix64.FromInt(3);
+    /// <summary>How far (blocks) the crater it blows in open ground reaches (<c>"crater"</c>; 0 for none).</summary>
+    public int Crater { get; init; } = 2;
 }
 
 /// <summary>A poisoning bite (<c>"poison"</c> on a unit): hit points a second for a while.</summary>
