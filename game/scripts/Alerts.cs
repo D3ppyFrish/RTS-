@@ -269,6 +269,17 @@ public partial class Alerts : VBoxContainer
 
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
+    /// <summary>
+    /// For the minimap: where each alert of the last <paramref name="seconds"/> happened, in its colour, and how
+    /// many seconds ago it came in (or was last counted again). Alerts with no place are left out.
+    /// </summary>
+    public IEnumerable<(int X, int Z, Color Colour, double Age)> Recent(double seconds)
+    {
+        foreach (var a in _alerts)
+            if (a.Age < seconds && a.Event.X >= 0 && a.Event.Z >= 0)
+                yield return (a.Event.X, a.Event.Z, a.Colour, a.Age);
+    }
+
     /// <summary>For scripted tests: how many alerts show, and the newest one's kind.</summary>
     public string Describe() =>
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +

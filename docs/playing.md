@@ -127,6 +127,7 @@ Controls:
 | Ctrl+Y | with a marsh shaman selected (the Reptilians; also the Flood button in the selection panel): drag a line of up to 8 columns and let go, and a ready shaman turns its soft ground into a pool a block deep for 40 seconds, walking into range first. Green squares flood; red ones are stone, a road, a building or would let the water run off. Everyone else wades it at 70% of their pace; your brood swims it at full pace, heals twice as fast in it and lies hidden in it. With several shamans selected, up to 3 ready ones cast together: each extra one makes it a column wider and 4 longer |
 | K | open the tech tree: click a tech to research it at your town hall |
 | . | select your next idle worker and look at it (as the Idle workers button does) |
+| F3 | hide or show the minimap |
 | F2 | select all your combat units, leaving workers, caravans and carts out (as the Army button does) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
@@ -138,12 +139,22 @@ Controls:
 
 The HUD shows the goods in your storage (crystal, gold, planks and cut stone among them), your mana (the violet drop: what spells cost, channelled from crystal at a shrine, see [Economy](rules.md#economy)) and your population over housing (each beside its picture; hover for its name), food a minute beside the food (the food gathered in the last minute; units eat nothing once trained), the game clock, the tech
 being researched, the tech tree, automatic workers and speed buttons, the Idle workers and Army buttons and alerts under the top bar on the left, a button per city-state town under its middle (who holds it; click to look at it), a truce button per rival beside them (offer a truce, accept theirs, take an offer back or break a truce off; see [Truces](rules.md#truces)) and a trade button per rival (offer a trade deal, accept theirs, take an offer back or end the deal; with a deal on, right-click their town hall with caravans selected to trade there; see [Trade deals](rules.md#trade-deals)) (see [Alerts and idle workers](rules.md#alerts-and-idle-workers)), build buttons on the left (a building you lack the
-tech for says which tech it needs), the height slice slider and what is selected: a unit's hit points,
+tech for says which tech it needs), the height slice slider, the minimap in the bottom right corner (below) and what is selected: a unit's hit points,
 what it is doing, its load and morale, its level and experience and what its type is about, or a
 building's health, progress, goods, workers and training queue (with train buttons and a repeat
 button); a storehouse or town hall of yours has a Keep stocked button per good for its supply rules (click
 for more, right click for less; see [Supply rules](rules.md#automation)). Units that can evolve get a row of evolve buttons per type (hover one for what the form gains
 and gives up). Workers carrying goods have a load on their back in the goods' colour.
+
+**The minimap** (`game/scripts/Minimap.cs`, F3 hides and shows it) is the whole map from above, as you know it: the
+land in the colour of its top block (grass, sand, water, woods, stone, roads and roofs), lighter where it is high and
+shaded on slopes. With fog of war, ground you have never seen is nearly black (the lie of the land just shows, as in
+the world) and ground you saw before but cannot see now is dimmed. Buildings are squares and units dots in their
+player's colour, only where you can see them (your selected units are white); a white outline shows the ground the
+camera looks at, and each new alert flashes a ring where it happened for 5 seconds. Left click or drag on it to move
+the camera there; right click to send the selected units there keeping their shape, Ctrl+right click to attack-move
+them, as on open ground. The land is redrawn a few rows a frame, so digging, building and the fog show within a
+fraction of a second.
 Hurt and selected units and damaged buildings have a health bar; arrows, blasts and blows are drawn as
 they land, units that have broken and are running away have a white ring under them, and your units
 that can evolve, and your beaten monsters, a gold one. Wolf lairs are rock mounds with their pack
