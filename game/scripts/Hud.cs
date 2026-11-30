@@ -2918,6 +2918,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (u.Corroded[i] > 0) heals += $" (eaten by acid, {u.CorrodeMore[i]}% more from every hit, {(u.Corroded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Deepfolk's Corrosive spit
+            if (_sim.Combat.RageOf(i) is > 0 and int rage) heals += $" (in a blood rage, +{rage}%)"; // the Orcs' Blood rage
             if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)

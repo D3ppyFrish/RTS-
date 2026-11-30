@@ -1049,6 +1049,7 @@ public sealed partial class CombatSystem
             damage = through;
             damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
+            if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;
@@ -1117,6 +1118,8 @@ public sealed partial class CombatSystem
         if (U.BurstLeft[i] > 0) attack = attack * (100 + def.Burst) / 100;
         int frenzy = FrenzyOf(i); // the Deepfolk's Swarm frenzy (CombatSystem.Swarm.cs)
         if (frenzy > 0) attack = attack * (100 + frenzy) / 100;
+        int rage = RageOf(i); // the Orcs' Blood rage (CombatSystem.BloodRage.cs)
+        if (rage > 0) attack = attack * (100 + rage) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
     }

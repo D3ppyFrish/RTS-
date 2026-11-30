@@ -67,6 +67,8 @@
 //                                         hidden, as a shinobi is (see "The Elves" in docs/rules.md)
 //   stubborn      { radius, kin }         a unit of the player's with at least kin others of theirs within radius columns
 //                                         does not break, however low its morale (see "The Dwarves" in docs/rules.md)
+//   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
+//                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   acid          { role or unit, percent, seconds }  a shot of those units landing on a unit splashes it with acid:
 //                                         for seconds every hit on it deals percent more (see "The Deepfolk" in docs/rules.md)
 //   bind_wounds   { after }               the player's units bind their own wounds: one out of the fight after seconds
@@ -134,6 +136,9 @@
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",
     "cost": { "food": 80, "wood": 40 }, "researchTime": 40, "requires": [ "horse_breeding" ] },
+  { "id": "orc_blood_rage", "icon": "blood_rage", "name": "Blood rage", "faction": "orcs", "description": "Pain only makes an orc angrier. A unit of yours at half its hit points or less flies into a blood rage: its blows and shots land half as hard again, on units and buildings alike, until it is healed above half. A beaten orc army is most dangerous just before it falls, so finish it fast or pull back and let it bleed.",
+    "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "orc_war_drums" ],
+    "effects": [ { "type": "blood_rage", "below": 50, "percent": 50 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },

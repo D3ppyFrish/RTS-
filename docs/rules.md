@@ -1300,6 +1300,22 @@ walk onto (the fence is a look only).
   from the pen's side through the bunch and 8 columns on.
 - All the numbers are in `pen` in `buildings.json` and are first guesses for playtesting.
 
+### Blood rage
+
+`src/Sim/Units/CombatSystem.BloodRage.cs` (tests in `BloodRageTests`): the Orcs' **Blood rage** tech (`orc_blood_rage`,
+60 food and 40 wood, 40 seconds, needs War drums; a `blood_rage` tech effect with `below` and `percent`).
+
+- **The rage**: once researched, a unit of theirs at half its hit points or less (`below`: 50) is in a blood rage, and
+  every blow and shot of its, on units and buildings alike, deals half as much again (`percent`: 50). It is worked out
+  from its hit points as it strikes, so healed above half it calms down, and hurt again it rages again. It adds to the
+  drummer's charge and to every other bonus.
+- **Who rages**: every unit the Orcs own, workers and tamed beasts too, but not machines (catapults, rams) or ships, and
+  not illusions. Without the tech a hurt orc strikes as it always did.
+- **So**: a beaten orc army is most dangerous just before it falls. The enemy should finish a wounded band fast, or pull
+  back and let it bleed; the Orcs can pull their hurt back to the drummer and send them in again raging.
+- **In the game**: a raging unit is flushed a deep red that pulses like a heartbeat, and the unit panel says "in a blood
+  rage, +50%". Computer players research it after War drums and Beast pens. The numbers are first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a

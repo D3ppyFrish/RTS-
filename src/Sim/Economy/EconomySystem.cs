@@ -112,6 +112,8 @@ public sealed class PlayerEconomy
     internal int VeilRadius;
     /// <summary>The player's Shoulder to shoulder (<see cref="TechEffectType.Stubborn"/>), null if their units break as any do.</summary>
     internal TechEffect? Stubborn;
+    /// <summary>The player's Blood rage (<see cref="TechEffectType.BloodRage"/>), null if their hurt units strike as ever.</summary>
+    internal TechEffect? BloodRage;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>
     internal TechEffect? Bell;
     // The discoveries made (bit 1 << Discovery), which open discovery techs.

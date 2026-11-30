@@ -118,6 +118,12 @@ public sealed partial class EconomySystem
     public TechEffect? Stubborn(int player) => Find(player)?.Stubborn;
 
     /// <summary>
+    /// The player's Blood rage (a <see cref="TechEffectType.BloodRage"/> tech: at or below <see cref="TechEffect.Amount"/>
+    /// percent of its hit points a unit strikes <see cref="TechEffect.Percent"/> harder), null if they have none.
+    /// </summary>
+    public TechEffect? BloodRage(int player) => Find(player)?.BloodRage;
+
+    /// <summary>
     /// The player's Corrosive spit for units of this type (a <see cref="TechEffectType.Acid"/> tech): how many percent more
     /// hits deal on a unit its shots splash, and for how many ticks; (0, 0) if its shots carry no acid.
     /// </summary>
@@ -293,6 +299,7 @@ public sealed partial class EconomySystem
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         p.Stubborn = null;
+        p.BloodRage = null;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
         Array.Clear(p.ShieldWall);
@@ -334,6 +341,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
+                    case TechEffectType.BloodRage:
+                        // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
+                        if (p.BloodRage == null || e.Percent > p.BloodRage.Percent || (e.Percent == p.BloodRage.Percent && e.Amount > p.BloodRage.Amount)) p.BloodRage = e;
+                        break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:
