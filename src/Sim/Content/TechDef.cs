@@ -388,6 +388,12 @@ public enum TechEffectType : byte
     /// effect's <see cref="TechEffect.Amount"/> experience (see <see cref="Units.EvolutionSystem.TrainedXp"/>).
     /// </summary>
     Veterans,
+    /// <summary>
+    /// The Reptilians' Death roll: a melee blow of a unit of the player's (not a machine or ship) standing in the water,
+    /// landing on an enemy unit that is in the water too and not amphibious, deals <see cref="TechEffect.Percent"/> more
+    /// (see <c>Units/CombatSystem.DeathRoll.cs</c>).
+    /// </summary>
+    DeathRoll,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
