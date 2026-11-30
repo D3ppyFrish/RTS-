@@ -55,7 +55,7 @@ public class BloodRageTests
         var def = sim.Content.Unit("spearman");
         int half = Hurt(sim, "spearman", 50, 40);
         int fresh = Hurt(sim, "spearman", 100, 44);
-        int scratched = Hurt(sim, "spearman", 51, 48);
+        int scratched = Hurt(sim, "spearman", 60, 48);
         Assert.Equal(50, sim.Combat.RageOf(half));
         Assert.Equal(def.Damage * 150 / 100, sim.Combat.AttackOf(half, def));
         Assert.Equal(0, sim.Combat.RageOf(fresh));

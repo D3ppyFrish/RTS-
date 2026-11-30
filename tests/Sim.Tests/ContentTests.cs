@@ -528,6 +528,7 @@ public class ContentTests
         Assert.Contains("units.json: unit 'cave_wyrm', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
         // And the Orcs' final tech and great work.
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_beast_king': \"faction\" is \"orcs\", which is not a faction"));
+        Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_blood_rage': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("buildings.json: building 'beast_throne': \"faction\" is \"orcs\", which is not a faction"));
         // Better tools gives Orc workers felling and prospecting.
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'tools', effect 2: \"faction\" is \"orcs\", which is not a faction"));
@@ -537,7 +538,7 @@ public class ContentTests
         // And the beast mounts.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'tusker': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'giant_rider': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(26, e.Errors.Count);
+        Assert.Equal(27, e.Errors.Count);
     }
 
     [Fact]
