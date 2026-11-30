@@ -1806,6 +1806,15 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 500, 0, required: true) });
                         break;
+                    case TechEffectType.Stride:
+                        // { "type": "stride", "radius": 3, "percent": 30 }: the player's units within "radius" columns of
+                        // a tree trunk move "percent" faster.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 4, 0, required: true), Percent = o.Int("percent", 1, 200, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.BloodRage:
                         // { "type": "blood_rage", "below": 50, "percent": 50 }: a unit of the player's at or below "below"
                         // percent of its hit points strikes "percent" harder.

@@ -273,6 +273,12 @@ public static class UiIcons
             "..kk....kk..", ".kgGk..kgGk.", "kgGgGkkgGgGk", "kGgkkkkkkgGk", "kbkkwkkwkkbk", "kbkwykkykwbk",
             "kbkkwkkwkkbk", "kbkgkkkkgkbk", "kbkGgGgGgkbk", "kbk.kgGk.kbk", "kbk..kk..kbk", "kkk......kkk",
         },
+        // Woodland stride: a running deer's leg and hoof between two trunks, leaves above.
+        ["woodland_stride"] = new[]
+        {
+            ".kk......kk.", "kgGk....kgGk", "kGgk....kGgk", "kbk..kk..kbk", "kbk.kyyk.kbk", "kbk.kyk..kbk",
+            "kbk.kyk..kbk", "kbk..kyk.kbk", "kbk..kyk.kbk", "kbk...kyk.bk", "kbk...kkk.bk", "kkk.......kk",
+        },
         // Wake the wood: a treant's face, glowing eyes in the bark under a crown of leaves, branch arms raised.
         ["treant"] = new[]
         {

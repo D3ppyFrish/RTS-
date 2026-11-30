@@ -394,6 +394,12 @@ public enum TechEffectType : byte
     /// (see <c>Units/CombatSystem.DeathRoll.cs</c>).
     /// </summary>
     DeathRoll,
+    /// <summary>
+    /// The Elves' Woodland stride: a unit of the player's (not a machine, cart or ship) within the effect's
+    /// <see cref="TechEffect.Radius"/> columns of a tree trunk moves <see cref="TechEffect.Percent"/> faster (see
+    /// <c>Units/CombatSystem.Stride.cs</c>).
+    /// </summary>
+    Stride,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

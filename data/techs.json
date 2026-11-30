@@ -74,6 +74,8 @@
 //   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
 //                                         on an enemy in the water who is not amphibious, deals percent more (see "Death
 //                                         roll" in docs/rules.md)
+//   stride        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
+//                                         tree trunk moves percent faster (see "Woodland stride" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
 //                                         the open sky heals percent of its most hit points a second, even in a fight
 //                                         (see "Moonlit revels" in docs/rules.md)
@@ -171,6 +173,9 @@
   { "id": "elf_veil", "icon": "forest_veil", "name": "Forest veil", "faction": "elves", "description": "The glade folk learn to stand as still as the trees. A unit of yours standing still within 2 blocks of a tree trunk is hidden: the enemy sees it only from close by and does not go after it from further off. It shows once it looses or moves, so archers left in the woods by a road get the first volley.",
     "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "archery" ],
     "effects": [ { "type": "veil", "radius": 2 } ] },
+  { "id": "elf_stride", "icon": "woodland_stride", "name": "Woodland stride", "faction": "elves", "description": "The glade folk learn the deer's paths between the trunks. A unit of yours within 3 blocks of a tree trunk moves a third faster again, in the woods and along their edges. Strike from a wood and be back in it before the enemy catches you, or plant a grove by the road your army takes.",
+    "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "elf_veil" ],
+    "effects": [ { "type": "stride", "radius": 3, "percent": 33 } ] },
 
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,

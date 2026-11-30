@@ -116,6 +116,8 @@ public sealed class PlayerEconomy
     internal TechEffect? BloodRage;
     /// <summary>Percent more the player's Death roll (<see cref="TechEffectType.DeathRoll"/>) blows deal, 0 if they have none.</summary>
     internal int DeathRollPercent;
+    /// <summary>The player's Woodland stride (<see cref="TechEffectType.Stride"/>), null if their units walk the woods as anyone does.</summary>
+    internal TechEffect? Stride;
     /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>
     internal int MoonlightPercent;
     /// <summary>The experience the player's trained units come out with (<see cref="TechEffectType.Veterans"/>), 0 for none.</summary>
