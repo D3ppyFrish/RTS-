@@ -1811,6 +1811,15 @@ public partial class PlayerControl : Node
         return n;
     }
 
+    /// <summary>Units of yours moving by the trees, striding through the woods now (the Elves' Woodland stride).</summary>
+    private int StridingUnits()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Units.Owner[i] == LocalPlayer && _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.Striding(i)) n++;
+        return n;
+    }
+
     /// <summary>Units of yours in a blood rage now (the Orcs' Blood rage).</summary>
     private int RagingUnits()
     {
@@ -3287,7 +3296,7 @@ public partial class PlayerControl : Node
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
-               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} rollers={RollingUnits()} death_rolls={_sim.Combat.DeathRolls} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} rollers={RollingUnits()} striding={StridingUnits()} death_rolls={_sim.Combat.DeathRolls} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +

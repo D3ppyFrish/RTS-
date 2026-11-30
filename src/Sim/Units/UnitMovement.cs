@@ -148,6 +148,8 @@ public sealed class UnitMovement
         if (u.Soft[i] > 0) full = full * _sim.Combat.MoltPace(i) / 100; // soft after molting
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
+        int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
+        if (stride > 0) full = full * (100 + stride) / 100;
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
         // A spurred formation keeps the slowest member's pace, a spurred one's faster (riders round the hero

@@ -222,6 +222,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.DeathRoll => $"Your units' blows in the water strike {e.Percent}% harder on enemies in the water who are not amphibious",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",
         TechEffectType.Stubborn => $"Your units with {e.Amount} others of yours within {e.Radius} blocks do not break",
+        TechEffectType.Stride => $"Your units within {e.Radius} blocks of a tree trunk move {e.Percent}% faster",
         TechEffectType.Veil => $"Your units standing still within {e.Radius} blocks of a tree trunk are hidden",
         _ => e.Type.ToString(),
     };

@@ -1487,12 +1487,22 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   and shows as it looses or moves, so elf archers left in a wood by a road get the first volley before they are seen;
   told to hold its ground it stays put and hidden. Siege machines and boats are never veiled, and units of other
   players by the same trees are not. The game draws it crouched, and its panel says "hidden in the woods".
+- **Woodland stride** (`elf_stride`, 50 wood and 40 food, 40 seconds, needs Forest veil; the `stride` tech effect with a
+  `radius` and a `percent`, `CombatSystem.Stride.cs`, `StrideTests`): the glade folk learn the deer's paths between the
+  trunks. Once researched, a unit of theirs within **3 columns of a tree trunk** (any trunk block in a column that near,
+  from its feet up three blocks, as for Forest veil) moves **33% faster** (`StrideOf`, used in `UnitMovement.Steer`),
+  on top of a road, a hero's spur or a drummer's charge, and slowed as anyone is by mud, rubble or water. Siege
+  machines, carts, boats, illusions and other players' units by the same trees do not stride, and a unit marching in a
+  formation keeps the formation's pace. It is worked out from where the unit stands every tick, so a wood felled or
+  burnt down under it takes the stride with it, and a grove the druids grow by a road makes one. Elf archers that loose
+  from the edge of a wood and fall back into it outrun what chases them, and a war band can cross a forest faster than
+  the road round it. The unit panel says "striding through the woods" for a moving unit that strides.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil and Woodland stride, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 

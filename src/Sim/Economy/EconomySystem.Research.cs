@@ -130,6 +130,12 @@ public sealed partial class EconomySystem
     public int DeathRollPercent(int player) => Find(player)?.DeathRollPercent ?? 0;
 
     /// <summary>
+    /// The player's Woodland stride (a <see cref="TechEffectType.Stride"/> tech: within <see cref="TechEffect.Radius"/>
+    /// columns of a tree trunk their units move <see cref="TechEffect.Percent"/> faster), null if they have none.
+    /// </summary>
+    public TechEffect? Stride(int player) => Find(player)?.Stride;
+
+    /// <summary>
     /// The experience the player's trained units come out with for their Veterans' school (a
     /// <see cref="TechEffectType.Veterans"/> tech), 0 if they have none.
     /// </summary>
@@ -319,6 +325,7 @@ public sealed partial class EconomySystem
         p.Stubborn = null;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
+        p.Stride = null;
         p.MoonlightPercent = 0;
         p.VeteranXp = 0;
         Array.Clear(p.HousingBonus);
@@ -363,6 +370,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
+                    case TechEffectType.Stride:
+                        // Several stride techs: the quicker one, then the one that reaches further from the trees.
+                        if (p.Stride == null || e.Percent > p.Stride.Percent || (e.Percent == p.Stride.Percent && e.Radius > p.Stride.Radius)) p.Stride = e;
+                        break;
                     case TechEffectType.BloodRage:
                         // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
                         if (p.BloodRage == null || e.Percent > p.BloodRage.Percent || (e.Percent == p.BloodRage.Percent && e.Amount > p.BloodRage.Amount)) p.BloodRage = e;
