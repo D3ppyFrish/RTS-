@@ -262,6 +262,12 @@ public static class UiIcons
             "............", ".kkkkkkkk...", "kgggyggggk..", "kGggggggggk.", ".kwkwkwkwkk.", "..kppppppk..",
             ".kwkwkwkwkk.", "kGggggggggk.", ".kkkkkkkkk..", "nntnnnnnntnn", "ntnnntnnnnnt", "nnnnnnnnnnnn",
         },
+        // Blood in the water (the Reptilians): a lizard's eye and snout above the water, red blood spreading in it.
+        ["blood_scent"] = new[]
+        {
+            "............", "..kkk.......", ".kgyyk......", "kgGkygkkkkk.", "kGgggggggggk", "nkGGGGGGGGkn",
+            "nnkkkkkkkknn", "nnnnnrrnnnnn", "nnnnrRRrnnnn", "nntnnrrnnntn", "ntnnnnnnnnnt", "nnnnnnnnnnnn",
+        },
         ["raptor"] = new[]
         {
             "............", "....kkkkk...", "...kgggggk..", "..kgykgggGk.", "..kggggggggk", "..kgggkkkkkk",
