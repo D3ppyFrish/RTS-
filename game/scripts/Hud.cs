@@ -2919,6 +2919,7 @@ public partial class Hud : CanvasLayer
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (u.Corroded[i] > 0) heals += $" (eaten by acid, {u.CorrodeMore[i]}% more from every hit, {(u.Corroded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Deepfolk's Corrosive spit
             if (_sim.Combat.MoonlightOf(i) is > 0 and int moon) heals += u.Hp[i] < _sim.MaxHpOf(i) ? $" (healing under the moon, {moon}% a second)" : " (moonlit)"; // the Fey's Moonlit revels
+            if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll
             if (_sim.Combat.RageOf(i) is > 0 and int rage) heals += $" (in a blood rage, +{rage}%)"; // the Orcs' Blood rage
             if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy
             // Only its own side knows an illusion for what it is.

@@ -114,6 +114,8 @@ public sealed class PlayerEconomy
     internal TechEffect? Stubborn;
     /// <summary>The player's Blood rage (<see cref="TechEffectType.BloodRage"/>), null if their hurt units strike as ever.</summary>
     internal TechEffect? BloodRage;
+    /// <summary>Percent more the player's Death roll (<see cref="TechEffectType.DeathRoll"/>) blows deal, 0 if they have none.</summary>
+    internal int DeathRollPercent;
     /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>
     internal int MoonlightPercent;
     /// <summary>The experience the player's trained units come out with (<see cref="TechEffectType.Veterans"/>), 0 for none.</summary>

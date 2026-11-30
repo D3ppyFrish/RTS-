@@ -256,6 +256,12 @@ public static class UiIcons
             "....k..k....", "....kOOk....", "...kOrrOk...", "..kOOOOOOk..", "...kOOOOk...", "..k.kkkk.k..",
         },
         // Raptor pens: a raptor's head, its jaws open on a row of teeth.
+        // Death roll (the Reptilians): a lizard's jaws clamped on a limb, the water churning under them.
+        ["death_roll"] = new[]
+        {
+            "............", ".kkkkkkkk...", "kgggyggggk..", "kGggggggggk.", ".kwkwkwkwkk.", "..kppppppk..",
+            ".kwkwkwkwkk.", "kGggggggggk.", ".kkkkkkkkk..", "nntnnnnnntnn", "ntnnntnnnnnt", "nnnnnnnnnnnn",
+        },
         ["raptor"] = new[]
         {
             "............", "....kkkkk...", "...kgggggk..", "..kgykgggGk.", "..kggggggggk", "..kgggkkkkkk",

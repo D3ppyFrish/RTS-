@@ -1605,6 +1605,16 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   strength. The stones keep their heat through a storm, though its flame goes out. A rival's stones, or stones still
   being laid, warm no one. The unit panel says "sluggish in the cold" for a chilled unit and "warmed by basking stones"
   for one the stones keep warm.
+- **Death roll** (`reptile_death_roll`, 50 food and 40 wood, 40 seconds, needs Lurkers' strike; a `death_roll` tech
+  effect with a `percent`) teaches the brood the crocodile's grip (`DeathRollTests`; `CombatSystem.DeathRoll.cs`): a
+  melee blow of one of their units standing with its feet in the water, landing on an enemy unit in the water too who
+  is not amphibious, seizes it and rolls it under, and deals half as much again (`percent`: 50, `RollOf`, `Rolled`).
+  Shots and splash do not roll, nor do machines, ships, illusions or anyone aboard a ship; another amphibious unit (a
+  rival brood's) is at home in the water and is not rolled. It is worked out from where the two stand as the blow lands,
+  and adds to every other bonus, Lurkers' strike's first blow among them. So the brood fights best at a ford, in a
+  swamp's pools or in a pool its shamans flood under the enemy's feet. The unit panel says "death roll, +50% in the
+  water" for a unit of theirs ready to roll. Computer players research it after Basking stones. The numbers are first
+  guesses for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

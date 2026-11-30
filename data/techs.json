@@ -71,6 +71,9 @@
 //                                         (see "Veterans' school" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
+//   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
+//                                         on an enemy in the water who is not amphibious, deals percent more (see "Death
+//                                         roll" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
 //                                         the open sky heals percent of its most hit points a second, even in a fight
 //                                         (see "Moonlit revels" in docs/rules.md)
@@ -172,6 +175,9 @@
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "ambush", "percent": 100 } ] },
+  { "id": "reptile_death_roll", "icon": "death_roll", "name": "Death roll", "faction": "reptilians", "description": "The brood learns the crocodile's grip. A blow of one of your units standing in the water, on an enemy in the water too who is not at home there, seizes it and rolls it under: it lands half as hard again. Shots do not roll. Flood the ground under an enemy's feet, or fight them at the ford, and the water is yours.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
+    "effects": [ { "type": "death_roll", "percent": 50 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",

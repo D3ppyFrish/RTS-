@@ -1800,6 +1800,12 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.DeathRoll:
+                        // { "type": "death_roll", "percent": 50 }: how much more a melee blow of the player's unit in the
+                        // water deals on an enemy in the water who is not amphibious.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 500, 0, required: true) });
+                        break;
                     case TechEffectType.BloodRage:
                         // { "type": "blood_rage", "below": 50, "percent": 50 }: a unit of the player's at or below "below"
                         // percent of its hit points strikes "percent" harder.
