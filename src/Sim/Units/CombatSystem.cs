@@ -275,6 +275,7 @@ public sealed partial class CombatSystem
         StepPens();
         StepWebs();
         StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
+        StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepLurkers();
         StepSmoke();
         StepShadowSteps();
@@ -1034,6 +1035,7 @@ public sealed partial class CombatSystem
         else
         {
             damage = HitDamage(i, def, t, part);
+            damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
             if (gore > 0)
             {
@@ -1065,6 +1067,7 @@ public sealed partial class CombatSystem
                 Bewitch(i, def, t); // a wild huntsman's elf-struck blow (CombatSystem.Bewitch.cs)
                 Frighten(i, def, t); // a giant hornet's sting (CombatSystem.Fear.cs)
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
+                Corrode(i, def, t); // the Deepfolk's Corrosive spit (CombatSystem.Acid.cs)
             }
         }
         // The unit answers the nearest of the tick's attackers (ties to the lowest id), whoever struck first.

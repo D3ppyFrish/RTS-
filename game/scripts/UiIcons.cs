@@ -244,6 +244,12 @@ public static class UiIcons
             "kgggggggggkk", "nnkkkkkkkknn", "nnnnntnnnnnn", "nntnnnnnnnnn", "nnnnnnnntnnn", "nnnnnnnnnnnn",
         },
         // Swarm frenzy: three hive insects packed together, red-eyed.
+        // Corrosive spit (the Deepfolk): a green gob of acid dripping onto a pitted iron plate.
+        ["acid"] = new[]
+        {
+            "....kkk.....", "...kgggk....", "..kgGggk....", "..kggggk....", "...kGgk.....", "....kk..g...",
+            ".....g......", "kkkkkkkkkkkk", "kiiIgiiiIgik", "kIiigGiIiiIk", "kiIiiiigiIik", "kkkkkkkkkkkk",
+        },
         ["swarm"] = new[]
         {
             "k..k....k..k", ".kOOk..kOOk.", ".kOrk..kOrk.", "kOOOOkkOOOOk", ".kOOk..kOOk.", "k.kk.kk.kk.k",

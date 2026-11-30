@@ -1782,6 +1782,24 @@ public static class ContentLoader
                         o.Keys("type", "radius");
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 4, 0, required: true) });
                         break;
+                    case TechEffectType.Acid:
+                    {
+                        // { "type": "acid", "unit": "spitter", "percent": 25, "seconds": 8 }: a shot of a matching unit that
+                        // lands on an enemy unit eats at it: for "seconds" every hit on it deals "percent" more.
+                        o.Keys("type", "role", "unit", "percent", "seconds");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        int ticks = (o.Decimal("seconds", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Role = role, Unit = unit, Percent = o.Int("percent", 1, 200, 0, required: true), Ticks = Math.Max(1, ticks),
+                        });
+                        break;
+                    }
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

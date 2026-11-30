@@ -365,6 +365,12 @@ public enum TechEffectType : byte
     /// falls (see <c>Units/CombatSystem.Stubborn.cs</c>); left with fewer, it breaks as any unit does.
     /// </summary>
     Stubborn,
+    /// <summary>
+    /// The Deepfolk's Corrosive spit: a shot of a matching unit of the player's that lands on an enemy unit splashes it
+    /// with acid, and for the effect's <see cref="TechEffect.Ticks"/> every blow and shot landing on it deals
+    /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.Acid.cs</c>).
+    /// </summary>
+    Acid,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
