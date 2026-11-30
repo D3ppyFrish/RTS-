@@ -1645,6 +1645,17 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   swamp's pools or in a pool its shamans flood under the enemy's feet. The unit panel says "death roll, +50% in the
   water" for a unit of theirs ready to roll. Computer players research it after Basking stones. The numbers are first
   guesses for playtesting.
+- **Blood in the water** (`reptile_blood_scent`, 50 food and 40 wood, 40 seconds, needs Lurkers' strike; a `blood_scent`
+  tech effect with a `radius`) teaches the brood to taste blood in the water from far off (`BloodScentTests`;
+  `CombatSystem.Scent.cs`): an enemy unit with a bleeding wound (see Bleeding under [Combat](#combat)) within **16
+  columns** of a unit of theirs standing with its feet in the water (any unit, not aboard a ship) is **scented**. With
+  fog of war on they see it wherever it is within that, through the fog and even lying hidden (a rival brood in the
+  water, Clan Kage standing still, Elves veiled by the trees; a cloud of smoke still hides it). And their units lying in
+  wait in the water go after a scented enemy as far as they can see, not only once it comes within 3 columns, so a wounded
+  enemy fleeing past a pool is run down. It is worked out each tick (`StepScent`, `Scents`) and ends as soon as the
+  wound stops bleeding or no unit of theirs in the water is near. Wild monsters that bleed are scented too. The unit
+  panel says "blood in the water: scented" on an enemy you scent. Computer players research it after Death roll. The
+  numbers are first guesses for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

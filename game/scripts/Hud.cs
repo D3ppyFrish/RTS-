@@ -3003,6 +3003,7 @@ public partial class Hud : CanvasLayer
             if (u.Corroded[i] > 0) heals += $" (eaten by acid, {u.CorrodeMore[i]}% more from every hit, {(u.Corroded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Deepfolk's Corrosive spit
             if (_sim.Combat.MoonlightOf(i) is > 0 and int moon) heals += u.Hp[i] < _sim.MaxHpOf(i) ? $" (healing under the moon, {moon}% a second)" : " (moonlit)"; // the Fey's Moonlit revels
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.StrideOf(i) is > 0 and int stride) heals += $" (striding through the woods, +{stride}%)"; // the Elves' Woodland stride
+            if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll
             if (_sim.Combat.RageOf(i) is > 0 and int rage) heals += $" (in a blood rage, +{rage}%)"; // the Orcs' Blood rage
             if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy

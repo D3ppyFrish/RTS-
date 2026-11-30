@@ -1832,6 +1832,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 500, 0, required: true) });
                         break;
+                    case TechEffectType.BloodScent:
+                        // { "type": "blood_scent", "radius": 16 }: how far from the player's units in the water a bleeding
+                        // enemy is scented.
+                        o.Keys("type", "radius");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 32, 0, required: true) });
+                        break;
                     case TechEffectType.Stride:
                         // { "type": "stride", "radius": 3, "percent": 30 }: the player's units within "radius" columns of
                         // a tree trunk move "percent" faster.

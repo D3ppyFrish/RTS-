@@ -219,6 +219,7 @@ public sealed partial class CombatSystem
         HashFairyPaths(Mix);
         HashDarkness(Mix);
         HashWards(Mix);
+        HashScent(Mix);
         return h;
     }
 
@@ -284,6 +285,7 @@ public sealed partial class CombatSystem
         StepDarkness();
         StepWards();
         BuildGrid();
+        StepScent(); // the Reptilians' Blood in the water (CombatSystem.Scent.cs)
         StepPlague();
         StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
         Rally();
@@ -503,6 +505,7 @@ public sealed partial class CombatSystem
         // In a cloud of smoke it sees nobody to fight, and nobody in one is picked (CombatSystem.Smoke.cs).
         if (InSmoke(i)) return -1;
         bool smoke = _clouds.Count > 0;
+        bool scent = _scented.Count > 0;
         // In the dark it sees less far, but a target in the light as far as by day (see Conditions).
         var cond = _sim.Conditions;
         int ox = x.FloorToInt(), oz = z.FloorToInt();
@@ -545,7 +548,8 @@ public sealed partial class CombatSystem
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
-                    if (d > Spot2 && (lying || _sim.Monsters.Submerged(j) || Lurking(j))) continue;
+                    // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
+                    if (d > Spot2 && (lying || _sim.Monsters.Submerged(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
                     if (smoke && InSmoke(j)) continue;
                     if (d < bestD || (d == bestD && u.Id[j] < u.Id[best]))
                     {

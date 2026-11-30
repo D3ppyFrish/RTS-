@@ -400,6 +400,12 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.Stride.cs</c>).
     /// </summary>
     Stride,
+    /// <summary>
+    /// The Reptilians' Blood in the water: an enemy unit that is bleeding, within the effect's <see cref="TechEffect.Radius"/>
+    /// columns of a unit of the player's standing in the water, is seen by the player through the fog (hidden or not), and
+    /// the player's units lying in wait in the water go after it as far as they see (see <c>Units/CombatSystem.Scent.cs</c>).
+    /// </summary>
+    BloodScent,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

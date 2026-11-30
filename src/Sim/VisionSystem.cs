@@ -101,6 +101,7 @@ public sealed partial class VisionSystem
         if (_sim.Combat.InSmoke(i)) return false; // a cloud of smoke hides whoever is in it (Units/CombatSystem.Smoke.cs)
         if ((uint)player < (uint)_drums.Length && _drums[player] is { Count: > 0 } drums && drums.Contains(u.Id[i])) return true;
         if (Units.CombatSystem.Bears(u, player, i)) return true; // a grudge is never forgotten (the Dwarves' Book of Grudges)
+        if (_sim.Combat.Scents(player, i)) return true; // blood in the water (the Reptilians' Blood in the water)
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         if (Underground(i)) return Hears(player, x, z);
         if (_sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too

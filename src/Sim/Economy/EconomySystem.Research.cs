@@ -130,6 +130,12 @@ public sealed partial class EconomySystem
     public int DeathRollPercent(int player) => Find(player)?.DeathRollPercent ?? 0;
 
     /// <summary>
+    /// How many columns from a unit of the player's standing in the water a bleeding enemy is scented (a
+    /// <see cref="TechEffectType.BloodScent"/> tech, the Reptilians' Blood in the water), 0 if they have none.
+    /// </summary>
+    public int ScentRadius(int player) => Find(player)?.ScentRadius ?? 0;
+
+    /// <summary>
     /// The player's Woodland stride (a <see cref="TechEffectType.Stride"/> tech: within <see cref="TechEffect.Radius"/>
     /// columns of a tree trunk their units move <see cref="TechEffect.Percent"/> faster), null if they have none.
     /// </summary>
@@ -325,6 +331,7 @@ public sealed partial class EconomySystem
         p.Stubborn = null;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
+        p.ScentRadius = 0;
         p.Stride = null;
         p.MoonlightPercent = 0;
         p.VeteranXp = 0;
@@ -370,6 +377,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
+                    case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;
                     case TechEffectType.Stride:
                         // Several stride techs: the quicker one, then the one that reaches further from the trees.
                         if (p.Stride == null || e.Percent > p.Stride.Percent || (e.Percent == p.Stride.Percent && e.Radius > p.Stride.Radius)) p.Stride = e;

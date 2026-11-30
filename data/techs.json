@@ -74,6 +74,10 @@
 //   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
 //                                         on an enemy in the water who is not amphibious, deals percent more (see "Death
 //                                         roll" in docs/rules.md)
+//   blood_scent   { radius }              a bleeding enemy unit within radius columns of a unit of the player's standing in
+//                                         the water is seen by the player through the fog, lying hidden or not, and the
+//                                         player's units lying in wait in the water go after it as far as they can see
+//                                         (see "Blood in the water" in docs/rules.md)
 //   stride        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk moves percent faster (see "Woodland stride" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
@@ -183,6 +187,9 @@
   { "id": "reptile_death_roll", "icon": "death_roll", "name": "Death roll", "faction": "reptilians", "description": "The brood learns the crocodile's grip. A blow of one of your units standing in the water, on an enemy in the water too who is not at home there, seizes it and rolls it under: it lands half as hard again. Shots do not roll. Flood the ground under an enemy's feet, or fight them at the ford, and the water is yours.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
     "effects": [ { "type": "death_roll", "percent": 50 } ] },
+  { "id": "reptile_blood_scent", "icon": "blood_scent", "name": "Blood in the water", "faction": "reptilians", "description": "The brood learns to taste blood in the water, as the crocodile does from far off. An enemy who is bleeding within 16 blocks of a unit of yours standing in the water is seen by you, through the fog of war and even lying hidden, and your units lying in wait in the water go after them as far as they can see, not just when they come close. Wound them, and the swamp hunts them down.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
+    "effects": [ { "type": "blood_scent", "radius": 16 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",
