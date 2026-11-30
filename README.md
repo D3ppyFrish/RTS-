@@ -258,7 +258,8 @@ again from the saved log in a second process, and uploads the log and hash trace
 steps such as `drag 500,300 900,600`, `click 1150,330 right`, `key space`, `key pagedown*14`,
 `camera X,Z YAW PITCH DISTANCE`, `shot PATH` and `print`, separated by `;` or new lines (the full list is
 in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the camera shows it, and
-`clickui NAME` clicks a HUD button by name, such as `tech_roads` or `train_worker`; `dragworld` drags
+`clickui NAME` clicks a HUD button by name, such as `tech_roads` or `train_worker`; `clickmap X,Z [right] [ctrl]`
+clicks the minimap where that column is drawn; `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does).
@@ -290,7 +291,9 @@ and then, from the command line with `--units=40`, brings down the Orcs' town ha
 attack-moves until it is, and checks that without fog of war every enemy unit shows. `scripts/ui-alerts-screenshots.sh`
 selects one idle worker after another with the Idle workers button, builds a house and clicks its
 alert from far away to bring the camera back, then attack-moves a `--battle=16` army into the enemy's
-and clicks the under attack alert. `scripts/ui-test-mode-screenshots.sh` starts with `--test-mode` and uses the test panel
+and clicks the under attack alert. `scripts/ui-minimap-screenshots.sh` checks the minimap shows the units, buildings
+and the camera's outline, moves the camera by clicking it and hides it with F3, then in a `--battle=16` match
+with fog of war sends the army by right clicking it and attack-moves it with a Ctrl+right click. `scripts/ui-test-mode-screenshots.sh` starts with `--test-mode` and uses the test panel
 to put down trees, a pond, lava, wolves, the Orcs' spearmen and barracks, a wolf lair and blood, turns on
 invulnerability, sets dusk and rain, saves the scenario and loads it back (`select NAME ITEM` picks from an
 option list, `spin NAME V` sets a number box). Each checks the

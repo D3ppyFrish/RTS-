@@ -2194,6 +2194,26 @@ public partial class PlayerControl : Node
         if (ids.Count > 0) SetSelection(ids);
     }
 
+    /// <summary>The camera, for the minimap's view of what it looks at.</summary>
+    public CameraRig Rig => _rig;
+
+    /// <summary>
+    /// A right click on the minimap: the selected units of yours move to column (x, z) keeping their shape, as a
+    /// right click on open ground there does; with attack (Ctrl) they attack-move. False if nothing was ordered.
+    /// </summary>
+    public bool OrderTo(int x, int z, bool attack)
+    {
+        var own = OwnSelected();
+        if (own.Count == 0) return false;
+        x = Math.Clamp(x, 0, _sim.World.SizeX - 1);
+        z = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
+        int y = Walk.GroundLevel(World, x, z);
+        if (y < 0) return false;
+        _sim.Schedule(_sim.Tick, new FormationMoveCommand(LocalPlayer, own.ToArray(), x, z, x, z, attack, y));
+        _rings.ShowMarker(new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize, attack ? SelectionRenderer.Other : SelectionRenderer.Own);
+        return true;
+    }
+
     /// <summary>Moves the camera focus to block (x, y, z), keeping its angle and distance.</summary>
     public void LookAt(int x, int y, int z)
     {

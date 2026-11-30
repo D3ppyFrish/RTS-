@@ -52,6 +52,9 @@ public sealed class FogOfWar
     /// <summary>True if you have ever seen column (x, z).</summary>
     public bool HasSeen(int x, int z) => !Enabled || _sim.Vision.At(_player, x, z) != Sight.Unseen;
 
+    /// <summary>What you know of column (x, z): never seen, seen before, or in sight now (always in sight with fog of war off).</summary>
+    public Sight SightAt(int x, int z) => !Enabled ? Sight.Visible : _sim.Vision.At(_player, x, z);
+
     /// <summary>True if unit i is drawn: it is yours, or it stands where you can see.</summary>
     public bool Shows(int i) => !Enabled || _sim.Vision.SeesUnit(_player, i);
 

@@ -23,6 +23,7 @@ namespace Rts.Game;
 ///                        of g means the highest solid block in that column, g+N that many blocks above
 ///                        it: g+1 is the middle of a unit standing there)
 ///   clickworld X,Y,Z [right] [ctrl] [shift] [alt]   click the top of block (X, Y, Z)
+///   clickmap X,Z [right] [ctrl]   click the minimap where block column (X, Z) is drawn
 ///   clickui NAME         click the middle of the visible HUD control with that node name (tech_roads,
 ///                        train_worker, build_house, techs_button, ...)
 ///   select NAME N|TEXT   pick item N (from 0) of the visible option list with that node name, or the first
@@ -153,6 +154,20 @@ public sealed class InputScript
             case "clickworld":
             {
                 var at = World(main, parts[1]);
+                Button(at, ButtonOf(parts), true, parts);
+                Button(at, ButtonOf(parts), false, parts);
+                return false;
+            }
+            case "clickmap":
+            {
+                // A click on the minimap where column (X, Z) is drawn.
+                if (main.FindChild("minimap", recursive: true, owned: false) is not Minimap { } map || !map.IsVisibleInTree())
+                {
+                    GD.PrintErr("Input script: no visible minimap");
+                    return true;
+                }
+                var xz = Point(parts[1]);
+                var at = map.ScreenPoint((int)xz.X, (int)xz.Y);
                 Button(at, ButtonOf(parts), true, parts);
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
@@ -363,6 +378,7 @@ public sealed class InputScript
         "backslash" => Key.Backslash,
         "f1" => Key.F1,
         "f2" => Key.F2,
+        "f3" => Key.F3,
         "f7" => Key.F7,
         _ when n.Length == 1 && char.IsDigit(n[0]) => Key.Key0 + (n[0] - '0'),
         _ when n.Length == 1 && char.IsLetter(n[0]) => Key.A + (char.ToUpperInvariant(n[0]) - 'A'),

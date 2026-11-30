@@ -123,6 +123,7 @@ public partial class Hud : CanvasLayer
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
+    private Minimap _minimap = null!;
     private SelectionBox _box = null!;
     private bool _updatingSlider;
     private double _textTimer;
@@ -133,6 +134,9 @@ public partial class Hud : CanvasLayer
 
     /// <summary>The alerts column and idle workers button (see <see cref="Alerts"/>).</summary>
     public Alerts AlertFeed => _alerts;
+
+    /// <summary>The minimap in the bottom right corner (see <see cref="Minimap"/>).</summary>
+    public Minimap Map => _minimap;
 
     /// <summary>The match is over for you: the Surrender button reads Results and raises <see cref="ResultsPressed"/>.</summary>
     public bool MatchOver { get; set; }
@@ -189,6 +193,13 @@ public partial class Hud : CanvasLayer
         _toolLabel.HorizontalAlignment = HorizontalAlignment.Right;
         _toolLabel.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
         root.AddChild(_toolLabel);
+
+        _minimap = new Minimap();
+        _minimap.Init(_sim, _control, _alerts);
+        Place(_minimap, Control.LayoutPreset.BottomRight, -12, -12);
+        _minimap.GrowHorizontal = Control.GrowDirection.Begin;
+        _minimap.GrowVertical = Control.GrowDirection.Begin;
+        root.AddChild(_minimap);
 
         _slice.Changed += SyncSlider;
         _control.Changed += () => _textDirty = true;
@@ -431,7 +442,8 @@ public partial class Hud : CanvasLayer
     private void BuildSlicePanel(Control root)
     {
         var panel = new PanelContainer();
-        Place(panel, Control.LayoutPreset.CenterRight, -12, 0);
+        // A little above the middle, to leave room for the minimap under it.
+        Place(panel, Control.LayoutPreset.CenterRight, -12, -100);
         panel.GrowHorizontal = Control.GrowDirection.Begin;
         panel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(panel);
@@ -1457,6 +1469,9 @@ public partial class Hud : CanvasLayer
         _box.Rect = _control.DragRect;
         _box.QueueRedraw();
         _alerts.Refresh(delta, _clock.Paused);
+        // The minimap sits just above the key hints in the bottom right corner, however many lines they take.
+        _minimap.OffsetBottom = _minimap.OffsetTop = _toolLabel.Text.Length > 0 ? -10 - _toolLabel.Size.Y - 6 : -12;
+        _minimap.Refresh();
 
         _textTimer -= delta;
         if (_textTimer > 0 && !_textDirty) return;
