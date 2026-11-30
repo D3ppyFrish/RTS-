@@ -786,18 +786,26 @@ public sealed partial class AiPlayer
         return false;
     }
 
-    /// <summary>Holding a city-state's town, it hires one of its mercenaries when one is ready and it can pay and house it.</summary>
+    /// <summary>
+    /// Holding a city-state's town, it hires one of its mercenaries when one is ready and it can pay and house it: a
+    /// keg bomber first while it wants one (see <see cref="WantsBomber"/>), and otherwise never one.
+    /// </summary>
     private void Hire(Simulation sim, Action<Command> issue)
     {
+        bool bomber = WantsBomber(sim);
         foreach (var town in sim.Cities.Towns)
         {
             if (town.Holder != Player || town.Ready == 0 || !sim.Cities.CanHire(Player)) continue;
+            UnitDef? pick = null;
             foreach (var m in town.Def.Mercenaries)
             {
-                if (m.Keg != null || !Affordable(sim, m.Cost)) continue; // keg bombers are left to players
-                issue(new HireCommand(Player, town.Id, m.Id));
-                return;
+                if (!Affordable(sim, m.Cost) || (Bomber(m) && !bomber)) continue;
+                if (pick == null || (Bomber(m) && !Bomber(pick))) pick = m;
             }
+            if (pick == null) continue;
+            issue(new HireCommand(Player, town.Id, pick.Id));
+            if (Bomber(pick)) Note(sim, "hires a keg bomber for the walls it knows of");
+            return;
         }
     }
 
