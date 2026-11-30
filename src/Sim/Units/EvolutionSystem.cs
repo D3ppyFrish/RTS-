@@ -112,6 +112,16 @@ public sealed class EvolutionSystem
 
     // --- Earning experience ------------------------------------------------------------------------
 
+    /// <summary>
+    /// The experience a unit of this type the player trains comes out with: their Veterans' school's
+    /// (<see cref="EconomySystem.VeteranXp"/>) if their units earn experience and the type can evolve, else 0.
+    /// </summary>
+    public int TrainedXp(int player, UnitDef def)
+    {
+        if (def.Forms.Count == 0 || Rules(player) == null) return 0;
+        return Math.Min(MaxXp, Economy.VeteranXp(player));
+    }
+
     /// <summary>Ticks in a minute: how often units earn experience for staying alive.</summary>
     public const int Minute = 60 * Simulation.TicksPerSecond;
 

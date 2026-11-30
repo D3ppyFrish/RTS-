@@ -116,6 +116,8 @@ public sealed class PlayerEconomy
     internal TechEffect? BloodRage;
     /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>
     internal int MoonlightPercent;
+    /// <summary>The experience the player's trained units come out with (<see cref="TechEffectType.Veterans"/>), 0 for none.</summary>
+    internal int VeteranXp;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>
     internal TechEffect? Bell;
     // The discoveries made (bit 1 << Discovery), which open discovery techs.
@@ -893,6 +895,7 @@ public sealed partial class EconomySystem
             int id = U.Spawn(owner, def.Index, Fix64.FromInt(ux) + Fix64.Half, uy, Fix64.FromInt(uz) + Fix64.Half, MaxHp(owner, def));
             if (def.Role == UnitRole.Worker) U.Auto[U.IndexOf(id)] = Player(owner).AutoWorkers;
             else if (def.IsHauler) U.Auto[U.IndexOf(id)] = true; // a cart looks for supply work on its own
+            if (_sim.Evolution.TrainedXp(owner, def) is > 0 and int xp) U.Xp[U.IndexOf(id)] = xp; // the Settlers' Veterans' school
             if (b.HasRally)
             {
                 int i = U.IndexOf(id);

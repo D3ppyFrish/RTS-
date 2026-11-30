@@ -383,6 +383,11 @@ public enum TechEffectType : byte
     /// a fight (see <c>Units/CombatSystem.Moonlight.cs</c>).
     /// </summary>
     Moonlight,
+    /// <summary>
+    /// The Settlers' Veterans' school: a unit the player trains whose type can evolve (it has forms) comes out with the
+    /// effect's <see cref="TechEffect.Amount"/> experience (see <see cref="Units.EvolutionSystem.TrainedXp"/>).
+    /// </summary>
+    Veterans,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -582,6 +582,12 @@ public static class UiIcons
             "kkkkkkkkkkkk", "kBBBBBBBBBBk", "kkkkkkkkkkkk", ".....kk.....", "....kyyk....", "...kyyYYk...",
             "...kyyYYk...", "..kyyyYYYk..", "..kyyyYYYk..", ".kyyyyYYYYk.", "kkkkkkkkkkkk", ".....kk.....",
         },
+        // Veterans' school (the Settlers): an open book with a sword over it and a gold star of experience.
+        ["veterans"] = new[]
+        {
+            ".....y......", "....yyy.....", ".....y...k..", "........kik.", ".......kik..", "..kk..kik...",
+            "..kikkik....", "...kiik.....", "..kkwkwkk...", ".kwwwkwwwk..", ".kwwwkwwwk..", "kkkkkkkkkkk.",
+        },
         // Blood rage (the Orcs): a snarling green face, red eyes, tusks, a drop of blood.
         ["blood_rage"] = new[]
         {
