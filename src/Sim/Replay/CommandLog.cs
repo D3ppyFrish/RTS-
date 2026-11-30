@@ -291,6 +291,7 @@ public sealed class CommandLog
                 DefaultPriorityCommand dp => string.Create(ci, $"{tick} default-priority {dp.PlayerId} {WorkPriorities.ToLog(dp.List)}"),
                 RepeatCommand rp => string.Create(ci, $"{tick} repeat {rp.PlayerId} {rp.Building} {OnOff(rp.On)}"),
                 SupplyCommand sp => string.Create(ci, $"{tick} supply {sp.PlayerId} {sp.Building} {sp.Good} {sp.Amount}"),
+                ExchangeCommand ex => string.Create(ci, $"{tick} exchange {ex.PlayerId} {ex.Building} {ex.Good} {(ex.Buy ? "buy" : "sell")} {ex.Lots}"),
                 StanceCommand st => string.Create(ci, $"{tick} stance {st.PlayerId} {StanceName(st.Stance)} {Ids(st.Units)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
@@ -468,6 +469,12 @@ public sealed class CommandLog
                             "default-priority" => new DefaultPriorityCommand(Int(f[2]), WorkPriorities.ParseLog(f[3])),
                             "repeat" => new RepeatCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "supply" => new SupplyCommand(Int(f[2]), Int(f[3]), Goods.Parse(f[4]), Int(f[5])),
+                            "exchange" => new ExchangeCommand(Int(f[2]), Int(f[3]), Goods.Parse(f[4]), f[5] switch
+                            {
+                                "buy" => true,
+                                "sell" => false,
+                                _ => throw new FormatException($"exchange: \"{f[5]}\" should be buy or sell"),
+                            }, Int(f[6])),
                             "guard" => new GuardCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "rally" => new RallyCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "stance" => new StanceCommand(Int(f[2]), ParseIds(f[4]), ParseStance(f[3])),

@@ -137,6 +137,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   for a blade now and then, and more takes digging. **Automatic workers** dig gold (wanted 1 part, like iron ore)
   only while their player holds a town whose mercenaries cost gold, and leave it otherwise; computer players
   get theirs the same way. The top bar shows it after crystal. All numbers are first guesses for playtesting.
+- **Markets** (`MarketTests`; `ExchangeCommand`, kind `market` and `market` in `data/buildings.json`, `MarketDef`,
+  `EconomySystem.Market.cs`): every faction builds one, no tech (80 wood, 30 stone, a 5×5 hall of stalls). Select a
+  finished market of yours to buy or sell goods for gold, a **lot of 50** at a time (Shift+click for five), straight
+  out of and into your storage nearest it: no worker walks anywhere. A lot of food or wood is 10 gold, stone, iron
+  ore or coal 12, planks 20, cut stone 25 and iron 30; crystal and gold are not traded. Each of your goods has a
+  **price level**, 100% to start and shared by all your markets: each lot you buy raises it 10 points (to 200%),
+  each lot you sell lowers it 10 (to 50%), and every 15 seconds each level settles 10 points back toward 100%. A
+  lot **sells for 70%** of its price, so trading back and forth only loses gold: a market turns what you have too
+  much of into gold (for the city-states' mercenaries), and gold into what you lack, dearer the more you lean on
+  it. A market still being built, or stalled by saboteurs, trades nothing. Computer players do not build one yet.
+  All numbers are first guesses for playtesting.
 - **Quarries and mines** (`WorkCommand`, kind `quarry` in `data/buildings.json`, #50): buildings workers work, like
   a farm, for goods that never run out, wherever they stand. A quarry (5 by 5, 60 wood) takes three workers, each
   bringing 5 stone every 10 seconds of work; a mine (5 by 5, 60 wood and 40 stone, needs Smelting) takes two, each

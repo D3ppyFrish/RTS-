@@ -695,7 +695,7 @@ public static class ContentLoader
             var id = o.Id();
             o.Keys("id", "name", "kind", "size", "wallHeight", "wall", "footing", "roof", "chimney", "mound", "cost", "buildTime",
                 "housing", "storage", "raidable", "workerSlots", "sight", "light", "requires", "faction", "icon", "fromDen", "yield", "yieldTime", "grow",
-                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse");
+                "sturdy", "thick", "walkway", "upgrade", "facing", "aim", "speed", "works", "workTime", "shore", "plants", "hunts", "mends", "mana", "channelTime", "takes", "makes", "makeTime", "keep", "hearing", "murderHoles", "pen", "lens", "nature", "regrow", "thorns", "rod", "warmth", "douse", "market");
             if (id == null) return;
             if (_db.TryGetBuilding(id, out _))
             {
@@ -733,6 +733,31 @@ public static class ContentLoader
                     Slow = pn.Int("slow", 1, 100, 50),
                 };
             }
+            MarketDef? market = null;
+            const string marketExample = "{ \"lot\": 50, \"prices\": { \"food\": 10 }, \"sell\": 70, \"step\": 10, \"most\": 200, \"least\": 50, \"settle\": 15 }";
+            if (Part(o, "market", marketExample) is { } mk)
+            {
+                mk.Keys("lot", "prices", "sell", "step", "most", "least", "settle");
+                var prices = new int[Goods.Count];
+                foreach (var g in mk.Cost("prices"))
+                {
+                    if (g.Good == Good.Gold) mk.Error("\"prices\" are in gold: gold itself has no price");
+                    else prices[(int)g.Good] = g.Amount;
+                }
+                if (Array.TrueForAll(prices, n => n == 0)) mk.Error("needs \"prices\": the gold a lot of each good it trades costs, such as { \"food\": 10 }");
+                market = new MarketDef
+                {
+                    Lot = mk.Int("lot", 1, 1000, 50, required: true),
+                    Prices = prices,
+                    SellPercent = mk.Int("sell", 1, 99, 70),
+                    Step = mk.Int("step", 0, 100, 10),
+                    Most = mk.Int("most", 100, 1000, 200),
+                    Least = mk.Int("least", 1, 100, 50),
+                    SettleTicks = mk.Int("settle", 1, MaxSeconds, 15) * Tps,
+                };
+            }
+            if ((kind == BuildingKind.Market) != (market != null))
+                o.Error(kind == BuildingKind.Market ? "a market needs \"market\" (the goods it trades, their prices and how they move)" : "only a market has \"market\"");
             LensDef? lens = null;
             if (Part(o, "lens", "{ \"every\": 180, \"radius\": 30, \"time\": 20, \"mana\": 25 }") is { } ln)
             {
@@ -820,6 +845,7 @@ public static class ContentLoader
                 Keep = o.Int("keep", 1, 10000, kind == BuildingKind.Workshop ? 50 : 0),
                 Hearing = o.Int("hearing", 1, 64, 0),
                 MurderHoles = holes,
+                Market = market,
                 Pen = pen,
                 Lens = lens,
                 Nature = nature,

@@ -62,6 +62,9 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _governorBox = null!;
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly Button[] _supplyButtons = new Button[Goods.Count];
+    private VBoxContainer _marketBox = null!;
+    private Label _marketTitle = null!;
+    private readonly (Label Price, Button Buy, Button Sell)?[] _marketRows = new (Label, Button, Button)?[Goods.Count];
     private Button _upgradeButton = null!;
     private Button _upgradeOneButton = null!;
     private VBoxContainer _evolveBox = null!;
@@ -546,6 +549,12 @@ public partial class Hud : CanvasLayer
                 b.TooltipText = $"A watchman listens at the ground: you see enemy units underground (sappers tunnelling, troops in " +
                                 $"caves) within {def.Hearing} columns of it. Otherwise nobody on the surface sees units under the ground " +
                                 $"unless one of theirs stands within {VisionSystem.HearClose} columns of them. Build one by your walls.";
+            if (def.Market is { } market)
+                b.TooltipText = $"Traders' stalls round a square. Select it to buy or sell goods for gold, {market.Lot} at a time, " +
+                                $"straight from and into your storage nearest it. Each lot you buy of a good raises its price, each lot " +
+                                $"you sell lowers it (from {market.Least}% to {market.Most}% of the usual), and prices drift back every " +
+                                $"{market.SettleTicks / Simulation.TicksPerSecond} seconds. A lot sells for {market.SellPercent}% of its price, " +
+                                "so turn what you have too much of into gold, and gold into what you lack.";
             if (def.Kind == BuildingKind.Infirmary)
                 b.TooltipText = $"A hut for the wounded. Your units within {_sim.Content.Combat.HomeRange} columns of it heal as at home: " +
                                 $"{_sim.Content.Combat.HomeRecoveryPercent}% of their hit points a second once they have been out of the fight " +
@@ -722,6 +731,7 @@ public partial class Hud : CanvasLayer
         _upgradeRow.AddChild(_upgradeOneButton);
         column.AddChild(_upgradeRow);
         BuildSupplyRow(column);
+        BuildMarketRow(column);
         BuildGovernorRow(column);
         _evolveBox = new VBoxContainer();
         _evolveBox.AddThemeConstantOverride("separation", 4);
@@ -1252,6 +1262,78 @@ public partial class Hud : CanvasLayer
             _supplyButtons[(int)g] = button;
         }
         column.AddChild(_supplyBox);
+    }
+
+    /// <summary>
+    /// "Trade": a row per good the market trades, with its price and Buy and Sell buttons for the selected market of yours
+    /// (see <see cref="ExchangeCommand"/>). Shift+click trades five lots.
+    /// </summary>
+    private void BuildMarketRow(VBoxContainer column)
+    {
+        _marketBox = new VBoxContainer { Name = "market_box", Visible = false };
+        _marketBox.AddThemeConstantOverride("separation", 4);
+        _marketTitle = MakeLabel("", 13);
+        _marketTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _marketTitle.CustomMinimumSize = new Vector2(360, 0);
+        _marketTitle.ThemeTypeVariation = UiStyle.Dim;
+        _marketBox.AddChild(_marketTitle);
+        var grid = new GridContainer { Columns = 6 }; // two goods a row
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 2);
+        _marketBox.AddChild(grid);
+        MarketDef? market = null;
+        foreach (var d in _sim.Content.Buildings)
+            if (d.Market != null) { market = d.Market; break; }
+        if (market != null)
+            foreach (var good in Goods.All)
+            {
+                if (market.Prices[(int)good] == 0) continue;
+                var g = good;
+                var price = MakeLabel("", 13);
+                price.CustomMinimumSize = new Vector2(128, 0);
+                grid.AddChild(price);
+                var buy = MakeToolButton("Buy");
+                buy.Name = "market_buy_" + g.ToString().ToLowerInvariant();
+                buy.ToggleMode = false;
+                buy.CustomMinimumSize = new Vector2(48, 0);
+                buy.Pressed += () => _control.Exchange(g, buy: true);
+                grid.AddChild(buy);
+                var sell = MakeToolButton("Sell");
+                sell.Name = "market_sell_" + g.ToString().ToLowerInvariant();
+                sell.ToggleMode = false;
+                sell.CustomMinimumSize = new Vector2(48, 0);
+                sell.Pressed += () => _control.Exchange(g, buy: false);
+                grid.AddChild(sell);
+                _marketRows[(int)g] = (price, buy, sell);
+            }
+        column.AddChild(_marketBox);
+    }
+
+    /// <summary>Shows the trade buttons and today's prices for a finished market of yours.</summary>
+    private void RefreshMarket(Building? b)
+    {
+        int player = PlayerControl.LocalPlayer;
+        bool show = b != null && b.Owner == player && b.Def.Market != null && b.Active;
+        _marketBox.Visible = show;
+        if (!show) return;
+        var m = b!.Def.Market!;
+        var econ = _sim.Economy;
+        _marketTitle.Text = $"Trade (a lot is {m.Lot}; prices in gold, buy / sell; Shift+click for 5 lots). " +
+                            $"You have {econ.Stock(player, Good.Gold)} gold.";
+        foreach (var g in Goods.All)
+        {
+            if (_marketRows[(int)g] is not { } row) continue;
+            var (price, buy, sell) = row;
+            int level = econ.PriceLevel(player, g);
+            string trend = level > 100 ? " dear" : level < 100 ? " cheap" : "";
+            price.Text = $"{Goods.Name(g)}: {econ.BuyPrice(player, m, g)} / {econ.SellPrice(player, m, g)}{trend}";
+            buy.Disabled = econ.CheckExchange(player, b, g, buy: true) != ExchangeResult.Ok;
+            sell.Disabled = econ.CheckExchange(player, b, g, buy: false) != ExchangeResult.Ok;
+            buy.TooltipText = $"Pay {econ.BuyPrice(player, m, g)} gold for {m.Lot} {Goods.Name(g).ToLowerInvariant()}. " +
+                              $"Each lot you buy raises its price by {m.Step}% of the usual, up to {m.Most}%.";
+            sell.TooltipText = $"Sell {m.Lot} {Goods.Name(g).ToLowerInvariant()} for {econ.SellPrice(player, m, g)} gold. " +
+                               $"Each lot you sell lowers its price by {m.Step}% of the usual, down to {m.Least}%.";
+        }
     }
 
     /// <summary>"Governor": Off, Growth, Army and Defence buttons for the selected town hall of yours (see <see cref="GovernCommand"/>).</summary>
@@ -1794,6 +1876,7 @@ public partial class Hud : CanvasLayer
         if (plan) _startPlanButton.Disabled = econ.CanStart(b!) != PlaceResult.Ok;
         RefreshUpgrade(b);
         RefreshSupply(b);
+        RefreshMarket(b);
         RefreshGovernor(b);
         bool trains = b != null && b.Owner == player && b.Active && b.Def.Trains.Length > 0;
         var trainFor = trains ? b!.Def : null;

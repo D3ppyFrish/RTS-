@@ -83,7 +83,7 @@ public partial class PlayerControl : Node
     {
         (Key.H, "house"), (Key.G, "storehouse"), (Key.C, "farm"), (Key.B, "barracks"), (Key.M, "smelter"), (Key.N, "town_hall"),
         (Key.None, "orchard"), (Key.None, "quarry"), (Key.None, "mine"), (Key.None, "fishing_hut"), (Key.None, "forester_lodge"), (Key.None, "hunting_lodge"), (Key.None, "sawmill"), (Key.None, "mason_yard"), (Key.None, "siege_workshop"), (Key.None, "dock"), (Key.None, "shrine"),
-        (Key.O, "barrier_gate"), (Key.Slash, "watchtower"), (Key.Backslash, "stone_tower"), (Key.None, "listening_post"), (Key.I, "torch"), (Key.Semicolon, "campfire"), (Key.None, "lightning_rod"), (Key.None, "well"), (Key.None, "basking_stones"),
+        (Key.O, "barrier_gate"), (Key.Slash, "watchtower"), (Key.Backslash, "stone_tower"), (Key.None, "listening_post"), (Key.I, "torch"), (Key.Semicolon, "campfire"), (Key.None, "lightning_rod"), (Key.None, "well"), (Key.None, "market"), (Key.None, "basking_stones"),
     };
 
     /// <summary>The building the wall tool lays, a column at a time.</summary>
@@ -1360,6 +1360,19 @@ public partial class PlayerControl : Node
                 if (step > now) { next = step; break; }
         }
         _sim.Schedule(_sim.Tick, new SupplyCommand(LocalPlayer, b.Id, good, next));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Buys or sells lots of a good at the selected market of yours (see <see cref="ExchangeCommand"/>); with Shift held,
+    /// five lots in one go.
+    /// </summary>
+    public void Exchange(Good good, bool buy)
+    {
+        var b = _sim.Buildings.Get(SelectedBuilding);
+        if (b == null || b.Owner != LocalPlayer || b.Def.Market == null || !b.Active) return;
+        int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+        _sim.Schedule(_sim.Tick, new ExchangeCommand(LocalPlayer, b.Id, good, buy, lots));
         Changed?.Invoke();
     }
 
@@ -3312,7 +3325,7 @@ public partial class PlayerControl : Node
                $"fellers={OwnFellers().Count} prospectors={OwnProspectors().Count} soundings={_sim.Economy.Soundings(LocalPlayer)} " +
                $"prospected={_sim.Economy.ProspectedOre(LocalPlayer).Count} felling={Jobs(UnitJob.Fell)} prospecting={Jobs(UnitJob.Prospect)} " +
                $"kindlers={OwnKindlers().Count} kindling={Jobs(UnitJob.Kindle)} burning={_sim.Fire.Count} burnt={_sim.Fire.BurntOut} " +
-               $"charred={CharredNear()} struck={_sim.Lightning.Struck} grounded={_sim.Lightning.Grounded} well_doused={_sim.Fire.WellDoused} " +
+               $"charred={CharredNear()} struck={_sim.Lightning.Struck} grounded={_sim.Lightning.Grounded} well_doused={_sim.Fire.WellDoused} lots_traded={_sim.Economy.LotsTraded} gold={_sim.Economy.Stock(LocalPlayer, Good.Gold)} food_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Food)} wood_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Wood)} " +
                $"chilled={OwnUnits(_sim.Combat.Chilled)} warmed={OwnUnits(_sim.Combat.KeptWarm)} " +
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +

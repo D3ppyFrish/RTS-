@@ -358,6 +358,17 @@ public sealed record DefaultPriorityCommand(int PlayerId, ulong List) : Command(
 public sealed record RepeatCommand(int PlayerId, int Building, bool On) : Command(PlayerId);
 
 /// <summary>
+/// The player trades at their finished market <paramref name="Building"/> (see <see cref="Economy.BuildingKind.Market"/>):
+/// buys (<paramref name="Buy"/>) or sells <paramref name="Lots"/> lots (1 to <see cref="MaxLots"/>) of a good for gold, a
+/// lot at a time at the price of the moment, stopping at the first lot they cannot pay for or do not have.
+/// </summary>
+public sealed record ExchangeCommand(int PlayerId, int Building, Economy.Good Good, bool Buy, int Lots = 1) : Command(PlayerId)
+{
+    /// <summary>The most lots one command trades.</summary>
+    public const int MaxLots = 10;
+}
+
+/// <summary>
 /// Supply rules: sets how much of a good the player's storage building <paramref name="Building"/> should keep
 /// (0 to <see cref="Economy.EconomySystem.MaxSupply"/>; 0 clears it). Workers on supply duty there carry the
 /// good to it from the player's other storage, where it is not wanted as badly (see <see cref="Units.UnitJob.Supply"/>).
