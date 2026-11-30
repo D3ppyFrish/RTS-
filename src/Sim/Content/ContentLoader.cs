@@ -1815,6 +1815,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 50, 0, required: true) });
                         break;
+                    case TechEffectType.Veterans:
+                        // { "type": "veterans", "xp": 75 }: a unit the player trains whose type can evolve comes out with
+                        // "xp" experience.
+                        o.Keys("type", "xp");
+                        effects.Add(new TechEffect { Type = type, Amount = o.Int("xp", 1, 100_000, 0, required: true) });
+                        break;
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

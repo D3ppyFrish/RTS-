@@ -67,6 +67,8 @@
 //                                         hidden, as a shinobi is (see "The Elves" in docs/rules.md)
 //   stubborn      { radius, kin }         a unit of the player's with at least kin others of theirs within radius columns
 //                                         does not break, however low its morale (see "The Dwarves" in docs/rules.md)
+//   veterans      { xp }                  a unit the player trains whose type can evolve comes out with xp experience
+//                                         (see "Veterans' school" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
@@ -135,6 +137,9 @@
   { "id": "settler_bell", "icon": "bell", "name": "Watch bell", "faction": "settlers", "description": "Hang a bell in every town hall. Ring it (Ctrl+E with the hall selected) and your workers within 24 columns of the hall drop their work and take up their tools to defend the town for 40 seconds: they gather at the hall and go after the enemies you see in the town, their blows land twice as hard and they do not break. Then they go back to work (automatic workers by themselves). The bell then rests until 2 minutes have passed from the ringing.",
     "cost": { "food": 40, "wood": 60 }, "researchTime": 30, "requires": [ "tools" ],
     "effects": [ { "type": "town_bell", "radius": 24, "time": 40, "wait": 120, "percent": 100 } ] },
+  { "id": "settler_veterans", "icon": "veterans", "name": "Veterans' school", "faction": "settlers", "description": "Old soldiers teach the young before they march. Every unit you train that can evolve comes out with 75 experience, halfway to its first form: a fresh spearman needs only half the fighting to become a knight, a fresh worker half the work to become a foreman. Units already in the field learn nothing new, and catapults, rams and ships have no forms to grow into.",
+    "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "settler_guilds" ],
+    "effects": [ { "type": "veterans", "xp": 75 } ] },
   { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",

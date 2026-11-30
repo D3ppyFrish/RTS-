@@ -124,6 +124,12 @@ public sealed partial class EconomySystem
     public TechEffect? BloodRage(int player) => Find(player)?.BloodRage;
 
     /// <summary>
+    /// The experience the player's trained units come out with for their Veterans' school (a
+    /// <see cref="TechEffectType.Veterans"/> tech), 0 if they have none.
+    /// </summary>
+    public int VeteranXp(int player) => Find(player)?.VeteranXp ?? 0;
+
+    /// <summary>
     /// Percent of its most hit points a unit of the player's heals a second by night under the open sky, for their
     /// Moonlit revels (a <see cref="TechEffectType.Moonlight"/> tech); 0 if they have none.
     /// </summary>
@@ -307,6 +313,7 @@ public sealed partial class EconomySystem
         p.Stubborn = null;
         p.BloodRage = null;
         p.MoonlightPercent = 0;
+        p.VeteranXp = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
         Array.Clear(p.ShieldWall);
@@ -352,6 +359,7 @@ public sealed partial class EconomySystem
                         // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
                         if (p.BloodRage == null || e.Percent > p.BloodRage.Percent || (e.Percent == p.BloodRage.Percent && e.Amount > p.BloodRage.Amount)) p.BloodRage = e;
                         break;
+                    case TechEffectType.Veterans: p.VeteranXp = Math.Max(p.VeteranXp, e.Amount); break;
                     case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;

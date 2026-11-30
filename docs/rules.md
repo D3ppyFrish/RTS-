@@ -1016,6 +1016,13 @@ Orc units earn none.
   wide brim and a gold band, a sash in its owner's colour, gilded shoulder pieces, a gold builder's square and a
   rolled plan on its back, and carries a gilded mallet.
   With it every Settlers line has its hero.
+- **Veterans' school** (`settler_veterans`, after Craft guilds; the `veterans` tech effect, `VeteranTests`): old
+  soldiers teach the young before they march. Every unit a Settlers player trains whose type has forms comes out with
+  75 experience, halfway to the first level's 150: a fresh spearman needs half the fighting to become a knight, a fresh
+  worker half the work to become a foreman. Only units trained after the research gain it; units already in the field,
+  units that come some other way (hatched, hired, tamed) and catapults, rams and ships (no forms) get none. A faction
+  whose units earn no experience gains nothing from it. In the game the unit panel shows the experience as for any
+  unit, and the tech tree says what it gives.
 - **Evolving** (`EvolveCommand`) is immediate and free. The unit keeps its id, place, orders, experience
   and the same share of its hit points; a worker that becomes militia drops its job and load and is no
   longer automatic. Experience is never spent, so a form of a form needs only the next level.
