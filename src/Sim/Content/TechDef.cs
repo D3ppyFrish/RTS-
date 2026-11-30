@@ -377,6 +377,12 @@ public enum TechEffectType : byte
     /// and buildings alike (see <c>Units/CombatSystem.BloodRage.cs</c>).
     /// </summary>
     BloodRage,
+    /// <summary>
+    /// The Fey's Moonlit revels: by night (not at dawn or dusk), a unit of the player's (not a machine or ship) under
+    /// the open sky gets back the effect's <see cref="TechEffect.Percent"/> of its most hit points every second, even in
+    /// a fight (see <c>Units/CombatSystem.Moonlight.cs</c>).
+    /// </summary>
+    Moonlight,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

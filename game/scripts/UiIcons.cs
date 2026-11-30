@@ -279,6 +279,12 @@ public static class UiIcons
             "P..P....P..P", "P.PP....PP.P", ".PP.P..P.PP.", "..PPP..PPP..", "....P..P....", "...kkkkkk...",
             "..kwwwwwwk..", "..kwtwwtwk..", "...kwwwwk...", "...kwwwwk...", "....kwck....", ".....kk.....",
         },
+        // Moonlit revels (the Fey): a pale crescent moon, a green cross of healing and a fey spark by it.
+        ["moonlight"] = new[]
+        {
+            "...kkkk.....", "..kwwwk.....", ".kwwkk......", ".kwk.....g..", "kwwk....ggg.", "kwwk.....g..",
+            "kwwk........", "kwwk.....t..", ".kwk....ttt.", ".kwwkk...t..", "..kwwwk.....", "...kkkk.....",
+        },
         // Grow Forest: trees sprung up from the ground, with sparks of magic.
         ["grow_forest"] = new[]
         {

@@ -124,6 +124,12 @@ public sealed partial class EconomySystem
     public TechEffect? BloodRage(int player) => Find(player)?.BloodRage;
 
     /// <summary>
+    /// Percent of its most hit points a unit of the player's heals a second by night under the open sky, for their
+    /// Moonlit revels (a <see cref="TechEffectType.Moonlight"/> tech); 0 if they have none.
+    /// </summary>
+    public int MoonlightPercent(int player) => Find(player)?.MoonlightPercent ?? 0;
+
+    /// <summary>
     /// The player's Corrosive spit for units of this type (a <see cref="TechEffectType.Acid"/> tech): how many percent more
     /// hits deal on a unit its shots splash, and for how many ticks; (0, 0) if its shots carry no acid.
     /// </summary>
@@ -300,6 +306,7 @@ public sealed partial class EconomySystem
         p.Bell = null;
         p.Stubborn = null;
         p.BloodRage = null;
+        p.MoonlightPercent = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
         Array.Clear(p.ShieldWall);
@@ -345,6 +352,7 @@ public sealed partial class EconomySystem
                         // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
                         if (p.BloodRage == null || e.Percent > p.BloodRage.Percent || (e.Percent == p.BloodRage.Percent && e.Amount > p.BloodRage.Amount)) p.BloodRage = e;
                         break;
+                    case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:

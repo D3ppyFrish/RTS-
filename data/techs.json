@@ -69,6 +69,9 @@
 //                                         does not break, however low its morale (see "The Dwarves" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
+//   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
+//                                         the open sky heals percent of its most hit points a second, even in a fight
+//                                         (see "Moonlit revels" in docs/rules.md)
 //   acid          { role or unit, percent, seconds }  a shot of those units landing on a unit splashes it with acid:
 //                                         for seconds every hit on it deals percent more (see "The Deepfolk" in docs/rules.md)
 //   bind_wounds   { after }               the player's units bind their own wounds: one out of the fight after seconds
@@ -237,6 +240,10 @@
 
   { "id": "fey_wild_hunt", "icon": "wild_hunt", "name": "The Wild Hunt", "faction": "fey", "description": "The fey lords ride out again on their white stags. Your barracks trains wild huntsmen: quick cavalry, paid in mana as well as goods, whose elf-struck spears bewitch whoever they strike, so for 3 seconds its blows and shots deal 40% less. Ships and machines are not bewitched.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
+
+  { "id": "fey_moonlight", "icon": "moonlight", "name": "Moonlit revels", "faction": "fey", "description": "The Fey were made for the night. By night, a unit of yours under the open sky gets back 2% of its most hit points every second, even in a fight; at dawn and dusk, by day, underground or under a roof it heals as ever. A Fey army met at night keeps standing up again, so strike them by day.",
+    "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "fey_glamour" ],
+    "effects": [ { "type": "moonlight", "percent": 2 } ] },
 
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",

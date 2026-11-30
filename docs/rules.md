@@ -1821,7 +1821,7 @@ honour and the goods for it and none living or queued; it then fights in the arm
 
 The Fey are the eighth faction, the design doc's tricksters of old magic: cheap, frail units, strong spells, and mana
 drawn from nature instead of crystal (`FeyTests`; `Economy/EconomySystem.Nature.cs`). Their illusions came
-next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below); the design doc leaves them to be refined as they are built.
+next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below); the design doc leaves them to be refined as they are built.
 
 - **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **sprites** instead of spearmen and
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
@@ -1888,6 +1888,15 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   bewitchings do not add up; the stronger holds. Ships, machines and other huntsmen are not bewitched. So the hunt
   rides into a line to take the strength out of whoever it strikes, or runs down a rival's archers. The unit panel
   says "bewitched by the Wild Hunt" and the seconds left.
+- **Moonlit revels** (`fey_moonlight`, 50 food and 30 wood, 40 seconds, after Glamour; the `moonlight` tech effect with a
+  `percent`, `Units/CombatSystem.Moonlight.cs`; `MoonlightTests`): the Fey were made for the night. By night (from the
+  end of dusk to the start of dawn, not in the twilight either side), a unit of theirs standing under the open sky gets
+  back 2% of its most hit points every second, even in the thick of a fight, as a troll's wounds close (a sprite, 60 hit
+  points, about 1 a second). It counts as the unit's regeneration, the higher of it and the unit's own; resting out of
+  the fight a unit heals at the usual rate if that is faster. By day, at dawn and dusk, underground, under a roof or a
+  bridge, aboard a ship, or with day and night off, it does nothing. Machines and illusions are not healed by it. So a
+  Fey army met at night keeps standing up again: their rivals should strike them by day, or drive them into the
+  tunnels. The unit panel says "healing under the moon" (or "moonlit" at full health).
 - **Their final tech** is the High Court (after Wild woods, Basic magic and Smelting), which opens their great work, **the Hollow
   Hill**, the fey court under a living hill (see [Ascendancy and great works](#ascendancy-and-great-works)). They tend
   the dusk tree and take up the Dusk Staff, as the Settlers and Elves do (see [The dusk tree](#the-dusk-tree)).
@@ -1895,7 +1904,7 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, after their other techs; once
+`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, after their other techs; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

@@ -114,6 +114,8 @@ public sealed class PlayerEconomy
     internal TechEffect? Stubborn;
     /// <summary>The player's Blood rage (<see cref="TechEffectType.BloodRage"/>), null if their hurt units strike as ever.</summary>
     internal TechEffect? BloodRage;
+    /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>
+    internal int MoonlightPercent;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>
     internal TechEffect? Bell;
     // The discoveries made (bit 1 << Discovery), which open discovery techs.
