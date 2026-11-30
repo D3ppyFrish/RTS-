@@ -218,6 +218,7 @@ public sealed partial class CombatSystem
         HashGlamour(Mix);
         HashFairyPaths(Mix);
         HashDarkness(Mix);
+        HashCurses(Mix);
         HashWards(Mix);
         HashScent(Mix);
         return h;
@@ -283,6 +284,7 @@ public sealed partial class CombatSystem
         StepGlamour();
         StepFairyPaths();
         StepDarkness();
+        StepCurses();
         StepWards();
         BuildGrid();
         StepScent(); // the Reptilians' Blood in the water (CombatSystem.Scent.cs)

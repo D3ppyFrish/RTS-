@@ -73,6 +73,11 @@
 // keep and answer no target further off, so their archers cannot shoot out of it. It counts as shadow (no daylight, a
 // spot to shadow step to or from). Each caster then waits "wait" seconds before the next. First guesses for playtesting.
 //
+// curse: units that can curse buildings (a tech's curse effect, Clan Kage's Curse of ruin, their shadow casters) curse a
+// finished building of a rival's whose nearest column is up to "range" columns off, for "mana" mana: for "time" seconds
+// every hit on it deals "more" percent more, and its owner cannot repair it. Each caster then waits "wait" seconds before
+// the next. First guesses for playtesting.
+//
 // ward: units that can carve runes of warding (a tech's ward effect, the Dwarves' Runes of warding, their runesmiths) carve
 // a rune on a spot up to "range" columns off, for "mana" mana: for "time" seconds it glows "radius" columns round and
 // "height" levels up and down, and every blow or shot landing on a unit of the carver's side (or a side at peace with it)
@@ -97,6 +102,7 @@
   "fairyPaths": { "gather": 3, "carry": 12, "spread": 3, "mana": 2, "wait": 30 },
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "darkness": { "range": 10, "radius": 4, "height": 2, "time": 12, "sight": 2, "mana": 20, "wait": 60 },
+  "curse": { "range": 10, "time": 30, "more": 50, "mana": 25, "wait": 60 },
   "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },

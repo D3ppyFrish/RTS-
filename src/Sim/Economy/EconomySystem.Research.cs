@@ -223,6 +223,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can cast darkness (a <see cref="TechEffectType.Darkness"/> tech).</summary>
     public bool CanDarken(int player, UnitDef def) => Find(player)?.Darkness[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type can curse buildings (a <see cref="TechEffectType.Curse"/> tech).</summary>
+    public bool CanCurse(int player, UnitDef def) => Find(player)?.Curse[def.Index] ?? false;
+
     /// <summary>True if the player's units of this type can carve runes of warding (a <see cref="TechEffectType.Ward"/> tech).</summary>
     public bool CanWard(int player, UnitDef def) => Find(player)?.Ward[def.Index] ?? false;
 
@@ -347,6 +350,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.Climb);
         Array.Clear(p.Plague);
         Array.Clear(p.Darkness);
+        Array.Clear(p.Curse);
         Array.Clear(p.Ward);
         Array.Clear(p.Swarm);
         Array.Clear(p.AcidPercent);
@@ -433,6 +437,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Darkness:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Darkness[d.Index] = true;
+                        break;
+                    case TechEffectType.Curse:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.Curse[d.Index] = true;
                         break;
                     case TechEffectType.Swarm:
                         foreach (var d in units)

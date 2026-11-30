@@ -118,7 +118,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -859,6 +859,16 @@ public partial class Hud : CanvasLayer
         _darkButton.Pressed += () => _control.ToggleDarkness();
         _darkButton.Visible = false;
         column.AddChild(_darkButton);
+        var curse = _sim.Content.Combat.Curse;
+        _curseButton = MakeToolButton("Curse of ruin  [Ctrl+R]");
+        _curseButton.Name = "curse";
+        _curseButton.Icon = UiIcons.Get("curse");
+        _curseButton.TooltipText = $"Click an enemy building up to {curse.Range} columns from a shadow caster: it curses it for " +
+            $"{curse.Ticks / Simulation.TicksPerSecond} seconds. Every blow, shot and blast on it deals {curse.More}% more, and its owner cannot repair it. " +
+            $"{curse.Mana} mana; each caster then needs {curse.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage, needs Curse of ruin.)";
+        _curseButton.Pressed += () => _control.ToggleCurse();
+        _curseButton.Visible = false;
+        column.AddChild(_curseButton);
         var ward = _sim.Content.Combat.Ward;
         _wardButton = MakeToolButton("Rune of warding  [Ctrl+O]");
         _wardButton.Name = "ward";
@@ -1732,6 +1742,33 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Curse of ruin button: shown with shadow casters that can curse selected, greyed out with the seconds left until
+    /// the first is ready, or the mana it needs.
+    /// </summary>
+    private void RefreshCurse()
+    {
+        var casters = _control.OwnCursers();
+        bool tool = _control.Tool == PlayerControl.ToolMode.Curse;
+        _curseButton.Visible = casters.Count > 0 || tool;
+        _curseButton.SetPressedNoSignal(tool);
+        if (casters.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in casters)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToCurse(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.CurseWait[i]));
+        }
+        int mana = _sim.Content.Combat.Curse.Mana;
+        bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
+        _curseButton.Disabled = (ready == 0 || poor) && !tool;
+        _curseButton.Text = ready == 0 && wait != int.MaxValue ? $"Curse ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : poor ? $"Curse of ruin: needs {mana} mana"
+            : "Curse of ruin  [Ctrl+R]";
+    }
+
+    /// <summary>
     /// The Rune of warding button: shown with runesmiths that can carve runes selected, greyed out with the seconds left
     /// until the first is ready, or the mana it needs.
     /// </summary>
@@ -1932,6 +1969,7 @@ public partial class Hud : CanvasLayer
         RefreshGlamour();
         RefreshShadowStep();
         RefreshDarkness();
+        RefreshCurse();
         RefreshWard();
         RefreshFairyPath();
         RefreshSabotage();
@@ -2896,6 +2934,20 @@ public partial class Hud : CanvasLayer
                        }) +
                        $"\nEnemies within {rules.Radius} columns of it see only {rules.Sight} columns for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Curse:
+            {
+                var rules = _sim.Content.Combat.Curse;
+                return (_control.CurseHere() switch
+                       {
+                           CurseResult.Ok => "Curse of ruin: click to curse this building",
+                           CurseResult.TooFar => $"Curse of ruin: too far (at most {rules.Range} columns from a ready caster)",
+                           CurseResult.NoMana => $"Curse of ruin: needs {rules.Mana} mana",
+                           CurseResult.Cursed => "Curse of ruin: it is cursed already",
+                           CurseResult.NotRival => "Curse of ruin: only an enemy's finished building can be cursed",
+                           _ => "Curse of ruin: click an enemy building near a shadow caster",
+                       }) +
+                       $"\nFor {rules.Ticks / Simulation.TicksPerSecond} seconds every hit on it deals {rules.More}% more and it cannot be repaired   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Ward:
             {
                 var rules = _sim.Content.Combat.Ward;
@@ -2955,7 +3007,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3250,6 +3302,8 @@ public partial class Hud : CanvasLayer
                     text.Append($": {b.Owed.Count} to queue again when there are goods (and a minute's food) for {(b.Owed.Count == 1 ? "it" : "them")}");
             }
         }
+        if (b.Cursed > 0)
+            text.Append($"\nCursed: hits deal {_sim.Content.Combat.Curse.More}% more, no repairs ({(b.Cursed + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)");
         if (b.Sabotaged > 0)
             text.Append($"\nSabotaged: no work for {(b.Sabotaged + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
         else if (b.SabotagePlayer >= 0 && b.SabotageWork > 0)

@@ -201,6 +201,12 @@ public static class UiIcons
             "............", "...kkkkkk...", ".kkwwwwwwkk.", "kwwwnnnnwwwk", "kwwnnkknnwwk", "vkkkkkkkkkkv",
             "vccCcccCccCv", ".vcccCcccv..", "vccCccccCcv.", ".vvcccCccvv.", "...vvvvvv...", "............",
         },
+        // Curse of ruin: a stone tower marked with a violet eye, a crack of the curse running down from it.
+        ["curse"] = new[]
+        {
+            "....vvvv....", "..vv....vv..", ".v.kSkSkS.v.", "..kSSSSSSk..", "..kSsvvsSk..", "..kSvkkvSk..",
+            "..kSsvvsSk..", "..kSSvSSSk..", "..kSSSvSSk..", "..kSSvSSSk..", ".kkkkkkkkkk.", "............",
+        },
         // Wall climbing: a clawed grapnel hooked over a battlement, its cord hanging down the wall.
         ["climb"] = new[]
         {
