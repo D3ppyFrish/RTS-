@@ -217,6 +217,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.CutWebs => "Your units are never caught in webs",
         TechEffectType.BindWounds => $"Your units bind their own wounds {e.Ticks / Simulation.TicksPerSecond} seconds out of the fight",
         TechEffectType.Acid => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots splash acid: hits on the struck deal {e.Percent}% more for {e.Ticks / Simulation.TicksPerSecond} seconds",
+        TechEffectType.Moonlight => $"By night, your units under the open sky heal {e.Percent}% of their hit points a second, even in a fight",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",
         TechEffectType.Stubborn => $"Your units with {e.Amount} others of yours within {e.Radius} blocks do not break",
         TechEffectType.Veil => $"Your units standing still within {e.Radius} blocks of a tree trunk are hidden",

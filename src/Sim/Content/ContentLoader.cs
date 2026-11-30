@@ -1809,6 +1809,12 @@ public static class ContentLoader
                             Type = type, Amount = o.Int("below", 1, 99, 0, required: true), Percent = o.Int("percent", 1, 500, 0, required: true),
                         });
                         break;
+                    case TechEffectType.Moonlight:
+                        // { "type": "moonlight", "percent": 2 }: by night, a unit of the player's under the open sky heals
+                        // "percent" of its most hit points a second.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 50, 0, required: true) });
+                        break;
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

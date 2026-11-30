@@ -1556,6 +1556,9 @@ public sealed partial class CombatSystem
             if (regen > 0 && (def.Amphibious || def.ColdBlooded)) regen = SwampRegen(i, def, regen);
             // Treants heal while they stand rooted, even in a fight (CombatSystem.Treants.cs).
             if (def.Rooted > 0) regen = RootRegen(i, def, regen);
+            // The Fey's wounds close under the moon (CombatSystem.Moonlight.cs).
+            int moon = MoonlightOf(i);
+            if (moon > regen) regen = moon;
             bool resting = tick - u.LastFight[i] >= rules.RecoveryDelayTicks;
             if (!resting && regen == 0) continue;
             int max = _sim.MaxHpOf(i);
@@ -1569,6 +1572,7 @@ public sealed partial class CombatSystem
             int was = u.Hp[i];
             u.Hp[i] = Math.Min(max, u.Hp[i] + whole);
             Mend(i, u.Hp[i] - was, u.Hp[i] >= max);
+            if (moon > 0) MoonlitHealed += u.Hp[i] - was;
             u.Mending[i] = u.Hp[i] < max ? mending - Fix64.FromInt(whole * 100) : Fix64.Zero;
         }
     }
