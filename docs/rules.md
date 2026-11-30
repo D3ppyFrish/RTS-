@@ -146,8 +146,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   each lot you sell lowers it 10 (to 50%), and every 15 seconds each level settles 10 points back toward 100%. A
   lot **sells for 70%** of its price, so trading back and forth only loses gold: a market turns what you have too
   much of into gold (for the city-states' mercenaries), and gold into what you lack, dearer the more you lean on
-  it. A market still being built, or stalled by saboteurs, trades nothing. Computer players do not build one yet.
-  All numbers are first guesses for playtesting.
+  it. A market still being built, or stalled by saboteurs, trades nothing. All numbers are first guesses for playtesting.
+- **Computer players** (`src/Sim/AI/AiPlayer.Market.cs`, tests in `AiMarketTests`), from Easy up: once one has a
+  finished barracks and three times a market's price in hand, it lays out one market by its town hall. With it
+  finished, every 6 seconds it trades at most one lot. It **buys** a lot of the good it is shortest on (it keeps more
+  of it in hand for something it is saving up for than it has, or its food is below 100) with gold it keeps for
+  nothing else, while that good's price level is 150% or less. It **sells** a lot of a good it has 600 more of than it
+  keeps in hand (the dearest such lot), while that good's level is 80% or more, and only when the gold does something:
+  it is short on a good it lacks the gold to buy, it is short on gold, or the pile has grown 1,500 past what it keeps
+  and lies idle. It never sells a good it is short on, and never trades a good back the other way within 90 seconds,
+  so it does not buy and sell the same goods at a loss. Hard lays the market out like the rest of its town and trades
+  only while its town is calm. Classic never does.
 - **Quarries and mines** (`WorkCommand`, kind `quarry` in `data/buildings.json`, #50): buildings workers work, like
   a farm, for goods that never run out, wherever they stand. A quarry (5 by 5, 60 wood) takes three workers, each
   bringing 5 stone every 10 seconds of work; a mine (5 by 5, 60 wood and 40 stone, needs Smelting) takes two, each

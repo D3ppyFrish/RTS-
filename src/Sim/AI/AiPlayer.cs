@@ -487,6 +487,7 @@ public sealed partial class AiPlayer
         if (Smart) Foresting(sim, hall, issue);
         if (Smart) PassMines(sim, hall, issue);
         if (Smart) SmartEconomy(sim, hall, issue);
+        Market(sim, hall, true, issue); // a market by its town hall, selling its surplus and buying what it is short on (AiPlayer.Market.cs)
     }
 
     /// <summary>How far (columns) from the middle of far gathering it looks for room for a storehouse.</summary>

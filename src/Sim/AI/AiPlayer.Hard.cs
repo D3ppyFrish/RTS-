@@ -330,6 +330,7 @@ public sealed partial class AiPlayer
         Basking(sim, hall, calm, issue);
         if (calm) CrystalLens(sim, hall, issue);
         if (calm) Shrine(sim, hall, issue);
+        Market(sim, hall, calm, issue);
         if (!armyFirst) SmartTrain(sim, issue, anyAffordable: false);
         if (sim.Tick >= _assignAt)
         {
