@@ -48,10 +48,10 @@ public sealed partial class AiPlayer
     /// <summary>A siege engine: a machine of the siege role (a catapult), as against a siege soldier.</summary>
     private static bool Engine(UnitDef def) => def.Role == UnitRole.Siege && def.Machine;
 
-    /// <summary>True if unit i is a siege engine.</summary>
-    private static bool EngineAt(Simulation sim, int i) => i >= 0 && Engine(sim.Content.Units[sim.Units.Def[i]]);
+    /// <summary>True if unit i is a siege engine, or a keg bomber, which is kept and sent the same way (see AiPlayer.Kegs.cs).</summary>
+    private static bool EngineAt(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && (Engine(d) || Bomber(d));
 
-    /// <summary>Takes the siege engines out of the list and returns them, in the same order.</summary>
+    /// <summary>Takes the siege engines (and keg bombers) out of the list and returns them, in the same order.</summary>
     private static List<int> HoldEngines(Simulation sim, List<int> ids)
     {
         var engines = ids.FindAll(id => EngineAt(sim, sim.Units.IndexOf(id)));
@@ -117,7 +117,7 @@ public sealed partial class AiPlayer
         foreach (int id in _wave)
         {
             int i = u.IndexOf(id);
-            if (i >= 0 && Engine(sim.Content.Units[u.Def[i]])) _engines.Add(id);
+            if (EngineAt(sim, i)) _engines.Add(id);
         }
         if (_engines.Count == 0) return;
         var shots = new SortedDictionary<int, List<int>>();
@@ -128,9 +128,9 @@ public sealed partial class AiPlayer
             var def = sim.Content.Units[u.Def[i]];
             int ex = u.X[i].FloorToInt(), ez = u.Z[i].FloorToInt();
             int goal;
-            if (def.Ram)
+            if (def.Ram || Bomber(def))
             {
-                // A ram has no dead ground to back out of: it goes on at the gate, and the screen keeps foes off it.
+                // A ram, or a keg bomber, has no dead ground to back out of: it goes on at the gate, and the screen keeps foes off it.
                 int foeNear = NearestEnemy(sim, ex, ez, ScreenRadius, soldiersOnly: true, out _);
                 if (foeNear >= 0 && !threats.Contains(foeNear)) threats.Add(foeNear);
                 goal = Breach(sim, ex, ez, RamLook);

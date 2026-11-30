@@ -2423,8 +2423,8 @@ the kobolds', the trolls', the centaurs' or the merfolk's section says otherwise
   nearest the bomber (and within 3 levels) takes 75 as a plain blow, every enemy unit within 3 columns takes a 30-damage crushing blow, the open ground where the bomber stood is
   blown out in a crater reaching 2 blocks, trees there catch fire, and the bomber dies in its own blast. Its own
   side's buildings and units are spared. One bomber is cheap and gone in one go, so a few of them, screened by
-  soldiers to get them to the wall, open a breach quickly. Computer players do not hire them. All numbers are first
-  guesses.
+  soldiers to get them to the wall, open a breach quickly. Computer players from Easy up hire them while they know of
+  an enemy wall or gate (see Siege engines under Computer players). All numbers are first guesses.
 - **Healing at the town** (issue #44): while you hold the town, your hurt units within 6 columns of its
   square heal there as at home once out of the fight 10 seconds: 2% of their hit points a second, with
   their wounds bound (`"heal": { "range": 6 }` in `citystates.json`). Other players' units heal there only
@@ -2845,6 +2845,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   columns, else the nearest wall, else the target itself; it never backs off, and the same screen of up to 4 soldiers
   goes for enemy soldiers within 9 columns of a ram (riders and heavy infantry make short work of one). The classic
   level never builds them. All numbers are first guesses.
+- **Keg bombers** (Easy, Normal and Hard; `AI/AiPlayer.Kegs.cs`, tests in `AiKegTests`): holding the goblins'
+  town, a computer player that knows of an enemy wall or gate still standing hires keg bombers ahead of the other
+  goblins, up to 3; with no wall known it never hires one. Its bombers are kept like its siege engines: never sent
+  scouting, hunting or on a party, never kept back as a guard, and always taken along by the next wave. In a wave
+  within 28 columns of its target each goes for the nearest known enemy gate within 32 columns, else the nearest
+  wall, else the target itself, like a ram, with the same screen of soldiers, and never raises a ladder. The classic
+  level never hires them. All numbers are first guesses.
 - **Siege ladders** (Easy, Normal and Hard; `AI/AiPlayer.Ladders.cs`, tests in `AiLadderTests`): a wave within 28
   columns of its target that knows of an enemy wall or tower within 32 columns has up to 2 of its sappers raise a
   ladder against it, at the spot nearest the wave; with no wall known, a wave that has got no nearer its target for

@@ -94,7 +94,7 @@ public sealed partial class AiPlayer
         foreach (int id in _wave)
         {
             int i = u.IndexOf(id);
-            if (i < 0 || u.Rout[i] > 0 || sim.Content.Units[u.Def[i]].Role != UnitRole.Sapper) continue;
+            if (i < 0 || u.Rout[i] > 0 || _engines.Contains(id) || sim.Content.Units[u.Def[i]].Role != UnitRole.Sapper) continue;
             builders.Add((Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), x1, z1), id));
         }
         if (builders.Count == 0) return;
