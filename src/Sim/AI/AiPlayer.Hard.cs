@@ -330,6 +330,7 @@ public sealed partial class AiPlayer
         Basking(sim, hall, calm, issue);
         if (calm) CrystalLens(sim, hall, issue);
         if (calm) Shrine(sim, hall, issue);
+        Market(sim, hall, calm, issue);
         if (!armyFirst) SmartTrain(sim, issue, anyAffordable: false);
         if (sim.Tick >= _assignAt)
         {
@@ -640,11 +641,39 @@ public sealed partial class AiPlayer
     private bool Room(Simulation sim, BuildingDef def, (int X, int Z) at, int radius, out int x, out int z)
     {
         var rally = GatheringGround(sim);
+        var towers = TowerGround(sim);
         return sim.Automation.FindRoom(Player, def, at.X, at.Z, radius, out x, out z, (bx, bz) => ClearOfPits(def, bx, bz)
             && ClearOfWall(def, bx, bz)
+            && ClearOf(towers, def, bx, bz)
             && SafeGround(sim, def, bx, bz)
             && (rally is not var (rx, rz) || bx > rx + RallyClear || bx + def.SizeX - 1 < rx - RallyClear
                 || bz > rz + RallyClear || bz + def.SizeZ - 1 < rz - RallyClear));
+    }
+
+    /// <summary>
+    /// The ground round each tower of its own on its wall that a stone tower over it would take (see
+    /// AiPlayer.StoneTowers.cs: StoneTowerRoom columns more on every side), so that nothing it lays out in its town stands
+    /// in the way of one.
+    /// </summary>
+    private List<(int X1, int Z1, int X2, int Z2)> TowerGround(Simulation sim)
+    {
+        var ground = new List<(int, int, int, int)>();
+        if (_ring == null) return ground;
+        foreach (var b in sim.Buildings.All)
+            if (b.Owner == Player && b.Def.IsTower)
+                ground.Add((b.X - StoneTowerRoom, b.Z - StoneTowerRoom, b.MaxX + StoneTowerRoom, b.MaxZ + StoneTowerRoom));
+        return ground;
+    }
+
+    /// <summary>Columns round a watchtower that a stone tower over it takes (a 5 by 5 over a 3 by 3, shifted a column at most).</summary>
+    private const int StoneTowerRoom = 2;
+
+    /// <summary>True if a building with its corner at (x, z) keeps a column clear of every rectangle.</summary>
+    private static bool ClearOf(List<(int X1, int Z1, int X2, int Z2)> ground, BuildingDef def, int x, int z)
+    {
+        foreach (var (x1, z1, x2, z2) in ground)
+            if (x <= x2 + 1 && x + def.SizeX - 1 >= x1 - 1 && z <= z2 + 1 && z + def.SizeZ - 1 >= z1 - 1) return false;
+        return true;
     }
 
     /// <summary>True if a building with its corner at (x, z) keeps two columns clear of every quarry pit.</summary>
