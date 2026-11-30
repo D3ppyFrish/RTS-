@@ -112,6 +112,12 @@ public enum BuildingKind : byte
     /// bound (see <see cref="Units.CombatSystem"/>, healing). It houses nobody and stores nothing.
     /// </summary>
     Infirmary,
+    /// <summary>
+    /// A market (see <c>EconomySystem.Market.cs</c>): traders who buy goods from its owner and sell goods to them for gold,
+    /// a lot at a time, at prices that rise as the owner buys a good and fall as they sell it, and settle back with time
+    /// (<see cref="BuildingDef.Market"/>, <see cref="ExchangeCommand"/>). It houses nobody and stores nothing.
+    /// </summary>
+    Market,
 }
 
 /// <summary>
@@ -330,6 +336,8 @@ public sealed class BuildingDef
     public int Thorns { get; init; }
     /// <summary>A beast pen's numbers (<c>pen</c> in the data; only for <see cref="BuildingKind.Pen"/>), else null.</summary>
     public PenDef? Pen { get; init; }
+    /// <summary>A market's prices and how they move (see <see cref="BuildingKind.Market"/>); null for any other building.</summary>
+    public MarketDef? Market { get; init; }
     /// <summary>A crystal lens's numbers (<c>lens</c> in the data; only for <see cref="BuildingKind.Lens"/>), else null.</summary>
     public LensDef? Lens { get; init; }
     /// <summary>
@@ -655,6 +663,31 @@ public sealed class MurderHoles
     public int EverySeconds { get; init; }
     public int Reach { get; init; }
     public int Held { get; init; }
+}
+
+/// <summary>
+/// A market's trade (<c>"market"</c> in <c>data/buildings.json</c>, see <see cref="BuildingKind.Market"/>): goods change hands
+/// a <see cref="Lot"/> at a time. A good's price is its <see cref="Prices"/> entry (gold for a lot) times the player's price
+/// level for it in percent, which starts at 100: each lot they buy raises it by <see cref="Step"/> (to <see cref="Most"/>),
+/// each lot they sell lowers it by <see cref="Step"/> (to <see cref="Least"/>), and every <see cref="SettleTicks"/> it moves
+/// <see cref="Step"/> back toward 100. Selling pays <see cref="SellPercent"/> of the price.
+/// </summary>
+public sealed class MarketDef
+{
+    /// <summary>Goods in a lot.</summary>
+    public int Lot { get; init; }
+    /// <summary>Gold for a lot at level 100, by <see cref="Good"/>; 0 for goods the market does not trade (gold itself, crystal).</summary>
+    public int[] Prices { get; init; } = new int[Goods.Count];
+    /// <summary>Percent of the price a lot sells for.</summary>
+    public int SellPercent { get; init; }
+    /// <summary>Percent points a lot bought or sold moves the price level.</summary>
+    public int Step { get; init; }
+    /// <summary>The highest price level, in percent.</summary>
+    public int Most { get; init; }
+    /// <summary>The lowest price level, in percent.</summary>
+    public int Least { get; init; }
+    /// <summary>Ticks between each step a price level settles back toward 100.</summary>
+    public int SettleTicks { get; init; }
 }
 
 /// <summary>

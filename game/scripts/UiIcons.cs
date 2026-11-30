@@ -516,6 +516,12 @@ public static class UiIcons
             ".....k..ky..", "....kik.yy..", "....kik.yk..", "....kik.yy..", "....kIk..y..", "...kssk.....",
             "...ksSk.....", "...ksSk.....", "...ksSk.....", "...ksSk.....", "..kssSSk....", "..kkkkkk....",
         },
+        // A market: a stall under a red-and-white striped awning, a gold coin on its counter.
+        ["market"] = new[]
+        {
+            "............", ".kkkkkkkkkk.", "krrwwrrwwrrk", "krrwwrrwwrrk", ".kRkRkRkRkk.", "..b......b..",
+            "..b..kk...b.", "..b.kyyk..b.", "..b.kYyk..b.", "kkkkkkkkkkkk", "kbbbbbbbbbbk", "kBBBBBBBBBBk",
+        },
         // A well: a stone ring round dark water, a timber frame over it with a bucket on its rope.
         ["well"] = new[]
         {

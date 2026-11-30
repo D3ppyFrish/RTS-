@@ -206,6 +206,14 @@
     "cost": { "wood": 3 }, "buildTime": 4, "sight": 3, "light": 9 },
   { "id": "lightning_rod", "name": "Lightning rod", "kind": "light", "size": [1, 1], "wallHeight": 6, "wall": "stone_brick",
     "cost": { "stone": 6, "iron": 2 }, "buildTime": 8, "sight": 3, "rod": 14 },
+  // A market (every faction, no tech): traders who buy and sell goods for gold, a lot of 50 at a time. Prices are gold
+  // for a lot at level 100: buying a lot raises that good's level 10 points (to 200), selling one lowers it (to 50), and
+  // every 15 seconds each level settles 10 points back toward 100. A lot sells for 70% of its price.
+  { "id": "market", "name": "Market", "kind": "market", "size": [5, 5], "wallHeight": 3,
+    "wall": "planks", "footing": "stone_brick", "roof": "thatch", "icon": "market",
+    "cost": { "wood": 80, "stone": 30 }, "buildTime": 40, "sight": 6, "light": 3,
+    "market": { "lot": 50, "prices": { "food": 10, "wood": 10, "stone": 12, "iron_ore": 12, "coal": 12, "iron": 30, "planks": 20, "cut_stone": 25 },
+      "sell": 70, "step": 10, "most": 200, "least": 50, "settle": 15 } },
   // A well (every faction, no tech): a stone ring round water, its bucket chain putting out the fires near it.
   { "id": "well", "name": "Well", "kind": "light", "size": [2, 2], "wallHeight": 1, "wall": "stone_brick", "icon": "well",
     "cost": { "stone": 12, "wood": 4 }, "buildTime": 10, "sight": 3, "douse": 10 },

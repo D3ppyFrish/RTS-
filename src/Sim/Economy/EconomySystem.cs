@@ -55,6 +55,7 @@ public sealed class PlayerEconomy
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
         Array.Fill(AutoForm, -1);
+        Array.Fill(PriceLevels, 100);
     }
 
     /// <summary>The player's faction (see <see cref="Simulation.FactionOf"/>).</summary>
@@ -65,6 +66,8 @@ public sealed class PlayerEconomy
     public ulong DefaultPriorities { get; internal set; } = Automation.WorkPriorities.Standard;
     /// <summary>Its destroyed buildings are put back (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuild { get; internal set; }
+    /// <summary>Its price level for each good at a market, in percent, by <see cref="Good"/> (see <c>EconomySystem.Market.cs</c>).</summary>
+    public int[] PriceLevels { get; } = new int[Goods.Count];
     /// <summary>Goods gathered from the world (blocks, farms), by <see cref="Good"/>.</summary>
     public int[] Gathered { get; } = new int[Goods.Count];
     /// <summary>Goods paid for buildings, roads and training.</summary>
@@ -363,6 +366,7 @@ public sealed partial class EconomySystem
         h = (h ^ (ulong)GoodsSpoiled) * 1099511628211UL;
         h = (h ^ (ulong)Climbs) * 1099511628211UL;
         MixHonour(ref h);
+        MixMarkets(ref h);
         return h;
     }
 
@@ -420,6 +424,7 @@ public sealed partial class EconomySystem
         StepHonour();
         StepLenses();
         StepDeepFinds();
+        SettlePrices();
         if (_sim.Tick % Tps == 0) SampleFood();
     }
 
