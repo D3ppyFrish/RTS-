@@ -1800,6 +1800,15 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.BloodRage:
+                        // { "type": "blood_rage", "below": 50, "percent": 50 }: a unit of the player's at or below "below"
+                        // percent of its hit points strikes "percent" harder.
+                        o.Keys("type", "below", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Amount = o.Int("below", 1, 99, 0, required: true), Percent = o.Int("percent", 1, 500, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

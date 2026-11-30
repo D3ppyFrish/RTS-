@@ -576,6 +576,12 @@ public static class UiIcons
             "kkkkkkkkkkkk", "kBBBBBBBBBBk", "kkkkkkkkkkkk", ".....kk.....", "....kyyk....", "...kyyYYk...",
             "...kyyYYk...", "..kyyyYYYk..", "..kyyyYYYk..", ".kyyyyYYYYk.", "kkkkkkkkkkkk", ".....kk.....",
         },
+        // Blood rage (the Orcs): a snarling green face, red eyes, tusks, a drop of blood.
+        ["blood_rage"] = new[]
+        {
+            "............", "..kkkkkkkk..", ".kGGGGGGGGk.", "kGkkGGGGkkGk", "kGkrkGGkrkGk", "kGGkGGGGkGGk",
+            "kGGGGGGGGGGk", "kGkkkkkkkkGk", "kGwkRRRRkwGk", ".kGkkkkkkGk.", "..kkkkkkkkr.", "..........r.",
+        },
         ["drum"] = new[]
         {
             "k........k..", ".k......k...", "..kkkkkkkkk.", ".klllllllllk", ".kwwwwwwwwwk", ".kRkrrkrrkRk",

@@ -371,6 +371,12 @@ public enum TechEffectType : byte
     /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.Acid.cs</c>).
     /// </summary>
     Acid,
+    /// <summary>
+    /// The Orcs' Blood rage: a unit of the player's (not a machine or ship) at or below the effect's
+    /// <see cref="TechEffect.Amount"/> percent of its hit points strikes <see cref="TechEffect.Percent"/> harder, on units
+    /// and buildings alike (see <c>Units/CombatSystem.BloodRage.cs</c>).
+    /// </summary>
+    BloodRage,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -362,6 +362,8 @@ void fragment() {
             // In the Deepfolk's swarm frenzy: flushed red, the more the bigger the swarm, throbbing.
             int frenzy = pale == 0f && sick == 0f ? _sim.Combat.FrenzyOf(i) : 0;
             if (frenzy > 0) sick = -(0.15f + 0.3f * Math.Min(1f, frenzy / 40f) * (0.75f + 0.25f * Mathf.Sin(_time * 7f + id)));
+            // In the Orcs' blood rage: flushed a deep red that pulses like a heartbeat.
+            else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[u.Owner[i] & 7];
 
