@@ -438,6 +438,14 @@
     "speed": 4.5, "hp": 35, "model": "goblin_slinger", "damage": 5, "attackTime": 1.2, "range": 7, "sight": 10,
     "attack": "crush",
     "cost": { "food": 40, "wood": 20, "gold": 5 } },
+  // The goblins' gadget: a goblin with a powder keg on its back. It goes only at buildings, like a battering ram, and
+  // its first blow lights the keg: it blows up there, blasting what it struck (thick walls topple from it) and, half as hard,
+  // every other enemy building in the keg's radius, and every enemy unit there, blowing a crater in the open ground, and dies with it.
+  { "id": "goblin_bomber", "name": "Goblin keg bomber", "role": "sapper", "hiredFrom": "goblins",
+    "description": "A goblin with a powder keg on its back. Send it at a building: it runs up, lights the fuse and blows a hole in walls and anything near, itself included.",
+    "speed": 5, "hp": 30, "model": "goblin_bomber", "damage": 30, "attackTime": 1, "range": 1.25, "sight": 9,
+    "attack": "crush", "keg": { "damage": 150, "radius": 3, "crater": 2 },
+    "cost": { "food": 20, "wood": 10, "gold": 15 } },
 
   // Ogre mercenaries, hired at the ogres' hold by its holder: big, slow and costly (in gold dug from the hills), and
   // they heal even in a fight.

@@ -619,7 +619,7 @@ public class CityStateTests
         Assert.Equal((Good.Food, 20, Good.Iron, 5, 50), (goblins.Buys, goblins.Load, goblins.Sells, goblins.Price, goblins.HolderBonus));
         // Nobody builds a totem.
         Assert.False(new Simulation(1, 32, 16, 32).Economy.Unlocked(0, goblins.Totem));
-        Assert.Equal(new[] { "goblin_cutthroat", "goblin_slinger" }, goblins.Mercenaries.Select(u => u.Id));
+        Assert.Equal(new[] { "goblin_cutthroat", "goblin_slinger", "goblin_bomber" }, goblins.Mercenaries.Select(u => u.Id));
         Assert.Equal((6, 30 * Tps), (goblins.Pool, goblins.RefillTicks));
         Assert.Equal(6, goblins.HealRange);
         Assert.Same(db.Unit("wolf"), goblins.Lair);

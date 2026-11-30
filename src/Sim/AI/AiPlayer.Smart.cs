@@ -794,7 +794,7 @@ public sealed partial class AiPlayer
             if (town.Holder != Player || town.Ready == 0 || !sim.Cities.CanHire(Player)) continue;
             foreach (var m in town.Def.Mercenaries)
             {
-                if (!Affordable(sim, m.Cost)) continue;
+                if (m.Keg != null || !Affordable(sim, m.Cost)) continue; // keg bombers are left to players
                 issue(new HireCommand(Player, town.Id, m.Id));
                 return;
             }

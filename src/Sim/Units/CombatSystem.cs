@@ -431,8 +431,8 @@ public sealed partial class CombatSystem
             }
             b = null;
         }
-        // A ram goes only at buildings, and only when sent at one (or at the wall in its way, see Breach).
-        if (def.Ram)
+        // A ram or a keg bomber goes only at buildings, and only when sent at one (or at the wall in its way, see Breach).
+        if (def.BuildingsOnly)
         {
             u.Target[i] = 0;
             return false;
@@ -962,6 +962,12 @@ public sealed partial class CombatSystem
             return true;
         }
         int gore = GoreBlow(i, def); // a tusker's charge (CombatSystem.Gore.cs): any blow ends the run
+        if (b != null && def.Keg != null)
+        {
+            Fought(i);
+            Blow(i, def, b); // a powder keg goes off (CombatSystem.Kegs.cs)
+            return true;
+        }
         if (b != null)
         {
             Fought(i);
@@ -1802,7 +1808,7 @@ public sealed partial class CombatSystem
         if (t < 0 || !Hostile(c.PlayerId, U.Owner[t])) return;
         foreach (int i in _sim.OwnedUnits(c))
         {
-            if (!Def(i).CanAttack || Def(i).Ram) continue; // a ram never goes at units
+            if (!Def(i).CanAttack || Def(i).BuildingsOnly) continue; // a ram or a keg bomber never goes at units
             StartAttack(i);
             U.Target[i] = c.Target;
         }

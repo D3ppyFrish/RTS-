@@ -528,6 +528,25 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>A powder keg, from <c>"keg": { "damage": 120, "radius": 3, "crater": 2 }</c> on a unit.</summary>
+        private KegDef? Keg(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("keg", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "keg", $"{owner.Where}, keg", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"damage\": 120, \"radius\": 3, \"crater\": 2 }");
+                return null;
+            }
+            o.Keys("damage", "radius", "crater");
+            return new KegDef
+            {
+                Damage = o.Int("damage", 1, 10000, 120),
+                Radius = o.Decimal("radius", Fix64.One, Fix64.FromInt(8), Fix64.FromInt(3), required: false),
+                Crater = o.Int("crater", 0, 4, 2),
+            };
+        }
+
         /// <summary>A poisoning bite, from <c>"poison": { "damage": 2, "time": 6 }</c> on a unit.</summary>
         private PoisonDef? Poison(Obj owner)
         {
@@ -951,7 +970,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1047,6 +1066,7 @@ public static class ContentLoader
                 Hobble = Web(o, spits: false, key: "hobble"),
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
+                Keg = Keg(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
             };
@@ -1072,6 +1092,8 @@ public static class ContentLoader
                 o.Error("only a ranged unit with \"blast\" can leave a \"crater\"");
             if (def.Ram && (def.IsRanged || !def.CanAttack))
                 o.Error("a ram (\"ram\") strikes close up: it needs \"damage\" and no \"range\" over 2");
+            if (def.Keg != null && (def.IsRanged || !def.CanAttack || def.Ram || def.Machine))
+                o.Error("a keg (\"keg\") is carried up close by someone: it needs \"damage\", no \"range\" over 2, and no \"ram\" or \"machine\"");
             if (def.Heal == 0 && (o.Has("healTime") || o.Has("healRange")))
                 o.Error("has \"healTime\" or \"healRange\" but no \"heal\"");
             if (def.Rally == Fix64.Zero && (o.Has("steady") || o.Has("inspire") || o.Has("volley") || o.Has("spur") || o.Has("undermine") || o.Has("quicken") || o.Has("hasten")))
