@@ -119,7 +119,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -925,6 +925,16 @@ public partial class Hud : CanvasLayer
         _climbButton.Pressed += () => _control.ToggleClimb();
         _climbButton.Visible = false;
         column.AddChild(_climbButton);
+        var cut = _sim.Content.Combat.CutRoads;
+        _cutRoadButton = MakeToolButton("Cut road  [Ctrl+D]");
+        _cutRoadButton.Name = "cut_road";
+        _cutRoadButton.Icon = UiIcons.Get("cut_road");
+        _cutRoadButton.TooltipText = $"Click a road: the selected cutters walk onto it and work {cut.Ticks / Simulation.TicksPerSecond} seconds while no enemy soldier " +
+            $"stands within {cut.Guard} columns. Then the road {cut.Radius} columns round them is torn up into stone rubble, walked at half pace until " +
+            $"it is cleared and laid again. Each cutter then needs {cut.WaitTicks / Simulation.TicksPerSecond} seconds. (Clan Kage's kunoichi and shinobi, needs Cut roads.)";
+        _cutRoadButton.Pressed += () => _control.ToggleCutRoad();
+        _cutRoadButton.Visible = false;
+        column.AddChild(_cutRoadButton);
 
         _moltButton = MakeToolButton("Molt  [Ctrl+M]");
         _moltButton.Name = "molt";
@@ -1926,6 +1936,28 @@ public partial class Hud : CanvasLayer
             : "Sabotage  [Ctrl+N]";
     }
 
+    /// <summary>The Cut road button: shown with cutters selected, greyed out with the seconds left until the first is ready.</summary>
+    private void RefreshCutRoad()
+    {
+        var cutters = _control.OwnCutters();
+        bool tool = _control.Tool == PlayerControl.ToolMode.CutRoad;
+        _cutRoadButton.Visible = cutters.Count > 0 || tool;
+        _cutRoadButton.SetPressedNoSignal(tool);
+        if (cutters.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in cutters)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Economy.ReadyToCutRoads(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.CutWait[i]));
+        }
+        _cutRoadButton.Disabled = ready == 0 && !tool;
+        _cutRoadButton.Text = ready == 0 && wait != int.MaxValue
+            ? $"Cut road ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : "Cut road  [Ctrl+D]";
+    }
+
     /// <summary>The Climb button: shown with climbers selected, greyed out while none of them is free to climb.</summary>
     private void RefreshClimb()
     {
@@ -2056,6 +2088,7 @@ public partial class Hud : CanvasLayer
         RefreshFairyPath();
         RefreshSabotage();
         RefreshClimb();
+        RefreshCutRoad();
         RefreshPen();
         RefreshLens();
         _fellButton.Visible = _control.OwnFellers().Count > 0 || _control.Tool == PlayerControl.ToolMode.Fell;
@@ -2998,6 +3031,14 @@ public partial class Hud : CanvasLayer
                            : "Sabotage: click an enemy building") +
                        $"\nIt works while no soldier of the owner's stands within {_sim.Content.Combat.Sabotage.Guard} columns   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.CutRoad:
+            {
+                int blocks = _control.CutHere(out bool any);
+                return (blocks >= 0 ? $"Cut road: click to tear up {blocks} block{(blocks == 1 ? "" : "s")} of road here"
+                           : any ? "Cut road: no road here (click a road)"
+                           : "Cut road: click a road") +
+                       $"\nThey work while no enemy soldier stands within {_sim.Content.Combat.CutRoads.Guard} columns   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Climb:
             {
                 var route = _control.ClimbHere(out bool any);
@@ -3119,7 +3160,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3669,6 +3710,7 @@ public partial class Hud : CanvasLayer
         UnitJob.Capture => "capturing a storehouse",
         UnitJob.Burn => "burning a storehouse",
         UnitJob.Sabotage => u.Phase[i] == JobPhase.Working ? "wrecking an enemy building's works" : "slipping into an enemy building",
+        UnitJob.CutRoad => u.Phase[i] == JobPhase.Working ? "tearing up the road" : "going to cut the road",
         UnitJob.Climb => u.Phase[i] == JobPhase.Working ? (u.JobY[i] > u.Y[i] ? "climbing the wall" : "climbing down") : "going to the foot of the wall",
         UnitJob.Tunnel => "tunnelling",
         UnitJob.Ramp => u.Phase[i] == JobPhase.Working ? "heaping earth onto a ramp" : "going to the ramp",

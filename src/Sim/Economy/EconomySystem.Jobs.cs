@@ -33,6 +33,7 @@ public sealed partial class EconomySystem
             case UnitJob.Burn: StepRaider(i); break;
             case UnitJob.Sabotage: StepSaboteur(i); break;
             case UnitJob.Climb: StepClimb(i); break;
+            case UnitJob.CutRoad: StepCutRoad(i); break;
             case UnitJob.Trade: StepTrade(i); break;
             case UnitJob.Market: StepMarket(i); break;
             case UnitJob.Dig: StepDig(i); break;

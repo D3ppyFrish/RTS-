@@ -219,6 +219,12 @@ public static class UiIcons
             "...i...i....", "...ilyli....", "SSS..y..SSS.", "sSs..y..sSs.", "SSSSSySSSSSS", "ssSssysSsssS",
             "SSSSSySSSSSS", "sSsssysssSss", "SSSSSySSSSSS", "ssSssyssSsss", "SSSSSySSSSSS", "sssSsyssssSs",
         },
+        // Cut roads: a stretch of road broken in two, its slabs heaved up into rubble, a kunai stuck in the gap.
+        ["cut_road"] = new[]
+        {
+            ".....kk.....", ".....kl.....", ".....kl.....", "....kkkk....", "kkkk.ki.kkkk", "lslk.ki.ksls",
+            "slsk.ki.klsl", "lslSk.k.Ssls", "kkkS.sSk.Skk", "...kS.ks.k..", "..s..kS..s..", "............",
+        },
         // Saboteurs: a ninja's dagger stuck in a cog, sparks flying.
         ["sabotage"] = new[]
         {

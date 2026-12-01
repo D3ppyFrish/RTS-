@@ -306,6 +306,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can climb walls and cliffs (a <see cref="TechEffectType.WallClimbing"/> tech).</summary>
     public bool CanClimb(int player, UnitDef def) => Find(player)?.Climb[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type can cut roads (a <see cref="TechEffectType.CutRoads"/> tech).</summary>
+    public bool CanCutRoads(int player, UnitDef def) => Find(player)?.CutRoads[def.Index] ?? false;
+
     /// <summary>The player's first finished town hall, where research happens; null if they have none.</summary>
     public Building? TownHall(int player)
     {
@@ -391,6 +394,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.Glamour);
         Array.Clear(p.Sabotage);
         Array.Clear(p.Climb);
+        Array.Clear(p.CutRoads);
         Array.Clear(p.Plague);
         Array.Clear(p.Darkness);
         Array.Clear(p.Curse);
@@ -484,6 +488,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.WallClimbing:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Climb[d.Index] = true;
+                        break;
+                    case TechEffectType.CutRoads:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.CutRoads[d.Index] = true;
                         break;
                     case TechEffectType.Plague:
                         foreach (var d in units)

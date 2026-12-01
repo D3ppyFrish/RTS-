@@ -1372,7 +1372,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "slumber", "ward", "march", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1574,6 +1574,17 @@ public static class ContentLoader
                     Reach = climb.Int("reach", 0, 8, 2),
                 };
             }
+            if (Part(table, "cutRoads", "{ \"time\": 5, \"radius\": 2, \"guard\": 3, \"wait\": 30 }") is { } cut)
+            {
+                cut.Keys("time", "radius", "guard", "wait");
+                combat.CutRoads = new CutRoadRules
+                {
+                    Ticks = Math.Max(1, (cut.Decimal("time", Fix64.Zero, Fix64.FromInt(120), Fix64.FromInt(5), required: false) * Tps).RoundToInt()),
+                    Radius = cut.Int("radius", 0, 8, 2),
+                    Guard = cut.Int("guard", 0, 32, 3),
+                    WaitTicks = (cut.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(30), required: false) * Tps).RoundToInt(),
+                };
+            }
             if (Part(table, "plague", "{ \"time\": 24, \"damage\": 1, \"spread\": 2, \"every\": 4, \"immune\": 60 }") is { } plague)
             {
                 plague.Keys("time", "damage", "spread", "every", "immune");
@@ -1763,6 +1774,7 @@ public static class ContentLoader
                     case TechEffectType.ShadowStep:
                     case TechEffectType.Sabotage:
                     case TechEffectType.WallClimbing:
+                    case TechEffectType.CutRoads:
                     case TechEffectType.Glamour:
                     case TechEffectType.Plague:
                     case TechEffectType.Darkness:
@@ -1786,6 +1798,7 @@ public static class ContentLoader
                                 TechEffectType.ShadowStep => "needs a \"role\" or a \"unit\": which units can step through the shadows",
                                 TechEffectType.Sabotage => "needs a \"role\" or a \"unit\": which units can sabotage enemy buildings",
                                 TechEffectType.WallClimbing => "needs a \"role\" or a \"unit\": which units can climb walls",
+                                TechEffectType.CutRoads => "needs a \"role\" or a \"unit\": which units can cut roads",
                                 TechEffectType.Glamour => "needs a \"role\" or a \"unit\": which units can weave illusions",
                                 TechEffectType.Plague => "needs a \"role\" or a \"unit\": whose blows carry the plague",
                                 TechEffectType.Darkness => "needs a \"role\" or a \"unit\": which units can cast darkness",
