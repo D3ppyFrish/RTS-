@@ -369,6 +369,8 @@ void fragment() {
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly.
             bool asleep = u.Asleep[i] > 0;
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
+            // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
+            else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
 
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);

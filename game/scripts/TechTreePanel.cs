@@ -217,6 +217,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.SpareWorkers => "Wild monsters leave your workers alone",
         TechEffectType.CutWebs => "Your units are never caught in webs",
         TechEffectType.BindWounds => $"Your units bind their own wounds {e.Ticks / Simulation.TicksPerSecond} seconds out of the fight",
+        TechEffectType.Stagger => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' blows stagger the struck for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds, once every {e.Wait / Simulation.TicksPerSecond} seconds at most",
         TechEffectType.Acid => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots splash acid: hits on the struck deal {e.Percent}% more for {e.Ticks / Simulation.TicksPerSecond} seconds",
         TechEffectType.Veterans => $"Your trained units that can evolve start with {e.Amount} experience",
         TechEffectType.Moonlight => $"By night, your units under the open sky heal {e.Percent}% of their hit points a second, even in a fight",

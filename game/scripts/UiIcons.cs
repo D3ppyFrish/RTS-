@@ -755,6 +755,12 @@ public static class UiIcons
             "............", ".kk..kk..kk.", "kSSkkSSkkSSk", "kkkkkkkkkkkk", "kiikkiikkiik", "kiIkkiIkkiIk",
             "kyykkyykkyyk", "kiIkkiIkkiIk", "kiikkiikkiik", ".kIk.kIk.kIk", "..k...k...k.", "............",
         },
+        // Staggering blows (the Dwarves): an iron war hammer, and the stars of the one it struck.
+        ["stagger"] = new[]
+        {
+            "y.........y.", ".y..kkkk.y..", "...kiiiik...", "..kiIiiIik..", "..kiiiiiik..", "...kkbbkk...",
+            "....kbbk..y.", "....kbbk.yky", "....kbbk..y.", "....kbBk....", "....kBBk....", ".....kk.....",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",

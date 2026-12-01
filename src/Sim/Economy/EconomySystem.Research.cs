@@ -160,6 +160,14 @@ public sealed partial class EconomySystem
     public (int Percent, int Ticks) AcidOf(int player, UnitDef def) =>
         Find(player) is { } p ? (p.AcidPercent[def.Index], p.AcidTicks[def.Index]) : (0, 0);
 
+    /// <summary>
+    /// The player's Staggering blows for units of this type (a <see cref="TechEffectType.Stagger"/> tech): for how many
+    /// ticks a blow of theirs staggers the struck, and for how many ticks from then the struck cannot be staggered again;
+    /// (0, 0) if their blows do not stagger.
+    /// </summary>
+    public (int Ticks, int Every) StaggerOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.StaggerTicks[def.Index], p.StaggerEvery[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -361,6 +369,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.Ward);
         Array.Clear(p.Swarm);
         Array.Clear(p.AcidPercent);
+        Array.Clear(p.StaggerTicks);
+        Array.Clear(p.StaggerEvery);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -469,6 +479,15 @@ public sealed partial class EconomySystem
                             {
                                 p.AcidPercent[d.Index] = Math.Max(p.AcidPercent[d.Index], e.Percent);
                                 p.AcidTicks[d.Index] = Math.Max(p.AcidTicks[d.Index], e.Ticks);
+                            }
+                        break;
+                    case TechEffectType.Stagger:
+                        // Several stagger techs on one type: the longest stagger, and the shortest wait after it.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.StaggerTicks[d.Index] = Math.Max(p.StaggerTicks[d.Index], e.Ticks);
+                                p.StaggerEvery[d.Index] = p.StaggerEvery[d.Index] == 0 ? e.Wait : Math.Min(p.StaggerEvery[d.Index], e.Wait);
                             }
                         break;
                     case TechEffectType.Ward:
