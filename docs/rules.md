@@ -1547,12 +1547,21 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   burnt down under it takes the stride with it, and a grove the druids grow by a road makes one. Elf archers that loose
   from the edge of a wood and fall back into it outrun what chases them, and a war band can cross a forest faster than
   the road round it. The unit panel says "striding through the woods" for a moving unit that strides.
+- **Grasping roots** (`elf_roots`, 60 wood and 40 food, 40 seconds, needs Thornwood and Basic magic; the `entangle` tech
+  effect with a `unit`, `seconds` and `every`, `CombatSystem.Roots.cs`, `RootsTests`): the druids sing to the roots under
+  the enemy's feet. Once researched, a druid's thorny bolt that lands on an enemy unit (not stopped by a shield) standing
+  on dry ground **roots it to the spot for 3 seconds**: it cannot walk, chase or run (through `UnitStore.Stunned`, as a
+  stagger holds a unit), but it still strikes and shoots whatever it reaches, so it is a hold, not a stun. It then tears
+  free and **cannot be rooted again for 8 seconds** from the bolt, so one druid cannot pin one foe for good. Machines,
+  ships, heroes, illusions, units aboard and anything standing with its feet in water are not held. A druid behind the
+  archers slows the head of a charge for them to shoot at, and holds a fleeing rider for the wardens to catch. The game
+  draws a rooted unit sunk to the ankles and twisting to tear free, and its panel says "held by grasping roots".
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil and Woodland stride, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride and Grasping roots, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 

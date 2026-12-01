@@ -180,6 +180,14 @@ public sealed partial class EconomySystem
     public (int Ticks, int Every) StaggerOf(int player, UnitDef def) =>
         Find(player) is { } p ? (p.StaggerTicks[def.Index], p.StaggerEvery[def.Index]) : (0, 0);
 
+    /// <summary>
+    /// The player's Grasping roots for units of this type (a <see cref="TechEffectType.Entangle"/> tech): for how many ticks
+    /// a hit of theirs roots the struck to the spot, and for how many ticks from then the struck cannot be rooted again;
+    /// (0, 0) if their hits do not root.
+    /// </summary>
+    public (int Ticks, int Every) EntangleOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.EntangleTicks[def.Index], p.EntangleEvery[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -385,6 +393,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.AcidPercent);
         Array.Clear(p.StaggerTicks);
         Array.Clear(p.StaggerEvery);
+        Array.Clear(p.EntangleTicks);
+        Array.Clear(p.EntangleEvery);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -504,6 +514,15 @@ public sealed partial class EconomySystem
                             {
                                 p.StaggerTicks[d.Index] = Math.Max(p.StaggerTicks[d.Index], e.Ticks);
                                 p.StaggerEvery[d.Index] = p.StaggerEvery[d.Index] == 0 ? e.Wait : Math.Min(p.StaggerEvery[d.Index], e.Wait);
+                            }
+                        break;
+                    case TechEffectType.Entangle:
+                        // Several root techs on one type: the longest hold, and the shortest wait after it.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.EntangleTicks[d.Index] = Math.Max(p.EntangleTicks[d.Index], e.Ticks);
+                                p.EntangleEvery[d.Index] = p.EntangleEvery[d.Index] == 0 ? e.Wait : Math.Min(p.EntangleEvery[d.Index], e.Wait);
                             }
                         break;
                     case TechEffectType.Ward:

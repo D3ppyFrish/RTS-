@@ -522,6 +522,9 @@ public sealed class UnitStore
     /// <summary>Ticks left of the stagger a blow put the unit in (the Dwarves' Staggering blows), and ticks until it can be
     /// staggered again; 0 for none (see <c>CombatSystem.Stagger.cs</c>).</summary>
     public int[] Staggered = Array.Empty<int>(), StaggerFree = Array.Empty<int>();
+    /// <summary>Ticks left of the roots holding the unit to the spot (the Elves' Grasping roots), and ticks until it can be
+    /// rooted again; 0 for none (see <c>CombatSystem.Roots.cs</c>).</summary>
+    public int[] Entangled = Array.Empty<int>(), EntangleFree = Array.Empty<int>();
     /// <summary>Ticks left of the dash after the unit shed its tail (the Reptilians' Shed tail), and ticks until its tail
     /// has grown back; 0 for none (see <c>CombatSystem.ShedTail.cs</c>).</summary>
     public int[] Dashing = Array.Empty<int>(), TailWait = Array.Empty<int>();
@@ -646,7 +649,7 @@ public sealed class UnitStore
         SmokeWait[i] = CaltropWait[i] = StepWait[i] = SabotageWait[i] = 0;
         Illusion[i] = GlamourWait[i] = DarkWait[i] = CurseWait[i] = SleepWait[i] = Asleep[i] = WardWait[i] = Called[i] = 0;
         Marching[i] = Winded[i] = MarchWait[i] = 0;
-        Penned[i] = PenFor[i] = RunStage[i] = RunDef[i] = Tired[i] = Webbed[i] = WebPace[i] = Hobbled[i] = HobblePace[i] = Bewitched[i] = BewitchCut[i] = Corroded[i] = CorrodeMore[i] = Staggered[i] = StaggerFree[i] = Dashing[i] = TailWait[i] = Poisoned[i] = PoisonRate[i] = SpitWait[i] = 0;
+        Penned[i] = PenFor[i] = RunStage[i] = RunDef[i] = Tired[i] = Webbed[i] = WebPace[i] = Hobbled[i] = HobblePace[i] = Bewitched[i] = BewitchCut[i] = Corroded[i] = CorrodeMore[i] = Staggered[i] = StaggerFree[i] = Entangled[i] = EntangleFree[i] = Dashing[i] = TailWait[i] = Poisoned[i] = PoisonRate[i] = SpitWait[i] = 0;
         Plagued[i] = PlagueFree[i] = 0;
         Molting[i] = Soft[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
@@ -751,7 +754,7 @@ public sealed class UnitStore
             Mix(SmokeWait[i]); Mix(CaltropWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(CurseWait[i]); Mix(SleepWait[i]); Mix(Asleep[i]); Mix(WardWait[i]); Mix(Called[i]);
             Mix(Marching[i]); Mix(Winded[i]); Mix(MarchWait[i]);
-            Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(SpitWait[i]);
+            Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
@@ -793,7 +796,7 @@ public sealed class UnitStore
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; CurseWait[to] = CurseWait[from]; SleepWait[to] = SleepWait[from]; Asleep[to] = Asleep[from]; WardWait[to] = WardWait[from]; Called[to] = Called[from];
         Marching[to] = Marching[from]; Winded[to] = Winded[from]; MarchWait[to] = MarchWait[from];
         ChargeMark[to] = ChargeMark[from]; ChargeLeft[to] = ChargeLeft[from]; ChargeBlow[to] = ChargeBlow[from];
-        Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Corroded[to] = Corroded[from]; CorrodeMore[to] = CorrodeMore[from]; Staggered[to] = Staggered[from]; StaggerFree[to] = StaggerFree[from]; Dashing[to] = Dashing[from]; TailWait[to] = TailWait[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; SpitWait[to] = SpitWait[from];
+        Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Corroded[to] = Corroded[from]; CorrodeMore[to] = CorrodeMore[from]; Staggered[to] = Staggered[from]; StaggerFree[to] = StaggerFree[from]; Entangled[to] = Entangled[from]; EntangleFree[to] = EntangleFree[from]; Dashing[to] = Dashing[from]; TailWait[to] = TailWait[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; SpitWait[to] = SpitWait[from];
         Plagued[to] = Plagued[from]; PlagueFree[to] = PlagueFree[from];
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
@@ -842,7 +845,7 @@ public sealed class UnitStore
         Array.Resize(ref Marching, capacity); Array.Resize(ref Winded, capacity); Array.Resize(ref MarchWait, capacity);
         Array.Resize(ref ChargeMark, capacity); Array.Resize(ref ChargeLeft, capacity); Array.Resize(ref ChargeBlow, capacity);
         Array.Resize(ref Penned, capacity); Array.Resize(ref PenFor, capacity); Array.Resize(ref RunStage, capacity);
-        Array.Resize(ref RunDef, capacity); Array.Resize(ref Tired, capacity); Array.Resize(ref Webbed, capacity); Array.Resize(ref WebPace, capacity); Array.Resize(ref Hobbled, capacity); Array.Resize(ref HobblePace, capacity); Array.Resize(ref Bewitched, capacity); Array.Resize(ref BewitchCut, capacity); Array.Resize(ref Corroded, capacity); Array.Resize(ref CorrodeMore, capacity); Array.Resize(ref Staggered, capacity); Array.Resize(ref StaggerFree, capacity); Array.Resize(ref Dashing, capacity); Array.Resize(ref TailWait, capacity); Array.Resize(ref Poisoned, capacity); Array.Resize(ref PoisonRate, capacity); Array.Resize(ref SpitWait, capacity);
+        Array.Resize(ref RunDef, capacity); Array.Resize(ref Tired, capacity); Array.Resize(ref Webbed, capacity); Array.Resize(ref WebPace, capacity); Array.Resize(ref Hobbled, capacity); Array.Resize(ref HobblePace, capacity); Array.Resize(ref Bewitched, capacity); Array.Resize(ref BewitchCut, capacity); Array.Resize(ref Corroded, capacity); Array.Resize(ref CorrodeMore, capacity); Array.Resize(ref Staggered, capacity); Array.Resize(ref StaggerFree, capacity); Array.Resize(ref Entangled, capacity); Array.Resize(ref EntangleFree, capacity); Array.Resize(ref Dashing, capacity); Array.Resize(ref TailWait, capacity); Array.Resize(ref Poisoned, capacity); Array.Resize(ref PoisonRate, capacity); Array.Resize(ref SpitWait, capacity);
         Array.Resize(ref Plagued, capacity); Array.Resize(ref PlagueFree, capacity);
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);

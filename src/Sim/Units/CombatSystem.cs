@@ -281,6 +281,7 @@ public sealed partial class CombatSystem
         StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
+        StepRoots(); // the Elves' grasping roots letting go (CombatSystem.Roots.cs)
         StepTails(); // the Reptilians' dashes after a shed tail, and tails growing back (CombatSystem.ShedTail.cs)
         StepLurkers();
         StepSmoke();
@@ -1093,6 +1094,7 @@ public sealed partial class CombatSystem
                 Infect(i, def, t); // Clan Kage's plague (CombatSystem.Plague.cs)
                 Corrode(i, def, t); // the Deepfolk's Corrosive spit (CombatSystem.Acid.cs)
                 Stagger(i, def, t); // the Dwarves' Staggering blows (CombatSystem.Stagger.cs)
+                Entangle(i, def, t); // the Elves' Grasping roots (CombatSystem.Roots.cs)
             }
         }
         // The unit answers the nearest of the tick's attackers (ties to the lowest id), whoever struck first.

@@ -371,6 +371,12 @@ void fragment() {
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
+            // Held by the Elves' grasping roots: sunk to the ankles in the ground, twisting to tear free.
+            else if (u.Entangled[i] > 0)
+            {
+                y -= 0.18f;
+                yaw += Mathf.Sin(_time * 22f + id) * 0.12f;
+            }
 
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);

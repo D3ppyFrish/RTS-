@@ -303,6 +303,12 @@ public static class UiIcons
             "..kk....kk..", ".kgGk..kgGk.", "kgGgGkkgGgGk", "kGgkkkkkkgGk", "kbkkwkkwkkbk", "kbkwykkykwbk",
             "kbkkwkkwkkbk", "kbkgkkkkgkbk", "kbkGgGgGgkbk", "kbk.kgGk.kbk", "kbk..kk..kbk", "kkk......kkk",
         },
+        // Grasping roots: a boot held fast by roots wound round it, coming up out of the ground.
+        ["roots"] = new[]
+        {
+            "....kkkk....", "....kSSk....", "....kSSk....", "....kSSk....", "..b.kSSkk.b.", ".bk.kbbbbkb.",
+            "..bkSSSSSkb.", "...kbbbbbbk.", "..kkkkkkkkk.", "gbGbgbbgbGbg", ".b..b.bb..b.", "b..b...b..b.",
+        },
         // Woodland stride: a running deer's leg and hoof between two trunks, leaves above.
         ["woodland_stride"] = new[]
         {

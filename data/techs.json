@@ -96,6 +96,10 @@
 //                                         (see "Blood in the water" in docs/rules.md)
 //   stride        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk moves percent faster (see "Woodland stride" in docs/rules.md)
+//   entangle      { role or unit, seconds, every }  a hit of those units landing on an enemy unit standing on dry
+//                                         ground roots it to the spot: for seconds it cannot walk (it still strikes and
+//                                         shoots), and it cannot be rooted again for every seconds from the hit (see
+//                                         "Grasping roots" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
 //                                         the open sky heals percent of its most hit points a second, even in a fight
 //                                         (see "Moonlit revels" in docs/rules.md)
@@ -202,6 +206,9 @@
   { "id": "elf_stride", "icon": "woodland_stride", "name": "Woodland stride", "faction": "elves", "description": "The glade folk learn the deer's paths between the trunks. A unit of yours within 3 blocks of a tree trunk moves a third faster again, in the woods and along their edges. Strike from a wood and be back in it before the enemy catches you, or plant a grove by the road your army takes.",
     "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "elf_veil" ],
     "effects": [ { "type": "stride", "radius": 3, "percent": 33 } ] },
+  { "id": "elf_roots", "icon": "roots", "name": "Grasping roots", "faction": "elves", "description": "The druids sing to the roots under the enemy's feet. A druid's thorny bolt that strikes an enemy standing on dry ground roots it to the spot for 3 seconds: it can still strike and shoot what it reaches, but cannot walk, chase or run. It then tears free and cannot be rooted again for 8 seconds, so a druid slows a charge for your archers to shoot, or holds a fleeing foe for your wardens to catch. Machines, ships, heroes and anything standing in water are not held.",
+    "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_thornwood", "basic_magic" ],
+    "effects": [ { "type": "entangle", "unit": "druid", "seconds": 3, "every": 8 } ] },
 
   { "id": "reptile_lurkers", "icon": "lurk", "name": "Lurkers' strike", "faction": "reptilians", "description": "The brood learns to wait under the water. A unit of yours lying hidden in the water strikes twice as hard with its first blow coming up out of it, so a pool your shamans flood across the enemy's road is an ambush.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40,
