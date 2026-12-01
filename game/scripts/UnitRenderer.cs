@@ -366,12 +366,15 @@ void fragment() {
             else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
             var team = TeamColors[u.Owner[i] & 7];
+            // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly.
+            bool asleep = u.Asleep[i] > 0;
+            if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
 
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[u.Owner[i] & 7][u.Def[i]];
             float d2 = at.DistanceSquaredTo(eye);
-            if (detailed && camera != null && pale == 0f && sick == 0f && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2))
+            if (detailed && camera != null && pale == 0f && sick == 0f && !asleep && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2))
             {
                 if (id >= _phaseById.Length)
                 {
@@ -388,7 +391,7 @@ void fragment() {
                 if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _time, id))
                     continue;
             }
-            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick);
+            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep);
         }
         foreach (var town in _sim.Cities.Towns)
             if (_fog.HasSeen(town.X, town.Z)) WriteTotem(town, bs);
@@ -421,13 +424,23 @@ void fragment() {
     /// Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>; a negative
     /// <paramref name="sick"/> is the swarm frenzy's red instead of the plague's green.
     /// </summary>
-    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f)
+    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f, bool lying = false)
     {
         int o = b.Count++ * FloatsPerInstance;
         var buf = b.Buffer;
-        buf[o + 0] = c; buf[o + 1] = 0; buf[o + 2] = s; buf[o + 3] = x;
-        buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = y;
-        buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
+        if (lying)
+        {
+            // Turned by yaw, then tipped over onto its side (a quarter turn about its forward axis).
+            buf[o + 0] = 0; buf[o + 1] = -c; buf[o + 2] = s; buf[o + 3] = x;
+            buf[o + 4] = 1; buf[o + 5] = 0; buf[o + 6] = 0; buf[o + 7] = y;
+            buf[o + 8] = 0; buf[o + 9] = s; buf[o + 10] = c; buf[o + 11] = z;
+        }
+        else
+        {
+            buf[o + 0] = c; buf[o + 1] = 0; buf[o + 2] = s; buf[o + 3] = x;
+            buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = y;
+            buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
+        }
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;
         buf[o + 16] = tint.R; buf[o + 17] = tint.G; buf[o + 18] = tint.B; buf[o + 19] = sick < 0f ? 6f - sick : sick > 0f ? 4f + sick : pale > 0f ? 2f + pale : 1f;
     }

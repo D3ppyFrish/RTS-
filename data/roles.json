@@ -78,6 +78,12 @@
 // every hit on it deals "more" percent more, and its owner cannot repair it. Each caster then waits "wait" seconds before
 // the next. First guesses for playtesting.
 //
+// slumber: units that can cast an enchanted sleep (a tech's slumber effect, the Fey's Enchanted sleep, their enchanters)
+// cast it on a spot up to "range" columns off, for "mana" mana: up to "most" units hostile to the caster's side within
+// "radius" columns and "height" levels of it (the nearest first; no ships, machines, heroes or illusions) fall asleep
+// for "time" seconds. A sleeper neither walks, fights nor works, and anything that hurts it wakes it. Each caster then
+// waits "wait" seconds before the next. First guesses for playtesting.
+//
 // ward: units that can carve runes of warding (a tech's ward effect, the Dwarves' Runes of warding, their runesmiths) carve
 // a rune on a spot up to "range" columns off, for "mana" mana: for "time" seconds it glows "radius" columns round and
 // "height" levels up and down, and every blow or shot landing on a unit of the carver's side (or a side at peace with it)
@@ -103,6 +109,7 @@
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "darkness": { "range": 10, "radius": 4, "height": 2, "time": 12, "sight": 2, "mana": 20, "wait": 60 },
   "curse": { "range": 10, "time": 30, "more": 50, "mana": 25, "wait": 60 },
+  "slumber": { "range": 10, "radius": 3, "height": 2, "time": 10, "most": 12, "mana": 30, "wait": 60 },
   "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },

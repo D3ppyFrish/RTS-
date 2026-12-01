@@ -68,7 +68,7 @@ public sealed partial class AiPlayer
     {
         "farming", "tools", "crop_rotation", "deep_warrens", "horse_breeding", "roads", "carts", "archery", "masonry",
         "settler_guilds", "settler_bell", "settler_veterans", "orc_beast_pens", "orc_war_drums", "orc_blood_rage", "deep_chitin", "deep_swarm", "deep_acid", "sapping", "basic_magic", "smelting",
-        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>What the player has, counted once each time Hard looks at its economy.</summary>

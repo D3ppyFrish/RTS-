@@ -44,6 +44,9 @@
 //                                         darkness in roles.json)
 //   curse         { role or unit }        those units can curse a rival building near them: every hit on it lands harder
 //                                         and its owner cannot repair it for a while (numbers: curse in roles.json)
+//   slumber       { role or unit }        those units can cast an enchanted sleep on a spot near them: enemies there neither
+//                                         walk, fight nor work until it wears off or they are hurt (numbers: slumber in
+//                                         roles.json)
 //   ward          { role or unit }        those units can carve a rune of warding on a spot near them: blows landing on
 //                                         their side's units standing on it deal less (numbers: ward in roles.json)
 //   swarm         { role or unit, fighters, percent, most, radius }  those units strike percent harder for each other
@@ -272,6 +275,10 @@
   { "id": "fey_moonlight", "icon": "moonlight", "name": "Moonlit revels", "faction": "fey", "description": "The Fey were made for the night. By night, a unit of yours under the open sky gets back 2% of its most hit points every second, even in a fight; at dawn and dusk, by day, underground or under a roof it heals as ever. A Fey army met at night keeps standing up again, so strike them by day.",
     "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "fey_glamour" ],
     "effects": [ { "type": "moonlight", "percent": 2 } ] },
+
+  { "id": "fey_slumber", "icon": "slumber", "name": "Enchanted sleep", "faction": "fey", "description": "Enchanters learn the old lullabies. An enchanter casts an enchanted sleep on a spot up to 10 columns off: up to 12 enemy units within 3 columns of it fall asleep for 10 seconds, and neither walk, fight nor work. Anything that hurts a sleeper wakes it, so strike the ones you want first, or slip past while they sleep. Heroes, ships and machines do not sleep. 30 mana; each enchanter then needs 60 seconds.",
+    "cost": { "food": 60, "wood": 40, "iron": 10 }, "researchTime": 45, "requires": [ "fey_glamour" ],
+    "effects": [ { "type": "slumber", "unit": "enchanter" } ] },
 
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",

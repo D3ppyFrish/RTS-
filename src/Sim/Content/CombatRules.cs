@@ -97,6 +97,8 @@ public sealed class CombatRules
     public DarknessRules Darkness { get; internal set; } = new();
     /// <summary>How far, how hard and how long Clan Kage's shadow casters curse buildings (see <see cref="CurseRules"/>).</summary>
     public CurseRules Curse { get; internal set; } = new();
+    /// <summary>How far, how wide and how long the Fey's enchanters cast an enchanted sleep (see <see cref="SlumberRules"/>).</summary>
+    public SlumberRules Slumber { get; internal set; } = new();
     /// <summary>How far, how wide, how long and how much the Dwarves' runes of warding ward (see <see cref="WardRules"/>).</summary>
     public WardRules Ward { get; internal set; } = new();
 
@@ -331,6 +333,29 @@ public sealed class CurseRules
     /// <summary>Mana a curse costs.</summary>
     public int Mana { get; internal set; } = 25;
     /// <summary>Ticks a caster waits, from the casting, before it can curse again.</summary>
+    public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Enchanted sleep (a tech's <see cref="TechEffectType.Slumber"/> effect, the Fey's enchanters): a caster casts a sleep on
+/// a spot near it, and up to <see cref="Most"/> units hostile to its side within <see cref="Radius"/> columns and
+/// <see cref="Height"/> levels of it fall asleep for <see cref="Ticks"/> (see <c>Units/CombatSystem.Slumber.cs</c>).
+/// </summary>
+public sealed class SlumberRules
+{
+    /// <summary>Most columns from the caster to the spot.</summary>
+    public int Range { get; internal set; } = 10;
+    /// <summary>Columns round the spot within which units fall asleep.</summary>
+    public int Radius { get; internal set; } = 3;
+    /// <summary>Levels up and down from the spot within which units fall asleep.</summary>
+    public int Height { get; internal set; } = 2;
+    /// <summary>Ticks the sleep lasts, unless the sleeper is hurt.</summary>
+    public int Ticks { get; internal set; } = 10 * Simulation.TicksPerSecond;
+    /// <summary>Most units one casting puts to sleep, the nearest the spot first.</summary>
+    public int Most { get; internal set; } = 12;
+    /// <summary>Mana a casting costs.</summary>
+    public int Mana { get; internal set; } = 30;
+    /// <summary>Ticks a caster waits, from the casting, before it can cast again.</summary>
     public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
 }
 

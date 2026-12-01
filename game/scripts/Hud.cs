@@ -118,7 +118,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -859,6 +859,17 @@ public partial class Hud : CanvasLayer
         _darkButton.Pressed += () => _control.ToggleDarkness();
         _darkButton.Visible = false;
         column.AddChild(_darkButton);
+        var sleep = _sim.Content.Combat.Slumber;
+        _sleepButton = MakeToolButton("Enchanted sleep  [Ctrl+Q]");
+        _sleepButton.Name = "slumber";
+        _sleepButton.Icon = UiIcons.Get("slumber");
+        _sleepButton.TooltipText = $"Click a spot up to {sleep.Range} columns from an enchanter: up to {sleep.Most} enemy units within " +
+            $"{sleep.Radius} columns of it fall asleep for {sleep.Ticks / Simulation.TicksPerSecond} seconds, and neither walk, fight nor work. " +
+            "Anything that hurts a sleeper wakes it. Heroes, ships and machines do not sleep. " +
+            $"{sleep.Mana} mana; each enchanter then needs {sleep.WaitTicks / Simulation.TicksPerSecond} seconds. (The Fey, needs Enchanted sleep.)";
+        _sleepButton.Pressed += () => _control.ToggleSlumber();
+        _sleepButton.Visible = false;
+        column.AddChild(_sleepButton);
         var curse = _sim.Content.Combat.Curse;
         _curseButton = MakeToolButton("Curse of ruin  [Ctrl+R]");
         _curseButton.Name = "curse";
@@ -1742,6 +1753,33 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Enchanted sleep button: shown with enchanters that can cast a sleep selected, greyed out with the seconds left
+    /// until the first is ready, or the mana it needs.
+    /// </summary>
+    private void RefreshSlumber()
+    {
+        var casters = _control.OwnSleepers();
+        bool tool = _control.Tool == PlayerControl.ToolMode.Slumber;
+        _sleepButton.Visible = casters.Count > 0 || tool;
+        _sleepButton.SetPressedNoSignal(tool);
+        if (casters.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in casters)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToSlumber(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.SleepWait[i]));
+        }
+        int mana = _sim.Content.Combat.Slumber.Mana;
+        bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
+        _sleepButton.Disabled = (ready == 0 || poor) && !tool;
+        _sleepButton.Text = ready == 0 && wait != int.MaxValue ? $"Sleep ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : poor ? $"Enchanted sleep: needs {mana} mana"
+            : "Enchanted sleep  [Ctrl+Q]";
+    }
+
+    /// <summary>
     /// The Curse of ruin button: shown with shadow casters that can curse selected, greyed out with the seconds left until
     /// the first is ready, or the mana it needs.
     /// </summary>
@@ -1969,6 +2007,7 @@ public partial class Hud : CanvasLayer
         RefreshGlamour();
         RefreshShadowStep();
         RefreshDarkness();
+        RefreshSlumber();
         RefreshCurse();
         RefreshWard();
         RefreshFairyPath();
@@ -2934,6 +2973,18 @@ public partial class Hud : CanvasLayer
                        }) +
                        $"\nEnemies within {rules.Radius} columns of it see only {rules.Sight} columns for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.Slumber:
+            {
+                var rules = _sim.Content.Combat.Slumber;
+                return (_control.SleepHere() switch
+                       {
+                           SleepResult.Ok => "Enchanted sleep: click to cast it here",
+                           SleepResult.TooFar => $"Enchanted sleep: too far (at most {rules.Range} columns from a ready enchanter)",
+                           SleepResult.NoMana => $"Enchanted sleep: needs {rules.Mana} mana",
+                           _ => "Enchanted sleep: click a spot near an enchanter",
+                       }) +
+                       $"\nUp to {rules.Most} enemies within {rules.Radius} columns of it sleep for {rules.Ticks / Simulation.TicksPerSecond} seconds, or until hurt   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Curse:
             {
                 var rules = _sim.Content.Combat.Curse;
@@ -3007,7 +3058,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3064,6 +3115,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
+            if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
