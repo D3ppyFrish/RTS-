@@ -1811,6 +1811,24 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   at every level have each ready caster with the mana cast it on the rival archers and casters they see within its
   range, on the spot that blinds the most of them, if at least 2 (`AI/AiPlayer.Darkness.cs`, `DarkLeast`), and
   research it after Plague. Every number is a first guess to be tuned in playtests.
+- **Curse of ruin** (`kage_curse`, after Blinding dark; the `curse` tech effect, `Units/CombatSystem.Curse.cs`,
+  `CurseTests`; numbers in `curse` in `data/roles.json`): the design doc's shadow casters who "curse buildings". A ready
+  shadow caster curses a finished building of a rival's whose nearest column is up to 10 columns off (`CurseCommand`,
+  Ctrl+R or the Curse of ruin button, then click the building; of those selected, the ready caster nearest it casts).
+  Any building but a totem can be cursed, walls, gates, towers and bridges too, but not one hidden from the caster's
+  side (a hidden village's it has not found) nor one already cursed. For 30 seconds it is **cursed** (`Building.Cursed`):
+  - every hit on it, from anyone, deals 50% more (`CombatSystem.CursedDamage`, in `HitBuildingFrom`): blows, shots,
+    catapult stones, rams, blasts, kegs, fire, a felled tree and lightning alike, so a cursed gate or wall falls to a
+    siege far sooner;
+  - its owner cannot repair it (`EconomySystem.Repairable`): workers mending it stop, automatic workers leave it, and a
+    repair order on it does nothing until the curse lifts.
+
+  Casting costs 25 mana, and the caster then waits 60 seconds (`UnitStore.CurseWait`); beaten, running away, aboard a
+  ship or in a pen it cannot cast. The game draws violet motes rising up the cursed building's walls
+  (`SmokeRenderer.cs`), its panel says "Cursed" and for how long, and while you pick the building the hint says why one
+  will not do. Computer players at every level have each ready caster with the mana curse the rival building within its
+  reach that the most of their fighting units stand at (within 2 columns), if at least 2 (`AI/AiPlayer.Curse.cs`,
+  `CurseLeast`), and research it after Caltrops. Every number is a first guess to be tuned in playtests.
 - **Hidden villages** (`"hiddenVillage": 5` in `data/factions.json`, `FactionDef.HiddenVillage`;
   `VisionSystem.Villages.cs`): a trait of the clan's from the start, not a tech. With fog of war on, a rival does not see
   a building of theirs, finished, a site or a plan, even where its columns are in the rival's sight, until the rival has

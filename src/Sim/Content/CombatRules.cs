@@ -95,6 +95,8 @@ public sealed class CombatRules
 
     /// <summary>How far, how wide and how long Clan Kage's shadow casters cast darkness (see <see cref="DarknessRules"/>).</summary>
     public DarknessRules Darkness { get; internal set; } = new();
+    /// <summary>How far, how hard and how long Clan Kage's shadow casters curse buildings (see <see cref="CurseRules"/>).</summary>
+    public CurseRules Curse { get; internal set; } = new();
     /// <summary>How far, how wide, how long and how much the Dwarves' runes of warding ward (see <see cref="WardRules"/>).</summary>
     public WardRules Ward { get; internal set; } = new();
 
@@ -310,6 +312,25 @@ public sealed class DarknessRules
     /// <summary>Mana a pall costs.</summary>
     public int Mana { get; internal set; } = 20;
     /// <summary>Ticks a caster waits, from the casting, before it can cast again.</summary>
+    public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Curse of ruin (a tech's <see cref="TechEffectType.Curse"/> effect, Clan Kage's shadow casters): a caster curses a rival
+/// building near it, and for <see cref="Ticks"/> every hit on it deals <see cref="More"/> percent more and its owner cannot
+/// repair it (see <c>Units/CombatSystem.Curse.cs</c>).
+/// </summary>
+public sealed class CurseRules
+{
+    /// <summary>Most columns from the caster to the building's nearest column.</summary>
+    public int Range { get; internal set; } = 10;
+    /// <summary>Ticks the curse lasts.</summary>
+    public int Ticks { get; internal set; } = 30 * Simulation.TicksPerSecond;
+    /// <summary>Percent more that every hit on the cursed building deals.</summary>
+    public int More { get; internal set; } = 50;
+    /// <summary>Mana a curse costs.</summary>
+    public int Mana { get; internal set; } = 25;
+    /// <summary>Ticks a caster waits, from the casting, before it can curse again.</summary>
     public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
 }
 

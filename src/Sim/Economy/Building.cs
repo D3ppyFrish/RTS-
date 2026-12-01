@@ -99,6 +99,14 @@ public sealed class Building
     public int SabotagePlayer { get; internal set; } = -1;
 
     /// <summary>
+    /// Ticks it is still cursed (Clan Kage's Curse of ruin, see <see cref="CurseCommand"/>): every hit on it lands harder
+    /// and its owner cannot repair it. 0 when it is not.
+    /// </summary>
+    public int Cursed { get; internal set; }
+    /// <summary>The player who cursed it, or -1.</summary>
+    public int CursePlayer { get; internal set; } = -1;
+
+    /// <summary>
     /// Fairy paths (the Fey's, see <see cref="FairyPathCommand"/>): ticks a fairy ring still rests, after units went
     /// through it, before it takes more. 0 when it is ready.
     /// </summary>
@@ -317,7 +325,7 @@ public sealed class BuildingStore
             foreach (int s in b.Supply) Mix(s);
             foreach (int s in b.Due) Mix(s);
             Mix(b.RaidPlayer); Mix((int)b.Raid); Mix(b.RaidTicks); Mix(b.SmeltTicks);
-            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.PathWait); Mix(b.BellWait);
+            Mix(b.Sabotaged); Mix(b.SabotageWork); Mix(b.SabotagePlayer); Mix(b.Cursed); Mix(b.CursePlayer); Mix(b.PathWait); Mix(b.BellWait);
             Mix(b.Queue.Count);
             foreach (int q in b.Queue) Mix(q);
             Mix(b.TrainTicks);

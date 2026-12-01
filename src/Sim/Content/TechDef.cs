@@ -334,6 +334,12 @@ public enum TechEffectType : byte
     /// </summary>
     Darkness,
     /// <summary>
+    /// Clan Kage's Curse of ruin: matching units can curse a rival building near them (see <see cref="CurseCommand"/>):
+    /// for a while every hit on it lands harder and its owner cannot repair it. The numbers are in the role table
+    /// (<see cref="CombatRules.Curse"/>).
+    /// </summary>
+    Curse,
+    /// <summary>
     /// The Dwarves' Runes of warding: matching units can carve a rune of warding on a spot near them (see
     /// <see cref="WardCommand"/>): blows landing on their side's units standing on it deal less. The numbers are in the
     /// role table (<see cref="CombatRules.Ward"/>).

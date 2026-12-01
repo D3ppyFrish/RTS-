@@ -1350,7 +1350,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "ward", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "ward", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1461,6 +1461,18 @@ public static class ContentLoader
                     Sight = dark.Int("sight", 0, 16, 2),
                     Mana = dark.Int("mana", 0, 1000, 20),
                     WaitTicks = (dark.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "curse", "{ \"range\": 10, \"time\": 30, \"more\": 50, \"mana\": 25, \"wait\": 60 }") is { } curse)
+            {
+                curse.Keys("range", "time", "more", "mana", "wait");
+                combat.Curse = new CurseRules
+                {
+                    Range = curse.Int("range", 1, 100, 10),
+                    Ticks = (curse.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(30), required: false) * Tps).RoundToInt(),
+                    More = curse.Int("more", 0, 400, 50),
+                    Mana = curse.Int("mana", 0, 1000, 25),
+                    WaitTicks = (curse.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "ward", "{ \"range\": 8, \"radius\": 3, \"height\": 2, \"time\": 15, \"cut\": 35, \"mana\": 25, \"wait\": 50 }") is { } ward)
@@ -1703,6 +1715,7 @@ public static class ContentLoader
                     case TechEffectType.Glamour:
                     case TechEffectType.Plague:
                     case TechEffectType.Darkness:
+                    case TechEffectType.Curse:
                     case TechEffectType.Ward:
                     {
                         o.Keys("type", "role", "unit");
@@ -1724,6 +1737,7 @@ public static class ContentLoader
                                 TechEffectType.Glamour => "needs a \"role\" or a \"unit\": which units can weave illusions",
                                 TechEffectType.Plague => "needs a \"role\" or a \"unit\": whose blows carry the plague",
                                 TechEffectType.Darkness => "needs a \"role\" or a \"unit\": which units can cast darkness",
+                                TechEffectType.Curse => "needs a \"role\" or a \"unit\": which units can curse buildings",
                                 TechEffectType.Ward => "needs a \"role\" or a \"unit\": which units can carve runes of warding",
                                 _ => "needs a \"role\" or a \"unit\": which units can form the wall",
                             });

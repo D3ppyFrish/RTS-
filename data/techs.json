@@ -42,6 +42,8 @@
 //   darkness      { role or unit }        those units can cast a pall of darkness on a spot near them: enemies in it see
 //                                         and fight only what is right beside them, and it counts as shadow (numbers:
 //                                         darkness in roles.json)
+//   curse         { role or unit }        those units can curse a rival building near them: every hit on it lands harder
+//                                         and its owner cannot repair it for a while (numbers: curse in roles.json)
 //   ward          { role or unit }        those units can carve a rune of warding on a spot near them: blows landing on
 //                                         their side's units standing on it deal less (numbers: ward in roles.json)
 //   swarm         { role or unit, fighters, percent, most, radius }  those units strike percent harder for each other
@@ -219,6 +221,9 @@
   { "id": "kage_darkness", "icon": "darkness", "name": "Blinding dark", "faction": "kage", "description": "Shadow casters learn to call down the dark. A caster casts a pall of darkness on a spot up to 10 columns off: for 12 seconds, enemy units within 4 columns of it see nothing further than 2 columns, so their archers and casters cannot shoot out of it and nobody in it goes after anyone further off. Your own units see in it as ever, and it counts as shadow: no daylight weakens them there, and Shadow step can reach it. 20 mana; each caster then needs 60 seconds.",
     "cost": { "food": 50, "wood": 40, "iron": 10 }, "researchTime": 45, "requires": [ "kage_shadow_step" ],
     "effects": [ { "type": "darkness", "unit": "shadow_caster" } ] },
+  { "id": "kage_curse", "icon": "curse", "name": "Curse of ruin", "faction": "kage", "description": "Shadow casters learn to lay a curse of ruin on the enemy's works. A caster curses a finished enemy building up to 10 columns off: for 30 seconds every blow, shot and blast on it deals half as much again, and its owner cannot repair it. A cursed wall, gate or tower falls far sooner to a siege. 25 mana; each caster then needs 60 seconds.",
+    "cost": { "food": 60, "wood": 40, "iron": 15 }, "researchTime": 45, "requires": [ "kage_darkness" ],
+    "effects": [ { "type": "curse", "unit": "shadow_caster" } ] },
 
   { "id": "dwarf_grudges", "icon": "grudge", "name": "Book of Grudges", "faction": "dwarves", "description": "Every wrong is written down. An enemy that kills one of your units is marked with a grudge for the rest of its life, and your units deal it half as much damage again. A grudge is never forgotten: a marked enemy shows through the fog of war.",
     "cost": { "food": 40, "stone": 40 }, "researchTime": 40,

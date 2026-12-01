@@ -32,7 +32,8 @@ public sealed partial class EconomySystem
     /// totem). Every player can repair; no tech is needed.
     /// </summary>
     public bool Repairable(Building b) =>
-        b.Damaged && b.Def.Kind != BuildingKind.Totem && b.Owner >= 0 && b.Owner < Simulation.WildPlayer;
+        b.Damaged && b.Def.Kind != BuildingKind.Totem && b.Owner >= 0 && b.Owner < Simulation.WildPlayer
+        && b.Cursed == 0; // a cursed building cannot be mended until the curse lifts (CombatSystem.Curse.cs)
 
     /// <summary>True if the building was hit by another side less than <see cref="UnderFireTicks"/> ago: repairs to it go slowly.</summary>
     public bool UnderFire(Building b) => b.LastHit >= 0 && _sim.Tick - b.LastHit < UnderFireTicks;

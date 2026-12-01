@@ -18,7 +18,8 @@ namespace Rts.Game;
 /// on the ground as wide as the rune wards, a rune cut across its middle and sparks rising from it, where you can see it.
 /// Clan Kage's caltrops (see <see cref="CombatSystem.Caltrops"/>) as little four-pointed iron spikes strewn over the ground
 /// they cover, where you can see it and, under the fog of war, only when they are your side's or an ally's (the enemy
-/// does not see them).
+/// does not see them). Buildings cursed by Clan Kage's Curse of ruin (see <see cref="Rts.Sim.Economy.Building.Cursed"/>) as
+/// glowing violet motes rising up their walls, where you can see the building.
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -31,7 +32,7 @@ varying float v_shade;
 varying float v_world_y;
 varying float v_dark;
 void vertex() {
-    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness, 4 for a rune of warding, 5 for caltrops
+    vec4 c = INSTANCE_CUSTOM; // x: seed, y: how thick the cloud is (0 to 1), z: how far it has swelled (0 to 1), w: 1 for shadow, 2 for fey light, 3 for darkness, 4 for a rune of warding, 5 for caltrops, 6 for a curse
     v_dark = c.w;
     float t = TIME * 0.6 + c.x * 40.0;
     vec3 churn = vec3(sin(t), sin(t * 0.7 + 1.3) * 0.5 + 0.5, cos(t * 0.8)) * 0.18;
@@ -49,8 +50,9 @@ void fragment() {
     float pulse = 0.85 + 0.15 * sin(TIME * 3.0 + v_shade * 20.0);
     vec3 rune = vec3(1.0, 0.78, 0.30) * pulse + vec3(0.15, 0.10, 0.0) * fract(v_shade * 9.0);
     vec3 iron = vec3(0.30, 0.31, 0.34) + vec3(0.22, 0.21, 0.20) * fract(v_shade * 17.0);
-    ALBEDO = v_dark > 4.5 ? iron : v_dark > 3.5 ? rune : v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
-    ALPHA = v_dark > 4.5 ? v_alpha : v_dark > 3.5 ? v_alpha * 0.9 : v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
+    vec3 hex = vec3(0.62, 0.22, 0.95) * pulse + vec3(0.25, 0.10, 0.20) * fract(v_shade * 7.0);
+    ALBEDO = v_dark > 5.5 ? hex : v_dark > 4.5 ? iron : v_dark > 3.5 ? rune : v_dark > 2.5 ? night : v_dark > 1.5 ? fey : mix(grey, shadow, v_dark);
+    ALPHA = v_dark > 5.5 ? v_alpha * 0.85 : v_dark > 4.5 ? v_alpha : v_dark > 3.5 ? v_alpha * 0.9 : v_dark > 2.5 ? v_alpha * 0.66 : v_dark > 1.5 ? v_alpha * 0.75 : v_alpha * mix(0.7, 0.55, v_dark);
 }
 ";
 
@@ -65,6 +67,9 @@ void fragment() {
 
     /// <summary>Spikes strewn for each patch of caltrops, and the voxels drawn for each spike.</summary>
     private const int Spikes = 26, SpikeVoxels = 3;
+
+    /// <summary>Motes drawn round each cursed building.</summary>
+    private const int CurseMotes = 48;
 
     /// <summary>Puffs drawn at each end of a shadow step.</summary>
     private const int StepPuffs = 22;
@@ -132,9 +137,37 @@ void fragment() {
         var spiked = new List<CombatSystem.CaltropPatch>();
         foreach (var p in _sim.Combat.Caltrops)
             if (_sim.Combat.SeesCaltrops(PlayerControl.LocalPlayer, p) && _fog.Sees(p.X.FloorToInt(), p.Z.FloorToInt())) spiked.Add(p);
+        var cursed = new List<Rts.Sim.Economy.Building>();
+        foreach (var b in _sim.Buildings.All)
+            if (b.Cursed > 0 && _fog.Sees((b.X + b.MaxX) / 2, (b.Z + b.MaxZ) / 2) && !_sim.Vision.HiddenFrom(PlayerControl.LocalPlayer, b))
+                cursed.Add(b);
         _multi.InstanceCount = shown.Count * Puffs + ends.Count * StepPuffs + palls.Count * PallPuffs + runes.Count * RuneVoxels
-                               + spiked.Count * Spikes * SpikeVoxels;
+                               + spiked.Count * Spikes * SpikeVoxels + cursed.Count * CurseMotes;
         int k = 0;
+        float now = _sim.Tick / tps;
+        foreach (var b in cursed)
+        {
+            float thick = Mathf.Clamp(b.Cursed / tps / Thin, 0f, 1f);
+            float x0 = b.X, x1 = b.MaxX + 1, z0 = b.Z, z1 = b.MaxZ + 1, high = Math.Max(2, b.Shape.Height);
+            float round = 2 * (x1 - x0 + z1 - z0);
+            for (int p = 0; p < CurseMotes; p++)
+            {
+                // Each mote its own place round the walls, rising up them and starting again from the foot.
+                uint h = Hash((uint)(b.Id * 7919 + p * 1013));
+                float along = (h & 1023) / 1023f * round;
+                float x, z;
+                if (along < x1 - x0) (x, z) = (x0 + along, z0 - 0.2f);
+                else if ((along -= x1 - x0) < z1 - z0) (x, z) = (x1 + 0.2f, z0 + along);
+                else if ((along -= z1 - z0) < x1 - x0) (x, z) = (x1 - along, z1 + 0.2f);
+                else (x, z) = (x0 - 0.2f, z1 - (along - (x1 - x0)));
+                float rise = (now * 0.5f + ((h >> 10) & 1023) / 1023f * (high + 1)) % (high + 1);
+                float size = 0.22f + ((h >> 20) & 15) / 15f * 0.18f;
+                _multi.SetInstanceTransform(k, new Transform3D(Basis.FromScale(Vector3.One * size * (1f - rise / (high + 1) * 0.5f)),
+                    new Vector3(x, b.Y + 0.2f + rise, z) * s));
+                _multi.SetInstanceCustomData(k, new Color((h & 0xFFFF) / 65535f, thick, 1f, 6));
+                k++;
+            }
+        }
         var trops = _sim.Content.Combat.Caltrops;
         foreach (var p in spiked)
         {

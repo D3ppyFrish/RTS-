@@ -537,6 +537,17 @@ public sealed record GlamourCommand(int PlayerId, int[] Units) : UnitsCommand(Pl
 public sealed record DarknessCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Curse of ruin (Clan Kage's shadow casters, see <see cref="Content.TechEffectType.Curse"/>): the ready caster among
+/// <see cref="UnitsCommand.Units"/> nearest the rival building curses it, if it is within reach: for a while every hit on
+/// it lands harder and its owner cannot repair it (see <c>Units/CombatSystem.Curse.cs</c>).
+/// </summary>
+public sealed record CurseCommand(int PlayerId, int[] Units, int Building) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(CurseCommand? other) => base.Equals(other) && Building == other!.Building;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Building);
+}
+
+/// <summary>
 /// Runes of warding (the Dwarves' runesmiths, see <see cref="Content.TechEffectType.Ward"/>): the ready runesmith among the
 /// units nearest column (<paramref name="X"/>, <paramref name="Z"/>) carves a rune of warding there, and the blows that land
 /// on its side's units standing on it deal less (see <c>Units/CombatSystem.Wards.cs</c>).
