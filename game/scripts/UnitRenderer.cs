@@ -355,6 +355,8 @@ void fragment() {
                 pale = 0.45f + 0.2f * (0.5f + 0.5f * Mathf.Sin(_time * 6f + id));
                 y += 0.06f * Mathf.Sin(_time * 3f + id);
             }
+            // Outlined in the Fey's faerie fire: a pale witch-light that flickers quickly over it, to friend and foe alike.
+            if (pale == 0f && u.Glowing[i] > 0) pale = 0.4f + 0.3f * (0.5f + 0.5f * Mathf.Sin(_time * 13f + id * 1.7f));
             // Sick with Clan Kage's plague: a sickly green that comes and goes.
             float sick = pale == 0f && u.Plagued[i] > 0 ? 0.4f + 0.15f * (0.5f + 0.5f * Mathf.Sin(_time * 4f + id)) : 0f;
             // Eaten by the Deepfolk's acid: a fizzing green, quicker than the plague's.

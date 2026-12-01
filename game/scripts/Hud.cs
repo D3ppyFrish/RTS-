@@ -3223,6 +3223,7 @@ public partial class Hud : CanvasLayer
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Entangled[i] > 0) heals += " (held by grasping roots)"; // the Elves' Grasping roots
+            if (u.Glowing[i] > 0) heals += $" (outlined in faerie fire, {(u.Glowing[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Faerie fire
             if (u.Dashing[i] > 0) heals += " (shed its tail, darting off)"; // the Reptilians' Shed tail
             else if (u.TailWait[i] > 0) heals += $" (tail growing back, {(u.TailWait[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (u.Corroded[i] > 0) heals += $" (eaten by acid, {u.CorrodeMore[i]}% more from every hit, {(u.Corroded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Deepfolk's Corrosive spit

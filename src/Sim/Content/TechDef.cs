@@ -446,6 +446,13 @@ public enum TechEffectType : byte
     /// </summary>
     Entangle,
     /// <summary>
+    /// The Fey's Faerie fire: a shot of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the wisps) that lands on an enemy unit outlines it in witchfire for
+    /// <see cref="TechEffect.Ticks"/>: it cannot hide or lie in wait, the player sees it through the fog of war, and in the
+    /// dark it is seen as far as by day (see <c>Units/CombatSystem.FaerieFire.cs</c>).
+    /// </summary>
+    FaerieFire,
+    /// <summary>
     /// The Orcs' Grisly trophies: an enemy unit killed by a unit of the player's (by a blow, a shot or the bleeding it cut)
     /// shakes its own side's units near it <see cref="TechEffect.Percent"/> more than a death would (see
     /// <c>Units/CombatSystem.Trophies.cs</c>).

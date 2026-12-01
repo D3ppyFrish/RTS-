@@ -194,6 +194,12 @@ public sealed partial class EconomySystem
     public (int Ticks, int Every) EntangleOf(int player, UnitDef def) =>
         Find(player) is { } p ? (p.EntangleTicks[def.Index], p.EntangleEvery[def.Index]) : (0, 0);
 
+    /// <summary>
+    /// The player's Faerie fire for units of this type (a <see cref="TechEffectType.FaerieFire"/> tech): for how many ticks
+    /// a shot of theirs outlines the struck in witchfire; 0 if their shots do not.
+    /// </summary>
+    public int GlowOf(int player, UnitDef def) => Find(player) is { } p ? p.GlowTicks[def.Index] : 0;
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -406,6 +412,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.StaggerEvery);
         Array.Clear(p.EntangleTicks);
         Array.Clear(p.EntangleEvery);
+        Array.Clear(p.GlowTicks);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -534,6 +541,11 @@ public sealed partial class EconomySystem
                                 p.StaggerTicks[d.Index] = Math.Max(p.StaggerTicks[d.Index], e.Ticks);
                                 p.StaggerEvery[d.Index] = p.StaggerEvery[d.Index] == 0 ? e.Wait : Math.Min(p.StaggerEvery[d.Index], e.Wait);
                             }
+                        break;
+                    case TechEffectType.FaerieFire:
+                        // Several faerie fire techs on one type: the longest glow.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.GlowTicks[d.Index] = Math.Max(p.GlowTicks[d.Index], e.Ticks);
                         break;
                     case TechEffectType.Entangle:
                         // Several root techs on one type: the longest hold, and the shortest wait after it.

@@ -283,6 +283,7 @@ public sealed partial class CombatSystem
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
         StepRoots(); // the Elves' grasping roots letting go (CombatSystem.Roots.cs)
+        StepFaerieFire(); // the Fey's faerie fire going out (CombatSystem.FaerieFire.cs)
         StepTails(); // the Reptilians' dashes after a shed tail, and tails growing back (CombatSystem.ShedTail.cs)
         StepLurkers();
         StepSmoke();
@@ -553,7 +554,8 @@ public sealed partial class CombatSystem
                     if (monster && _sim.Monsters.Spares(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
                     if (!def.IsRanged && Math.Abs(dy) > MeleeSearchHeight) continue;
-                    Fix64 s = litPct > darkPct && cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt()) ? litSight : darkSight;
+                    // A unit outlined in faerie fire is in the light wherever it stands (CombatSystem.FaerieFire.cs).
+                    Fix64 s = litPct > darkPct && (u.Glowing[j] > 0 || cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt())) ? litSight : darkSight;
                     if (def.IsRanged && dy >= HighGround) s *= HighGroundBonus;
                     Fix64 dx = u.X[j] - x, dz = u.Z[j] - z;
                     if (Fix64.Abs(dx) > s || Fix64.Abs(dz) > s) continue;
@@ -1097,6 +1099,7 @@ public sealed partial class CombatSystem
                 Corrode(i, def, t); // the Deepfolk's Corrosive spit (CombatSystem.Acid.cs)
                 Stagger(i, def, t); // the Dwarves' Staggering blows (CombatSystem.Stagger.cs)
                 Entangle(i, def, t); // the Elves' Grasping roots (CombatSystem.Roots.cs)
+                Outline(i, def, t); // the Fey's Faerie fire (CombatSystem.FaerieFire.cs)
             }
         }
         // The unit answers the nearest of the tick's attackers (ties to the lowest id), whoever struck first.

@@ -1929,6 +1929,21 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.FaerieFire:
+                    {
+                        // { "type": "faerie_fire", "unit": "wisp", "seconds": 10 }: a shot of a matching unit that lands on an
+                        // enemy unit outlines it in witchfire for "seconds".
+                        o.Keys("type", "role", "unit", "seconds");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        int ticks = (o.Decimal("seconds", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        effects.Add(new TechEffect { Type = type, Role = role, Unit = unit, Ticks = Math.Max(1, ticks) });
+                        break;
+                    }
                     case TechEffectType.DeathRoll:
                         // { "type": "death_roll", "percent": 50 }: how much more a melee blow of the player's unit in the
                         // water deals on an enemy in the water who is not amphibious.
