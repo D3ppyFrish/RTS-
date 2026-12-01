@@ -429,6 +429,7 @@ public sealed class Simulation
                 _recording?.Add(Tick, c);
                 Apply(c);
             }
+        Evolution.GatherMentors(); // where the Settlers' mentors stand this tick, after its commands (evolving among them)
         Lap(-1);
         Sandbox.Step();
         Lap(0);

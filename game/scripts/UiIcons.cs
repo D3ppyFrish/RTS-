@@ -660,6 +660,12 @@ public static class UiIcons
             ".....y......", "....yyy.....", ".....y...k..", "........kik.", ".......kik..", "..kk..kik...",
             "..kikkik....", "...kiik.....", "..kkwkwkk...", ".kwwwkwwwk..", ".kwwwkwwwk..", "kkkkkkkkkkk.",
         },
+        // Mentors (the Settlers): a helmed veteran with a hand on a young recruit's shoulder, a gold star of experience.
+        ["mentors"] = new[]
+        {
+            "..kkk.......", ".kiiik..y...", ".kipik.yyy..", ".kpppk..y...", "..kpk..kkk..", ".kiiik.kppk.",
+            "kiiiikkkppk.", "kiikiinkkk..", "kiikik.knnk.", ".kiik..knnk.", ".kk.k..kk.k.", "kkk.kk.kk.kk",
+        },
         // Grisly trophies (the Orcs): a skull with red eyes on a pole, blood dripping.
         ["trophies"] = new[]
         {

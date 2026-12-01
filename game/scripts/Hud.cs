@@ -3214,6 +3214,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Bears(PlayerControl.LocalPlayer, i)) heals += " (marked by your grudge)";
             if (u.Morale[i] <= CombatSystem.BreakMorale && u.Rout[i] == 0 && _sim.Combat.HoldsFirm(i)) heals += " (shaken, holding firm by their kin)";
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.Lurking(i)) heals += _sim.Combat.HidingInWoods(i) ? " (hidden in the woods)" : _sim.Combat.Hiding(i) ? " (hidden)" : " (hidden in the water)";
+            if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Evolution.Mentored(i)) heals += " (learning from a veteran)";
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";

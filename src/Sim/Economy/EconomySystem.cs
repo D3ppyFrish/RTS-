@@ -123,6 +123,8 @@ public sealed class PlayerEconomy
     internal int VeilRadius;
     /// <summary>The player's Shoulder to shoulder (<see cref="TechEffectType.Stubborn"/>), null if their units break as any do.</summary>
     internal TechEffect? Stubborn;
+    /// <summary>The player's Mentors (<see cref="TechEffectType.Mentors"/>), null if their units learn at the usual pace.</summary>
+    internal TechEffect? Mentors;
     /// <summary>The player's Blood rage (<see cref="TechEffectType.BloodRage"/>), null if their hurt units strike as ever.</summary>
     internal TechEffect? BloodRage;
     /// <summary>Percent more the player's Death roll (<see cref="TechEffectType.DeathRoll"/>) blows deal, 0 if they have none.</summary>
