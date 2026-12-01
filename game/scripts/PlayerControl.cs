@@ -770,6 +770,19 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (BandUnder(screen) is { } band)
+        {
+            // A lost band's camp: the selected units walk to the fire and talk the band round to join you.
+            var u = _sim.Units;
+            var talking = own.FindAll(id => _sim.Bands.CanTalk(u.IndexOf(id)));
+            if (talking.Count > 0)
+            {
+                _sim.Schedule(_sim.Tick, new WelcomeBandCommand(LocalPlayer, talking.ToArray(), band.Index));
+                _rings.ShowMarker(new Vector3(band.X + 0.5f, band.Y, band.Z + 0.5f) * bs, SelectionRenderer.Work);
+                own.RemoveAll(talking.Contains);
+                if (own.Count == 0) return;
+            }
+        }
         if (ResourceUnder(screen, out int rx, out int ry, out int rz))
         {
             var workers = OwnWorkers(own);
@@ -1098,6 +1111,14 @@ public partial class PlayerControl : Node
         if (!VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
         var ruin = _sim.Ruins.At(hit.X, hit.Z);
         return ruin is { Searched: false } && hit.Y >= ruin.Y && hit.Y <= ruin.Y + 5 ? ruin : null;
+    }
+
+    /// <summary>The camp of a lost band still waiting under the cursor (its fire or the ground round it), if you have seen it.</summary>
+    public LostBand? BandUnder(Vector2 screen)
+    {
+        if (_sim.Bands.Bands.Count == 0 || !VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
+        var band = _sim.Bands.At(hit.X, hit.Z);
+        return band != null && hit.Y >= band.Y - 3 && hit.Y <= band.Y + 3 ? band : null;
     }
 
     /// <summary>True if the dusk tree (its wood, or its leaves once healed) is under the cursor.</summary>
@@ -2270,6 +2291,44 @@ public partial class PlayerControl : Node
         var searching = OwnSelected().FindAll(id => _sim.Ruins.CanSearch(u.IndexOf(id)));
         if (searching.Count == 0) return;
         _sim.Schedule(_sim.Tick, new SearchRuinCommand(LocalPlayer, searching.ToArray(), ruin.Index));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The lost band still waiting, whose camp you have seen, nearest your selected units, with one of them that can
+    /// talk to it within <see cref="RuinOfferRange"/> columns, or null (see <see cref="BandSystem"/>).
+    /// </summary>
+    public LostBand? NearBand()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Bands.Bands.Count == 0) return null;
+        var u = _sim.Units;
+        LostBand? best = null;
+        long bestD = long.MaxValue;
+        foreach (var band in _sim.Bands.Bands)
+        {
+            if (band.Joined || !Fog.HasSeen(band.X, band.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (!_sim.Bands.CanTalk(i)) continue;
+                long dx = u.X[i].FloorToInt() - band.X, dz = u.Z[i].FloorToInt() - band.Z;
+                if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = band;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Your selected units talk round the lost band near them (see <see cref="NearBand"/>).</summary>
+    public void WelcomeBand()
+    {
+        if (NearBand() is not { } band) return;
+        var u = _sim.Units;
+        var talking = OwnSelected().FindAll(id => _sim.Bands.CanTalk(u.IndexOf(id)));
+        if (talking.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new WelcomeBandCommand(LocalPlayer, talking.ToArray(), band.Index));
         Changed?.Invoke();
     }
 
@@ -3524,6 +3583,8 @@ public partial class PlayerControl : Node
                $"baskets={_sim.Buildings.All.Where(b => b.Owner == LocalPlayer).Sum(b => EconomySystem.Baskets(b))} " +
                $"ruin_near={NearRuin()?.Index ?? -1} ruin_searching={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Ruins.Searching(u.Id[i]) >= 0)} " +
                $"ruins_found={_sim.Ruins.Ruins.Count(r => r.SearchedBy == LocalPlayer)} " +
+               $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
+               $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
                $"sites_active={(_sim.Sites.Active ? 1 : 0)} sites_held={_sim.Sites.Held(LocalPlayer)} sites_leader={_sim.Sites.Leader} " +
                $"great_works={_sim.Ascendancy.Works.Count} great_work_left={(_sim.Ascendancy.Leading is { } gw ? _sim.Ascendancy.TicksLeft(gw) : -1)} " +
                $"great_work_owner={_sim.Ascendancy.Leading?.Owner ?? -1} by_ascendancy={(_sim.Match.ByAscendancy ? 1 : 0)} " +

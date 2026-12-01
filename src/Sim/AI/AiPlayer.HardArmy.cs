@@ -158,6 +158,7 @@ public sealed partial class AiPlayer
         home.RemoveAll(_joining.Contains);
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
+        home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
         var engines = HoldEngines(sim, home); // not sent on parties: they wait for a wave
         TotemStep(sim, home, issue);
         home.RemoveAll(_totemParty.Contains);
@@ -169,6 +170,7 @@ public sealed partial class AiPlayer
         HuntStep(sim, hall, home, HomeGuardPercent(sim), issue);
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
+        BandStep(sim, hall, home, issue);
         DuskTreeStep(sim, hall, home, HomeGuardPercent(sim), issue);
         Groves(sim, hall, home, issue);
         SiteStep(sim, hall, home, HomeGuardPercent(sim), issue);

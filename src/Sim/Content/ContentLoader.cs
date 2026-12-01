@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -164,6 +164,7 @@ public static class ContentLoader
                 ReadFile("citystates.json", "city-state", ReadCityState);
                 ReadFile("relics.json", "relic", ReadRelic);
                 ReadFile("ruins.json", "find", ReadRuinFind);
+                ReadFile("bands.json", "band", ReadBand);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -1221,6 +1222,27 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 Goods = goods,
                 Relic = relic,
+            });
+        }
+
+        private void ReadBand(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "lore", "workers", "goods");
+            if (id == null) return;
+            foreach (var b in _db.Bands)
+                if (b.Id == id)
+                {
+                    o.Error("another band already has this id");
+                    return;
+                }
+            _db.Add(new BandDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Lore = o.Str("lore", false) ?? "",
+                Workers = o.Int("workers", 1, 20, 1, required: true),
+                Goods = o.Cost("goods"),
             });
         }
 
@@ -2546,6 +2568,13 @@ public static class ContentLoader
                 h.Add(f.Id);
                 h.Add(f.Relic?.Index ?? -1);
                 h.Add(f.Goods);
+            }
+            h.Add(db.Bands.Count);
+            foreach (var b in db.Bands)
+            {
+                h.Add(b.Id);
+                h.Add(b.Workers);
+                h.Add(b.Goods);
             }
             return h.Value;
         }

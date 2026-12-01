@@ -674,6 +674,16 @@ public sealed record SearchRuinCommand(int PlayerId, int[] Units, int Ruin) : Un
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Ruin);
 }
 
+/// <summary>
+/// The units go to one of the lost bands camped out in the wild (by its index in <see cref="World.BandSystem.Bands"/>)
+/// and talk it round to join their player (see <see cref="World.BandSystem"/>).
+/// </summary>
+public sealed record WelcomeBandCommand(int PlayerId, int[] Units, int Band) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(WelcomeBandCommand? other) => base.Equals(other) && Band == other!.Band;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Band);
+}
+
 /// <summary>The Dusk Staff's bearer, if among the units, uses Dusk Bloom (see <see cref="Units.DuskTreeSystem"/>).</summary>
 public sealed record BloomCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 

@@ -75,6 +75,7 @@ public partial class Hud : CanvasLayer
     private Button _rideButton = null!, _recruitButton = null!, _beatenButton = null!;
     private Button _denButton = null!;
     private Button _ruinButton = null!;
+    private Button _bandButton = null!;
     private Button _bloomButton = null!;
     private Button _earthWallButton = null!;
     private Button _chasmButton = null!;
@@ -1026,6 +1027,14 @@ public partial class Hud : CanvasLayer
         _ruinButton.Visible = false;
         _ruinButton.Pressed += () => _control.SearchRuin();
         column.AddChild(_ruinButton);
+
+        _bandButton = MakeToolButton("Welcome the band");
+        _bandButton.Name = "band_welcome";
+        _bandButton.Icon = UiIcons.Get("band");
+        _bandButton.ToggleMode = false;
+        _bandButton.Visible = false;
+        _bandButton.Pressed += () => _control.WelcomeBand();
+        column.AddChild(_bandButton);
 
         _sluiceButton = MakeToolButton("Open the sluice");
         _sluiceButton.Name = "dam_sluice";
@@ -2059,6 +2068,7 @@ public partial class Hud : CanvasLayer
         RefreshTaming();
         RefreshDen();
         RefreshRuin();
+        RefreshBand();
         RefreshSluice();
         RefreshSalvage();
         RefreshShips();
@@ -2670,6 +2680,23 @@ public partial class Hud : CanvasLayer
                                   "The first side to finish gets it, once a match. Right click on the ruin does the same.";
     }
 
+    private void RefreshBand()
+    {
+        var band = _control.NearBand();
+        _bandButton.Visible = band != null;
+        if (band == null) return;
+        int player = PlayerControl.LocalPlayer;
+        int done = _sim.Bands.Progress(player, band.Index) * 100 / BandSystem.TalkTicks;
+        bool room = _sim.Bands.HasRoom(player, band);
+        _bandButton.Text = !room ? $"Welcome {band.Def.Name} (needs room for {band.Def.Workers})"
+            : done > 0 ? $"Welcome {band.Def.Name} ({done}%)" : $"Welcome {band.Def.Name}";
+        _bandButton.TooltipText = $"{Capital(band.Def.Name)} camp out here, waiting for a town to take them in. {band.Def.Lore}\n" +
+                                  $"Your selected units walk to their fire and talk them round ({BandSystem.TalkTicks / Simulation.TicksPerSecond} s). " +
+                                  $"{band.Def.Workers} join you as workers once you have room for them in your houses" +
+                                  (band.Def.Goods.Length > 0 ? $", bringing {CostText(band.Def.Goods)}" : "") +
+                                  ". The first side to take them in gets them. Right click on the camp does the same.";
+    }
+
     private void RefreshDen()
     {
         int player = PlayerControl.LocalPlayer;
@@ -3179,6 +3206,9 @@ public partial class Hud : CanvasLayer
             string staff = _sim.DuskTree.HasStaff(i) ? " with the Dusk Staff" : "";
             if (_sim.RelicOf(i) is { } relic) staff += $" with the {relic.Name}";
             int tend = _sim.DuskTree.TendProgress(u.Id[i]);
+            int talking = _sim.Bands.Talking(u.Id[i]);
+            if (talking >= 0)
+                heals += $" (talking to the band, {_sim.Bands.Progress(u.Owner[i], talking) * 100 / BandSystem.TalkTicks}%)";
             int searching = _sim.Ruins.Searching(u.Id[i]);
             if (searching >= 0)
                 heals += $" (searching the ruin, {_sim.Ruins.Progress(u.Owner[i], searching) * 100 / RuinSystem.SearchTicks}%)";

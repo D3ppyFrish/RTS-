@@ -15,6 +15,8 @@ namespace Rts.Game;
 /// worth searching stand out; it is gone once you search it, or once you see that someone else has. With dominion on
 /// (see <see cref="DominionSystem"/>) each ruin you have seen is an ancient site and flies a banner on a tall pole: in
 /// its holder's colour, pale while nobody holds it, with a line over it while a side is taking it ("Orcs taking 40%").
+/// Each lost band's camp you have seen (see <see cref="BandSystem"/>) has two canvas tents and a flickering fire, with
+/// the band's sign (a tent by a fire) floating over it, until the band joins you or you see that it has gone.
 /// </summary>
 public partial class ItemRenderer : Node3D
 {
@@ -25,6 +27,7 @@ public partial class ItemRenderer : Node3D
     private readonly List<(MeshInstance3D Pole, MeshInstance3D Flag, Label3D Label)> _banners = new();
     private static readonly Color Unheld = new(0.88f, 0.86f, 0.8f);
     private float _time;
+    private readonly List<(MeshInstance3D TentA, MeshInstance3D TentB, MeshInstance3D Fire, OmniLight3D Glow)> _camps = new();
 
     // 12 picture pixels across a block and a half for an item, so it shows from the usual camera; three blocks for a ruin's tablet.
     private static readonly float ItemSize = 1.5f * ChunkMesher.BlockSize / (12f * UiIcons.Scale);
@@ -77,8 +80,70 @@ public partial class ItemRenderer : Node3D
             light.LightColor = new Color(1f, 0.92f, 0.65f);
             sprite.Visible = light.Visible = true;
         }
+        int camps = 0;
+        foreach (var band in _sim.Bands.Bands)
+        {
+            float bottom = band.Y * s;
+            if (bottom > _sliceY || !_fog.HasSeen(band.X, band.Z)) continue;
+            if (band.Joined && (band.JoinedBy == PlayerControl.LocalPlayer || _fog.Sees(band.X, band.Z))) continue;
+            if (shown == _pool.Count) _pool.Add(Make());
+            var (sprite, light) = _pool[shown++];
+            sprite.Texture = UiIcons.Get("band");
+            sprite.PixelSize = RuinSize;
+            float bob = 0.12f * s * MathF.Sin(_time * 1.4f + band.Index + 3);
+            sprite.Position = new Vector3((band.X + 0.5f) * s, bottom + 5f * s + bob, (band.Z + 0.5f) * s);
+            light.Position = sprite.Position;
+            light.LightColor = new Color(1f, 0.8f, 0.55f);
+            sprite.Visible = light.Visible = true;
+
+            if (camps == _camps.Count) _camps.Add(MakeCamp());
+            var (tentA, tentB, fire, glow) = _camps[camps++];
+            var fireAt = new Vector3((band.X + 0.5f) * s, bottom, (band.Z + 0.5f) * s);
+            tentA.Position = fireAt + new Vector3(-2f * s, 0.7f * s, -1.2f * s);
+            tentB.Position = fireAt + new Vector3(1.6f * s, 0.6f * s, -2f * s);
+            float flicker = 0.85f + 0.15f * MathF.Sin(_time * 11f + band.Index) * MathF.Sin(_time * 7.3f);
+            fire.Position = fireAt + new Vector3(0, 0.2f * s, 0);
+            fire.Scale = new Vector3(1f, flicker, 1f);
+            glow.Position = fireAt + new Vector3(0, 0.8f * s, 0);
+            glow.LightEnergy = 2.2f * flicker;
+            tentA.Visible = tentB.Visible = fire.Visible = glow.Visible = true;
+        }
+        for (int k = camps; k < _camps.Count; k++)
+            _camps[k].TentA.Visible = _camps[k].TentB.Visible = _camps[k].Fire.Visible = _camps[k].Glow.Visible = false;
         for (int k = shown; k < _pool.Count; k++) _pool[k].Sprite.Visible = _pool[k].Light.Visible = false;
         UpdateBanners();
+    }
+
+    /// <summary>A lost band's camp: two tents of pale and brown canvas, a fire of embers and its warm light.</summary>
+    private (MeshInstance3D, MeshInstance3D, MeshInstance3D, OmniLight3D) MakeCamp()
+    {
+        float s = ChunkMesher.BlockSize;
+        MeshInstance3D Tent(Color colour, float size, float turn) => new()
+        {
+            Mesh = new PrismMesh { Size = new Vector3(1.8f * size * s, 1.4f * size * s, 2.2f * size * s) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = colour, Roughness = 0.95f },
+            Rotation = new Vector3(0, turn, 0),
+        };
+        var tentA = Tent(new Color(0.86f, 0.8f, 0.66f), 1f, 0.5f);
+        var tentB = Tent(new Color(0.62f, 0.45f, 0.3f), 0.85f, -0.35f);
+        var fire = new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(0.6f * s, 0.4f * s, 0.6f * s) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1f, 0.55f, 0.15f),
+                EmissionEnabled = true,
+                Emission = new Color(1f, 0.45f, 0.1f),
+                EmissionEnergyMultiplier = 2.5f,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        var glow = new OmniLight3D { OmniRange = 6f * s, LightEnergy = 2.2f, LightColor = new Color(1f, 0.6f, 0.3f), ShadowEnabled = false };
+        AddChild(tentA);
+        AddChild(tentB);
+        AddChild(fire);
+        AddChild(glow);
+        return (tentA, tentB, fire, glow);
     }
 
     /// <summary>The ancient sites' banners: see the class notes.</summary>

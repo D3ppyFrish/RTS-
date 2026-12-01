@@ -2119,6 +2119,41 @@ builders left, and a line of their writing, so the land tells its own story (the
   the computer players). The classic level leaves ruins be. All numbers are first
   guesses for playtesting.
 
+## Lost bands
+
+`src/Sim/World/BandSystem.cs` (tests in `BandTests`, `AiBandTests`): people driven from their homes (a burned village,
+a flooded mine, a wood gone grey and silent) camp out in the open country by a fire, waiting for a town to take them
+in, and each tells a little of what drove them out, so the land tells its story.
+
+- **Camps** (`BandSystem.Place`, the usual start): 2 for every 512 by 512 blocks of map (4 on the default map, 8 on the
+  large one; none on a map under 256 across), on open grassland with no tree within 6 columns, at least 96 columns from every start,
+  128 from each other and 32 from the lairs, herds, city-states' towns and old ruins, on open ground level to a block
+  for two columns round the fire. Each is given a band from `data/bands.json` (`BandDef`), shuffled by the map's seed,
+  going round again once every band is out: a band of woodcutters (3 workers, 60 wood), farmers from a burned village
+  (4, 80 food), miners from a flooded mine (3, 40 stone and 30 coal), pilgrims of the old roads (2, 30 food and 10
+  gold) and a family of herders (5, 40 food).
+- **Talking them round** (`WelcomeBandCommand`): any player's units (not beaten, running away, aboard a ship or an
+  illusion) walk to the fire and stand beside it. Each tick a player has a unit within 3 columns of the fire adds a
+  tick to that player's talk with the band (one unit is enough; more do not talk faster). At 6 seconds the band is
+  willing, and joins at once if the player has room in their houses for all of it; otherwise it waits, the player is
+  told once ("... will come once you have room for 3: build houses"), and it joins as soon as there is room while one
+  of their units is still at the fire. An order of any other kind, a fight, running away or being beaten stops a unit
+  talking; the talk done stays with its player.
+- **Joining**: the first player to have the band gets it, once a match. Its people stand up round the fire as workers
+  of that player's own faction (automatic if the player's workers are), and the goods it brings go into the player's
+  storage nearest the camp (none without storage). Rivals' talks with it end.
+- **In the game**: a camp you have seen has two canvas tents and a flickering fire, with the band's sign (a tent by a
+  fire) floating over it, until the band joins you or you see that it has gone. Right click on the camp sends the
+  selected units to it; with your units selected within 24 columns of one, a **Welcome ...** button does the same,
+  says how far the talk has got (or that the band needs room), and its tooltip tells the band's tale. A talking unit's
+  panel says "(talking to the band, 40%)". The band joining comes up as an alert ("Pilgrims of the old roads joined
+  you: 2 workers, 30 food, 10 gold"); hover it to read their tale.
+- **Computer players** (Easy and up; `AI/AiPlayer.Bands.cs`): once one has seen a camp within 200 columns of its town
+  hall, off the corrupted ground, with no rival soldier it sees within 12 columns of it and room in its houses for the
+  whole band, it sends its nearest unit at home that is not hurt to talk the band round. One unit is out at a time; one
+  that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
+  alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
+
 ## Discovery techs
 
 `TechDef.Discovery`, `EconomySystem.Discover` and `Discovered` (tests in `DiscoveryTests`): the design doc's discovery techs,
