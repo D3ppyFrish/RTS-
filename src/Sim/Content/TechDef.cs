@@ -477,6 +477,12 @@ public enum TechEffectType : byte
     /// moves <see cref="TechEffect.Percent"/> faster (see <c>Units/CombatSystem.Trails.cs</c>).
     /// </summary>
     Trails,
+    /// <summary>
+    /// The Dwarves' Braced crossbows: a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the crossbowmen) that has not moved for <see cref="TechEffect.Ticks"/> is braced, and
+    /// its shots deal <see cref="TechEffect.Percent"/> more until it moves again (see <c>Units/CombatSystem.Brace.cs</c>).
+    /// </summary>
+    Brace,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

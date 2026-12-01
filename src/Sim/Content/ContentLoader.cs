@@ -1912,9 +1912,12 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 4, 0, required: true) });
                         break;
                     case TechEffectType.Acid:
+                    case TechEffectType.Brace:
                     {
                         // { "type": "acid", "unit": "spitter", "percent": 25, "seconds": 8 }: a shot of a matching unit that
                         // lands on an enemy unit eats at it: for "seconds" every hit on it deals "percent" more.
+                        // { "type": "brace", "unit": "crossbowman", "percent": 50, "seconds": 2 } reads the same way: a
+                        // matching unit that has not moved for "seconds" is braced, and its shots deal "percent" more.
                         o.Keys("type", "role", "unit", "percent", "seconds");
                         UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
                         var unitId = o.Str("unit", false);

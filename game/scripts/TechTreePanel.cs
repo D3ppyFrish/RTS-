@@ -220,6 +220,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.FaerieFire => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots outline the struck in faerie fire for {e.Ticks / Simulation.TicksPerSecond} seconds: it cannot hide, and you see it through the fog",
         TechEffectType.Entangle => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' hits root the struck to the spot for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds, once every {e.Wait / Simulation.TicksPerSecond} seconds at most",
         TechEffectType.Stagger => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' blows stagger the struck for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds, once every {e.Wait / Simulation.TicksPerSecond} seconds at most",
+        TechEffectType.Brace => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s that have not moved for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds shoot {e.Percent}% harder",
         TechEffectType.Acid => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots splash acid: hits on the struck deal {e.Percent}% more for {e.Ticks / Simulation.TicksPerSecond} seconds",
         TechEffectType.Veterans => $"Your trained units that can evolve start with {e.Amount} experience",
         TechEffectType.Moonlight => $"By night, your units under the open sky heal {e.Percent}% of their hit points a second, even in a fight",
