@@ -142,6 +142,12 @@ public sealed partial class EconomySystem
     public TechEffect? Stride(int player) => Find(player)?.Stride;
 
     /// <summary>
+    /// The player's Pheromone trails (a <see cref="TechEffectType.Trails"/> tech: their units on a column another of theirs
+    /// scented in the last <see cref="TechEffect.Ticks"/> move <see cref="TechEffect.Percent"/> faster), null if they have none.
+    /// </summary>
+    public TechEffect? Trails(int player) => Find(player)?.Trails;
+
+    /// <summary>
     /// The experience the player's trained units come out with for their Veterans' school (a
     /// <see cref="TechEffectType.Veterans"/> tech), 0 if they have none.
     /// </summary>
@@ -370,6 +376,7 @@ public sealed partial class EconomySystem
         p.DeathRollPercent = 0;
         p.ScentRadius = 0;
         p.Stride = null;
+        p.Trails = null;
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
         p.ShedTail = null;
@@ -424,6 +431,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
                     case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;
+                    case TechEffectType.Trails:
+                        // Several trail techs: the quicker one, then the one whose scent lasts longer.
+                        if (p.Trails == null || e.Percent > p.Trails.Percent || (e.Percent == p.Trails.Percent && e.Ticks > p.Trails.Ticks)) p.Trails = e;
+                        break;
                     case TechEffectType.Stride:
                         // Several stride techs: the quicker one, then the one that reaches further from the trees.
                         if (p.Stride == null || e.Percent > p.Stride.Percent || (e.Percent == p.Stride.Percent && e.Radius > p.Stride.Radius)) p.Stride = e;

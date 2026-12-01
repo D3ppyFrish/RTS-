@@ -129,6 +129,8 @@ public sealed class PlayerEconomy
     internal int ScentRadius;
     /// <summary>The player's Woodland stride (<see cref="TechEffectType.Stride"/>), null if their units walk the woods as anyone does.</summary>
     internal TechEffect? Stride;
+    /// <summary>The player's Pheromone trails (<see cref="TechEffectType.Trails"/>), null if their units leave no scent to follow.</summary>
+    internal TechEffect? Trails;
     /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>
     internal int MoonlightPercent;
     /// <summary>The player's Grisly trophies (<see cref="TechEffectType.Trophies"/>): percent more morale their kills cost, 0 if none.</summary>

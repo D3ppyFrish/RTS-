@@ -309,6 +309,12 @@ public static class UiIcons
             "....kkkk....", "....kSSk....", "....kSSk....", "....kSSk....", "..b.kSSkk.b.", ".bk.kbbbbkb.",
             "..bkSSSSSkb.", "...kbbbbbbk.", "..kkkkkkkkk.", "gbGbgbbgbGbg", ".b..b.bb..b.", "b..b...b..b.",
         },
+        // Pheromone trails: a line of small insect footprints winding up the icon, a scent haze along it.
+        ["pheromone_trail"] = new[]
+        {
+            "........kk..", ".......kyyk.", "....gg.kyyk.", "...gkkg.kk..", "..g.kyyk.g..", "....kyyk....",
+            ".kk..kk..g..", "kyyk...g....", "kyyk.g..kk..", ".kk.....kyyk", "..g.g...kyyk", ".........kk.",
+        },
         // Woodland stride: a running deer's leg and hoof between two trunks, leaves above.
         ["woodland_stride"] = new[]
         {

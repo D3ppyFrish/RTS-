@@ -452,6 +452,12 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.ShedTail.cs</c>).
     /// </summary>
     ShedTail,
+    /// <summary>
+    /// The Deepfolk's Pheromone trails: a unit of the player's (not a machine, cart or ship) leaves its scent on the column
+    /// it stands on, and one of theirs on a column another of theirs scented in the last <see cref="TechEffect.Ticks"/>
+    /// moves <see cref="TechEffect.Percent"/> faster (see <c>Units/CombatSystem.Trails.cs</c>).
+    /// </summary>
+    Trails,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

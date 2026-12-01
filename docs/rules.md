@@ -1459,7 +1459,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy and Corrosive spit (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit and Pheromone trails (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1481,10 +1481,23 @@ have no magic and their units are weak one on one; they win by surprise and numb
   swarm to finish. Units being eaten by acid fizz a bright green, and the unit panel says "eaten by acid, 25% more
   from every hit".
 
+- **Pheromone trails** (`deep_trails`, after Swarm frenzy, 50 food and 40 wood, 40 seconds; a `trails` tech effect with
+  `seconds` and `percent`, `Units/CombatSystem.Trails.cs`, `TrailTests`): the hive follows its own scent. Once
+  researched, every unit of theirs (not a siege machine, cart or ship, an illusion, or one aboard a ship or kept in a
+  pen) scents the column it stands on each tick (`StepTrails`; scent is kept per column whatever the level, so a trail
+  through a tunnel scents the ground above it too). A unit of theirs standing on a column **another unit of theirs**
+  scented in the last **20 seconds** moves **25% faster** (`TrailOf`, used in `UnitMovement.Steer`), on top of a road or
+  anything else that hurries it, and slowed as anyone is by mud, rubble or water. Its own scent does not hurry it, so a
+  lone insect walks as it always did and does not speed up walking back over its own trail; a rival's scent, even
+  another hive's, is nothing to it. So a swarm strung out along one road comes on faster than it went, the burrower's
+  tunnel is a quick way through for the swarm behind it, and a road the hive keeps walking stays quick. The unit panel
+  says "following the hive's scent" for a moving unit on a fresh trail.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy and Corrosive spit right after Molting; their waves already go in packed together.
+They research Swarm frenzy, Corrosive spit and Pheromone trails right after Molting; their waves already go in packed
+together, one behind another along the same way.
 
 ## The Elves
 
