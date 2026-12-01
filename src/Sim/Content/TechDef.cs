@@ -340,6 +340,12 @@ public enum TechEffectType : byte
     /// </summary>
     Curse,
     /// <summary>
+    /// The Fey's Enchanted sleep: matching units can cast a sleep on a spot near them (see <see cref="SlumberCommand"/>):
+    /// enemy units there neither walk, fight nor work until it wears off or they are hurt. The numbers are in the role
+    /// table (<see cref="CombatRules.Slumber"/>).
+    /// </summary>
+    Slumber,
+    /// <summary>
     /// The Dwarves' Runes of warding: matching units can carve a rune of warding on a spot near them (see
     /// <see cref="WardCommand"/>): blows landing on their side's units standing on it deal less. The numbers are in the
     /// role table (<see cref="CombatRules.Ward"/>).

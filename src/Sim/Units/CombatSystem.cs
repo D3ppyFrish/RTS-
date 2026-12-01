@@ -219,6 +219,7 @@ public sealed partial class CombatSystem
         HashFairyPaths(Mix);
         HashDarkness(Mix);
         HashCurses(Mix);
+        HashSlumber(Mix);
         HashWards(Mix);
         HashScent(Mix);
         return h;
@@ -285,6 +286,7 @@ public sealed partial class CombatSystem
         StepFairyPaths();
         StepDarkness();
         StepCurses();
+        StepSlumber();
         StepWards();
         BuildGrid();
         StepScent(); // the Reptilians' Blood in the water (CombatSystem.Scent.cs)
@@ -306,7 +308,7 @@ public sealed partial class CombatSystem
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
     }
 
     /// <summary>
@@ -348,6 +350,7 @@ public sealed partial class CombatSystem
         if (u.Subdued[i]) return; // beaten: it waits for its owner's choice
         if (u.Penned[i] != 0 || u.RunStage[i] != 0) return; // kept in a pen, or running in a stampede
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
+        if (u.Asleep[i] > 0) return; // under an enchanted sleep: it neither moves nor fights (see CombatSystem.Slumber.cs)
         if (u.Rout[i] > 0)
         {
             // Running: it keeps going wherever it was running to, and rallies when the time is up.
@@ -1296,6 +1299,7 @@ public sealed partial class CombatSystem
                 _dead.Add(i);
                 continue;
             }
+            if (u.Asleep[i] > 0) Wake(i); // anything that hurts a sleeper wakes it (CombatSystem.Slumber.cs)
             if (_pending[i] > 0)
             {
                 Fought(i);
@@ -1389,7 +1393,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
         {
             var def = Def(i);
-            if (def.Heal == 0 || (tick + u.Id[i]) % def.HealTicks != 0 || u.Rout[i] > 0) continue;
+            if (def.Heal == 0 || (tick + u.Id[i]) % def.HealTicks != 0 || u.Rout[i] > 0 || u.Asleep[i] > 0) continue;
             Near(u.X[i], u.Y[i], u.Z[i], def.HealRange, HealHeight, u.Owner[i], allies: true, _near);
             int best = -1, bestMax = 0;
             long bestShare = long.MaxValue;

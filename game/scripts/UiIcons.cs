@@ -201,6 +201,12 @@ public static class UiIcons
             "............", "...kkkkkk...", ".kkwwwwwwkk.", "kwwwnnnnwwwk", "kwwnnkknnwwk", "vkkkkkkkkkkv",
             "vccCcccCccCv", ".vcccCcccv..", "vccCccccCcv.", ".vvcccCccvv.", "...vvvvvv...", "............",
         },
+        // Enchanted sleep: a pale crescent moon, and the sleeper's z's drifting up beside it.
+        ["slumber"] = new[]
+        {
+            "........yyyy", "..ww.....y..", ".wwv....y...", "wwv....yyyy.", "wwv.........", "wwv...ttt...",
+            "wwv.....t...", "wwv....t....", ".wwv..ttt...", "..wwv.......", "...wwwvv....", "............",
+        },
         // Curse of ruin: a stone tower marked with a violet eye, a crack of the curse running down from it.
         ["curse"] = new[]
         {

@@ -48,6 +48,7 @@ public sealed class PlayerEconomy
         Plague = new bool[content.Units.Count];
         Darkness = new bool[content.Units.Count];
         Curse = new bool[content.Units.Count];
+        Slumber = new bool[content.Units.Count];
         Ward = new bool[content.Units.Count];
         Swarm = new bool[content.Units.Count];
         AcidPercent = new int[content.Units.Count];
@@ -155,6 +156,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Darkness;
     /// <summary>Which unit types (by index) can curse buildings (see <see cref="TechEffectType.Curse"/>).</summary>
     internal readonly bool[] Curse;
+    /// <summary>Which unit types (by index) can cast an enchanted sleep (see <see cref="TechEffectType.Slumber"/>).</summary>
+    internal readonly bool[] Slumber;
     /// <summary>Which unit types (by index) can carve runes of warding (see <see cref="TechEffectType.Ward"/>).</summary>
     internal readonly bool[] Ward;
     /// <summary>Which unit types (by index) swarm (see <see cref="TechEffectType.Swarm"/>).</summary>
@@ -383,7 +386,7 @@ public sealed partial class EconomySystem
         _raiders.Clear();
         _saboteurs.Clear();
         for (int i = 0; i < U.Count; i++)
-            if (U.Job[i] != UnitJob.None) StepJob(i);
+            if (U.Job[i] != UnitJob.None && U.Asleep[i] == 0) StepJob(i); // a sleeper does no work (CombatSystem.Slumber.cs)
         PruneDigAreas();
         PruneRamps();
         PruneDams();

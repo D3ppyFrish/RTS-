@@ -19,7 +19,8 @@ namespace Rts.Game;
 /// Clan Kage's caltrops (see <see cref="CombatSystem.Caltrops"/>) as little four-pointed iron spikes strewn over the ground
 /// they cover, where you can see it and, under the fog of war, only when they are your side's or an ally's (the enemy
 /// does not see them). Buildings cursed by Clan Kage's Curse of ruin (see <see cref="Rts.Sim.Economy.Building.Cursed"/>) as
-/// glowing violet motes rising up their walls, where you can see the building.
+/// glowing violet motes rising up their walls, where you can see the building. The Fey's enchanted sleeps (see
+/// <see cref="CombatSystem.Sleeps"/>) as a swirl of fey light where each fell, for a moment after the casting.
 /// </summary>
 public partial class SmokeRenderer : Node3D
 {
@@ -127,6 +128,12 @@ void fragment() {
             uint seed = (uint)(fp.FromX * 83492791 ^ fp.ToZ * 19349663 ^ fp.Left / 1000);
             if (_fog.Sees(fp.FromX, fp.FromZ)) ends.Add((fp.FromX + 0.5f, fp.FromY, fp.FromZ + 0.5f, age, left, seed, 2));
             if (_fog.Sees(fp.ToX, fp.ToZ)) ends.Add((fp.ToX + 0.5f, fp.ToY, fp.ToZ + 0.5f, age, left, seed * 31 + 7, 2));
+        }
+        // The Fey's enchanted sleeps: a swirl of fey light where each fell, for a moment after the casting.
+        foreach (var sl in _sim.Combat.Sleeps)
+        {
+            float age = (_sim.Tick - sl.Cast) / tps, left = Math.Max(0f, CombatSystem.SleepShown / tps - age);
+            if (_fog.Sees(sl.X, sl.Z)) ends.Add((sl.X + 0.5f, sl.Y, sl.Z + 0.5f, age, left, (uint)(sl.X * 49979687 ^ sl.Z * 15485863 ^ (int)sl.Cast), 2));
         }
         var palls = new List<CombatSystem.DarkPall>();
         foreach (var pl in _sim.Combat.Palls)

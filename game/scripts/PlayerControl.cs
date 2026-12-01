@@ -76,7 +76,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Ward, Sabotage, Climb, FairyPath, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, Sabotage, Climb, FairyPath, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -275,6 +275,10 @@ public partial class PlayerControl : Node
                             DarkAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.Slumber:
+                            SleepAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Curse:
                             CurseAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -428,6 +432,7 @@ public partial class PlayerControl : Node
             case Key.H when key.CtrlPressed: ToggleShadowStep(); break;
             case Key.T when key.CtrlPressed: ToggleDarkness(); break;
             case Key.R when key.CtrlPressed: ToggleCurse(); break;
+            case Key.Q when key.CtrlPressed: ToggleSlumber(); break;
             case Key.O when key.CtrlPressed: ToggleWard(); break;
             case Key.N when key.CtrlPressed: ToggleSabotage(); break;
             case Key.K when key.CtrlPressed: ToggleClimb(); break;
@@ -1756,6 +1761,67 @@ public partial class PlayerControl : Node
         _sim.Schedule(_sim.Tick, new DarknessCommand(LocalPlayer, casters.ToArray(), x, z));
         Changed?.Invoke();
         SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The selected enchanters of yours that can cast an enchanted sleep (see <see cref="Rts.Sim.Content.TechEffectType.Slumber"/>), ready or not.</summary>
+    public List<int> OwnSleepers()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => !_sim.Combat.CanSlumber(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>
+    /// Whether one of the selected enchanters can cast a sleep on the ground under the mouse, and if not why (the best
+    /// reason among them); null with no ready enchanter selected or no ground under the mouse.
+    /// </summary>
+    public SleepResult? SleepHere()
+    {
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return null;
+        SleepResult? best = null;
+        foreach (int id in OwnSleepers())
+        {
+            int i = _sim.Units.IndexOf(id);
+            if (!_sim.Combat.ReadyToSlumber(i)) continue;
+            var why = _sim.Combat.CanCastSlumber(i, x, z);
+            if (why == SleepResult.Ok) return why;
+            if (best == null || why == SleepResult.NoMana) best = why;
+        }
+        return best;
+    }
+
+    /// <summary>The Enchanted sleep button and key (Ctrl+Q): with a ready enchanter selected, click where the sleep falls.</summary>
+    public void ToggleSlumber()
+    {
+        if (Tool == ToolMode.Slumber) SetTool(ToolMode.Select);
+        else if (OwnSleepers().Exists(id => _sim.Combat.ReadyToSlumber(_sim.Units.IndexOf(id)))) SetTool(ToolMode.Slumber);
+    }
+
+    /// <summary>
+    /// The nearest ready enchanter selected casts a sleep on the ground under the mouse; then the tool is put away. A spot
+    /// none can reach keeps the tool out.
+    /// </summary>
+    private void SleepAt(Vector2 screen)
+    {
+        var casters = OwnSleepers();
+        if (!casters.Exists(id => _sim.Combat.ReadyToSlumber(_sim.Units.IndexOf(id))))
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || SleepHere() != SleepResult.Ok) return;
+        _sim.Schedule(_sim.Tick, new SlumberCommand(LocalPlayer, casters.ToArray(), x, z));
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>Units of anyone's asleep under an enchanted sleep (the Fey's).</summary>
+    private int Sleeping()
+    {
+        int n = 0;
+        for (int i = 0; i < _sim.Units.Count; i++)
+            if (_sim.Combat.IsAsleep(i)) n++;
+        return n;
     }
 
     /// <summary>The selected shadow casters of yours that can curse buildings (see <see cref="Rts.Sim.Content.TechEffectType.Curse"/>), ready or not.</summary>
@@ -3399,6 +3465,7 @@ public partial class PlayerControl : Node
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
                $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} rollers={RollingUnits()} striding={StridingUnits()} death_rolls={_sim.Combat.DeathRolls} scented={ScentedUnits()} scentings={_sim.Combat.Scentings} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +

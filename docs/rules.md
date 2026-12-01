@@ -1897,7 +1897,7 @@ honour and the goods for it and none living or queued; it then fights in the arm
 
 The Fey are the eighth faction, the design doc's tricksters of old magic: cheap, frail units, strong spells, and mana
 drawn from nature instead of crystal (`FeyTests`; `Economy/EconomySystem.Nature.cs`). Their illusions came
-next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below); the design doc leaves them to be refined as they are built.
+next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below), then their first strong spell (Enchanted sleep, below); the design doc leaves them to be refined as they are built.
 
 - **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **sprites** instead of spearmen and
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
@@ -1973,6 +1973,28 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   bridge, aboard a ship, or with day and night off, it does nothing. Machines and illusions are not healed by it. So a
   Fey army met at night keeps standing up again: their rivals should strike them by day, or drive them into the
   tunnels. The unit panel says "healing under the moon" (or "moonlit" at full health).
+- **Enchanted sleep** (`fey_slumber`, 60 food, 40 wood and 10 iron, 45 seconds, after Glamour; the `slumber` tech effect,
+  `Units/CombatSystem.Slumber.cs`, `SlumberTests`; numbers in `slumber` in `data/roles.json`): the design doc's "strong
+  spells". A ready enchanter casts an enchanted sleep on a spot up to 10 columns off (`SlumberCommand`, Ctrl+Q or the
+  Enchanted sleep button, then click the spot; of those selected, the ready enchanter nearest the spot casts). Up to 12
+  units hostile to the Fey within 3 columns and 2 levels of it, the nearest first (ties to the lowest id), fall
+  **asleep** for 10 seconds (`UnitStore.Asleep`; one already asleep sleeps on for the longer of the two). Heroes, ships,
+  machines, illusions, units aboard a ship, beaten or penned ones and beasts running in a stampede do not
+  (`CombatSystem.Sleepable`). A sleeper:
+  - neither walks nor is shoved (`CombatSystem.Rooted`), strikes and shoots nobody, heals nobody and does no work: a
+    worker's job, a soldier's attack order and a move all wait for it to wake, and then go on;
+  - does not break and run, however low its morale;
+  - **wakes** the moment anything hurts it, a blow, a shot, a splash, poison or bleeding (`CombatSystem.Wake`, in
+    `Resolve`), so the Fey pick off a sleeping line one by one, or walk past it while it sleeps. A splash that hits
+    several sleepers wakes them all.
+
+  Casting costs 30 mana, and the enchanter then waits 60 seconds (`UnitStore.SleepWait`); asleep, beaten, running away,
+  aboard a ship or in a pen it cannot cast. The game draws a swirl of fey light where the sleep falls
+  (`SmokeRenderer.cs`) and each sleeper lying on its side where it fell (`UnitRenderer.cs`), a unit's panel says
+  "asleep under a fey spell" and for how long, and while you pick the spot the hint says why a spot will not do. Computer
+  players at every level have each ready enchanter with the mana cast it on the rival soldiers they see within its range,
+  on the spot that catches the most of them, if at least 3 (`AI/AiPlayer.Slumber.cs`, `SleepLeast`), and research it after
+  Moonlit revels. Every number is a first guess to be tuned in playtests.
 - **Their final tech** is the High Court (after Wild woods, Basic magic and Smelting), which opens their great work, **the Hollow
   Hill**, the fey court under a living hill (see [Ascendancy and great works](#ascendancy-and-great-works)). They tend
   the dusk tree and take up the Dusk Staff, as the Settlers and Elves do (see [The dusk tree](#the-dusk-tree)).
@@ -1980,7 +2002,7 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, after their other techs; once
+`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, after their other techs; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

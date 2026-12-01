@@ -647,7 +647,7 @@
     "attack": "crush",
     "cost": { "food": 25 }, "mana": 5, "trainTime": 10, "trainedAt": "barracks" },
   { "id": "enchanter", "name": "Enchanter", "faction": "fey", "role": "caster",
-    "description": "A tall fey in a cloak of leaves, crowned with antlers. Hurls bursts of wild magic that hit everyone near where they land, and knows every terrain spell: Earth Wall, Ice Bridge, Chasm and Grow Forest. Costs mana to call up.",
+    "description": "A tall fey in a cloak of leaves, crowned with antlers. Hurls bursts of wild magic that hit everyone near where they land, and knows every terrain spell: Earth Wall, Ice Bridge, Chasm and Grow Forest; with Enchanted sleep it lulls the enemy round a spot to sleep. Costs mana to call up.",
     "speed": 4, "hp": 40, "model": "enchanter", "damage": 12, "attackTime": 2, "range": 9, "sight": 10, "splash": 1.5,
     "attack": "crush", "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
     "cost": { "food": 40, "wood": 10 }, "mana": 20, "trainTime": 18, "trainedAt": "barracks", "requires": "basic_magic" },

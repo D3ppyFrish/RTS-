@@ -548,6 +548,13 @@ public sealed record CurseCommand(int PlayerId, int[] Units, int Building) : Uni
 }
 
 /// <summary>
+/// Enchanted sleep (the Fey's enchanters, see <see cref="Content.TechEffectType.Slumber"/>): the ready enchanter among the
+/// units nearest column (<paramref name="X"/>, <paramref name="Z"/>) casts a sleep there, and the enemy units round it fall
+/// asleep (see <c>Units/CombatSystem.Slumber.cs</c>).
+/// </summary>
+public sealed record SlumberCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// Runes of warding (the Dwarves' runesmiths, see <see cref="Content.TechEffectType.Ward"/>): the ready runesmith among the
 /// units nearest column (<paramref name="X"/>, <paramref name="Z"/>) carves a rune of warding there, and the blows that land
 /// on its side's units standing on it deal less (see <c>Units/CombatSystem.Wards.cs</c>).

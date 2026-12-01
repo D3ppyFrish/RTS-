@@ -1350,7 +1350,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "ward", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "slumber", "ward", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1473,6 +1473,20 @@ public static class ContentLoader
                     More = curse.Int("more", 0, 400, 50),
                     Mana = curse.Int("mana", 0, 1000, 25),
                     WaitTicks = (curse.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "slumber", "{ \"range\": 10, \"radius\": 3, \"height\": 2, \"time\": 10, \"most\": 12, \"mana\": 30, \"wait\": 60 }") is { } sleep)
+            {
+                sleep.Keys("range", "radius", "height", "time", "most", "mana", "wait");
+                combat.Slumber = new SlumberRules
+                {
+                    Range = sleep.Int("range", 1, 100, 10),
+                    Radius = sleep.Int("radius", 0, 32, 3),
+                    Height = sleep.Int("height", 0, 32, 2),
+                    Ticks = (sleep.Decimal("time", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(10), required: false) * Tps).RoundToInt(),
+                    Most = sleep.Int("most", 1, 1000, 12),
+                    Mana = sleep.Int("mana", 0, 1000, 30),
+                    WaitTicks = (sleep.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "ward", "{ \"range\": 8, \"radius\": 3, \"height\": 2, \"time\": 15, \"cut\": 35, \"mana\": 25, \"wait\": 50 }") is { } ward)
@@ -1716,6 +1730,7 @@ public static class ContentLoader
                     case TechEffectType.Plague:
                     case TechEffectType.Darkness:
                     case TechEffectType.Curse:
+                    case TechEffectType.Slumber:
                     case TechEffectType.Ward:
                     {
                         o.Keys("type", "role", "unit");
@@ -1738,6 +1753,7 @@ public static class ContentLoader
                                 TechEffectType.Plague => "needs a \"role\" or a \"unit\": whose blows carry the plague",
                                 TechEffectType.Darkness => "needs a \"role\" or a \"unit\": which units can cast darkness",
                                 TechEffectType.Curse => "needs a \"role\" or a \"unit\": which units can curse buildings",
+                                TechEffectType.Slumber => "needs a \"role\" or a \"unit\": which units can cast an enchanted sleep",
                                 TechEffectType.Ward => "needs a \"role\" or a \"unit\": which units can carve runes of warding",
                                 _ => "needs a \"role\" or a \"unit\": which units can form the wall",
                             });
