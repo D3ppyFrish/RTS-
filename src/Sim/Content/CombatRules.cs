@@ -93,6 +93,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's climbers scale walls and cliffs (see <see cref="ClimbRules"/>).</summary>
     public ClimbRules Climb { get; internal set; } = new();
 
+    /// <summary>How Clan Kage's road cutters tear up roads (see <see cref="CutRoadRules"/>).</summary>
+    public CutRoadRules CutRoads { get; internal set; } = new();
+
     /// <summary>How Clan Kage's plague sickens and spreads (see <see cref="PlagueRules"/>).</summary>
     public PlagueRules Plague { get; internal set; } = new();
 
@@ -296,6 +299,22 @@ public sealed class ClimbRules
     public int Height { get; internal set; } = 10;
     /// <summary>Columns round the spot clicked within which a climber looks for a face to climb.</summary>
     public int Reach { get; internal set; } = 2;
+}
+
+/// <summary>
+/// Cut roads (a tech's <see cref="TechEffectType.CutRoads"/> effect, Clan Kage's Cut roads): a cutter standing on a road
+/// tears it up into stone rubble, and the road round it (see <c>Economy/EconomySystem.CutRoads.cs</c>).
+/// </summary>
+public sealed class CutRoadRules
+{
+    /// <summary>Ticks of work on the road a cut takes.</summary>
+    public int Ticks { get; internal set; } = 5 * Simulation.TicksPerSecond;
+    /// <summary>Columns round the cutter's column (a square) whose road is torn up.</summary>
+    public int Radius { get; internal set; } = 2;
+    /// <summary>Columns round the cutter within which a soldier hostile to it holds the work off.</summary>
+    public int Guard { get; internal set; } = 3;
+    /// <summary>Ticks a cutter waits, from the cut, before the next.</summary>
+    public int WaitTicks { get; internal set; } = 30 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

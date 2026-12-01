@@ -76,7 +76,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, Sabotage, Climb, FairyPath, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, Sabotage, Climb, CutRoad, FairyPath, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -299,6 +299,10 @@ public partial class PlayerControl : Node
                             ClimbAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.CutRoad:
+                            CutAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Test:
                             if (GroundUnder(mb.Position, out int tx, out int ty, out int tz)) TestPlace?.Invoke(tx, ty - 1, tz);
                             GetViewport().SetInputAsHandled();
@@ -437,6 +441,7 @@ public partial class PlayerControl : Node
             case Key.O when key.CtrlPressed: ToggleWard(); break;
             case Key.N when key.CtrlPressed: ToggleSabotage(); break;
             case Key.K when key.CtrlPressed: ToggleClimb(); break;
+            case Key.D when key.CtrlPressed: ToggleCutRoad(); break;
             case Key.V when key.ShiftPressed: DefendTown(); break;
             case Key.V: CycleStance(); break;
             case Key.K when key.ShiftPressed: ToggleLadder(); break;
@@ -1747,6 +1752,59 @@ public partial class PlayerControl : Node
         if (!any) return;
         _sim.Schedule(_sim.Tick, new ClimbCommand(LocalPlayer, ready.ToArray(), x, z));
         _rings.ShowMarker(new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The selected units of yours that can cut roads (see <see cref="Rts.Sim.Content.TechEffectType.CutRoads"/>), ready or not.</summary>
+    public List<int> OwnCutters()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => !_sim.Economy.CanCutRoads(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>The selected cutters of yours that are ready to set out.</summary>
+    public List<int> ReadyCutters()
+    {
+        var list = OwnCutters();
+        list.RemoveAll(id => !_sim.Economy.ReadyToCutRoads(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>
+    /// How many road blocks a cut at the spot under the mouse would tear up, or -1 if there is no road there; false in
+    /// <paramref name="any"/> with nothing under the mouse.
+    /// </summary>
+    public int CutHere(out bool any)
+    {
+        any = GroundUnder(_mousePos, out int x, out _, out int z);
+        if (!any || !_sim.Economy.FindRoad(x, z, out int rx, out int rz, out int ry)) return -1;
+        return _sim.Economy.RoadsAround(rx, rz, ry);
+    }
+
+    /// <summary>The Cut road button and key (Ctrl+D): with a ready cutter selected, click a road to tear it up.</summary>
+    public void ToggleCutRoad()
+    {
+        if (Tool == ToolMode.CutRoad) SetTool(ToolMode.Select);
+        else if (ReadyCutters().Count > 0) SetTool(ToolMode.CutRoad);
+    }
+
+    /// <summary>
+    /// The ready cutters selected go to tear up the road under the mouse; then the tool is put away. A spot with no road
+    /// keeps the tool out.
+    /// </summary>
+    private void CutAt(Vector2 screen)
+    {
+        var ready = ReadyCutters();
+        if (ready.Count == 0)
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || !_sim.Economy.FindRoad(x, z, out int rx, out int rz, out int ry)) return;
+        _sim.Schedule(_sim.Tick, new CutRoadCommand(LocalPlayer, ready.ToArray(), rx, rz));
+        _rings.ShowMarker(new Vector3(rx + 0.5f, ry, rz + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Other);
         Changed?.Invoke();
         SetTool(ToolMode.Select);
     }
@@ -3574,6 +3632,7 @@ public partial class PlayerControl : Node
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
+               $"cutters={OwnCutters().Count} cutting={Jobs(UnitJob.CutRoad)} road_cuts={_sim.Economy.RoadCuts} roads_cut={_sim.Economy.RoadsCut} " +
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
                $"walls={OwnWalls(BuildingKind.Wall)} gates={OwnWalls(BuildingKind.Gate)} bridges={OwnWalls(BuildingKind.Bridge)} wall_preview={_wallPreview.Count} " +
                $"ramps={OwnRamps()} ramp_top={RampTop} ramp_blocks={RampBlocks} ramp_builders={RampBuilders()} " +

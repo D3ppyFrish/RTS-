@@ -45,6 +45,7 @@ public sealed class PlayerEconomy
         Glamour = new bool[content.Units.Count];
         Sabotage = new bool[content.Units.Count];
         Climb = new bool[content.Units.Count];
+        CutRoads = new bool[content.Units.Count];
         Plague = new bool[content.Units.Count];
         Darkness = new bool[content.Units.Count];
         Curse = new bool[content.Units.Count];
@@ -160,6 +161,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Sabotage;
     /// <summary>Which unit types (by index) can climb walls and cliffs (see <see cref="TechEffectType.WallClimbing"/>).</summary>
     internal readonly bool[] Climb;
+    /// <summary>Which unit types (by index) can cut roads (see <see cref="TechEffectType.CutRoads"/>).</summary>
+    internal readonly bool[] CutRoads;
     /// <summary>Which unit types (by index) carry the plague in their blows (see <see cref="TechEffectType.Plague"/>).</summary>
     internal readonly bool[] Plague;
     /// <summary>Which unit types (by index) can cast darkness (see <see cref="TechEffectType.Darkness"/>).</summary>
@@ -389,6 +392,8 @@ public sealed partial class EconomySystem
         h = (h ^ (ulong)Sabotages) * 1099511628211UL;
         h = (h ^ (ulong)GoodsSpoiled) * 1099511628211UL;
         h = (h ^ (ulong)Climbs) * 1099511628211UL;
+        h = (h ^ (ulong)RoadCuts) * 1099511628211UL;
+        h = (h ^ (ulong)RoadsCut) * 1099511628211UL;
         MixHonour(ref h);
         MixMarkets(ref h);
         return h;
@@ -445,6 +450,7 @@ public sealed partial class EconomySystem
 
         StepResearch();
         StepSaboteurWaits();
+        StepCutWaits();
         StepHonour();
         StepLenses();
         StepDeepFinds();

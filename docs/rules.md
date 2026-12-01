@@ -1836,6 +1836,23 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   (`UnitStore.SabotageWait`). A saboteur that is hit drops the work and fights, as a raider does; beaten, running away,
   aboard a ship or in a pen it cannot sabotage. A building's panel says how far a sabotage has got and how long it lies
   wrecked.
+- **Cut roads** (`kage_cut_roads`, after Saboteurs; the `cut_roads` tech effect, `Economy/EconomySystem.CutRoads.cs`,
+  `CutRoadTests`; numbers in `cutRoads` in `data/roles.json`): the design doc's saboteurs who "cut supply roads". Their
+  kunoichi and shinobi tear up roads (`CutRoadCommand`, Ctrl+D or the Cut road button, then click a road; a click a
+  column off one takes the nearest road beside it). The ready cutters among those selected walk onto the road column
+  (`UnitJob.CutRoad`) and work 5 seconds there while no soldier hostile to them (not a wild one) stands within 3
+  columns (`EconomySystem.CutWatched`; workers, caravans and carts do not stop them). Then every road block within 2
+  columns of that column (a 5 by 5 square, up to 3 levels above or below it) is torn up into **stone rubble**: units
+  walk over it at half pace instead of twice it, as over any rubble, and a road cannot be laid there again until workers
+  clear it (for its stone). Anyone's road can be cut, the clan's own too. Each cutter then waits 30 seconds
+  (`UnitStore.CutWait`). A cutter that is hit drops the work and fights, as a saboteur does; beaten, running away, aboard
+  a ship or in a pen it cannot cut. While you pick the spot the hint says how many blocks of road a cut there tears up.
+  Computer players from Easy up have a wave out against a rival with a ready cutter in it that is not fighting send that
+  one to cut a road it sees within 16 columns of it that lies within 12 columns of a rival building it knows of and
+  further than that from any of its own, where a cut tears up at least 3 road blocks and no rival soldier it sees stands
+  within 5 columns: where a cut tears up the most, then the nearest (`AI/AiPlayer.CutRoads.cs`). The wave's orders leave
+  it alone until the cut is done or 30 seconds pass; one cutter is out at a time. They research it after Curse of ruin.
+  Every number is a first guess to be tuned in playtests.
 - **Wall climbing** (`kage_wall_climbing`, after Smoke bombs; the `wall_climbing` tech effect,
   `Economy/EconomySystem.Climb.cs`; numbers in `climb` in `data/roles.json`): their kunoichi, shinobi and shuriken
   throwers scale walls and cliffs with no ladder (`ClimbCommand`, Ctrl+K or the Climb button, then click the top of a

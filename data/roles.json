@@ -99,6 +99,11 @@
 // wall, gate, tower or cliff from the ground beside it, or down one, without a ladder: from 2 to "height" levels, "time"
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
 // columns of the click. First guesses for playtesting.
+//
+// cutRoads: units that can cut roads (a tech's cut_roads effect, Clan Kage's Cut roads) walk onto a road and work "time"
+// seconds there while no soldier hostile to them stands within "guard" columns: then every road block within "radius"
+// columns of them (a square) is torn up into stone rubble, walked at half pace until it is cleared. Each cutter then
+// waits "wait" seconds before the next. First guesses for playtesting.
 {
   "strong": 2,
   "structures": 0.25,
@@ -118,6 +123,7 @@
   "slumber": { "range": 10, "radius": 3, "height": 2, "time": 10, "most": 12, "mana": 30, "wait": 60 },
   "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
+  "cutRoads": { "time": 5, "radius": 2, "guard": 3, "wait": 30 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },
   "shieldWall": { "front": 25, "charge": 25, "repel": 100, "stagger": 2, "drop": 1, "cover": 1.5 },
   "roles": [

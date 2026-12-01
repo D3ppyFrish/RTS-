@@ -37,6 +37,8 @@
 //                                         goods in it spoil (numbers: sabotage in roles.json)
 //   wall_climbing { role or unit }        those units can climb up (and down) a wall, gate, tower or cliff without a
 //                                         ladder (numbers: climb in roles.json)
+//   cut_roads     { role or unit }        those units can tear up a stretch of road into stone rubble, walked at half pace
+//                                         until it is cleared (numbers: cutRoads in roles.json)
 //   plague        { role or unit }        those units' blows that land make enemy units sick: they lose hit points and pass
 //                                         it on to their own side's units beside them (numbers: plague in roles.json)
 //   darkness      { role or unit }        those units can cast a pall of darkness on a spot near them: enemies in it see
@@ -248,6 +250,9 @@
   { "id": "kage_saboteurs", "icon": "sabotage", "name": "Saboteurs", "faction": "kage", "description": "Kunoichi and shinobi slip into enemy buildings to wreck their works. A saboteur works 6 seconds at an enemy building while none of its owner's soldiers stands within 3 columns: then it trains, researches, smelts and makes nothing for 45 seconds, and a quarter of the goods in it spoil. Each saboteur then needs 60 seconds.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
     "effects": [ { "type": "sabotage", "unit": "kunoichi" }, { "type": "sabotage", "unit": "shinobi" } ] },
+  { "id": "kage_cut_roads", "icon": "cut_road", "name": "Cut roads", "faction": "kage", "description": "Kunoichi and shinobi learn to cut the enemy's supply roads. A cutter works 5 seconds on a road while no enemy soldier stands within 3 columns: then the road 2 columns round it is torn up into stone rubble, which slows whoever walks it to half pace until workers clear it and lay the road again. Each cutter then needs 30 seconds.",
+    "cost": { "food": 40, "wood": 30, "iron": 10 }, "researchTime": 35, "requires": [ "kage_saboteurs" ],
+    "effects": [ { "type": "cut_roads", "unit": "kunoichi" }, { "type": "cut_roads", "unit": "shinobi" } ] },
   { "id": "kage_wall_climbing", "icon": "climb", "name": "Wall climbing", "faction": "kage", "description": "Kunoichi, shinobi and shuriken throwers learn to scale walls with claws and cord. They climb up a wall, gate, tower or cliff 2 to 10 levels high from the ground beside it, a second a level, without a ladder (and down again the same way), so a town's walls do not keep them out. One that is hit while climbing lets go and fights.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "kage_smoke_bombs" ],
     "effects": [ { "type": "wall_climbing", "unit": "kunoichi" }, { "type": "wall_climbing", "unit": "shinobi" }, { "type": "wall_climbing", "unit": "shuriken_thrower" } ] },

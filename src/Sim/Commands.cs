@@ -141,6 +141,13 @@ public sealed record SabotageCommand(int PlayerId, int[] Units, int Building) : 
 /// </summary>
 public sealed record ClimbCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
 
+/// <summary>
+/// Cut roads (Clan Kage's road cutters, see <see cref="Content.TechEffectType.CutRoads"/>): those of the units that can
+/// and are ready walk onto the road in column (<paramref name="X"/>, <paramref name="Z"/>), or the nearest road within a
+/// column of it, and tear it up, and the road round it, into stone rubble (see <c>Economy/EconomySystem.CutRoads.cs</c>).
+/// </summary>
+public sealed record CutRoadCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
+
 /// <summary>The units go to an enemy storehouse and burn it with its goods, once nobody defends it.</summary>
 public sealed record BurnCommand(int PlayerId, int[] Units, int Building) : UnitsCommand(PlayerId, Units)
 {

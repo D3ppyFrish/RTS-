@@ -231,6 +231,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Trails => $"Your units walking where another of yours went in the last {(e.Ticks + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} seconds move {e.Percent}% faster",
         TechEffectType.Stride => $"Your units within {e.Radius} blocks of a tree trunk move {e.Percent}% faster",
         TechEffectType.Veil => $"Your units standing still within {e.Radius} blocks of a tree trunk are hidden",
+        TechEffectType.CutRoads => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")} can tear up roads into stone rubble",
         _ => e.Type.ToString(),
     };
 

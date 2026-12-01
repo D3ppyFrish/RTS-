@@ -311,6 +311,12 @@ public enum TechEffectType : byte
     /// </summary>
     WallClimbing,
     /// <summary>
+    /// Clan Kage's Cut roads: matching units can tear up a stretch of road into stone rubble, so it slows whoever walks it
+    /// instead of speeding them (see <see cref="CutRoadCommand"/>). The numbers are in the role table
+    /// (<see cref="CombatRules.CutRoads"/>).
+    /// </summary>
+    CutRoads,
+    /// <summary>
     /// Clan Kage's Plague: matching units' blows that land make the enemy unit struck sick; it loses hit points and passes
     /// the sickness to its own side's units beside it (see <c>Units/CombatSystem.Plague.cs</c>). The numbers are in the
     /// role table (<see cref="CombatRules.Plague"/>).
