@@ -677,6 +677,12 @@ public static class UiIcons
             "....kkkk....", "...klllsk...", "..klsssssk..", "..ksysysSk..", "..kssyssSk..", "..ksyyysSk..",
             "..kssySsSk..", "..ksyssSsk..", ".kkssSssskk.", ".kGgggggGGk.", "..kkkkkkkk..", "............",
         },
+        // A lost band's camp: a canvas tent with its flap open, and a small fire beside it.
+        ["band"] = new[]
+        {
+            "............", "...kk.......", "..kwbk......", ".kwwbbk.....", ".kwkkbk.....", "kwwkckbk..f.",
+            "kwkcckbk.fyf", "kwkcckbbkfyf", "kkkkkkkkkkfk", "........kBBk", "............", "............",
+        },
         // The sunstone circlet: a gold band with a glowing orange stone at its front.
         ["sunstone_circlet"] = new[]
         {

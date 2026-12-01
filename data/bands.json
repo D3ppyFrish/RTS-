@@ -1,0 +1,26 @@
+// The lost bands camped out in the wild: people driven from their homes, waiting by a fire for a town to take
+// them in. A usual match puts some out on the open country away from the starts, each given one of these
+// (shuffled by the map's seed, going round again once every one is out). The first player whose units reach a
+// band and talk it round, with room in their houses for all of it, gets it (see World/BandSystem.cs):
+//   name: who they are, as the alert names them ("a band of woodcutters")
+//   lore: what they tell of how they came to be out here
+//   workers: how many join, as workers of the player's own faction
+//   goods: what they bring with them, put into the player's storage nearest the camp
+// All numbers are first guesses for playtesting.
+[
+  { "id": "woodcutters", "name": "a band of woodcutters", "workers": 3,
+    "lore": "\"Our wood went grey and silent in one night. Nothing sang in it after. We kept our axes.\"",
+    "goods": { "wood": 60 } },
+  { "id": "farmers", "name": "farmers from a burned village", "workers": 4,
+    "lore": "\"Raiders came at harvest. We carried off what grain we could, and left the rest to the fire.\"",
+    "goods": { "food": 80 } },
+  { "id": "miners", "name": "miners from a flooded mine", "workers": 3,
+    "lore": "\"The water came up from below, warm and black, and it hummed. We did not wait to hear more.\"",
+    "goods": { "stone": 40, "coal": 30 } },
+  { "id": "pilgrims", "name": "pilgrims of the old roads", "workers": 2,
+    "lore": "\"We walk from ruin to ruin and read the walls. The wardens left a warning in every one of them.\"",
+    "goods": { "food": 30, "gold": 10 } },
+  { "id": "herders", "name": "a family of herders", "workers": 5,
+    "lore": "\"The ground shook and the herd ran into the hills. All we have left is our hands. Give them work.\"",
+    "goods": { "food": 40 } }
+]

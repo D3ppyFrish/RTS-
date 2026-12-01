@@ -46,6 +46,8 @@ public sealed class Simulation
     public DuskTreeSystem DuskTree { get; }
     /// <summary>The map's old ruins and what players find searching them.</summary>
     public RuinSystem Ruins { get; }
+    /// <summary>The lost bands camped out in the wild, waiting for a town to take them in (see <see cref="BandSystem"/>).</summary>
+    public BandSystem Bands { get; }
     /// <summary>Dominion: holding most of the ancient sites (the ruins) to win, with <see cref="Dominion"/> on.</summary>
     public DominionSystem Sites { get; }
     /// <summary>Ascendancy: a faction's great work in the deep caves, standing long enough, wins.</summary>
@@ -117,6 +119,7 @@ public sealed class Simulation
         DuskTree = new DuskTreeSystem(this);
         Ruins = new RuinSystem(this);
         Ruins.Place();
+        Bands = new BandSystem(this);
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
         DarkPower = new AwakeningSystem(this);
@@ -366,6 +369,7 @@ public sealed class Simulation
             Monsters.PlaceWild();
             Monsters.PlaceCavern();
             Monsters.PlaceHerds();
+            Bands.Place();
         }
         return towns;
     }
@@ -457,6 +461,7 @@ public sealed class Simulation
         DuskTree.Step();
         Lap(14);
         Ruins.Step();
+        Bands.Step();
         Lap(15);
         Items.Step();
         Lap(16);
@@ -499,6 +504,7 @@ public sealed class Simulation
         ^ (Lightning.Struck > 0 ? Lightning.ComputeHash() * 0x8EBC6AF09C88C6E3UL : 0)
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
+        ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
@@ -515,6 +521,8 @@ public sealed class Simulation
             DuskTree.Release(this, released);
         if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or AutomateCommand or PriorityCommand))
             Ruins.Release(left);
+        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or AutomateCommand or PriorityCommand))
+            Bands.Release(talked);
         if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or AutomateCommand or PriorityCommand))
             Spells.Release(stopped);
         // An order to go somewhere or fight lowers a shield wall first (see CombatSystem.ShieldWall.cs).
@@ -622,6 +630,7 @@ public sealed class Simulation
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;
             case BloomCommand bl: DuskTree.Apply(bl); break;
             case SearchRuinCommand sr: Ruins.Apply(sr); break;
+            case WelcomeBandCommand wb: Bands.Apply(wb); break;
             case EarthWallCommand ew: Spells.Apply(ew); break;
             case IceBridgeCommand ib: Spells.Apply(ib); break;
             case ChasmCommand ch: Spells.Apply(ch); break;

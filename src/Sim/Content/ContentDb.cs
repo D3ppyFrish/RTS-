@@ -27,6 +27,7 @@ public sealed class ContentDb
     private readonly List<RelicDef> _relics = new();
     private readonly Dictionary<string, RelicDef> _relicsById = new(StringComparer.Ordinal);
     private readonly List<RuinFindDef> _ruinFinds = new();
+    private readonly List<BandDef> _bands = new();
 
     internal ContentDb() { }
 
@@ -64,6 +65,8 @@ public sealed class ContentDb
     public IReadOnlyList<RelicDef> Relics => _relics;
     /// <summary>What the map's old ruins hold, one find to a ruin (see <see cref="RuinFindDef"/>, <see cref="World.RuinSystem"/>).</summary>
     public IReadOnlyList<RuinFindDef> RuinFinds => _ruinFinds;
+    /// <summary>The lost bands camped out in the wild, one to a camp (see <see cref="BandDef"/>, <see cref="World.BandSystem"/>).</summary>
+    public IReadOnlyList<BandDef> Bands => _bands;
 
     /// <summary>
     /// The side of the wild monsters (<see cref="Simulation.WildPlayer"/>): not a playable faction and not in
@@ -181,6 +184,12 @@ public sealed class ContentDb
         def.Index = _relics.Count;
         _relicsById.Add(def.Id, def);
         _relics.Add(def);
+    }
+
+    internal void Add(BandDef def)
+    {
+        def.Index = _bands.Count;
+        _bands.Add(def);
     }
 
     internal void Add(RuinFindDef def)

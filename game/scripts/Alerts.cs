@@ -184,6 +184,10 @@ public partial class Alerts : VBoxContainer
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
+            GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
+                ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
+                : "A band waits for room in your houses", Hud.PlainColour),
             GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Ruins.Count}", GoodColour),
             GameEventKind.SiteLost => ($"The {Faction(e.Subject)} took one of your ancient sites", AttackColour),
             GameEventKind.DominionStarted => e.Subject == e.Player
@@ -241,9 +245,22 @@ public partial class Alerts : VBoxContainer
         return $"Found {find.Name} in the ruin: {string.Join(" and ", parts)}";
     }
 
-    /// <summary>What to read on hovering the event's alert: the words found in a ruin.</summary>
+    /// <summary>Who joined you: "A band of woodcutters joined you: 3 workers, 60 wood".</summary>
+    private string BandJoined(GameEvent e)
+    {
+        if (e.Def < 0 || e.Def >= _sim.Bands.Bands.Count) return "A band joined you";
+        var def = _sim.Bands.Bands[e.Def].Def;
+        string goods = def.Goods.Length > 0 ? ", " + Hud.CostText(def.Goods) : "";
+        return $"{Capital(def.Name)} joined you: {def.Workers} workers{goods}";
+    }
+
+    private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>What to read on hovering the event's alert: the words found in a ruin, or a band's tale.</summary>
     private string? MoreOf(GameEvent e) =>
-        e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count
+        (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
+            ? (_sim.Bands.Bands[e.Def].Def.Lore is { Length: > 0 } lore ? lore : null)
+        : e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count
         && _sim.Ruins.Ruins[e.Def].Find is { Lore.Length: > 0 } find ? find.Lore : null;
 
     /// <summary>What the ground did, read from where the unit died: water over its head means a flood, stone rubble on it falling rocks, the crust gone a sinkhole.</summary>

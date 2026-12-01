@@ -122,6 +122,16 @@ public enum GameEventKind : byte
     /// type, or -1 for units.
     /// </summary>
     LightningStruck,
+    /// <summary>
+    /// A lost band joined the player (see <see cref="World.BandSystem"/>). <see cref="GameEvent.Subject"/> is the unit
+    /// that talked it round, <see cref="GameEvent.Def"/> the band's index.
+    /// </summary>
+    BandJoined,
+    /// <summary>
+    /// A lost band is willing to join the player but waits for room in their houses for all of it.
+    /// <see cref="GameEvent.Def"/> is the band's index.
+    /// </summary>
+    BandNeedsRoom,
 }
 
 /// <summary>
@@ -245,6 +255,14 @@ public sealed class EventLog
     /// <summary>The player's unit (id) found what the ruin held.</summary>
     internal void RuinSearched(int player, World.AncientRuin ruin, int unitId) =>
         Add(player, GameEventKind.RuinSearched, ruin.X, ruin.Y + 1, ruin.Z, unitId, ruin.Index);
+
+    /// <summary>The lost band joined the player; the unit (id) talked it round.</summary>
+    internal void BandJoined(int player, World.LostBand band, int unitId) =>
+        Add(player, GameEventKind.BandJoined, band.X, band.Y, band.Z, unitId, band.Index);
+
+    /// <summary>The lost band waits for the player to have room for it.</summary>
+    internal void BandNeedsRoom(int player, World.LostBand band) =>
+        Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
 
     /// <summary>The player took the site; <paramref name="old"/> (-1 for nobody) held it.</summary>
     internal void SiteTaken(int player, int old, World.AncientRuin ruin)
