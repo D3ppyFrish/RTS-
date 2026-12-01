@@ -131,6 +131,8 @@ public sealed class PlayerEconomy
     internal int MoonlightPercent;
     /// <summary>The player's Grisly trophies (<see cref="TechEffectType.Trophies"/>): percent more morale their kills cost, 0 if none.</summary>
     internal int TrophyPercent;
+    /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
+    internal TechEffect? ShedTail;
     /// <summary>The experience the player's trained units come out with (<see cref="TechEffectType.Veterans"/>), 0 for none.</summary>
     internal int VeteranXp;
     /// <summary>The player's watch bell (<see cref="TechEffectType.TownBell"/>), null if their halls have none.</summary>

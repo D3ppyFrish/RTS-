@@ -222,6 +222,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Veterans => $"Your trained units that can evolve start with {e.Amount} experience",
         TechEffectType.Moonlight => $"By night, your units under the open sky heal {e.Percent}% of their hit points a second, even in a fight",
         TechEffectType.DeathRoll => $"Your units' blows in the water strike {e.Percent}% harder on enemies in the water who are not amphibious",
+        TechEffectType.ShedTail => $"A blow that would kill one of your brood takes only its tail: it darts off at {e.Percent}% pace for {e.Ticks / Simulation.TicksPerSecond}s, and the tail grows back in {e.Wait / Simulation.TicksPerSecond}s",
         TechEffectType.Trophies => $"Enemies your units kill cost their friends near them {e.Percent}% more morale",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",
         TechEffectType.Stubborn => $"Your units with {e.Amount} others of yours within {e.Radius} blocks do not break",

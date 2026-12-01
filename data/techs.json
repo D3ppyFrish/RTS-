@@ -83,6 +83,10 @@
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
+//   shed_tail     { seconds, pace, every }  a blow or shot that would kill an amphibious unit of the player's (not a
+//                                         splash) takes only its tail: no harm, and the unit dashes at pace percent of its
+//                                         pace for seconds; its tail grows back every seconds later (see "Shed tail" in
+//                                         docs/rules.md)
 //   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
 //                                         on an enemy in the water who is not amphibious, deals percent more (see "Death
 //                                         roll" in docs/rules.md)
@@ -208,6 +212,9 @@
   { "id": "reptile_blood_scent", "icon": "blood_scent", "name": "Blood in the water", "faction": "reptilians", "description": "The brood learns to taste blood in the water, as the crocodile does from far off. An enemy who is bleeding within 16 blocks of a unit of yours standing in the water is seen by you, through the fog of war and even lying hidden, and your units lying in wait in the water go after them as far as they can see, not just when they come close. Wound them, and the swamp hunts them down.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
     "effects": [ { "type": "blood_scent", "radius": 16 } ] },
+  { "id": "reptile_shed_tail", "icon": "shed_tail", "name": "Shed tail", "faction": "reptilians", "description": "The brood learns the lizard's oldest trick. A blow or shot that would kill a scale guard, blowpiper, marsh shaman or raptor rider of yours takes only its tail: it loses nothing, and it darts off half as fast again for 4 seconds. A tail grows back in 60 seconds. Pull the wounded back into the water and let them heal, or lose them to the next blow.",
+    "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
+    "effects": [ { "type": "shed_tail", "seconds": 4, "pace": 150, "every": 60 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",

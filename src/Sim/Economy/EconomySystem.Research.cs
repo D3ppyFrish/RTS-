@@ -160,6 +160,12 @@ public sealed partial class EconomySystem
     public int TrophyPercent(int player) => Find(player)?.TrophyPercent ?? 0;
 
     /// <summary>
+    /// The player's Shed tail (a <see cref="TechEffectType.ShedTail"/> tech): its dash's ticks and pace (percent of the
+    /// unit's own) and the ticks until a shed tail grows back; null if the player's units shed none.
+    /// </summary>
+    public TechEffect? ShedTail(int player) => Find(player)?.ShedTail;
+
+    /// <summary>
     /// The player's Corrosive spit for units of this type (a <see cref="TechEffectType.Acid"/> tech): how many percent more
     /// hits deal on a unit its shots splash, and for how many ticks; (0, 0) if its shots carry no acid.
     /// </summary>
@@ -358,6 +364,7 @@ public sealed partial class EconomySystem
         p.Stride = null;
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
+        p.ShedTail = null;
         p.VeteranXp = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
@@ -418,6 +425,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Veterans: p.VeteranXp = Math.Max(p.VeteranXp, e.Amount); break;
                     case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
                     case TechEffectType.Trophies: p.TrophyPercent = Math.Max(p.TrophyPercent, e.Percent); break;
+                    case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:
