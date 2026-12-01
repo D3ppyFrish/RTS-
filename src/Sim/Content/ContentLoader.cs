@@ -1948,6 +1948,21 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.ShedTail:
+                    {
+                        // { "type": "shed_tail", "seconds": 4, "pace": 150, "every": 60 }: a blow that would kill an
+                        // amphibious unit of the player's takes its tail instead; it dashes at "pace" percent of its pace
+                        // for "seconds", and its tail grows back "every" seconds after.
+                        o.Keys("type", "seconds", "pace", "every");
+                        int ticks = (o.Decimal("seconds", Fix64.FromRatio(1, 10), Fix64.FromInt(30), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        int every = (o.Decimal("every", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        if (every < ticks) o.Error("\"every\" must be at least \"seconds\"");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Ticks = Math.Max(1, ticks), Wait = Math.Max(1, every), Percent = o.Int("pace", 100, 300, 0, required: true),
+                        });
+                        break;
+                    }
                     case TechEffectType.Moonlight:
                         // { "type": "moonlight", "percent": 2 }: by night, a unit of the player's under the open sky heals
                         // "percent" of its most hit points a second.

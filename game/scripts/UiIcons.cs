@@ -274,6 +274,12 @@ public static class UiIcons
             "....k..k....", "....kOOk....", "...kOrrOk...", "..kOOOOOOk..", "...kOOOOk...", "..k.kkkk.k..",
         },
         // Raptor pens: a raptor's head, its jaws open on a row of teeth.
+        // Shed tail (the Reptilians): a green lizard darting off to the right, its cast-off tail wriggling behind it.
+        ["shed_tail"] = new[]
+        {
+            "............", "........kkk.", ".......kgggk", "......kgggkw", "..ll.kgGgggk", ".....kgggkk.",
+            ".ll..kgGgk..", "....kgk.gk..", "............", ".kk.........", "kgGk.kk.....", ".kGGkGk.....",
+        },
         // Death roll (the Reptilians): a lizard's jaws clamped on a limb, the water churning under them.
         ["death_roll"] = new[]
         {

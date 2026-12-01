@@ -1694,6 +1694,18 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   wound stops bleeding or no unit of theirs in the water is near. Wild monsters that bleed are scented too. The unit
   panel says "blood in the water: scented" on an enemy you scent. Computer players research it after Death roll. The
   numbers are first guesses for playtesting.
+- **Shed tail** (`reptile_shed_tail`, 50 food and 50 wood, 40 seconds, needs Lurkers' strike; a `shed_tail` tech
+  effect with `seconds`, `pace` and `every`) teaches the brood the lizard's oldest trick (`ShedTailTests`;
+  `CombatSystem.ShedTail.cs`): a blow or shot that would kill one of their amphibious units (scale guards, blowpipers,
+  marsh shamans, raptor riders; not workers, sappers or healers, who are everyone's) takes only its tail, if its tail
+  has grown. The blow deals nothing, draws no blood and carries no venom, web, hobble or stagger with it, and the unit
+  darts off at **150%** of its pace for **4 seconds** (`Dashing`, `DashOf`), on whatever order it has, so the player
+  can pull it back into the water to regenerate. Its tail grows back **60 seconds** later (`TailWait`); until then the
+  next killing blow kills. It is worked out blow by blow against what the moment's earlier blows have already taken, so
+  two blows landing together still kill, and a blast's splash, bleeding, poison and the rest are no blow and kill as
+  ever. Machines, ships and illusions shed no tails. The unit panel says "shed its tail, darting off", then "tail
+  growing back (Ns)". Computer players research it after Blood in the water. The numbers are first guesses for
+  playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

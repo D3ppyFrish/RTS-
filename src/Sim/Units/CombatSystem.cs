@@ -281,6 +281,7 @@ public sealed partial class CombatSystem
         StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
+        StepTails(); // the Reptilians' dashes after a shed tail, and tails growing back (CombatSystem.ShedTail.cs)
         StepLurkers();
         StepSmoke();
         StepMarch(); // the Settlers' forced marches (CombatSystem.March.cs)
@@ -1067,6 +1068,9 @@ public sealed partial class CombatSystem
             if (repelled) Repel(i, t, damage);
             damage = through;
             damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
+            // A blow that would kill one of the brood takes only its tail (the Reptilians' Shed tail, CombatSystem.ShedTail.cs).
+            bool shed = !splash && ShedsTail(t, damage);
+            if (shed) damage = 0;
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
@@ -1074,12 +1078,12 @@ public sealed partial class CombatSystem
             _pending[t] += damage;
             int w = t * Body.Parts + (int)part;
             u.Wounds[w] = (byte)Math.Min(255, u.Wounds[w] + damage);
-            if (Body.Bleeds(def.Attack) && Def(t).Bleeds)
+            if (!shed && Body.Bleeds(def.Attack) && Def(t).Bleeds)
             {
                 Cut(t, (int)part, damage);
                 u.Cutter[t] = u.Id[i];
             }
-            if (!splash)
+            if (!splash && !shed) // a shed tail takes the blow and all that comes with it
             {
                 Ensnare(i, def, t); // a relic of spider silk (CombatSystem.Webs.cs)
                 Envenom(i, def, t); // a giant spider's bite

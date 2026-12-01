@@ -153,6 +153,8 @@ public sealed class UnitMovement
         int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)
         if (march > 0) full = full * (100 + march) / 100;
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one
+        int dash = _sim.Combat.DashOf(i); // darting off after shedding its tail (CombatSystem.ShedTail.cs)
+        if (dash > 0) full = full * dash / 100;
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
         // A spurred formation keeps the slowest member's pace, a spurred one's faster (riders round the hero
@@ -163,6 +165,7 @@ public sealed class UnitMovement
             // A formation on a forced march, or winded after one, keeps its slowest member's pace pushed or slowed alike.
             if (march > 0) cap = cap * (100 + march) / 100;
             if (u.Winded[i] > 0) cap = cap * _sim.Combat.WindedPace(i) / 100;
+            if (dash > 0) cap = cap * dash / 100;
             speed = Fix64.Min(speed, cap);
         }
         var underfoot = _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] - 1, u.Z[i].FloorToInt());

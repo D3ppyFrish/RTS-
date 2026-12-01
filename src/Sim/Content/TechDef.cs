@@ -438,6 +438,13 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.Trophies.cs</c>).
     /// </summary>
     Trophies,
+    /// <summary>
+    /// The Reptilians' Shed tail: a blow or shot (not a splash) that would kill an amphibious unit of the player's whose
+    /// tail has grown takes only its tail. It deals nothing, and the unit dashes at <see cref="TechEffect.Percent"/> of its
+    /// pace for <see cref="TechEffect.Ticks"/>; its tail grows back <see cref="TechEffect.Wait"/> ticks later (see
+    /// <c>Units/CombatSystem.ShedTail.cs</c>).
+    /// </summary>
+    ShedTail,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
