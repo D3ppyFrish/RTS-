@@ -1350,7 +1350,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "slumber", "ward", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "plague", "darkness", "curse", "slumber", "ward", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1406,6 +1406,21 @@ public static class ContentLoader
                     Ticks = (smoke.Decimal("time", Fix64.One, Fix64.FromInt(120), Fix64.FromInt(8), required: false) * Tps).RoundToInt(),
                     WaitTicks = (smoke.Decimal("wait", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(45), required: false) * Tps).RoundToInt(),
                 };
+            }
+            if (Part(table, "march", "{ \"time\": 20, \"speed\": 50, \"winded\": 20, \"pace\": 70, \"blow\": 75, \"wait\": 90 }") is { } march)
+            {
+                march.Keys("time", "speed", "winded", "pace", "blow", "wait");
+                combat.March = new MarchRules
+                {
+                    Ticks = (march.Decimal("time", Fix64.One, Fix64.FromInt(120), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
+                    Speed = march.Int("speed", 1, 200, 50),
+                    WindedTicks = (march.Decimal("winded", Fix64.Zero, Fix64.FromInt(120), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
+                    Pace = march.Int("pace", 1, 100, 70),
+                    Blow = march.Int("blow", 1, 100, 75),
+                    WaitTicks = (march.Decimal("wait", Fix64.Zero, Fix64.FromInt(600), Fix64.FromInt(90), required: false) * Tps).RoundToInt(),
+                };
+                if (combat.March.WaitTicks < combat.March.Ticks + combat.March.WindedTicks)
+                    march.Error("\"wait\" should be at least \"time\" and \"winded\" together: a unit cannot march again before it has its breath back");
             }
             if (Part(table, "caltrops", "{ \"radius\": 2, \"height\": 1, \"time\": 60, \"damage\": 3, \"pace\": 50, \"hobble\": 4, \"wait\": 40 }") is { } caltrops)
             {
@@ -1793,6 +1808,7 @@ public static class ContentLoader
                     case TechEffectType.CutWebs:
                     case TechEffectType.Thorns:
                     case TechEffectType.FairyPaths:
+                    case TechEffectType.ForcedMarch:
                         o.Keys("type");
                         effects.Add(new TechEffect { Type = type });
                         break;

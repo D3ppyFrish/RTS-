@@ -418,6 +418,13 @@ public enum TechEffectType : byte
     /// the player's units lying in wait in the water go after it as far as they see (see <c>Units/CombatSystem.Scent.cs</c>).
     /// </summary>
     BloodScent,
+    /// <summary>
+    /// The Settlers' Forced march: the player's units that fight (not machines or ships) can be pushed on a forced
+    /// march (see <see cref="ForcedMarchCommand"/>): for a while they walk faster, then they are winded, walking slower
+    /// and striking softer, until they get their breath back. The numbers are in the role table
+    /// (<see cref="CombatRules.March"/>; see <c>Units/CombatSystem.March.cs</c>).
+    /// </summary>
+    ForcedMarch,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

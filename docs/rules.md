@@ -717,6 +717,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   The bell then rests until 2 minutes have passed from the ringing. The numbers are in the data (`radius`, `time`,
   `wait`, `percent`). Computer players ring it when at least 3 enemies they see are in their town and outnumber their
   own soldiers there (`AiPlayer.Bell.cs`).
+- **Forced march** (the Settlers' tech, after Roads; a `forced_march` effect in `data/techs.json`, `ForcedMarchCommand`,
+  `Units/CombatSystem.March.cs`, `MarchTests`): a Settler player with Forced march pushes their selected soldiers on a
+  forced march (the **Forced march** button, or Ctrl+W). Every unit of theirs that fights (not workers, caravans,
+  carts, catapults, rams or ships) and is ready sets off where it is, keeping whatever order it has: for 20 seconds it
+  walks half as fast again (on roads, in formation and in the mud too, on top of everything else that speeds or slows
+  it), then it is **winded** for 20 seconds, walking at 70% of its pace and its blows and shots dealing 75% of their
+  damage (at least 1). Each unit can be pushed again 90 seconds after it set off. A march is for the long road to the
+  enemy, or for a relief force running to a wall under attack; pushed on the last stretch, the army arrives winded and
+  fights badly. The unit panel says "on a forced march" and "winded", with the seconds left. The numbers are in `march`
+  in `data/roles.json`. Computer players (every level; `AI/AiPlayer.March.cs`) push a wave's ready soldiers on a forced
+  march while it is still at least 200 columns from its target, so the march and the windedness after it are over
+  before it gets there.
 - **Yards** (every faction, no tech, no worker; `mends` on a building in `data/buildings.json`, `BuildingDef.Mends`,
   `EconomySystem.YardFor`/`StepYards` in `EconomySystem.FieldRepairs.cs`, `YardRepairTests`): a dock mends its owner's
   ships and bombard ships, and a siege workshop their catapults and battering rams, while the machine waits within 4

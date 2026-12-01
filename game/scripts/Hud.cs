@@ -118,7 +118,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -792,6 +792,17 @@ public partial class Hud : CanvasLayer
         _chargeButton.Pressed += () => _control.BeatCharge();
         _chargeButton.Visible = false;
         column.AddChild(_chargeButton);
+
+        _marchButton = MakeToolButton("Forced march  [Ctrl+W]");
+        _marchButton.Name = "forced_march";
+        _marchButton.ToggleMode = false;
+        _marchButton.Icon = UiIcons.Get("forced_march");
+        _marchButton.TooltipText = "Push the selected soldiers on a forced march, keeping their orders: for 20 seconds they march half as fast again, " +
+            "then they are winded for 20 seconds, walking at 70% and striking at 75%. Each can be pushed again 90 seconds after it set off. " +
+            "For the long road, not the last stretch: an army that arrives winded fights badly. (Settlers, needs Forced march.)";
+        _marchButton.Pressed += () => _control.ForceMarch();
+        _marchButton.Visible = false;
+        column.AddChild(_marchButton);
 
         _smokeButton = MakeToolButton("Smoke bomb  [Ctrl+B]");
         _smokeButton.Name = "smoke_bomb";
@@ -1616,6 +1627,28 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Forced march button: shown with units that can be pushed on a forced march selected, greyed out with the
+    /// seconds left until one of them is ready; says how many are ready.
+    /// </summary>
+    private void RefreshMarch()
+    {
+        var marchers = _control.OwnMarchers();
+        _marchButton.Visible = marchers.Count > 0;
+        if (marchers.Count == 0) return;
+        var u = _sim.Units;
+        int ready = 0, wait = int.MaxValue;
+        foreach (int id in marchers)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToMarch(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.MarchWait[i]));
+        }
+        _marchButton.Disabled = ready == 0;
+        _marchButton.Text = ready > 0 ? (ready == marchers.Count ? "Forced march  [Ctrl+W]" : $"Forced march ({ready})  [Ctrl+W]")
+            : $"March ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+    }
+
+    /// <summary>
     /// The Smoke bomb button: shown with units that can throw smoke bombs selected, greyed out with the seconds left until
     /// one of them is ready; says how many are ready.
     /// </summary>
@@ -2003,6 +2036,7 @@ public partial class Hud : CanvasLayer
         RefreshCharge();
         RefreshMolt();
         RefreshSmoke();
+        RefreshMarch();
         RefreshCaltrops();
         RefreshGlamour();
         RefreshShadowStep();
@@ -3058,7 +3092,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3121,6 +3155,8 @@ public partial class Hud : CanvasLayer
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (u.Corroded[i] > 0) heals += $" (eaten by acid, {u.CorrodeMore[i]}% more from every hit, {(u.Corroded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Deepfolk's Corrosive spit
             if (_sim.Combat.MoonlightOf(i) is > 0 and int moon) heals += u.Hp[i] < _sim.MaxHpOf(i) ? $" (healing under the moon, {moon}% a second)" : " (moonlit)"; // the Fey's Moonlit revels
+            if (u.Marching[i] > 0) heals += $" (on a forced march, +{_sim.Combat.MarchOf(i)}%, {(u.Marching[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Settlers' Forced march
+            else if (u.Winded[i] > 0) heals += $" (winded, {(u.Winded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.StrideOf(i) is > 0 and int stride) heals += $" (striding through the woods, +{stride}%)"; // the Elves' Woodland stride
             if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll

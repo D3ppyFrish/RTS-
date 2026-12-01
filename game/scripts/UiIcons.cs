@@ -237,6 +237,12 @@ public static class UiIcons
             "......ss.ll.", ".....slls.ls", "..f...ss..s.", ".fyf........", "..fk........", "...k........",
             "..kkkkk.....", ".kcCCcck....", "kcCcccccks..", "kcccccccksl.", ".kcccccksll.", "..kkkkk..ss.",
         },
+        // Forced march: a soldier's boot striding along a road, speed lines behind it.
+        ["forced_march"] = new[]
+        {
+            "............", "....kkk.....", "....kbk..ll.", "....kbk.....", "....kbk.lll.", "...kbbk.....",
+            "..kbbbk..ll.", ".kbbbbbk....", ".kBBBBBBk...", ".kkkkkkkk...", "sSsSsSsSsSsS", "SsSsSsSsSsSs",
+        },
         // Caltrops: three four-pointed iron spikes scattered on the ground, a drop of blood on one.
         ["caltrops"] = new[]
         {

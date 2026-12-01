@@ -514,6 +514,13 @@ public sealed record ChargeCommand(int PlayerId, int[] Units) : UnitsCommand(Pla
 public sealed record SmokeCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// The Settlers' Forced march (see <see cref="Content.TechEffectType.ForcedMarch"/>): each of the units that can march and
+/// is ready sets off on a forced march where it stands, its orders kept: it walks faster for a while, then is winded,
+/// walking slower and striking softer, until it gets its breath back (see <c>Units/CombatSystem.March.cs</c>).
+/// </summary>
+public sealed record ForcedMarchCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// The units that can scatter caltrops (see <see cref="Content.TechEffectType.Caltrops"/>, Clan Kage's) and are ready
 /// scatter them at their feet: for a while enemy units on them are cut and hobbled, and with fog of war on the enemy does
 /// not see them (see <c>Units/CombatSystem.Caltrops.cs</c>). Then each scatterer waits a while before it can scatter

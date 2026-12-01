@@ -193,6 +193,9 @@ public sealed partial class EconomySystem
     /// <summary>The player's watch bell, null if their town halls have none (a <see cref="TechEffectType.TownBell"/> tech).</summary>
     public TechEffect? TownBell(int player) => Find(player)?.Bell;
 
+    /// <summary>True if the player's fighting units can be pushed on a forced march (a <see cref="TechEffectType.ForcedMarch"/> tech).</summary>
+    public bool CanForceMarch(int player) => Find(player)?.ForcedMarch ?? false;
+
     /// <summary>True if the player's workers can salvage their buildings (a <see cref="TechEffectType.Salvage"/> tech).</summary>
     public bool CanSalvage(int player) => Find(player)?.Salvage ?? false;
 
@@ -331,7 +334,7 @@ public sealed partial class EconomySystem
     private void UpdateBonuses(PlayerEconomy p)
     {
         var units = Content.Units;
-        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = false;
+        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = false;
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         p.Stubborn = null;
@@ -375,6 +378,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.SpareWorkers: p.SpareWorkers = true; break;
                     case TechEffectType.MurderHoles: p.MurderHoles = true; break;
                     case TechEffectType.Salvage: p.Salvage = true; break;
+                    case TechEffectType.ForcedMarch: p.ForcedMarch = true; break;
                     case TechEffectType.FieldRepairs: p.FieldRepairs = true; break;
                     case TechEffectType.CutWebs: p.CutWebs = true; break;
                     case TechEffectType.Thorns: p.Thorns = true; break;
