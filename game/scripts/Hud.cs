@@ -3192,6 +3192,7 @@ public partial class Hud : CanvasLayer
             if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll
             if (_sim.Combat.RageOf(i) is > 0 and int rage) heals += $" (in a blood rage, +{rage}%)"; // the Orcs' Blood rage
+            if (u.Order[i] != UnitOrder.Idle && _sim.Combat.TrailOf(i) is > 0 and int trail) heals += $" (following the hive's scent, +{trail}%)"; // the Deepfolk's Pheromone trails
             if (_sim.Combat.FrenzyOf(i) is > 0 and int frenzy) heals += $" (in a swarm frenzy, +{frenzy}%)"; // the Deepfolk's Swarm frenzy
             // Only its own side knows an illusion for what it is.
             if (u.Owner[i] == PlayerControl.LocalPlayer && u.Illusion[i] > 0)

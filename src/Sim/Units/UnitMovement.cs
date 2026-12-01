@@ -150,6 +150,8 @@ public sealed class UnitMovement
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
         int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
         if (stride > 0) full = full * (100 + stride) / 100;
+        int trail = _sim.Combat.TrailOf(i); // the Deepfolk's Pheromone trails (CombatSystem.Trails.cs)
+        if (trail > 0) full = full * (100 + trail) / 100;
         int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)
         if (march > 0) full = full * (100 + march) / 100;
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one

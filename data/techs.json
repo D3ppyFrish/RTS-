@@ -100,6 +100,9 @@
 //                                         ground roots it to the spot: for seconds it cannot walk (it still strikes and
 //                                         shoots), and it cannot be rooted again for every seconds from the hit (see
 //                                         "Grasping roots" in docs/rules.md)
+//   trails        { seconds, percent }    a unit of the player's (not a machine, cart or ship) leaves its scent on the column
+//                                         it stands on; one of theirs on a column another of theirs scented in the last
+//                                         seconds moves percent faster (see "Pheromone trails" in docs/rules.md)
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
 //                                         the open sky heals percent of its most hit points a second, even in a fight
 //                                         (see "Moonlit revels" in docs/rules.md)
@@ -194,6 +197,9 @@
   { "id": "deep_acid", "icon": "acid", "name": "Corrosive spit", "faction": "deepfolk", "description": "The spitters' acid eats through armour and hide. A spitter's shot that lands splashes the unit struck: for 8 seconds every blow and shot that lands on it, from anyone, deals 25% more. A fresh shot starts the time again; two do not add up. Spit at the ironclad and let the swarm finish them.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "deep_chitin" ],
     "effects": [ { "type": "acid", "unit": "spitter", "percent": 25, "seconds": 8 } ] },
+  { "id": "deep_trails", "icon": "pheromone_trail", "name": "Pheromone trails", "faction": "deepfolk", "description": "The hive follows its own scent. Every unit of yours leaves a trail where it walks, and one of yours walking where another of yours went in the last 20 seconds moves a quarter faster. A lone insect walks as it always did, but a swarm strung out along one road, or following the burrower down the tunnel it dug, pours on faster than anyone can chase it.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "deep_swarm" ],
+    "effects": [ { "type": "trails", "seconds": 20, "percent": 25 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,

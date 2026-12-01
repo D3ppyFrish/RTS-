@@ -223,6 +223,7 @@ public sealed partial class CombatSystem
         HashSlumber(Mix);
         HashWards(Mix);
         HashScent(Mix);
+        HashTrails(Mix);
         return h;
     }
 
@@ -286,6 +287,7 @@ public sealed partial class CombatSystem
         StepLurkers();
         StepSmoke();
         StepMarch(); // the Settlers' forced marches (CombatSystem.March.cs)
+        StepTrails(); // the Deepfolk's pheromone trails laid where their units stand (CombatSystem.Trails.cs)
         StepShadowSteps();
         StepGlamour();
         StepFairyPaths();

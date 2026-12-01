@@ -1928,6 +1928,15 @@ public static class ContentLoader
                         o.Keys("type", "radius");
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 32, 0, required: true) });
                         break;
+                    case TechEffectType.Trails:
+                    {
+                        // { "type": "trails", "seconds": 20, "percent": 25 }: a unit of the player's on a column another of
+                        // theirs walked in the last "seconds" moves "percent" faster.
+                        o.Keys("type", "seconds", "percent");
+                        int ticks = (o.Decimal("seconds", Fix64.One, Fix64.FromInt(120), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 200, 0, required: true), Ticks = Math.Max(1, ticks) });
+                        break;
+                    }
                     case TechEffectType.Stride:
                         // { "type": "stride", "radius": 3, "percent": 30 }: the player's units within "radius" columns of
                         // a tree trunk move "percent" faster.
