@@ -150,12 +150,21 @@ public sealed class UnitMovement
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
         int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
         if (stride > 0) full = full * (100 + stride) / 100;
+        int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)
+        if (march > 0) full = full * (100 + march) / 100;
+        if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one
         var speed = full;
         bool formation = u.Formation[i] && u.Order[i] == UnitOrder.Move;
         // A spurred formation keeps the slowest member's pace, a spurred one's faster (riders round the hero
         // stay together).
         if (formation && u.SpeedCap[i] > Fix64.Zero)
-            speed = Fix64.Min(speed, spur > 0 ? u.SpeedCap[i] * (100 + spur) / 100 : u.SpeedCap[i]);
+        {
+            var cap = spur > 0 ? u.SpeedCap[i] * (100 + spur) / 100 : u.SpeedCap[i];
+            // A formation on a forced march, or winded after one, keeps its slowest member's pace pushed or slowed alike.
+            if (march > 0) cap = cap * (100 + march) / 100;
+            if (u.Winded[i] > 0) cap = cap * _sim.Combat.WindedPace(i) / 100;
+            speed = Fix64.Min(speed, cap);
+        }
         var underfoot = _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] - 1, u.Z[i].FloorToInt());
         if (underfoot == BlockType.Road) { speed *= 2; full *= 2; }
         else if (BlockInfo.IsRubble(underfoot)) { speed /= 2; full /= 2; } // picking a way over a heap of rubble

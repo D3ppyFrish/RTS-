@@ -90,6 +90,11 @@
 // standing on it deals "cut" percent less, after armour and shields. Runes do not add up. Each runesmith then waits "wait"
 // seconds before the next. First guesses for playtesting.
 //
+// march: units that can be pushed on a forced march (a tech's forced_march effect, the Settlers' Forced march) walk
+// "speed" percent faster for "time" seconds, keeping their orders; then they are winded for "winded" seconds, walking at
+// "pace" percent of their pace, their blows and shots dealing "blow" percent. Each can be pushed again "wait" seconds
+// after it set off ("wait" is at least "time" and "winded" together). First guesses for playtesting.
+//
 // climb: units that can climb walls (a tech's wall_climbing effect, Clan Kage's Wall climbing) climb up the face of a
 // wall, gate, tower or cliff from the ground beside it, or down one, without a ladder: from 2 to "height" levels, "time"
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
@@ -109,6 +114,7 @@
   "sabotage": { "time": 6, "guard": 3, "stall": 45, "spoil": 25, "wait": 60 },
   "darkness": { "range": 10, "radius": 4, "height": 2, "time": 12, "sight": 2, "mana": 20, "wait": 60 },
   "curse": { "range": 10, "time": 30, "more": 50, "mana": 25, "wait": 60 },
+  "march": { "time": 20, "speed": 50, "winded": 20, "pace": 70, "blow": 75, "wait": 90 },
   "slumber": { "range": 10, "radius": 3, "height": 2, "time": 10, "most": 12, "mana": 30, "wait": 60 },
   "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
   "climb": { "time": 1, "height": 10, "reach": 2 },

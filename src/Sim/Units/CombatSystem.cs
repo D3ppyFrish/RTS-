@@ -213,6 +213,7 @@ public sealed partial class CombatSystem
         Mix(_lurkers.Count);
         foreach (int id in _lurkers) Mix(id);
         HashSmoke(Mix);
+        Mix(ForcedMarches);
         HashCaltrops(Mix);
         HashShadowSteps(Mix);
         HashGlamour(Mix);
@@ -281,6 +282,7 @@ public sealed partial class CombatSystem
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepLurkers();
         StepSmoke();
+        StepMarch(); // the Settlers' forced marches (CombatSystem.March.cs)
         StepShadowSteps();
         StepGlamour();
         StepFairyPaths();
@@ -1124,7 +1126,7 @@ public sealed partial class CombatSystem
     /// just burst out of the ground (see <see cref="StepBurst"/>), its <see cref="UnitDef.Burst"/> percent more; and for
     /// its first blow in a charge a war drummer beat (see <see cref="Charged"/>), that charge's blow percent more; and for
     /// one in a swarm frenzy, its frenzy's percent more (see <see cref="FrenzyOf"/>); and for one bewitched, its
-    /// bewitching's percent less, at least 1 (see <see cref="Bewitched(int, int)"/>).
+    /// bewitching's percent less; and for one winded after a forced march, less (see <see cref="WindedBlow"/>), at least 1 (see <see cref="Bewitched(int, int)"/>).
     /// </summary>
     public int AttackOf(int i, UnitDef def)
     {
@@ -1137,6 +1139,7 @@ public sealed partial class CombatSystem
         int rage = RageOf(i); // the Orcs' Blood rage (CombatSystem.BloodRage.cs)
         if (rage > 0) attack = attack * (100 + rage) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
+        attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
     }
 

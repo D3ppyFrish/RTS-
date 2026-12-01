@@ -102,7 +102,7 @@ public sealed partial class AiPlayer
     public static readonly string[] TechOrder =
     {
         "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
-        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "deep_chitin", "deep_swarm", "deep_acid", "settler_guilds", "settler_bell", "settler_veterans", "deep_warrens", "roads", "carts", "smelting",
+        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "deep_chitin", "deep_swarm", "deep_acid", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "deep_warrens", "roads", "carts", "smelting",
         "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "dwarf_grudges", "dwarf_stubborn", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "silk_knives", "field_dressings", "field_hospital",
     };
 
@@ -956,6 +956,7 @@ public sealed partial class AiPlayer
         var (tx, tz) = (foe.AX, foe.AZ);
         int far = (int)IntMath.ISqrt(Dist2(cx, cz, tx, tz));
         Drum(sim, far, tx, tz, issue); // its war drummer: along on the way, beating the charge at the target
+        ForceMarch(sim, far, issue); // the Settlers' forced march on the long road (AiPlayer.March.cs)
         // Its catapults (smart levels) shoot from the last stretch on, with soldiers screening them.
         if (Smart && far <= SiegeReach)
         {

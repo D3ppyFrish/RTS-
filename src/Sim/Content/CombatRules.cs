@@ -72,6 +72,9 @@ public sealed class CombatRules
     /// <summary>How Clan Kage's smoke bombs hang about (see <see cref="SmokeRules"/>).</summary>
     public SmokeRules Smoke { get; internal set; } = new();
 
+    /// <summary>How far and how hard the Settlers' forced march pushes units (see <see cref="MarchRules"/>).</summary>
+    public MarchRules March { get; internal set; } = new();
+
     /// <summary>How Clan Kage's caltrops cut and hobble (see <see cref="CaltropRules"/>).</summary>
     public CaltropRules Caltrops { get; internal set; } = new();
 
@@ -160,6 +163,26 @@ public sealed class SmokeRules
     public int Ticks { get; internal set; } = 8 * Simulation.TicksPerSecond;
     /// <summary>Ticks a thrower waits, from the throw, before it can throw the next.</summary>
     public int WaitTicks { get; internal set; } = 45 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// The Settlers' Forced march (a tech's <see cref="TechEffectType.ForcedMarch"/> effect): units pushed on a march walk
+/// faster for a while, then are winded, walking slower and striking softer (see <c>Units/CombatSystem.March.cs</c>).
+/// </summary>
+public sealed class MarchRules
+{
+    /// <summary>Ticks the march lasts.</summary>
+    public int Ticks { get; internal set; } = 20 * Simulation.TicksPerSecond;
+    /// <summary>Percent faster a marching unit walks.</summary>
+    public int Speed { get; internal set; } = 50;
+    /// <summary>Ticks a unit is winded once its march is over.</summary>
+    public int WindedTicks { get; internal set; } = 20 * Simulation.TicksPerSecond;
+    /// <summary>Percent of its pace a winded unit walks at.</summary>
+    public int Pace { get; internal set; } = 70;
+    /// <summary>Percent of their damage a winded unit's blows and shots deal.</summary>
+    public int Blow { get; internal set; } = 75;
+    /// <summary>Ticks a unit waits, from the start of its march, before it can be pushed on the next.</summary>
+    public int WaitTicks { get; internal set; } = 90 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

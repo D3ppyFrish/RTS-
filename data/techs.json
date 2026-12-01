@@ -56,6 +56,8 @@
 //                                         and the goods they held (see "Salvage" in docs/rules.md)
 //   field_repairs                         workers can mend the player's damaged catapults and battering rams in the field
 //                                         for a share of their cost in materials (see "Field repairs" in docs/rules.md)
+//   forced_march                          the player's units that fight (not machines or ships) can be pushed on a forced
+//                                         march: faster for a while, then winded (numbers: march in roles.json)
 //   thorns                                the player's buildings with thorns (the Elves' living walls) prick whoever strikes
 //                                         them from close up (see "thorns" in buildings.json)
 //   cut_webs                              the player's units cut themselves out of webs: giant spiders' bites and the spider
@@ -154,6 +156,9 @@
   { "id": "settler_veterans", "icon": "veterans", "name": "Veterans' school", "faction": "settlers", "description": "Old soldiers teach the young before they march. Every unit you train that can evolve comes out with 75 experience, halfway to its first form: a fresh spearman needs only half the fighting to become a knight, a fresh worker half the work to become a foreman. Units already in the field learn nothing new, and catapults, rams and ships have no forms to grow into.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "settler_guilds" ],
     "effects": [ { "type": "veterans", "xp": 75 } ] },
+  { "id": "settler_march", "icon": "forced_march", "name": "Forced march", "faction": "settlers", "description": "Sergeants who know the road and how hard men can be driven along it. Push your soldiers on a forced march (Ctrl+W): for 20 seconds they march half as fast again, keeping their orders, then they are winded for 20 seconds, walking at 70% and striking at 75% of their strength. Each can be pushed again 90 seconds after it set off. Use it on the long road to the enemy, or to get a relief force to a wall in time, and not on the last stretch: an army that arrives winded fights badly. Workers, carts, machines and ships do not march.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 35, "requires": [ "roads" ],
+    "effects": [ { "type": "forced_march" } ] },
   { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",

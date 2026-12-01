@@ -205,6 +205,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Housing => e.Percent > 0 ? $"Each {e.Building?.Name.ToLowerInvariant()} houses {e.Percent}% more" : $"Each {e.Building?.Name.ToLowerInvariant()} houses {e.Amount} more",
         TechEffectType.UnitHp => e.Percent > 0 ? $"{Who(e)} have {e.Percent}% more hit points" : $"{Who(e)} have {e.Amount} more hit points",
         TechEffectType.Roads => "Roads can be laid (L)",
+        TechEffectType.ForcedMarch => "Push your soldiers on a forced march: faster for a while, then winded",
         TechEffectType.Salvage => "Workers take down your own buildings for half their cost back",
         TechEffectType.FieldRepairs => "Workers mend your catapults and rams in the field (right-click)",
         TechEffectType.Reveal => e.Reveal switch
