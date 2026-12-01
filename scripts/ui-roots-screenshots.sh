@@ -26,8 +26,8 @@ camera 164,401 330 40 14
 wait 3
 print
 shot $OUT/ui-roots-calm.png
-spawn spearman 169,401 6 1
-ticks 60
+spawn spearman 172,401 6 1
+ticks 30
 wait 2
 print
 shot $OUT/ui-roots-held.png
