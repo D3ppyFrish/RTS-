@@ -630,6 +630,12 @@ public static class UiIcons
             ".....y......", "....yyy.....", ".....y...k..", "........kik.", ".......kik..", "..kk..kik...",
             "..kikkik....", "...kiik.....", "..kkwkwkk...", ".kwwwkwwwk..", ".kwwwkwwwk..", "kkkkkkkkkkk.",
         },
+        // Grisly trophies (the Orcs): a skull with red eyes on a pole, blood dripping.
+        ["trophies"] = new[]
+        {
+            "...kkkkkk...", "..kwwwwwwk..", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkrwwkrwk.", ".kwwwkkwwwk.",
+            "..kwwwwwwk..", "...kwkwkwkr.", "....kbbk..r.", "....kbbk....", "....kbbk....", "...kBBBBk...",
+        },
         // Blood rage (the Orcs): a snarling green face, red eyes, tusks, a drop of blood.
         ["blood_rage"] = new[]
         {

@@ -154,6 +154,12 @@ public sealed partial class EconomySystem
     public int MoonlightPercent(int player) => Find(player)?.MoonlightPercent ?? 0;
 
     /// <summary>
+    /// How many percent more morale an enemy killed by a unit of the player's costs its friends near it, for their
+    /// Grisly trophies (a <see cref="TechEffectType.Trophies"/> tech); 0 if they have none.
+    /// </summary>
+    public int TrophyPercent(int player) => Find(player)?.TrophyPercent ?? 0;
+
+    /// <summary>
     /// The player's Corrosive spit for units of this type (a <see cref="TechEffectType.Acid"/> tech): how many percent more
     /// hits deal on a unit its shots splash, and for how many ticks; (0, 0) if its shots carry no acid.
     /// </summary>
@@ -351,6 +357,7 @@ public sealed partial class EconomySystem
         p.ScentRadius = 0;
         p.Stride = null;
         p.MoonlightPercent = 0;
+        p.TrophyPercent = 0;
         p.VeteranXp = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
@@ -410,6 +417,7 @@ public sealed partial class EconomySystem
                         break;
                     case TechEffectType.Veterans: p.VeteranXp = Math.Max(p.VeteranXp, e.Amount); break;
                     case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
+                    case TechEffectType.Trophies: p.TrophyPercent = Math.Max(p.TrophyPercent, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:

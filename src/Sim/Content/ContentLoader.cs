@@ -1942,6 +1942,12 @@ public static class ContentLoader
                             Type = type, Amount = o.Int("below", 1, 99, 0, required: true), Percent = o.Int("percent", 1, 500, 0, required: true),
                         });
                         break;
+                    case TechEffectType.Trophies:
+                        // { "type": "trophies", "percent": 50 }: an enemy killed by a unit of the player's costs its
+                        // friends near it "percent" more morale than a death would.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
                     case TechEffectType.Moonlight:
                         // { "type": "moonlight", "percent": 2 }: by night, a unit of the player's under the open sky heals
                         // "percent" of its most hit points a second.

@@ -432,6 +432,12 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.Stagger.cs</c>).
     /// </summary>
     Stagger,
+    /// <summary>
+    /// The Orcs' Grisly trophies: an enemy unit killed by a unit of the player's (by a blow, a shot or the bleeding it cut)
+    /// shakes its own side's units near it <see cref="TechEffect.Percent"/> more than a death would (see
+    /// <c>Units/CombatSystem.Trophies.cs</c>).
+    /// </summary>
+    Trophies,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

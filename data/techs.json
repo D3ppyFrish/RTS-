@@ -81,6 +81,8 @@
 //                                         seconds from the blow (see "The Dwarves" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
+//   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
+//                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
 //                                         on an enemy in the water who is not amphibious, deals percent more (see "Death
 //                                         roll" in docs/rules.md)
@@ -169,6 +171,9 @@
   { "id": "orc_blood_rage", "icon": "blood_rage", "name": "Blood rage", "faction": "orcs", "description": "Pain only makes an orc angrier. A unit of yours at half its hit points or less flies into a blood rage: its blows and shots land half as hard again, on units and buildings alike, until it is healed above half. A beaten orc army is most dangerous just before it falls, so finish it fast or pull back and let it bleed.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "orc_war_drums" ],
     "effects": [ { "type": "blood_rage", "below": 50, "percent": 50 } ] },
+  { "id": "orc_trophies", "icon": "trophies", "name": "Grisly trophies", "faction": "orcs", "description": "Orcs take the heads of the foes they kill and hold them up for the rest to see. An enemy unit your units kill, by blow, shot or bleeding, shakes its friends near it half as much again as a death would, so a line that loses a few soldiers to orcs breaks much sooner. A hero near them still takes the sting out of it.",
+    "cost": { "food": 60, "wood": 60 }, "researchTime": 40, "requires": [ "orc_war_drums" ],
+    "effects": [ { "type": "trophies", "percent": 50 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },
