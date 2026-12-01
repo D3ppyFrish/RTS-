@@ -1336,13 +1336,15 @@ public sealed partial class CombatSystem
                 IllusionsBroken++; // it fades: no blood, no loss, no kill, no fear (CombatSystem.Glamour.cs)
                 continue;
             }
-            Mourn(d);
+            // The nearest blow of the tick, or for a unit that bled to death, whoever cut it. Still there: the dead are removed below.
+            int killer = u.IndexOf(_hitBy[d] != 0 ? _hitBy[d] : u.Cutter[d]);
+            int trophy = TrophyOf(d, killer); // the Orcs' Grisly trophies (CombatSystem.Trophies.cs)
+            if (trophy > 0) TrophiesTaken++;
+            Mourn(d, trophy);
             FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);
-            // The nearest blow of the tick, or for a unit that bled to death, whoever cut it. Still there: the dead are removed below.
-            int killer = u.IndexOf(_hitBy[d] != 0 ? _hitBy[d] : u.Cutter[d]);
             _sim.Economy.Slain(d, killer); // clan honour: an assassination, or a hero lost
             if (killer < 0) continue;
             Count(_kills, u.Owner[killer]);
@@ -1638,14 +1640,17 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// Unit d dies: allies near it are to lose morale, enemies near it to gain some. The changes from all of
-    /// a tick's deaths are added up and made together, so the order the dead are counted in decides nothing.
+    /// a tick's deaths are added up and made together, so the order the dead are counted in decides nothing. A
+    /// trophy taken from the dead (the Orcs' Grisly trophies, see <see cref="TrophyOf"/>) makes the allies' loss that
+    /// many percent more.
     /// </summary>
-    private void Mourn(int d)
+    private void Mourn(int d, int trophy = 0)
     {
         var u = U;
         int owner = u.Owner[d];
         Near(u.X[d], u.Y[d], u.Z[d], MoraleRadius, MoraleHeight, owner, allies: true, _near);
         int loss = Shock / Math.Max(1, _near.Count);
+        if (trophy > 0) loss = loss * (100 + trophy) / 100;
         foreach (int j in _near) _cheer[j] -= loss;
         Near(u.X[d], u.Y[d], u.Z[d], MoraleRadius, MoraleHeight, owner, allies: false, _near);
         if (_near.Count == 0) return;

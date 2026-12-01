@@ -1355,6 +1355,24 @@ walk onto (the fence is a look only).
 - **In the game**: a raging unit is flushed a deep red that pulses like a heartbeat, and the unit panel says "in a blood
   rage, +50%". Computer players research it after War drums and Beast pens. The numbers are first guesses for playtesting.
 
+### Grisly trophies
+
+`src/Sim/Units/CombatSystem.Trophies.cs` (tests in `TrophyTests`): the Orcs' **Grisly trophies** tech (`orc_trophies`, 60 food
+and 60 wood, 40 seconds, needs War drums; a `trophies` tech effect with `percent`).
+
+- **The trophy**: once researched, an enemy unit killed by a unit of theirs (by a blow, a shot, or bleeding out of a wound
+  it cut) shakes its own side harder: each of its friends near the death (8 columns and 4 levels, as for any death)
+  loses half as much morale again as the death would cost it (`percent`: 50): a death that would cost each 30 morale
+  costs 45. The enemy near it still gains its cheer as ever.
+- **Who takes them**: every unit the Orcs own, workers and tamed beasts too, but not illusions. A wild monster an Orc
+  beats is not killed, so it gives no trophy, and nor does one of the Orcs' own.
+- **Against it**: a hero near the friends still takes its share of the sting out (its `steady`, after the trophy), and
+  the Dwarves' Shoulder to shoulder keeps their kin from breaking however low their morale falls.
+- **So**: orcs break a line before they cut through it. With the drummer to rally their own and Blood rage for their hurt,
+  an orc warband wins by sending the enemy running rather than killing every one.
+- **In the game**: the tech tree shows a skull on a pole. Computer players research it after Blood rage. The numbers are
+  first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a
