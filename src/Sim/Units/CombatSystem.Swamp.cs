@@ -40,6 +40,7 @@ public sealed partial class CombatSystem
     {
         var u = U;
         if ((uint)i >= (uint)u.Count || u.Owner[i] >= Simulation.WildPlayer || u.Target[i] != 0 || u.Rout[i] != 0 || u.Aboard[i] != 0) return false;
+        if (u.Glowing[i] > 0) return false; // outlined in faerie fire, it hides nowhere (CombatSystem.FaerieFire.cs)
         var def = Def(i);
         // or Clan Kage hiding (CombatSystem.Shadows.cs), or the Elves veiled by the trees (CombatSystem.Veil.cs)
         return (def.Amphibious && InWater(i)) || (def.Camouflage && StandsStill(i)) || Veiled(i, def);

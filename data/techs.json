@@ -108,6 +108,9 @@
 //   moonlight     { percent }             by night (not dawn or dusk), a unit of the player's (not a machine or ship) under
 //                                         the open sky heals percent of its most hit points a second, even in a fight
 //                                         (see "Moonlit revels" in docs/rules.md)
+//   faerie_fire   { role or unit, seconds }  a shot of those units landing on another player's unit outlines it in
+//                                         witchfire for seconds: it cannot hide, the player sees it through the fog, and in
+//                                         the dark it is seen as far as by day (see "Faerie fire" in docs/rules.md)
 //   acid          { role or unit, percent, seconds }  a shot of those units landing on a unit splashes it with acid:
 //                                         for seconds every hit on it deals percent more (see "The Deepfolk" in docs/rules.md)
 //   bind_wounds   { after }               the player's units bind their own wounds: one out of the fight after seconds
@@ -320,6 +323,10 @@
   { "id": "fey_slumber", "icon": "slumber", "name": "Enchanted sleep", "faction": "fey", "description": "Enchanters learn the old lullabies. An enchanter casts an enchanted sleep on a spot up to 10 columns off: up to 12 enemy units within 3 columns of it fall asleep for 10 seconds, and neither walk, fight nor work. Anything that hurts a sleeper wakes it, so strike the ones you want first, or slip past while they sleep. Heroes, ships and machines do not sleep. 30 mana; each enchanter then needs 60 seconds.",
     "cost": { "food": 60, "wood": 40, "iron": 10 }, "researchTime": 45, "requires": [ "fey_glamour" ],
     "effects": [ { "type": "slumber", "unit": "enchanter" } ] },
+
+  { "id": "fey_faerie_fire", "icon": "faerie_fire", "name": "Faerie fire", "faction": "fey", "description": "The wisps' witchfire clings. A wisp's spark that strikes an enemy outlines it in pale fey light for 10 seconds: it cannot hide in the grass, the water or the trees, you see it wherever it runs, even through the fog, and in the dark it is seen as far as by day. Light up the ambushers before they spring, or follow a raider home.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_glamour" ],
+    "effects": [ { "type": "faerie_fire", "unit": "wisp", "seconds": 10 } ] },
 
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",

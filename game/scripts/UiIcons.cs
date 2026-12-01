@@ -309,6 +309,12 @@ public static class UiIcons
             "..kk....kk..", ".kgGk..kgGk.", "kgGgGkkgGgGk", "kGgkkkkkkgGk", "kbkkwkkwkkbk", "kbkwykkykwbk",
             "kbkkwkkwkkbk", "kbkgkkkkgkbk", "kbkGgGgGgkbk", "kbk.kgGk.kbk", "kbk..kk..kbk", "kkk......kkk",
         },
+        // Faerie fire: a figure outlined in pale fey light, a wisp's spark beside it.
+        ["faerie_fire"] = new[]
+        {
+            "...tttt.....", "..tkkkkt..w.", "..tkSSkt.wtw", "..tkkkkt..w.", ".ttkSSktt...", "tkkSSSSkkt..",
+            "tkSkSSkSkt..", "ttkkSSkktt..", "..tkSSkt....", "..tkkkkt....", ".tkkttkkt...", ".ttt..ttt...",
+        },
         // Grasping roots: a boot held fast by roots wound round it, coming up out of the ground.
         ["roots"] = new[]
         {
