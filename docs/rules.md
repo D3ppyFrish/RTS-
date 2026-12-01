@@ -1055,6 +1055,15 @@ Orc units earn none.
   units that come some other way (hatched, hired, tamed) and catapults, rams and ships (no forms) get none. A faction
   whose units earn no experience gains nothing from it. In the game the unit panel shows the experience as for any
   unit, and the tech tree says what it gives.
+- **Mentors** (`settler_mentors`, after Veterans' school; the `mentors` tech effect, `MentorTests`): the veterans take
+  the young under their wing in the field. While one of a Settlers player's evolved units (any form: a knight, a foreman,
+  a longbowman, a hero too) stands within 6 columns (and 4 levels), their units whose type can still evolve earn twice
+  the experience (`"percent": 100`): for damage dealt, kills, building and staying alive alike. A veteran does not teach
+  itself, but two knights side by side teach each other; a hero, with no forms left, teaches and does not learn; a
+  rival's veterans teach nothing. Where the mentors stand is taken at the start of each tick, after its commands
+  (`EvolutionSystem.GatherMentors`, `Mentored`). It rewards keeping veterans alive and fighting beside the recruits:
+  lose them and the young learn at the old pace. In the game the unit panel says "learning from a veteran", and the
+  tech tree says what it gives.
 - **Evolving** (`EvolveCommand`) is immediate and free. The unit keeps its id, place, orders, experience
   and the same share of its hit points; a worker that becomes militia drops its job and load and is no
   longer automatic. Experience is never spent, so a form of a form needs only the next level.

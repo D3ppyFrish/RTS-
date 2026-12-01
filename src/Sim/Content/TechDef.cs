@@ -407,6 +407,12 @@ public enum TechEffectType : byte
     /// </summary>
     Veterans,
     /// <summary>
+    /// The Settlers' Mentors: a unit of the player's whose type can evolve (it has forms) earns <see cref="TechEffect.Percent"/>
+    /// more experience while another of the player's units that is a form (it evolved from another type) stands within
+    /// <see cref="TechEffect.Radius"/> columns (and 4 levels) (see <see cref="Units.EvolutionSystem.Mentored"/>).
+    /// </summary>
+    Mentors,
+    /// <summary>
     /// The Reptilians' Death roll: a melee blow of a unit of the player's (not a machine or ship) standing in the water,
     /// landing on an enemy unit that is in the water too and not amphibious, deals <see cref="TechEffect.Percent"/> more
     /// (see <c>Units/CombatSystem.DeathRoll.cs</c>).

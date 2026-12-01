@@ -118,6 +118,13 @@ public sealed partial class EconomySystem
     public TechEffect? Stubborn(int player) => Find(player)?.Stubborn;
 
     /// <summary>
+    /// The player's Mentors (a <see cref="TechEffectType.Mentors"/> tech: units that can evolve earn
+    /// <see cref="TechEffect.Percent"/> more experience within <see cref="TechEffect.Radius"/> columns of one of the
+    /// player's forms), or null if they have none.
+    /// </summary>
+    public TechEffect? Mentors(int player) => Find(player)?.Mentors;
+
+    /// <summary>
     /// The player's Blood rage (a <see cref="TechEffectType.BloodRage"/> tech: at or below <see cref="TechEffect.Amount"/>
     /// percent of its hit points a unit strikes <see cref="TechEffect.Percent"/> harder), null if they have none.
     /// </summary>
@@ -381,6 +388,7 @@ public sealed partial class EconomySystem
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         p.Stubborn = null;
+        p.Mentors = null;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
         p.ScentRadius = 0;
@@ -440,6 +448,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.WildWoods: p.WildWoodsPercent = Math.Max(p.WildWoodsPercent, e.Percent); break;
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
+                    case TechEffectType.Mentors: p.Mentors ??= e; break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
                     case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;
                     case TechEffectType.Trails:

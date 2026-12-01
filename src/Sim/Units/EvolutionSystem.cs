@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
 
@@ -153,7 +154,56 @@ public sealed class EvolutionSystem
         if (Rules(U.Owner[i]) is { PerBuildSecond: > 0 } rules) Add(i, rules.PerBuildSecond);
     }
 
-    private void Add(int i, int xp) => U.Xp[i] = (int)Math.Min(MaxXp, (long)U.Xp[i] + xp);
+    /// <summary>Adds experience to unit i: more of it while a mentor of its side stands near it (see <see cref="Mentored"/>).</summary>
+    private void Add(int i, int xp)
+    {
+        if (Economy.Mentors(U.Owner[i]) is { } mentors && Mentored(i)) xp = (int)Math.Min(MaxXp, (long)xp * (100 + mentors.Percent) / 100);
+        U.Xp[i] = (int)Math.Min(MaxXp, (long)U.Xp[i] + xp);
+    }
+
+    // --- Mentors (the Settlers' Mentors tech) -------------------------------------------------------
+
+    // Where the mentors stood: each living unit that is a form (it evolved from another type) of a player with Mentors,
+    // gathered at the start of every tick, after its commands (see Simulation.Step), so the same in every run whoever
+    // else asks, and kept in unit order.
+    private readonly List<(int Owner, int Id, Fix64 X, int Y, Fix64 Z)> _mentors = new();
+    private long _mentorTick = -1;
+
+    /// <summary>
+    /// True if unit i would learn from a mentor now: its player has Mentors (<see cref="EconomySystem.Mentors"/>), its type
+    /// can still evolve (it has forms), and another living unit of its player that is a form stands within the tech's
+    /// radius in columns (and <see cref="CombatSystem.MoraleHeight"/> levels). A veteran does not teach itself.
+    /// </summary>
+    public bool Mentored(int i)
+    {
+        var u = U;
+        if ((uint)i >= (uint)u.Count || u.Hp[i] <= 0 || Def(i).Forms.Count == 0) return false;
+        if (Economy.Mentors(u.Owner[i]) is not { } rule) return false;
+        if (_mentorTick != _sim.Tick) GatherMentors(); // asked before the tick's step (a test, the game before the first)
+        Fix64 range = Fix64.FromInt(rule.Radius);
+        foreach (var m in _mentors)
+        {
+            if (m.Owner != u.Owner[i] || m.Id == u.Id[i] || Math.Abs(u.Y[i] - m.Y) > CombatSystem.MoraleHeight) continue;
+            Fix64 dx = u.X[i] - m.X, dz = u.Z[i] - m.Z;
+            if (Fix64.Abs(dx) > range || Fix64.Abs(dz) > range) continue;
+            if (dx * dx + dz * dz <= range * range) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Gathers where the mentors stand now, for this tick's <see cref="Mentored"/>.</summary>
+    internal void GatherMentors()
+    {
+        _mentorTick = _sim.Tick;
+        _mentors.Clear();
+        bool any = false;
+        for (int p = 0; p < Economy.PlayerCount && !any; p++) any = Economy.Mentors(p) != null;
+        if (!any) return;
+        var u = U;
+        for (int m = 0; m < u.Count; m++)
+            if (u.Hp[m] > 0 && Def(m).EvolvesFrom != null && Economy.Mentors(u.Owner[m]) != null)
+                _mentors.Add((u.Owner[m], u.Id[m], u.X[m], u.Y[m], u.Z[m]));
+    }
 
     // --- Commands ----------------------------------------------------------------------------------
 
