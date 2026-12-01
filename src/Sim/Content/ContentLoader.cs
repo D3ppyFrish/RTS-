@@ -1915,6 +1915,24 @@ public static class ContentLoader
                             Type = type, Radius = o.Int("radius", 1, 4, 0, required: true), Percent = o.Int("percent", 1, 200, 0, required: true),
                         });
                         break;
+                    case TechEffectType.Stagger:
+                    {
+                        // { "type": "stagger", "unit": "ironshield", "seconds": 1.5, "every": 6 }: a blow of a matching unit
+                        // that lands on an enemy unit staggers it for "seconds"; it cannot be staggered again for "every"
+                        // seconds from then.
+                        o.Keys("type", "role", "unit", "seconds", "every");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        int ticks = (o.Decimal("seconds", Fix64.FromRatio(1, 10), Fix64.FromInt(10), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        int every = (o.Decimal("every", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        if (every < ticks) o.Error("\"every\" must be at least \"seconds\", or a unit could be kept staggered for good");
+                        effects.Add(new TechEffect { Type = type, Role = role, Unit = unit, Ticks = Math.Max(1, ticks), Wait = Math.Max(1, every) });
+                        break;
+                    }
                     case TechEffectType.BloodRage:
                         // { "type": "blood_rage", "below": 50, "percent": 50 }: a unit of the player's at or below "below"
                         // percent of its hit points strikes "percent" harder.

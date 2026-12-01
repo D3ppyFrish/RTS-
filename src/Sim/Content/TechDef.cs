@@ -425,6 +425,13 @@ public enum TechEffectType : byte
     /// (<see cref="CombatRules.March"/>; see <c>Units/CombatSystem.March.cs</c>).
     /// </summary>
     ForcedMarch,
+    /// <summary>
+    /// The Dwarves' Staggering blows: a blow of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>) that lands on an enemy unit staggers it for <see cref="TechEffect.Ticks"/>: it can
+    /// neither walk nor strike. Then it cannot be staggered again for <see cref="TechEffect.Wait"/> ticks (see
+    /// <c>Units/CombatSystem.Stagger.cs</c>).
+    /// </summary>
+    Stagger,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -1589,12 +1589,20 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   Its morale still falls, so once the line round it is cut down below that, it breaks at once, and so may the few
   left beside it: a dwarf line holds to the last few and then goes all together. The unit panel says "shaken, holding
   firm by their kin". 50 food and 40 stone.
+- **Staggering blows** (`dwarf_stagger`, after the Book of Grudges; the `stagger` tech effect,
+  `Units/CombatSystem.Stagger.cs`, `StaggerTests`; numbers in the effect in `data/techs.json`): the ironshields learn to
+  swing for the knee and the helm. An ironshield's blow that lands on an enemy unit (not stopped by a shield) staggers it
+  for 1.5 seconds (`UnitStore.Staggered`): it can neither walk nor strike, and its orders wait. It then shakes it off and
+  cannot be staggered again for 6 seconds from the blow (`UnitStore.StaggerFree`), so one hammer swinging every 1.2
+  seconds staggers one foe only one blow in five, but a line of ironshields stops a charge where it meets them and holds
+  it for the crossbows behind. Machines, ships, heroes and illusions are not staggered. The unit panel says "staggered by
+  a hammer blow"; the game draws the staggered unit reeling where it stands. 60 food and 40 stone.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.

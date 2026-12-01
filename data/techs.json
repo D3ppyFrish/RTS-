@@ -76,6 +76,9 @@
 //                                         does not break, however low its morale (see "The Dwarves" in docs/rules.md)
 //   veterans      { xp }                  a unit the player trains whose type can evolve comes out with xp experience
 //                                         (see "Veterans' school" in docs/rules.md)
+//   stagger       { role or unit, seconds, every }  a blow of those units landing on an enemy unit staggers it: for
+//                                         seconds it neither walks nor strikes, and it cannot be staggered again for every
+//                                         seconds from the blow (see "The Dwarves" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   death_roll    { percent }             a melee blow of the player's unit (not a machine or ship) standing in the water,
@@ -242,6 +245,9 @@
   { "id": "dwarf_stubborn", "icon": "shoulder", "name": "Shoulder to shoulder", "faction": "dwarves", "description": "A dwarf does not run while his kin stand by him. A unit of yours with at least two others of yours within 3 blocks does not break, however many fall round it. Left with fewer, it breaks as any unit does, so a line that is cut down to a few runs all at once.",
     "cost": { "food": 50, "stone": 40 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
     "effects": [ { "type": "stubborn", "radius": 3, "kin": 2 } ] },
+  { "id": "dwarf_stagger", "icon": "stagger", "name": "Staggering blows", "faction": "dwarves", "description": "The ironshields learn to swing for the knee and the helm. An ironshield's hammer blow that lands on an enemy unit staggers it for 1.5 seconds: it can neither walk nor strike. It then shakes it off and cannot be staggered again for 6 seconds from the blow, so one hammer cannot pin one foe, but a line of them stops a charge where it meets them and lets the crossbows behind work. Machines, ships and heroes are not staggered, and a blow a shield stops does not stagger.",
+    "cost": { "food": 60, "stone": 40 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
+    "effects": [ { "type": "stagger", "unit": "ironshield", "seconds": 1.5, "every": 6 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).
