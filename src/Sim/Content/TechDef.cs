@@ -433,6 +433,13 @@ public enum TechEffectType : byte
     /// </summary>
     Stagger,
     /// <summary>
+    /// The Elves' Grasping roots: a hit of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the druids) that lands on an enemy unit standing on dry ground roots it to the spot
+    /// for <see cref="TechEffect.Ticks"/>: it cannot walk, but still strikes and shoots what it reaches. Then it cannot be
+    /// rooted again for <see cref="TechEffect.Wait"/> ticks (see <c>Units/CombatSystem.Roots.cs</c>).
+    /// </summary>
+    Entangle,
+    /// <summary>
     /// The Orcs' Grisly trophies: an enemy unit killed by a unit of the player's (by a blow, a shot or the bleeding it cut)
     /// shakes its own side's units near it <see cref="TechEffect.Percent"/> more than a death would (see
     /// <c>Units/CombatSystem.Trophies.cs</c>).

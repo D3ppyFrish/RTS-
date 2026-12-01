@@ -1938,7 +1938,10 @@ public static class ContentLoader
                         });
                         break;
                     case TechEffectType.Stagger:
+                    case TechEffectType.Entangle:
                     {
+                        // { "type": "entangle", "unit": "druid", "seconds": 3, "every": 8 } reads the same way: a hit of a
+                        // matching unit roots the struck to the spot for "seconds", and not again for "every" seconds.
                         // { "type": "stagger", "unit": "ironshield", "seconds": 1.5, "every": 6 }: a blow of a matching unit
                         // that lands on an enemy unit staggers it for "seconds"; it cannot be staggered again for "every"
                         // seconds from then.
@@ -1951,7 +1954,7 @@ public static class ContentLoader
                         if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
                         int ticks = (o.Decimal("seconds", Fix64.FromRatio(1, 10), Fix64.FromInt(10), Fix64.Zero, required: true) * Tps).RoundToInt();
                         int every = (o.Decimal("every", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
-                        if (every < ticks) o.Error("\"every\" must be at least \"seconds\", or a unit could be kept staggered for good");
+                        if (every < ticks) o.Error("\"every\" must be at least \"seconds\", or a unit could be kept held for good");
                         effects.Add(new TechEffect { Type = type, Role = role, Unit = unit, Ticks = Math.Max(1, ticks), Wait = Math.Max(1, every) });
                         break;
                     }

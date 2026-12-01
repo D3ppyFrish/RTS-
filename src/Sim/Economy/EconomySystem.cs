@@ -55,6 +55,8 @@ public sealed class PlayerEconomy
         AcidTicks = new int[content.Units.Count];
         StaggerTicks = new int[content.Units.Count];
         StaggerEvery = new int[content.Units.Count];
+        EntangleTicks = new int[content.Units.Count];
+        EntangleEvery = new int[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -176,6 +178,9 @@ public sealed class PlayerEconomy
     /// <summary>For each unit type (by index), how many ticks its blows stagger the struck, and how many ticks from then
     /// the struck cannot be staggered again; 0 for none (see <see cref="TechEffectType.Stagger"/>).</summary>
     internal readonly int[] StaggerTicks, StaggerEvery;
+    /// <summary>For each unit type (by index), how many ticks its hits root the struck to the spot, and how many ticks from
+    /// then the struck cannot be rooted again; 0 for none (see <see cref="TechEffectType.Entangle"/>).</summary>
+    internal readonly int[] EntangleTicks, EntangleEvery;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).
