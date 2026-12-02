@@ -679,6 +679,12 @@ public static class UiIcons
             "..kwwwwwwk..", "...kwkwkwkr.", "....kbbk..r.", "....kbbk....", "....kbbk....", "...kBBBBk...",
         },
         // Feast of the fallen (the Orcs): a haunch of red meat on a white bone.
+        // Night runners (Clan Kage): a rat's running legs under a pale crescent moon, speed lines behind.
+        ["night_runners"] = new[]
+        {
+            "........kk..", ".......kwwk.", "......kwk...", "......kwk...", ".......kwwk.", "........kk..",
+            "..kkkkk.....", ".kbbbbbk....", "kkbbbbbbkk..", "..kb..kb....", ".kb....kb...", "kk......kk..",
+        },
         // Hive larder (the Deepfolk): a fallen insect's empty shell lying over a heap of golden grain.
         ["larder"] = new[]
         {

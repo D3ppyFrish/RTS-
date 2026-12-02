@@ -151,6 +151,8 @@ public sealed class UnitMovement
         if (u.Poisoned[i] > 0 && u.NumbPace[i] > 0) full = full * u.NumbPace[i] / 100; // numbed by the Reptilians' venom
         int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
         if (stride > 0) full = full * (100 + stride) / 100;
+        int night = _sim.Combat.NightRunOf(i); // Clan Kage's Night runners (CombatSystem.NightRun.cs)
+        if (night > 0) full = full * (100 + night) / 100;
         int trail = _sim.Combat.TrailOf(i); // the Deepfolk's Pheromone trails (CombatSystem.Trails.cs)
         if (trail > 0) full = full * (100 + trail) / 100;
         int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)

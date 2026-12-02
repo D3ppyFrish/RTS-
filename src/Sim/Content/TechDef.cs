@@ -506,6 +506,12 @@ public enum TechEffectType : byte
     /// player's storage nearest where it fell (see <c>Units/CombatSystem.Larder.cs</c>).
     /// </summary>
     Larder,
+    /// <summary>
+    /// Clan Kage's Night runners: a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight (by
+    /// night, at dawn or dusk, underground, in the shadowed wilds or in a pall of darkness) moves
+    /// <see cref="TechEffect.Percent"/> faster (see <c>Units/CombatSystem.NightRun.cs</c>).
+    /// </summary>
+    NightRun,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
