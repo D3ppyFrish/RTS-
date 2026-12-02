@@ -3234,6 +3234,7 @@ public partial class Hud : CanvasLayer
             if (u.Marching[i] > 0) heals += $" (on a forced march, +{_sim.Combat.MarchOf(i)}%, {(u.Marching[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Settlers' Forced march
             else if (u.Winded[i] > 0) heals += $" (winded, {(u.Winded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.StrideOf(i) is > 0 and int stride) heals += $" (striding through the woods, +{stride}%)"; // the Elves' Woodland stride
+            if (u.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunOf(i) is > 0 and int night) heals += $" (running in the dark, +{night}%)"; // Clan Kage's Night runners
             if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll
             if (_sim.Combat.RageOf(i) is > 0 and int rage) heals += $" (in a blood rage, +{rage}%)"; // the Orcs' Blood rage

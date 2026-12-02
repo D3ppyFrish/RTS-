@@ -92,6 +92,9 @@
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
 //                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
+//   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
+//                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
+//                                         faster (see "Night runners" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
@@ -293,6 +296,9 @@
   { "id": "kage_darkness", "icon": "darkness", "name": "Blinding dark", "faction": "kage", "description": "Shadow casters learn to call down the dark. A caster casts a pall of darkness on a spot up to 10 columns off: for 12 seconds, enemy units within 4 columns of it see nothing further than 2 columns, so their archers and casters cannot shoot out of it and nobody in it goes after anyone further off. Your own units see in it as ever, and it counts as shadow: no daylight weakens them there, and Shadow step can reach it. 20 mana; each caster then needs 60 seconds.",
     "cost": { "food": 50, "wood": 40, "iron": 10 }, "researchTime": 45, "requires": [ "kage_shadow_step" ],
     "effects": [ { "type": "darkness", "unit": "shadow_caster" } ] },
+  { "id": "kage_night_runners", "icon": "night_runners", "name": "Night runners", "faction": "kage", "description": "The clan learns to run the dark as rats run a sewer. Your units out of the daylight (by night, at dawn and dusk, underground, in the shadowed wilds or in a pall of darkness) move a third faster again. Raid by night and be home before the sun is up; the same army crawls back by day.",
+    "cost": { "food": 40, "wood": 40 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
+    "effects": [ { "type": "night_run", "percent": 33 } ] },
   { "id": "kage_curse", "icon": "curse", "name": "Curse of ruin", "faction": "kage", "description": "Shadow casters learn to lay a curse of ruin on the enemy's works. A caster curses a finished enemy building up to 10 columns off: for 30 seconds every blow, shot and blast on it deals half as much again, and its owner cannot repair it. A cursed wall, gate or tower falls far sooner to a siege. 25 mana; each caster then needs 60 seconds.",
     "cost": { "food": 60, "wood": 40, "iron": 15 }, "researchTime": 45, "requires": [ "kage_darkness" ],
     "effects": [ { "type": "curse", "unit": "shadow_caster" } ] },

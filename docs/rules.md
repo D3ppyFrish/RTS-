@@ -1912,6 +1912,15 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   within 5 columns: where a cut tears up the most, then the nearest (`AI/AiPlayer.CutRoads.cs`). The wave's orders leave
   it alone until the cut is done or 30 seconds pass; one cutter is out at a time. They research it after Curse of ruin.
   Every number is a first guess to be tuned in playtests.
+- **Night runners** (`kage_night_runners`, after Strike from the shadows, 40 food and 40 wood, 40 seconds; a
+  `night_run` tech effect with `percent`, `Units/CombatSystem.NightRun.cs`, `NightRunTests`): the clan runs the dark as
+  rats run a sewer. Once researched, a unit of theirs (all of theirs are shadowborn; not machines, carts or ships) that
+  stands **out of the daylight** moves **a third faster** (`percent`: 33): by night, at dawn or dusk, underground
+  (anything solid over it), in the shadowed wilds, or in a pall of their Blinding dark (`CombatSystem.OutOfDaylight`).
+  It is worked out where the unit stands each tick and stacks with roads and the rest. With day and night off it is
+  never night, so only the underground, the wilds and the dark count. A raid by night gets in and home again before
+  the sun is up; the same army walks at its own pace by day. The unit panel says "running in the dark" for a moving
+  unit that has it. Computer players research it after Cut roads. The number is a first guess for playtesting.
 - **Wall climbing** (`kage_wall_climbing`, after Smoke bombs; the `wall_climbing` tech effect,
   `Economy/EconomySystem.Climb.cs`; numbers in `climb` in `data/roles.json`): their kunoichi, shinobi and shuriken
   throwers scale walls and cliffs with no ladder (`ClimbCommand`, Ctrl+K or the Climb button, then click the top of a
