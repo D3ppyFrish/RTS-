@@ -91,6 +91,9 @@
 //   tunnel_fight  { percent }             a blow or shot of a unit of the player's (not a machine, cart or ship) standing
 //                                         underground that lands on an enemy unit deals percent more (see "Tunnel fighters"
 //                                         in docs/rules.md)
+//   sun_warmed    { percent }             a cold-blooded unit of the player's (not a machine, cart or ship) standing in the
+//                                         daylight and not chilled strikes percent harder (see "Sun-warmed blood" in
+//                                         docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
@@ -280,6 +283,9 @@
   { "id": "reptile_numbing", "icon": "numbing_venom", "name": "Numbing venom", "faction": "reptilians", "description": "The brood's shamans brew the swamp's darkest venom for the blowpipers' darts. An enemy your darts poison goes numb in the legs and walks at seven tenths of its pace for as long as the poison lasts, so a charge across open ground toward your blowpipers is slow and costly, and those who turn to run do not get far.",
     "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "reptile_lurkers", "archery" ],
     "effects": [ { "type": "numbing", "pace": 70 } ] },
+  { "id": "reptile_sun_warmed", "icon": "sun_warmed", "name": "Sun-warmed blood", "faction": "reptilians", "description": "The brood learns to drink in the sun as the lizard on a hot rock does. Your cold-blooded units standing out in the daylight, not under a roof or in the hills' chill, strike a fifth harder. The cold makes the brood slow by night; the noon sun makes it fierce, so attack at midday and hold the water by night.",
+    "cost": { "food": 50, "stone": 30 }, "researchTime": 40, "requires": [ "reptile_basking" ],
+    "effects": [ { "type": "sun_warmed", "percent": 20 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",

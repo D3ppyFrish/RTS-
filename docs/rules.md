@@ -1826,6 +1826,17 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   bite poisons); a giant spider's poison landing on a numbed unit leaves it numbed while it lasts. It adds to a raptor's
   hobble, a web and the rest, so a blowpiper screen in front of raptor riders runs a fleeing enemy down. The unit panel
   says "numbed by venom". Computer players research it after Shed tail. The number is a first guess for playtesting.
+- **Sun-warmed blood** (`reptile_sun_warmed`, 50 food and 30 stone, 40 seconds, needs Basking stones; a `sun_warmed`
+  tech effect with a `percent`) teaches the brood to drink in the sun as a lizard on a hot rock does (`SunWarmedTests`;
+  `CombatSystem.SunWarmed.cs`): a cold-blooded unit of theirs (scale guards, blowpipers, marsh shamans, raptor riders)
+  standing **in the daylight** strikes **20%** harder, its blows and shots on units and buildings alike (`SunWarmedOf`,
+  used in `AttackOf`). In the daylight means by day (not at dawn or dusk), with nothing solid over its head, not in the
+  shadowed wilds' gloom or a pall of darkness and not aboard a ship (`InTheSun`). A chilled unit is not warmed: up in the
+  hills it is cold even at noon, unless its side's basking stones keep it warm, and then the sun warms it too. With day
+  and night off there is no daylight and it changes nothing. Machines, carts, illusions and workers (everyone's, not
+  cold-blooded) gain nothing. It is the other side of being cold-blooded: the brood is slow by night and fierce at noon.
+  The unit panel says "warmed by the sun". Computer players research it after Numbing venom. The number is a first
+  guess for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

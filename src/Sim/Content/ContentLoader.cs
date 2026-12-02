@@ -2051,6 +2051,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.SunWarmed:
+                        // { "type": "sun_warmed", "percent": 20 }: the player's cold-blooded units in the daylight strike
+                        // "percent" harder.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.TunnelFight:
                         // { "type": "tunnel_fight", "percent": 30 }: a blow or shot of the player's unit standing
                         // underground that lands on an enemy unit deals "percent" more.
