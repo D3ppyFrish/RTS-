@@ -1932,6 +1932,24 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.FarShot:
+                    {
+                        // { "type": "far_shot", "unit": "elf_archer", "range": 9, "percent": 30 }: a shot of a matching unit
+                        // that lands on an enemy unit at least "range" columns away deals "percent" more.
+                        o.Keys("type", "role", "unit", "range", "percent");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Role = role, Unit = unit, Radius = o.Int("range", 2, 32, 0, required: true),
+                            Percent = o.Int("percent", 1, 200, 0, required: true),
+                        });
+                        break;
+                    }
                     case TechEffectType.FaerieFire:
                     {
                         // { "type": "faerie_fire", "unit": "wisp", "seconds": 10 }: a shot of a matching unit that lands on an

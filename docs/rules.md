@@ -1595,12 +1595,19 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   ships, heroes, illusions, units aboard and anything standing with its feet in water are not held. A druid behind the
   archers slows the head of a charge for them to shoot at, and holds a fleeing rider for the wardens to catch. The game
   draws a rooted unit sunk to the ankles and twisting to tear free, and its panel says "held by grasping roots".
+- **Far shot** (`elf_far_shot`, 40 food and 60 wood, 40 seconds, needs Forest veil and Archery; the `far_shot` tech
+  effect with a `unit`, `range` and `percent`, `CombatSystem.FarShot.cs`, `FarShotTests`): the elf archers learn to read
+  the wind over a long flight. Once researched, an elf archer's arrow that lands on an enemy unit (not stopped by a
+  shield) **9 or more columns away**, measured across the ground as it lands, deals **30% more** (`FarShotOf`, used in
+  `Wound`): beyond the reach of anyone else's bow, so an elf archer kept at the end of her 12 columns wins every archery
+  duel, but one the enemy has closed on shoots as before. Shots on buildings, archers aboard a ship and illusions gain
+  nothing. Computer players research it after Grasping roots. The numbers are first guesses for playtesting.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride and Grasping roots, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots and Far shot, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 

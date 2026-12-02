@@ -821,6 +821,12 @@ public static class UiIcons
             "y.........y.", ".y..kkkk.y..", "...kiiiik...", "..kiIiiIik..", "..kiiiiiik..", "...kkbbkk...",
             "....kbbk..y.", "....kbbk.yky", "....kbbk..y.", "....kbBk....", "....kBBk....", ".....kk.....",
         },
+        // Far shot (the Elves): a long arrow in flight, its fletching at the bottom left, its head at the top right.
+        ["far_shot"] = new[]
+        {
+            "........kkkk", ".........kwk", "........kbwk", ".......kbk.k", "......kbk...", ".....kbk....",
+            "....kbk.....", "...kbk......", "kgkbk.......", "kGgk........", "kGGgk.......", "kkkkk.......",
+        },
         // Braced crossbows (the Dwarves): a heavy crossbow laid across a forked iron brace planted in the ground.
         ["brace"] = new[]
         {

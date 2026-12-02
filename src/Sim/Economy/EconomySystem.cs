@@ -61,6 +61,8 @@ public sealed class PlayerEconomy
         GlowTicks = new int[content.Units.Count];
         BraceTicks = new int[content.Units.Count];
         BracePercent = new int[content.Units.Count];
+        FarRange = new int[content.Units.Count];
+        FarPercent = new int[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -201,6 +203,9 @@ public sealed class PlayerEconomy
     /// <summary>For each unit type (by index), how many ticks it must stand unmoved to be braced, and how many percent more
     /// its shots then deal; 0 for none (see <see cref="TechEffectType.Brace"/>).</summary>
     internal readonly int[] BraceTicks, BracePercent;
+    /// <summary>For each unit type (by index), how far (columns) its shot must fly for Far shot, and how many percent more it
+    /// then deals; 0 for none (see <see cref="TechEffectType.FarShot"/>).</summary>
+    internal readonly int[] FarRange, FarPercent;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).
