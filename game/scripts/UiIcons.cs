@@ -286,6 +286,12 @@ public static class UiIcons
             "............", "........kkk.", ".......kgggk", "......kgggkw", "..ll.kgGgggk", ".....kgggkk.",
             ".ll..kgGgk..", "....kgk.gk..", "............", ".kk.........", "kgGk.kk.....", ".kGGkGk.....",
         },
+        // Numbing venom (the Reptilians): a blowpipe dart, a green drop of venom falling from its tip.
+        ["numbing_venom"] = new[]
+        {
+            "............", "..........kk", ".........kwk", "........kbk.", ".......kbk..", "......kbk...",
+            ".....kbk....", "....kgk.....", "...kGgk.....", "..kGgggk....", "..kgggGk....", "...kkkk.....",
+        },
         // Death roll (the Reptilians): a lizard's jaws clamped on a limb, the water churning under them.
         ["death_roll"] = new[]
         {

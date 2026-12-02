@@ -179,6 +179,12 @@ public sealed partial class EconomySystem
     public int FeastPercent(int player) => Find(player)?.FeastPercent ?? 0;
 
     /// <summary>
+    /// The pace (percent of its own) an enemy poisoned by the player's units walks at while the poison lasts, for their
+    /// Numbing venom (a <see cref="TechEffectType.Numbing"/> tech); 0 if their poison does not numb.
+    /// </summary>
+    public int NumbPace(int player) => Find(player)?.NumbPace ?? 0;
+
+    /// <summary>
     /// The player's Shed tail (a <see cref="TechEffectType.ShedTail"/> tech): its dash's ticks and pace (percent of the
     /// unit's own) and the ticks until a shed tail grows back; null if the player's units shed none.
     /// </summary>
@@ -411,6 +417,7 @@ public sealed partial class EconomySystem
         p.TrophyPercent = 0;
         p.FeastPercent = 0;
         p.ShedTail = null;
+        p.NumbPace = 0;
         p.VeteranXp = 0;
         Array.Clear(p.HousingBonus);
         Array.Clear(p.HpBonus);
@@ -484,6 +491,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Trophies: p.TrophyPercent = Math.Max(p.TrophyPercent, e.Percent); break;
                     case TechEffectType.Feast: p.FeastPercent = Math.Max(p.FeastPercent, e.Percent); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
+                    case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;
                     case TechEffectType.BindWounds: p.BindTicks = p.BindTicks == 0 ? e.Ticks : Math.Min(p.BindTicks, e.Ticks); break;
                     case TechEffectType.UnitHp:

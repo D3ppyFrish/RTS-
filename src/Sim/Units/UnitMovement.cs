@@ -148,6 +148,7 @@ public sealed class UnitMovement
         if (u.Soft[i] > 0) full = full * _sim.Combat.MoltPace(i) / 100; // soft after molting
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
+        if (u.Poisoned[i] > 0 && u.NumbPace[i] > 0) full = full * u.NumbPace[i] / 100; // numbed by the Reptilians' venom
         int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
         if (stride > 0) full = full * (100 + stride) / 100;
         int trail = _sim.Combat.TrailOf(i); // the Deepfolk's Pheromone trails (CombatSystem.Trails.cs)
