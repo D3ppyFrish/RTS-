@@ -672,6 +672,12 @@ public static class UiIcons
             "...kkkkkk...", "..kwwwwwwk..", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkrwwkrwk.", ".kwwwkkwwwk.",
             "..kwwwwwwk..", "...kwkwkwkr.", "....kbbk..r.", "....kbbk....", "....kbbk....", "...kBBBBk...",
         },
+        // Feast of the fallen (the Orcs): a haunch of red meat on a white bone.
+        ["feast"] = new[]
+        {
+            "....kkkk....", "...kRrrrk...", "..kRrrrrrk..", "..kRrrrrrk..", "..kRrrrrrk..", "...kRrrrk...",
+            "....kRrk....", ".....kwk....", ".....kwk....", "....kwwwk...", "....kwkwk...", ".....k.k....",
+        },
         // Blood rage (the Orcs): a snarling green face, red eyes, tusks, a drop of blood.
         ["blood_rage"] = new[]
         {

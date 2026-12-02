@@ -2013,6 +2013,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Feast:
+                        // { "type": "feast", "percent": 25 }: a unit of the player's that kills an enemy unit that bleeds
+                        // gets back "percent" of its most hit points.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.ShedTail:
                     {
                         // { "type": "shed_tail", "seconds": 4, "pace": 150, "every": 60 }: a blow that would kill an

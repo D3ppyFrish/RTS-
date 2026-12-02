@@ -465,6 +465,12 @@ public enum TechEffectType : byte
     /// </summary>
     Trophies,
     /// <summary>
+    /// The Orcs' Feast of the fallen: a unit of the player's (not a machine, ship or illusion) that kills an enemy unit
+    /// that bleeds (by a blow, a shot or the bleeding it cut) gets back <see cref="TechEffect.Percent"/> of its most hit
+    /// points at once (see <c>Units/CombatSystem.Feast.cs</c>).
+    /// </summary>
+    Feast,
+    /// <summary>
     /// The Reptilians' Shed tail: a blow or shot (not a splash) that would kill an amphibious unit of the player's whose
     /// tail has grown takes only its tail. It deals nothing, and the unit dashes at <see cref="TechEffect.Percent"/> of its
     /// pace for <see cref="TechEffect.Ticks"/>; its tail grows back <see cref="TechEffect.Wait"/> ticks later (see
