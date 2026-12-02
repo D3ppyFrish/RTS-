@@ -118,7 +118,11 @@ public sealed partial class CombatSystem
         if (_sim.Sandbox.Invulnerable(b.Owner)) return;
         damage = CursedDamage(b, damage); // a cursed building takes every hit harder (CombatSystem.Curse.cs)
         b.Damage += damage;
-        if (by != b.Owner) b.LastHit = _sim.Tick;
+        if (by != b.Owner)
+        {
+            b.LastHit = _sim.Tick;
+            b.LastHitBy = by;
+        }
         if (!quiet) _sim.Events.BuildingAttacked(b, by);
         if (b.Def.Kind == BuildingKind.Totem)
         {
@@ -254,6 +258,7 @@ public sealed partial class CombatSystem
     /// </summary>
     private void Collapse(Building b)
     {
+        Plunder(b); // the Orcs' Plunder (CombatSystem.Plunder.cs)
         _sim.Economy.BuildingLost(b);
         _sim.Automation.Destroyed(b);
         _sim.Physics.Crumble(b);

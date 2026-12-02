@@ -1408,6 +1408,26 @@ and 50 wood, 40 seconds, needs Blood rage; a `feast` tech effect with `percent`)
 - **In the game**: the tech tree shows a haunch of meat on a bone. Computer players research it after Grisly trophies.
   The numbers are first guesses for playtesting.
 
+### Plunder
+
+`src/Sim/Units/CombatSystem.Plunder.cs` (tests in `PlunderTests`): the Orcs' **Plunder** tech (`orc_plunder`, 60 food and
+60 wood, 40 seconds, needs Grisly trophies; a `plunder` tech effect with `percent`).
+
+- **The plunder**: once researched, a finished building of another player that falls within 10 seconds of a blow of theirs
+  (`CombatSystem.PlunderTicks`), they being the last side other than its owner to hit it, gives them half of every good it
+  cost (`percent`: 50, rounded down), put into their finished storage nearest it at once. A barracks (80 wood, 20 stone)
+  knocked down gives 40 wood and 10 stone. Any blow counts: a spearman's, an arrow's, a catapult stone's, a tree they
+  felled onto it. Lightning, or a fire nobody set, after their last blow takes the claim away, and so does a blow by
+  someone else: whoever struck last plunders.
+- **What is worth it**: walls, towers, bridges and city-state totems hold nothing worth carrying off, and a site not yet
+  finished is wrecked for nothing. A building of the wilds gives nothing, nor do their own. With no storage of theirs
+  standing, the plunder is lost.
+- **So**: an orc raid pays for itself. Pull down a rival's houses and barracks and the next warband is half paid for;
+  burning storehouses (see Raids) still takes their goods away from the rival, and knocking one down now also pays half
+  of what it cost.
+- **In the game**: the tech tree shows a loot sack with gold spilling out. Computer players research it after Feast of
+  the fallen. The numbers are first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a

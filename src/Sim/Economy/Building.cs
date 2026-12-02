@@ -169,6 +169,8 @@ public sealed class Building
     public int Mended { get; internal set; }
     /// <summary>The tick it was last hit by another side, or -1: for a while after, repairs to it go slowly.</summary>
     public long LastHit { get; internal set; } = -1;
+    /// <summary>The player who last hit it, if not its owner, or -1 (see the Orcs' Plunder, <c>Units/CombatSystem.Plunder.cs</c>).</summary>
+    public int LastHitBy { get; internal set; } = -1;
     /// <summary>True if its owner has marked it to be salvaged (see <see cref="SalvageCommand"/>): workers take it down.</summary>
     public bool Salvaging { get; internal set; }
     /// <summary>Work (ticks times work percent) put into taking it down so far; it is gone at <see cref="Economy.EconomySystem.SalvageWork"/>.</summary>
@@ -337,7 +339,7 @@ public sealed class BuildingStore
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY);
             Mix((int)b.Governor);
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
-            Mix(b.Mended); Mix(b.LastHit);
+            Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
         }
         return h;

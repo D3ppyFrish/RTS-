@@ -185,6 +185,12 @@ public sealed partial class EconomySystem
     public int FeastPercent(int player) => Find(player)?.FeastPercent ?? 0;
 
     /// <summary>
+    /// Percent of the goods an enemy building cost that the player carries off when it falls to their blows, for their
+    /// Plunder (a <see cref="TechEffectType.Plunder"/> tech); 0 if they have none.
+    /// </summary>
+    public int PlunderPercent(int player) => Find(player)?.PlunderPercent ?? 0;
+
+    /// <summary>
     /// Percent of the food one of it cost that a unit of the player's gives back when it dies in a fight, for their Hive
     /// larder (a <see cref="TechEffectType.Larder"/> tech); 0 if they have none.
     /// </summary>
@@ -454,6 +460,7 @@ public sealed partial class EconomySystem
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
         p.FeastPercent = 0;
+        p.PlunderPercent = 0;
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
         p.TunnelFightPercent = 0;
@@ -535,6 +542,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
                     case TechEffectType.Trophies: p.TrophyPercent = Math.Max(p.TrophyPercent, e.Percent); break;
                     case TechEffectType.Feast: p.FeastPercent = Math.Max(p.FeastPercent, e.Percent); break;
+                    case TechEffectType.Plunder: p.PlunderPercent = Math.Max(p.PlunderPercent, e.Percent); break;
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;

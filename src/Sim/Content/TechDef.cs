@@ -471,6 +471,12 @@ public enum TechEffectType : byte
     /// </summary>
     Feast,
     /// <summary>
+    /// The Orcs' Plunder: a finished enemy building (not a wall, tower or bridge) that falls within a while of the player's
+    /// last blow on it gives them <see cref="TechEffect.Percent"/> of each good it cost, into their storage nearest it (see
+    /// <c>Units/CombatSystem.Plunder.cs</c>).
+    /// </summary>
+    Plunder,
+    /// <summary>
     /// The Reptilians' Shed tail: a blow or shot (not a splash) that would kill an amphibious unit of the player's whose
     /// tail has grown takes only its tail. It deals nothing, and the unit dashes at <see cref="TechEffect.Percent"/> of its
     /// pace for <see cref="TechEffect.Ticks"/>; its tail grows back <see cref="TechEffect.Wait"/> ticks later (see

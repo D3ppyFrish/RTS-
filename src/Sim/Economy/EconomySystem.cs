@@ -148,6 +148,8 @@ public sealed class PlayerEconomy
     internal int TrophyPercent;
     /// <summary>The player's Feast of the fallen (<see cref="TechEffectType.Feast"/>): percent of its hit points a killer gets back, 0 if none.</summary>
     internal int FeastPercent;
+    /// <summary>The player's Plunder (<see cref="TechEffectType.Plunder"/>): percent of an enemy building's cost they carry off when it falls to them, 0 if none.</summary>
+    internal int PlunderPercent;
     /// <summary>The player's Hive larder (<see cref="TechEffectType.Larder"/>): percent of the food a fallen unit of theirs cost that comes back, 0 if none.</summary>
     internal int LarderPercent;
     /// <summary>The player's Night runners (<see cref="TechEffectType.NightRun"/>): percent faster their shadowborn move out of the daylight, 0 if none.</summary>
