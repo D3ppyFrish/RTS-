@@ -90,6 +90,8 @@
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
+//   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
+//                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
 //   shed_tail     { seconds, pace, every }  a blow or shot that would kill an amphibious unit of the player's (not a
 //                                         splash) takes only its tail: no harm, and the unit dashes at pace percent of its
 //                                         pace for seconds; its tail grows back every seconds later (see "Shed tail" in
@@ -198,6 +200,9 @@
   { "id": "orc_trophies", "icon": "trophies", "name": "Grisly trophies", "faction": "orcs", "description": "Orcs take the heads of the foes they kill and hold them up for the rest to see. An enemy unit your units kill, by blow, shot or bleeding, shakes its friends near it half as much again as a death would, so a line that loses a few soldiers to orcs breaks much sooner. A hero near them still takes the sting out of it.",
     "cost": { "food": 60, "wood": 60 }, "researchTime": 40, "requires": [ "orc_war_drums" ],
     "effects": [ { "type": "trophies", "percent": 50 } ] },
+  { "id": "orc_feast", "icon": "feast", "name": "Feast of the fallen", "faction": "orcs", "description": "An orc eats its fill of the foe it has just cut down. A unit of yours that kills an enemy unit, by blow, shot or bleeding, gets back a quarter of its hit points at once, even in the thick of the fight. A warband that keeps killing keeps going; one that stops winning stops healing. Machines, golems and the like are not food: only enemies that bleed feed it.",
+    "cost": { "food": 70, "wood": 50 }, "researchTime": 40, "requires": [ "orc_blood_rage" ],
+    "effects": [ { "type": "feast", "percent": 25 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },

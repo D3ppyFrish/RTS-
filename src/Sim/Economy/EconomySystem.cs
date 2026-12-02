@@ -141,6 +141,8 @@ public sealed class PlayerEconomy
     internal int MoonlightPercent;
     /// <summary>The player's Grisly trophies (<see cref="TechEffectType.Trophies"/>): percent more morale their kills cost, 0 if none.</summary>
     internal int TrophyPercent;
+    /// <summary>The player's Feast of the fallen (<see cref="TechEffectType.Feast"/>): percent of its hit points a killer gets back, 0 if none.</summary>
+    internal int FeastPercent;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
     internal TechEffect? ShedTail;
     /// <summary>The experience the player's trained units come out with (<see cref="TechEffectType.Veterans"/>), 0 for none.</summary>

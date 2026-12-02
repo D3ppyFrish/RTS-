@@ -1382,6 +1382,23 @@ and 60 wood, 40 seconds, needs War drums; a `trophies` tech effect with `percent
 - **In the game**: the tech tree shows a skull on a pole. Computer players research it after Blood rage. The numbers are
   first guesses for playtesting.
 
+### Feast of the fallen
+
+`src/Sim/Units/CombatSystem.Feast.cs` (tests in `FeastTests`): the Orcs' **Feast of the fallen** tech (`orc_feast`, 70 food
+and 50 wood, 40 seconds, needs Blood rage; a `feast` tech effect with `percent`).
+
+- **The feast**: once researched, a unit of theirs that kills an enemy unit (by a blow, a shot, or bleeding out of a
+  wound it cut) gets back a quarter of its most hit points at once (`percent`: 25), even in the middle of a fight, never
+  past its most. A spearman of 100 hit points down to 20 is at 45 after a kill. Two kills in one tick give back twice.
+- **What feeds it**: only an enemy that bleeds. Machines, ships, treants, the Deepfolk's bloodless brood, illusions and
+  the like feed nobody, and nor does one of the Orcs' own. A wild monster an Orc beats is not killed, so it feeds none.
+- **Who feasts**: every unit the Orcs own that is not a machine, a ship or an illusion, workers and tamed beasts too. A
+  killer that dies in the same tick does not.
+- **With Blood rage**: a raging orc that kills may be healed above half and calm down. The warband trades its rage for
+  staying power, so orcs that keep winning keep going and orcs that stop winning bleed out.
+- **In the game**: the tech tree shows a haunch of meat on a bone. Computer players research it after Grisly trophies.
+  The numbers are first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a
