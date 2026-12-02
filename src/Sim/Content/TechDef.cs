@@ -494,6 +494,12 @@ public enum TechEffectType : byte
     /// its shots deal <see cref="TechEffect.Percent"/> more until it moves again (see <c>Units/CombatSystem.Brace.cs</c>).
     /// </summary>
     Brace,
+    /// <summary>
+    /// The Elves' Far shot: a shot of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the elf archers) that lands on an enemy unit at least <see cref="TechEffect.Radius"/>
+    /// columns away deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.FarShot.cs</c>).
+    /// </summary>
+    FarShot,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

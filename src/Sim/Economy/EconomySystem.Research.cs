@@ -226,6 +226,13 @@ public sealed partial class EconomySystem
     public (int Ticks, int Percent) BraceOf(int player, UnitDef def) =>
         Find(player) is { } p ? (p.BraceTicks[def.Index], p.BracePercent[def.Index]) : (0, 0);
 
+    /// <summary>
+    /// The player's Far shot for units of this type (a <see cref="TechEffectType.FarShot"/> tech): how far (columns) a shot
+    /// must fly, and how many percent more it then deals; (0, 0) if it gains nothing.
+    /// </summary>
+    public (int Range, int Percent) FarShotOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.FarRange[def.Index], p.FarPercent[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -444,6 +451,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.GlowTicks);
         Array.Clear(p.BraceTicks);
         Array.Clear(p.BracePercent);
+        Array.Clear(p.FarRange);
+        Array.Clear(p.FarPercent);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -574,6 +583,15 @@ public sealed partial class EconomySystem
                             {
                                 p.StaggerTicks[d.Index] = Math.Max(p.StaggerTicks[d.Index], e.Ticks);
                                 p.StaggerEvery[d.Index] = p.StaggerEvery[d.Index] == 0 ? e.Wait : Math.Min(p.StaggerEvery[d.Index], e.Wait);
+                            }
+                        break;
+                    case TechEffectType.FarShot:
+                        // Several far shot techs on one type: the most it gains, and the shortest flight that gains it.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.FarPercent[d.Index] = Math.Max(p.FarPercent[d.Index], e.Percent);
+                                p.FarRange[d.Index] = p.FarRange[d.Index] == 0 ? e.Radius : Math.Min(p.FarRange[d.Index], e.Radius);
                             }
                         break;
                     case TechEffectType.Brace:

@@ -92,6 +92,8 @@
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
 //                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
+//   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
+//                                         least range columns away deals percent more (see "Far shot" in docs/rules.md)
 //   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
 //                                         while the poison lasts (see "Numbing venom" in docs/rules.md)
 //   shed_tail     { seconds, pace, every }  a blow or shot that would kill an amphibious unit of the player's (not a
@@ -232,6 +234,9 @@
   { "id": "elf_stride", "icon": "woodland_stride", "name": "Woodland stride", "faction": "elves", "description": "The glade folk learn the deer's paths between the trunks. A unit of yours within 3 blocks of a tree trunk moves a third faster again, in the woods and along their edges. Strike from a wood and be back in it before the enemy catches you, or plant a grove by the road your army takes.",
     "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "elf_veil" ],
     "effects": [ { "type": "stride", "radius": 3, "percent": 33 } ] },
+  { "id": "elf_far_shot", "icon": "far_shot", "name": "Far shot", "faction": "elves", "description": "The elf archers learn to read the wind over a long flight. An arrow an elf archer of yours looses at an enemy 9 or more blocks away, beyond the reach of anyone else's bow, strikes three tenths harder. Keep your archers at the end of their reach, behind the wardens or up on a living wall, and the enemy's archers lose every duel; let the enemy close and they shoot as before.",
+    "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "elf_veil", "archery" ],
+    "effects": [ { "type": "far_shot", "unit": "elf_archer", "range": 9, "percent": 30 } ] },
   { "id": "elf_roots", "icon": "roots", "name": "Grasping roots", "faction": "elves", "description": "The druids sing to the roots under the enemy's feet. A druid's thorny bolt that strikes an enemy standing on dry ground roots it to the spot for 3 seconds: it can still strike and shoot what it reaches, but cannot walk, chase or run. It then tears free and cannot be rooted again for 8 seconds, so a druid slows a charge for your archers to shoot, or holds a fleeing foe for your wardens to catch. Machines, ships, heroes and anything standing in water are not held.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_thornwood", "basic_magic" ],
     "effects": [ { "type": "entangle", "unit": "druid", "seconds": 3, "every": 8 } ] },
