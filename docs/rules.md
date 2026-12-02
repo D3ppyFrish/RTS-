@@ -1763,6 +1763,14 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   ever. Machines, ships and illusions shed no tails. The unit panel says "shed its tail, darting off", then "tail
   growing back (Ns)". Computer players research it after Blood in the water. The numbers are first guesses for
   playtesting.
+- **Numbing venom** (`reptile_numbing`, 40 food and 60 wood, 40 seconds, needs Lurkers' strike and Archery; a `numbing`
+  tech effect with a `pace`) brews the swamp's darkest venom for the blowpipers' darts (`NumbingTests`;
+  `CombatSystem.Webs.cs`): an enemy unit their units poison walks at **70%** of its pace for as long as the poison lasts
+  (`UnitStore.NumbPace`, `IsNumbed`), a fresh dart starting the time again. When the poison runs out, or a healer draws it
+  out, the numbness goes with it. Only those who can be poisoned are numbed (not machines, ships or units whose own
+  bite poisons); a giant spider's poison landing on a numbed unit leaves it numbed while it lasts. It adds to a raptor's
+  hobble, a web and the rest, so a blowpiper screen in front of raptor riders runs a fleeing enemy down. The unit panel
+  says "numbed by venom". Computer players research it after Shed tail. The number is a first guess for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

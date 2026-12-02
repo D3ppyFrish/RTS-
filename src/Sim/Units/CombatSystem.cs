@@ -1435,7 +1435,7 @@ public sealed partial class CombatSystem
             int was = u.Hp[best];
             if (u.Bleeding[best] != 0) Stemmed++;
             u.StopBleeding(best); // a healer stems every bleeding wound at once
-            u.Poisoned[best] = u.PoisonRate[best] = 0; // and draws out the poison
+            u.Poisoned[best] = u.PoisonRate[best] = u.NumbPace[best] = 0; // and draws out the poison
             Cure(best); // and the plague (CombatSystem.Plague.cs)
             u.Hp[best] = Math.Min(bestMax, u.Hp[best] + _sim.DuskTree.HealOf(i));
             Mend(best, u.Hp[best] - was, u.Hp[best] >= bestMax);

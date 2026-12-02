@@ -478,6 +478,11 @@ public enum TechEffectType : byte
     /// </summary>
     ShedTail,
     /// <summary>
+    /// The Reptilians' Numbing venom: an enemy unit poisoned by a unit of the player's walks at
+    /// <see cref="TechEffect.Percent"/> of its pace for as long as the poison lasts (see <c>Units/CombatSystem.Webs.cs</c>).
+    /// </summary>
+    Numbing,
+    /// <summary>
     /// The Deepfolk's Pheromone trails: a unit of the player's (not a machine, cart or ship) leaves its scent on the column
     /// it stands on, and one of theirs on a column another of theirs scented in the last <see cref="TechEffect.Ticks"/>
     /// moves <see cref="TechEffect.Percent"/> faster (see <c>Units/CombatSystem.Trails.cs</c>).

@@ -92,6 +92,8 @@
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
 //                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
+//   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
+//                                         while the poison lasts (see "Numbing venom" in docs/rules.md)
 //   shed_tail     { seconds, pace, every }  a blow or shot that would kill an amphibious unit of the player's (not a
 //                                         splash) takes only its tail: no harm, and the unit dashes at pace percent of its
 //                                         pace for seconds; its tail grows back every seconds later (see "Shed tail" in
@@ -246,6 +248,9 @@
   { "id": "reptile_shed_tail", "icon": "shed_tail", "name": "Shed tail", "faction": "reptilians", "description": "The brood learns the lizard's oldest trick. A blow or shot that would kill a scale guard, blowpiper, marsh shaman or raptor rider of yours takes only its tail: it loses nothing, and it darts off half as fast again for 4 seconds. A tail grows back in 60 seconds. Pull the wounded back into the water and let them heal, or lose them to the next blow.",
     "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
     "effects": [ { "type": "shed_tail", "seconds": 4, "pace": 150, "every": 60 } ] },
+  { "id": "reptile_numbing", "icon": "numbing_venom", "name": "Numbing venom", "faction": "reptilians", "description": "The brood's shamans brew the swamp's darkest venom for the blowpipers' darts. An enemy your darts poison goes numb in the legs and walks at seven tenths of its pace for as long as the poison lasts, so a charge across open ground toward your blowpipers is slow and costly, and those who turn to run do not get far.",
+    "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "reptile_lurkers", "archery" ],
+    "effects": [ { "type": "numbing", "pace": 70 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",

@@ -2019,6 +2019,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.Numbing:
+                        // { "type": "numbing", "pace": 70 }: an enemy unit poisoned by a unit of the player's walks at "pace"
+                        // percent of its pace while the poison lasts.
+                        o.Keys("type", "pace");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("pace", 10, 99, 0, required: true) });
+                        break;
                     case TechEffectType.ShedTail:
                     {
                         // { "type": "shed_tail", "seconds": 4, "pace": 150, "every": 60 }: a blow that would kill an

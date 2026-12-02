@@ -226,6 +226,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Moonlight => $"By night, your units under the open sky heal {e.Percent}% of their hit points a second, even in a fight",
         TechEffectType.DeathRoll => $"Your units' blows in the water strike {e.Percent}% harder on enemies in the water who are not amphibious",
         TechEffectType.ShedTail => $"A blow that would kill one of your brood takes only its tail: it darts off at {e.Percent}% pace for {e.Ticks / Simulation.TicksPerSecond}s, and the tail grows back in {e.Wait / Simulation.TicksPerSecond}s",
+        TechEffectType.Numbing => $"Enemies your units poison walk at {e.Percent}% of their pace while the poison lasts",
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",
         TechEffectType.Trophies => $"Enemies your units kill cost their friends near them {e.Percent}% more morale",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",

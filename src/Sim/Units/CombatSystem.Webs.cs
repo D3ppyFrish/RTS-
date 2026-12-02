@@ -15,7 +15,10 @@ namespace Rts.Sim.Units;
 /// A spider's bite that lands poisons the unit bitten (<see cref="UnitDef.Poison"/>): it loses the poison's hit points
 /// every second for the poison's time, landing with the tick's hits like bleeding (and killing if bleeding does). A fresh
 /// bite starts the time again. Ships, machines and units that poison themselves are not poisoned; a healer draws the
-/// poison out when it stems bleeding.
+/// poison out when it stems bleeding. A unit poisoned by a player with Numbing venom (the Reptilians' blowpipers'
+/// darts, <see cref="Content.TechEffectType.Numbing"/>) walks at that tech's pace for as long as the poison lasts; a
+/// fresh dart starts the time again, and poison that does not numb, landing on a numbed unit, leaves it numbed while it
+/// lasts.
 ///
 /// A raptor's bite that lands (<see cref="UnitDef.Hobble"/>, the Reptilians' raptor riders) hobbles the unit bitten:
 /// for the bite's time it walks at the bite's pace, a fresh bite starting the time again, so a worker, a caravan or an
@@ -32,6 +35,8 @@ public sealed partial class CombatSystem
     public long Hobbles { get; private set; }
     /// <summary>Units poisoned since the match began.</summary>
     public long Poisonings { get; private set; }
+    /// <summary>Darts and bites since the match began whose poison numbed the unit struck (the Reptilians' Numbing venom).</summary>
+    public long Numbings { get; private set; }
 
     /// <summary>The web unit i's blows wrap whom they strike in: its relic's, else null (a spider spits its own, see <see cref="StepWebs"/>).</summary>
     public WebDef? WebOf(int i, UnitDef def) => def.Web is { Range.Raw: 0 } own ? own : _sim.RelicOf(i)?.Web;
@@ -44,6 +49,9 @@ public sealed partial class CombatSystem
 
     /// <summary>True if unit i is poisoned now.</summary>
     public bool IsPoisoned(int i) => (uint)i < (uint)U.Count && U.Poisoned[i] > 0;
+
+    /// <summary>True if unit i is poisoned by numbing venom now, and walks slower for it.</summary>
+    public bool IsNumbed(int i) => IsPoisoned(i) && U.NumbPace[i] > 0;
 
     /// <summary>Unit i's blow has landed on unit t: webs it, if i's blows web.</summary>
     private void Ensnare(int i, UnitDef def, int t)
@@ -91,6 +99,12 @@ public sealed partial class CombatSystem
         u.Poisoned[t] = Math.Max(u.Poisoned[t], poison.Ticks);
         u.Cutter[t] = u.Id[i]; // the poison's work is the biter's, as a bleeding wound is the cutter's
         Poisonings++;
+        int numb = u.Owner[i] < Simulation.WildPlayer ? _sim.Economy.NumbPace(u.Owner[i]) : 0; // the Reptilians' Numbing venom
+        if (numb > 0)
+        {
+            u.NumbPace[t] = u.NumbPace[t] > 0 ? Math.Min(u.NumbPace[t], numb) : numb;
+            Numbings++;
+        }
     }
 
     /// <summary>
@@ -130,7 +144,7 @@ public sealed partial class CombatSystem
         {
             if (u.Poisoned[i] == 0) continue;
             if ((tick + u.Id[i]) % Tps == 0) _bled[i] += u.PoisonRate[i];
-            if (--u.Poisoned[i] == 0) u.PoisonRate[i] = 0;
+            if (--u.Poisoned[i] == 0) u.PoisonRate[i] = u.NumbPace[i] = 0;
         }
     }
 }
