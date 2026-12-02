@@ -88,6 +88,9 @@
 //                                         seconds from the blow (see "The Dwarves" in docs/rules.md)
 //   brace         { role or unit, seconds, percent }  a unit of those types that has not moved for seconds is braced:
 //                                         its shots deal percent more until it moves (see "Braced crossbows" in docs/rules.md)
+//   tunnel_fight  { percent }             a blow or shot of a unit of the player's (not a machine, cart or ship) standing
+//                                         underground that lands on an enemy unit deals percent more (see "Tunnel fighters"
+//                                         in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
@@ -325,6 +328,9 @@
   { "id": "dwarf_brace", "icon": "brace", "name": "Braced crossbows", "faction": "dwarves", "description": "The crossbowmen carry a forked iron brace to set their heavy crossbows on. A crossbowman that has not taken a step for 2 seconds is braced, and every bolt he looses hits half as hard again, on units and buildings alike. The first step he takes loses the brace. Posted on stonework he never has to move, so a dwarf rampart lined with braced crossbows is murder to come at; caught on the march they shoot as before.",
     "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges", "archery" ],
     "effects": [ { "type": "brace", "unit": "crossbowman", "seconds": 2, "percent": 50 } ] },
+  { "id": "dwarf_tunnel_fighters", "icon": "tunnel_fight", "name": "Tunnel fighters", "faction": "dwarves", "description": "Dwarves are born under the mountain and fight best with rock over their heads. Every blow and shot of your units standing underground (in a tunnel, a cave or the deep caves) that lands on an enemy unit deals 30% more. Come at a dwarf hold through its tunnels and you meet them where they are strongest; their own sappers' tunnels come up fighting.",
+    "cost": { "food": 50, "stone": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges", "sapping" ],
+    "effects": [ { "type": "tunnel_fight", "percent": 30 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).

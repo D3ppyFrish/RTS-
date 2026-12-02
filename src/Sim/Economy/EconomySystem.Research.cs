@@ -197,6 +197,12 @@ public sealed partial class EconomySystem
     public int NightRunPercent(int player) => Find(player)?.NightRunPercent ?? 0;
 
     /// <summary>
+    /// How many percent more the player's units' hits on enemy units deal from underground (a
+    /// <see cref="TechEffectType.TunnelFight"/> tech); 0 if they have none.
+    /// </summary>
+    public int TunnelFightPercent(int player) => Find(player)?.TunnelFightPercent ?? 0;
+
+    /// <summary>
     /// The pace (percent of its own) an enemy poisoned by the player's units walks at while the poison lasts, for their
     /// Numbing venom (a <see cref="TechEffectType.Numbing"/> tech); 0 if their poison does not numb.
     /// </summary>
@@ -450,6 +456,7 @@ public sealed partial class EconomySystem
         p.FeastPercent = 0;
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
+        p.TunnelFightPercent = 0;
         p.ShedTail = null;
         p.NumbPace = 0;
         p.VeteranXp = 0;
@@ -530,6 +537,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Feast: p.FeastPercent = Math.Max(p.FeastPercent, e.Percent); break;
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
+                    case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;

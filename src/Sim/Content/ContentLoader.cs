@@ -2051,6 +2051,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.TunnelFight:
+                        // { "type": "tunnel_fight", "percent": 30 }: a blow or shot of the player's unit standing
+                        // underground that lands on an enemy unit deals "percent" more.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.Larder:
                         // { "type": "larder", "percent": 50 }: a unit of the player's that dies in a fight gives back
                         // "percent" of the food one of it cost.
