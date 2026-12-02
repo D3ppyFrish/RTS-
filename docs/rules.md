@@ -729,6 +729,15 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   in `data/roles.json`. Computer players (every level; `AI/AiPlayer.March.cs`) push a wave's ready soldiers on a forced
   march while it is still at least 200 columns from its target, so the march and the windedness after it are over
   before it gets there.
+- **Camp followers** (`settler_camp`, the Settlers' tech after Forced march, 60 food and 40 wood, 40 seconds; the
+  `camp_followers` tech effect with a `radius`, `Units/CombatSystem.Camp.cs`, `CampTests`): cooks, washerwomen and
+  barber-surgeons follow the army's carts. A Settler player's unit within **8 columns** (and 4 levels) of one of their
+  living carts counts as at home (`CombatSystem.InCamp`, used in `AtHome`): once out of the fight 10 seconds it heals at
+  the home rate (2% of its hit points a second instead of 0.25%) and its bleeding wounds are bound, as by a town hall,
+  house or field hospital. Pack ponies, which run and never stop, make no camp; a rival's carts and a cart without the
+  tech make none either. Bring a cart up behind the army and the wounded mend in the field instead of walking home;
+  lose the carts and they mend at the old pace. The unit panel says "healing fast, with the camp followers". Computer
+  players research it after Mentors. The radius is a first guess to be tuned in playtests.
 - **Yards** (every faction, no tech, no worker; `mends` on a building in `data/buildings.json`, `BuildingDef.Mends`,
   `EconomySystem.YardFor`/`StepYards` in `EconomySystem.FieldRepairs.cs`, `YardRepairTests`): a dock mends its owner's
   ships and bombard ships, and a siege workshop their catapults and battering rams, while the machine waits within 4

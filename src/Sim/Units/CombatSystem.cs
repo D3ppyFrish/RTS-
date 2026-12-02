@@ -1637,7 +1637,8 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// True if unit i is at home: within the role table's home range (columns) of a finished town hall, house or
-    /// field hospital (<see cref="BuildingKind.Infirmary"/>) of its owner's, or within the healing reach of a city-state town its owner holds (<see cref="CityStateSystem.HealingTown"/>).
+    /// field hospital (<see cref="BuildingKind.Infirmary"/>) of its owner's, in one of its owner's camps (the Settlers' Camp
+    /// followers, <see cref="InCamp"/>), or within the healing reach of a city-state town its owner holds (<see cref="CityStateSystem.HealingTown"/>).
     /// </summary>
     private bool AtHome(int i)
     {
@@ -1646,12 +1647,14 @@ public sealed partial class CombatSystem
             _homes.Clear();
             foreach (var b in Buildings.All)
                 if (b.Active && b.Def.Kind is BuildingKind.TownHall or BuildingKind.House or BuildingKind.Infirmary) _homes.Add(b);
+            GatherCamps(); // the Settlers' Camp followers (CombatSystem.Camp.cs)
             _homesFound = true;
         }
         var u = U;
         int owner = u.Owner[i], x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt(), range = Rules.HomeRange;
         foreach (var b in _homes)
             if (b.Owner == owner && b.ColumnDistance(x, z) <= range) return true;
+        if (_camps.Count > 0 && InCampGathered(i)) return true;
         return _sim.Cities.HealingTown(owner, x, u.Y[i], z) != null;
     }
 

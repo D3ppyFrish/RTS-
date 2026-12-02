@@ -80,6 +80,8 @@
 //   mentors       { radius, percent }     a unit of the player's whose type can evolve earns percent more experience while
 //                                         one of their evolved units (a form) stands within radius columns (see
 //                                         "Mentors" in docs/rules.md)
+//   camp_followers { radius }             a unit of the player's out of the fight within radius columns of one of their
+//                                         carts heals as at home (see "Camp followers" in docs/rules.md)
 //                                         (see "Veterans' school" in docs/rules.md)
 //   stagger       { role or unit, seconds, every }  a blow of those units landing on an enemy unit staggers it: for
 //                                         seconds it neither walks nor strikes, and it cannot be staggered again for every
@@ -201,6 +203,9 @@
   { "id": "settler_mentors", "icon": "mentors", "name": "Mentors", "faction": "settlers", "description": "The veterans take the young under their wing in the field. While one of your evolved units (a knight, a foreman, a longbowman, any form, heroes too) stands within 6 columns, your units that can still evolve earn twice the experience: for their blows and kills, for building and for staying alive. Keep the veterans alive and with the recruits, and the next veterans come quickly; lose them and the young learn at the old pace. A veteran does not teach itself.",
     "cost": { "food": 60, "stone": 40 }, "researchTime": 40, "requires": [ "settler_veterans" ],
     "effects": [ { "type": "mentors", "radius": 6, "percent": 100 } ] },
+  { "id": "settler_camp", "icon": "camp_followers", "name": "Camp followers", "faction": "settlers", "description": "Cooks, washerwomen and barber-surgeons follow the army's carts. Your units out of the fight within 8 columns of one of your carts heal as if they were at home: eight times as fast, their bleeding wounds bound. Bring a cart up behind the army and the wounded mend in the field instead of walking home; lose the carts and they mend at the old pace. Pack ponies never stop long enough to make camp.",
+    "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "settler_march" ],
+    "effects": [ { "type": "camp_followers", "radius": 8 } ] },
   { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",

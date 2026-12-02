@@ -2096,6 +2096,12 @@ public static class ContentLoader
                         o.Keys("type", "xp");
                         effects.Add(new TechEffect { Type = type, Amount = o.Int("xp", 1, 100_000, 0, required: true) });
                         break;
+                    case TechEffectType.CampFollowers:
+                        // { "type": "camp_followers", "radius": 8 }: a unit of the player's out of the fight within "radius"
+                        // columns of one of their carts heals as at home.
+                        o.Keys("type", "radius");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 16, 0, required: true) });
+                        break;
                     case TechEffectType.Mentors:
                         // { "type": "mentors", "radius": 6, "percent": 100 }: a unit of the player's whose type can evolve
                         // earns "percent" more experience while one of their forms stands within "radius" columns.

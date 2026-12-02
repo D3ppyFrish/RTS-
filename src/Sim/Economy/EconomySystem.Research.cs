@@ -125,6 +125,12 @@ public sealed partial class EconomySystem
     public TechEffect? Mentors(int player) => Find(player)?.Mentors;
 
     /// <summary>
+    /// How far (columns) from one of the player's carts their units out of the fight heal as at home (a
+    /// <see cref="TechEffectType.CampFollowers"/> tech, the Settlers' Camp followers); 0 if they have none.
+    /// </summary>
+    public int CampRadius(int player) => Find(player)?.CampRadius ?? 0;
+
+    /// <summary>
     /// The player's Blood rage (a <see cref="TechEffectType.BloodRage"/> tech: at or below <see cref="TechEffect.Amount"/>
     /// percent of its hit points a unit strikes <see cref="TechEffect.Percent"/> harder), null if they have none.
     /// </summary>
@@ -433,6 +439,7 @@ public sealed partial class EconomySystem
         p.Bell = null;
         p.Stubborn = null;
         p.Mentors = null;
+        p.CampRadius = 0;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
         p.ScentRadius = 0;
@@ -502,6 +509,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.Mentors: p.Mentors ??= e; break;
+                    case TechEffectType.CampFollowers: p.CampRadius = Math.Max(p.CampRadius, e.Radius); break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
                     case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;
                     case TechEffectType.Trails:
