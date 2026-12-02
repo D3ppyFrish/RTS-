@@ -152,6 +152,8 @@ public sealed class PlayerEconomy
     internal int LarderPercent;
     /// <summary>The player's Night runners (<see cref="TechEffectType.NightRun"/>): percent faster their shadowborn move out of the daylight, 0 if none.</summary>
     internal int NightRunPercent;
+    /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
+    internal int TunnelFightPercent;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
     internal TechEffect? ShedTail;
     /// <summary>The player's Numbing venom (<see cref="TechEffectType.Numbing"/>): the pace their poison leaves its victims, 0 if none.</summary>

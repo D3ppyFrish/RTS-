@@ -524,6 +524,12 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.Camp.cs</c>).
     /// </summary>
     CampFollowers,
+    /// <summary>
+    /// The Dwarves' Tunnel fighters: a blow or shot of a unit of the player's (not a machine, cart or ship) standing
+    /// underground (something solid over it) that lands on an enemy unit deals <see cref="TechEffect.Percent"/> more (see
+    /// <c>Units/CombatSystem.TunnelFight.cs</c>).
+    /// </summary>
+    TunnelFight,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -857,6 +857,12 @@ public static class UiIcons
             "............", "..kkkkkkkk..", ".kbbbbbbbbk.", "kbkkkkkkkkbk", "kk..kiik..kk", "....kiik....",
             "....kiik....", "...kkiikk...", "...ki..ik...", "...ki..ik...", "...ki..ik...", "..kkk..kkk..",
         },
+        // Tunnel fighters (the Dwarves): a dwarf war hammer raised in the dark mouth of a stone tunnel.
+        ["tunnel_fight"] = new[]
+        {
+            "..kkkkkkkk..", ".kSsSsSsSsk.", "kSskkkkkksSk", "kSkcciiccksk", "kskciiiicksk", "kSkcciiccksk",
+            "kskccBcccksk", "kSkccBcccksk", "kskccBcccksk", "kSkccBcccksk", "kskccccccksk", "kkkkkkkkkkkk",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",
