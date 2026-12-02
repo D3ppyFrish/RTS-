@@ -1062,6 +1062,7 @@ public sealed partial class CombatSystem
             damage = HitDamage(i, def, t, part);
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
+            if (!splash) damage = Mischief(i, t, damage); // the Fey's Mischief (CombatSystem.Mischief.cs)
             if (!splash) damage = Rolled(i, t, damage); // dragged under by the Reptilians' Death roll (CombatSystem.DeathRoll.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
             if (gore > 0)

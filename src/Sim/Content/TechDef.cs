@@ -512,6 +512,12 @@ public enum TechEffectType : byte
     /// <see cref="TechEffect.Percent"/> faster (see <c>Units/CombatSystem.NightRun.cs</c>).
     /// </summary>
     NightRun,
+    /// <summary>
+    /// The Fey's Mischief: a blow of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the sprites) that lands on an enemy unit fighting another unit deals
+    /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.Mischief.cs</c>).
+    /// </summary>
+    Mischief,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

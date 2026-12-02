@@ -2054,7 +2054,7 @@ honour and the goods for it and none living or queued; it then fights in the arm
 
 The Fey are the eighth faction, the design doc's tricksters of old magic: cheap, frail units, strong spells, and mana
 drawn from nature instead of crystal (`FeyTests`; `Economy/EconomySystem.Nature.cs`). Their illusions came
-next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below), then their first strong spell (Enchanted sleep, below), then their wisps' clinging witchfire (Faerie fire, below); the design doc leaves them to be refined as they are built.
+next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below), then their first strong spell (Enchanted sleep, below), then their wisps' clinging witchfire (Faerie fire, below), then their sprites' tricks (Mischief, below); the design doc leaves them to be refined as they are built.
 
 - **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **sprites** instead of spearmen and
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
@@ -2167,6 +2167,14 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   spring, and a raider that runs is followed home through the fog. The game draws it flickering pale, and the unit panel
   says "outlined in faerie fire" and the seconds left. Computer players research it after Enchanted sleep. Every number
   is a first guess to be tuned in playtests.
+- **Mischief** (`fey_mischief`, 50 food and 30 wood, 40 seconds, after Glamour; the `mischief` tech effect with a `unit`
+  and `percent`, `Units/CombatSystem.Mischief.cs`, `MischiefTests`): the sprites learn the old tricks of the hedgerows.
+  A sprite's blow that lands on an enemy unit (not stopped by a shield) **fighting another unit**, one whose target is a
+  living unit other than that sprite, deals **50% more** (`MischiefOf`, used in `Wound`). A foe fighting the sprite
+  itself, or nobody, takes the usual blow; shots, blows on buildings and illusions gain nothing. So a sprite is still no
+  match for a spearman one to one, but while one sprite (or an illusion, or a wild huntsman) holds a foe's eye, the
+  sprites coming at it from the side tear it down: the Fey win by numbers. Computer players research it after Faerie
+  fire. The number is a first guess to be tuned in playtests.
 - **Their final tech** is the High Court (after Wild woods, Basic magic and Smelting), which opens their great work, **the Hollow
   Hill**, the fey court under a living hill (see [Ascendancy and great works](#ascendancy-and-great-works)). They tend
   the dusk tree and take up the Dusk Staff, as the Settlers and Elves do (see [The dusk tree](#the-dusk-tree)).
@@ -2174,7 +2182,7 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, after their other techs; once
+`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, after their other techs; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within
