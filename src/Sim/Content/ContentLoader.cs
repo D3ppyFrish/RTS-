@@ -2069,6 +2069,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.Plunder:
+                        // { "type": "plunder", "percent": 50 }: an enemy building that falls to the player's blows gives
+                        // them "percent" of each good it cost.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.Numbing:
                         // { "type": "numbing", "pace": 70 }: an enemy unit poisoned by a unit of the player's walks at "pace"
                         // percent of its pace while the poison lasts.

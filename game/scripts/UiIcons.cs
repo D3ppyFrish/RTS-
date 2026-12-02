@@ -697,6 +697,12 @@ public static class UiIcons
             "............", "...k....k...", "....k..k....", "..kkkkkkkk..", ".kbbkbbkbbk.", ".kbbbbbbbbk.",
             "..kkkkkkkk..", ".k.k.k.k.k..", "...kyyyyk...", "..kyyYyyyk..", ".kyyyyyYyyk.", "kkkkkkkkkkkk",
         },
+        // Plunder (the Orcs): a bulging brown loot sack tied at the neck, gold coins spilling out beside it.
+        ["plunder"] = new[]
+        {
+            "....kk.kk...", ".....kyk....", "....kBbBk...", "...kbbbbbk..", "..kbbobbbbk.", ".kbbbbbobbk.",
+            ".kbobbbbbbk.", ".kbbbbbbbBk.", "..kbbbbbBk..", "...kkkkkk.ky", "......kyyky.", ".....kyYykYy",
+        },
         ["feast"] = new[]
         {
             "....kkkk....", "...kRrrrk...", "..kRrrrrrk..", "..kRrrrrrk..", "..kRrrrrrk..", "...kRrrrk...",

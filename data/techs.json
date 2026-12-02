@@ -97,6 +97,9 @@
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
 //                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
+//   plunder       { percent }             a finished enemy building (not a wall, tower or bridge) that falls within 10
+//                                         seconds of the player's last blow on it gives them percent of each good it cost
+//                                         (see "Plunder" in docs/rules.md)
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
@@ -222,6 +225,9 @@
   { "id": "orc_feast", "icon": "feast", "name": "Feast of the fallen", "faction": "orcs", "description": "An orc eats its fill of the foe it has just cut down. A unit of yours that kills an enemy unit, by blow, shot or bleeding, gets back a quarter of its hit points at once, even in the thick of the fight. A warband that keeps killing keeps going; one that stops winning stops healing. Machines, golems and the like are not food: only enemies that bleed feed it.",
     "cost": { "food": 70, "wood": 50 }, "researchTime": 40, "requires": [ "orc_blood_rage" ],
     "effects": [ { "type": "feast", "percent": 25 } ] },
+  { "id": "orc_plunder", "icon": "plunder", "name": "Plunder", "faction": "orcs", "description": "Orcs burn a town for what they can carry out of it. An enemy building that falls within 10 seconds of your units' last blow on it gives you half of every good it cost, carried to your storehouse nearest it. Knock down a rival's barracks and you have half of another; walls, towers and bridges hold nothing worth taking. Raid deep, pull down what you can, and let the enemy pay for your war.",
+    "cost": { "food": 60, "wood": 60 }, "researchTime": 40, "requires": [ "orc_trophies" ],
+    "effects": [ { "type": "plunder", "percent": 50 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },
