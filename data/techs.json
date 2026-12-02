@@ -84,6 +84,8 @@
 //   stagger       { role or unit, seconds, every }  a blow of those units landing on an enemy unit staggers it: for
 //                                         seconds it neither walks nor strikes, and it cannot be staggered again for every
 //                                         seconds from the blow (see "The Dwarves" in docs/rules.md)
+//   brace         { role or unit, seconds, percent }  a unit of those types that has not moved for seconds is braced:
+//                                         its shots deal percent more until it moves (see "Braced crossbows" in docs/rules.md)
 //   blood_rage    { below, percent }      a unit of the player's (not a machine or ship) at or below below percent of its
 //                                         hit points strikes percent harder (see "Blood rage" in docs/rules.md)
 //   trophies      { percent }             an enemy unit killed by a unit of the player's costs its friends near it percent
@@ -287,6 +289,9 @@
   { "id": "dwarf_stagger", "icon": "stagger", "name": "Staggering blows", "faction": "dwarves", "description": "The ironshields learn to swing for the knee and the helm. An ironshield's hammer blow that lands on an enemy unit staggers it for 1.5 seconds: it can neither walk nor strike. It then shakes it off and cannot be staggered again for 6 seconds from the blow, so one hammer cannot pin one foe, but a line of them stops a charge where it meets them and lets the crossbows behind work. Machines, ships and heroes are not staggered, and a blow a shield stops does not stagger.",
     "cost": { "food": 60, "stone": 40 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
     "effects": [ { "type": "stagger", "unit": "ironshield", "seconds": 1.5, "every": 6 } ] },
+  { "id": "dwarf_brace", "icon": "brace", "name": "Braced crossbows", "faction": "dwarves", "description": "The crossbowmen carry a forked iron brace to set their heavy crossbows on. A crossbowman that has not taken a step for 2 seconds is braced, and every bolt he looses hits half as hard again, on units and buildings alike. The first step he takes loses the brace. Posted on stonework he never has to move, so a dwarf rampart lined with braced crossbows is murder to come at; caught on the march they shoot as before.",
+    "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges", "archery" ],
+    "effects": [ { "type": "brace", "unit": "crossbowman", "seconds": 2, "percent": 50 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).

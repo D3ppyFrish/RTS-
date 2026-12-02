@@ -554,6 +554,12 @@ public sealed class UnitStore
     /// <summary>Ticks a goring unit has stood still (see <see cref="GoreRun"/>).</summary>
     public int[] GoreStill = Array.Empty<int>();
     /// <summary>
+    /// A bracing unit (the Dwarves' Braced crossbows, see <c>CombatSystem.Brace.cs</c>): where it stood at the last look,
+    /// and the ticks it has stood there unmoved since.
+    /// </summary>
+    public Fix64[] BraceX = Array.Empty<Fix64>(), BraceZ = Array.Empty<Fix64>();
+    public int[] Braced = Array.Empty<int>();
+    /// <summary>
     /// Poison (a giant spider's bite, see <c>CombatSystem.Webs.cs</c>): ticks left poisoned, and the hit points it loses
     /// a second meanwhile. 0 ticks: not poisoned.
     /// </summary>
@@ -657,6 +663,9 @@ public sealed class UnitStore
         GoreZ[i] = z;
         GoreRun[i] = Fix64.Zero;
         GoreStill[i] = 0;
+        BraceX[i] = x;
+        BraceZ[i] = z;
+        Braced[i] = 0;
         Stunned[i] = 0;
         DrumLeft[i] = DrumWait[i] = ChargeMark[i] = ChargeLeft[i] = ChargeBlow[i] = 0;
         SmokeWait[i] = CaltropWait[i] = StepWait[i] = SabotageWait[i] = CutWait[i] = 0;
@@ -763,7 +772,7 @@ public sealed class UnitStore
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
             Mix(Burrowed[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Grudged[i]);
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]);
-            Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]);
+            Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]); Mix(BraceX[i].Raw); Mix(BraceZ[i].Raw); Mix(Braced[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
             Mix(SmokeWait[i]); Mix(CaltropWait[i]); Mix(StepWait[i]); Mix(SabotageWait[i]); Mix(CutWait[i]);
             Mix(Illusion[i]); Mix(GlamourWait[i]); Mix(DarkWait[i]); Mix(CurseWait[i]); Mix(SleepWait[i]); Mix(Asleep[i]); Mix(WardWait[i]); Mix(Called[i]);
@@ -804,7 +813,7 @@ public sealed class UnitStore
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
         Burrowed[to] = Burrowed[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from];
-        GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from];
+        GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from]; BraceX[to] = BraceX[from]; BraceZ[to] = BraceZ[from]; Braced[to] = Braced[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
         SmokeWait[to] = SmokeWait[from]; CaltropWait[to] = CaltropWait[from]; StepWait[to] = StepWait[from]; SabotageWait[to] = SabotageWait[from]; CutWait[to] = CutWait[from];
         Illusion[to] = Illusion[from]; GlamourWait[to] = GlamourWait[from]; DarkWait[to] = DarkWait[from]; CurseWait[to] = CurseWait[from]; SleepWait[to] = SleepWait[from]; Asleep[to] = Asleep[from]; WardWait[to] = WardWait[from]; Called[to] = Called[from];
@@ -852,7 +861,7 @@ public sealed class UnitStore
         Array.Resize(ref Burrowed, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
         Array.Resize(ref ShieldWall, capacity); Array.Resize(ref WallX, capacity); Array.Resize(ref WallZ, capacity); Array.Resize(ref RootX, capacity); Array.Resize(ref RootZ, capacity);
         Array.Resize(ref Stunned, capacity);
-        Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity);
+        Array.Resize(ref GoreX, capacity); Array.Resize(ref GoreZ, capacity); Array.Resize(ref GoreRun, capacity); Array.Resize(ref GoreStill, capacity); Array.Resize(ref BraceX, capacity); Array.Resize(ref BraceZ, capacity); Array.Resize(ref Braced, capacity);
         Array.Resize(ref DrumLeft, capacity); Array.Resize(ref DrumWait, capacity);
         Array.Resize(ref SmokeWait, capacity); Array.Resize(ref CaltropWait, capacity); Array.Resize(ref StepWait, capacity); Array.Resize(ref SabotageWait, capacity); Array.Resize(ref CutWait, capacity);
         Array.Resize(ref Illusion, capacity); Array.Resize(ref GlamourWait, capacity); Array.Resize(ref DarkWait, capacity); Array.Resize(ref CurseWait, capacity); Array.Resize(ref SleepWait, capacity); Array.Resize(ref Asleep, capacity); Array.Resize(ref WardWait, capacity); Array.Resize(ref Called, capacity);

@@ -207,6 +207,13 @@ public sealed partial class EconomySystem
     /// </summary>
     public int GlowOf(int player, UnitDef def) => Find(player) is { } p ? p.GlowTicks[def.Index] : 0;
 
+    /// <summary>
+    /// The player's Braced crossbows for units of this type (a <see cref="TechEffectType.Brace"/> tech): how many ticks one
+    /// must stand unmoved to be braced, and how many percent more its shots then deal; (0, 0) if it never braces.
+    /// </summary>
+    public (int Ticks, int Percent) BraceOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.BraceTicks[def.Index], p.BracePercent[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -421,6 +428,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.EntangleTicks);
         Array.Clear(p.EntangleEvery);
         Array.Clear(p.GlowTicks);
+        Array.Clear(p.BraceTicks);
+        Array.Clear(p.BracePercent);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -549,6 +558,15 @@ public sealed partial class EconomySystem
                             {
                                 p.StaggerTicks[d.Index] = Math.Max(p.StaggerTicks[d.Index], e.Ticks);
                                 p.StaggerEvery[d.Index] = p.StaggerEvery[d.Index] == 0 ? e.Wait : Math.Min(p.StaggerEvery[d.Index], e.Wait);
+                            }
+                        break;
+                    case TechEffectType.Brace:
+                        // Several brace techs on one type: the most it gains, and the shortest wait to brace.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.BracePercent[d.Index] = Math.Max(p.BracePercent[d.Index], e.Percent);
+                                p.BraceTicks[d.Index] = p.BraceTicks[d.Index] == 0 ? e.Ticks : Math.Min(p.BraceTicks[d.Index], e.Ticks);
                             }
                         break;
                     case TechEffectType.FaerieFire:

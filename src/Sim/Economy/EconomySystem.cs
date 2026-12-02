@@ -59,6 +59,8 @@ public sealed class PlayerEconomy
         EntangleTicks = new int[content.Units.Count];
         EntangleEvery = new int[content.Units.Count];
         GlowTicks = new int[content.Units.Count];
+        BraceTicks = new int[content.Units.Count];
+        BracePercent = new int[content.Units.Count];
         FellTicks = new int[content.Units.Count];
         ProspectTicks = new int[content.Units.Count];
         AutoForm = new int[content.Units.Count];
@@ -192,6 +194,9 @@ public sealed class PlayerEconomy
     /// <summary>For each unit type (by index), how many ticks its shots outline the struck in faerie fire; 0 for none (see
     /// <see cref="TechEffectType.FaerieFire"/>).</summary>
     internal readonly int[] GlowTicks;
+    /// <summary>For each unit type (by index), how many ticks it must stand unmoved to be braced, and how many percent more
+    /// its shots then deal; 0 for none (see <see cref="TechEffectType.Brace"/>).</summary>
+    internal readonly int[] BraceTicks, BracePercent;
     /// <summary>
     /// Ticks of work for each unit type (by index) to fell a tree the way it chooses, or to sound the ground; 0 if it
     /// cannot (see <see cref="TechEffectType.Felling"/>, <see cref="TechEffectType.Prospecting"/>).

@@ -809,6 +809,12 @@ public static class UiIcons
             "y.........y.", ".y..kkkk.y..", "...kiiiik...", "..kiIiiIik..", "..kiiiiiik..", "...kkbbkk...",
             "....kbbk..y.", "....kbbk.yky", "....kbbk..y.", "....kbBk....", "....kBBk....", ".....kk.....",
         },
+        // Braced crossbows (the Dwarves): a heavy crossbow laid across a forked iron brace planted in the ground.
+        ["brace"] = new[]
+        {
+            "............", "..kkkkkkkk..", ".kbbbbbbbbk.", "kbkkkkkkkkbk", "kk..kiik..kk", "....kiik....",
+            "....kiik....", "...kkiikk...", "...ki..ik...", "...ki..ik...", "...ki..ik...", "..kkk..kkk..",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",

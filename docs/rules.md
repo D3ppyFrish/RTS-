@@ -1646,12 +1646,21 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   seconds staggers one foe only one blow in five, but a line of ironshields stops a charge where it meets them and holds
   it for the crossbows behind. Machines, ships, heroes and illusions are not staggered. The unit panel says "staggered by
   a hammer blow"; the game draws the staggered unit reeling where it stands. 60 food and 40 stone.
+- **Braced crossbows** (`dwarf_brace`, after the Book of Grudges and Archery; the `brace` tech effect,
+  `Units/CombatSystem.Brace.cs`, `BraceTests`; numbers in the effect in `data/techs.json`): the crossbowmen carry a forked
+  iron brace to set their heavy crossbows on. A crossbowman that has not moved for 2 seconds is braced
+  (`UnitStore.Braced`, counted each tick before anyone strikes in `StepBrace`), and his shots, on units and buildings
+  alike, deal 50% more (`BraceOf`, used in `AttackOf`): 18 a bolt where it was 12. The first step he takes loses the
+  brace, and he must stand the whole 2 seconds again; one aboard a ship, penned, broken and running or subdued is never
+  braced. Posted on stonework he never has to move, so a dwarf rampart lined with braced crossbows is murder to come at,
+  while crossbowmen caught on the march, or chasing, shoot as before: it rewards picking the ground and waiting. The unit
+  panel says "braced". 50 food and 50 wood.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.
