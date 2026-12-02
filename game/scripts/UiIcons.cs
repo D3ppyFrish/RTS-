@@ -672,6 +672,12 @@ public static class UiIcons
             "..kkk.......", ".kiiik..y...", ".kipik.yyy..", ".kpppk..y...", "..kpk..kkk..", ".kiiik.kppk.",
             "kiiiikkkppk.", "kiikiinkkk..", "kiikik.knnk.", ".kiik..knnk.", ".kk.k..kk.k.", "kkk.kk.kk.kk",
         },
+        // Camp followers (the Settlers): a field tent marked with a red cross, its door open.
+        ["camp_followers"] = new[]
+        {
+            "............", "............", ".....kk.....", "....kwlk....", "...kwwrlk...", "..kwwrrrlk..",
+            ".kwwwwrlllk.", "kwwwwkkllllk", "kwwwkBBklllk", "kwwwkBBklllk", "kkkkkBBkkkkk", "gGgGgGgGgGgG",
+        },
         // Grisly trophies (the Orcs): a skull with red eyes on a pole, blood dripping.
         ["trophies"] = new[]
         {

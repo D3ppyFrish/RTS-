@@ -234,6 +234,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",
         TechEffectType.Trophies => $"Enemies your units kill cost their friends near them {e.Percent}% more morale",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",
+        TechEffectType.CampFollowers => $"Your units out of the fight within {e.Radius} blocks of one of your carts heal as at home",
         TechEffectType.Mentors => $"Your units that can evolve earn {e.Percent}% more experience within {e.Radius} blocks of one of your evolved units",
         TechEffectType.Stubborn => $"Your units with {e.Amount} others of yours within {e.Radius} blocks do not break",
         TechEffectType.BloodScent => $"Bleeding enemies within {e.Radius} blocks of your units in the water are seen through the fog, and your units lying in wait go after them",

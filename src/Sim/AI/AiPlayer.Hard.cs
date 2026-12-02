@@ -67,7 +67,7 @@ public sealed partial class AiPlayer
     public static readonly string[] HardTechOrder =
     {
         "farming", "tools", "crop_rotation", "deep_warrens", "horse_breeding", "roads", "carts", "archery", "masonry",
-        "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "orc_beast_pens", "orc_war_drums", "orc_blood_rage", "orc_trophies", "orc_feast", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "sapping", "basic_magic", "smelting",
+        "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "orc_beast_pens", "orc_war_drums", "orc_blood_rage", "orc_trophies", "orc_feast", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "sapping", "basic_magic", "smelting",
         "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "silk_knives", "field_dressings", "field_hospital",
     };
 

@@ -3210,7 +3210,8 @@ public partial class Hud : CanvasLayer
             string heals = _sim.Economy.YardFor(i) is { } yard ? $" (being mended at the {yard.Def.Name.ToLowerInvariant()})"
                 : !_sim.Combat.Healing(i, out bool home) ? "" : !home ? " (healing)"
                 : _sim.Cities.HealingTown(u.Owner[i], u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt()) is { } camp
-                    ? $" (healing fast, at {camp.Def.Name.ToLowerInvariant()})" : " (healing fast, at home)";
+                    ? $" (healing fast, at {camp.Def.Name.ToLowerInvariant()})"
+                : _sim.Combat.InCamp(i) ? " (healing fast, with the camp followers)" : " (healing fast, at home)";
             if (_sim.Combat.Bears(PlayerControl.LocalPlayer, i)) heals += " (marked by your grudge)";
             if (u.Morale[i] <= CombatSystem.BreakMorale && u.Rout[i] == 0 && _sim.Combat.HoldsFirm(i)) heals += " (shaken, holding firm by their kin)";
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.Lurking(i)) heals += _sim.Combat.HidingInWoods(i) ? " (hidden in the woods)" : _sim.Combat.Hiding(i) ? " (hidden)" : " (hidden in the water)";

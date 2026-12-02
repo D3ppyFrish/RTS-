@@ -518,6 +518,12 @@ public enum TechEffectType : byte
     /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.Mischief.cs</c>).
     /// </summary>
     Mischief,
+    /// <summary>
+    /// The Settlers' Camp followers: a unit of the player's out of the fight within <see cref="TechEffect.Radius"/> columns
+    /// (and 4 levels) of one of the player's carts heals as at home, at the home rate, its wounds bound (see
+    /// <c>Units/CombatSystem.Camp.cs</c>).
+    /// </summary>
+    CampFollowers,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
