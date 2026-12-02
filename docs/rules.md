@@ -1485,7 +1485,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit and Pheromone trails (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit, Pheromone trails and Hive larder (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1519,10 +1519,19 @@ have no magic and their units are weak one on one; they win by surprise and numb
   tunnel is a quick way through for the swarm behind it, and a road the hive keeps walking stays quick. The unit panel
   says "following the hive's scent" for a moving unit on a fresh trail.
 
+- **Hive larder** (`deep_larder`, after Brood warrens, 60 food and 50 wood, 40 seconds; a `larder` tech effect with
+  `percent`, `Units/CombatSystem.Larder.cs`, `LarderTests`): the hive wastes nothing. Once researched, a unit of theirs
+  that dies in a fight (a blow, a shot, or bleeding out) is dragged home and eaten: **half the food one of it cost**
+  (`percent`: 50; its training cost's food over its batch, rounded down) comes back at once into their storage nearest
+  where it fell. A skitterling (a batch of 4 for 80 food) gives back 10, a spitter 10, a burrower 20, a worker 15.
+  Machines, carts and ships have nothing in them to eat, illusions are not real, and with no storehouse or town hall
+  standing the food has nowhere to go. So the swarm can be spent freely: every wave that breaks on a wall pays for part
+  of the next. The numbers are first guesses for playtesting.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy, Corrosive spit and Pheromone trails right after Molting; their waves already go in packed
+They research Swarm frenzy, Corrosive spit, Pheromone trails and Hive larder right after Molting; their waves already go in packed
 together, one behind another along the same way.
 
 ## The Elves
