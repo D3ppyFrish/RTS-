@@ -179,6 +179,12 @@ public sealed partial class EconomySystem
     public int FeastPercent(int player) => Find(player)?.FeastPercent ?? 0;
 
     /// <summary>
+    /// Percent of the food one of it cost that a unit of the player's gives back when it dies in a fight, for their Hive
+    /// larder (a <see cref="TechEffectType.Larder"/> tech); 0 if they have none.
+    /// </summary>
+    public int LarderPercent(int player) => Find(player)?.LarderPercent ?? 0;
+
+    /// <summary>
     /// The pace (percent of its own) an enemy poisoned by the player's units walks at while the poison lasts, for their
     /// Numbing venom (a <see cref="TechEffectType.Numbing"/> tech); 0 if their poison does not numb.
     /// </summary>
@@ -423,6 +429,7 @@ public sealed partial class EconomySystem
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
         p.FeastPercent = 0;
+        p.LarderPercent = 0;
         p.ShedTail = null;
         p.NumbPace = 0;
         p.VeteranXp = 0;
@@ -499,6 +506,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Moonlight: p.MoonlightPercent = Math.Max(p.MoonlightPercent, e.Percent); break;
                     case TechEffectType.Trophies: p.TrophyPercent = Math.Max(p.TrophyPercent, e.Percent); break;
                     case TechEffectType.Feast: p.FeastPercent = Math.Max(p.FeastPercent, e.Percent); break;
+                    case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;

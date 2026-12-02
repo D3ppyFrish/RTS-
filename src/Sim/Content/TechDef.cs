@@ -500,6 +500,12 @@ public enum TechEffectType : byte
     /// columns away deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.FarShot.cs</c>).
     /// </summary>
     FarShot,
+    /// <summary>
+    /// The Deepfolk's Hive larder: a unit of the player's that dies in a fight and cost food to train (not an illusion)
+    /// gives back <see cref="TechEffect.Percent"/> of the food one of it cost (its batch's food over the batch) into the
+    /// player's storage nearest where it fell (see <c>Units/CombatSystem.Larder.cs</c>).
+    /// </summary>
+    Larder,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

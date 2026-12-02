@@ -679,6 +679,12 @@ public static class UiIcons
             "..kwwwwwwk..", "...kwkwkwkr.", "....kbbk..r.", "....kbbk....", "....kbbk....", "...kBBBBk...",
         },
         // Feast of the fallen (the Orcs): a haunch of red meat on a white bone.
+        // Hive larder (the Deepfolk): a fallen insect's empty shell lying over a heap of golden grain.
+        ["larder"] = new[]
+        {
+            "............", "...k....k...", "....k..k....", "..kkkkkkkk..", ".kbbkbbkbbk.", ".kbbbbbbbbk.",
+            "..kkkkkkkk..", ".k.k.k.k.k..", "...kyyyyk...", "..kyyYyyyk..", ".kyyyyyYyyk.", "kkkkkkkkkkkk",
+        },
         ["feast"] = new[]
         {
             "....kkkk....", "...kRrrrk...", "..kRrrrrrk..", "..kRrrrrrk..", "..kRrrrrrk..", "...kRrrrk...",

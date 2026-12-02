@@ -2031,6 +2031,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Larder:
+                        // { "type": "larder", "percent": 50 }: a unit of the player's that dies in a fight gives back
+                        // "percent" of the food one of it cost.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.Feast:
                         // { "type": "feast", "percent": 25 }: a unit of the player's that kills an enemy unit that bleeds
                         // gets back "percent" of its most hit points.

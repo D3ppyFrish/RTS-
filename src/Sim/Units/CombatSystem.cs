@@ -1362,6 +1362,7 @@ public sealed partial class CombatSystem
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);
             _sim.Economy.Slain(d, killer); // clan honour: an assassination, or a hero lost
+            Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
             if (killer < 0) continue;
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
             Count(_kills, u.Owner[killer]);

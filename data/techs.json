@@ -92,6 +92,8 @@
 //                                         more morale than a death would (see "Grisly trophies" in docs/rules.md)
 //   feast         { percent }             a unit of the player's that kills an enemy unit that bleeds gets back percent of
 //                                         its most hit points (see "Feast of the fallen" in docs/rules.md)
+//   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
+//                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
 //                                         least range columns away deals percent more (see "Far shot" in docs/rules.md)
 //   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
@@ -222,6 +224,9 @@
   { "id": "deep_trails", "icon": "pheromone_trail", "name": "Pheromone trails", "faction": "deepfolk", "description": "The hive follows its own scent. Every unit of yours leaves a trail where it walks, and one of yours walking where another of yours went in the last 20 seconds moves a quarter faster. A lone insect walks as it always did, but a swarm strung out along one road, or following the burrower down the tunnel it dug, pours on faster than anyone can chase it.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "deep_swarm" ],
     "effects": [ { "type": "trails", "seconds": 20, "percent": 25 } ] },
+  { "id": "deep_larder", "icon": "larder", "name": "Hive larder", "faction": "deepfolk", "description": "The hive wastes nothing. Each unit of yours that dies in a fight is dragged home and eaten: half the food it cost comes back into your storehouse nearest where it fell. Spend the swarm freely; every wave that breaks on a wall pays for part of the next.",
+    "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_warrens" ],
+    "effects": [ { "type": "larder", "percent": 50 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,
