@@ -245,6 +245,12 @@ public sealed partial class EconomySystem
     public (int Range, int Percent) FarShotOf(int player, UnitDef def) =>
         Find(player) is { } p ? (p.FarRange[def.Index], p.FarPercent[def.Index]) : (0, 0);
 
+    /// <summary>
+    /// The player's Mischief for units of this type (a <see cref="TechEffectType.Mischief"/> tech): how many percent more
+    /// its blows deal on an enemy unit fighting another unit; 0 if it gains nothing.
+    /// </summary>
+    public int MischiefOf(int player, UnitDef def) => Find(player) is { } p ? p.MischiefPercent[def.Index] : 0;
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -467,6 +473,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.BracePercent);
         Array.Clear(p.FarRange);
         Array.Clear(p.FarPercent);
+        Array.Clear(p.MischiefPercent);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -609,6 +616,11 @@ public sealed partial class EconomySystem
                                 p.FarPercent[d.Index] = Math.Max(p.FarPercent[d.Index], e.Percent);
                                 p.FarRange[d.Index] = p.FarRange[d.Index] == 0 ? e.Radius : Math.Min(p.FarRange[d.Index], e.Radius);
                             }
+                        break;
+                    case TechEffectType.Mischief:
+                        // Several mischief techs on one type: the most it gains.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.MischiefPercent[d.Index] = Math.Max(p.MischiefPercent[d.Index], e.Percent);
                         break;
                     case TechEffectType.Brace:
                         // Several brace techs on one type: the most it gains, and the shortest wait to brace.

@@ -833,6 +833,12 @@ public static class UiIcons
             "y.........y.", ".y..kkkk.y..", "...kiiiik...", "..kiIiiIik..", "..kiiiiiik..", "...kkbbkk...",
             "....kbbk..y.", "....kbbk.yky", "....kbbk..y.", "....kbBk....", "....kBBk....", ".....kk.....",
         },
+        // Mischief (the Fey): a thorn stabbing in from the side at a shield turned the other way.
+        ["mischief"] = new[]
+        {
+            "............", "......kkk...", ".....kbbbk..", "....kbBBbk..", "....kbBBbk..", "kk..kbBBbk..",
+            "kgkkkkbbbk..", ".kgGgggkk...", "kgkkkkbbbk..", "kk..kbbbbk..", ".....kkkk...", "............",
+        },
         // Far shot (the Elves): a long arrow in flight, its fletching at the bottom left, its head at the top right.
         ["far_shot"] = new[]
         {

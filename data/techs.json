@@ -97,6 +97,8 @@
 //                                         faster (see "Night runners" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
+//   mischief      { role or unit, percent }  a blow of a unit of those types that lands on an enemy unit fighting
+//                                         another unit deals percent more (see "Mischief" in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
 //                                         least range columns away deals percent more (see "Far shot" in docs/rules.md)
 //   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
@@ -364,6 +366,9 @@
   { "id": "fey_faerie_fire", "icon": "faerie_fire", "name": "Faerie fire", "faction": "fey", "description": "The wisps' witchfire clings. A wisp's spark that strikes an enemy outlines it in pale fey light for 10 seconds: it cannot hide in the grass, the water or the trees, you see it wherever it runs, even through the fog, and in the dark it is seen as far as by day. Light up the ambushers before they spring, or follow a raider home.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_glamour" ],
     "effects": [ { "type": "faerie_fire", "unit": "wisp", "seconds": 10 } ] },
+  { "id": "fey_mischief", "icon": "mischief", "name": "Mischief", "faction": "fey", "description": "The sprites learn the old tricks of the hedgerows. A sprite's thorn that strikes an enemy busy fighting someone else finds the gap in its guard and strikes half again as hard. One sprite is still no match for a spearman, but let one hold its eye while two more come at it from the side, and it falls fast.",
+    "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "fey_glamour" ],
+    "effects": [ { "type": "mischief", "unit": "sprite", "percent": 50 } ] },
 
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",

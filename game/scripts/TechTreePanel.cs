@@ -220,6 +220,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.FaerieFire => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots outline the struck in faerie fire for {e.Ticks / Simulation.TicksPerSecond} seconds: it cannot hide, and you see it through the fog",
         TechEffectType.Entangle => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' hits root the struck to the spot for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds, once every {e.Wait / Simulation.TicksPerSecond} seconds at most",
         TechEffectType.Stagger => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' blows stagger the struck for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds, once every {e.Wait / Simulation.TicksPerSecond} seconds at most",
+        TechEffectType.Mischief => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' blows on enemies fighting someone else strike {e.Percent}% harder",
         TechEffectType.FarShot => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots on enemies {e.Radius} or more blocks away strike {e.Percent}% harder",
         TechEffectType.Brace => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s that have not moved for {e.Ticks * 10 / Simulation.TicksPerSecond / 10m:0.#} seconds shoot {e.Percent}% harder",
         TechEffectType.Acid => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")}s' shots splash acid: hits on the struck deal {e.Percent}% more for {e.Ticks / Simulation.TicksPerSecond} seconds",
