@@ -863,6 +863,12 @@ public static class UiIcons
             "............", "..kkkkkkkk..", ".kbbbbbbbbk.", "kbkkkkkkkkbk", "kk..kiik..kk", "....kiik....",
             "....kiik....", "...kkiikk...", "...ki..ik...", "...ki..ik...", "...ki..ik...", "..kkk..kkk..",
         },
+        // Sun-warmed blood (the Reptilians): a lizard stretched out on a warm stone under a blazing sun.
+        ["sun_warmed"] = new[]
+        {
+            "....y..y....", ".y..yyyy..y.", "..yyYYYYyy..", "..yYyyyyYy..", "yyyYyyyyYyyy", "..yYyyyyYy..",
+            "..yyYYYYyy..", ".y..y..y..y.", "........kkk.", "kkkkkkkkgggk", "GggggggggGkk", "kSsSsSsSsSsk",
+        },
         // Tunnel fighters (the Dwarves): a dwarf war hammer raised in the dark mouth of a stone tunnel.
         ["tunnel_fight"] = new[]
         {

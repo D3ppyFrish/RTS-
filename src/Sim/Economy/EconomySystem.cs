@@ -156,6 +156,8 @@ public sealed class PlayerEconomy
     internal int NightRunPercent;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
+    /// <summary>The player's Sun-warmed blood (<see cref="TechEffectType.SunWarmed"/>): percent harder their cold-blooded strike in the daylight, 0 if none.</summary>
+    internal int SunWarmedPercent;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
     internal TechEffect? ShedTail;
     /// <summary>The player's Numbing venom (<see cref="TechEffectType.Numbing"/>): the pace their poison leaves its victims, 0 if none.</summary>

@@ -1083,6 +1083,7 @@ public sealed partial class CombatSystem
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
+            if (!splash && damage > 0 && SunWarmedOf(i) > 0) SunWarmedBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;
@@ -1158,6 +1159,8 @@ public sealed partial class CombatSystem
         if (rage > 0) attack = attack * (100 + rage) / 100;
         int brace = BraceOf(i); // the Dwarves' Braced crossbows (CombatSystem.Brace.cs)
         if (brace > 0) attack = attack * (100 + brace) / 100;
+        int sun = SunWarmedOf(i); // the Reptilians' Sun-warmed blood (CombatSystem.SunWarmed.cs)
+        if (sun > 0) attack = attack * (100 + sun) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)

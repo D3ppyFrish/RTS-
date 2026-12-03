@@ -536,6 +536,11 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.TunnelFight.cs</c>).
     /// </summary>
     TunnelFight,
+    /// <summary>
+    /// The Reptilians' Sun-warmed blood: a cold-blooded unit of the player's (not a machine, cart or ship) standing in the
+    /// daylight and not chilled strikes <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.SunWarmed.cs</c>).
+    /// </summary>
+    SunWarmed,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
