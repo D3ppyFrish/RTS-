@@ -565,6 +565,11 @@ public enum TechEffectType : byte
     /// dance and walks at <see cref="TechEffect.Percent"/> of its pace (see <c>Units/CombatSystem.RingDance.cs</c>).
     /// </summary>
     RingDance,
+    /// <summary>
+    /// The Dwarves' Deep-hewn stone: every hit on a building of the player's deals <see cref="TechEffect.Percent"/> less
+    /// (see <c>Units/CombatSystem.HewnStone.cs</c>).
+    /// </summary>
+    HewnStone,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

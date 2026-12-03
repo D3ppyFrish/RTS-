@@ -899,6 +899,12 @@ public static class UiIcons
             "..kkkkkkkk..", ".kSsSsSsSsk.", "kSskkkkkksSk", "kSkcciiccksk", "kskciiiicksk", "kSkcciiccksk",
             "kskccBcccksk", "kSkccBcccksk", "kskccBcccksk", "kSkccBcccksk", "kskccccccksk", "kkkkkkkkkkkk",
         },
+        // Deep-hewn stone (the Dwarves): three courses of great dark hewn blocks, a golden rune cut in the middle one.
+        ["hewn_stone"] = new[]
+        {
+            "kkkkkkkkkkkk", "ksssskSsssSk", "kSlssksSssSk", "kSSSSkSSSSSk", "kkkkkkkkkkkk", "ksskyssykssk",
+            "kSSkSyySkSSk", "kkkkkkkkkkkk", "ksssSksssssk", "kSlsSkSlsssk", "kSSSSkSSSSSk", "kkkkkkkkkkkk",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",
