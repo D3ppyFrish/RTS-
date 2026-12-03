@@ -162,6 +162,8 @@ public sealed class PlayerEconomy
     internal int NightRunPercent;
     /// <summary>The player's Lick their wounds (<see cref="TechEffectType.LickWounds"/>): percent their hiding units heal a second, 0 if none.</summary>
     internal int LickPercent;
+    /// <summary>The player's Run them down (<see cref="TechEffectType.RunDown"/>): percent more their hits on routing enemies deal, 0 if none.</summary>
+    internal int RunDownPercent;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
     /// <summary>The player's Deep-hewn stone (<see cref="TechEffectType.HewnStone"/>): percent less every hit on their buildings deals, 0 if none.</summary>
