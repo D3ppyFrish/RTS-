@@ -127,6 +127,8 @@
 //                                         (see "Blood in the water" in docs/rules.md)
 //   stride        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk moves percent faster (see "Woodland stride" in docs/rules.md)
+//   barkskin      { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
+//                                         tree trunk takes percent less from every hit (see "Barkskin" in docs/rules.md)
 //   entangle      { role or unit, seconds, every }  a hit of those units landing on an enemy unit standing on dry
 //                                         ground roots it to the spot: for seconds it cannot walk (it still strikes and
 //                                         shoots), and it cannot be rooted again for every seconds from the hit (see
@@ -261,6 +263,9 @@
   { "id": "elf_stride", "icon": "woodland_stride", "name": "Woodland stride", "faction": "elves", "description": "The glade folk learn the deer's paths between the trunks. A unit of yours within 3 blocks of a tree trunk moves a third faster again, in the woods and along their edges. Strike from a wood and be back in it before the enemy catches you, or plant a grove by the road your army takes.",
     "cost": { "wood": 50, "food": 40 }, "researchTime": 40, "requires": [ "elf_veil" ],
     "effects": [ { "type": "stride", "radius": 3, "percent": 33 } ] },
+  { "id": "elf_barkskin", "icon": "barkskin", "name": "Barkskin", "faction": "elves", "description": "The druids teach the glade folk to draw the old trees' strength into their skin. A unit of yours within 3 blocks of a tree trunk takes a quarter less from every blow, arrow and blast that lands on it. Meet a charge at the edge of a wood, hold a grove the druids grew by the road, and the enemy breaks on bark; caught out in the open fields, your army is as soft as anyone's.",
+    "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_stride", "elf_thornwood" ],
+    "effects": [ { "type": "barkskin", "radius": 3, "percent": 25 } ] },
   { "id": "elf_far_shot", "icon": "far_shot", "name": "Far shot", "faction": "elves", "description": "The elf archers learn to read the wind over a long flight. An arrow an elf archer of yours looses at an enemy 9 or more blocks away, beyond the reach of anyone else's bow, strikes three tenths harder. Keep your archers at the end of their reach, behind the wardens or up on a living wall, and the enemy's archers lose every duel; let the enemy close and they shoot as before.",
     "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "elf_veil", "archery" ],
     "effects": [ { "type": "far_shot", "unit": "elf_archer", "range": 9, "percent": 30 } ] },

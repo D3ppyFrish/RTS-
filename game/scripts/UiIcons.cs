@@ -339,6 +339,12 @@ public static class UiIcons
             ".kk......kk.", "kgGk....kgGk", "kGgk....kGgk", "kbk..kk..kbk", "kbk.kyyk.kbk", "kbk.kyk..kbk",
             "kbk.kyk..kbk", "kbk..kyk.kbk", "kbk..kyk.kbk", "kbk...kyk.bk", "kbk...kkk.bk", "kkk.......kk",
         },
+        // Barkskin (the Elves): a round shield of rough bark, its rings and a green leaf at its heart.
+        ["barkskin"] = new[]
+        {
+            "...kkkkkk...", "..kbBbbBbk..", ".kbBbbbbBbk.", "kbbkkkkkkbbk", "kBbkbbbbkbBk", "kbbkbggbkbbk",
+            "kbbkbgGbkbbk", "kBbkbbbbkbBk", "kbbkkkkkkbbk", ".kbBbbbbBbk.", "..kbBbbBbk..", "...kkkkkk...",
+        },
         // Wake the wood: a treant's face, glowing eyes in the bark under a crown of leaves, branch arms raised.
         ["treant"] = new[]
         {

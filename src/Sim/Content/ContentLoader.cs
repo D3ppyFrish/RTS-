@@ -2051,6 +2051,15 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.Barkskin:
+                        // { "type": "barkskin", "radius": 3, "percent": 25 }: the player's units within "radius" columns
+                        // of a tree trunk take "percent" less from every hit.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 4, 0, required: true), Percent = o.Int("percent", 1, 90, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.SunWarmed:
                         // { "type": "sun_warmed", "percent": 20 }: the player's cold-blooded units in the daylight strike
                         // "percent" harder.

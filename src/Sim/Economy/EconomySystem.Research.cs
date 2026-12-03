@@ -155,6 +155,12 @@ public sealed partial class EconomySystem
     public TechEffect? Stride(int player) => Find(player)?.Stride;
 
     /// <summary>
+    /// The player's Barkskin (a <see cref="TechEffectType.Barkskin"/> tech: within <see cref="TechEffect.Radius"/> columns
+    /// of a tree trunk their units take <see cref="TechEffect.Percent"/> less from every hit), null if they have none.
+    /// </summary>
+    public TechEffect? Barkskin(int player) => Find(player)?.Barkskin;
+
+    /// <summary>
     /// The player's Pheromone trails (a <see cref="TechEffectType.Trails"/> tech: their units on a column another of theirs
     /// scented in the last <see cref="TechEffect.Ticks"/> move <see cref="TechEffect.Percent"/> faster), null if they have none.
     /// </summary>
@@ -462,6 +468,7 @@ public sealed partial class EconomySystem
         p.DeathRollPercent = 0;
         p.ScentRadius = 0;
         p.Stride = null;
+        p.Barkskin = null;
         p.Trails = null;
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
@@ -540,6 +547,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Stride:
                         // Several stride techs: the quicker one, then the one that reaches further from the trees.
                         if (p.Stride == null || e.Percent > p.Stride.Percent || (e.Percent == p.Stride.Percent && e.Radius > p.Stride.Radius)) p.Stride = e;
+                        break;
+                    case TechEffectType.Barkskin:
+                        // Several barkskin techs: the one that turns more, then the one that reaches further from the trees.
+                        if (p.Barkskin == null || e.Percent > p.Barkskin.Percent || (e.Percent == p.Barkskin.Percent && e.Radius > p.Barkskin.Radius)) p.Barkskin = e;
                         break;
                     case TechEffectType.BloodRage:
                         // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
