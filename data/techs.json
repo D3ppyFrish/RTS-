@@ -106,6 +106,9 @@
 //   plunder       { percent }             a finished enemy building (not a wall, tower or bridge) that falls within 10
 //                                         seconds of the player's last blow on it gives them percent of each good it cost
 //                                         (see "Plunder" in docs/rules.md)
+//   ring_dance    { radius, percent }     a unit hostile to the player (not a ship) within radius columns of one of their
+//                                         finished fairy rings (and 3 levels) walks at percent of its pace (see "Ring dance"
+//                                         in docs/rules.md)
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
@@ -410,6 +413,9 @@
     "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "fey_glamour" ],
     "effects": [ { "type": "mischief", "unit": "sprite", "percent": 50 } ] },
 
+  { "id": "fey_ring_dance", "icon": "ring_dance", "name": "Ring dance", "faction": "fey", "description": "Step into a fairy ring and you dance till dawn, the old tales say. An enemy who comes within 4 blocks of one of your finished fairy rings is caught up in the fey revel and walks at half pace while it stays there. Your rings out in the woods become snares, and raiders sent to burn them are slow to get in and slow to get away.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_woods" ],
+    "effects": [ { "type": "ring_dance", "radius": 4, "percent": 50 } ] },
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },

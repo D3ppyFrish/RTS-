@@ -863,6 +863,12 @@ public static class UiIcons
             "y.........y.", ".y..kkkk.y..", "...kiiiik...", "..kiIiiIik..", "..kiiiiiik..", "...kkbbkk...",
             "....kbbk..y.", "....kbbk.yky", "....kbbk..y.", "....kbBk....", "....kBBk....", ".....kk.....",
         },
+        // Ring dance (the Fey): a ring of red-capped toadstools round a fey sparkle, the dance in the middle.
+        ["ring_dance"] = new[]
+        {
+            "............", "...rr..rr...", "...ww..ww...", ".rr..vv..rr.", ".ww.v..v.ww.", "....v..v....",
+            "rr...vv...rr", "ww..v..v..ww", ".rr.v..v.rr.", ".ww..vv..ww.", "...rr..rr...", "...ww..ww...",
+        },
         // Mischief (the Fey): a thorn stabbing in from the side at a shield turned the other way.
         ["mischief"] = new[]
         {

@@ -161,6 +161,13 @@ public sealed partial class EconomySystem
     public TechEffect? Stride(int player) => Find(player)?.Stride;
 
     /// <summary>
+    /// The player's Ring dance (a <see cref="TechEffectType.RingDance"/> tech: an enemy within
+    /// <see cref="TechEffect.Radius"/> columns of one of their finished fairy rings walks at <see cref="TechEffect.Percent"/>
+    /// of its pace), null if they have none.
+    /// </summary>
+    public TechEffect? RingDance(int player) => Find(player)?.RingDance;
+
+    /// <summary>
     /// The player's Barkskin (a <see cref="TechEffectType.Barkskin"/> tech: within <see cref="TechEffect.Radius"/> columns
     /// of a tree trunk their units take <see cref="TechEffect.Percent"/> less from every hit), null if they have none.
     /// </summary>
@@ -486,6 +493,7 @@ public sealed partial class EconomySystem
         p.DeathRollPercent = 0;
         p.ScentRadius = 0;
         p.Stride = null;
+        p.RingDance = null;
         p.Barkskin = null;
         p.Trails = null;
         p.MoonlightPercent = 0;
@@ -563,6 +571,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Trails:
                         // Several trail techs: the quicker one, then the one whose scent lasts longer.
                         if (p.Trails == null || e.Percent > p.Trails.Percent || (e.Percent == p.Trails.Percent && e.Ticks > p.Trails.Ticks)) p.Trails = e;
+                        break;
+                    case TechEffectType.RingDance:
+                        // Several ring dances: the slower pace, then the one that reaches further from the ring.
+                        if (p.RingDance == null || e.Percent < p.RingDance.Percent || (e.Percent == p.RingDance.Percent && e.Radius > p.RingDance.Radius)) p.RingDance = e;
                         break;
                     case TechEffectType.Stride:
                         // Several stride techs: the quicker one, then the one that reaches further from the trees.
