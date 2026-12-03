@@ -1514,7 +1514,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit, Pheromone trails and Hive larder (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder and Teeming brood (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1557,10 +1557,20 @@ have no magic and their units are weak one on one; they win by surprise and numb
   standing the food has nowhere to go. So the swarm can be spent freely: every wave that breaks on a wall pays for part
   of the next. The numbers are first guesses for playtesting.
 
+- **Teeming brood** (`deep_teeming`, after Brood warrens, 90 food and 50 wood, 50 seconds; a `teeming` tech effect with
+  `amount`, `EconomySystem.BatchOf`, `TeemingTests`): the Queen lays faster than the hive can count. Once researched,
+  every batch of theirs that hatches several at once (a `"batch"` over 1) hatches **one more**, for the same cost and the
+  same training time: **5 skitterlings** for 80 food, **4 spitters** for 60 food and 30 wood. A burrower (or a worker)
+  still comes one at a time. The bigger batch waits for housing for all of it, as any batch does, so it goes with Brood
+  warrens' deeper nests. Each extra one is a full unit of its kind; Hive larder still gives back half of the batch's
+  usual share of the food for each that falls (a skitterling 10). The Hatch button shows the bigger number. A swarm
+  already cheap one for one gets a quarter more skitterlings and a third more spitters from the same food. The numbers
+  are first guesses for playtesting.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy, Corrosive spit, Pheromone trails and Hive larder right after Molting; their waves already go in packed
+They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder and Teeming brood right after Molting; their waves already go in packed
 together, one behind another along the same way.
 
 ## The Elves

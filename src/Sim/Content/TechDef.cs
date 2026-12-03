@@ -547,6 +547,12 @@ public enum TechEffectType : byte
     /// (see <c>Units/CombatSystem.Barkskin.cs</c>).
     /// </summary>
     Barkskin,
+    /// <summary>
+    /// The Deepfolk's Teeming brood: every batch of a unit of the player's that hatches several at once
+    /// (<see cref="UnitDef.Batch"/> more than 1) hatches <see cref="TechEffect.Amount"/> more, for the same cost and time
+    /// (see <c>EconomySystem.BatchOf</c>).
+    /// </summary>
+    Teeming,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

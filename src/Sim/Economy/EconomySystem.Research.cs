@@ -221,6 +221,17 @@ public sealed partial class EconomySystem
     public int SunWarmedPercent(int player) => Find(player)?.SunWarmedPercent ?? 0;
 
     /// <summary>
+    /// How many units one training of <paramref name="def"/> gives the player: its batch (<see cref="UnitDef.Batch"/>),
+    /// and for a unit that hatches several at once, as many more as their Teeming brood gives (a
+    /// <see cref="TechEffectType.Teeming"/> tech). A unit trained one at a time stays one.
+    /// </summary>
+    public int BatchOf(int player, UnitDef def) =>
+        def.Batch > 1 ? def.Batch + (Find(player)?.TeemingExtra ?? 0) : def.Batch;
+
+    /// <summary>Units hatched since the match began over their batch's usual number, for a Teeming brood.</summary>
+    public long TeemingHatched { get; private set; }
+
+    /// <summary>
     /// The pace (percent of its own) an enemy poisoned by the player's units walks at while the poison lasts, for their
     /// Numbing venom (a <see cref="TechEffectType.Numbing"/> tech); 0 if their poison does not numb.
     /// </summary>
@@ -478,6 +489,7 @@ public sealed partial class EconomySystem
         p.NightRunPercent = 0;
         p.TunnelFightPercent = 0;
         p.SunWarmedPercent = 0;
+        p.TeemingExtra = 0;
         p.ShedTail = null;
         p.NumbPace = 0;
         p.VeteranXp = 0;
@@ -565,6 +577,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
+                    case TechEffectType.Teeming: p.TeemingExtra = Math.Max(p.TeemingExtra, e.Amount); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;
                     case TechEffectType.Ambush: p.AmbushPercent = Math.Max(p.AmbushPercent, e.Percent); break;

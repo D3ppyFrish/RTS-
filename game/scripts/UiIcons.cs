@@ -697,6 +697,12 @@ public static class UiIcons
             "........kk..", ".......kwwk.", "......kwk...", "......kwk...", ".......kwwk.", "........kk..",
             "..kkkkk.....", ".kbbbbbk....", "kkbbbbbbkk..", "..kb..kb....", ".kb....kb...", "kk......kk..",
         },
+        // Teeming brood (the Deepfolk): a heap of pale eggs, more than can be counted, on the brood chamber's earth.
+        ["teeming_brood"] = new[]
+        {
+            "............", "....kkkk....", "...kwwwlk...", "..kkwwwwkk..", ".kwwkkkkwwk.", "kwwwlkkwwwlk",
+            "kwwwwkkwwwwk", "kwwwkkkkwwlk", ".kkkwwwwkkk.", "..kwwwwwlk..", "BBkkkkkkkkBB", "BBBBBBBBBBBB",
+        },
         // Hive larder (the Deepfolk): a fallen insect's empty shell lying over a heap of golden grain.
         ["larder"] = new[]
         {
