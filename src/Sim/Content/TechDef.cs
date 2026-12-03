@@ -587,6 +587,11 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.LowWater.cs</c>).
     /// </summary>
     LowWater,
+    /// <summary>
+    /// The Elves' Return to the wood: a unit of the player's (not a machine, cart or ship) that falls leaves a full-grown
+    /// tree where it lay, as a treant does, if the ground has room (see <c>Units/CombatSystem.Treants.cs</c>).
+    /// </summary>
+    ReturnToWood,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

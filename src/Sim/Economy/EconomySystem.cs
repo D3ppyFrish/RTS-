@@ -115,7 +115,7 @@ public sealed class PlayerEconomy
     internal int Researching = -1;
     internal int ResearchTicks;
     // Bonuses from the techs had, recomputed when one is added (see EconomySystem.UpdateBonuses).
-    internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch;
+    internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood;
     /// <summary>Ticks out of the fight after which the player's units bind their own wounds, 0 if they cannot (<see cref="TechEffectType.BindWounds"/>).</summary>
     internal int BindTicks;
     /// <summary>How much more (percent) the player's units deal units they bear a grudge against, 0 for no grudges (<see cref="TechEffectType.Grudges"/>).</summary>

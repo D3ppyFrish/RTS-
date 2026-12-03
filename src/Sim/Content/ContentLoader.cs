@@ -1844,6 +1844,7 @@ public static class ContentLoader
                     case TechEffectType.Thorns:
                     case TechEffectType.FairyPaths:
                     case TechEffectType.ForcedMarch:
+                    case TechEffectType.ReturnToWood:
                         o.Keys("type");
                         effects.Add(new TechEffect { Type = type });
                         break;
