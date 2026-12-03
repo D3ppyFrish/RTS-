@@ -570,6 +570,12 @@ public enum TechEffectType : byte
     /// (see <c>Units/CombatSystem.HewnStone.cs</c>).
     /// </summary>
     HewnStone,
+    /// <summary>
+    /// Clan Kage's Lick their wounds: a unit of the player's that is hiding (<c>CombatSystem.Hiding</c>: standing still
+    /// with camouflage) gets back <see cref="TechEffect.Percent"/> of its most hit points every second, without waiting
+    /// out the recovery delay (see <c>Units/CombatSystem.LickWounds.cs</c>).
+    /// </summary>
+    LickWounds,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

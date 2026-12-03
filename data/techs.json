@@ -112,6 +112,8 @@
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
+//   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
+//                                         of its most hit points a second, at once (see "Lick their wounds" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
 //   hewn_stone    { percent }             every hit on a building of the player's (blow, shot, blast, fire or lightning)
@@ -343,6 +345,9 @@
   { "id": "kage_night_runners", "icon": "night_runners", "name": "Night runners", "faction": "kage", "description": "The clan learns to run the dark as rats run a sewer. Your units out of the daylight (by night, at dawn and dusk, underground, in the shadowed wilds or in a pall of darkness) move a third faster again. Raid by night and be home before the sun is up; the same army crawls back by day.",
     "cost": { "food": 40, "wood": 40 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
     "effects": [ { "type": "night_run", "percent": 33 } ] },
+  { "id": "kage_lick_wounds", "icon": "lick_wounds", "name": "Lick their wounds", "faction": "kage", "description": "A rat that gets away lives to bite again. A unit of yours that is hiding (a shinobi, kunoichi or master ninja standing still) gets back 2% of its most hit points every second, at once, with no wait after the fight as at home. Hit and fade: send the hurt back into the shadows by a road, and they are whole again for the next ambush.",
+    "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
+    "effects": [ { "type": "lick_wounds", "percent": 2 } ] },
   { "id": "kage_curse", "icon": "curse", "name": "Curse of ruin", "faction": "kage", "description": "Shadow casters learn to lay a curse of ruin on the enemy's works. A caster curses a finished enemy building up to 10 columns off: for 30 seconds every blow, shot and blast on it deals half as much again, and its owner cannot repair it. A cursed wall, gate or tower falls far sooner to a siege. 25 mana; each caster then needs 60 seconds.",
     "cost": { "food": 60, "wood": 40, "iron": 15 }, "researchTime": 45, "requires": [ "kage_darkness" ],
     "effects": [ { "type": "curse", "unit": "shadow_caster" } ] },

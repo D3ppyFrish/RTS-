@@ -2011,6 +2011,16 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   never night, so only the underground, the wilds and the dark count. A raid by night gets in and home again before
   the sun is up; the same army walks at its own pace by day. The unit panel says "running in the dark" for a moving
   unit that has it. Computer players research it after Cut roads. The number is a first guess for playtesting.
+- **Lick their wounds** (`kage_lick_wounds`, after Strike from the shadows, 50 food and 30 wood, 40 seconds; a
+  `lick_wounds` tech effect with `percent`, `Units/CombatSystem.LickWounds.cs`, `LickWoundsTests`): a rat that gets away
+  lives to bite again. Once researched, a unit of theirs that is **hiding** (see Hiding above: a shinobi, kunoichi or
+  master ninja standing still with nothing to fight; not a machine, ship or illusion, nor aboard a ship) gets back **2%
+  of its most hit points every second** (`percent`), **at once**: it does not wait out the 10 seconds after a fight that
+  healing on its own needs, and heals as fast as at home wherever it hides (`CombatSystem.LickOf`, a regeneration rate in
+  `StepRecovery`: the higher of it and any other counts). A unit that walks, works, fights or is told to attack, patrol
+  or guard is not hiding, so it does not heal this way. A kunoichi hurt in an ambush slips back to the roadside and is
+  whole again in under a minute for the next. The unit panel says "licking its wounds" for a hurt unit that has it.
+  Computer players research it after Night runners. The number is a first guess for playtesting.
 - **Wall climbing** (`kage_wall_climbing`, after Smoke bombs; the `wall_climbing` tech effect,
   `Economy/EconomySystem.Climb.cs`; numbers in `climb` in `data/roles.json`): their kunoichi, shinobi and shuriken
   throwers scale walls and cliffs with no ladder (`ClimbCommand`, Ctrl+K or the Climb button, then click the top of a
