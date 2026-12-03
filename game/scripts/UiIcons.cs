@@ -905,6 +905,12 @@ public static class UiIcons
             "....y..y....", ".y..yyyy..y.", "..yyYYYYyy..", "..yYyyyyYy..", "yyyYyyyyYyyy", "..yYyyyyYy..",
             "..yyYYYYyy..", ".y..y..y..y.", "........kkk.", "kkkkkkkkgggk", "GggggggggGkk", "kSsSsSsSsSsk",
         },
+        // Low in the water (the Reptilians): a lizard's eyes and snout above the blue water, an arrow glancing off it.
+        ["low_water"] = new[]
+        {
+            ".........ww.", "........wb..", ".......wb...", "......kb....", "..kk..k.....", ".kgGk.......",
+            "kgyGggggk...", "kgGggggGGk..", "nntnnnnntnnn", "ntnnnntnnnnt", "nnnntnnnnntn", "nnnnnnnnnnnn",
+        },
         // Tunnel fighters (the Dwarves): a dwarf war hammer raised in the dark mouth of a stone tunnel.
         ["tunnel_fight"] = new[]
         {

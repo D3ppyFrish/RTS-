@@ -581,6 +581,12 @@ public enum TechEffectType : byte
     /// broken, running home) deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.RunDown.cs</c>).
     /// </summary>
     RunDown,
+    /// <summary>
+    /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
+    /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
+    /// <c>Units/CombatSystem.LowWater.cs</c>).
+    /// </summary>
+    LowWater,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -1896,6 +1896,17 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   cold-blooded) gain nothing. It is the other side of being cold-blooded: the brood is slow by night and fierce at noon.
   The unit panel says "warmed by the sun". Computer players research it after Numbing venom. The number is a first
   guess for playtesting.
+- **Low in the water** (`reptile_low_water`, 50 food and 40 wood, 40 seconds, needs Lurkers' strike; a `low_water` tech
+  effect with a `percent`) teaches the brood to fight as the crocodile lies, eyes and snout above the water
+  (`LowWaterTests`; `CombatSystem.LowWater.cs`): a hit of a ranged unit (an arrow, a dart, a crossbow bolt, a caster's
+  bolt, a catapult's stone and its splash) that lands on an amphibious unit of theirs (scale guards, blowpipers, marsh
+  shamans, raptor riders) standing with its feet in the water deals **40%** less, after armour, shields, runes and bark
+  (`LowWaterOf`, `LowInWater`); a hit always deals at least 1. Melee blows land as ever, and on dry ground the brood is
+  as easy to hit as anyone. Workers, sappers and healers (everyone's, not amphibious), machines, ships, illusions and
+  anyone aboard a ship gain nothing. It is worked out from where the struck unit stands as the hit lands. With Death
+  roll it makes a ford or a flooded field the brood's ground: archers and catapults waste their volleys, and whoever
+  wades in to fight is rolled under. The unit panel says "low in the water". Computer players research it after
+  Sun-warmed blood. The number is a first guess for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

@@ -1079,6 +1079,7 @@ public sealed partial class CombatSystem
             damage = through;
             damage = Warded(t, damage); // standing on a rune of warding (CombatSystem.Wards.cs)
             damage = Barkskin(t, damage); // the Elves' Barkskin, by the trees (CombatSystem.Barkskin.cs)
+            damage = LowWater(def, t, damage); // the Reptilians' Low in the water, against shots (CombatSystem.LowWater.cs)
             // A blow that would kill one of the brood takes only its tail (the Reptilians' Shed tail, CombatSystem.ShedTail.cs).
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;

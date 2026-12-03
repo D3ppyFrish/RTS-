@@ -230,6 +230,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.DeathRoll => $"Your units' blows in the water strike {e.Percent}% harder on enemies in the water who are not amphibious",
         TechEffectType.ShedTail => $"A blow that would kill one of your brood takes only its tail: it darts off at {e.Percent}% pace for {e.Ticks / Simulation.TicksPerSecond}s, and the tail grows back in {e.Wait / Simulation.TicksPerSecond}s",
         TechEffectType.Numbing => $"Enemies your units poison walk at {e.Percent}% of their pace while the poison lasts",
+        TechEffectType.LowWater => $"Shots on your amphibious units standing in the water deal {e.Percent}% less",
         TechEffectType.SunWarmed => $"Your cold-blooded units out in the daylight (not chilled) strike {e.Percent}% harder",
         TechEffectType.HewnStone => $"Every hit on your buildings deals {e.Percent}% less",
         TechEffectType.TunnelFight => $"Your units fighting underground (rock over their heads) strike {e.Percent}% harder",

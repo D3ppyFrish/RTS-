@@ -252,6 +252,12 @@ public sealed partial class EconomySystem
     public int SunWarmedPercent(int player) => Find(player)?.SunWarmedPercent ?? 0;
 
     /// <summary>
+    /// Percent less a shot landing on one of the player's amphibious units in the water deals, for their Low in the water
+    /// (a <see cref="TechEffectType.LowWater"/> tech); 0 if they have none.
+    /// </summary>
+    public int LowWaterPercent(int player) => Find(player)?.LowWaterPercent ?? 0;
+
+    /// <summary>
     /// How many units one training of <paramref name="def"/> gives the player: its batch (<see cref="UnitDef.Batch"/>),
     /// and for a unit that hatches several at once, as many more as their Teeming brood gives (a
     /// <see cref="TechEffectType.Teeming"/> tech). A unit trained one at a time stays one.
@@ -525,6 +531,7 @@ public sealed partial class EconomySystem
         p.TunnelFightPercent = 0;
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
+        p.LowWaterPercent = 0;
         p.TeemingExtra = 0;
         p.ShedTail = null;
         p.NumbPace = 0;
@@ -621,6 +628,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
+                    case TechEffectType.LowWater: p.LowWaterPercent = Math.Max(p.LowWaterPercent, e.Percent); break;
                     case TechEffectType.Teeming: p.TeemingExtra = Math.Max(p.TeemingExtra, e.Amount); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;

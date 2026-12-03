@@ -112,6 +112,9 @@
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
+//   low_water     { percent }             a shot (or its splash) of a ranged unit landing on an amphibious unit of the
+//                                         player's with its feet in the water deals percent less (see "Low in the water"
+//                                         in docs/rules.md)
 //   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
 //                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
@@ -315,6 +318,9 @@
   { "id": "reptile_sun_warmed", "icon": "sun_warmed", "name": "Sun-warmed blood", "faction": "reptilians", "description": "The brood learns to drink in the sun as the lizard on a hot rock does. Your cold-blooded units standing out in the daylight, not under a roof or in the hills' chill, strike a fifth harder. The cold makes the brood slow by night; the noon sun makes it fierce, so attack at midday and hold the water by night.",
     "cost": { "food": 50, "stone": 30 }, "researchTime": 40, "requires": [ "reptile_basking" ],
     "effects": [ { "type": "sun_warmed", "percent": 20 } ] },
+  { "id": "reptile_low_water", "icon": "low_water", "name": "Low in the water", "faction": "reptilians", "description": "The brood learns to fight as the crocodile lies: eyes and snout above the water, the rest of it under. An arrow, dart, bolt or stone that finds one of your brood standing in the water deals two fifths less, the water taking its force. Hold the ford or a flooded field against archers and catapults, and let them waste their volleys; on dry ground your scales are as easy to hit as anyone's.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
+    "effects": [ { "type": "low_water", "percent": 40 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",
