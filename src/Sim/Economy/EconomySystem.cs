@@ -160,6 +160,8 @@ public sealed class PlayerEconomy
     internal int TunnelFightPercent;
     /// <summary>The player's Sun-warmed blood (<see cref="TechEffectType.SunWarmed"/>): percent harder their cold-blooded strike in the daylight, 0 if none.</summary>
     internal int SunWarmedPercent;
+    /// <summary>The player's Teeming brood (<see cref="TechEffectType.Teeming"/>): how many more each batch of theirs hatches, 0 if none.</summary>
+    internal int TeemingExtra;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
     internal TechEffect? ShedTail;
     /// <summary>The player's Numbing venom (<see cref="TechEffectType.Numbing"/>): the pace their poison leaves its victims, 0 if none.</summary>
@@ -956,12 +958,14 @@ public sealed partial class EconomySystem
     {
         int owner = b.Owner;
         var def = _sim.Content.Units[b.Queue[0]];
-        if (_population[owner] + def.Batch > Housing(owner)) return;
+        int batch = BatchOf(owner, def);
+        if (_population[owner] + batch > Housing(owner)) return;
         if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Steps(b), def.TrainTicks);
         if (b.TrainTicks < def.TrainTicks) return;
         int x, z, y;
         if (def.IsBoat ? !_sim.Boats.Launch(b, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
-        for (int k = 0; k < def.Batch; k++)
+        if (batch > def.Batch) TeemingHatched += batch - def.Batch; // the Deepfolk's Teeming brood
+        for (int k = 0; k < batch; k++)
         {
             int ux = x, uz = z, uy = y;
             // The rest of a batch beside the first: one column either way along the wall in turn, where there is room.

@@ -108,6 +108,9 @@
 //                                         faster (see "Night runners" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
+//   teeming       { amount }              every batch of the player's that hatches several units at once (a "batch" over 1 in
+//                                         units.json) hatches amount more, for the same cost and time (see "Teeming brood"
+//                                         in docs/rules.md)
 //   mischief      { role or unit, percent }  a blow of a unit of those types that lands on an enemy unit fighting
 //                                         another unit deals percent more (see "Mischief" in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
@@ -251,6 +254,9 @@
   { "id": "deep_larder", "icon": "larder", "name": "Hive larder", "faction": "deepfolk", "description": "The hive wastes nothing. Each unit of yours that dies in a fight is dragged home and eaten: half the food it cost comes back into your storehouse nearest where it fell. Spend the swarm freely; every wave that breaks on a wall pays for part of the next.",
     "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_warrens" ],
     "effects": [ { "type": "larder", "percent": 50 } ] },
+  { "id": "deep_teeming", "icon": "teeming_brood", "name": "Teeming brood", "faction": "deepfolk", "description": "The Queen lays faster than the hive can count. Every batch your brood chambers hatch has one more in it, for the same cost and the same wait: five skitterlings in place of four, four spitters in place of three. Burrowers still hatch one at a time. The batch waits for housing for all of it, so keep the warrens deep.",
+    "cost": { "food": 90, "wood": 50 }, "researchTime": 50, "requires": [ "deep_warrens" ],
+    "effects": [ { "type": "teeming", "amount": 1 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,

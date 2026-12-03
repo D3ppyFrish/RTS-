@@ -232,6 +232,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.SunWarmed => $"Your cold-blooded units out in the daylight (not chilled) strike {e.Percent}% harder",
         TechEffectType.TunnelFight => $"Your units fighting underground (rock over their heads) strike {e.Percent}% harder",
         TechEffectType.NightRun => $"Your units out of the daylight (night, underground, the wilds, the dark) move {e.Percent}% faster",
+        TechEffectType.Teeming => $"Every batch your units hatch in has {e.Amount} more in it, for the same cost and wait",
         TechEffectType.Larder => $"Your units that die in a fight give back {e.Percent}% of the food they cost, into your nearest storehouse",
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",
         TechEffectType.Plunder => $"An enemy building your units knock down gives you {e.Percent}% of what it cost",

@@ -2060,7 +2060,8 @@ public partial class Hud : CanvasLayer
                 needs = $"not for the {econ.Faction(player).Name}";
             string key = k == 0 ? "  [U]" : "";
             // A batch hatches several at once for the one cost (the Deepfolk's swarms).
-            string what = unit.Batch > 1 ? $"Hatch {unit.Batch} {unit.Name.ToLowerInvariant()}s" : $"Train {unit.Name.ToLowerInvariant()}";
+            int batch = econ.BatchOf(player, unit); // one more with the Deepfolk's Teeming brood
+            string what = batch > 1 ? $"Hatch {batch} {unit.Name.ToLowerInvariant()}s" : $"Train {unit.Name.ToLowerInvariant()}";
             // A hero is one of a kind (the master ninja): not while one lives or is queued.
             if (needs == null && unit.Hero && econ.HeroTaken(player, unit)) needs = "one of a kind, you have one";
             button.Text = needs != null ? $"{unit.Name}: {needs}" : $"{what}{key}   {CostText(unit.Cost, unit.Honour)}{(unit.Mana > 0 ? $", {unit.Mana} mana" : "")}";

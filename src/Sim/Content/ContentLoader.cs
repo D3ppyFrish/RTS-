@@ -2072,6 +2072,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.Teeming:
+                        // { "type": "teeming", "amount": 1 }: every batch of the player's that hatches several at once
+                        // hatches "amount" more.
+                        o.Keys("type", "amount");
+                        effects.Add(new TechEffect { Type = type, Amount = o.Int("amount", 1, 10, 0, required: true) });
+                        break;
                     case TechEffectType.Larder:
                         // { "type": "larder", "percent": 50 }: a unit of the player's that dies in a fight gives back
                         // "percent" of the food one of it cost.
