@@ -130,6 +130,8 @@ public sealed class PlayerEconomy
     internal TechEffect? Stubborn;
     /// <summary>The player's Mentors (<see cref="TechEffectType.Mentors"/>), null if their units learn at the usual pace.</summary>
     internal TechEffect? Mentors;
+    /// <summary>The player's Heirs of the fallen (<see cref="TechEffectType.Heirs"/>), null if a fallen unit's experience is lost.</summary>
+    internal TechEffect? Heirs;
     /// <summary>How far (columns) from one of the player's carts their units heal as at home (<see cref="TechEffectType.CampFollowers"/>); 0 for none.</summary>
     internal int CampRadius;
     /// <summary>The player's Blood rage (<see cref="TechEffectType.BloodRage"/>), null if their hurt units strike as ever.</summary>

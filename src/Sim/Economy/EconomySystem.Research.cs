@@ -125,6 +125,12 @@ public sealed partial class EconomySystem
     public TechEffect? Mentors(int player) => Find(player)?.Mentors;
 
     /// <summary>
+    /// The player's Heirs of the fallen (a <see cref="TechEffectType.Heirs"/> tech: a fallen unit's experience passing in
+    /// part to the nearest unit of theirs that can still evolve), or null if they have none.
+    /// </summary>
+    public TechEffect? Heirs(int player) => Find(player)?.Heirs;
+
+    /// <summary>
     /// How far (columns) from one of the player's carts their units out of the fight heal as at home (a
     /// <see cref="TechEffectType.CampFollowers"/> tech, the Settlers' Camp followers); 0 if they have none.
     /// </summary>
@@ -474,6 +480,7 @@ public sealed partial class EconomySystem
         p.Bell = null;
         p.Stubborn = null;
         p.Mentors = null;
+        p.Heirs = null;
         p.CampRadius = 0;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
@@ -549,6 +556,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Veil: p.VeilRadius = Math.Max(p.VeilRadius, e.Radius); break;
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.Mentors: p.Mentors ??= e; break;
+                    case TechEffectType.Heirs: p.Heirs ??= e; break;
                     case TechEffectType.CampFollowers: p.CampRadius = Math.Max(p.CampRadius, e.Radius); break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
                     case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;

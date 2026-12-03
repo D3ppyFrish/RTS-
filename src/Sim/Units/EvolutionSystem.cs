@@ -205,6 +205,58 @@ public sealed class EvolutionSystem
                 _mentors.Add((u.Owner[m], u.Id[m], u.X[m], u.Y[m], u.Z[m]));
     }
 
+    // --- Heirs of the fallen (the Settlers' Heirs of the fallen tech) -------------------------------
+
+    /// <summary>Fallen units since the match began whose experience passed in part to an heir.</summary>
+    public long Bequests { get; private set; }
+
+    /// <summary>Experience passed on to heirs since the match began.</summary>
+    public long BequeathedXp { get; private set; }
+
+    /// <summary>
+    /// The unit that would take up dying unit d's experience for its owner's Heirs of the fallen
+    /// (<see cref="EconomySystem.Heirs"/>), and how much it would gain; (-1, 0) if none would. The heir is the nearest other
+    /// living unit of d's owner (not an illusion) whose type can still evolve (it has forms), within the tech's radius in
+    /// columns and <see cref="CombatSystem.MoraleHeight"/> levels; ties go to the lowest id. It gains the tech's percent of
+    /// d's experience, rounded down. Nothing passes from an illusion or from a unit with no experience.
+    /// </summary>
+    public (int Heir, int Xp) HeirOf(int d)
+    {
+        var u = U;
+        if ((uint)d >= (uint)u.Count || u.Xp[d] <= 0 || u.Illusion[d] > 0) return (-1, 0);
+        int owner = u.Owner[d];
+        if (owner >= Simulation.WildPlayer || Rules(owner) == null || Economy.Heirs(owner) is not { } rule) return (-1, 0);
+        int xp = (int)((long)u.Xp[d] * rule.Percent / 100);
+        if (xp <= 0) return (-1, 0);
+        Fix64 range = Fix64.FromInt(rule.Radius), best = Fix64.Zero;
+        int heir = -1;
+        for (int j = 0; j < u.Count; j++)
+        {
+            if (j == d || u.Owner[j] != owner || u.Hp[j] <= 0 || u.Illusion[j] > 0 || Def(j).Forms.Count == 0) continue;
+            if (Math.Abs(u.Y[j] - u.Y[d]) > CombatSystem.MoraleHeight) continue;
+            Fix64 dx = u.X[j] - u.X[d], dz = u.Z[j] - u.Z[d];
+            if (Fix64.Abs(dx) > range || Fix64.Abs(dz) > range) continue;
+            Fix64 d2 = dx * dx + dz * dz;
+            if (d2 > range * range) continue;
+            if (heir < 0 || d2 < best || (d2 == best && u.Id[j] < u.Id[heir]))
+            {
+                heir = j;
+                best = d2;
+            }
+        }
+        return heir < 0 ? (-1, 0) : (heir, xp);
+    }
+
+    /// <summary>Unit d has just died: its heir takes up part of its experience (see <see cref="HeirOf"/>).</summary>
+    internal void Bequeath(int d)
+    {
+        var (heir, xp) = HeirOf(d);
+        if (heir < 0) return;
+        U.Xp[heir] = (int)Math.Min(MaxXp, (long)U.Xp[heir] + xp);
+        Bequests++;
+        BequeathedXp += xp;
+    }
+
     // --- Commands ----------------------------------------------------------------------------------
 
     /// <summary>The command's units that can take the form do.</summary>

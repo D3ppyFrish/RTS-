@@ -1369,6 +1369,7 @@ public sealed partial class CombatSystem
             Count(_losses, u.Owner[d]);
             _sim.Economy.Slain(d, killer); // clan honour: an assassination, or a hero lost
             Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
+            _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
             if (killer < 0) continue;
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
             Count(_kills, u.Owner[killer]);
