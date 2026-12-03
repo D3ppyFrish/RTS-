@@ -149,6 +149,8 @@ public sealed class UnitMovement
         if (u.Webbed[i] > 0) full = full * u.WebPace[i] / 100; // caught in a giant spider's silk
         if (u.Hobbled[i] > 0) full = full * u.HobblePace[i] / 100; // bitten in the leg by a raptor
         if (u.Poisoned[i] > 0 && u.NumbPace[i] > 0) full = full * u.NumbPace[i] / 100; // numbed by the Reptilians' venom
+        int dance = _sim.Combat.DanceOf(i); // caught in the Fey's Ring dance (CombatSystem.RingDance.cs)
+        if (dance > 0) full = full * dance / 100;
         int stride = _sim.Combat.StrideOf(i); // the Elves' Woodland stride (CombatSystem.Stride.cs)
         if (stride > 0) full = full * (100 + stride) / 100;
         int night = _sim.Combat.NightRunOf(i); // Clan Kage's Night runners (CombatSystem.NightRun.cs)

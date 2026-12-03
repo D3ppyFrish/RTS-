@@ -2135,7 +2135,7 @@ honour and the goods for it and none living or queued; it then fights in the arm
 
 The Fey are the eighth faction, the design doc's tricksters of old magic: cheap, frail units, strong spells, and mana
 drawn from nature instead of crystal (`FeyTests`; `Economy/EconomySystem.Nature.cs`). Their illusions came
-next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below), then their first strong spell (Enchanted sleep, below), then their wisps' clinging witchfire (Faerie fire, below), then their sprites' tricks (Mischief, below); the design doc leaves them to be refined as they are built.
+next (Glamour, below), then their teleporting (Fairy paths, below), then their cavalry (the Wild Hunt, below), then their night (Moonlit revels, below), then their first strong spell (Enchanted sleep, below), then their wisps' clinging witchfire (Faerie fire, below), then their sprites' tricks (Mischief, below), then their rings' snares (Ring dance, below); the design doc leaves them to be refined as they are built.
 
 - **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **sprites** instead of spearmen and
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
@@ -2256,6 +2256,16 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   match for a spearman one to one, but while one sprite (or an illusion, or a wild huntsman) holds a foe's eye, the
   sprites coming at it from the side tear it down: the Fey win by numbers. Computer players research it after Faerie
   fire. The number is a first guess to be tuned in playtests.
+- **Ring dance** (`fey_ring_dance`, 50 food and 40 wood, 40 seconds, after Wild woods; the `ring_dance` tech effect with a
+  `radius` and `percent`, `Units/CombatSystem.RingDance.cs`, `RingDanceTests`): step into a fairy ring and you dance till
+  dawn, the old tales say. A unit hostile to the Fey (wild monsters too) standing within **4 columns** of the footprint of
+  one of their **finished** fairy rings, and within 3 levels of it, is caught up in the revel and **walks at half pace**
+  (`CombatSystem.DanceOf`, used in `UnitMovement.Steer`) for as long as it stays there; it fights, shoots and works as
+  ever. Several rings do not add up: the slowest pace holds. A ring still being built catches nobody; the Fey, their
+  allies and anyone at peace with them walk through as ever, as do ships and units aboard one. So rings out in the woods
+  become snares: a raid sent to burn one is slow to get in and slow to get away, and wisps and sprites round it pick the
+  dancers off. The unit panel says "caught in a fairy ring's dance". Computer players research it after Mischief. Both
+  numbers are first guesses to be tuned in playtests.
 - **Their final tech** is the High Court (after Wild woods, Basic magic and Smelting), which opens their great work, **the Hollow
   Hill**, the fey court under a living hill (see [Ascendancy and great works](#ascendancy-and-great-works)). They tend
   the dusk tree and take up the Dusk Staff, as the Settlers and Elves do (see [The dusk tree](#the-dusk-tree)).
@@ -2263,7 +2273,7 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
 Computer players play the Fey as a waves faction. At every level, with no crystal needed, they lay out a fairy ring in
 the woods near their town hall as soon as they can pay for one: of the spots every 4 columns out to 48 from the hall,
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
-`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, after their other techs; once
+`FairyRing`); a second in other woods once the first is finished. They research Glamour, then Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, then Ring dance, after their other techs; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

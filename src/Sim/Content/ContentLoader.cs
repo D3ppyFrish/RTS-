@@ -2000,6 +2000,15 @@ public static class ContentLoader
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 200, 0, required: true), Ticks = Math.Max(1, ticks) });
                         break;
                     }
+                    case TechEffectType.RingDance:
+                        // { "type": "ring_dance", "radius": 4, "percent": 50 }: an enemy within "radius" columns of one of
+                        // the player's finished fairy rings walks at "percent" of its pace.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 8, 0, required: true), Percent = o.Int("percent", 10, 99, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.Stride:
                         // { "type": "stride", "radius": 3, "percent": 30 }: the player's units within "radius" columns of
                         // a tree trunk move "percent" faster.

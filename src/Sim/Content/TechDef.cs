@@ -559,6 +559,12 @@ public enum TechEffectType : byte
     /// (see <c>EconomySystem.BatchOf</c>).
     /// </summary>
     Teeming,
+    /// <summary>
+    /// The Fey's Ring dance: a unit hostile to the player (not a ship) standing within <see cref="TechEffect.Radius"/>
+    /// columns of the footprint of one of the player's finished fairy rings, and within 3 levels of it, is caught in the
+    /// dance and walks at <see cref="TechEffect.Percent"/> of its pace (see <c>Units/CombatSystem.RingDance.cs</c>).
+    /// </summary>
+    RingDance,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

@@ -142,6 +142,8 @@ public sealed class PlayerEconomy
     internal int ScentRadius;
     /// <summary>The player's Woodland stride (<see cref="TechEffectType.Stride"/>), null if their units walk the woods as anyone does.</summary>
     internal TechEffect? Stride;
+    /// <summary>The player's Ring dance (<see cref="TechEffectType.RingDance"/>), null if their fairy rings catch nobody.</summary>
+    internal TechEffect? RingDance;
     /// <summary>The player's Barkskin (<see cref="TechEffectType.Barkskin"/>), null if their units by the trees take hits as anyone does.</summary>
     internal TechEffect? Barkskin;
     /// <summary>The player's Pheromone trails (<see cref="TechEffectType.Trails"/>), null if their units leave no scent to follow.</summary>
