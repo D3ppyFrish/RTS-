@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the Deepfolk's Corrosive spit. In test mode as the Deepfolk with every tech, by day:
-# a pack of spitters stands on open grass and Settler spearmen are set down a few blocks off. The spitters' shots land,
+# a pack of spitters stands on open grass and six Settler spearmen are set down a few blocks off (enough that some still stand once every tech, Run them down too, has cut the routing ones down). The spitters' shots land,
 # and the spearmen they splash fizz green with acid; one is selected so the unit panel says how much more it takes.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-acid-screenshots.sh [OUT_DIR]
@@ -23,7 +23,7 @@ ticks 4
 print
 spawn spitter 160,401 2
 spawn spitter 160,404 2
-spawn spearman 166,402 3 1
+spawn spearman 166,402 6 1
 ticks 40
 camera 164,402 330 40 11
 wait 3
