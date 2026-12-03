@@ -222,6 +222,12 @@ public sealed partial class EconomySystem
     public int NightRunPercent(int player) => Find(player)?.NightRunPercent ?? 0;
 
     /// <summary>
+    /// Percent of its most hit points a hiding unit of the player's heals a second, for their Lick their wounds (a
+    /// <see cref="TechEffectType.LickWounds"/> tech); 0 if they have none.
+    /// </summary>
+    public int LickPercent(int player) => Find(player)?.LickPercent ?? 0;
+
+    /// <summary>
     /// How many percent more the player's units' hits on enemy units deal from underground (a
     /// <see cref="TechEffectType.TunnelFight"/> tech); 0 if they have none.
     /// </summary>
@@ -508,6 +514,7 @@ public sealed partial class EconomySystem
         p.PlunderPercent = 0;
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
+        p.LickPercent = 0;
         p.TunnelFightPercent = 0;
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
@@ -602,6 +609,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Plunder: p.PlunderPercent = Math.Max(p.PlunderPercent, e.Percent); break;
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
+                    case TechEffectType.LickWounds: p.LickPercent = Math.Max(p.LickPercent, e.Percent); break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;

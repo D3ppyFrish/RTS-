@@ -2054,6 +2054,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.LickWounds:
+                        // { "type": "lick_wounds", "percent": 2 }: a unit of the player's hiding heals "percent" of its
+                        // most hit points a second.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 50, 0, required: true) });
+                        break;
                     case TechEffectType.NightRun:
                         // { "type": "night_run", "percent": 30 }: the player's shadowborn units out of the daylight move
                         // "percent" faster.

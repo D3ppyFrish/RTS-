@@ -3240,6 +3240,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.SunWarmedOf(i) is > 0 and int sun) heals += $" (warmed by the sun, +{sun}%)"; // the Reptilians' Sun-warmed blood
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.TunnelFightOf(i) is > 0 and int tunnel) heals += $" (fighting in the tunnels, +{tunnel}%)"; // the Dwarves' Tunnel fighters
             if (_sim.Combat.DanceOf(i) is > 0 and int dance) heals += $" (caught in a fairy ring's dance, {dance}% pace)"; // the Fey's Ring dance
+            if (_sim.Combat.LickOf(i) is > 0 and int lick && u.Hp[i] < _sim.MaxHpOf(i)) heals += $" (licking its wounds, {lick}% a second)"; // Clan Kage's Lick their wounds
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunOf(i) is > 0 and int night) heals += $" (running in the dark, +{night}%)"; // Clan Kage's Night runners
             if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll
