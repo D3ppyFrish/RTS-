@@ -170,6 +170,8 @@ public sealed class PlayerEconomy
     internal int HewnStonePercent;
     /// <summary>The player's Sun-warmed blood (<see cref="TechEffectType.SunWarmed"/>): percent harder their cold-blooded strike in the daylight, 0 if none.</summary>
     internal int SunWarmedPercent;
+    /// <summary>The player's Low in the water (<see cref="TechEffectType.LowWater"/>): percent less shots on their amphibious units in the water deal, 0 if none.</summary>
+    internal int LowWaterPercent;
     /// <summary>The player's Teeming brood (<see cref="TechEffectType.Teeming"/>): how many more each batch of theirs hatches, 0 if none.</summary>
     internal int TeemingExtra;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
