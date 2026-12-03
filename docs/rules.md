@@ -1624,6 +1624,17 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   burnt down under it takes the stride with it, and a grove the druids grow by a road makes one. Elf archers that loose
   from the edge of a wood and fall back into it outrun what chases them, and a war band can cross a forest faster than
   the road round it. The unit panel says "striding through the woods" for a moving unit that strides.
+- **Barkskin** (`elf_barkskin`, 60 wood and 40 food, 40 seconds, needs Woodland stride and Thornwood; the `barkskin`
+  tech effect with a `radius` and a `percent`, `CombatSystem.Barkskin.cs`, `BarkskinTests`): the druids teach the glade
+  folk to draw the old trees' strength into their skin. Once researched, a unit of theirs within **3 columns of a tree
+  trunk** (as for Woodland stride) takes **25% less from every hit** that lands on it, blow, shot or blast's splash
+  (`BarkskinOf`, used in `Wound` after armour, shields and runes; a hit still deals at least 1). Moving or standing still,
+  fighting or not, it is worked out from where the struck unit stands as the hit lands, so a wood felled or burnt down
+  round them takes it away, and a grove the druids grow makes one. Siege machines, carts, boats, illusions, units aboard
+  a ship and other players' units by the same trees grow no bark; hits on buildings are as ever. Elves who meet a
+  charge at the edge of a wood outlast it; caught in the open fields they are as soft as anyone. The unit panel says
+  "barkskin" for a unit that has it now. Computer players research it after Far shot. The numbers are first guesses for
+  playtesting.
 - **Grasping roots** (`elf_roots`, 60 wood and 40 food, 40 seconds, needs Thornwood and Basic magic; the `entangle` tech
   effect with a `unit`, `seconds` and `every`, `CombatSystem.Roots.cs`, `RootsTests`): the druids sing to the roots under
   the enemy's feet. Once researched, a druid's thorny bolt that lands on an enemy unit (not stopped by a shield) standing
@@ -1645,7 +1656,7 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots and Far shot, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot and Barkskin, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 

@@ -3234,6 +3234,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.MoonlightOf(i) is > 0 and int moon) heals += u.Hp[i] < _sim.MaxHpOf(i) ? $" (healing under the moon, {moon}% a second)" : " (moonlit)"; // the Fey's Moonlit revels
             if (u.Marching[i] > 0) heals += $" (on a forced march, +{_sim.Combat.MarchOf(i)}%, {(u.Marching[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Settlers' Forced march
             else if (u.Winded[i] > 0) heals += $" (winded, {(u.Winded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+            if (_sim.Combat.BarkskinOf(i) is > 0 and int bark) heals += $" (barkskin, -{bark}% from hits)"; // the Elves' Barkskin
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.StrideOf(i) is > 0 and int stride) heals += $" (striding through the woods, +{stride}%)"; // the Elves' Woodland stride
             if (_sim.Combat.SunWarmedOf(i) is > 0 and int sun) heals += $" (warmed by the sun, +{sun}%)"; // the Reptilians' Sun-warmed blood
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.TunnelFightOf(i) is > 0 and int tunnel) heals += $" (fighting in the tunnels, +{tunnel}%)"; // the Dwarves' Tunnel fighters

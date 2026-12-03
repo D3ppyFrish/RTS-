@@ -541,6 +541,12 @@ public enum TechEffectType : byte
     /// daylight and not chilled strikes <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.SunWarmed.cs</c>).
     /// </summary>
     SunWarmed,
+    /// <summary>
+    /// The Elves' Barkskin: a unit of the player's (not a machine, cart or ship) within the effect's
+    /// <see cref="TechEffect.Radius"/> columns of a tree trunk takes <see cref="TechEffect.Percent"/> less from every hit
+    /// (see <c>Units/CombatSystem.Barkskin.cs</c>).
+    /// </summary>
+    Barkskin,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>
