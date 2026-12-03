@@ -1438,6 +1438,25 @@ and 50 wood, 40 seconds, needs Blood rage; a `feast` tech effect with `percent`)
 - **In the game**: the tech tree shows a loot sack with gold spilling out. Computer players research it after Feast of
   the fallen. The numbers are first guesses for playtesting.
 
+### Run them down
+
+`src/Sim/Units/CombatSystem.RunDown.cs` (tests in `RunDownTests`): the Orcs' **Run them down** tech (`orc_run_down`, 50
+food and 50 wood, 40 seconds, needs Grisly trophies; a `run_down` tech effect with `percent`).
+
+- **The chase**: once researched, every blow and shot of a unit of theirs that lands on an enemy unit that is
+  **routing** (its morale broken, running for home; see Morale under Combat) deals half as much again (`percent`: 50), after armour
+  and the hit's other gains. A spearman's 10 on a routing archer is 15. Splash from a blast does not gain it, and a hit a
+  shield stops is still stopped.
+- **Who gains it**: every unit the Orcs own that is not a machine, a ship or an illusion, workers and tamed beasts too.
+  Hits on one of their own, on a unit standing its ground, and on buildings gain nothing.
+- **Against it**: a hero near the runners or a war drummer of their own rallies them sooner, and the Dwarves' Shoulder to
+  shoulder keeps their kin from breaking at all; once a unit has rallied it is no longer run down.
+- **So**: orcs break a line with Grisly trophies and the war drums, then their wolf riders and tuskers cut down the
+  runners before they get home to rally. A routed army that meets orcs loses far more of itself than one that runs from
+  anyone else.
+- **In the game**: the tech tree shows a bloodied cleaver over the speed lines of a chase; `print` counts
+  `run_down_hits`. Computer players research it after Plunder. The numbers are first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a

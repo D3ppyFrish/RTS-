@@ -2054,6 +2054,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.RunDown:
+                        // { "type": "run_down", "percent": 50 }: a hit of the player's units on a routing enemy unit
+                        // deals "percent" more.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
                     case TechEffectType.LickWounds:
                         // { "type": "lick_wounds", "percent": 2 }: a unit of the player's hiding heals "percent" of its
                         // most hit points a second.

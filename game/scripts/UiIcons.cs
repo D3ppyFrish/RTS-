@@ -697,6 +697,12 @@ public static class UiIcons
             "..kwwwwwwk..", "...kwkwkwkr.", "....kbbk..r.", "....kbbk....", "....kbbk....", "...kBBBBk...",
         },
         // Feast of the fallen (the Orcs): a haunch of red meat on a white bone.
+        // Run them down (the Orcs): a bloodied orc cleaver swinging down, the speed lines of a chase under it.
+        ["run_down"] = new[]
+        {
+            "..kkk.......", ".klllk......", "klllllk.....", "klllslbk....", ".klllkbBk...", "..kkk.kbBk..",
+            "...r...kbBk.", "...r....kbBk", "ss.ss.......", "............", "sss.sss.....", "............",
+        },
         // Lick their wounds (Clan Kage): a grey rat curled up in the shadows, a green cross of healing over it.
         ["lick_wounds"] = new[]
         {

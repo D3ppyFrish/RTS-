@@ -576,6 +576,11 @@ public enum TechEffectType : byte
     /// out the recovery delay (see <c>Units/CombatSystem.LickWounds.cs</c>).
     /// </summary>
     LickWounds,
+    /// <summary>
+    /// The Orcs' Run them down: a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
+    /// broken, running home) deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.RunDown.cs</c>).
+    /// </summary>
+    RunDown,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

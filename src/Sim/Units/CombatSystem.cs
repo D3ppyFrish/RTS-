@@ -1064,6 +1064,7 @@ public sealed partial class CombatSystem
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
             if (!splash) damage = Mischief(i, t, damage); // the Fey's Mischief (CombatSystem.Mischief.cs)
             if (!splash) damage = TunnelFight(i, t, damage); // the Dwarves' Tunnel fighters (CombatSystem.TunnelFight.cs)
+            if (!splash) damage = RunDown(i, t, damage); // the Orcs' Run them down, on a routing foe (CombatSystem.RunDown.cs)
             if (!splash) damage = Rolled(i, t, damage); // dragged under by the Reptilians' Death roll (CombatSystem.DeathRoll.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
             if (gore > 0)

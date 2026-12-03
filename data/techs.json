@@ -112,6 +112,8 @@
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
+//   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
+//                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
 //                                         of its most hit points a second, at once (see "Lick their wounds" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
@@ -249,6 +251,9 @@
   { "id": "orc_plunder", "icon": "plunder", "name": "Plunder", "faction": "orcs", "description": "Orcs burn a town for what they can carry out of it. An enemy building that falls within 10 seconds of your units' last blow on it gives you half of every good it cost, carried to your storehouse nearest it. Knock down a rival's barracks and you have half of another; walls, towers and bridges hold nothing worth taking. Raid deep, pull down what you can, and let the enemy pay for your war.",
     "cost": { "food": 60, "wood": 60 }, "researchTime": 40, "requires": [ "orc_trophies" ],
     "effects": [ { "type": "plunder", "percent": 50 } ] },
+  { "id": "orc_run_down", "icon": "run_down", "name": "Run them down", "faction": "orcs", "description": "An orc never lets a beaten foe get home. Every blow and shot of yours on an enemy unit that is routing (its nerve broken, running for home) lands half as hard again. Break a line with trophies and drums, then let the wolf riders loose on the backs of the runners: few of them live to rally.",
+    "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "orc_trophies" ],
+    "effects": [ { "type": "run_down", "percent": 50 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },
