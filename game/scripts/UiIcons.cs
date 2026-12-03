@@ -678,6 +678,12 @@ public static class UiIcons
             "..kkk.......", ".kiiik..y...", ".kipik.yyy..", ".kpppk..y...", "..kpk..kkk..", ".kiiik.kppk.",
             "kiiiikkkppk.", "kiikiinkkk..", "kiikik.knnk.", ".kiik..knnk.", ".kk.k..kk.k.", "kkk.kk.kk.kk",
         },
+        // Heirs of the fallen (the Settlers): a fallen veteran's sword standing in his grave mound, a gold star of experience rising.
+        ["heirs"] = new[]
+        {
+            "....kyk...y.", "....kbk..yyy", "..kkkkkkk.y.", "..kyyyyyk...", "..kkkikkk...", "....kik.....",
+            "....kik.....", "....kik.....", "....kik.....", "..kkbibkk...", ".kbbbbbbbbk.", "kbBbbBbbBbbk",
+        },
         // Camp followers (the Settlers): a field tent marked with a red cross, its door open.
         ["camp_followers"] = new[]
         {

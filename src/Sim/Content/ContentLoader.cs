@@ -2141,6 +2141,12 @@ public static class ContentLoader
                         o.Keys("type", "radius", "percent");
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 16, 0, required: true), Percent = o.Int("percent", 1, 400, 0, required: true) });
                         break;
+                    case TechEffectType.Heirs:
+                        // { "type": "heirs", "radius": 8, "percent": 50 }: a unit of the player's that dies passes "percent"
+                        // of its experience to the nearest unit of theirs that can still evolve within "radius" columns.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 16, 0, required: true), Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

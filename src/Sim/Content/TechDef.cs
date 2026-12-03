@@ -413,6 +413,12 @@ public enum TechEffectType : byte
     /// </summary>
     Mentors,
     /// <summary>
+    /// The Settlers' Heirs of the fallen: when a unit of the player's with experience dies, <see cref="TechEffect.Percent"/>
+    /// of its experience passes to the nearest other living unit of theirs whose type can still evolve (it has forms)
+    /// within <see cref="TechEffect.Radius"/> columns (and 4 levels) (see <see cref="Units.EvolutionSystem.Bequeath"/>).
+    /// </summary>
+    Heirs,
+    /// <summary>
     /// The Reptilians' Death roll: a melee blow of a unit of the player's (not a machine or ship) standing in the water,
     /// landing on an enemy unit that is in the water too and not amphibious, deals <see cref="TechEffect.Percent"/> more
     /// (see <c>Units/CombatSystem.DeathRoll.cs</c>).

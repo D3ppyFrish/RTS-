@@ -102,7 +102,7 @@ public sealed partial class AiPlayer
     public static readonly string[] TechOrder =
     {
         "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "basic_magic", "crop_rotation",
-        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "deep_warrens", "roads", "carts", "smelting",
+        "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_heirs", "deep_warrens", "roads", "carts", "smelting",
         "settler_drill", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "silk_knives", "field_dressings", "field_hospital",
     };
 

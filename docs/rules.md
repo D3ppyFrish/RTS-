@@ -1073,6 +1073,16 @@ Orc units earn none.
   (`EvolutionSystem.GatherMentors`, `Mentored`). It rewards keeping veterans alive and fighting beside the recruits:
   lose them and the young learn at the old pace. In the game the unit panel says "learning from a veteran", and the
   tech tree says what it gives.
+- **Heirs of the fallen** (`settler_heirs`, after Veterans' school, 50 food and 40 stone, 40 seconds; the `heirs` tech
+  effect with a `radius` and `percent`, `EvolutionSystem.HeirOf`/`Bequeath` (from `CombatSystem.Resolve`), `HeirsTests`):
+  a fallen veteran's sword goes to the youngest in the line, and what he knew with it. When a Settlers player's unit
+  dies (a blow, a shot, bleeding out, anything), **half its experience** (`"percent": 50`, rounded down) passes to the
+  nearest other living unit of theirs whose type can still evolve, within **8 columns** (and 4 levels) of where it fell;
+  ties go to the lowest id. A knight with 300 experience cut down at the gate leaves the spearman beside him 150, most
+  of the way to a knight himself. Nothing passes when no such unit stands near, from a unit with no experience, to a
+  hero (no forms left), or to a rival's units. It rewards fighting with the recruits close behind the veterans; a
+  veteran who falls alone takes all he knew with him. Computer players research it after Camp followers. The numbers
+  are first guesses to be tuned in playtests.
 - **Evolving** (`EvolveCommand`) is immediate and free. The unit keeps its id, place, orders, experience
   and the same share of its hit points; a worker that becomes militia drops its job and load and is no
   longer automatic. Experience is never spent, so a form of a form needs only the next level.
