@@ -2081,6 +2081,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.HewnStone:
+                        // { "type": "hewn_stone", "percent": 25 }: every hit on a building of the player's deals "percent" less.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
+                        break;
                     case TechEffectType.Teeming:
                         // { "type": "teeming", "amount": 1 }: every batch of the player's that hatches several at once
                         // hatches "amount" more.

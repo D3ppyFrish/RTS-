@@ -1758,12 +1758,21 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   not. Splash, blows on buildings, machines, carts, ships, units aboard and illusions gain nothing. An enemy coming at a
   dwarf hold through its tunnels meets them where they are strongest, and their own sappers' tunnels come up fighting.
   The unit panel says "fighting in the tunnels". 50 food and 50 stone.
+- **Deep-hewn stone** (`dwarf_hewn_stone`, after the Book of Grudges and Masonry; the `hewn_stone` tech effect,
+  `Units/CombatSystem.HewnStone.cs`, `HewnStoneTests`; the number in the effect in `data/techs.json`): the masons quarry
+  their stone from the mountain's roots. Every hit on a building of theirs deals 25% less (`HewnStone`, in
+  `HitBuildingFrom` after a curse): blows, shots, blasts and kegs, a tree felled on it, fire and lightning, on walls,
+  gates, towers, halls and houses alike, finished or still being built. A hit always deals at least 1, and a hit of 1
+  deals 1, so it never makes a building stand for ever; a cursed dwarf building takes the curse's 50% more first, then
+  a quarter off that. Rams and catapults take about a third as long again to bring a dwarf hold down. Their own blows on
+  other players' buildings are not softened. The building panel says "Deep-hewn stone"; the tech tree shows courses of
+  dark hewn blocks with a golden rune. Computer players research it after Tunnel fighters. 40 food and 60 stone.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.

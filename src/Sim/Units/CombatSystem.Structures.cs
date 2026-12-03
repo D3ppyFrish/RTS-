@@ -117,6 +117,7 @@ public sealed partial class CombatSystem
         bool topple = blast && !undermine && b.Def.Thick;
         if (_sim.Sandbox.Invulnerable(b.Owner)) return;
         damage = CursedDamage(b, damage); // a cursed building takes every hit harder (CombatSystem.Curse.cs)
+        damage = HewnStone(b, damage); // the Dwarves' Deep-hewn stone takes every hit softer (CombatSystem.HewnStone.cs)
         b.Damage += damage;
         if (by != b.Owner)
         {

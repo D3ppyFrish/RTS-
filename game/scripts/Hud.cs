@@ -3479,6 +3479,7 @@ public partial class Hud : CanvasLayer
         }
         if (b.Cursed > 0)
             text.Append($"\nCursed: hits deal {_sim.Content.Combat.Curse.More}% more, no repairs ({(b.Cursed + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)");
+        if (_sim.Combat.HewnStoneOf(b) is > 0 and int hewn) text.Append($"\nDeep-hewn stone: hits deal {hewn}% less"); // the Dwarves' Deep-hewn stone
         if (b.Sabotaged > 0)
             text.Append($"\nSabotaged: no work for {(b.Sabotaged + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
         else if (b.SabotagePlayer >= 0 && b.SabotageWork > 0)

@@ -228,6 +228,12 @@ public sealed partial class EconomySystem
     public int TunnelFightPercent(int player) => Find(player)?.TunnelFightPercent ?? 0;
 
     /// <summary>
+    /// Percent less every hit on the player's buildings deals (their Deep-hewn stone, a <see cref="TechEffectType.HewnStone"/>
+    /// tech); 0 if they have none.
+    /// </summary>
+    public int HewnStonePercent(int player) => Find(player)?.HewnStonePercent ?? 0;
+
+    /// <summary>
     /// How many percent harder the player's cold-blooded units strike in the daylight, for their Sun-warmed blood (a
     /// <see cref="TechEffectType.SunWarmed"/> tech); 0 if they have none.
     /// </summary>
@@ -503,6 +509,7 @@ public sealed partial class EconomySystem
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
         p.TunnelFightPercent = 0;
+        p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
         p.TeemingExtra = 0;
         p.ShedTail = null;
@@ -596,6 +603,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
+                    case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
                     case TechEffectType.Teeming: p.TeemingExtra = Math.Max(p.TeemingExtra, e.Amount); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;

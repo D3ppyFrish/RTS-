@@ -162,6 +162,8 @@ public sealed class PlayerEconomy
     internal int NightRunPercent;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
+    /// <summary>The player's Deep-hewn stone (<see cref="TechEffectType.HewnStone"/>): percent less every hit on their buildings deals, 0 if none.</summary>
+    internal int HewnStonePercent;
     /// <summary>The player's Sun-warmed blood (<see cref="TechEffectType.SunWarmed"/>): percent harder their cold-blooded strike in the daylight, 0 if none.</summary>
     internal int SunWarmedPercent;
     /// <summary>The player's Teeming brood (<see cref="TechEffectType.Teeming"/>): how many more each batch of theirs hatches, 0 if none.</summary>

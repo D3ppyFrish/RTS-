@@ -114,6 +114,8 @@
 //                                         faster (see "Night runners" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
+//   hewn_stone    { percent }             every hit on a building of the player's (blow, shot, blast, fire or lightning)
+//                                         deals percent less, at least 1 (see "Deep-hewn stone" in docs/rules.md)
 //   teeming       { amount }              every batch of the player's that hatches several units at once (a "batch" over 1 in
 //                                         units.json) hatches amount more, for the same cost and time (see "Teeming brood"
 //                                         in docs/rules.md)
@@ -363,6 +365,9 @@
   { "id": "dwarf_tunnel_fighters", "icon": "tunnel_fight", "name": "Tunnel fighters", "faction": "dwarves", "description": "Dwarves are born under the mountain and fight best with rock over their heads. Every blow and shot of your units standing underground (in a tunnel, a cave or the deep caves) that lands on an enemy unit deals 30% more. Come at a dwarf hold through its tunnels and you meet them where they are strongest; their own sappers' tunnels come up fighting.",
     "cost": { "food": 50, "stone": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges", "sapping" ],
     "effects": [ { "type": "tunnel_fight", "percent": 30 } ] },
+  { "id": "dwarf_hewn_stone", "icon": "hewn_stone", "name": "Deep-hewn stone", "faction": "dwarves", "description": "The masons quarry their stone from the mountain's roots, where it is dense and old. Every blow, bolt and blast that lands on a building of yours does a quarter less, walls and gates and towers, halls and houses alike. Rams and catapults take a third as long again to bring down a dwarf hold, and a raid that comes to burn your town finds it slow work; it still falls in the end if you leave it to them.",
+    "cost": { "food": 40, "stone": 60 }, "researchTime": 40, "requires": [ "dwarf_grudges", "masonry" ],
+    "effects": [ { "type": "hewn_stone", "percent": 25 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).
