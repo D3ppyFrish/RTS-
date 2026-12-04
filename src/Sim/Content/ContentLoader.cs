@@ -2055,6 +2055,15 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.GiantSlayer:
+                        // { "type": "giant_slayer", "hp": 150, "percent": 50 }: a hit of the player's units on an enemy
+                        // unit whose kind has "hp" or more hit points deals "percent" more.
+                        o.Keys("type", "hp", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Amount = o.Int("hp", 1, 10000, 0, required: true), Percent = o.Int("percent", 1, 300, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.RunDown:
                         // { "type": "run_down", "percent": 50 }: a hit of the player's units on a routing enemy unit
                         // deals "percent" more.

@@ -941,6 +941,12 @@ public static class UiIcons
             "kkkkkkkkkkkk", "ksssskSsssSk", "kSlssksSssSk", "kSSSSkSSSSSk", "kkkkkkkkkkkk", "ksskyssykssk",
             "kSSkSyySkSSk", "kkkkkkkkkkkk", "ksssSksssssk", "kSlsSkSlsssk", "kSSSSkSSSSSk", "kkkkkkkkkkkk",
         },
+        // Giant-slayers (the Dwarves): a dwarf axe under the great skull of a giant.
+        ["giant_slayer"] = new[]
+        {
+            "...kkkkkk...", "..kllllllk..", ".kllllllllk.", ".klkkllkklk.", ".klkrllrklk.", ".kllllllllk.",
+            "..klkllklk..", "..kwkwwkwk..", "kiik.kkkk...", "kIiikkkkkkkk", "kIiiBbbbbbbk", "kIiikkkkkkkk",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",

@@ -241,6 +241,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Larder => $"Your units that die in a fight give back {e.Percent}% of the food they cost, into your nearest storehouse",
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",
         TechEffectType.Plunder => $"An enemy building your units knock down gives you {e.Percent}% of what it cost",
+        TechEffectType.GiantSlayer => $"Your units' hits on enemies of {e.Amount} hit points or more deal {e.Percent}% more",
         TechEffectType.RunDown => $"Your units' hits on routing enemies deal {e.Percent}% more",
         TechEffectType.Trophies => $"Enemies your units kill cost their friends near them {e.Percent}% more morale",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",

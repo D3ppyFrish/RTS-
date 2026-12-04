@@ -588,6 +588,12 @@ public enum TechEffectType : byte
     /// </summary>
     RunDown,
     /// <summary>
+    /// The Dwarves' Giant-slayers: a blow or shot of a unit of the player's on an enemy unit whose kind has
+    /// <see cref="TechEffect.Amount"/> or more hit points (not a machine or ship) deals <see cref="TechEffect.Percent"/>
+    /// more (see <c>Units/CombatSystem.GiantSlayer.cs</c>).
+    /// </summary>
+    GiantSlayer,
+    /// <summary>
     /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
     /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
     /// <c>Units/CombatSystem.LowWater.cs</c>).
