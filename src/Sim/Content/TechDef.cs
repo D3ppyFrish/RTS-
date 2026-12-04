@@ -592,6 +592,13 @@ public enum TechEffectType : byte
     /// tree where it lay, as a treant does, if the ground has room (see <c>Units/CombatSystem.Treants.cs</c>).
     /// </summary>
     ReturnToWood,
+    /// <summary>
+    /// The Deepfolk's Acid blood: a fighting unit of the player's (not a worker, machine, cart or ship) that dies in a fight
+    /// bursts, splashing every hostile unit within the effect's <see cref="TechEffect.Radius"/> columns (and 1 level) with
+    /// acid as Corrosive spit does: for the effect's <see cref="TechEffect.Ticks"/> every hit on them deals
+    /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.AcidBlood.cs</c>).
+    /// </summary>
+    AcidBlood,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

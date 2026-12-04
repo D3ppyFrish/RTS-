@@ -1543,7 +1543,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder and Teeming brood (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood and Acid blood (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1596,10 +1596,20 @@ have no magic and their units are weak one on one; they win by surprise and numb
   already cheap one for one gets a quarter more skitterlings and a third more spitters from the same food. The numbers
   are first guesses for playtesting.
 
+- **Acid blood** (`deep_acid_blood`, after Corrosive spit, 60 food and 50 wood, 40 seconds; an `acid_blood` tech effect with
+  `radius`, `percent` and `seconds`, `Units/CombatSystem.AcidBlood.cs`, `AcidBloodTests`): the hive's blood is the spitters'
+  acid. Once researched, a fighting unit of theirs (not a worker, a machine, a cart or a ship, not an illusion, not aboard a
+  ship) that dies in a fight (a blow, a shot, or bleeding out) bursts: every unit hostile to them within **2 columns** and 1
+  level of where it fell, still standing, is splashed with acid just as a Corrosive spit shot splashes it, and for
+  **8 seconds** every blow and shot that lands on it, from anyone, deals **25% more**. A fresh splash starts the time again;
+  two acids do not add up, the stronger (or the longer) holds. The hive's own and its allies are spared. So the front rank
+  that dies on the enemy's spears leaves those spears raw for the rank behind, and the killers of a swarm fizz green as it
+  thins. The numbers are first guesses for playtesting.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder and Teeming brood right after Molting; their waves already go in packed
+They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood and Acid blood right after Molting; their waves already go in packed
 together, one behind another along the same way.
 
 ## The Elves

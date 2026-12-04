@@ -168,6 +168,12 @@ public sealed partial class EconomySystem
     public TechEffect? RingDance(int player) => Find(player)?.RingDance;
 
     /// <summary>
+    /// The player's Acid blood (a <see cref="TechEffectType.AcidBlood"/> tech: a fighting unit of theirs that dies in a fight
+    /// splashes the enemies within <see cref="TechEffect.Radius"/> columns with acid), null if they have none.
+    /// </summary>
+    public TechEffect? AcidBlood(int player) => Find(player)?.AcidBlood;
+
+    /// <summary>
     /// The player's Barkskin (a <see cref="TechEffectType.Barkskin"/> tech: within <see cref="TechEffect.Radius"/> columns
     /// of a tree trunk their units take <see cref="TechEffect.Percent"/> less from every hit), null if they have none.
     /// </summary>
@@ -521,6 +527,7 @@ public sealed partial class EconomySystem
         p.ScentRadius = 0;
         p.Stride = null;
         p.RingDance = null;
+        p.AcidBlood = null;
         p.Barkskin = null;
         p.Trails = null;
         p.MoonlightPercent = 0;
@@ -633,6 +640,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
                     case TechEffectType.LowWater: p.LowWaterPercent = Math.Max(p.LowWaterPercent, e.Percent); break;
+                    case TechEffectType.AcidBlood:
+                        // Several: the stronger acid, then the wider splash.
+                        if (p.AcidBlood == null || e.Percent > p.AcidBlood.Percent || (e.Percent == p.AcidBlood.Percent && e.Radius > p.AcidBlood.Radius)) p.AcidBlood = e;
+                        break;
                     case TechEffectType.Teeming: p.TeemingExtra = Math.Max(p.TeemingExtra, e.Amount); break;
                     case TechEffectType.ShedTail: p.ShedTail ??= e; break;
                     case TechEffectType.Numbing: p.NumbPace = p.NumbPace == 0 ? e.Percent : Math.Min(p.NumbPace, e.Percent); break;
