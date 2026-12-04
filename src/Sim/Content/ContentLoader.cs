@@ -2105,6 +2105,20 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
                         break;
+                    case TechEffectType.AcidBlood:
+                    {
+                        // { "type": "acid_blood", "radius": 2, "percent": 25, "seconds": 8 }: a fighting unit of the player's
+                        // that dies in a fight splashes every enemy within "radius" columns: for "seconds" every hit on them
+                        // deals "percent" more.
+                        o.Keys("type", "radius", "percent", "seconds");
+                        int ticks = (o.Decimal("seconds", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 6, 0, required: true), Percent = o.Int("percent", 1, 200, 0, required: true),
+                            Ticks = Math.Max(1, ticks),
+                        });
+                        break;
+                    }
                     case TechEffectType.Teeming:
                         // { "type": "teeming", "amount": 1 }: every batch of the player's that hatches several at once
                         // hatches "amount" more.

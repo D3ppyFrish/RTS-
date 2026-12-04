@@ -236,6 +236,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.TunnelFight => $"Your units fighting underground (rock over their heads) strike {e.Percent}% harder",
         TechEffectType.LickWounds => $"Your units hiding heal {e.Percent}% of their hit points a second, at once",
         TechEffectType.NightRun => $"Your units out of the daylight (night, underground, the wilds, the dark) move {e.Percent}% faster",
+        TechEffectType.AcidBlood => $"Your fighters that die in a fight burst: enemies within {e.Radius} columns take {e.Percent}% more from every hit for {e.Ticks / Simulation.TicksPerSecond} seconds",
         TechEffectType.Teeming => $"Every batch your units hatch in has {e.Amount} more in it, for the same cost and wait",
         TechEffectType.Larder => $"Your units that die in a fight give back {e.Percent}% of the food they cost, into your nearest storehouse",
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",

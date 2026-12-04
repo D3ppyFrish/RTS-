@@ -281,6 +281,9 @@
   { "id": "deep_teeming", "icon": "teeming_brood", "name": "Teeming brood", "faction": "deepfolk", "description": "The Queen lays faster than the hive can count. Every batch your brood chambers hatch has one more in it, for the same cost and the same wait: five skitterlings in place of four, four spitters in place of three. Burrowers still hatch one at a time. The batch waits for housing for all of it, so keep the warrens deep.",
     "cost": { "food": 90, "wood": 50 }, "researchTime": 50, "requires": [ "deep_warrens" ],
     "effects": [ { "type": "teeming", "amount": 1 } ] },
+  { "id": "deep_acid_blood", "icon": "acid_blood", "name": "Acid blood", "faction": "deepfolk", "description": "The hive's blood is the spitters' acid. A fighting unit of yours that dies in a fight bursts, splashing every enemy within 2 columns: for 8 seconds every blow and shot that lands on them deals 25% more. The front rank that dies on the enemy's spears leaves them raw for the rank behind.",
+    "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_acid" ],
+    "effects": [ { "type": "acid_blood", "radius": 2, "percent": 25, "seconds": 8 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,
