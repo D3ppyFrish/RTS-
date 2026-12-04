@@ -112,6 +112,8 @@
 //   night_run     { percent }             a shadowborn unit of the player's (not a machine, cart or ship) out of the daylight
 //                                         (night, dawn, dusk, underground, the wilds, a pall of darkness) moves percent
 //                                         faster (see "Night runners" in docs/rules.md)
+//   thick_hides   { percent }             a shot (or its splash) of a ranged unit landing on a unit of the player's deals
+//                                         percent less (see "Thick hides" in docs/rules.md)
 //   low_water     { percent }             a shot (or its splash) of a ranged unit landing on an amphibious unit of the
 //                                         player's with its feet in the water deals percent less (see "Low in the water"
 //                                         in docs/rules.md)
@@ -273,6 +275,9 @@
   { "id": "orc_run_down", "icon": "run_down", "name": "Run them down", "faction": "orcs", "description": "An orc never lets a beaten foe get home. Every blow and shot of yours on an enemy unit that is routing (its nerve broken, running for home) lands half as hard again. Break a line with trophies and drums, then let the wolf riders loose on the backs of the runners: few of them live to rally.",
     "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "orc_trophies" ],
     "effects": [ { "type": "run_down", "percent": 50 } ] },
+  { "id": "orc_thick_hides", "icon": "thick_hides", "name": "Thick hides", "faction": "orcs", "description": "Orcs grow up scarred and tough, and they go to war in the raw hides of the beasts they hunt. An arrow, dart, bolt or stone that lands on one of your units deals a quarter less, the hide taking its sting. Walk the warband through the volleys and into the archers; once it is close, a blade cuts an orc as easily as anyone.",
+    "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "orc_blood_rage" ],
+    "effects": [ { "type": "thick_hides", "percent": 25 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },

@@ -43,7 +43,7 @@ public class ContentTests
         Assert.Equal(new[] { "worker", "spearman", "archer", "rider", "sapper", "mage" }, db.StartUnits.Select(u => u.Id)); // healers are only trained
         Assert.Equal(new[] { "foreman", "master_builder", "militia", "knight", "marshal", "pathfinder", "battle_priest", "siege_engineer", "longbowman",
             "bowmaster", "ranger", "lancer", "horselord", "outrider", "tunneller", "demolisher", "breachmaster", "battle_mage", "archmage", "seer", "wolfheart" }, db.Units.Where(u => u.IsForm).Select(u => u.Id));
-        Assert.Equal(100, db.Techs.Count);
+        Assert.Equal(101, db.Techs.Count);
 
         // A branching tree: shared roots, techs that lead to more than one, long chains, a few per faction.
         Assert.True(db.Techs.Count(t => t.Requires.Count == 0 && t.Faction == null) >= 3);
@@ -533,6 +533,7 @@ public class ContentTests
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_feast': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_plunder': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_run_down': \"faction\" is \"orcs\", which is not a faction"));
+        Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_thick_hides': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("buildings.json: building 'beast_throne': \"faction\" is \"orcs\", which is not a faction"));
         // Better tools gives Orc workers felling and prospecting.
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'tools', effect 2: \"faction\" is \"orcs\", which is not a faction"));
@@ -542,7 +543,7 @@ public class ContentTests
         // And the beast mounts.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'tusker': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'giant_rider': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(31, e.Errors.Count);
+        Assert.Equal(32, e.Errors.Count);
     }
 
     [Fact]

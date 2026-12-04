@@ -1468,6 +1468,22 @@ food and 50 wood, 40 seconds, needs Grisly trophies; a `run_down` tech effect wi
 - **In the game**: the tech tree shows a bloodied cleaver over the speed lines of a chase; `print` counts
   `run_down_hits`. Computer players research it after Plunder. The numbers are first guesses for playtesting.
 
+### Thick hides
+
+`src/Sim/Units/CombatSystem.ThickHides.cs` (tests in `ThickHidesTests`): the Orcs' **Thick hides** tech
+(`orc_thick_hides`, 60 food and 40 wood, 40 seconds, needs Blood rage; a `thick_hides` tech effect with `percent`).
+
+- **The hide**: once researched, every hit of a ranged unit (an arrow, a dart, a crossbow bolt, a caster's bolt, a
+  catapult's stone and its splash) that lands on a unit of theirs deals **25%** less (`percent`: 25), after armour,
+  shields, runes and bark (`ThickHidesOf`); a hit always deals at least 1.
+- **Who gains it**: every unit the Orcs own that is not a machine, a ship or an illusion, workers and tamed beasts too.
+  Melee blows land as ever.
+- **So**: a warband walks through the volleys and into the archers; once it is close, a blade cuts an orc as easily as
+  anyone. With Blood rage, the orcs that the arrows do wound arrive angrier.
+- **In the game**: the tech tree shows a scarred hide on a frame with an arrow snapped against it; the unit panel says
+  "thick hide"; `print` counts `hide_hits` and `hide_turned`. Computer players research it after Run them down. The
+  number is a first guess for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a
