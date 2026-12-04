@@ -168,6 +168,8 @@ public sealed class PlayerEconomy
     internal int LickPercent;
     /// <summary>The player's Run them down (<see cref="TechEffectType.RunDown"/>): percent more their hits on routing enemies deal, 0 if none.</summary>
     internal int RunDownPercent;
+    /// <summary>The player's Lone blade (<see cref="TechEffectType.LoneBlade"/>), null if their units strike alone as any do.</summary>
+    internal TechEffect? LoneBlade;
     /// <summary>The player's Giant-slayers (<see cref="TechEffectType.GiantSlayer"/>), null if their hits on big enemies deal as on any.</summary>
     internal TechEffect? GiantSlayer;
     /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>

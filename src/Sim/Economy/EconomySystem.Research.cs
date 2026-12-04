@@ -247,6 +247,12 @@ public sealed partial class EconomySystem
     public int RunDownPercent(int player) => Find(player)?.RunDownPercent ?? 0;
 
     /// <summary>
+    /// The player's Lone blade (a <see cref="TechEffectType.LoneBlade"/> tech: a unit of theirs with no other of theirs
+    /// within <see cref="TechEffect.Radius"/> columns strikes <see cref="TechEffect.Percent"/> harder), null if they have none.
+    /// </summary>
+    public TechEffect? LoneBlade(int player) => Find(player)?.LoneBlade;
+
+    /// <summary>
     /// The player's Giant-slayers (a <see cref="TechEffectType.GiantSlayer"/> tech: their hits on an enemy unit whose kind
     /// has <see cref="TechEffect.Amount"/> or more hit points deal <see cref="TechEffect.Percent"/> more), null if they have none.
     /// </summary>
@@ -558,6 +564,7 @@ public sealed partial class EconomySystem
         p.NightRunPercent = 0;
         p.LickPercent = 0;
         p.RunDownPercent = 0;
+        p.LoneBlade = null;
         p.GiantSlayer = null;
         p.TitheMana = 0;
         p.TunnelFightPercent = 0;
@@ -662,6 +669,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.LickWounds: p.LickPercent = Math.Max(p.LickPercent, e.Percent); break;
                     case TechEffectType.RunDown: p.RunDownPercent = Math.Max(p.RunDownPercent, e.Percent); break;
+                    case TechEffectType.LoneBlade:
+                        // The hardest blow wins; of two as hard, the one that asks the least room.
+                        if (p.LoneBlade == null || e.Percent > p.LoneBlade.Percent || (e.Percent == p.LoneBlade.Percent && e.Radius < p.LoneBlade.Radius)) p.LoneBlade = e;
+                        break;
                     case TechEffectType.GiantSlayer:
                         // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.
                         if (p.GiantSlayer == null || e.Percent > p.GiantSlayer.Percent || (e.Percent == p.GiantSlayer.Percent && e.Amount < p.GiantSlayer.Amount)) p.GiantSlayer = e;

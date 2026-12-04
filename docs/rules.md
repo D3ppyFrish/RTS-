@@ -2094,6 +2094,16 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   or guard is not hiding, so it does not heal this way. A kunoichi hurt in an ambush slips back to the roadside and is
   whole again in under a minute for the next. The unit panel says "licking its wounds" for a hurt unit that has it.
   Computer players research it after Night runners. The number is a first guess for playtesting.
+- **Lone blade** (`kage_lone_blade`, after Strike from the shadows, 50 food and 40 wood, 40 seconds; a `lone_blade`
+  tech effect with `radius` and `percent`, `Units/CombatSystem.LoneBlade.cs`, `LoneBladeTests`): the clan's blades are
+  taught to work alone. Once researched, a unit of theirs with **no other unit of theirs within 5 columns** (`radius`;
+  and 4 levels up or down; units running, aboard a ship, siege machines and boats do not count as company, enemies
+  never do) strikes **30% harder** (`percent`): blows and shots, on units and buildings alike (`CombatSystem.LoneBladeOf`,
+  used in `AttackOf`; worked out each tick before anyone strikes, in `StepLoneBlade`). Machines, carts and ships gain
+  nothing, nor illusions or units aboard a ship. A kunoichi sent out on her own to pick off workers and scouts cuts
+  them down faster; the same kunoichi in a crowd of rats strikes as ever. The unit panel says "a lone blade" for a
+  unit that has it. Computer players research it after Lick their wounds. The numbers are first guesses for
+  playtesting.
 - **Wall climbing** (`kage_wall_climbing`, after Smoke bombs; the `wall_climbing` tech effect,
   `Economy/EconomySystem.Climb.cs`; numbers in `climb` in `data/roles.json`): their kunoichi, shinobi and shuriken
   throwers scale walls and cliffs with no ladder (`ClimbCommand`, Ctrl+K or the Climb button, then click the top of a

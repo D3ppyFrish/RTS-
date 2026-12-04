@@ -721,6 +721,12 @@ public static class UiIcons
             "........g...", ".......ggg..", "........g...", "...ccccc....", "..cCCCCCc...", ".cCsssssCc..",
             "cCswksssCc..", "cSssssssSc..", "cSssssssSScc", ".cSSSSSSSc.P", "..cccccc.PP.", "............",
         },
+        // Lone blade (Clan Kage): a single ninja blade standing upright, a crescent moon alone behind it.
+        ["lone_blade"] = new[]
+        {
+            ".....k...yy.", "....klk...y.", "....klk...y.", "....klk..yy.", "....klk.....", "....klk.....",
+            "....klk.....", "...kkkkk....", "....kRk.....", "....kRk.....", "....kkk.....", "............",
+        },
         // Night runners (Clan Kage): a rat's running legs under a pale crescent moon, speed lines behind.
         ["night_runners"] = new[]
         {
