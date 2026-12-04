@@ -721,6 +721,12 @@ public static class UiIcons
             "kk........kk", "kbkkkkkkkkbk", ".kGgGggGgGk.", ".kgGgrgGggk.", ".kGgGgrGgGk.", ".kgGggGgGgk.",
             ".kGgGgGgggk.", ".kgGgggGgGk.", ".kkkkkkkkkk.", "kb..w.....bk", "kk...lb...kk", "......lbB...",
         },
+        // Swift swimmers (the Reptilians): a lizard's back and tail low in the blue water, a white wake behind it.
+        ["swift_swimmers"] = new[]
+        {
+            "............", "............", "............", "........kk..", ".......kgGk.", "kk...kkgygGk",
+            "kgkkkgGgGggk", "nkgGgGgGgkkn", "wwnnnnnnnnnn", "nwwtnnnntnnn", "nnnnwnntnnnt", "nnnnnnnnnnnn",
+        },
         // Lick their wounds (Clan Kage): a grey rat curled up in the shadows, a green cross of healing over it.
         ["lick_wounds"] = new[]
         {

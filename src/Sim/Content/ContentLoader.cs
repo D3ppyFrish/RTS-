@@ -2110,6 +2110,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
                         break;
+                    case TechEffectType.Swim:
+                        // { "type": "swim", "percent": 33 }: the player's amphibious units in the water move "percent" faster.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.LowWater:
                         // { "type": "low_water", "percent": 40 }: a shot landing on the player's amphibious units in the
                         // water deals "percent" less.
