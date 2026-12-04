@@ -717,6 +717,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   The bell then rests until 2 minutes have passed from the ringing. The numbers are in the data (`radius`, `time`,
   `wait`, `percent`). Computer players ring it when at least 3 enemies they see are in their town and outnumber their
   own soldiers there (`AiPlayer.Bell.cs`).
+- **Hearth and home** (`settler_hearth`, the Settlers' tech after Watch bell, 50 food and 50 stone, 40 seconds; the
+  `hearth` tech effect with a `radius` and a `percent`, `Units/CombatSystem.Hearth.cs`, `HearthTests`): men fight
+  hardest with their own roofs behind them. Once researched, a unit of theirs within **10 columns of one of their
+  finished town halls or houses** takes **25% less from every hit** that lands on it, blow, shot or blast's splash
+  (`HearthOf`, used in `Wound` after armour, shields, runes and bark; a hit still deals at least 1). Moving or standing
+  still, fighting or not, workers called to arms by the bell too, it is worked out from where the struck unit stands as
+  the hit lands, so a house burnt down takes it away and a house put up by the wall makes one. Siege machines, carts,
+  boats, illusions, units aboard a ship and other players' units by the same houses gain nothing; hits on buildings
+  are as ever. A raid among the Settlers' houses breaks on the town; their army out in the open fields is as soft as
+  anyone's. The unit panel says "fighting for hearth and home" for a unit that has it now. Computer players research
+  it after Camp followers. The numbers are first guesses for playtesting.
 - **Forced march** (the Settlers' tech, after Roads; a `forced_march` effect in `data/techs.json`, `ForcedMarchCommand`,
   `Units/CombatSystem.March.cs`, `MarchTests`): a Settler player with Forced march pushes their selected soldiers on a
   forced march (the **Forced march** button, or Ctrl+W). Every unit of theirs that fights (not workers, caravans,
@@ -1081,7 +1092,7 @@ Orc units earn none.
   ties go to the lowest id. A knight with 300 experience cut down at the gate leaves the spearman beside him 150, most
   of the way to a knight himself. Nothing passes when no such unit stands near, from a unit with no experience, to a
   hero (no forms left), or to a rival's units. It rewards fighting with the recruits close behind the veterans; a
-  veteran who falls alone takes all he knew with him. Computer players research it after Camp followers. The numbers
+  veteran who falls alone takes all he knew with him. Computer players research it after Hearth and home. The numbers
   are first guesses to be tuned in playtests.
 - **Evolving** (`EvolveCommand`) is immediate and free. The unit keeps its id, place, orders, experience
   and the same share of its hit points; a worker that becomes militia drops its job and load and is no

@@ -180,6 +180,13 @@ public sealed partial class EconomySystem
     public TechEffect? Barkskin(int player) => Find(player)?.Barkskin;
 
     /// <summary>
+    /// The player's Hearth and home (a <see cref="TechEffectType.Hearth"/> tech: within <see cref="TechEffect.Radius"/>
+    /// columns of one of their finished town halls or houses their units take <see cref="TechEffect.Percent"/> less from
+    /// every hit), null if they have none.
+    /// </summary>
+    public TechEffect? Hearth(int player) => Find(player)?.Hearth;
+
+    /// <summary>
     /// The player's Pheromone trails (a <see cref="TechEffectType.Trails"/> tech: their units on a column another of theirs
     /// scented in the last <see cref="TechEffect.Ticks"/> move <see cref="TechEffect.Percent"/> faster), null if they have none.
     /// </summary>
@@ -529,6 +536,7 @@ public sealed partial class EconomySystem
         p.RingDance = null;
         p.AcidBlood = null;
         p.Barkskin = null;
+        p.Hearth = null;
         p.Trails = null;
         p.MoonlightPercent = 0;
         p.TrophyPercent = 0;
@@ -622,6 +630,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Barkskin:
                         // Several barkskin techs: the one that turns more, then the one that reaches further from the trees.
                         if (p.Barkskin == null || e.Percent > p.Barkskin.Percent || (e.Percent == p.Barkskin.Percent && e.Radius > p.Barkskin.Radius)) p.Barkskin = e;
+                        break;
+                    case TechEffectType.Hearth:
+                        // Several hearth techs: the one that turns more, then the one that reaches further from home.
+                        if (p.Hearth == null || e.Percent > p.Hearth.Percent || (e.Percent == p.Hearth.Percent && e.Radius > p.Hearth.Radius)) p.Hearth = e;
                         break;
                     case TechEffectType.BloodRage:
                         // Several blood rage techs: the one that strikes harder, then the one that starts sooner.
