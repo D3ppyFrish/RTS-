@@ -524,8 +524,9 @@ public sealed partial class CombatSystem
         // In the dark it sees less far, but a target in the light as far as by day (see Conditions).
         var cond = _sim.Conditions;
         int ox = x.FloorToInt(), oz = z.FloorToInt();
-        int darkPct = cond.SightPercent(ox, oz, false);
-        int litPct = cond.Lights.Any ? cond.SightPercent(ox, oz, true) : darkPct;
+        bool star = Starsighted(i); // the Elves' Starsight (CombatSystem.Starsight.cs)
+        int darkPct = cond.SightPercent(ox, oz, false, star);
+        int litPct = cond.Lights.Any ? cond.SightPercent(ox, oz, true, star) : darkPct;
         Fix64 darkSight = def.Sight * darkPct / 100, litSight = def.Sight * litPct / 100;
         // Blinded in a pall of darkness, it sees only what is right beside it (CombatSystem.Darkness.cs).
         if (Blinded(i))
@@ -616,7 +617,7 @@ public sealed partial class CombatSystem
     {
         var c = _sim.Conditions;
         bool lit = c.Lights.Lit(U.X[t].FloorToInt(), U.Z[t].FloorToInt());
-        var s = def.Sight * c.SightPercent(U.X[i].FloorToInt(), U.Z[i].FloorToInt(), lit) / 100;
+        var s = def.Sight * c.SightPercent(U.X[i].FloorToInt(), U.Z[i].FloorToInt(), lit, Starsighted(i)) / 100;
         if (Blinded(i)) return Fix64.Min(s, BlindSight); // in a pall of darkness (CombatSystem.Darkness.cs)
         return def.IsRanged && U.Y[i] - U.Y[t] >= HighGround ? s * HighGroundBonus : s;
     }
@@ -1008,7 +1009,10 @@ public sealed partial class CombatSystem
         }
         Fought(i);
         // A ranged shot can miss in the dark or in bad weather (see Conditions): it lands beside the target.
-        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i)))
+        // The Elves' Starsight aims in the dark as by day (CombatSystem.Starsight.cs).
+        bool starShot = def.IsRanged && Starsighted(i);
+        if (starShot) StarlitShot(i, t);
+        if (def.IsRanged && !_sim.Conditions.ShotLands(u.Id[i], u.X[t].FloorToInt(), u.Z[t].FloorToInt(), Aim(i), starShot))
         {
             Fix64 side = (u.Id[i] & 1) == 0 ? Fix64.One : -Fix64.One;
             AddShot(i, def, u.X[t] + side, u.Y[t], u.Z[t] + side / 2);

@@ -1720,6 +1720,16 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   the Elves bleed on turns to woodland, and the trees of their fallen feed Forest veil, Woodland stride and Barkskin, and
   give their workers wood; an enemy who drives them back has to cut through their dead. `returned_to_wood` in `print`
   counts the trees. Computer players research it after Barkskin. The numbers are first guesses for playtesting.
+- **Starsight** (`elf_starsight`, 50 wood and 50 food, 40 seconds, needs Forest veil; the `starsight` tech effect,
+  `CombatSystem.Starsight.cs`, `StarsightTests`): the glade folk learn to see by the light of the stars. Once researched,
+  a unit of theirs is **not held back by the dark**: from dusk to dawn it sees as far as by day, under the fog of war and
+  when it looks for enemies to fight (`Starsighted`, through `Conditions.SightPercent`), and its shots **miss no more
+  often than by day** (`Conditions.ShotLands`). The weather, the swamp's mist and the gloom of the wilds still count as
+  they do for anyone: Starsight takes away only the night. Machines, carts, ships and illusions gain nothing. With day
+  and night off it does nothing. Elf archers see 13 columns by day but under 8 at night, short of their own reach; with
+  Starsight they find and shoot the enemy at their full 12 in the dark, so a night raid by the Elves meets an enemy who
+  cannot see them coming. The unit panel says "starsight" from dusk to dawn, and `starlit_shots` in `print` counts their
+  shots at unlit targets in the dark. Computer players research it after Return to the wood. It has no numbers to tune.
 - **Grasping roots** (`elf_roots`, 60 wood and 40 food, 40 seconds, needs Thornwood and Basic magic; the `entangle` tech
   effect with a `unit`, `seconds` and `every`, `CombatSystem.Roots.cs`, `RootsTests`): the druids sing to the roots under
   the enemy's feet. Once researched, a druid's thorny bolt that lands on an enemy unit (not stopped by a shield) standing
@@ -1741,7 +1751,7 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin and Return to the wood, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 

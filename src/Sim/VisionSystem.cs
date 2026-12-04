@@ -204,7 +204,8 @@ public sealed partial class VisionSystem
             var sight = def.Sight;
             // A unit that sees in the dark (the delver) is not held back by night, weather or mist, and sees twice as
             // far underground.
-            int dark = def.DarkSight ? (under ? 200 : 100) : c.SightPercent(x, z, false);
+            // A unit with the Elves' Starsight is not held back by night (CombatSystem.Starsight.cs).
+            int dark = def.DarkSight ? (under ? 200 : 100) : c.SightPercent(x, z, false, _sim.Combat.Starsighted(i));
             var s = sight * dark / 100;
             // Blinded in a pall of darkness, it sees only what is right beside it (CombatSystem.Darkness.cs).
             bool blind = _sim.Combat.Blinded(i);
