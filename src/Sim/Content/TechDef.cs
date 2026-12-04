@@ -554,6 +554,12 @@ public enum TechEffectType : byte
     /// </summary>
     Barkskin,
     /// <summary>
+    /// The Settlers' Hearth and home: a unit of the player's (not a machine, cart or ship) within the effect's
+    /// <see cref="TechEffect.Radius"/> columns of one of their finished town halls or houses takes
+    /// <see cref="TechEffect.Percent"/> less from every hit (see <c>Units/CombatSystem.Hearth.cs</c>).
+    /// </summary>
+    Hearth,
+    /// <summary>
     /// The Deepfolk's Teeming brood: every batch of a unit of the player's that hatches several at once
     /// (<see cref="UnitDef.Batch"/> more than 1) hatches <see cref="TechEffect.Amount"/> more, for the same cost and time
     /// (see <c>EconomySystem.BatchOf</c>).

@@ -345,6 +345,12 @@ public static class UiIcons
             "...kkkkk....", "..kgGggGk...", ".kgGgggGgk..", ".kGggGggGk..", "..kkGkbkk...", "....kbBk....",
             "....kbBk....", "..kkkbBkkk..", ".kSsskbkssk.", ".kSSsssssSk.", "kBbBkkkkkbBk", "BbbBbBbbBbBb",
         },
+        // Hearth and home (the Settlers): a house under a red roof, smoke from its chimney and the fire glowing in its hearth.
+        ["hearth"] = new[]
+        {
+            "........s...", ".....kk.ss..", "....krrkSk..", "...krrRRkk..", "..krrRRrrRk.", ".krrRRrrRRrk",
+            "kkkkkkkkkkkk", ".kbbBbbbBbk.", ".kbkkkkkkbk.", ".kbkyfyfkbk.", ".kbkfyfykbk.", ".kkkkkkkkkk.",
+        },
         // Barkskin (the Elves): a round shield of rough bark, its rings and a green leaf at its heart.
         ["barkskin"] = new[]
         {

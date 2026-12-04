@@ -148,6 +148,8 @@ public sealed class PlayerEconomy
     internal TechEffect? AcidBlood;
     /// <summary>The player's Barkskin (<see cref="TechEffectType.Barkskin"/>), null if their units by the trees take hits as anyone does.</summary>
     internal TechEffect? Barkskin;
+    /// <summary>The player's Hearth and home (<see cref="TechEffectType.Hearth"/>), null if their units at home take hits as anyone does.</summary>
+    internal TechEffect? Hearth;
     /// <summary>The player's Pheromone trails (<see cref="TechEffectType.Trails"/>), null if their units leave no scent to follow.</summary>
     internal TechEffect? Trails;
     /// <summary>The player's Moonlit revels (<see cref="TechEffectType.Moonlight"/>): percent healed a second by night, 0 if none.</summary>

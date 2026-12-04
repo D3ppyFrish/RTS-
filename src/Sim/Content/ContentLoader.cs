@@ -2088,6 +2088,15 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
                         break;
+                    case TechEffectType.Hearth:
+                        // { "type": "hearth", "radius": 10, "percent": 25 }: the player's units within "radius" columns
+                        // of one of their finished town halls or houses take "percent" less from every hit.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 24, 0, required: true), Percent = o.Int("percent", 1, 50, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.SunWarmed:
                         // { "type": "sun_warmed", "percent": 20 }: the player's cold-blooded units in the daylight strike
                         // "percent" harder.

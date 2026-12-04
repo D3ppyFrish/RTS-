@@ -150,6 +150,9 @@
 //                                         (see "Return to the wood" in docs/rules.md)
 //   barkskin      { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk takes percent less from every hit (see "Barkskin" in docs/rules.md)
+//   hearth        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of
+//                                         one of their finished town halls or houses takes percent less from every hit
+//                                         (see "Hearth and home" in docs/rules.md)
 //   entangle      { role or unit, seconds, every }  a hit of those units landing on an enemy unit standing on dry
 //                                         ground roots it to the spot: for seconds it cannot walk (it still strikes and
 //                                         shoots), and it cannot be rooted again for every seconds from the hit (see
@@ -241,6 +244,9 @@
   { "id": "settler_heirs", "icon": "heirs", "name": "Heirs of the fallen", "faction": "settlers", "description": "A fallen veteran's sword goes to the youngest in the line, and what he knew with it. When one of your units dies, half the experience it earned passes to the nearest of your units within 8 columns that can still evolve: a knight cut down by the gate leaves the spearman beside him most of the way to a knight himself. Fight with the recruits close behind the veterans and no lesson is lost; a veteran who falls alone takes it all with him.",
     "cost": { "food": 50, "stone": 40 }, "researchTime": 40, "requires": [ "settler_veterans" ],
     "effects": [ { "type": "heirs", "radius": 8, "percent": 50 } ] },
+  { "id": "settler_hearth", "icon": "hearth", "name": "Hearth and home", "faction": "settlers", "description": "Men fight hardest with their own roofs behind them. A unit of yours within 10 blocks of one of your finished town halls or houses takes a quarter less from every blow, arrow and blast that lands on it. Meet a raid among your houses and it breaks on the town; march out into the open fields and your soldiers are as soft as anyone's.",
+    "cost": { "food": 50, "stone": 50 }, "researchTime": 40, "requires": [ "settler_bell" ],
+    "effects": [ { "type": "hearth", "radius": 10, "percent": 25 } ] },
   { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",
