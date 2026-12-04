@@ -1966,6 +1966,16 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   roll it makes a ford or a flooded field the brood's ground: archers and catapults waste their volleys, and whoever
   wades in to fight is rolled under. The unit panel says "low in the water". Computer players research it after
   Sun-warmed blood. The number is a first guess for playtesting.
+- **Swift swimmers** (`reptile_swift_swimmers`, 60 food and 30 wood, 40 seconds, needs Lurkers' strike; a `swim` tech
+  effect with a `percent`) teaches the brood to swim as the crocodile does, legs folded and the tail doing the work
+  (`SwimTests`; `CombatSystem.Swim.cs`): an amphibious unit of theirs (scale guards, blowpipers, marsh shamans, raptor
+  riders) moving with its feet in the water goes **33%** faster than on land (`SwimOf`, `Swimming`, used in
+  `UnitMovement.Steer`). Everyone else wades at 70% of their pace, so in a river, a ford or a flooded field the brood
+  is now almost twice as fast as whoever follows it in. On dry ground it walks as ever. Workers, sappers and healers
+  (everyone's, not amphibious), machines, carts, ships, illusions and anyone aboard a ship gain nothing. It is worked
+  out from where the unit stands each tick. With Flood the marsh shamans can lay the brood's road themselves. The unit
+  panel says "swimming" while it moves. Computer players research it after Low in the water. The number is a first
+  guess for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree

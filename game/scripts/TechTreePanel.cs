@@ -245,6 +245,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Tithe => $"Every enemy your units kill pays you a tithe of {e.Amount} mana",
         TechEffectType.GiantSlayer => $"Your units' hits on enemies of {e.Amount} hit points or more deal {e.Percent}% more",
         TechEffectType.ThickHides => $"Shots on your units deal {e.Percent}% less",
+        TechEffectType.Swim => $"Your amphibious units in the water move {e.Percent}% faster",
         TechEffectType.RunDown => $"Your units' hits on routing enemies deal {e.Percent}% more",
         TechEffectType.Trophies => $"Enemies your units kill cost their friends near them {e.Percent}% more morale",
         TechEffectType.BloodRage => $"Your units at {e.Amount}% of their hit points or less strike {e.Percent}% harder",

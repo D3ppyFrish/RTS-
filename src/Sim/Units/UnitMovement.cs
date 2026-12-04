@@ -155,6 +155,8 @@ public sealed class UnitMovement
         if (stride > 0) full = full * (100 + stride) / 100;
         int night = _sim.Combat.NightRunOf(i); // Clan Kage's Night runners (CombatSystem.NightRun.cs)
         if (night > 0) full = full * (100 + night) / 100;
+        int swim = _sim.Combat.SwimOf(i); // the Reptilians' Swift swimmers (CombatSystem.Swim.cs)
+        if (swim > 0) full = full * (100 + swim) / 100;
         int trail = _sim.Combat.TrailOf(i); // the Deepfolk's Pheromone trails (CombatSystem.Trails.cs)
         if (trail > 0) full = full * (100 + trail) / 100;
         int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)
