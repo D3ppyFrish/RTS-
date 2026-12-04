@@ -1816,12 +1816,25 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   a quarter off that. Rams and catapults take about a third as long again to bring a dwarf hold down. Their own blows on
   other players' buildings are not softened. The building panel says "Deep-hewn stone"; the tech tree shows courses of
   dark hewn blocks with a golden rune. Computer players research it after Tunnel fighters. 40 food and 60 stone.
+- **Giant-slayers** (`dwarf_giant_slayers`, after the Book of Grudges; the `giant_slayer` tech effect with an `hp` and a
+  `percent`, `Units/CombatSystem.GiantSlayer.cs`, `GiantSlayerTests`; the numbers in the effect in `data/techs.json`):
+  every dwarf child is taught where a big thing's knees are. Every blow and shot of a unit of theirs that lands on an
+  enemy unit whose kind has **150 hit points or more** deals **50% more** (`GiantSlayerOf`, used in `Wound` after Run
+  them down): 13 a hammer blow where it was 9. The giants are the kind's own hit points, not what it has left: horselords
+  and marshals, master ninjas, treants, trolls, ogres and giant riders, and the great beasts of the lairs (stone giants,
+  wyrms, bog horrors, giant crabs, blight brutes); knights, lancers, riders and the rest of the line are fought as ever.
+  Siege machines and ships are not giants, however many hit points they have, and machines, ships and illusions of
+  theirs gain nothing; splash, a hit a shield stops and blows on buildings are as ever. A line of ironshields does not
+  cut through a crowd any faster, but what stands head and shoulders over the crowd falls. The unit panel of an enemy
+  giant says "a giant to your axes"; `print` counts
+  `giant_slayer_hits`; the tech tree shows a giant's skull over a dwarf axe. Computer players research it after
+  Deep-hewn stone. 50 food and 50 wood. The numbers are first guesses for playtesting.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.

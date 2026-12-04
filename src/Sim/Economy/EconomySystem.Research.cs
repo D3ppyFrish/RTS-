@@ -247,6 +247,12 @@ public sealed partial class EconomySystem
     public int RunDownPercent(int player) => Find(player)?.RunDownPercent ?? 0;
 
     /// <summary>
+    /// The player's Giant-slayers (a <see cref="TechEffectType.GiantSlayer"/> tech: their hits on an enemy unit whose kind
+    /// has <see cref="TechEffect.Amount"/> or more hit points deal <see cref="TechEffect.Percent"/> more), null if they have none.
+    /// </summary>
+    public TechEffect? GiantSlayer(int player) => Find(player)?.GiantSlayer;
+
+    /// <summary>
     /// How many percent more the player's units' hits on enemy units deal from underground (a
     /// <see cref="TechEffectType.TunnelFight"/> tech); 0 if they have none.
     /// </summary>
@@ -546,6 +552,7 @@ public sealed partial class EconomySystem
         p.NightRunPercent = 0;
         p.LickPercent = 0;
         p.RunDownPercent = 0;
+        p.GiantSlayer = null;
         p.TunnelFightPercent = 0;
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
@@ -648,6 +655,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.LickWounds: p.LickPercent = Math.Max(p.LickPercent, e.Percent); break;
                     case TechEffectType.RunDown: p.RunDownPercent = Math.Max(p.RunDownPercent, e.Percent); break;
+                    case TechEffectType.GiantSlayer:
+                        // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.
+                        if (p.GiantSlayer == null || e.Percent > p.GiantSlayer.Percent || (e.Percent == p.GiantSlayer.Percent && e.Amount < p.GiantSlayer.Amount)) p.GiantSlayer = e;
+                        break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;

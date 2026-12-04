@@ -3226,6 +3226,7 @@ public partial class Hud : CanvasLayer
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
+            if (_sim.Combat.IsGiantTo(PlayerControl.LocalPlayer, i)) heals += $" (a giant to your axes, +{_sim.Economy.GiantSlayer(PlayerControl.LocalPlayer)?.Percent}% from your hits)"; // the Dwarves' Giant-slayers
             if (u.Entangled[i] > 0) heals += " (held by grasping roots)"; // the Elves' Grasping roots
             if (u.Glowing[i] > 0) heals += $" (outlined in faerie fire, {(u.Glowing[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Faerie fire
             if (_sim.Combat.IsNumbed(i)) heals += $" (numbed by venom, {u.NumbPace[i]}% pace)"; // the Reptilians' Numbing venom

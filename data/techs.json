@@ -115,6 +115,9 @@
 //   low_water     { percent }             a shot (or its splash) of a ranged unit landing on an amphibious unit of the
 //                                         player's with its feet in the water deals percent less (see "Low in the water"
 //                                         in docs/rules.md)
+//   giant_slayer  { hp, percent }         a blow or shot of a unit of the player's on an enemy unit whose kind has hp or more
+//                                         hit points (not a machine or ship) deals percent more (see "Giant-slayers" in
+//                                         docs/rules.md)
 //   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
 //                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
@@ -399,6 +402,9 @@
   { "id": "dwarf_hewn_stone", "icon": "hewn_stone", "name": "Deep-hewn stone", "faction": "dwarves", "description": "The masons quarry their stone from the mountain's roots, where it is dense and old. Every blow, bolt and blast that lands on a building of yours does a quarter less, walls and gates and towers, halls and houses alike. Rams and catapults take a third as long again to bring down a dwarf hold, and a raid that comes to burn your town finds it slow work; it still falls in the end if you leave it to them.",
     "cost": { "food": 40, "stone": 60 }, "researchTime": 40, "requires": [ "dwarf_grudges", "masonry" ],
     "effects": [ { "type": "hewn_stone", "percent": 25 } ] },
+  { "id": "dwarf_giant_slayers", "icon": "giant_slayer", "name": "Giant-slayers", "faction": "dwarves", "description": "Every dwarf child hears how the clans held the passes against the giants, and is taught where a big thing's knees and ankles are. Every blow and shot of yours that lands on an enemy unit of 150 hit points or more deals half as much again: heavy riders and heroes, trolls, ogres and giant riders, treants, and the great beasts of the lairs. Spearmen, archers and the like are fought as ever, so a line of ironshields does not cut through a crowd any faster; it is what stands head and shoulders over the crowd that falls.",
+    "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
+    "effects": [ { "type": "giant_slayer", "hp": 150, "percent": 50 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).
