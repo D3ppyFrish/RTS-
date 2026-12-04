@@ -610,6 +610,11 @@ public enum TechEffectType : byte
     /// </summary>
     LowWater,
     /// <summary>
+    /// The Orcs' Thick hides: a shot (or a shot's splash) of a ranged unit that lands on a unit of the player's deals
+    /// <see cref="TechEffect.Percent"/> less (see <c>Units/CombatSystem.ThickHides.cs</c>).
+    /// </summary>
+    ThickHides,
+    /// <summary>
     /// The Elves' Return to the wood: a unit of the player's (not a machine, cart or ship) that falls leaves a full-grown
     /// tree where it lay, as a treant does, if the ground has room (see <c>Units/CombatSystem.Treants.cs</c>).
     /// </summary>

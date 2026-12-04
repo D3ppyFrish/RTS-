@@ -715,6 +715,12 @@ public static class UiIcons
             "..kkk.......", ".klllk......", "klllllk.....", "klllslbk....", ".klllkbBk...", "..kkk.kbBk..",
             "...r...kbBk.", "...r....kbBk", "ss.ss.......", "............", "sss.sss.....", "............",
         },
+        // Thick hides (the Orcs): a scarred green orc hide stretched on a frame, an arrow snapped against it.
+        ["thick_hides"] = new[]
+        {
+            "kk........kk", "kbkkkkkkkkbk", ".kGgGggGgGk.", ".kgGgrgGggk.", ".kGgGgrGgGk.", ".kgGggGgGgk.",
+            ".kGgGgGgggk.", ".kgGgggGgGk.", ".kkkkkkkkkk.", "kb..w.....bk", "kk...lb...kk", "......lbB...",
+        },
         // Lick their wounds (Clan Kage): a grey rat curled up in the shadows, a green cross of healing over it.
         ["lick_wounds"] = new[]
         {

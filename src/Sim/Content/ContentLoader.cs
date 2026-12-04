@@ -2105,6 +2105,11 @@ public static class ContentLoader
                             Type = type, Radius = o.Int("radius", 1, 4, 0, required: true), Percent = o.Int("percent", 1, 90, 0, required: true),
                         });
                         break;
+                    case TechEffectType.ThickHides:
+                        // { "type": "thick_hides", "percent": 25 }: a shot landing on the player's units deals "percent" less.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
+                        break;
                     case TechEffectType.LowWater:
                         // { "type": "low_water", "percent": 40 }: a shot landing on the player's amphibious units in the
                         // water deals "percent" less.

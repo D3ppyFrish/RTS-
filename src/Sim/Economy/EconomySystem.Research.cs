@@ -289,6 +289,12 @@ public sealed partial class EconomySystem
     public int LowWaterPercent(int player) => Find(player)?.LowWaterPercent ?? 0;
 
     /// <summary>
+    /// Percent less a shot landing on one of the player's units deals, for their Thick hides (a
+    /// <see cref="TechEffectType.ThickHides"/> tech); 0 if they have none.
+    /// </summary>
+    public int ThickHidesPercent(int player) => Find(player)?.ThickHidesPercent ?? 0;
+
+    /// <summary>
     /// How many units one training of <paramref name="def"/> gives the player: its batch (<see cref="UnitDef.Batch"/>),
     /// and for a unit that hatches several at once, as many more as their Teeming brood gives (a
     /// <see cref="TechEffectType.Teeming"/> tech). A unit trained one at a time stays one.
@@ -571,6 +577,7 @@ public sealed partial class EconomySystem
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
         p.LowWaterPercent = 0;
+        p.ThickHidesPercent = 0;
         p.TeemingExtra = 0;
         p.ShedTail = null;
         p.NumbPace = 0;
@@ -682,6 +689,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
                     case TechEffectType.LowWater: p.LowWaterPercent = Math.Max(p.LowWaterPercent, e.Percent); break;
+                    case TechEffectType.ThickHides: p.ThickHidesPercent = Math.Max(p.ThickHidesPercent, e.Percent); break;
                     case TechEffectType.AcidBlood:
                         // Several: the stronger acid, then the wider splash.
                         if (p.AcidBlood == null || e.Percent > p.AcidBlood.Percent || (e.Percent == p.AcidBlood.Percent && e.Radius > p.AcidBlood.Radius)) p.AcidBlood = e;
