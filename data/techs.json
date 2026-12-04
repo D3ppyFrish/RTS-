@@ -145,6 +145,9 @@
 //                                         (see "Blood in the water" in docs/rules.md)
 //   stride        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk moves percent faster (see "Woodland stride" in docs/rules.md)
+//   return_to_wood {}                     a unit of the player's (not a machine, cart or ship) that falls on the open ground
+//                                         leaves a full-grown tree where it lay, as a treant does, if the ground has room
+//                                         (see "Return to the wood" in docs/rules.md)
 //   barkskin      { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk takes percent less from every hit (see "Barkskin" in docs/rules.md)
 //   entangle      { role or unit, seconds, every }  a hit of those units landing on an enemy unit standing on dry
@@ -293,6 +296,9 @@
   { "id": "elf_barkskin", "icon": "barkskin", "name": "Barkskin", "faction": "elves", "description": "The druids teach the glade folk to draw the old trees' strength into their skin. A unit of yours within 3 blocks of a tree trunk takes a quarter less from every blow, arrow and blast that lands on it. Meet a charge at the edge of a wood, hold a grove the druids grew by the road, and the enemy breaks on bark; caught out in the open fields, your army is as soft as anyone's.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_stride", "elf_thornwood" ],
     "effects": [ { "type": "barkskin", "radius": 3, "percent": 25 } ] },
+  { "id": "elf_return", "icon": "return_to_wood", "name": "Return to the wood", "faction": "elves", "description": "The druids sing the fallen home. A unit of yours that falls in the open leaves a full-grown tree where it lay, as a treant does, if the ground there has room. Every field your army bleeds on turns to woodland: cover for your archers, a veil and a quick path for your wardens, bark for your skin, and wood for your workers. The enemy who drives you back must cut his way through your dead.",
+    "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_treants" ],
+    "effects": [ { "type": "return_to_wood" } ] },
   { "id": "elf_far_shot", "icon": "far_shot", "name": "Far shot", "faction": "elves", "description": "The elf archers learn to read the wind over a long flight. An arrow an elf archer of yours looses at an enemy 9 or more blocks away, beyond the reach of anyone else's bow, strikes three tenths harder. Keep your archers at the end of their reach, behind the wardens or up on a living wall, and the enemy's archers lose every duel; let the enemy close and they shoot as before.",
     "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "elf_veil", "archery" ],
     "effects": [ { "type": "far_shot", "unit": "elf_archer", "range": 9, "percent": 30 } ] },

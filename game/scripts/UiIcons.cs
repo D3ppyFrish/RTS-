@@ -339,6 +339,12 @@ public static class UiIcons
             ".kk......kk.", "kgGk....kgGk", "kGgk....kGgk", "kbk..kk..kbk", "kbk.kyyk.kbk", "kbk.kyk..kbk",
             "kbk.kyk..kbk", "kbk..kyk.kbk", "kbk..kyk.kbk", "kbk...kyk.bk", "kbk...kkk.bk", "kkk.......kk",
         },
+        // Return to the wood (the Elves): a tree grown up out of the ground through a fallen soldier's helmet.
+        ["return_to_wood"] = new[]
+        {
+            "...kkkkk....", "..kgGggGk...", ".kgGgggGgk..", ".kGggGggGk..", "..kkGkbkk...", "....kbBk....",
+            "....kbBk....", "..kkkbBkkk..", ".kSsskbkssk.", ".kSSsssssSk.", "kBbBkkkkkbBk", "BbbBbBbbBbBb",
+        },
         // Barkskin (the Elves): a round shield of rough bark, its rings and a green leaf at its heart.
         ["barkskin"] = new[]
         {

@@ -1674,6 +1674,15 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   charge at the edge of a wood outlast it; caught in the open fields they are as soft as anyone. The unit panel says
   "barkskin" for a unit that has it now. Computer players research it after Far shot. The numbers are first guesses for
   playtesting.
+- **Return to the wood** (`elf_return`, 60 wood and 40 food, 40 seconds, needs Wake the wood; the `return_to_wood` tech
+  effect, `CombatSystem.Treants.cs`, `ReturnToWoodTests`): the druids sing the fallen home. Once researched, a unit of
+  theirs that falls leaves a **full-grown tree where it lay**, as a treant does (`ReturnsToWood`, `PlantFallen`,
+  `SpellSystem.GrowTreeAt`), if the tree-grid square there has room (no building, water, unit or anything else in the
+  way). Only the fallen in the open grow one: a unit that falls underground, under a roof or in the water
+  grows none, and nor do siege machines, carts, boats, illusions, units aboard a ship or the enemy's dead. Every field
+  the Elves bleed on turns to woodland, and the trees of their fallen feed Forest veil, Woodland stride and Barkskin, and
+  give their workers wood; an enemy who drives them back has to cut through their dead. `returned_to_wood` in `print`
+  counts the trees. Computer players research it after Barkskin. The numbers are first guesses for playtesting.
 - **Grasping roots** (`elf_roots`, 60 wood and 40 food, 40 seconds, needs Thornwood and Basic magic; the `entangle` tech
   effect with a `unit`, `seconds` and `every`, `CombatSystem.Roots.cs`, `RootsTests`): the druids sing to the roots under
   the enemy's feet. Once researched, a druid's thorny bolt that lands on an enemy unit (not stopped by a shield) standing
@@ -1695,7 +1704,7 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot and Barkskin, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin and Return to the wood, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 
