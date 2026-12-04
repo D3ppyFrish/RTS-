@@ -122,6 +122,8 @@
 //                                         player's gives them mana (see "Fairy tithe" in docs/rules.md)
 //   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
 //                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
+//   lone_blade    { radius, percent }     a unit of the player's (not a machine or ship) with no other unit of theirs within
+//                                         radius columns strikes percent harder (see "Lone blade" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
 //                                         of its most hit points a second, at once (see "Lick their wounds" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
@@ -379,6 +381,9 @@
   { "id": "kage_lick_wounds", "icon": "lick_wounds", "name": "Lick their wounds", "faction": "kage", "description": "A rat that gets away lives to bite again. A unit of yours that is hiding (a shinobi, kunoichi or master ninja standing still) gets back 2% of its most hit points every second, at once, with no wait after the fight as at home. Hit and fade: send the hurt back into the shadows by a road, and they are whole again for the next ambush.",
     "cost": { "food": 50, "wood": 30 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
     "effects": [ { "type": "lick_wounds", "percent": 2 } ] },
+  { "id": "kage_lone_blade", "icon": "lone_blade", "name": "Lone blade", "faction": "kage", "description": "The clan's blades are taught to work alone, where nobody can give them away. A unit of yours with no other of yours within 5 columns strikes 30% harder, with blade, star and bolt alike. Send your kunoichi out one by one to pick off workers and scouts; a crowd of rats is only a crowd.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "kage_shadow_strike" ],
+    "effects": [ { "type": "lone_blade", "radius": 5, "percent": 30 } ] },
   { "id": "kage_curse", "icon": "curse", "name": "Curse of ruin", "faction": "kage", "description": "Shadow casters learn to lay a curse of ruin on the enemy's works. A caster curses a finished enemy building up to 10 columns off: for 30 seconds every blow, shot and blast on it deals half as much again, and its owner cannot repair it. A cursed wall, gate or tower falls far sooner to a siege. 25 mana; each caster then needs 60 seconds.",
     "cost": { "food": 60, "wood": 40, "iron": 15 }, "researchTime": 45, "requires": [ "kage_darkness" ],
     "effects": [ { "type": "curse", "unit": "shadow_caster" } ] },
