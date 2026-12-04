@@ -118,6 +118,8 @@
 //   giant_slayer  { hp, percent }         a blow or shot of a unit of the player's on an enemy unit whose kind has hp or more
 //                                         hit points (not a machine or ship) deals percent more (see "Giant-slayers" in
 //                                         docs/rules.md)
+//   tithe         { mana }                an enemy unit that bleeds (not a wild monster or illusion) killed by a unit of the
+//                                         player's gives them mana (see "Fairy tithe" in docs/rules.md)
 //   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
 //                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
@@ -458,6 +460,9 @@
   { "id": "fey_ring_dance", "icon": "ring_dance", "name": "Ring dance", "faction": "fey", "description": "Step into a fairy ring and you dance till dawn, the old tales say. An enemy who comes within 4 blocks of one of your finished fairy rings is caught up in the fey revel and walks at half pace while it stays there. Your rings out in the woods become snares, and raiders sent to burn them are slow to get in and slow to get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_woods" ],
     "effects": [ { "type": "ring_dance", "radius": 4, "percent": 50 } ] },
+  { "id": "fey_tithe", "icon": "fairy_tithe", "name": "Fairy tithe", "faction": "fey", "description": "The Fair Folk always take their due, the old ballads say, and the life of the slain is theirs by right. Every enemy unit your units kill pays you a tithe of 5 mana at once. Spend it on wisps, enchanters and spells: a Fey army that keeps winning keeps its magic flowing even far from its rings. Machines, ships and the wild beasts of the lairs pay nothing.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_woods" ],
+    "effects": [ { "type": "tithe", "mana": 5 } ] },
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },

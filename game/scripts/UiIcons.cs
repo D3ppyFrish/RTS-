@@ -941,6 +941,12 @@ public static class UiIcons
             "kkkkkkkkkkkk", "ksssskSsssSk", "kSlssksSssSk", "kSSSSkSSSSSk", "kkkkkkkkkkkk", "ksskyssykssk",
             "kSSkSyySkSSk", "kkkkkkkkkkkk", "ksssSksssssk", "kSlsSkSlsssk", "kSSSSkSSSSSk", "kkkkkkkkkkkk",
         },
+        // Fairy tithe (the Fey): a little heap of fairy gold, the slain's due, with violet mana rising off it.
+        ["fairy_tithe"] = new[]
+        {
+            "...v....t...", ".t..v..v....", "....vtv...v.", ".....v......", "....kkkk....", "...kyyyyk...",
+            "...kYyyYk...", "..kkkkkkkk..", ".kyyyykyyyk.", ".kYyyYkYyYk.", "kkkkkkkkkkkk", "kyyyYkyyyyYk",
+        },
         // Giant-slayers (the Dwarves): a dwarf axe under the great skull of a giant.
         ["giant_slayer"] = new[]
         {

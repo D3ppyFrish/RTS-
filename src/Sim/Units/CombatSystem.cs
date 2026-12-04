@@ -1377,6 +1377,7 @@ public sealed partial class CombatSystem
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
             if (killer < 0) continue;
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
+            Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)
             Count(_kills, u.Owner[killer]);
             _sim.Evolution.Killed(killer);
             BearGrudge(d, killer);

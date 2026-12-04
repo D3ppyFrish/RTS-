@@ -170,6 +170,8 @@ public sealed class PlayerEconomy
     internal int RunDownPercent;
     /// <summary>The player's Giant-slayers (<see cref="TechEffectType.GiantSlayer"/>), null if their hits on big enemies deal as on any.</summary>
     internal TechEffect? GiantSlayer;
+    /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>
+    internal int TitheMana;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
     /// <summary>The player's Deep-hewn stone (<see cref="TechEffectType.HewnStone"/>): percent less every hit on their buildings deals, 0 if none.</summary>

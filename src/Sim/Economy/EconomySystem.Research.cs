@@ -253,6 +253,12 @@ public sealed partial class EconomySystem
     public TechEffect? GiantSlayer(int player) => Find(player)?.GiantSlayer;
 
     /// <summary>
+    /// Mana the player gets for each enemy unit their units kill, for their Fairy tithe (a
+    /// <see cref="TechEffectType.Tithe"/> tech); 0 if they have none.
+    /// </summary>
+    public int TitheMana(int player) => Find(player)?.TitheMana ?? 0;
+
+    /// <summary>
     /// How many percent more the player's units' hits on enemy units deal from underground (a
     /// <see cref="TechEffectType.TunnelFight"/> tech); 0 if they have none.
     /// </summary>
@@ -553,6 +559,7 @@ public sealed partial class EconomySystem
         p.LickPercent = 0;
         p.RunDownPercent = 0;
         p.GiantSlayer = null;
+        p.TitheMana = 0;
         p.TunnelFightPercent = 0;
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
@@ -659,6 +666,7 @@ public sealed partial class EconomySystem
                         // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.
                         if (p.GiantSlayer == null || e.Percent > p.GiantSlayer.Percent || (e.Percent == p.GiantSlayer.Percent && e.Amount < p.GiantSlayer.Amount)) p.GiantSlayer = e;
                         break;
+                    case TechEffectType.Tithe: p.TitheMana = Math.Max(p.TitheMana, e.Amount); break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
