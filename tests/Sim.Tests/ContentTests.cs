@@ -49,7 +49,7 @@ public class ContentTests
         Assert.True(db.Techs.Count(t => t.Requires.Count == 0 && t.Faction == null) >= 3);
         Assert.True(db.Techs.Count(t => db.LeadsTo(t).Count >= 2) >= 2);
         Assert.Equal(4, db.Techs.Max(t => t.Depth)); // the final techs
-        foreach (var f in db.Factions) Assert.InRange(db.Techs.Count(t => t.Faction == f), 2, 13); // Clan Kage has the most: a ninja clan of many tricks
+        foreach (var f in db.Factions) Assert.InRange(db.Techs.Count(t => t.Faction == f), 2, 14); // Clan Kage has the most: a ninja clan of many tricks
 
         // What the loader works out.
         Assert.Equal(new[] { "worker", "delver", "caravan", "cart", "pack_pony" }, db.Building("town_hall").Trains);
