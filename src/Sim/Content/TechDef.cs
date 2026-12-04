@@ -594,6 +594,11 @@ public enum TechEffectType : byte
     /// </summary>
     GiantSlayer,
     /// <summary>
+    /// The Fey's Fairy tithe: an enemy unit that bleeds (not a machine, ship, golem, illusion or wild monster) killed by a
+    /// unit of the player's gives the player <see cref="TechEffect.Amount"/> mana (see <c>Units/CombatSystem.Tithe.cs</c>).
+    /// </summary>
+    Tithe,
+    /// <summary>
     /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
     /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
     /// <c>Units/CombatSystem.LowWater.cs</c>).

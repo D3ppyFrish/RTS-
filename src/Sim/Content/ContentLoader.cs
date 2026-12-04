@@ -2055,6 +2055,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Tithe:
+                        // { "type": "tithe", "mana": 5 }: an enemy unit killed by a unit of the player's gives them "mana".
+                        o.Keys("type", "mana");
+                        effects.Add(new TechEffect { Type = type, Amount = o.Int("mana", 1, 100, 0, required: true) });
+                        break;
                     case TechEffectType.GiantSlayer:
                         // { "type": "giant_slayer", "hp": 150, "percent": 50 }: a hit of the player's units on an enemy
                         // unit whose kind has "hp" or more hit points deals "percent" more.
