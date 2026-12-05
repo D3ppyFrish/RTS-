@@ -977,6 +977,12 @@ public static class UiIcons
             "............", "......kkk...", ".....kbbbk..", "....kbBBbk..", "....kbBBbk..", "kk..kbBBbk..",
             "kgkkkkbbbk..", ".kgGgggkk...", "kgkkkkbbbk..", "kk..kbbbbk..", ".....kkkk...", "............",
         },
+        // Will-o'-the-wisp (the Fey): a pale blue flame burning bright against the night sky, a crescent moon above it.
+        ["will_o_wisp"] = new[]
+        {
+            "cccccccckkcc", "ccccccckwwcc", "cccccccckwcc", "ccccctcccccc", "cccctwtccccc", "ccccttwtcccc",
+            "ccctwwwtcccc", "ccctwwwwtccc", "cctwwwwwtccc", "ccctwwwtcccc", "cccctttccccc", "cccccccccccc",
+        },
         // The quarry (the Fey): a white stag's antlers over a spear driven down at a drop of blood.
         ["hunt_quarry"] = new[]
         {

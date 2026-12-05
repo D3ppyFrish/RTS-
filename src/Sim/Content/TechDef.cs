@@ -694,6 +694,12 @@ public enum TechEffectType : byte
     /// </summary>
     HuntQuarry,
     /// <summary>
+    /// The Fey's Will-o'-the-wisp: by night (not at dawn or dusk, and only with day and night on), a shot of a matching
+    /// unit of the player's (its <see cref="TechEffect.Unit"/> or <see cref="TechEffect.Role"/>, the wisps) that lands on
+    /// an enemy unit deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.WillOWisp.cs</c>).
+    /// </summary>
+    WillOWisp,
+    /// <summary>
     /// The Elves' Heartwood: a unit of the player's (not a machine, cart or ship) within the effect's
     /// <see cref="TechEffect.Radius"/> columns of a tree trunk gets back <see cref="TechEffect.Percent"/> of its most hit
     /// points every second, even in a fight (see <c>Units/CombatSystem.Heartwood.cs</c>).
