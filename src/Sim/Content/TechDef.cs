@@ -622,6 +622,11 @@ public enum TechEffectType : byte
     /// </summary>
     Vengeance,
     /// <summary>
+    /// The Orcs' Bloodlust: a unit of the player's (not a machine, cart or ship) that kills an enemy unit moves
+    /// <see cref="TechEffect.Percent"/> faster for <see cref="TechEffect.Ticks"/> (see <c>Units/CombatSystem.Bloodlust.cs</c>).
+    /// </summary>
+    Bloodlust,
+    /// <summary>
     /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
     /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
     /// <c>Units/CombatSystem.LowWater.cs</c>).

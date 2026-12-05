@@ -2195,6 +2195,15 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.Bloodlust:
+                    {
+                        // { "type": "bloodlust", "percent": 30, "seconds": 8 }: a unit of the player's that kills an enemy
+                        // unit moves "percent" faster for "seconds".
+                        o.Keys("type", "percent", "seconds");
+                        int ticks = (o.Decimal("seconds", Fix64.One, Fix64.FromInt(MaxSeconds), Fix64.Zero, required: true) * Tps).RoundToInt();
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 200, 0, required: true), Ticks = Math.Max(1, ticks) });
+                        break;
+                    }
                     case TechEffectType.AcidBlood:
                     {
                         // { "type": "acid_blood", "radius": 2, "percent": 25, "seconds": 8 }: a fighting unit of the player's

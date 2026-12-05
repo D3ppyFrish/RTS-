@@ -284,6 +284,7 @@ public sealed partial class CombatSystem
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
         StepVengeance(); // the Dwarves' vengeance cooling (CombatSystem.Vengeance.cs)
+        StepBloodlust(); // the Orcs' bloodlust cooling (CombatSystem.Bloodlust.cs)
         StepRoots(); // the Elves' grasping roots letting go (CombatSystem.Roots.cs)
         StepFaerieFire(); // the Fey's faerie fire going out (CombatSystem.FaerieFire.cs)
         StepTails(); // the Reptilians' dashes after a shed tail, and tails growing back (CombatSystem.ShedTail.cs)
@@ -1403,6 +1404,7 @@ public sealed partial class CombatSystem
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
             if (killer < 0) continue;
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
+            Lust(d, killer); // the Orcs' Bloodlust (CombatSystem.Bloodlust.cs)
             Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)
             Count(_kills, u.Owner[killer]);
             _sim.Evolution.Killed(killer);

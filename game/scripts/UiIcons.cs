@@ -733,6 +733,12 @@ public static class UiIcons
             "............", "............", "............", "........kk..", ".......kgGk.", "kk...kkgygGk",
             "kgkkkgGgGggk", "nkgGgGgGgkkn", "wwnnnnnnnnnn", "nwwtnnnntnnn", "nnnnwnntnnnt", "nnnnnnnnnnnn",
         },
+        // Bloodlust (the Orcs): a red drop of blood over the speed lines of a charge.
+        ["bloodlust"] = new[]
+        {
+            "......kk....", ".....krrk...", "....krrrrk..", "...krrrrrrk.", "..krrRrrrrrk", "..krRrrrrrrk",
+            "..krrrrrrrrk", "...krrrrrrk.", "....kkkkkk..", "............", "ss.sss.ssss.", ".ss.sss.sss.",
+        },
         // Lick their wounds (Clan Kage): a grey rat curled up in the shadows, a green cross of healing over it.
         ["lick_wounds"] = new[]
         {

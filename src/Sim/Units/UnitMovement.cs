@@ -159,6 +159,8 @@ public sealed class UnitMovement
         if (swim > 0) full = full * (100 + swim) / 100;
         int trail = _sim.Combat.TrailOf(i); // the Deepfolk's Pheromone trails (CombatSystem.Trails.cs)
         if (trail > 0) full = full * (100 + trail) / 100;
+        int lust = _sim.Combat.BloodlustOf(i); // the Orcs' Bloodlust (CombatSystem.Bloodlust.cs)
+        if (lust > 0) full = full * (100 + lust) / 100;
         int march = _sim.Combat.MarchOf(i); // the Settlers' Forced march (CombatSystem.March.cs)
         if (march > 0) full = full * (100 + march) / 100;
         if (u.Winded[i] > 0) full = full * _sim.Combat.WindedPace(i) / 100; // winded after one

@@ -279,6 +279,12 @@ public sealed partial class EconomySystem
     public TechEffect? Vengeance(int player) => Find(player)?.Vengeance;
 
     /// <summary>
+    /// The player's Bloodlust (a <see cref="TechEffectType.Bloodlust"/> tech: a unit of theirs that kills an enemy unit
+    /// moves <see cref="TechEffect.Percent"/> faster for <see cref="TechEffect.Ticks"/>), null if they have none.
+    /// </summary>
+    public TechEffect? Bloodlust(int player) => Find(player)?.Bloodlust;
+
+    /// <summary>
     /// The player's Giant-slayers (a <see cref="TechEffectType.GiantSlayer"/> tech: their hits on an enemy unit whose kind
     /// has <see cref="TechEffect.Amount"/> or more hit points deal <see cref="TechEffect.Percent"/> more), null if they have none.
     /// </summary>
@@ -617,6 +623,7 @@ public sealed partial class EconomySystem
         p.LoneBlade = null;
         p.CombinedArms = null;
         p.Vengeance = null;
+        p.Bloodlust = null;
         p.GiantSlayer = null;
         p.TitheMana = 0;
         p.TunnelFightPercent = 0;
@@ -738,6 +745,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Vengeance:
                         // The hardest blow wins; of two as hard, the one that reaches further.
                         if (p.Vengeance == null || e.Percent > p.Vengeance.Percent || (e.Percent == p.Vengeance.Percent && e.Radius > p.Vengeance.Radius)) p.Vengeance = e;
+                        break;
+                    case TechEffectType.Bloodlust:
+                        // The fastest wins; of two as fast, the one that lasts longer.
+                        if (p.Bloodlust == null || e.Percent > p.Bloodlust.Percent || (e.Percent == p.Bloodlust.Percent && e.Ticks > p.Bloodlust.Ticks)) p.Bloodlust = e;
                         break;
                     case TechEffectType.GiantSlayer:
                         // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.

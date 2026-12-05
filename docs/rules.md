@@ -1495,6 +1495,23 @@ food and 50 wood, 40 seconds, needs Grisly trophies; a `run_down` tech effect wi
   "thick hide"; `print` counts `hide_hits` and `hide_turned`. Computer players research it after Run them down. The
   number is a first guess for playtesting.
 
+### Bloodlust
+
+`src/Sim/Units/CombatSystem.Bloodlust.cs` (tests in `BloodlustTests`): the Orcs' **Bloodlust** tech
+(`orc_bloodlust`, 50 food and 50 wood, 40 seconds, needs Run them down; a `bloodlust` tech effect with `percent` and
+`seconds`).
+
+- **The lust**: once researched, a unit of theirs that kills an enemy unit (by a blow, a shot, or bleeding out of a
+  wound it cut) moves **30%** faster (`percent`: 30) for **8 seconds** (`seconds`: 8; `BloodlustOf`, used in
+  `UnitMovement.Steer`). Another kill starts the time again; kills do not add up.
+- **Who gains it**: every unit the Orcs own that is not a machine, a cart, a ship or an illusion, nor aboard a ship. A
+  killer that dies in the same tick gains nothing, and neither does killing an illusion or beating a wild monster (an
+  Orc tames those rather than kills them). In a formation on the march, a unit keeps the formation's pace.
+- **So**: a warband let loose in a broken line rolls on from one foe to the next before they can close ranks; with Run
+  them down and Feast of the fallen, the wolf riders that catch the runners stay fed and fast.
+- **In the game**: the tech tree shows a red drop of blood over the speed lines of a charge; `print` counts
+  `bloodlusts`. Computer players research it after Thick hides. The numbers are first guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a
