@@ -626,6 +626,14 @@ public enum TechEffectType : byte
     /// </summary>
     Starsight,
     /// <summary>
+    /// The Deepfolk's Terror from below: a unit of the player's that bursts up out of the ground (see
+    /// <see cref="Units.CombatSystem.Bursting"/>) shakes every hostile unit within the effect's
+    /// <see cref="TechEffect.Radius"/> columns: each loses <see cref="TechEffect.Amount"/> morale, up to
+    /// <see cref="TechEffect.Most"/> from all the hive's units coming up in the same tick (see
+    /// <c>Units/CombatSystem.Terror.cs</c>).
+    /// </summary>
+    Terror,
+    /// <summary>
     /// The Elves' Return to the wood: a unit of the player's (not a machine, cart or ship) that falls leaves a full-grown
     /// tree where it lay, as a treant does, if the ground has room (see <c>Units/CombatSystem.Treants.cs</c>).
     /// </summary>

@@ -146,6 +146,8 @@ public sealed class PlayerEconomy
     internal TechEffect? RingDance;
     /// <summary>The player's Acid blood (<see cref="TechEffectType.AcidBlood"/>), null if their fallen burst with nothing.</summary>
     internal TechEffect? AcidBlood;
+    /// <summary>The player's Terror from below (<see cref="TechEffectType.Terror"/>), null if their units come up out of the ground frightening no one.</summary>
+    internal TechEffect? Terror;
     /// <summary>The player's Barkskin (<see cref="TechEffectType.Barkskin"/>), null if their units by the trees take hits as anyone does.</summary>
     internal TechEffect? Barkskin;
     /// <summary>The player's Hearth and home (<see cref="TechEffectType.Hearth"/>), null if their units at home take hits as anyone does.</summary>

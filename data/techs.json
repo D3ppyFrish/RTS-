@@ -134,6 +134,9 @@
 //                                         cost, into their storage nearest where it fell (see "Hive larder" in docs/rules.md)
 //   hewn_stone    { percent }             every hit on a building of the player's (blow, shot, blast, fire or lightning)
 //                                         deals percent less, at least 1 (see "Deep-hewn stone" in docs/rules.md)
+//   terror        { radius, morale, most }  a unit of the player's bursting up out of the ground takes morale from every
+//                                         enemy unit within radius columns, up to most from each in one tick (see "Terror
+//                                         from below" in docs/rules.md)
 //   teeming       { amount }              every batch of the player's that hatches several units at once (a "batch" over 1 in
 //                                         units.json) hatches amount more, for the same cost and time (see "Teeming brood"
 //                                         in docs/rules.md)
@@ -307,6 +310,9 @@
   { "id": "deep_acid_blood", "icon": "acid_blood", "name": "Acid blood", "faction": "deepfolk", "description": "The hive's blood is the spitters' acid. A fighting unit of yours that dies in a fight bursts, splashing every enemy within 2 columns: for 8 seconds every blow and shot that lands on them deals 25% more. The front rank that dies on the enemy's spears leaves them raw for the rank behind.",
     "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_acid" ],
     "effects": [ { "type": "acid_blood", "radius": 2, "percent": 25, "seconds": 8 } ] },
+  { "id": "deep_terror", "icon": "terror_below", "name": "Terror from below", "faction": "deepfolk", "description": "Nothing frightens a soldier like the ground opening under his feet. Each unit of yours that bursts up out of the ground costs every enemy within 4 columns 6 morale, up to 60 at once however many come up. A wave alone leaves fresh troops shaken but standing; the first of them to fall to it sends the rest running.",
+    "cost": { "food": 60, "wood": 50 }, "researchTime": 40, "requires": [ "deep_trails" ],
+    "effects": [ { "type": "terror", "radius": 4, "morale": 6, "most": 60 } ] },
 
   { "id": "elf_thornwood", "icon": "grow_forest", "name": "Thornwood", "faction": "elves", "description": "The druids sing thorns into the living walls: every blow struck at one from close up costs the striker 4 hit points. Arrows and siege engines are not hurt, but sappers and soldiers who hack at the hedge bleed for it.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40,

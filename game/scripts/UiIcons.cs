@@ -752,6 +752,12 @@ public static class UiIcons
             "..kkkkk.....", ".kbbbbbk....", "kkbbbbbbkk..", "..kb..kb....", ".kb....kb...", "kk......kk..",
         },
         // Teeming brood (the Deepfolk): a heap of pale eggs, more than can be counted, on the brood chamber's earth.
+        // Terror from below (the Deepfolk): sickle claws bursting up through cracked earth, the ground flying.
+        ["terror_below"] = new[]
+        {
+            ".B........B.", "B...k..k...B", "...kw..wk...", "...kw..wk...", "..kww..wwk..", "..kw....wk..",
+            ".kwk....kwk.", "bbkbbkkbbkbb", "kbBk.bb.kBbk", "kbbk.Bb.kbbk", "kBbbbbbbbbBk", "kkkkkkkkkkkk",
+        },
         // Acid blood (the Deepfolk): a burst insect shell, green acid spraying out of it in every direction.
         ["acid_blood"] = new[]
         {

@@ -302,6 +302,7 @@ public sealed partial class CombatSystem
         StepPlague();
         StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
         Rally();
+        StepTerror(); // the Deepfolk's Terror from below (CombatSystem.Terror.cs)
         StepSwarm();
         StepLoneBlade(); // Clan Kage's Lone blade (CombatSystem.LoneBlade.cs)
         StepDrums();
@@ -1202,7 +1203,11 @@ public sealed partial class CombatSystem
             if (!look) continue;
             bool under = u.Aboard[i] == 0 && VisionSystem.Covered(World, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt());
             if (under) u.BurstLeft[i] = 0;
-            else if (u.Burrowed[i]) u.BurstLeft[i] = BurstSeconds * Tps;
+            else if (u.Burrowed[i])
+            {
+                u.BurstLeft[i] = BurstSeconds * Tps;
+                _risen.Add(u.Id[i]); // the Deepfolk's Terror from below (CombatSystem.Terror.cs)
+            }
             u.Burrowed[i] = under;
         }
     }
