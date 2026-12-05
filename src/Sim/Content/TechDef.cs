@@ -606,6 +606,12 @@ public enum TechEffectType : byte
     /// </summary>
     GiantSlayer,
     /// <summary>
+    /// The Dwarves' Bring down the roof: units of these types (a <see cref="TechEffect.Role"/> or <see cref="TechEffect.Unit"/>)
+    /// knock the props out from under the roof of a tunnel or cave near them, and it comes down on whoever is under it (see
+    /// <c>Units/CombatSystem.CaveIn.cs</c>, <see cref="CaveInRules"/>).
+    /// </summary>
+    CaveIn,
+    /// <summary>
     /// The Fey's Fairy tithe: an enemy unit that bleeds (not a machine, ship, golem, illusion or wild monster) killed by a
     /// unit of the player's gives the player <see cref="TechEffect.Amount"/> mana (see <c>Units/CombatSystem.Tithe.cs</c>).
     /// </summary>

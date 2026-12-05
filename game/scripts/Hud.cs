@@ -119,7 +119,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -903,6 +903,18 @@ public partial class Hud : CanvasLayer
         _wardButton.Pressed += () => _control.ToggleWard();
         _wardButton.Visible = false;
         column.AddChild(_wardButton);
+
+        var cave = _sim.Content.Combat.CaveIn;
+        _caveInButton = MakeToolButton("Bring down the roof  [Shift+N]");
+        _caveInButton.Name = "cave_in";
+        _caveInButton.Icon = UiIcons.Get("cave_in");
+        _caveInButton.TooltipText = $"Click a spot in a tunnel or cave up to {cave.Range} columns from a sapper, more than {cave.Radius} from where it stands: " +
+            $"it knocks the props out and the roof comes down {cave.Radius} columns round, crushing whoever is under it and choking the way " +
+            $"with rubble. Only a roof at most {cave.Reach} levels over the floor comes down. Each sapper then needs " +
+            $"{cave.WaitTicks / Simulation.TicksPerSecond} seconds. (Dwarves, needs Bring down the roof.)";
+        _caveInButton.Pressed += () => _control.ToggleCaveIn();
+        _caveInButton.Visible = false;
+        column.AddChild(_caveInButton);
         var sabotage = _sim.Content.Combat.Sabotage;
         _sabotageButton = MakeToolButton("Sabotage  [Ctrl+N]");
         _sabotageButton.Name = "sabotage";
@@ -1886,6 +1898,30 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The Bring down the roof button: shown with sappers that can bring down a roof selected, greyed out with the seconds
+    /// left until the first is ready.
+    /// </summary>
+    private void RefreshCaveIn()
+    {
+        var sappers = _control.OwnCollapsers();
+        bool tool = _control.Tool == PlayerControl.ToolMode.CaveIn;
+        _caveInButton.Visible = sappers.Count > 0 || tool;
+        _caveInButton.SetPressedNoSignal(tool);
+        if (sappers.Count == 0) return;
+        var u = _sim.Units;
+        int wait = int.MaxValue, ready = 0;
+        foreach (int id in sappers)
+        {
+            int i = u.IndexOf(id);
+            if (_sim.Combat.ReadyToCaveIn(i)) ready++;
+            else wait = Math.Min(wait, Math.Max(1, u.CaveWait[i]));
+        }
+        _caveInButton.Disabled = ready == 0 && !tool;
+        _caveInButton.Text = ready == 0 && wait != int.MaxValue ? $"Roof ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : "Bring down the roof  [Shift+N]";
+    }
+
+    /// <summary>
     /// The Shadow step button: shown with shadow casters that can step selected, greyed out with the seconds left until
     /// the first is ready, or the mana it needs.
     /// </summary>
@@ -2086,6 +2122,7 @@ public partial class Hud : CanvasLayer
         RefreshSlumber();
         RefreshCurse();
         RefreshWard();
+        RefreshCaveIn();
         RefreshFairyPath();
         RefreshSabotage();
         RefreshClimb();
@@ -3113,6 +3150,19 @@ public partial class Hud : CanvasLayer
                            _ => "Rune of warding: click a spot near a runesmith",
                        }) +
                        $"\nBlows on your units within {rules.Radius} columns of it deal {rules.Cut}% less for {rules.Ticks / Simulation.TicksPerSecond} seconds   Right click or Esc to stop";
+            }
+            case PlayerControl.ToolMode.CaveIn:
+            {
+                var rules = _sim.Content.Combat.CaveIn;
+                return (_control.CaveInHere() switch
+                       {
+                           CaveInResult.Ok => "Bring down the roof: click to bring it down here",
+                           CaveInResult.TooFar => $"Bring down the roof: too far (at most {rules.Range} columns from a ready sapper)",
+                           CaveInResult.TooClose => $"Bring down the roof: the sapper would be under it (more than {rules.Radius} columns off)",
+                           CaveInResult.NoRoof => $"Bring down the roof: no tunnel or cave roof here at the sapper's level (at most {rules.Reach} levels up)",
+                           _ => "Bring down the roof: click a tunnel or cave near a sapper",
+                       }) +
+                       $"\nThe roof comes down {rules.Radius} columns round, crushing whoever is under it   Right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Gaze:
             {

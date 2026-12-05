@@ -576,6 +576,13 @@ public sealed record SlumberCommand(int PlayerId, int[] Units, int X, int Z) : U
 public sealed record WardCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
 
 /// <summary>
+/// Bring down the roof (the Dwarves' sappers, see <see cref="Content.TechEffectType.CaveIn"/>): the ready sapper among the
+/// units nearest column (<paramref name="X"/>, <paramref name="Z"/>), standing clear of it, knocks the props out and the roof
+/// of the tunnel or cave there comes down on whoever is under it (see <c>Units/CombatSystem.CaveIn.cs</c>).
+/// </summary>
+public sealed record CaveInCommand(int PlayerId, int[] Units, int X, int Z) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
 /// Fairy paths (the Fey's, see <see cref="Content.TechEffectType.FairyPaths"/>): the units standing by one of their
 /// player's finished fairy rings that is ready step through it and come out round the fairy ring <paramref name="Ring"/>
 /// (a building id), another of the player's, finished. Each unit costs mana; each ring they went through then rests a

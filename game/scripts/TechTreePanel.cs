@@ -238,6 +238,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Watchers => $"Your units hiding see {e.Percent}% further",
         TechEffectType.LickWounds => $"Your units hiding heal {e.Percent}% of their hit points a second, at once",
         TechEffectType.CombinedArms => $"Your fighting units with yours of {e.Amount} other kinds within {e.Radius} blocks strike {e.Percent}% harder",
+        TechEffectType.CaveIn => $"{Who(e)} can bring down the roof of a tunnel or cave on whoever is under it",
         TechEffectType.Vengeance => $"When a unit of yours falls, yours within {e.Radius} blocks strike {e.Percent}% harder for {e.Ticks / Simulation.TicksPerSecond} seconds",
         TechEffectType.LoneBlade => $"Your units with none of yours within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.NightRun => $"Your units out of the daylight (night, underground, the wilds, the dark) move {e.Percent}% faster",

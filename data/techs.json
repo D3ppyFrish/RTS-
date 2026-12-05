@@ -97,6 +97,9 @@
 //   tunnel_fight  { percent }             a blow or shot of a unit of the player's (not a machine, cart or ship) standing
 //                                         underground that lands on an enemy unit deals percent more (see "Tunnel fighters"
 //                                         in docs/rules.md)
+//   cave_in       { role or unit }        those units can bring down the roof of a tunnel or cave near them on whoever is
+//                                         under it (how far and how much: "caveIn" in data/roles.json; see "Bring down the
+//                                         roof" in docs/rules.md)
 //   sun_warmed    { percent }             a cold-blooded unit of the player's (not a machine, cart or ship) standing in the
 //                                         daylight and not chilled strikes percent harder (see "Sun-warmed blood" in
 //                                         docs/rules.md)
@@ -482,6 +485,9 @@
   { "id": "dwarf_vengeance", "icon": "vengeance", "name": "Avenge the fallen", "faction": "dwarves", "description": "A dwarf who sees his kin cut down does not mourn until the fight is over. When a unit of yours falls, every unit of yours within 6 blocks of where it fell swears vengeance: for 10 seconds every blow and shot it lands hits a quarter harder. Another death starts the time again, but two do not add up. A line that loses its front rank fights on harder for it, so the enemy that breaks into a dwarf hold pays for every step; a dwarf alone has nobody near to avenge him.",
     "cost": { "food": 50, "iron": 10 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
     "effects": [ { "type": "vengeance", "radius": 6, "percent": 25, "seconds": 10 } ] },
+  { "id": "dwarf_cave_in", "icon": "cave_in", "name": "Bring down the roof", "faction": "dwarves", "description": "Every dwarf hold is dug with the means of its own ruin built in: props that one blow knocks out. A sapper of yours can bring down the roof of a tunnel or cave up to 8 blocks off, 2 blocks round the spot, as long as he stands clear of it himself: the rock over it comes down on whoever is under it, crushing them, and chokes the way with rubble that has to be dug out again. Enemy sappers coming at your hold from below, Deepfolk burrowing in, a war band caught in a cave: the mountain falls on them all. Each sapper then needs 60 seconds before the next.",
+    "cost": { "food": 50, "wood": 60 }, "researchTime": 40, "requires": [ "dwarf_grudges", "sapping" ],
+    "effects": [ { "type": "cave_in", "unit": "sapper" } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).

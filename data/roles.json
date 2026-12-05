@@ -90,6 +90,13 @@
 // standing on it deals "cut" percent less, after armour and shields. Runes do not add up. Each runesmith then waits "wait"
 // seconds before the next. First guesses for playtesting.
 //
+// caveIn: units that can bring down a roof (a tech's cave_in effect, the Dwarves' Bring down the roof, their sappers)
+// knock the props out from under the roof of a tunnel or cave whose middle is up to "range" columns off and more than
+// "radius" columns from where they stand: in every column within "radius" of the middle where the floor is open and
+// natural rock or earth hangs over it no more than "reach" levels up, the "depth" blocks of it from the roof up come
+// down, crushing whoever they land on and choking the way with rubble. Each sapper then waits "wait" seconds. First
+// guesses for playtesting.
+//
 // march: units that can be pushed on a forced march (a tech's forced_march effect, the Settlers' Forced march) walk
 // "speed" percent faster for "time" seconds, keeping their orders; then they are winded for "winded" seconds, walking at
 // "pace" percent of their pace, their blows and shots dealing "blow" percent. Each can be pushed again "wait" seconds
@@ -122,6 +129,7 @@
   "march": { "time": 20, "speed": 50, "winded": 20, "pace": 70, "blow": 75, "wait": 90 },
   "slumber": { "range": 10, "radius": 3, "height": 2, "time": 10, "most": 12, "mana": 30, "wait": 60 },
   "ward": { "range": 8, "radius": 3, "height": 2, "time": 15, "cut": 35, "mana": 25, "wait": 50 },
+  "caveIn": { "range": 8, "radius": 2, "reach": 4, "depth": 2, "wait": 60 },
   "climb": { "time": 1, "height": 10, "reach": 2 },
   "cutRoads": { "time": 5, "radius": 2, "guard": 3, "wait": 30 },
   "plague": { "time": 24, "damage": 1, "spread": 2, "every": 4, "immune": 60 },

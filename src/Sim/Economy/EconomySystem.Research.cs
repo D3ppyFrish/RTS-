@@ -517,6 +517,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's units of this type can carve runes of warding (a <see cref="TechEffectType.Ward"/> tech).</summary>
     public bool CanWard(int player, UnitDef def) => Find(player)?.Ward[def.Index] ?? false;
 
+    /// <summary>True if the player's units of this type can bring down the roof of a tunnel or cave (a <see cref="TechEffectType.CaveIn"/> tech).</summary>
+    public bool CanCaveIn(int player, UnitDef def) => Find(player)?.CaveIn[def.Index] ?? false;
+
     /// <summary>True if the player's units of this type swarm (a <see cref="TechEffectType.Swarm"/> tech, the Deepfolk's Swarm frenzy).</summary>
     public bool Swarms(int player, UnitDef def) => Find(player) is { SwarmPercent: > 0 } p && p.Swarm[def.Index];
 
@@ -681,6 +684,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.Curse);
         Array.Clear(p.Slumber);
         Array.Clear(p.Ward);
+        Array.Clear(p.CaveIn);
         Array.Clear(p.Swarm);
         Array.Clear(p.AcidPercent);
         Array.Clear(p.StaggerTicks);
@@ -941,6 +945,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Ward:
                         foreach (var d in units)
                             if (e.AppliesTo(d)) p.Ward[d.Index] = true;
+                        break;
+                    case TechEffectType.CaveIn:
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.CaveIn[d.Index] = true;
                         break;
                     case TechEffectType.Felling:
                     case TechEffectType.Prospecting:
