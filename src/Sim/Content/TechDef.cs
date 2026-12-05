@@ -643,6 +643,12 @@ public enum TechEffectType : byte
     /// </summary>
     Swim,
     /// <summary>
+    /// The Reptilians' Torpor: a cold-blooded unit of the player's that is chilled (<c>CombatSystem.Chilled</c>: in the
+    /// cold of the night or the hills and not by their basking stones) takes <see cref="TechEffect.Percent"/> less from
+    /// every blow and shot (see <c>Units/CombatSystem.Torpor.cs</c>).
+    /// </summary>
+    Torpor,
+    /// <summary>
     /// The Elves' Starsight: a unit of the player's (not a machine, cart or ship) is not held back by the dark: from dusk
     /// to dawn it sees as far as by day and its shots miss no more often than by day (see
     /// <c>Units/CombatSystem.Starsight.cs</c>).

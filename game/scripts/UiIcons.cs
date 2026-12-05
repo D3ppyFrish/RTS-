@@ -727,6 +727,12 @@ public static class UiIcons
             "kk........kk", "kbkkkkkkkkbk", ".kGgGggGgGk.", ".kgGgrgGggk.", ".kGgGgrGgGk.", ".kgGggGgGgk.",
             ".kGgGgGgggk.", ".kgGgggGgGk.", ".kkkkkkkkkk.", "kb..w.....bk", "kk...lb...kk", "......lbB...",
         },
+        // Torpor (the Reptilians): a green lizard curled asleep under a grey stone, frost over it.
+        ["torpor"] = new[]
+        {
+            "..t.t.......", "...w........", "..t.t.......", "....kkkkkk..", "...kSsSsSSk.", "..kSsSsSsSSk",
+            ".kSkkkkkkkSk", ".kk.kGGGk.kk", "...kGgygGk..", "..kGgGkGgGk.", "..kgGgGgGgk.", "...kkkkkkk..",
+        },
         // Swift swimmers (the Reptilians): a lizard's back and tail low in the blue water, a white wake behind it.
         ["swift_swimmers"] = new[]
         {

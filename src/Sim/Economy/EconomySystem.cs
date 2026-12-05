@@ -198,6 +198,8 @@ public sealed class PlayerEconomy
     internal int ThickHidesPercent;
     /// <summary>The player's Swift swimmers (<see cref="TechEffectType.Swim"/>): percent faster their amphibious units move in the water, 0 if none.</summary>
     internal int SwimPercent;
+    /// <summary>The player's Torpor (<see cref="TechEffectType.Torpor"/>): percent less hits on their chilled cold-blooded units deal, 0 if none.</summary>
+    internal int TorporPercent;
     /// <summary>The player's Teeming brood (<see cref="TechEffectType.Teeming"/>): how many more each batch of theirs hatches, 0 if none.</summary>
     internal int TeemingExtra;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>
