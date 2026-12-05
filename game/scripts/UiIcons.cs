@@ -941,6 +941,12 @@ public static class UiIcons
             "............", "......kkk...", ".....kbbbk..", "....kbBBbk..", "....kbBBbk..", "kk..kbBBbk..",
             "kgkkkkbbbk..", ".kgGgggkk...", "kgkkkkbbbk..", "kk..kbbbbk..", ".....kkkk...", "............",
         },
+        // The quarry (the Fey): a white stag's antlers over a spear driven down at a drop of blood.
+        ["hunt_quarry"] = new[]
+        {
+            "w..w....w..w", ".ww......ww.", "..wwwkkwww..", "....kssk....", "....kssk....", ".....ll.....",
+            ".....ll.....", ".....ll.....", ".....ll.....", ".....rr.....", "....rrRr....", ".....RR.....",
+        },
         // Far shot (the Elves): a long arrow in flight, its fletching at the bottom left, its head at the top right.
         ["far_shot"] = new[]
         {

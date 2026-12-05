@@ -1952,6 +1952,24 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.HuntQuarry:
+                    {
+                        // { "type": "hunt_quarry", "unit": "wild_huntsman", "below": 50, "percent": 50 }: a blow of a matching
+                        // unit that lands on an enemy unit at or below "below" percent of its hit points deals "percent" more.
+                        o.Keys("type", "role", "unit", "below", "percent");
+                        UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
+                        var unitId = o.Str("unit", false);
+                        UnitDef? unit = null;
+                        if (unitId != null && !_db.TryGetUnit(unitId, out unit))
+                            o.Error($"\"unit\" is \"{unitId}\", which is not a unit");
+                        if (role != null && unitId != null) o.Error("give a \"role\" or a \"unit\", not both");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Role = role, Unit = unit,
+                            Amount = o.Int("below", 1, 99, 0, required: true), Percent = o.Int("percent", 1, 200, 0, required: true),
+                        });
+                        break;
+                    }
                     case TechEffectType.Mischief:
                     {
                         // { "type": "mischief", "unit": "sprite", "percent": 50 }: a blow of a matching unit that lands on an
