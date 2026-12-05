@@ -687,6 +687,11 @@ public enum TechEffectType : byte
     /// points every second, even in a fight (see <c>Units/CombatSystem.Heartwood.cs</c>).
     /// </summary>
     Heartwood,
+    /// <summary>
+    /// The Deepfolk's Gnawing jaws: a blow struck close up by a unit of the player's at an enemy building (not a shot or a
+    /// blast) lands <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.Gnaw.cs</c>).
+    /// </summary>
+    Gnaw,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

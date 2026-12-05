@@ -997,6 +997,7 @@ public sealed partial class CombatSystem
             int damage = BuildingDamage(def, b.Def, AttackOf(i, def));
             int undermine = UndermineOf(i); // a sapper near a hero that works the breach
             if (undermine > 0) damage = damage * (100 + undermine) / 100;
+            damage = Gnaw(i, b, damage); // the Deepfolk's Gnawing jaws (CombatSystem.Gnaw.cs)
             AddShot(i, def, Clamp(u.X[i], b.X, b.MaxX + 1), b.Y + 1, Clamp(u.Z[i], b.Z, b.MaxZ + 1));
             _sim.Evolution.Damaged(i, damage);
             HitBuilding(b, damage, i, def.Role == UnitRole.Sapper || def.Ram, def.Blast);

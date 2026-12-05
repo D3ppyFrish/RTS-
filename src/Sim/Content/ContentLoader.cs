@@ -2154,6 +2154,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
                         break;
+                    case TechEffectType.Gnaw:
+                        // { "type": "gnaw", "percent": 100 }: a blow struck close up by the player's units at an enemy building lands "percent" harder.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
                     case TechEffectType.Torpor:
                         // { "type": "torpor", "percent": 25 }: a blow or shot landing on the player's chilled cold-blooded units deals "percent" less.
                         o.Keys("type", "percent");

@@ -202,6 +202,8 @@ public sealed class PlayerEconomy
     internal int SwimPercent;
     /// <summary>The player's Torpor (<see cref="TechEffectType.Torpor"/>): percent less hits on their chilled cold-blooded units deal, 0 if none.</summary>
     internal int TorporPercent;
+    /// <summary>The player's Gnawing jaws (<see cref="TechEffectType.Gnaw"/>): percent harder their blows close up at enemy buildings land, 0 if none.</summary>
+    internal int GnawPercent;
     /// <summary>The player's Teeming brood (<see cref="TechEffectType.Teeming"/>): how many more each batch of theirs hatches, 0 if none.</summary>
     internal int TeemingExtra;
     /// <summary>The player's Shed tail (<see cref="TechEffectType.ShedTail"/>), null if their units shed none.</summary>

@@ -1598,7 +1598,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood and Terror from below (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood, Terror from below and Gnawing jaws (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1673,10 +1673,20 @@ have no magic and their units are weak one on one; they win by surprise and numb
   Burrowers lead the way; a swarm that follows one under a wall comes up among the defenders and breaks them. The
   numbers are first guesses for playtesting.
 
+- **Gnawing jaws** (`deep_jaws`, after Swarm frenzy, 60 food and 50 wood, 40 seconds; a `gnaw` tech effect with `percent`,
+  `Units/CombatSystem.Gnaw.cs`, `GnawTests`): the hive chews through wood and earth as the termite does. Once researched,
+  every blow a unit of theirs strikes **from close up** at a building hostile to them (a wall, gate, tower or any other,
+  finished or still going up) lands **twice as hard** (`percent`: 100; `GnawOf`, `Gnaw` in `Hit`, after a hero's
+  undermining and before a curse or the Dwarves' deep-hewn stone). Skitterlings, burrowers and workers gnaw; a
+  spitter's spit, a blast, machines, carts and ships gain nothing. Thick walls still turn most of a blow struck at them
+  (see Walls and gates above), so a swarm at the wall brings it down in about half the time, not in a
+  moment; burrowers still go under it quicker. There is no unit panel note, so the panel keeps its width; `print`
+  counts `gnawed_hits` and `gnawed_more`. The number is a first guess for playtesting.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood and Terror from below right after Molting; their waves already go in packed
+They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood, Terror from below and Gnawing jaws right after Molting; their waves already go in packed
 together, one behind another along the same way.
 
 ## The Elves
