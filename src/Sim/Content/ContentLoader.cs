@@ -2145,6 +2145,11 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
                         break;
+                    case TechEffectType.Torpor:
+                        // { "type": "torpor", "percent": 25 }: a blow or shot landing on the player's chilled cold-blooded units deals "percent" less.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 90, 0, required: true) });
+                        break;
                     case TechEffectType.Swim:
                         // { "type": "swim", "percent": 33 }: the player's amphibious units in the water move "percent" faster.
                         o.Keys("type", "percent");

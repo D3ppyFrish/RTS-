@@ -327,6 +327,12 @@ public sealed partial class EconomySystem
     public int ThickHidesPercent(int player) => Find(player)?.ThickHidesPercent ?? 0;
 
     /// <summary>
+    /// Percent less a blow or shot landing on one of the player's chilled cold-blooded units deals, for their Torpor (a
+    /// <see cref="TechEffectType.Torpor"/> tech); 0 if they have none.
+    /// </summary>
+    public int TorporPercent(int player) => Find(player)?.TorporPercent ?? 0;
+
+    /// <summary>
     /// Percent faster the player's amphibious units move with their feet in the water, for their Swift swimmers (a
     /// <see cref="TechEffectType.Swim"/> tech); 0 if they have none.
     /// </summary>
@@ -631,6 +637,7 @@ public sealed partial class EconomySystem
         p.SunWarmedPercent = 0;
         p.LowWaterPercent = 0;
         p.ThickHidesPercent = 0;
+        p.TorporPercent = 0;
         p.SwimPercent = 0;
         p.TeemingExtra = 0;
         p.ShedTail = null;
@@ -760,6 +767,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;
                     case TechEffectType.LowWater: p.LowWaterPercent = Math.Max(p.LowWaterPercent, e.Percent); break;
                     case TechEffectType.ThickHides: p.ThickHidesPercent = Math.Max(p.ThickHidesPercent, e.Percent); break;
+                    case TechEffectType.Torpor: p.TorporPercent = Math.Max(p.TorporPercent, e.Percent); break;
                     case TechEffectType.Swim: p.SwimPercent = Math.Max(p.SwimPercent, e.Percent); break;
                     case TechEffectType.Terror:
                         // Several: the one that takes the most morale at once, then the one that takes the most from each.
