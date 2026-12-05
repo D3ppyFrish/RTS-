@@ -245,6 +245,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Terror => $"Your units bursting up out of the ground cost every enemy within {e.Radius} columns {e.Amount} morale, up to {e.Most} at once",
         TechEffectType.Teeming => $"Every batch your units hatch in has {e.Amount} more in it, for the same cost and wait",
         TechEffectType.Larder => $"Your units that die in a fight give back {e.Percent}% of the food they cost, into your nearest storehouse",
+        TechEffectType.Bloodlust => $"Your units that kill an enemy move {e.Percent}% faster for {e.Ticks / Simulation.TicksPerSecond} seconds",
         TechEffectType.Feast => $"Your units that kill an enemy get back {e.Percent}% of their hit points at once",
         TechEffectType.Plunder => $"An enemy building your units knock down gives you {e.Percent}% of what it cost",
         TechEffectType.Tithe => $"Every enemy your units kill pays you a tithe of {e.Amount} mana",

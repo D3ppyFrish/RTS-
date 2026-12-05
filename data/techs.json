@@ -132,6 +132,8 @@
 //   vengeance     { radius, percent, seconds }  when a unit of the player's (not a machine, cart or ship) falls, every
 //                                         unit of theirs (not a machine, cart or ship) within radius columns strikes percent
 //                                         harder for seconds (see "Avenge the fallen" in docs/rules.md)
+//   bloodlust     { percent, seconds }    a unit of the player's (not a machine, cart or ship) that kills an enemy unit moves
+//                                         percent faster for seconds (see "Bloodlust" in docs/rules.md)
 //   lone_blade    { radius, percent }     a unit of the player's (not a machine or ship) with no other unit of theirs within
 //                                         radius columns strikes percent harder (see "Lone blade" in docs/rules.md)
 //   watchers      { percent }             a unit of the player's that is hiding (standing still with camouflage) sees percent
@@ -300,6 +302,9 @@
   { "id": "orc_thick_hides", "icon": "thick_hides", "name": "Thick hides", "faction": "orcs", "description": "Orcs grow up scarred and tough, and they go to war in the raw hides of the beasts they hunt. An arrow, dart, bolt or stone that lands on one of your units deals a quarter less, the hide taking its sting. Walk the warband through the volleys and into the archers; once it is close, a blade cuts an orc as easily as anyone.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40, "requires": [ "orc_blood_rage" ],
     "effects": [ { "type": "thick_hides", "percent": 25 } ] },
+  { "id": "orc_bloodlust", "icon": "bloodlust", "name": "Bloodlust", "faction": "orcs", "description": "The taste of a kill only makes an orc hungry for the next. A unit of yours that kills an enemy unit, by blow, shot or bleeding, runs 30% faster for 8 seconds, and every kill starts the time again. Let a warband loose in a broken line and it rolls on from one foe to the next before they can close ranks.",
+    "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "orc_run_down" ],
+    "effects": [ { "type": "bloodlust", "percent": 30, "seconds": 8 } ] },
   { "id": "deep_chitin", "icon": "molt", "name": "Molting", "faction": "deepfolk", "description": "A badly hurt hive insect (a quarter of its life or less) can shed its shell: it stands still and heals back to full over 15 seconds, but while molting and for 30 seconds after it has no armour, takes half as much again from every hit and walks slower. One left idle out of the fight molts by itself. Pull a beaten swarm back, cover it, and send it in again.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40,
     "effects": [ { "type": "molt", "role": "line_infantry" }, { "type": "molt", "role": "ranged" }, { "type": "molt", "role": "sapper" } ] },
