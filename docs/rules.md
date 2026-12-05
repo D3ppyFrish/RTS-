@@ -1878,12 +1878,24 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   giant says "a giant to your axes"; `print` counts
   `giant_slayer_hits`; the tech tree shows a giant's skull over a dwarf axe. Computer players research it after
   Deep-hewn stone. 50 food and 50 wood. The numbers are first guesses for playtesting.
+- **Avenge the fallen** (`dwarf_vengeance`, after the Book of Grudges; the `vengeance` tech effect with a `radius`, a
+  `percent` and `seconds`, `Units/CombatSystem.Vengeance.cs`, `VengeanceTests`; the numbers in the effect in
+  `data/techs.json`): a dwarf who sees his kin cut down does not mourn until the fight is over. When a unit of theirs
+  falls (not a machine, cart or ship, not an illusion, not aboard), every unit of theirs still standing within **6
+  columns** of where it fell (and 4 levels up or down), and also no machine, cart or ship, swears vengeance: for **10
+  seconds** it strikes **25% harder**, blows and shots, on units and buildings alike (`VengeanceOf`, used in
+  `AttackOf`; `UnitStore.Avenging`/`AvengeMore`, cooling in `StepVengeance`; sworn in `Avenge`, from `Resolve`).
+  Another death starts the time again; two do not add up, the stronger holds. Allies' units and other players gain
+  nothing. A line that loses its front rank fights on harder for it; a dwarf alone has nobody near to avenge him. The
+  unit panel says "avenging the fallen"; `print` counts `avenging`, `avengings` and `vengeful_blows`; the tech tree
+  shows a dwarf axe raised over a fallen horned helm. Computer players research it after Giant-slayers. 50 food and 10
+  iron. The numbers are first guesses for playtesting.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
 (`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.

@@ -266,6 +266,13 @@ public sealed partial class EconomySystem
     public TechEffect? CombinedArms(int player) => Find(player)?.CombinedArms;
 
     /// <summary>
+    /// The player's Avenge the fallen (a <see cref="TechEffectType.Vengeance"/> tech: when a unit of theirs falls, every unit
+    /// of theirs within <see cref="TechEffect.Radius"/> columns strikes <see cref="TechEffect.Percent"/> harder for
+    /// <see cref="TechEffect.Ticks"/>), null if they have none.
+    /// </summary>
+    public TechEffect? Vengeance(int player) => Find(player)?.Vengeance;
+
+    /// <summary>
     /// The player's Giant-slayers (a <see cref="TechEffectType.GiantSlayer"/> tech: their hits on an enemy unit whose kind
     /// has <see cref="TechEffect.Amount"/> or more hit points deal <see cref="TechEffect.Percent"/> more), null if they have none.
     /// </summary>
@@ -595,6 +602,7 @@ public sealed partial class EconomySystem
         p.RunDownPercent = 0;
         p.LoneBlade = null;
         p.CombinedArms = null;
+        p.Vengeance = null;
         p.GiantSlayer = null;
         p.TitheMana = 0;
         p.TunnelFightPercent = 0;
@@ -709,6 +717,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.CombinedArms:
                         // The hardest blow wins; of two as hard, the one that asks fewer kinds beside it.
                         if (p.CombinedArms == null || e.Percent > p.CombinedArms.Percent || (e.Percent == p.CombinedArms.Percent && e.Amount < p.CombinedArms.Amount)) p.CombinedArms = e;
+                        break;
+                    case TechEffectType.Vengeance:
+                        // The hardest blow wins; of two as hard, the one that reaches further.
+                        if (p.Vengeance == null || e.Percent > p.Vengeance.Percent || (e.Percent == p.Vengeance.Percent && e.Radius > p.Vengeance.Radius)) p.Vengeance = e;
                         break;
                     case TechEffectType.GiantSlayer:
                         // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.

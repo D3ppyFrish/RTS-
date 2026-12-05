@@ -989,6 +989,12 @@ public static class UiIcons
             "...kkkkkk...", "..kllllllk..", ".kllllllllk.", ".klkkllkklk.", ".klkrllrklk.", ".kllllllllk.",
             "..klkllklk..", "..kwkwwkwk..", "kiik.kkkk...", "kIiikkkkkkkk", "kIiiBbbbbbbk", "kIiikkkkkkkk",
         },
+        // Avenge the fallen (the Dwarves): a dwarf axe raised over a fallen kinsman's horned helm, blood at its rim.
+        ["vengeance"] = new[]
+        {
+            ".......kkk..", "......kllk..", ".....kllk...", "....kkBkk...", "...k.kBk....", "....kBk.....",
+            "...kBk......", "w.kkkkkk..w.", "wkSssssSk.w.", ".kSsrrsSkw..", "kSSSSSSSSk..", ".rkkkkkkkr..",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",
