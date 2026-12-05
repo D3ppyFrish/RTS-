@@ -247,6 +247,12 @@ public sealed partial class EconomySystem
     public int LickPercent(int player) => Find(player)?.LickPercent ?? 0;
 
     /// <summary>
+    /// Percent further a hiding unit of the player's sees, for their Watchers in the dark (a
+    /// <see cref="TechEffectType.Watchers"/> tech); 0 if they have none.
+    /// </summary>
+    public int WatchPercent(int player) => Find(player)?.WatchPercent ?? 0;
+
+    /// <summary>
     /// Percent more the player's units' hits on routing enemy units deal, for their Run them down (a
     /// <see cref="TechEffectType.RunDown"/> tech); 0 if they have none.
     /// </summary>
@@ -606,6 +612,7 @@ public sealed partial class EconomySystem
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
         p.LickPercent = 0;
+        p.WatchPercent = 0;
         p.RunDownPercent = 0;
         p.LoneBlade = null;
         p.CombinedArms = null;
@@ -718,6 +725,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.LickWounds: p.LickPercent = Math.Max(p.LickPercent, e.Percent); break;
+                    case TechEffectType.Watchers: p.WatchPercent = Math.Max(p.WatchPercent, e.Percent); break;
                     case TechEffectType.RunDown: p.RunDownPercent = Math.Max(p.RunDownPercent, e.Percent); break;
                     case TechEffectType.LoneBlade:
                         // The hardest blow wins; of two as hard, the one that asks the least room.

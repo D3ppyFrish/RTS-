@@ -201,7 +201,7 @@ public sealed partial class VisionSystem
             _under[i] = under ? (byte)1 : (byte)0;
             if (!owned) continue;
             var def = defs[u.Def[i]];
-            var sight = def.Sight;
+            var sight = _sim.Combat.BaseSight(i, def); // further for Clan Kage's Watchers in the dark (CombatSystem.Watchers.cs)
             // A unit that sees in the dark (the delver) is not held back by night, weather or mist, and sees twice as
             // far underground.
             // A unit with the Elves' Starsight is not held back by night (CombatSystem.Starsight.cs).

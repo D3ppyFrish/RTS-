@@ -739,6 +739,12 @@ public static class UiIcons
             "........g...", ".......ggg..", "........g...", "...ccccc....", "..cCCCCCc...", ".cCsssssCc..",
             "cCswksssCc..", "cSssssssSc..", "cSssssssSScc", ".cSSSSSSSc.P", "..cccccc.PP.", "............",
         },
+        // Watchers in the dark (Clan Kage): a hooded rat's head in the dark, two yellow eyes looking out far.
+        ["watchers"] = new[]
+        {
+            "y..........y", ".y..cccc..y.", "..ccCCCCcc..", ".cCCCCCCCCc.", ".cCyykCkyyCc", ".cCCCCCCCCc.",
+            "..cCCCCCCc..", "...cCCCCc...", "....cCCc....", ".....cc.....", "............", "............",
+        },
         // Combined arms (the Settlers): a spear, a sword and an arrow crossed behind a round shield.
         ["combined_arms"] = new[]
         {
