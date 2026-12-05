@@ -681,6 +681,12 @@ public enum TechEffectType : byte
     /// <c>Units/CombatSystem.HuntQuarry.cs</c>).
     /// </summary>
     HuntQuarry,
+    /// <summary>
+    /// The Elves' Heartwood: a unit of the player's (not a machine, cart or ship) within the effect's
+    /// <see cref="TechEffect.Radius"/> columns of a tree trunk gets back <see cref="TechEffect.Percent"/> of its most hit
+    /// points every second, even in a fight (see <c>Units/CombatSystem.Heartwood.cs</c>).
+    /// </summary>
+    Heartwood,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

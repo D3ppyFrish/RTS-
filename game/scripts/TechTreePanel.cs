@@ -266,6 +266,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.Starsight => "Your units see and aim at night as by day",
         TechEffectType.ReturnToWood => "A unit of yours that falls in the open leaves a full-grown tree where it lay",
         TechEffectType.Hearth => $"Your units within {e.Radius} blocks of one of your town halls or houses take {e.Percent}% less from every hit",
+        TechEffectType.Heartwood => $"Your units within {e.Radius} blocks of a tree trunk heal {e.Percent}% of their hit points a second, even in a fight",
         TechEffectType.Barkskin => $"Your units within {e.Radius} blocks of a tree trunk take {e.Percent}% less from every hit",
         TechEffectType.Veil => $"Your units standing still within {e.Radius} blocks of a tree trunk are hidden",
         TechEffectType.CutRoads => $"Your {(e.Unit?.Name.ToLowerInvariant() ?? "units")} can tear up roads into stone rubble",
