@@ -363,6 +363,12 @@ public static class UiIcons
             "...kkkkkk...", "..kbBbbBbk..", ".kbBbbbbBbk.", "kbbkkkkkkbbk", "kBbkbbbbkbBk", "kbbkbggbkbbk",
             "kbbkbgGbkbbk", "kBbkbbbbkbBk", "kbbkkkkkkbbk", ".kbBbbbbBbk.", "..kbBbbBbk..", "...kkkkkk...",
         },
+        // Heartwood (the Elves): a tree whose trunk glows with golden sap at its heart, under a green crown.
+        ["heartwood"] = new[]
+        {
+            "..GggggggG..", ".GgggGggggG.", ".gggGgggGgg.", "..GggggggG..", "....kBBk....", "....BbbB....",
+            "...kByyBk...", "...kByyBk...", "....BbbB....", "....BbbB....", "..BBbbbbBB..", ".BB.kkkk.BB.",
+        },
         // Wake the wood: a treant's face, glowing eyes in the bark under a crown of leaves, branch arms raised.
         ["treant"] = new[]
         {

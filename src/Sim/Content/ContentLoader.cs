@@ -2114,6 +2114,15 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Heartwood:
+                        // { "type": "heartwood", "radius": 3, "percent": 1 }: the player's units within "radius" columns
+                        // of a tree trunk heal "percent" of their most hit points a second, even in a fight.
+                        o.Keys("type", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Radius = o.Int("radius", 1, 4, 0, required: true), Percent = o.Int("percent", 1, 20, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.LickWounds:
                         // { "type": "lick_wounds", "percent": 2 }: a unit of the player's hiding heals "percent" of its
                         // most hit points a second.

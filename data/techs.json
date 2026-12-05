@@ -141,6 +141,9 @@
 //                                         radius columns strikes percent harder (see "Lone blade" in docs/rules.md)
 //   watchers      { percent }             a unit of the player's that is hiding (standing still with camouflage) sees percent
 //                                         further, through the fog and for finding enemies (see "Watchers in the dark" in docs/rules.md)
+//   heartwood     { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
+//                                         tree trunk heals percent of its most hit points a second, even in a fight (see
+//                                         "Heartwood" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
 //                                         of its most hit points a second, at once (see "Lick their wounds" in docs/rules.md)
 //   larder        { percent }             a unit of the player's that dies in a fight gives back percent of the food one of it
@@ -350,6 +353,9 @@
   { "id": "elf_barkskin", "icon": "barkskin", "name": "Barkskin", "faction": "elves", "description": "The druids teach the glade folk to draw the old trees' strength into their skin. A unit of yours within 3 blocks of a tree trunk takes a quarter less from every blow, arrow and blast that lands on it. Meet a charge at the edge of a wood, hold a grove the druids grew by the road, and the enemy breaks on bark; caught out in the open fields, your army is as soft as anyone's.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_stride", "elf_thornwood" ],
     "effects": [ { "type": "barkskin", "radius": 3, "percent": 25 } ] },
+  { "id": "elf_heartwood", "icon": "heartwood", "name": "Heartwood", "faction": "elves", "description": "The druids teach the glade folk to drink the sap that runs in the old trees' hearts. A unit of yours within 3 blocks of a tree trunk gets back 1% of its most hit points every second, even in the thick of a fight. Hold the edge of a wood and your wardens close their wounds as they fight; send the hurt back under the trees and they mend while the rest hold the line. Out in the open fields they heal as anyone does.",
+    "cost": { "wood": 60, "food": 50 }, "researchTime": 40, "requires": [ "elf_barkskin" ],
+    "effects": [ { "type": "heartwood", "radius": 3, "percent": 1 } ] },
   { "id": "elf_return", "icon": "return_to_wood", "name": "Return to the wood", "faction": "elves", "description": "The druids sing the fallen home. A unit of yours that falls in the open leaves a full-grown tree where it lay, as a treant does, if the ground there has room. Every field your army bleeds on turns to woodland: cover for your archers, a veil and a quick path for your wardens, bark for your skin, and wood for your workers. The enemy who drives you back must cut his way through your dead.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_treants" ],
     "effects": [ { "type": "return_to_wood" } ] },

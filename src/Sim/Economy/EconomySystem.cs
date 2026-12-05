@@ -168,6 +168,8 @@ public sealed class PlayerEconomy
     internal int LarderPercent;
     /// <summary>The player's Night runners (<see cref="TechEffectType.NightRun"/>): percent faster their shadowborn move out of the daylight, 0 if none.</summary>
     internal int NightRunPercent;
+    /// <summary>The player's Heartwood (<see cref="TechEffectType.Heartwood"/>), null if their units by the trees heal as anyone does.</summary>
+    internal TechEffect? Heartwood;
     /// <summary>The player's Lick their wounds (<see cref="TechEffectType.LickWounds"/>): percent their hiding units heal a second, 0 if none.</summary>
     internal int LickPercent;
     /// <summary>The player's Watchers in the dark (<see cref="TechEffectType.Watchers"/>): percent further their hiding units see, 0 if none.</summary>

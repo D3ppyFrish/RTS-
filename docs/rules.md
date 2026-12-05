@@ -1751,6 +1751,17 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   charge at the edge of a wood outlast it; caught in the open fields they are as soft as anyone. The unit panel says
   "barkskin" for a unit that has it now. Computer players research it after Far shot. The numbers are first guesses for
   playtesting.
+- **Heartwood** (`elf_heartwood`, 60 wood and 50 food, 40 seconds, needs Barkskin; the `heartwood` tech effect with a
+  `radius` and a `percent`, `CombatSystem.Heartwood.cs`, `HeartwoodTests`): the druids teach the glade folk to drink the
+  sap of the old trees. Once researched, a unit of theirs within **3 columns of a tree trunk** (as for Woodland stride and
+  Barkskin) gets back **1% of its most hit points every second, even in a fight** (`HeartwoodOf`, a regeneration rate in
+  `StepRecovery`: the higher of it and any other counts, so out of the fight the resting rate still wins where it is
+  faster). It is worked out from where the unit stands as it heals, so a wood felled or burnt down round them takes it
+  away, and a grove the druids grow or the trees of their fallen (Return to the wood) make one. Siege machines, carts,
+  boats, illusions, units aboard a ship and other players' units by the same trees draw no sap. A glade warden holding
+  the edge of a wood mends as it fights, and hurt archers sent back under the trees are whole again in under two
+  minutes. `heartwood` and `heartwood_healed` in `print` count the units healing this way now and the hit points it gave
+  back. Computer players research it after Starsight. The number is a first guess for playtesting.
 - **Return to the wood** (`elf_return`, 60 wood and 40 food, 40 seconds, needs Wake the wood; the `return_to_wood` tech
   effect, `CombatSystem.Treants.cs`, `ReturnToWoodTests`): the druids sing the fallen home. Once researched, a unit of
   theirs that falls leaves a **full-grown tree where it lay**, as a treant does (`ReturnsToWood`, `PlantFallen`,

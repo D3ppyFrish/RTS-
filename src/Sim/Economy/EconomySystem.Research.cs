@@ -186,6 +186,13 @@ public sealed partial class EconomySystem
     public TechEffect? Barkskin(int player) => Find(player)?.Barkskin;
 
     /// <summary>
+    /// The player's Heartwood (a <see cref="TechEffectType.Heartwood"/> tech: within <see cref="TechEffect.Radius"/>
+    /// columns of a tree trunk their units heal <see cref="TechEffect.Percent"/> of their most hit points a second, even in
+    /// a fight), null if they have none.
+    /// </summary>
+    public TechEffect? Heartwood(int player) => Find(player)?.Heartwood;
+
+    /// <summary>
     /// The player's Hearth and home (a <see cref="TechEffectType.Hearth"/> tech: within <see cref="TechEffect.Radius"/>
     /// columns of one of their finished town halls or houses their units take <see cref="TechEffect.Percent"/> less from
     /// every hit), null if they have none.
@@ -615,6 +622,7 @@ public sealed partial class EconomySystem
         p.AcidBlood = null;
         p.Terror = null;
         p.Barkskin = null;
+        p.Heartwood = null;
         p.Hearth = null;
         p.Trails = null;
         p.MoonlightPercent = 0;
@@ -722,6 +730,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.Barkskin:
                         // Several barkskin techs: the one that turns more, then the one that reaches further from the trees.
                         if (p.Barkskin == null || e.Percent > p.Barkskin.Percent || (e.Percent == p.Barkskin.Percent && e.Radius > p.Barkskin.Radius)) p.Barkskin = e;
+                        break;
+                    case TechEffectType.Heartwood:
+                        // Several heartwood techs: the one that heals more, then the one that reaches further from the trees.
+                        if (p.Heartwood == null || e.Percent > p.Heartwood.Percent || (e.Percent == p.Heartwood.Percent && e.Radius > p.Heartwood.Radius)) p.Heartwood = e;
                         break;
                     case TechEffectType.Hearth:
                         // Several hearth techs: the one that turns more, then the one that reaches further from home.

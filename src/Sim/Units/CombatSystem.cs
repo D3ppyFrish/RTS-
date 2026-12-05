@@ -1643,6 +1643,9 @@ public sealed partial class CombatSystem
             // The Fey's wounds close under the moon (CombatSystem.Moonlight.cs).
             int moon = MoonlightOf(i);
             if (moon > regen) regen = moon;
+            // The Elves' wounds close by the trees (CombatSystem.Heartwood.cs).
+            int sap = HeartwoodOf(i);
+            if (sap > regen) regen = sap;
             // Clan Kage's hiding units lick their wounds (CombatSystem.LickWounds.cs).
             int lick = LickOf(i);
             if (lick > regen) regen = lick;
@@ -1661,6 +1664,7 @@ public sealed partial class CombatSystem
             Mend(i, u.Hp[i] - was, u.Hp[i] >= max);
             if (moon > 0) MoonlitHealed += u.Hp[i] - was;
             if (lick > 0) WoundsLicked += u.Hp[i] - was;
+            if (sap > 0) HeartwoodHealed += u.Hp[i] - was;
             u.Mending[i] = u.Hp[i] < max ? mending - Fix64.FromInt(whole * 100) : Fix64.Zero;
         }
     }
