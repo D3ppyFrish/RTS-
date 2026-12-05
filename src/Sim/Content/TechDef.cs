@@ -583,6 +583,12 @@ public enum TechEffectType : byte
     /// </summary>
     LickWounds,
     /// <summary>
+    /// Clan Kage's Watchers in the dark: a unit of the player's that is hiding (<c>CombatSystem.Hiding</c>: standing still
+    /// with camouflage) sees <see cref="TechEffect.Percent"/> further, through the fog of war and for finding enemies (see
+    /// <c>Units/CombatSystem.Watchers.cs</c>).
+    /// </summary>
+    Watchers,
+    /// <summary>
     /// The Orcs' Run them down: a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
     /// broken, running home) deals <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.RunDown.cs</c>).
     /// </summary>

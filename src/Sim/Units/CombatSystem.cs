@@ -530,7 +530,9 @@ public sealed partial class CombatSystem
         bool star = Starsighted(i); // the Elves' Starsight (CombatSystem.Starsight.cs)
         int darkPct = cond.SightPercent(ox, oz, false, star);
         int litPct = cond.Lights.Any ? cond.SightPercent(ox, oz, true, star) : darkPct;
-        Fix64 darkSight = def.Sight * darkPct / 100, litSight = def.Sight * litPct / 100;
+        // Hiding, Clan Kage's Watchers in the dark see further (CombatSystem.Watchers.cs).
+        Fix64 sight = BaseSight(i, def);
+        Fix64 darkSight = sight * darkPct / 100, litSight = sight * litPct / 100;
         // Blinded in a pall of darkness, it sees only what is right beside it (CombatSystem.Darkness.cs).
         if (Blinded(i))
         {
@@ -620,7 +622,7 @@ public sealed partial class CombatSystem
     {
         var c = _sim.Conditions;
         bool lit = c.Lights.Lit(U.X[t].FloorToInt(), U.Z[t].FloorToInt());
-        var s = def.Sight * c.SightPercent(U.X[i].FloorToInt(), U.Z[i].FloorToInt(), lit, Starsighted(i)) / 100;
+        var s = BaseSight(i, def) * c.SightPercent(U.X[i].FloorToInt(), U.Z[i].FloorToInt(), lit, Starsighted(i)) / 100;
         if (Blinded(i)) return Fix64.Min(s, BlindSight); // in a pall of darkness (CombatSystem.Darkness.cs)
         return def.IsRanged && U.Y[i] - U.Y[t] >= HighGround ? s * HighGroundBonus : s;
     }

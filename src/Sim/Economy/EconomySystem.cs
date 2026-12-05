@@ -170,6 +170,8 @@ public sealed class PlayerEconomy
     internal int NightRunPercent;
     /// <summary>The player's Lick their wounds (<see cref="TechEffectType.LickWounds"/>): percent their hiding units heal a second, 0 if none.</summary>
     internal int LickPercent;
+    /// <summary>The player's Watchers in the dark (<see cref="TechEffectType.Watchers"/>): percent further their hiding units see, 0 if none.</summary>
+    internal int WatchPercent;
     /// <summary>The player's Run them down (<see cref="TechEffectType.RunDown"/>): percent more their hits on routing enemies deal, 0 if none.</summary>
     internal int RunDownPercent;
     /// <summary>The player's Lone blade (<see cref="TechEffectType.LoneBlade"/>), null if their units strike alone as any do.</summary>
