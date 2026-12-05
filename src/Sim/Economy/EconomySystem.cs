@@ -174,6 +174,8 @@ public sealed class PlayerEconomy
     internal TechEffect? LoneBlade;
     /// <summary>The player's Combined arms (<see cref="TechEffectType.CombinedArms"/>), null if a mixed army of theirs strikes as any does.</summary>
     internal TechEffect? CombinedArms;
+    /// <summary>The player's Avenge the fallen (<see cref="TechEffectType.Vengeance"/>), null if their units take a death near them as any do.</summary>
+    internal TechEffect? Vengeance;
     /// <summary>The player's Giant-slayers (<see cref="TechEffectType.GiantSlayer"/>), null if their hits on big enemies deal as on any.</summary>
     internal TechEffect? GiantSlayer;
     /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>

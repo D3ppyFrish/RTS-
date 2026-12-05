@@ -283,6 +283,7 @@ public sealed partial class CombatSystem
         StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
+        StepVengeance(); // the Dwarves' vengeance cooling (CombatSystem.Vengeance.cs)
         StepRoots(); // the Elves' grasping roots letting go (CombatSystem.Roots.cs)
         StepFaerieFire(); // the Fey's faerie fire going out (CombatSystem.FaerieFire.cs)
         StepTails(); // the Reptilians' dashes after a shed tail, and tails growing back (CombatSystem.ShedTail.cs)
@@ -1099,6 +1100,7 @@ public sealed partial class CombatSystem
             if (!splash && damage > 0 && SunWarmedOf(i) > 0) SunWarmedBlows++;
             if (!splash && damage > 0 && LoneBladeOf(i) > 0) LoneBlows++;
             if (!splash && damage > 0 && CombinedArmsOf(i) > 0) CombinedBlows++;
+            if (!splash && damage > 0 && VengeanceOf(i) > 0) VengefulBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;
@@ -1180,6 +1182,8 @@ public sealed partial class CombatSystem
         if (lone > 0) attack = attack * (100 + lone) / 100;
         int arms = CombinedArmsOf(i); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
         if (arms > 0) attack = attack * (100 + arms) / 100;
+        int vengeance = VengeanceOf(i); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
+        if (vengeance > 0) attack = attack * (100 + vengeance) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
@@ -1385,6 +1389,7 @@ public sealed partial class CombatSystem
             int trophy = TrophyOf(d, killer); // the Orcs' Grisly trophies (CombatSystem.Trophies.cs)
             if (trophy > 0) TrophiesTaken++;
             Mourn(d, trophy);
+            Avenge(d); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
             FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);

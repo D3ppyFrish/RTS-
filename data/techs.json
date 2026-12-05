@@ -129,6 +129,9 @@
 //   combined_arms { amount, radius, percent } a fighting unit of the player's (not a machine or ship) with units of theirs
 //                                         of at least amount other fighting roles within radius columns strikes percent
 //                                         harder (see "Combined arms" in docs/rules.md)
+//   vengeance     { radius, percent, seconds }  when a unit of the player's (not a machine, cart or ship) falls, every
+//                                         unit of theirs (not a machine, cart or ship) within radius columns strikes percent
+//                                         harder for seconds (see "Avenge the fallen" in docs/rules.md)
 //   lone_blade    { radius, percent }     a unit of the player's (not a machine or ship) with no other unit of theirs within
 //                                         radius columns strikes percent harder (see "Lone blade" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
@@ -440,6 +443,9 @@
   { "id": "dwarf_giant_slayers", "icon": "giant_slayer", "name": "Giant-slayers", "faction": "dwarves", "description": "Every dwarf child hears how the clans held the passes against the giants, and is taught where a big thing's knees and ankles are. Every blow and shot of yours that lands on an enemy unit of 150 hit points or more deals half as much again: heavy riders and heroes, trolls, ogres and giant riders, treants, and the great beasts of the lairs. Spearmen, archers and the like are fought as ever, so a line of ironshields does not cut through a crowd any faster; it is what stands head and shoulders over the crowd that falls.",
     "cost": { "food": 50, "wood": 50 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
     "effects": [ { "type": "giant_slayer", "hp": 150, "percent": 50 } ] },
+  { "id": "dwarf_vengeance", "icon": "vengeance", "name": "Avenge the fallen", "faction": "dwarves", "description": "A dwarf who sees his kin cut down does not mourn until the fight is over. When a unit of yours falls, every unit of yours within 6 blocks of where it fell swears vengeance: for 10 seconds every blow and shot it lands hits a quarter harder. Another death starts the time again, but two do not add up. A line that loses its front rank fights on harder for it, so the enemy that breaks into a dwarf hold pays for every step; a dwarf alone has nobody near to avenge him.",
+    "cost": { "food": 50, "iron": 10 }, "researchTime": 40, "requires": [ "dwarf_grudges" ],
+    "effects": [ { "type": "vengeance", "radius": 6, "percent": 25, "seconds": 10 } ] },
 
   // Each faction's final tech: it opens the faction's great work, which wins the match by Ascendancy once it has
   // stood finished in the deep caves long enough (see "Ascendancy" in docs/rules.md).

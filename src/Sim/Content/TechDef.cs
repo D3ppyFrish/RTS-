@@ -610,6 +610,12 @@ public enum TechEffectType : byte
     /// </summary>
     CombinedArms,
     /// <summary>
+    /// The Dwarves' Avenge the fallen: when a unit of the player's (not a machine, cart or ship) falls, every unit of theirs
+    /// (not a machine, cart or ship) within <see cref="TechEffect.Radius"/> columns strikes <see cref="TechEffect.Percent"/>
+    /// harder for <see cref="TechEffect.Ticks"/> (see <c>Units/CombatSystem.Vengeance.cs</c>).
+    /// </summary>
+    Vengeance,
+    /// <summary>
     /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
     /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
     /// <c>Units/CombatSystem.LowWater.cs</c>).
