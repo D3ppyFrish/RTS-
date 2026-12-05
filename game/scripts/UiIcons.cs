@@ -739,6 +739,12 @@ public static class UiIcons
             "........g...", ".......ggg..", "........g...", "...ccccc....", "..cCCCCCc...", ".cCsssssCc..",
             "cCswksssCc..", "cSssssssSc..", "cSssssssSScc", ".cSSSSSSSc.P", "..cccccc.PP.", "............",
         },
+        // Combined arms (the Settlers): a spear, a sword and an arrow crossed behind a round shield.
+        ["combined_arms"] = new[]
+        {
+            "y..........y", ".l........l.", "..l..k...l..", "...l.l..l...", "....kkkk....", "...kbBBbk...",
+            "..kbBrrBbk..", "..kBrRRrBk..", "..kbBrrBbk..", "...kbBBbk...", "..l.kkkk.l..", ".k........k.",
+        },
         // Lone blade (Clan Kage): a single ninja blade standing upright, a crescent moon alone behind it.
         ["lone_blade"] = new[]
         {

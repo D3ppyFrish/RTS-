@@ -126,6 +126,9 @@
 //                                         player's gives them mana (see "Fairy tithe" in docs/rules.md)
 //   run_down      { percent }             a blow or shot of a unit of the player's on an enemy unit that is routing (its morale
 //                                         broken, running home) deals percent more (see "Run them down" in docs/rules.md)
+//   combined_arms { amount, radius, percent } a fighting unit of the player's (not a machine or ship) with units of theirs
+//                                         of at least amount other fighting roles within radius columns strikes percent
+//                                         harder (see "Combined arms" in docs/rules.md)
 //   lone_blade    { radius, percent }     a unit of the player's (not a machine or ship) with no other unit of theirs within
 //                                         radius columns strikes percent harder (see "Lone blade" in docs/rules.md)
 //   lick_wounds   { percent }             a unit of the player's that is hiding (standing still with camouflage) heals percent
@@ -264,6 +267,9 @@
   { "id": "settler_hearth", "icon": "hearth", "name": "Hearth and home", "faction": "settlers", "description": "Men fight hardest with their own roofs behind them. A unit of yours within 10 blocks of one of your finished town halls or houses takes a quarter less from every blow, arrow and blast that lands on it. Meet a raid among your houses and it breaks on the town; march out into the open fields and your soldiers are as soft as anyone's.",
     "cost": { "food": 50, "stone": 50 }, "researchTime": 40, "requires": [ "settler_bell" ],
     "effects": [ { "type": "hearth", "radius": 10, "percent": 25 } ] },
+  { "id": "settler_combined_arms", "icon": "combined_arms", "name": "Combined arms", "faction": "settlers", "description": "The captains learn to fight a battle and not a brawl: the pikes hold the riders off the archers, the archers thin the line in front of the pikes, the horse falls on whoever turns to face them. A fighting unit of yours with units of yours of at least two other kinds of fighting within 6 blocks strikes a fifth harder: spearmen with archers and riders beside them, knights with crossbows and a catapult behind, archers with a mage and a line of pikes in front. An army of one kind fights as ever, however big; a mixed army that keeps together hits harder than the sum of its parts.",
+    "cost": { "food": 60, "iron": 10 }, "researchTime": 40, "requires": [ "settler_drill" ],
+    "effects": [ { "type": "combined_arms", "amount": 2, "radius": 6, "percent": 20 } ] },
   { "id": "orc_war_drums", "icon": "drum", "name": "War drums", "faction": "orcs", "description": "The barracks trains the war drummer. Broken orcs within earshot run to the drum instead of home and rally there. The drummer can beat the charge: for 6 seconds every orc in earshot runs 40% faster and its first blow lands half as hard again; then the drum needs a minute. While it drums, rivals within 40 columns see the drummer through the fog.",
     "cost": { "food": 60, "wood": 40 }, "researchTime": 40 },
   { "id": "orc_beast_pens", "icon": "paw", "name": "Beast pens", "faction": "orcs", "description": "Build the beast pen and keep up to 8 tamed wolves and boars in it. Drag a line from the pen and they burst out as a stampede: every beast that runs into an enemy deals it 30 and knocks it down, and they smash palisades and wooden buildings in their way (stone stops them). After the run they are tired and slow for 20 seconds.",

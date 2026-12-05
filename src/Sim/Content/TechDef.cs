@@ -604,6 +604,12 @@ public enum TechEffectType : byte
     /// </summary>
     LoneBlade,
     /// <summary>
+    /// The Settlers' Combined arms: a fighting unit of the player's (not a machine or ship) with units of theirs of at
+    /// least <see cref="TechEffect.Amount"/> other fighting roles within <see cref="TechEffect.Radius"/> columns strikes
+    /// <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.CombinedArms.cs</c>).
+    /// </summary>
+    CombinedArms,
+    /// <summary>
     /// The Reptilians' Low in the water: a shot (or a shot's splash) of a ranged unit that lands on an amphibious unit of
     /// the player's standing with its feet in the water deals <see cref="TechEffect.Percent"/> less (see
     /// <c>Units/CombatSystem.LowWater.cs</c>).
