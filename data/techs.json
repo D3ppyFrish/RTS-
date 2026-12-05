@@ -117,6 +117,9 @@
 //   low_water     { percent }             a shot (or its splash) of a ranged unit landing on an amphibious unit of the
 //                                         player's with its feet in the water deals percent less (see "Low in the water"
 //                                         in docs/rules.md)
+//   torpor        { percent }             a blow or shot landing on a cold-blooded unit of the player's that is chilled (in the
+//                                         cold of the night or the hills, not by their basking stones) deals percent less
+//                                         (see "Torpor" in docs/rules.md)
 //   swim          { percent }             an amphibious unit of the player's (not a machine, cart or ship) moving with its feet
 //                                         in the water moves percent faster (see "Swift swimmers" in docs/rules.md)
 //   giant_slayer  { hp, percent }         a blow or shot of a unit of the player's on an enemy unit whose kind has hp or more
@@ -384,6 +387,9 @@
   { "id": "reptile_swift_swimmers", "icon": "swift_swimmers", "name": "Swift swimmers", "faction": "reptilians", "description": "The brood learns to swim as the crocodile does, legs folded and the tail doing the work. Your amphibious units moving with their feet in the water go a third faster than on land. A river or a flooded field becomes the brood's road: cross the ford before the enemy can turn, and run down whoever wades in after you.",
     "cost": { "food": 60, "wood": 30 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
     "effects": [ { "type": "swim", "percent": 33 } ] },
+  { "id": "reptile_torpor", "icon": "torpor", "name": "Torpor", "faction": "reptilians", "description": "The brood learns to sink into the cold as the lizard does under a winter stone. Your cold-blooded units that are sluggish in the cold, by night or up in the hills, slow their hearts and harden: every blow and shot on them deals a quarter less. The cold still makes them slow; now it also makes them hard to kill, so a night raid on the brood's camp finds it half asleep but tough as old leather.",
+    "cost": { "food": 50, "stone": 40 }, "researchTime": 40, "requires": [ "reptile_lurkers" ],
+    "effects": [ { "type": "torpor", "percent": 25 } ] },
   { "id": "reptile_raptors", "icon": "raptor", "name": "Raptor pens", "faction": "reptilians", "description": "The brood breaks the swamp's long-legged raptors to the saddle. Your barracks trains raptor riders: fast cavalry that wade and lie hidden in the water like the rest of the brood, and whose raptors' bites hobble whoever they catch, so a fleeing worker, caravan or archer cannot get away.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40 },
   { "id": "reptile_basking", "icon": "basking_stones", "name": "Basking stones", "faction": "reptilians", "description": "The brood learns to keep the sun's warmth in stone. Your workers can lay basking stones round a fire pit: cold-blooded units of yours within 8 columns of a finished one are never sluggish in the cold, at night or up in the hills, so a camp of them holds a hilltop or a night attack at full strength.",

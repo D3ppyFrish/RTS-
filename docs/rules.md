@@ -2038,6 +2038,17 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   out from where the unit stands each tick. With Flood the marsh shamans can lay the brood's road themselves. The unit
   panel says "swimming" while it moves. Computer players research it after Low in the water. The number is a first
   guess for playtesting.
+- **Torpor** (`reptile_torpor`, 50 food and 40 stone, 40 seconds, needs Lurkers' strike; a `torpor` tech effect with a
+  `percent`) teaches the brood to sink into the cold as a lizard does under a winter stone (`TorporTests`;
+  `CombatSystem.Torpor.cs`): a cold-blooded unit of theirs (scale guards, blowpipers, marsh shamans, raptor riders) that
+  is **chilled**, by night or up in the hills and not by their basking stones (`Chilled`), takes **25%** less from every
+  blow and shot, after armour, shields, runes, bark and hides (`TorporOf`); a hit always deals at least 1. It is still
+  as slow and weak in the cold as ever: the cold makes the brood hard to kill, not dangerous. Workers, sappers and
+  healers (everyone's, not cold-blooded), machines, ships and illusions gain nothing. It is worked out from where the
+  struck unit stands as the hit lands. It is the other choice to basking stones: a warmed camp fights at full
+  strength, a torpid one holds out. There is no unit panel note, so the panel keeps its width; `print` counts
+  `torpid`, `torpor_hits` and `torpor_turned`. Computer players research it after Swift swimmers. The number is a
+  first guess for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
