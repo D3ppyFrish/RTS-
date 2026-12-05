@@ -1037,6 +1037,12 @@ public static class UiIcons
             ".......kkk..", "......kllk..", ".....kllk...", "....kkBkk...", "...k.kBk....", "....kBk.....",
             "...kBk......", "w.kkkkkk..w.", "wkSssssSk.w.", ".kSsrrsSkw..", "kSSSSSSSSk..", ".rkkkkkkkr..",
         },
+        // Bring down the roof (the Dwarves): rocks falling from a cracked tunnel roof onto a crushed helm below.
+        ["cave_in"] = new[]
+        {
+            "kkkkkkkkkkkk", "kSSsSkkSsSSk", "kSsSk..kSsSk", "kkkk....kkkk", "....kSk.....", "...kSsk..kk.",
+            "....kk..kSsk", ".kk......kk.", "kSsk..kkkk..", ".kk..kllllk.", "....klkllklk", "SSSSSSSSSSSS",
+        },
         ["ward_rune"] = new[]
         {
             "...kkkkkk...", "..kSSSSSSk..", ".kSsyssysSk.", "kSssysysssSk", "kSsssyysssSk", "kSssssyssssk",

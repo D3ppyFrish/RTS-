@@ -1372,7 +1372,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "march", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -1538,6 +1538,18 @@ public static class ContentLoader
                     Cut = ward.Int("cut", 0, 90, 35),
                     Mana = ward.Int("mana", 0, 1000, 25),
                     WaitTicks = (ward.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(50), required: false) * Tps).RoundToInt(),
+                };
+            }
+            if (Part(table, "caveIn", "{ \"range\": 8, \"radius\": 2, \"reach\": 4, \"depth\": 2, \"wait\": 60 }") is { } cave)
+            {
+                cave.Keys("range", "radius", "reach", "depth", "wait");
+                combat.CaveIn = new CaveInRules
+                {
+                    Range = cave.Int("range", 1, 100, 8),
+                    Radius = cave.Int("radius", 0, 8, 2),
+                    Reach = cave.Int("reach", 2, 16, 4),
+                    Depth = cave.Int("depth", 1, 8, 2),
+                    WaitTicks = (cave.Decimal("wait", Fix64.Zero, Fix64.FromInt(3600), Fix64.FromInt(60), required: false) * Tps).RoundToInt(),
                 };
             }
             if (Part(table, "fairyPaths", "{ \"gather\": 3, \"carry\": 12, \"spread\": 3, \"mana\": 2, \"wait\": 30 }") is { } paths)
@@ -1781,6 +1793,7 @@ public static class ContentLoader
                     case TechEffectType.Curse:
                     case TechEffectType.Slumber:
                     case TechEffectType.Ward:
+                    case TechEffectType.CaveIn:
                     {
                         o.Keys("type", "role", "unit");
                         UnitRole? role = o.Has("role") ? o.Enum("role", UnitRole.Worker, required: true) : null;
@@ -1805,6 +1818,7 @@ public static class ContentLoader
                                 TechEffectType.Curse => "needs a \"role\" or a \"unit\": which units can curse buildings",
                                 TechEffectType.Slumber => "needs a \"role\" or a \"unit\": which units can cast an enchanted sleep",
                                 TechEffectType.Ward => "needs a \"role\" or a \"unit\": which units can carve runes of warding",
+                                TechEffectType.CaveIn => "needs a \"role\" or a \"unit\": which units can bring down a roof",
                                 _ => "needs a \"role\" or a \"unit\": which units can form the wall",
                             });
                         effects.Add(new TechEffect { Type = type, Role = role, Unit = unit });

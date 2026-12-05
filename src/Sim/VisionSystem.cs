@@ -151,7 +151,7 @@ public sealed partial class VisionSystem
         return false;
     }
 
-    private static bool Cover(BlockType t) =>
+    internal static bool Cover(BlockType t) =>
         BlockInfo.IsSolid(t) && !BlockInfo.IsBuilt(t) && !BlockInfo.IsLeaves(t) && !BlockInfo.IsTrunk(t)
         && t is not (BlockType.Ice or BlockType.Lava or BlockType.BerryBush);
 

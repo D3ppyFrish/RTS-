@@ -1938,15 +1938,31 @@ hard to bring down, and an enemy that kills one of theirs pays for it for the re
   unit panel says "avenging the fallen"; `print` counts `avenging`, `avengings` and `vengeful_blows`; the tech tree
   shows a dwarf axe raised over a fallen horned helm. Computer players research it after Giant-slayers. 50 food and 10
   iron. The numbers are first guesses for playtesting.
+- **Bring down the roof** (`dwarf_cave_in`, after the Book of Grudges and Sapping; the `cave_in` tech effect for their
+  sappers, `caveIn` in `data/roles.json`, `CaveInCommand`, `Units/CombatSystem.CaveIn.cs`, `CaveInTests`): every dwarf
+  hold is dug with the means of its own ruin built in. A sapper of theirs picks a spot in a tunnel or cave up to **8
+  columns** off and more than 2 from where it stands (Shift+N or the Bring down the roof button, then click), and knocks
+  the props out: the floor is found at the sapper's own level (give or take 2), and in every column within **2 columns**
+  of the spot where that floor is open and natural rock or earth (not a building, a tree, ice or bedrock) hangs over it
+  no more than **4 levels** up, the **2 blocks** of it from the roof up come down (`CanCaveIn`, `PhysicsSystem.Release`).
+  They fall as any falling ground does: whoever they land on is crushed (30 a piece), and the way is choked with rubble
+  that has to be dug out again. A high cave roof stays up, and in the open there is nothing to bring down. The sapper
+  then waits **60 seconds** (`UnitStore.CaveWait`). It is the answer to enemy sappers tunnelling in under a dwarf hold,
+  to burrowers coming up from below, to a war band caught in a cave; it is also a way to shut a tunnel behind you. The
+  tool hint says why a spot will not do (too far, the sapper under it, no roof low enough); `print` counts
+  `roofs_brought`; the tech tree shows rocks falling from a cracked roof onto a helm. Computer players research it
+  after Avenge the fallen, and at every level their ready sappers bring a roof down on 2 or more rival units they see
+  underground within range, never where it would come down on a unit of their own or an ally's (`AI/AiPlayer.CaveIn.cs`,
+  `CaveInLeast`). 50 food and 60 wood. The numbers are first guesses for playtesting.
 - **Their final tech** is the Mountain King's oath (after the Book of Grudges, Masonry and Smelting), which opens their
   great work, the **Mountain King's hall** (see [Ascendancy and great works](#ascendancy-and-great-works)). With their
   soldiers the Dwarves hack the dusk tree down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
 Computer players play the Dwarves as a balanced faction: they wall their town with stonework (the wall tool's building,
-`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen and Runes of warding, after their other techs, and with fog of
+`AiPlayer.FirstBuilding`), post crossbowmen on it, research the Book of Grudges, then Shoulder to shoulder, Staggering blows, Braced crossbows, Tunnel fighters, Deep-hewn stone, Giant-slayers, Avenge the fallen, Bring down the roof and Runes of warding, after their other techs, and with fog of
 war on they see the units that bear them a grudge. At every level their ready runesmiths with the mana carve a rune of
 warding under their own soldiers in a fight within range, on the spot that wards the most of them, if at least 3
-(`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted.
+(`AI/AiPlayer.Wards.cs`, `WardLeast`); soldiers already warded are not counted. Their ready sappers bring a roof down on 2 or more rival units they see underground, never on their own (`AI/AiPlayer.CaveIn.cs`).
 
 ## The Reptilians
 

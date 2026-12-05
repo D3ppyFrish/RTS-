@@ -107,6 +107,8 @@ public sealed class CombatRules
     public SlumberRules Slumber { get; internal set; } = new();
     /// <summary>How far, how wide, how long and how much the Dwarves' runes of warding ward (see <see cref="WardRules"/>).</summary>
     public WardRules Ward { get; internal set; } = new();
+    /// <summary>How far, how wide and how often the Dwarves' sappers bring down a roof (see <see cref="CaveInRules"/>).</summary>
+    public CaveInRules CaveIn { get; internal set; } = new();
 
     public bool StrongAgainst(UnitRole attacker, UnitRole target) => _strong[(int)attacker * RoleCount + (int)target];
 
@@ -422,6 +424,25 @@ public sealed class WardRules
     public int Mana { get; internal set; } = 25;
     /// <summary>Ticks a runesmith waits, from the carving, before it can carve again.</summary>
     public int WaitTicks { get; internal set; } = 50 * Simulation.TicksPerSecond;
+}
+
+/// <summary>
+/// Bring down the roof (a tech's <see cref="TechEffectType.CaveIn"/> effect, the Dwarves' sappers): a sapper knocks the props
+/// out from under the roof of a tunnel or cave near it, and the rock over it falls on whoever is under it (see
+/// <c>Units/CombatSystem.CaveIn.cs</c>).
+/// </summary>
+public sealed class CaveInRules
+{
+    /// <summary>Most columns from the sapper to the middle of the stretch it brings down.</summary>
+    public int Range { get; internal set; } = 8;
+    /// <summary>Columns round the middle whose roof comes down.</summary>
+    public int Radius { get; internal set; } = 2;
+    /// <summary>Most levels from the floor up to the roof that still comes down (a higher roof stays up).</summary>
+    public int Reach { get; internal set; } = 4;
+    /// <summary>Blocks of rock that come down in each column, from the roof up.</summary>
+    public int Depth { get; internal set; } = 2;
+    /// <summary>Ticks a sapper waits, from bringing a roof down, before it can bring down the next.</summary>
+    public int WaitTicks { get; internal set; } = 60 * Simulation.TicksPerSecond;
 }
 
 public sealed class MoltRules

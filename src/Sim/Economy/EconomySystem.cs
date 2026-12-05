@@ -51,6 +51,7 @@ public sealed class PlayerEconomy
         Curse = new bool[content.Units.Count];
         Slumber = new bool[content.Units.Count];
         Ward = new bool[content.Units.Count];
+        CaveIn = new bool[content.Units.Count];
         Swarm = new bool[content.Units.Count];
         AcidPercent = new int[content.Units.Count];
         AcidTicks = new int[content.Units.Count];
@@ -247,6 +248,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Slumber;
     /// <summary>Which unit types (by index) can carve runes of warding (see <see cref="TechEffectType.Ward"/>).</summary>
     internal readonly bool[] Ward;
+    /// <summary>Which unit types (by index) can bring down the roof of a tunnel or cave (see <see cref="TechEffectType.CaveIn"/>).</summary>
+    internal readonly bool[] CaveIn;
     /// <summary>Which unit types (by index) swarm (see <see cref="TechEffectType.Swarm"/>).</summary>
     internal readonly bool[] Swarm;
     /// <summary>A swarm effect's numbers: percent more for each unit near, the most percent, and the columns counted (0: no swarm).</summary>
