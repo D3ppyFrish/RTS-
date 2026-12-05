@@ -392,6 +392,13 @@ public sealed partial class EconomySystem
     /// </summary>
     public int MischiefOf(int player, UnitDef def) => Find(player) is { } p ? p.MischiefPercent[def.Index] : 0;
 
+    /// <summary>
+    /// The player's quarry for units of this type (a <see cref="TechEffectType.HuntQuarry"/> tech): at or below what percent
+    /// of its hit points an enemy unit is quarry to it, and how many percent more its blows then deal; (0, 0) if none.
+    /// </summary>
+    public (int Below, int Percent) HuntQuarryOf(int player, UnitDef def) =>
+        Find(player) is { } p ? (p.HuntBelow[def.Index], p.HuntPercent[def.Index]) : (0, 0);
+
     /// <summary>True if the player's units cut themselves out of webs (a <see cref="TechEffectType.CutWebs"/> tech).</summary>
     public bool CutsWebs(int player) => Find(player)?.CutWebs ?? false;
 
@@ -643,6 +650,8 @@ public sealed partial class EconomySystem
         Array.Clear(p.FarRange);
         Array.Clear(p.FarPercent);
         Array.Clear(p.MischiefPercent);
+        Array.Clear(p.HuntBelow);
+        Array.Clear(p.HuntPercent);
         Array.Clear(p.AcidTicks);
         p.SwarmPercent = p.SwarmMost = p.SwarmRadius = 0;
         Array.Clear(p.FellTicks);
@@ -835,6 +844,15 @@ public sealed partial class EconomySystem
                             {
                                 p.FarPercent[d.Index] = Math.Max(p.FarPercent[d.Index], e.Percent);
                                 p.FarRange[d.Index] = p.FarRange[d.Index] == 0 ? e.Radius : Math.Min(p.FarRange[d.Index], e.Radius);
+                            }
+                        break;
+                    case TechEffectType.HuntQuarry:
+                        // Several quarry techs on one type: the most it gains, and the highest share of hit points it hunts.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d))
+                            {
+                                p.HuntPercent[d.Index] = Math.Max(p.HuntPercent[d.Index], e.Percent);
+                                p.HuntBelow[d.Index] = Math.Max(p.HuntBelow[d.Index], e.Amount);
                             }
                         break;
                     case TechEffectType.Mischief:

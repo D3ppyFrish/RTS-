@@ -657,6 +657,13 @@ public enum TechEffectType : byte
     /// <see cref="TechEffect.Percent"/> more (see <c>Units/CombatSystem.AcidBlood.cs</c>).
     /// </summary>
     AcidBlood,
+    /// <summary>
+    /// The Fey's quarry: a blow of a matching unit of the player's (its <see cref="TechEffect.Unit"/> or
+    /// <see cref="TechEffect.Role"/>, the wild huntsmen) that lands on an enemy unit at or below
+    /// <see cref="TechEffect.Amount"/> percent of its hit points deals <see cref="TechEffect.Percent"/> more (see
+    /// <c>Units/CombatSystem.HuntQuarry.cs</c>).
+    /// </summary>
+    HuntQuarry,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

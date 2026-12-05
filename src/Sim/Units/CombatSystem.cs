@@ -1071,6 +1071,7 @@ public sealed partial class CombatSystem
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
             if (!splash) damage = Mischief(i, t, damage); // the Fey's Mischief (CombatSystem.Mischief.cs)
+            if (!splash) damage = HuntQuarry(i, t, damage); // the Fey's quarry, on a wounded foe (CombatSystem.HuntQuarry.cs)
             if (!splash) damage = TunnelFight(i, t, damage); // the Dwarves' Tunnel fighters (CombatSystem.TunnelFight.cs)
             if (!splash) damage = RunDown(i, t, damage); // the Orcs' Run them down, on a routing foe (CombatSystem.RunDown.cs)
             if (!splash) damage = GiantSlayer(i, t, damage); // the Dwarves' Giant-slayers, on a big foe (CombatSystem.GiantSlayer.cs)

@@ -148,6 +148,9 @@
 //                                         in docs/rules.md)
 //   mischief      { role or unit, percent }  a blow of a unit of those types that lands on an enemy unit fighting
 //                                         another unit deals percent more (see "Mischief" in docs/rules.md)
+//   hunt_quarry   { role or unit, below, percent }  a blow of a unit of those types that lands on an enemy unit at or
+//                                         below "below" percent of its hit points deals percent more (see "The quarry"
+//                                         in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
 //                                         least range columns away deals percent more (see "Far shot" in docs/rules.md)
 //   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
@@ -502,6 +505,9 @@
   { "id": "fey_tithe", "icon": "fairy_tithe", "name": "Fairy tithe", "faction": "fey", "description": "The Fair Folk always take their due, the old ballads say, and the life of the slain is theirs by right. Every enemy unit your units kill pays you a tithe of 5 mana at once. Spend it on wisps, enchanters and spells: a Fey army that keeps winning keeps its magic flowing even far from its rings. Machines, ships and the wild beasts of the lairs pay nothing.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_woods" ],
     "effects": [ { "type": "tithe", "mana": 5 } ] },
+  { "id": "fey_quarry", "icon": "hunt_quarry", "name": "The quarry", "faction": "fey", "description": "The Wild Hunt never lets its quarry go. A wild huntsman's spear that strikes an enemy at half its hit points or less drives home half again as hard. Let the sprites and wisps wear a line down, then loose the Hunt on the wounded and the stragglers running for home.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_hunt" ],
+    "effects": [ { "type": "hunt_quarry", "unit": "wild_huntsman", "below": 50, "percent": 50 } ] },
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },
