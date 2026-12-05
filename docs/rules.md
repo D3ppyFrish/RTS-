@@ -2182,9 +2182,9 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   again** (`percent`: 50; `CombatSystem.WatchOf`, `BaseSight`): through the fog of war, for picking out an enemy to go
   after, and for keeping sight of its target. The dark, the weather, the wilds' gloom and a pall of darkness cut it
   down as they cut any sight. A hidden shinobi (sight 13) watches a road 19 columns off; a kunoichi (9) sees 13 and
-  goes after the worker who passes there. Once it moves or fights it no longer hides, so it sees as far as ever. The
-  unit panel says "watching unseen" for a unit that has it. Computer players research it after Lone blade. The number
-  is a first guess for playtesting.
+  goes after the worker who passes there. Once it moves or fights it no longer hides, so it sees as far as ever. The unit
+  panel shows it only as "hidden": once researched, every hidden unit of theirs watches. Computer players research it
+  after Lone blade. The number is a first guess for playtesting.
 - **Wall climbing** (`kage_wall_climbing`, after Smoke bombs; the `wall_climbing` tech effect,
   `Economy/EconomySystem.Climb.cs`; numbers in `climb` in `data/roles.json`): their kunoichi, shinobi and shuriken
   throwers scale walls and cliffs with no ladder (`ClimbCommand`, Ctrl+K or the Climb button, then click the top of a
