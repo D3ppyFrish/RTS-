@@ -2070,6 +2070,17 @@ public static class ContentLoader
                             Type = type, Amount = o.Int("hp", 1, 10000, 0, required: true), Percent = o.Int("percent", 1, 300, 0, required: true),
                         });
                         break;
+                    case TechEffectType.CombinedArms:
+                        // { "type": "combined_arms", "amount": 2, "radius": 6, "percent": 20 }: a fighting unit of the
+                        // player's with units of theirs of "amount" other fighting roles within "radius" columns strikes
+                        // "percent" harder.
+                        o.Keys("type", "amount", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Amount = o.Int("amount", 1, 6, 0, required: true), Radius = o.Int("radius", 1, 16, 0, required: true),
+                            Percent = o.Int("percent", 1, 300, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.LoneBlade:
                         // { "type": "lone_blade", "radius": 5, "percent": 30 }: a unit of the player's with no other of
                         // theirs within "radius" columns strikes "percent" harder.

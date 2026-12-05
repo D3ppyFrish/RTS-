@@ -259,6 +259,13 @@ public sealed partial class EconomySystem
     public TechEffect? LoneBlade(int player) => Find(player)?.LoneBlade;
 
     /// <summary>
+    /// The player's Combined arms (a <see cref="TechEffectType.CombinedArms"/> tech: a fighting unit of theirs with units of
+    /// theirs of <see cref="TechEffect.Amount"/> other fighting roles within <see cref="TechEffect.Radius"/> columns strikes
+    /// <see cref="TechEffect.Percent"/> harder), null if they have none.
+    /// </summary>
+    public TechEffect? CombinedArms(int player) => Find(player)?.CombinedArms;
+
+    /// <summary>
     /// The player's Giant-slayers (a <see cref="TechEffectType.GiantSlayer"/> tech: their hits on an enemy unit whose kind
     /// has <see cref="TechEffect.Amount"/> or more hit points deal <see cref="TechEffect.Percent"/> more), null if they have none.
     /// </summary>
@@ -587,6 +594,7 @@ public sealed partial class EconomySystem
         p.LickPercent = 0;
         p.RunDownPercent = 0;
         p.LoneBlade = null;
+        p.CombinedArms = null;
         p.GiantSlayer = null;
         p.TitheMana = 0;
         p.TunnelFightPercent = 0;
@@ -697,6 +705,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.LoneBlade:
                         // The hardest blow wins; of two as hard, the one that asks the least room.
                         if (p.LoneBlade == null || e.Percent > p.LoneBlade.Percent || (e.Percent == p.LoneBlade.Percent && e.Radius < p.LoneBlade.Radius)) p.LoneBlade = e;
+                        break;
+                    case TechEffectType.CombinedArms:
+                        // The hardest blow wins; of two as hard, the one that asks fewer kinds beside it.
+                        if (p.CombinedArms == null || e.Percent > p.CombinedArms.Percent || (e.Percent == p.CombinedArms.Percent && e.Amount < p.CombinedArms.Amount)) p.CombinedArms = e;
                         break;
                     case TechEffectType.GiantSlayer:
                         // Several giant-slayer techs: the one that strikes harder, then the one that takes smaller giants.

@@ -172,6 +172,8 @@ public sealed class PlayerEconomy
     internal int RunDownPercent;
     /// <summary>The player's Lone blade (<see cref="TechEffectType.LoneBlade"/>), null if their units strike alone as any do.</summary>
     internal TechEffect? LoneBlade;
+    /// <summary>The player's Combined arms (<see cref="TechEffectType.CombinedArms"/>), null if a mixed army of theirs strikes as any does.</summary>
+    internal TechEffect? CombinedArms;
     /// <summary>The player's Giant-slayers (<see cref="TechEffectType.GiantSlayer"/>), null if their hits on big enemies deal as on any.</summary>
     internal TechEffect? GiantSlayer;
     /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>

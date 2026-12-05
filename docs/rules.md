@@ -728,6 +728,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   are as ever. A raid among the Settlers' houses breaks on the town; their army out in the open fields is as soft as
   anyone's. The unit panel says "fighting for hearth and home" for a unit that has it now. Computer players research
   it after Camp followers. The numbers are first guesses for playtesting.
+- **Combined arms** (`settler_combined_arms`, the Settlers' tech after Drilled ranks, 60 food and 10 iron, 40 seconds;
+  a `combined_arms` tech effect with `amount`, `radius` and `percent`, `Units/CombatSystem.CombinedArms.cs`,
+  `CombinedArmsTests`): the captains learn to fight a battle and not a brawl. Once researched, a fighting unit of theirs
+  (line or heavy infantry, ranged, cavalry, sapper or caster) with units of theirs of **at least 2 other fighting
+  roles within 6 columns** (`amount`, `radius`; and 4 levels up or down) strikes **20% harder** (`percent`): blows and
+  shots, on units and buildings alike (`CombatSystem.CombinedArmsOf`, used in `AttackOf`; worked out each tick before
+  anyone strikes, in `StepCombinedArms`). Company that counts is alive, not running, not aboard a ship and not an
+  illusion; siege machines count as an arm of the army (a catapult behind the line) but gain nothing themselves, nor
+  do ships, carts, workers or illusions. Spearmen with archers and riders beside them strike harder; a hundred
+  spearmen alone strike as ever. The unit panel says "combined arms" for a unit that has it. Computer players
+  research it after Drilled ranks. The numbers are first guesses for playtesting.
 - **Forced march** (the Settlers' tech, after Roads; a `forced_march` effect in `data/techs.json`, `ForcedMarchCommand`,
   `Units/CombatSystem.March.cs`, `MarchTests`): a Settler player with Forced march pushes their selected soldiers on a
   forced march (the **Forced march** button, or Ctrl+W). Every unit of theirs that fights (not workers, caravans,

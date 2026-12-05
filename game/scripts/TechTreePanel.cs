@@ -235,6 +235,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.HewnStone => $"Every hit on your buildings deals {e.Percent}% less",
         TechEffectType.TunnelFight => $"Your units fighting underground (rock over their heads) strike {e.Percent}% harder",
         TechEffectType.LickWounds => $"Your units hiding heal {e.Percent}% of their hit points a second, at once",
+        TechEffectType.CombinedArms => $"Your fighting units with yours of {e.Amount} other kinds within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.LoneBlade => $"Your units with none of yours within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.NightRun => $"Your units out of the daylight (night, underground, the wilds, the dark) move {e.Percent}% faster",
         TechEffectType.AcidBlood => $"Your fighters that die in a fight burst: enemies within {e.Radius} columns take {e.Percent}% more from every hit for {e.Ticks / Simulation.TicksPerSecond} seconds",

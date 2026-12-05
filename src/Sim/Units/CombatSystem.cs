@@ -305,6 +305,7 @@ public sealed partial class CombatSystem
         StepTerror(); // the Deepfolk's Terror from below (CombatSystem.Terror.cs)
         StepSwarm();
         StepLoneBlade(); // Clan Kage's Lone blade (CombatSystem.LoneBlade.cs)
+        StepCombinedArms(); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
         StepDrums();
         StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
@@ -1097,6 +1098,7 @@ public sealed partial class CombatSystem
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
             if (!splash && damage > 0 && SunWarmedOf(i) > 0) SunWarmedBlows++;
             if (!splash && damage > 0 && LoneBladeOf(i) > 0) LoneBlows++;
+            if (!splash && damage > 0 && CombinedArmsOf(i) > 0) CombinedBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
             _pending[t] += damage;
@@ -1176,6 +1178,8 @@ public sealed partial class CombatSystem
         if (sun > 0) attack = attack * (100 + sun) / 100;
         int lone = LoneBladeOf(i); // Clan Kage's Lone blade (CombatSystem.LoneBlade.cs)
         if (lone > 0) attack = attack * (100 + lone) / 100;
+        int arms = CombinedArmsOf(i); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
+        if (arms > 0) attack = attack * (100 + arms) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
