@@ -788,6 +788,12 @@ public static class UiIcons
             ".B........B.", "B...k..k...B", "...kw..wk...", "...kw..wk...", "..kww..wwk..", "..kw....wk..",
             ".kwk....kwk.", "bbkbbkkbbkbb", "kbBk.bb.kBbk", "kbbk.Bb.kbbk", "kBbbbbbbbbBk", "kkkkkkkkkkkk",
         },
+        // Gnawing jaws (the Deepfolk): two hooked mandibles closing on a timber, chips of wood flying.
+        ["gnawing_jaws"] = new[]
+        {
+            ".kk......kk.", "kbbk....kbbk", "kbBk....kBbk", ".kbBk..kBbk.", "..kbBkkBbk..", "...kwk.kwk..",
+            "..o.kk.kk.o.", "kkkkkkkkkkkk", "kOoOO.oOoOok", "kooOo.ooOook", "kkkkkkkkkkkk", ".o...o...o..",
+        },
         // Acid blood (the Deepfolk): a burst insect shell, green acid spraying out of it in every direction.
         ["acid_blood"] = new[]
         {
