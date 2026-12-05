@@ -174,6 +174,12 @@ public sealed partial class EconomySystem
     public TechEffect? AcidBlood(int player) => Find(player)?.AcidBlood;
 
     /// <summary>
+    /// The player's Terror from below (a <see cref="TechEffectType.Terror"/> tech: a unit of theirs bursting up out of the
+    /// ground takes morale from the enemies within <see cref="TechEffect.Radius"/> columns), null if they have none.
+    /// </summary>
+    public TechEffect? Terror(int player) => Find(player)?.Terror;
+
+    /// <summary>
     /// The player's Barkskin (a <see cref="TechEffectType.Barkskin"/> tech: within <see cref="TechEffect.Radius"/> columns
     /// of a tree trunk their units take <see cref="TechEffect.Percent"/> less from every hit), null if they have none.
     /// </summary>
@@ -568,6 +574,7 @@ public sealed partial class EconomySystem
         p.Stride = null;
         p.RingDance = null;
         p.AcidBlood = null;
+        p.Terror = null;
         p.Barkskin = null;
         p.Hearth = null;
         p.Trails = null;
@@ -702,6 +709,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.LowWater: p.LowWaterPercent = Math.Max(p.LowWaterPercent, e.Percent); break;
                     case TechEffectType.ThickHides: p.ThickHidesPercent = Math.Max(p.ThickHidesPercent, e.Percent); break;
                     case TechEffectType.Swim: p.SwimPercent = Math.Max(p.SwimPercent, e.Percent); break;
+                    case TechEffectType.Terror:
+                        // Several: the one that takes the most morale at once, then the one that takes the most from each.
+                        if (p.Terror == null || e.Most > p.Terror.Most || (e.Most == p.Terror.Most && e.Amount > p.Terror.Amount)) p.Terror = e;
+                        break;
                     case TechEffectType.AcidBlood:
                         // Several: the stronger acid, then the wider splash.
                         if (p.AcidBlood == null || e.Percent > p.AcidBlood.Percent || (e.Percent == p.AcidBlood.Percent && e.Radius > p.AcidBlood.Radius)) p.AcidBlood = e;

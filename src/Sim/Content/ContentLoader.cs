@@ -2162,6 +2162,18 @@ public static class ContentLoader
                         });
                         break;
                     }
+                    case TechEffectType.Terror:
+                    {
+                        // { "type": "terror", "radius": 4, "morale": 6, "most": 60 }: a unit of the player's bursting up out
+                        // of the ground takes "morale" from every enemy unit within "radius" columns, up to "most" from each
+                        // in one tick however many come up.
+                        o.Keys("type", "radius", "morale", "most");
+                        int morale = o.Int("morale", 1, CombatSystem.MaxMorale, 0, required: true);
+                        int most = o.Int("most", 1, CombatSystem.MaxMorale, 0, required: true);
+                        if (morale > 0 && most > 0 && most < morale) o.Error($"\"most\" is {most}, less than \"morale\" ({morale}): it would never take that much");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 8, 0, required: true), Amount = morale, Most = most });
+                        break;
+                    }
                     case TechEffectType.Teeming:
                         // { "type": "teeming", "amount": 1 }: every batch of the player's that hatches several at once
                         // hatches "amount" more.

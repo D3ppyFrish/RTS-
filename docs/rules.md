@@ -1570,7 +1570,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
   warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood and Acid blood (below), and their final tech, The Queen's brood,
+  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood and Terror from below (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
@@ -1633,10 +1633,22 @@ have no magic and their units are weak one on one; they win by surprise and numb
   that dies on the enemy's spears leaves those spears raw for the rank behind, and the killers of a swarm fizz green as it
   thins. The numbers are first guesses for playtesting.
 
+- **Terror from below** (`deep_terror`, after Pheromone trails, 60 food and 50 wood, 40 seconds; a `terror` tech effect
+  with `radius`, `morale` and `most`, `Units/CombatSystem.Terror.cs`, `TerrorTests`): nothing frightens a soldier like the
+  ground opening under his feet. Once researched, each unit of theirs that bursts up out of the ground (as for
+  [Bursting out](#the-deepfolk): it had natural ground over its head and now has not; not an illusion, not aboard a ship)
+  costs every unit hostile to them within **4 columns** and 4 levels **6 morale**. However many come up in the same tick,
+  one unit loses at most **60** to it then, so a wave alone leaves fresh troops (100 morale) shaken but standing at 40; a
+  few deaths among them on top of it (see Morale under [Combat](#combat)) take them under 25 and they run. It lands with
+  the giant hornets' stings, so a hero near the frightened takes some of it out as of a death. Monsters, heroes, machines
+  and ships are never frightened, and a unit that holds firm (the Dwarves' Stubborn) does not run however low it falls.
+  Burrowers lead the way; a swarm that follows one under a wall comes up among the defenders and breaks them. The
+  numbers are first guesses for playtesting.
+
 Computer players play the Deepfolk as they play any faction, going by what it can build and train (a brood
 chamber, skitterlings, spitters and burrowers), and from Easy up a wave of theirs tunnels its swarm under an enemy wall
 rather than raising a ladder against it (see Tunnels under walls under [Winning and computer players](#winning-and-computer-players)).
-They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood and Acid blood right after Molting; their waves already go in packed
+They research Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood and Terror from below right after Molting; their waves already go in packed
 together, one behind another along the same way.
 
 ## The Elves
