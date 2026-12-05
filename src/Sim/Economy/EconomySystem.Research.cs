@@ -131,6 +131,12 @@ public sealed partial class EconomySystem
     public TechEffect? Heirs(int player) => Find(player)?.Heirs;
 
     /// <summary>
+    /// The player's Shared glory (a <see cref="TechEffectType.Glory"/> tech: a kill earning experience for the units of
+    /// theirs near the killer that can still evolve), or null if they have none.
+    /// </summary>
+    public TechEffect? Glory(int player) => Find(player)?.Glory;
+
+    /// <summary>
     /// How far (columns) from one of the player's carts their units out of the fight heal as at home (a
     /// <see cref="TechEffectType.CampFollowers"/> tech, the Settlers' Camp followers); 0 if they have none.
     /// </summary>
@@ -619,6 +625,7 @@ public sealed partial class EconomySystem
         p.Stubborn = null;
         p.Mentors = null;
         p.Heirs = null;
+        p.Glory = null;
         p.CampRadius = 0;
         p.BloodRage = null;
         p.DeathRollPercent = 0;
@@ -719,6 +726,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Stubborn: p.Stubborn ??= e; break;
                     case TechEffectType.Mentors: p.Mentors ??= e; break;
                     case TechEffectType.Heirs: p.Heirs ??= e; break;
+                    case TechEffectType.Glory: p.Glory ??= e; break;
                     case TechEffectType.CampFollowers: p.CampRadius = Math.Max(p.CampRadius, e.Radius); break;
                     case TechEffectType.DeathRoll: p.DeathRollPercent = Math.Max(p.DeathRollPercent, e.Percent); break;
                     case TechEffectType.BloodScent: p.ScentRadius = Math.Max(p.ScentRadius, e.Radius); break;

@@ -1105,6 +1105,16 @@ Orc units earn none.
   hero (no forms left), or to a rival's units. It rewards fighting with the recruits close behind the veterans; a
   veteran who falls alone takes all he knew with him. Computer players research it after Hearth and home. The numbers
   are first guesses to be tuned in playtests.
+- **Shared glory** (`settler_glory`, after Heirs of the fallen, 60 food and 40 stone, 40 seconds; the `glory` tech
+  effect with a `radius` and `amount`, `EvolutionSystem.GloryOf`/`ShareGlory` (from `Killed`), `GloryTests`): every fight
+  is told again round the fire that night, and the ones who stood near learn from it. When a Settlers player's unit kills
+  an enemy unit (one that would earn the killer its 10 experience, wild monsters too), every other living unit of theirs
+  whose type can still evolve within **6 columns** (and 4 levels) of the killer earns **5 experience** (`"amount": 5`),
+  half what the killer earns. It goes through the usual earning, so Mentors doubles it beside a veteran. The killer
+  earns its own kill as ever and nothing more; heroes (no forms left), catapults, rams and ships, illusions and a
+  rival's units learn nothing. It rewards fighting in a body: ten spearmen round a knight's kill each come 5 closer to
+  their own first form, while a lone hero's kills teach no one. Computer players research it after Heirs of the fallen.
+  The numbers are first guesses to be tuned in playtests.
 - **Evolving** (`EvolveCommand`) is immediate and free. The unit keeps its id, place, orders, experience
   and the same share of its hit points; a worker that becomes militia drops its job and load and is no
   longer automatic. Experience is never spent, so a form of a form needs only the next level.
