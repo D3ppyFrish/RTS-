@@ -85,6 +85,9 @@
 //   heirs         { radius, percent }     a unit of the player's that dies passes percent of its experience to the nearest
 //                                         unit of theirs within radius columns that can still evolve (see "Heirs of the
 //                                         fallen" in docs/rules.md)
+//   glory         { radius, amount }      a unit of the player's killing an enemy unit gives amount experience to each other
+//                                         unit of theirs within radius columns that can still evolve (see "Shared glory"
+//                                         in docs/rules.md)
 //                                         (see "Veterans' school" in docs/rules.md)
 //   stagger       { role or unit, seconds, every }  a blow of those units landing on an enemy unit staggers it: for
 //                                         seconds it neither walks nor strikes, and it cannot be staggered again for every
@@ -282,6 +285,9 @@
   { "id": "settler_heirs", "icon": "heirs", "name": "Heirs of the fallen", "faction": "settlers", "description": "A fallen veteran's sword goes to the youngest in the line, and what he knew with it. When one of your units dies, half the experience it earned passes to the nearest of your units within 8 columns that can still evolve: a knight cut down by the gate leaves the spearman beside him most of the way to a knight himself. Fight with the recruits close behind the veterans and no lesson is lost; a veteran who falls alone takes it all with him.",
     "cost": { "food": 50, "stone": 40 }, "researchTime": 40, "requires": [ "settler_veterans" ],
     "effects": [ { "type": "heirs", "radius": 8, "percent": 50 } ] },
+  { "id": "settler_glory", "icon": "shared_glory", "name": "Shared glory", "faction": "settlers", "description": "Every fight is told again round the fire that night, and the ones who stood near learn from it. When one of your units kills an enemy unit, each other unit of yours within 6 columns that can still evolve earns 5 experience, half what the killer earns. Fight in a body and the whole line grows; a lone hero's kills teach no one.",
+    "cost": { "food": 60, "stone": 40 }, "researchTime": 40, "requires": [ "settler_heirs" ],
+    "effects": [ { "type": "glory", "radius": 6, "amount": 5 } ] },
   { "id": "settler_hearth", "icon": "hearth", "name": "Hearth and home", "faction": "settlers", "description": "Men fight hardest with their own roofs behind them. A unit of yours within 10 blocks of one of your finished town halls or houses takes a quarter less from every blow, arrow and blast that lands on it. Meet a raid among your houses and it breaks on the town; march out into the open fields and your soldiers are as soft as anyone's.",
     "cost": { "food": 50, "stone": 50 }, "researchTime": 40, "requires": [ "settler_bell" ],
     "effects": [ { "type": "hearth", "radius": 10, "percent": 25 } ] },

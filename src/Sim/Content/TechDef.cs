@@ -419,6 +419,12 @@ public enum TechEffectType : byte
     /// </summary>
     Heirs,
     /// <summary>
+    /// The Settlers' Shared glory: when a unit of the player's kills an enemy unit, every other living unit of theirs whose
+    /// type can still evolve (it has forms) within <see cref="TechEffect.Radius"/> columns (and 4 levels) of the killer
+    /// earns <see cref="TechEffect.Amount"/> experience (see <see cref="Units.EvolutionSystem.ShareGlory"/>).
+    /// </summary>
+    Glory,
+    /// <summary>
     /// The Reptilians' Death roll: a melee blow of a unit of the player's (not a machine or ship) standing in the water,
     /// landing on an enemy unit that is in the water too and not amphibious, deals <see cref="TechEffect.Percent"/> more
     /// (see <c>Units/CombatSystem.DeathRoll.cs</c>).

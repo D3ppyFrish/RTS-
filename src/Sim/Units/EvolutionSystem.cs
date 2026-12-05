@@ -142,10 +142,11 @@ public sealed class EvolutionSystem
         if (damage > 0 && Rules(U.Owner[i]) is { PerDamage: > 0 } rules) Add(i, damage * rules.PerDamage);
     }
 
-    /// <summary>Unit i killed an enemy unit.</summary>
+    /// <summary>Unit i killed an enemy unit: it earns experience, and so do the units near it under Shared glory.</summary>
     internal void Killed(int i)
     {
         if (Rules(U.Owner[i]) is { PerKill: > 0 } rules) Add(i, rules.PerKill);
+        ShareGlory(i);
     }
 
     /// <summary>Unit i spent another second building.</summary>
@@ -203,6 +204,50 @@ public sealed class EvolutionSystem
         for (int m = 0; m < u.Count; m++)
             if (u.Hp[m] > 0 && Def(m).EvolvesFrom != null && Economy.Mentors(u.Owner[m]) != null)
                 _mentors.Add((u.Owner[m], u.Id[m], u.X[m], u.Y[m], u.Z[m]));
+    }
+
+    // --- Shared glory (the Settlers' Shared glory tech) ----------------------------------------------
+
+    /// <summary>Kills since the match began that taught the units near the killer under Shared glory.</summary>
+    public long GloryKills { get; private set; }
+
+    /// <summary>Experience units earned from their side's kills under Shared glory since the match began (before Mentors).</summary>
+    public long GloryXp { get; private set; }
+
+    /// <summary>
+    /// The units that would learn from killer k's kill under its owner's Shared glory (<see cref="EconomySystem.Glory"/>),
+    /// in unit order: every other living unit of k's owner (not an illusion) whose type can still evolve (it has forms),
+    /// within the tech's radius in columns and <see cref="CombatSystem.MoraleHeight"/> levels of the killer. Empty if the
+    /// owner has no Shared glory or earns no experience.
+    /// </summary>
+    public List<int> GloryOf(int k)
+    {
+        var near = new List<int>();
+        var u = U;
+        if ((uint)k >= (uint)u.Count) return near;
+        int owner = u.Owner[k];
+        if (owner >= Simulation.WildPlayer || Rules(owner) == null || Economy.Glory(owner) is not { } rule) return near;
+        Fix64 range = Fix64.FromInt(rule.Radius);
+        for (int j = 0; j < u.Count; j++)
+        {
+            if (j == k || u.Owner[j] != owner || u.Hp[j] <= 0 || u.Illusion[j] > 0 || Def(j).Forms.Count == 0) continue;
+            if (Math.Abs(u.Y[j] - u.Y[k]) > CombatSystem.MoraleHeight) continue;
+            Fix64 dx = u.X[j] - u.X[k], dz = u.Z[j] - u.Z[k];
+            if (Fix64.Abs(dx) > range || Fix64.Abs(dz) > range) continue;
+            if (dx * dx + dz * dz <= range * range) near.Add(j);
+        }
+        return near;
+    }
+
+    /// <summary>Killer k has just killed an enemy unit: the units near it learn from it (see <see cref="GloryOf"/>).</summary>
+    private void ShareGlory(int k)
+    {
+        if (U.Owner[k] >= Simulation.WildPlayer || Economy.Glory(U.Owner[k]) is not { } rule) return;
+        var near = GloryOf(k);
+        if (near.Count == 0) return;
+        foreach (int j in near) Add(j, rule.Amount);
+        GloryKills++;
+        GloryXp += (long)rule.Amount * near.Count;
     }
 
     // --- Heirs of the fallen (the Settlers' Heirs of the fallen tech) -------------------------------

@@ -2324,6 +2324,12 @@ public static class ContentLoader
                         o.Keys("type", "radius", "percent");
                         effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 16, 0, required: true), Percent = o.Int("percent", 1, 100, 0, required: true) });
                         break;
+                    case TechEffectType.Glory:
+                        // { "type": "glory", "radius": 6, "amount": 5 }: a unit of the player's killing an enemy unit gives
+                        // "amount" experience to each other unit of theirs that can still evolve within "radius" columns.
+                        o.Keys("type", "radius", "amount");
+                        effects.Add(new TechEffect { Type = type, Radius = o.Int("radius", 1, 16, 0, required: true), Amount = o.Int("amount", 1, 1000, 0, required: true) });
+                        break;
                     case TechEffectType.Stubborn:
                         // { "type": "stubborn", "radius": 3, "kin": 2 }: a unit of the player's with at least "kin" others
                         // of theirs within "radius" columns does not break.

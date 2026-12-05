@@ -708,6 +708,12 @@ public static class UiIcons
             "....kyk...y.", "....kbk..yyy", "..kkkkkkk.y.", "..kyyyyyk...", "..kkkikkk...", "....kik.....",
             "....kik.....", "....kik.....", "....kik.....", "..kkbibkk...", ".kbbbbbbbbk.", "kbBbbBbbBbbk",
         },
+        // Shared glory (the Settlers): the campfire the fight is told again round, gold stars of experience rising to all sides.
+        ["shared_glory"] = new[]
+        {
+            "..y......y..", ".yyy....yyy.", "..y..y...y..", "....yyy.....", ".....y......", "............",
+            ".....kk.....", "....kfyk....", "...kfyyfk...", "..kffyyffk..", ".kBbBbbBbBk.", "kBkkBkkBkkBk",
+        },
         // Camp followers (the Settlers): a field tent marked with a red cross, its door open.
         ["camp_followers"] = new[]
         {
