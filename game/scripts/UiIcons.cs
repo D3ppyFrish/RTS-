@@ -345,6 +345,12 @@ public static class UiIcons
             "...kkkkk....", "..kgGggGk...", ".kgGgggGgk..", ".kGggGggGk..", "..kkGkbkk...", "....kbBk....",
             "....kbBk....", "..kkkbBkkk..", ".kSsskbkssk.", ".kSSsssssSk.", "kBbBkkkkkbBk", "BbbBbBbbBbBb",
         },
+        // Starsight (the Elves): a wide green eye open in the night sky among the stars.
+        ["starsight"] = new[]
+        {
+            "cccccccccccc", "cwcccccyccwc", "ccccwccccccc", "ccyccccccwcc", "cccckkkkcccc", "cckkwwwwkkcc",
+            "ckwwgGGgwwkc", "kwwwGkkGwwwk", "ckwwgGGgwwkc", "cckkwwwwkkcc", "cccckkkkcccy", "cwccccccwccc",
+        },
         // Hearth and home (the Settlers): a house under a red roof, smoke from its chimney and the fire glowing in its hearth.
         ["hearth"] = new[]
         {

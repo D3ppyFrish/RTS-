@@ -159,6 +159,9 @@
 //   return_to_wood {}                     a unit of the player's (not a machine, cart or ship) that falls on the open ground
 //                                         leaves a full-grown tree where it lay, as a treant does, if the ground has room
 //                                         (see "Return to the wood" in docs/rules.md)
+//   starsight     {}                      a unit of the player's (not a machine, cart or ship) is not held back by the dark:
+//                                         from dusk to dawn it sees as far as by day and its shots miss no more often than
+//                                         by day; weather, mist and gloom still count (see "Starsight" in docs/rules.md)
 //   barkskin      { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of a
 //                                         tree trunk takes percent less from every hit (see "Barkskin" in docs/rules.md)
 //   hearth        { radius, percent }     a unit of the player's (not a machine, cart or ship) within radius columns of
@@ -322,6 +325,9 @@
   { "id": "elf_return", "icon": "return_to_wood", "name": "Return to the wood", "faction": "elves", "description": "The druids sing the fallen home. A unit of yours that falls in the open leaves a full-grown tree where it lay, as a treant does, if the ground there has room. Every field your army bleeds on turns to woodland: cover for your archers, a veil and a quick path for your wardens, bark for your skin, and wood for your workers. The enemy who drives you back must cut his way through your dead.",
     "cost": { "wood": 60, "food": 40 }, "researchTime": 40, "requires": [ "elf_treants" ],
     "effects": [ { "type": "return_to_wood" } ] },
+  { "id": "elf_starsight", "icon": "starsight", "name": "Starsight", "faction": "elves", "description": "The glade folk learn to see by the light of the stars, as the owl and the fox do. From dusk to dawn a unit of yours sees as far as by day, and its arrows miss no more often than by day. Rain, fog, the swamp's mist and the gloom of the wilds still blind it as they do anyone. Strike at night: your archers find the enemy before his torches find you, and the dark that hides your wardens hides nothing from them.",
+    "cost": { "wood": 50, "food": 50 }, "researchTime": 40, "requires": [ "elf_veil" ],
+    "effects": [ { "type": "starsight" } ] },
   { "id": "elf_far_shot", "icon": "far_shot", "name": "Far shot", "faction": "elves", "description": "The elf archers learn to read the wind over a long flight. An arrow an elf archer of yours looses at an enemy 9 or more blocks away, beyond the reach of anyone else's bow, strikes three tenths harder. Keep your archers at the end of their reach, behind the wardens or up on a living wall, and the enemy's archers lose every duel; let the enemy close and they shoot as before.",
     "cost": { "food": 40, "wood": 60 }, "researchTime": 40, "requires": [ "elf_veil", "archery" ],
     "effects": [ { "type": "far_shot", "unit": "elf_archer", "range": 9, "percent": 30 } ] },

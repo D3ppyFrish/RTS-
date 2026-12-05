@@ -3238,6 +3238,7 @@ public partial class Hud : CanvasLayer
             else if (u.Winded[i] > 0) heals += $" (winded, {(u.Winded[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (_sim.Combat.HearthOf(i) is > 0 and int hearth) heals += $" (fighting for hearth and home, -{hearth}% from hits)"; // the Settlers' Hearth and home
             if (_sim.Combat.BarkskinOf(i) is > 0 and int bark) heals += $" (barkskin, -{bark}% from hits)"; // the Elves' Barkskin
+            if (_sim.Combat.Starlit(i)) heals += " (starsight)"; // the Elves' Starsight
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.StrideOf(i) is > 0 and int stride) heals += $" (striding through the woods, +{stride}%)"; // the Elves' Woodland stride
             if (_sim.Combat.ThickHidesOf(i) > 0) heals += " (thick hide)"; // the Orcs' Thick hides
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.Swimming(i)) heals += " (swimming)"; // the Reptilians' Swift swimmers

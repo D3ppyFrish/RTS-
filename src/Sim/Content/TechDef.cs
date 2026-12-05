@@ -620,6 +620,12 @@ public enum TechEffectType : byte
     /// </summary>
     Swim,
     /// <summary>
+    /// The Elves' Starsight: a unit of the player's (not a machine, cart or ship) is not held back by the dark: from dusk
+    /// to dawn it sees as far as by day and its shots miss no more often than by day (see
+    /// <c>Units/CombatSystem.Starsight.cs</c>).
+    /// </summary>
+    Starsight,
+    /// <summary>
     /// The Elves' Return to the wood: a unit of the player's (not a machine, cart or ship) that falls leaves a full-grown
     /// tree where it lay, as a treant does, if the ground has room (see <c>Units/CombatSystem.Treants.cs</c>).
     /// </summary>

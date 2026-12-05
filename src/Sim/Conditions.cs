@@ -244,14 +244,16 @@ public sealed class Conditions
 
     /// <summary>
     /// How far, in percent of the usual, something standing at column (x, z) sees now: what it sees in the
-    /// dark (<paramref name="lit"/> false), or what it sees standing in the light (true).
+    /// dark (<paramref name="lit"/> false), or what it sees standing in the light (true). With
+    /// <paramref name="starsight"/> (the Elves' Starsight, <c>Units/CombatSystem.Starsight.cs</c>) the time of day
+    /// does not count, as if it stood in the light, but the weather, mist and gloom still do.
     /// </summary>
-    public int SightPercent(int x, int z, bool lit)
+    public int SightPercent(int x, int z, bool lit, bool starsight = false)
     {
         int gloom = !lit && InGloom(x, z) ? GloomSight : 100;
         if (!On) return gloom;
         int p = WeatherSight(Weather);
-        if (!lit) p = p * TimeSight(Part) / 100;
+        if (!lit && !starsight) p = p * TimeSight(Part) / 100;
         if (InMist(x, z)) p = p * MistSight / 100;
         p = p * gloom / 100;
         return Math.Max(MinSight, p);
@@ -280,8 +282,11 @@ public sealed class Conditions
         _ => 100,
     };
 
-    /// <summary>Chance, in percent, that a ranged shot at a target in column (x, z) lands now.</summary>
-    public int HitChance(int x, int z)
+    /// <summary>
+    /// Chance, in percent, that a ranged shot at a target in column (x, z) lands now. With <paramref name="starsight"/>
+    /// (the Elves' Starsight) the dark does not count, but the weather and gloom still do.
+    /// </summary>
+    public int HitChance(int x, int z, bool starsight = false)
     {
         int gloom = InGloom(x, z) && !Lights.Lit(x, z) ? GloomMiss : 0;
         if (!On) return 100 - gloom;
@@ -292,7 +297,7 @@ public sealed class Conditions
             Weather.Fog => FogMiss,
             _ => 0,
         };
-        if (!Lights.Lit(x, z))
+        if (!starsight && !Lights.Lit(x, z))
             miss += Part switch
             {
                 DayPart.Night => NightMiss,
@@ -305,11 +310,12 @@ public sealed class Conditions
     /// <summary>
     /// True if unit <paramref name="shooterId"/>'s shot this tick at a target in column (x, z) lands. With
     /// <paramref name="aim"/> (a tower's, see <see cref="Economy.BuildingDef.Aim"/>), that many in a hundred of
-    /// the shots that would miss land after all.
+    /// the shots that would miss land after all. With <paramref name="starsight"/> the dark does not count (see
+    /// <see cref="HitChance"/>).
     /// </summary>
-    public bool ShotLands(int shooterId, int x, int z, int aim = 0)
+    public bool ShotLands(int shooterId, int x, int z, int aim = 0, bool starsight = false)
     {
-        int chance = HitChance(x, z);
+        int chance = HitChance(x, z, starsight);
         chance += (100 - chance) * aim / 100;
         if (chance >= 100) return true;
         return DeterministicRandom.Hash((int)(_sim.Tick & 0x7FFFFFFF), shooterId, _sim.Seed ^ 0xAC0FUL) % 100 < (uint)chance;

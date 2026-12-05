@@ -411,6 +411,9 @@ public sealed partial class EconomySystem
     /// <summary>True if the player's fallen leave a tree where they lay (a <see cref="TechEffectType.ReturnToWood"/> tech).</summary>
     public bool ReturnsToWood(int player) => Find(player)?.ReturnToWood ?? false;
 
+    /// <summary>True if the player's units see and aim in the dark as by day (a <see cref="TechEffectType.Starsight"/> tech).</summary>
+    public bool Starsight(int player) => Find(player)?.Starsight ?? false;
+
     /// <summary>True if the player's workers can salvage their buildings (a <see cref="TechEffectType.Salvage"/> tech).</summary>
     public bool CanSalvage(int player) => Find(player)?.Salvage ?? false;
 
@@ -552,7 +555,7 @@ public sealed partial class EconomySystem
     private void UpdateBonuses(PlayerEconomy p)
     {
         var units = Content.Units;
-        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = p.ReturnToWood = false;
+        p.Roads = p.SpareWorkers = p.MurderHoles = p.Salvage = p.FieldRepairs = p.CutWebs = p.Thorns = p.FairyPaths = p.ForcedMarch = p.ReturnToWood = p.Starsight = false;
         p.BindTicks = p.GrudgePercent = p.AmbushPercent = p.WildWoodsPercent = p.VeilRadius = 0;
         p.Bell = null;
         p.Stubborn = null;
@@ -636,6 +639,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Salvage: p.Salvage = true; break;
                     case TechEffectType.ForcedMarch: p.ForcedMarch = true; break;
                     case TechEffectType.ReturnToWood: p.ReturnToWood = true; break;
+                    case TechEffectType.Starsight: p.Starsight = true; break;
                     case TechEffectType.FieldRepairs: p.FieldRepairs = true; break;
                     case TechEffectType.CutWebs: p.CutWebs = true; break;
                     case TechEffectType.Thorns: p.Thorns = true; break;
