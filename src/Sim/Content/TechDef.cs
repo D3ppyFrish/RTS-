@@ -627,6 +627,12 @@ public enum TechEffectType : byte
     /// </summary>
     LoneBlade,
     /// <summary>
+    /// The Orcs' The horde: a unit of the player's (not a machine, cart or ship) with at least <see cref="TechEffect.Amount"/>
+    /// other units of theirs within <see cref="TechEffect.Radius"/> columns strikes <see cref="TechEffect.Percent"/> harder
+    /// (see <c>Units/CombatSystem.Horde.cs</c>).
+    /// </summary>
+    Horde,
+    /// <summary>
     /// The Settlers' Combined arms: a fighting unit of the player's (not a machine or ship) with units of theirs of at
     /// least <see cref="TechEffect.Amount"/> other fighting roles within <see cref="TechEffect.Radius"/> columns strikes
     /// <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.CombinedArms.cs</c>).

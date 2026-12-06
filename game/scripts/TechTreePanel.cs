@@ -242,6 +242,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.CombinedArms => $"Your fighting units with yours of {e.Amount} other kinds within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.CaveIn => $"{Who(e)} can bring down the roof of a tunnel or cave on whoever is under it",
         TechEffectType.Vengeance => $"When a unit of yours falls, yours within {e.Radius} blocks strike {e.Percent}% harder for {e.Ticks / Simulation.TicksPerSecond} seconds",
+        TechEffectType.Horde => $"Your units with at least {e.Amount} of yours within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.LoneBlade => $"Your units with none of yours within {e.Radius} blocks strike {e.Percent}% harder",
         TechEffectType.NightRun => $"Your units out of the daylight (night, underground, the wilds, the dark) move {e.Percent}% faster",
         TechEffectType.AcidBlood => $"Your fighters that die in a fight burst: enemies within {e.Radius} columns take {e.Percent}% more from every hit for {e.Ticks / Simulation.TicksPerSecond} seconds",

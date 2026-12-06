@@ -3297,6 +3297,7 @@ public partial class Hud : CanvasLayer
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.TunnelFightOf(i) is > 0 and int tunnel) heals += $" (fighting in the tunnels, +{tunnel}%)"; // the Dwarves' Tunnel fighters
             if (_sim.Combat.DanceOf(i) is > 0 and int dance) heals += $" (caught in a fairy ring's dance, {dance}% pace)"; // the Fey's Ring dance
             if (_sim.Combat.LickOf(i) is > 0 and int lick && u.Hp[i] < _sim.MaxHpOf(i)) heals += $" (licking its wounds, {lick}% a second)"; // Clan Kage's Lick their wounds
+            if (_sim.Combat.HordeOf(i) is > 0 and int horde) heals += $" (in the horde, +{horde}%)"; // the Orcs' The horde
             if (_sim.Combat.CombinedArmsOf(i) is > 0 and int arms) heals += $" (combined arms, +{arms}%)"; // the Settlers' Combined arms
             if (_sim.Combat.VengeanceOf(i) is > 0 and int vengeance) heals += $" (avenging the fallen, +{vengeance}%)"; // the Dwarves' Avenge the fallen
             if (_sim.Combat.LoneBladeOf(i) is > 0 and int lone) heals += $" (a lone blade, +{lone}%)"; // Clan Kage's Lone blade
