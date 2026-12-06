@@ -83,6 +83,18 @@ public static partial class Sculpted
         ["healer"] = ImportedRig("res://models/healer.vox.gz"),
         // The seer came untextured; its colours were painted after Sawyer's reference picture, the crystal lit.
         ["seer"] = LitImportedRig("res://models/seer.vox.gz", Color.Color8(238, 246, 250)),
+        // The rest of the Settlers restyled by hand to match Sawyer's models (issue #303): each is kitbashed from the
+        // model of the unit it grows out of (scripts/restyle/build.py), so proportions, detail and colours match.
+        ["sapper"] = ImportedRig("res://models/sapper.vox.gz"),
+        ["wolfheart"] = LitImportedRig("res://models/wolfheart.vox.gz", Color.Color8(110, 230, 255)),
+        ["siege_engineer"] = LitImportedRig("res://models/siege_engineer.vox.gz", Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
+        ["master_builder"] = ImportedRig("res://models/master_builder.vox.gz"),
+        ["marshal"] = ImportedRig("res://models/marshal.vox.gz"),
+        ["bowmaster"] = ImportedRig("res://models/bowmaster.vox.gz"),
+        ["horselord"] = ImportedRig("res://models/horselord.vox.gz", stride: 1.6f, bob: 1.5f),
+        ["breachmaster"] = LitImportedRig("res://models/breachmaster.vox.gz", Color.Color8(255, 236, 150)),
+        ["archmage"] = LitImportedRig("res://models/archmage.vox.gz",
+            Color.Color8(120, 220, 255), Color.Color8(225, 250, 255), Color.Color8(70, 150, 235)),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

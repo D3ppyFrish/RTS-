@@ -109,9 +109,11 @@ public static partial class Sculpted
     };
 
     /// <summary>An imported model whose <paramref name="lit"/> palette colours glow.</summary>
-    private static RigDef LitImportedRig(string path, params Color[] lit) => new()
+    private static RigDef LitImportedRig(string path, params Color[] lit) => LitImportedRig(path, 1.2f, 1f, lit);
+
+    private static RigDef LitImportedRig(string path, float stride, float bob, params Color[] lit) => new()
     {
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit),
-        StrideBlocks = 1.2f, Bob = 1f, Far = true,
+        StrideBlocks = stride, Bob = bob, Far = true,
     };
 }
