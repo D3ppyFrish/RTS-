@@ -169,6 +169,8 @@
 //   hunt_quarry   { role or unit, below, percent }  a blow of a unit of those types that lands on an enemy unit at or
 //                                         below "below" percent of its hit points deals percent more (see "The quarry"
 //                                         in docs/rules.md)
+//   will_o_wisp   { role or unit, percent }  by night (not dawn or dusk), a shot of a unit of those types that lands on an
+//                                         enemy unit deals percent more (see "Will-o'-the-wisp" in docs/rules.md)
 //   far_shot      { role or unit, range, percent }  a shot of a unit of those types that lands on an enemy unit at
 //                                         least range columns away deals percent more (see "Far shot" in docs/rules.md)
 //   numbing       { pace }                an enemy unit poisoned by a unit of the player's walks at pace percent of its pace
@@ -547,6 +549,9 @@
   { "id": "fey_quarry", "icon": "hunt_quarry", "name": "The quarry", "faction": "fey", "description": "The Wild Hunt never lets its quarry go. A wild huntsman's spear that strikes an enemy at half its hit points or less drives home half again as hard. Let the sprites and wisps wear a line down, then loose the Hunt on the wounded and the stragglers running for home.",
     "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_wild_hunt" ],
     "effects": [ { "type": "hunt_quarry", "unit": "wild_huntsman", "below": 50, "percent": 50 } ] },
+  { "id": "fey_will_o_wisp", "icon": "will_o_wisp", "name": "Will-o'-the-wisp", "faction": "fey", "description": "In the dark the wisps burn brightest, as the lights that lead travellers astray over the marshes. By night, a wisp's spark that strikes an enemy burns half again as hot. By day, at dawn and at dusk they shoot as ever. Strike at night, when the moon heals your army and the wisps scorch the enemy's.",
+    "cost": { "food": 50, "wood": 40 }, "researchTime": 40, "requires": [ "fey_faerie_fire" ],
+    "effects": [ { "type": "will_o_wisp", "unit": "wisp", "percent": 50 } ] },
   { "id": "fey_high_court", "icon": "crown", "name": "The High Court", "faction": "fey",
     "description": "The fey lords hold court again, under a hollow hill to be sung up in the deep caves, where the oldest magic sleeps.",
     "cost": { "food": 200, "stone": 150, "iron": 30 }, "researchTime": 90, "requires": [ "fey_wild_woods", "basic_magic", "smelting" ] },

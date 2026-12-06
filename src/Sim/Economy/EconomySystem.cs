@@ -65,6 +65,7 @@ public sealed class PlayerEconomy
         FarRange = new int[content.Units.Count];
         FarPercent = new int[content.Units.Count];
         MischiefPercent = new int[content.Units.Count];
+        WispPercent = new int[content.Units.Count];
         HuntBelow = new int[content.Units.Count];
         HuntPercent = new int[content.Units.Count];
         FellTicks = new int[content.Units.Count];
@@ -275,6 +276,9 @@ public sealed class PlayerEconomy
     /// <summary>For each unit type (by index), how many percent more its blows deal on an enemy fighting another unit; 0
     /// for none (see <see cref="TechEffectType.Mischief"/>).</summary>
     internal readonly int[] MischiefPercent;
+    /// <summary>For each unit type (by index), how many percent more its shots on enemy units deal by night; 0 for none
+    /// (see <see cref="TechEffectType.WillOWisp"/>).</summary>
+    internal readonly int[] WispPercent;
     /// <summary>For each unit type (by index), at or below what percent of its hit points an enemy is its quarry, and how
     /// many percent more its blows then deal; 0 for none (see <see cref="TechEffectType.HuntQuarry"/>).</summary>
     internal readonly int[] HuntBelow, HuntPercent;

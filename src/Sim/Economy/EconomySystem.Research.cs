@@ -430,6 +430,12 @@ public sealed partial class EconomySystem
     public int MischiefOf(int player, UnitDef def) => Find(player) is { } p ? p.MischiefPercent[def.Index] : 0;
 
     /// <summary>
+    /// How many percent more the player's units of this type deal with their shots by night (a
+    /// <see cref="TechEffectType.WillOWisp"/> tech); 0 if none.
+    /// </summary>
+    public int WillOWispOf(int player, UnitDef def) => Find(player) is { } p ? p.WispPercent[def.Index] : 0;
+
+    /// <summary>
     /// The player's quarry for units of this type (a <see cref="TechEffectType.HuntQuarry"/> tech): at or below what percent
     /// of its hit points an enemy unit is quarry to it, and how many percent more its blows then deal; (0, 0) if none.
     /// </summary>
@@ -697,6 +703,7 @@ public sealed partial class EconomySystem
         Array.Clear(p.FarRange);
         Array.Clear(p.FarPercent);
         Array.Clear(p.MischiefPercent);
+        Array.Clear(p.WispPercent);
         Array.Clear(p.HuntBelow);
         Array.Clear(p.HuntPercent);
         Array.Clear(p.AcidTicks);
@@ -913,6 +920,11 @@ public sealed partial class EconomySystem
                                 p.HuntPercent[d.Index] = Math.Max(p.HuntPercent[d.Index], e.Percent);
                                 p.HuntBelow[d.Index] = Math.Max(p.HuntBelow[d.Index], e.Amount);
                             }
+                        break;
+                    case TechEffectType.WillOWisp:
+                        // Several will-o'-the-wisp techs on one type: the most it gains.
+                        foreach (var d in units)
+                            if (e.AppliesTo(d)) p.WispPercent[d.Index] = Math.Max(p.WispPercent[d.Index], e.Percent);
                         break;
                     case TechEffectType.Mischief:
                         // Several mischief techs on one type: the most it gains.
