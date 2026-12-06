@@ -381,6 +381,8 @@ BUILD.update({'dwarf_miner': dwarf_miner, 'dwarf_sapper': dwarf_sapper, 'ironshi
 
 from orcs import ORCS
 BUILD.update(ORCS)
+from mounts import MOUNTS
+BUILD.update(MOUNTS)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

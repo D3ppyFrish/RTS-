@@ -7,7 +7,7 @@ namespace Rts.Game.Detail;
 /// <summary>
 /// Detailed models sculpted in shapes (<see cref="Sculpt"/>) rather than drawn voxel by voxel, so each can be
 /// built at any voxel size: orcs (rounded green bodies, tusks, tattered kilts in the owner's colour, leather
-/// straps, iron plates with rivets), wolves, a wolf rider, and a moss-covered stone golem in armour plates
+/// straps, iron plates with rivets), wolves, and a moss-covered stone golem in armour plates
 /// with an orc on its back. Sizes are in sculpt units (a thirty-second of a block, 1.56 cm): an orc stands
 /// about 62 units (a metre) tall, a wolf 36 at the ears, the golem 200 (3.1 m).
 /// </summary>
@@ -54,11 +54,6 @@ public static partial class Sculpted
         {
             Roles = WolfRoles, Pivots = WolfPivots(1f, Vector3.Zero), Build = s => Wolf(s),
             StrideBlocks = 1.1f, LegSwing = 0.55f, Lean = 0.3f, Bob = 1f, Blow = 0.8f,
-        },
-        ["wolf_rider"] = new RigDef
-        {
-            Roles = RiderRoles, Pivots = RiderPivots(), Build = WolfRider,
-            StrideBlocks = 1.4f, LegSwing = 0.55f, ArmSwing = 0.1f, Lean = 0.3f, Bob = 1.3f,
         },
         ["dusk_warden"] = WardenRig(), // the dusk tree's guardian (Sculpted.Warden)
         ["knight"] = ImportedRig("res://models/knight.vox.gz"), // made with Meshy AI (Sculpted.Imported)
@@ -112,6 +107,11 @@ public static partial class Sculpted
         ["orcs/mage"] = LitImportedRig("res://models/orc_shaman.vox.gz", Color.Color8(150, 255, 70), Color.Color8(220, 255, 190)),
         ["orcs/healer"] = ImportedRig("res://models/orc_healer.vox.gz"),
         ["war_drummer"] = ImportedRig("res://models/war_drummer.vox.gz"),
+        // The Orcs' beast mounts (issue #303, scripts/restyle/mounts.py): the restyled spearman seated astride a wolf
+        // and a war boar sculpted at the Meshy models' scale, and on Sawyer's stone giant, saddled. Eyes lit.
+        ["wolf_rider"] = LitImportedRig("res://models/wolf_rider.vox.gz", 1.4f, 1.3f, Color.Color8(255, 190, 60)),
+        ["tusker"] = LitImportedRig("res://models/tusker.vox.gz", 1.3f, 1.3f, Color.Color8(255, 70, 30)),
+        ["giant_rider"] = LitImportedRig("res://models/giant_rider.vox.gz", 4f, 3f, Color.Color8(255, 179, 64)),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -224,14 +224,6 @@ public static partial class Sculpted
     private static void FurShoulder(Sculpt arm, Vector3 o, int sd, int seed) =>
         arm.Ball(o + V(sd * 13.5f, 44.5f, -0.5f), V(6.8f, 3.6f, 6.8f), Fur).Mottle(Fur, FurDark, 3, 0.4f, seed).Erode(2.5f, 0.25f, seed, Fur, FurDark);
 
-    /// <summary>An iron pauldron with rivets over an orc's shoulder (side -1 left, 1 right).</summary>
-    private static void Pauldron(Sculpt arm, Vector3 o, int sd)
-    {
-        arm.Plate(o + V(sd * 14.5f, 45.5f, 0), V(6.5f, 2.3f, 6.8f), V(0, 1, 0), Iron, IronDark, IronLight, 2.2f)
-           .RoundBox(o + V(sd * 17.5f, 41, 0), V(3.5f, 2.4f, 6.2f), 1.4f, Iron)
-           .RoundBox(o + V(sd * 18.5f, 37.6f, 0), V(2.6f, 2, 5.4f), 1.2f, IronDark);
-    }
-
     /// <summary>A horned iron helm on an orc's head.</summary>
     private static void HornedHelm(Sculpt head, Vector3 o)
     {
@@ -244,18 +236,6 @@ public static partial class Sculpted
                 .Limb(o + V(sd * 11, 59.5f, 6), o + V(sd * 12, 64.5f, 8.8f), 1.7f, 0.5f, Bone)
                 .Box(o.X + sd * 8.2f, o.Y + 57.2f, o.Z + 4.6f, o.X + sd * 9.4f, o.Y + 59, o.Z + 6.8f, BoneDark, Sculpt.Op.Paint);
         }
-    }
-
-    /// <summary>A bone-tipped spear upright in the right hand, with a pennant in the owner's colour.</summary>
-    private static void Spear(Sculpt arm, Vector3 hand, float length = 82)
-    {
-        float top = hand.Y + length - 20;
-        arm.Rod(hand - V(0, 18, 0), hand + V(0, length - 20, 0), 1.15f, Wood)
-           .Rod(hand - V(0, 2.5f, 0), hand + V(0, 3.5f, 0), 1.6f, Leather)
-           .Rod(V(hand.X, top - 3, hand.Z), V(hand.X, top + 1, hand.Z), 1.7f, LeatherDark)
-           .Limb(V(hand.X, top, hand.Z), V(hand.X, top + 11, hand.Z), 2.5f, 0.3f, Bone)
-           .Box(hand.X - 0.3f, top - 12, hand.Z + 0.8f, hand.X + 0.3f, top - 4, hand.Z + 8, Team)
-           .Box(hand.X - 0.3f, top - 9, hand.Z + 5.5f, hand.X + 0.3f, top - 7, hand.Z + 8, default, Sculpt.Op.Carve);
     }
 
     // ---- Wolves -------------------------------------------------------------------------------------
@@ -333,62 +313,6 @@ public static partial class Sculpted
     {
         var s = WolfParts(step, 1f);
         WolfInto(s, 1f, Fur, FurPale, FurDark, 21);
-        return Grids(s);
-    }
-
-    // ---- Wolf rider ---------------------------------------------------------------------------------
-
-    private const float RiderWolf = 1.3f;
-    /// <summary>Where the riding orc's own origin (its feet, were it standing) lies.</summary>
-    private static readonly Vector3 RiderAt = V(0, 13.2f, -1.5f);
-
-    private static readonly Role[] RiderRoles =
-        { Role.LegA, Role.LegB, Role.LegB, Role.LegA, Role.Body, Role.Head, Role.Fixed, Role.Fixed, Role.ArmA, Role.ArmB };
-
-    private static Vector3[] RiderPivots()
-    {
-        var wolf = WolfPivots(RiderWolf, Vector3.Zero);
-        var p = new Vector3[10];
-        Array.Copy(wolf, p, 7);
-        p[7] = RiderAt + OrcPivots[Head];
-        p[8] = RiderAt + OrcPivots[ArmL];
-        p[9] = RiderAt + OrcPivots[ArmR];
-        return p;
-    }
-
-    /// <summary>
-    /// A big dark wolf with a saddle and a cloth in its owner's colour down its flanks, and an orc astride it with
-    /// a horned helm and a bone-tipped spear. Parts: the wolf's seven, then the orc's head and arms (its body
-    /// and legs ride on the wolf's body).
-    /// </summary>
-    private static FineGrid[] WolfRider(int step)
-    {
-        var w = WolfParts(step, RiderWolf);
-        var s = new Sculpt[10];
-        Array.Copy(w, s, 7);
-        // The wolf's body sculpt also holds the orc's body and legs, so it has to reach up to them.
-        s[4] = new Sculpt(step, -26, 8, -26, 26, 82, 24);
-        s[7] = new Sculpt(step, -18, 50, -12, 18, 86, 20);
-        s[8] = new Sculpt(step, -36, 10, -16, 0, 84, 22);
-        s[9] = new Sculpt(step, 0, 10, -16, 36, 120, 22);
-        WolfInto(s, RiderWolf, M(0.52f, 0.5f, 0.48f), FurPale, FurDark, 31);
-        float k = RiderWolf;
-        var body = s[4];
-        body.RoundBox(V(0, 22.5f, -1) * k, V(6.8f, 4.2f, 7.2f) * k, 1.5f, TeamDark)                               // cloth down the flanks
-            .RoundBox(V(0, 24.5f, -1) * k, V(7, 0.8f, 7.4f) * k, 0.5f, Team)
-            .RoundBox(V(0, 26.2f, -1.5f) * k, V(5.2f, 1.6f, 5.6f) * k, 1.2f, Leather)                             // saddle
-            .RoundBox(V(0, 27.6f, -7) * k, V(4.6f, 1.6f, 1.2f) * k, 0.6f, LeatherDark);
-        var o = RiderAt;
-        Orc(body, body, body, s[7], s[8], s[9], o, legs: false, seed: 13);
-        // Legs astride: thighs forward over the wolf's flanks, shins down, feet in hide wraps.
-        foreach (int sd in new[] { -1, 1 })
-            body.Limb(o + V(sd * 7, 23, 0), o + V(sd * 10.5f, 18, 6), 4.6f, 4.1f, Hide)
-                .Limb(o + V(sd * 10.5f, 18, 6), o + V(sd * 10.8f, 9, 3.5f), 3.8f, 3.3f, OrcSkin)
-                .RoundBox(o + V(sd * 10.8f, 7, 5.5f), V(3.6f, 2.4f, 5), 1.4f, HideDark);
-        HornedHelm(s[7], o);
-        Pauldron(s[9], o, 1);
-        FurShoulder(s[8], o, -1, 15);
-        Spear(s[9], o + V(16.5f, 19.5f, 4), 90);
         return Grids(s);
     }
 
