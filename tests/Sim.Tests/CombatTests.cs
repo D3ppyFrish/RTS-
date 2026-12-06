@@ -557,6 +557,40 @@ public class CombatTests
         Assert.All(spears, s => Assert.Equal(CombatOrder.Auto, sim.Units.Combat[Index(sim, s)]));
     }
 
+    /// <summary>
+    /// Issue #322: units sent at an enemy building go up to it and strike it (melee) or stop in range and shoot it
+    /// (ranged), whatever it is. A right click on a storehouse sends them to capture it, and with one of its
+    /// owner's workers about (as there always is at a storehouse in use) the capture is held off: they attack it
+    /// instead of standing at its wall.
+    /// </summary>
+    [Theory]
+    [InlineData("spearman", "storehouse")]
+    [InlineData("archer", "storehouse")]
+    [InlineData("spearman", "house")]
+    [InlineData("archer", "house")]
+    [InlineData("spearman", "town_hall")]
+    [InlineData("archer", "town_hall")]
+    public void UnitsSentAtAnEnemyBuildingStrikeItOrShootItFromRange(string unit, string building)
+    {
+        var sim = Flat();
+        var b = Place(sim, 0, building, 20, 20);
+        Assert.Equal(building == "storehouse", b.Def.Raidable);
+        sim.SpawnUnit(0, "worker", b.MaxX + 3, b.Z); // the owner's worker, within reach to hold off a raid
+        int id = sim.SpawnUnit(1, unit, b.MaxX + 30, b.Z + 1);
+        sim.Schedule(0, b.Def.Raidable ? new CaptureCommand(1, new[] { id }, b.Id) : new AttackBuildingCommand(1, new[] { id }, b.Id));
+        int hp = b.Health;
+        RunUntil(sim, () => b.Health < hp, 60 * Tps, $"the {unit} to hit the {building}");
+        int i = Index(sim, id);
+        Assert.Equal(CombatOrder.Attack, sim.Units.Combat[i]);
+        Assert.Equal(b.Id, sim.Units.TargetBuilding[i]);
+        Assert.Equal(0, b.Owner);
+        int gap = sim.Units.X[i].FloorToInt() - b.MaxX;
+        var def = sim.Content.Unit(unit);
+        if (def.IsRanged) Assert.True(gap > 3, $"the archer shoots from range, not from beside the wall ({gap} columns off)");
+        else Assert.True(gap <= 2, $"the spearman strikes it from beside it ({gap} columns off)");
+        RunUntil(sim, () => sim.Buildings.Get(b.Id) == null || b.Health < hp / 2, 600 * Tps, $"the {unit} to wear the {building} down");
+    }
+
     // --- Tunnels -----------------------------------------------------------------------------------
 
     [Fact]
