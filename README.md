@@ -430,6 +430,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
   and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
   them in a row.
+  The Reptilians' worker, sapper, scale guard, blowpiper and marsh shaman are Sawyer's Settlers made lizards by
+  `scripts/restyle/reptilians.py` (`lizardify`: teal-green scales, a long toothed snout, amber eyes on the sides of
+  the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an
+  obsidian-toothed club, the archer's bow a reed blowpipe, the shaman's crystal a lit bog light), and the raptor
+  rider's swamp raptor is sculpted at the Meshy scale with the scale guard astride it;
+  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
