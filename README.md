@@ -421,6 +421,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   spearman cut at the waist and seated astride, on a wolf and a war boar sculpted voxel by voxel at the Meshy scale
   (each voxel one of a few nearby tones, like Meshy's textures) and on Sawyer's stone giant, saddled; their eyes are lit.
   `scripts/ui-restyle-mounts-screenshots.sh` stands them between the spearman and archer.
+  The Deepfolk's skitterling, spitter and burrower are sculpted voxel by voxel at the Meshy models' scale by
+  `scripts/restyle/deepfolk.py` (run through `build.py`, with `mounts.py`'s `Painter`): banded brown chitin, violet
+  back plates, bone-tipped claws, amber eyes and the spitter's acid lit; `scripts/ui-restyle-deepfolk-screenshots.sh`
+  stands them in a row beside the worker.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
