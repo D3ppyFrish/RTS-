@@ -41,6 +41,13 @@ public partial class StartScreen : CanvasLayer
     public event Action<MatchSetup>? LookChanged;
 
     private readonly List<Button> _factionButtons = new();
+    /// <summary>Each faction's card on the start screen (its button, with its name and description over it), in data order.</summary>
+    private readonly List<Control> _factionCards = new();
+    /// <summary>Each faction's name on its card, in data order, coloured for the side that has it.</summary>
+    private readonly List<Label> _factionNames = new();
+    /// <summary>Each faction's description on its card, in data order.</summary>
+    private readonly List<Label> _factionDescriptions = new();
+    private GridContainer _factionGrid = null!;
     private readonly List<Button> _rivalButtons = new();
     private Label _where = null!;
     /// <summary>Each start's faction (by player), as picked.</summary>
@@ -99,16 +106,23 @@ public partial class StartScreen : CanvasLayer
         backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         backdrop.Theme = UiStyle.Theme;
         AddChild(backdrop);
-        var center = new CenterContainer { Theme = UiStyle.Theme };
-        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        AddChild(center);
+        // In a window too small for it, the screen scrolls instead of running off the edge.
+        var scroll = new ScrollContainer { Theme = UiStyle.Theme };
+        scroll.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(scroll);
+        var center = new CenterContainer
+        {
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+        };
+        scroll.AddChild(center);
 
         var panel = new PanelContainer();
         panel.AddThemeStyleboxOverride("panel", UiStyle.Panel(1f, 28));
         center.AddChild(panel);
         _panel = panel;
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 16);
+        column.AddThemeConstantOverride("separation", 14);
         panel.AddChild(column);
 
         var title = Hud.MakeLabel("RTS", 56);
@@ -117,13 +131,15 @@ public partial class StartScreen : CanvasLayer
         column.AddChild(title);
 
         column.AddChild(Hud.MakeLabel("Play as", 16));
-        var factions = new HBoxContainer();
-        factions.AddThemeConstantOverride("separation", 14);
-        column.AddChild(factions);
+        _factionGrid = new GridContainer();
+        _factionGrid.AddThemeConstantOverride("h_separation", Gap);
+        _factionGrid.AddThemeConstantOverride("v_separation", Gap);
+        column.AddChild(_factionGrid);
         foreach (var faction in content.Factions)
         {
-            var b = FactionButton(faction);
-            factions.AddChild(b);
+            var card = FactionCard(faction, out var b);
+            _factionGrid.AddChild(card);
+            _factionCards.Add(card);
             _factionButtons.Add(b);
         }
         _where = Hud.MakeLabel("", 13);
@@ -132,7 +148,7 @@ public partial class StartScreen : CanvasLayer
 
         column.AddChild(Hud.MakeLabel("Against", 16));
         var rivals = new HBoxContainer();
-        rivals.AddThemeConstantOverride("separation", 14);
+        rivals.AddThemeConstantOverride("separation", Gap);
         column.AddChild(rivals);
         foreach (var faction in content.Factions)
         {
@@ -142,9 +158,20 @@ public partial class StartScreen : CanvasLayer
         }
         ShowChoice();
 
+        // The match's options in two columns side by side, so the screen fits a 900 pixel high window.
+        var optionColumns = new HBoxContainer();
+        optionColumns.AddThemeConstantOverride("separation", 64);
+        column.AddChild(optionColumns);
+        var options = new VBoxContainer();
+        options.AddThemeConstantOverride("separation", 12);
+        optionColumns.AddChild(options);
+        var rules = new VBoxContainer();
+        rules.AddThemeConstantOverride("separation", 12);
+        optionColumns.AddChild(rules);
+
         var seedRow = new HBoxContainer();
         seedRow.AddThemeConstantOverride("separation", 10);
-        column.AddChild(seedRow);
+        options.AddChild(seedRow);
         var seedLabel = Hud.MakeLabel("World seed", 16);
         seedLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         seedRow.AddChild(seedLabel);
@@ -179,7 +206,7 @@ public partial class StartScreen : CanvasLayer
         }
         _size.Select(Math.Max(0, Array.FindIndex(Sizes, z => z.Size == setup.Size)));
         sizeRow.AddChild(_size);
-        column.AddChild(sizeRow);
+        options.AddChild(sizeRow);
 
         _computer = new CheckButton
         {
@@ -191,7 +218,7 @@ public partial class StartScreen : CanvasLayer
             TooltipText = "A computer player plays the other side. Off: the other side stays where it starts and does nothing.",
         };
         _computer.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_computer);
+        options.AddChild(_computer);
 
         var levelRow = new HBoxContainer();
         levelRow.AddThemeConstantOverride("separation", 10);
@@ -205,7 +232,7 @@ public partial class StartScreen : CanvasLayer
             if (Levels[k].Level == setup.Level) _level.Select(k);
         }
         levelRow.AddChild(_level);
-        column.AddChild(levelRow);
+        options.AddChild(levelRow);
         _computer.Toggled += on => _level.Disabled = !on;
         _level.Disabled = !setup.Computer;
 
@@ -220,7 +247,7 @@ public partial class StartScreen : CanvasLayer
                           "and ground you have seen shows as it was when you last saw it. Off: you see the whole map.",
         };
         _fog.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_fog);
+        rules.AddChild(_fog);
 
         _dayNight = new CheckButton
         {
@@ -234,7 +261,7 @@ public partial class StartScreen : CanvasLayer
                           "Off: it is always a clear day.",
         };
         _dayNight.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_dayNight);
+        rules.AddChild(_dayNight);
 
         _dominion = new CheckButton
         {
@@ -248,7 +275,7 @@ public partial class StartScreen : CanvasLayer
                           "Off: only knocking down every rival town hall wins.",
         };
         _dominion.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_dominion);
+        rules.AddChild(_dominion);
 
         _awakening = new CheckButton
         {
@@ -262,7 +289,7 @@ public partial class StartScreen : CanvasLayer
                           "and come for every town hall. Off: it sleeps all match.",
         };
         _awakening.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_awakening);
+        rules.AddChild(_awakening);
 
         _test = new CheckButton
         {
@@ -275,7 +302,7 @@ public partial class StartScreen : CanvasLayer
                           "cheats, weather and time of day, single ticks, and saving and loading scenarios. F1 hides the panel.",
         };
         _test.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(_test);
+        rules.AddChild(_test);
 
         var start = Hud.MakeButton("Start match");
         start.Name = "start_button";
@@ -304,6 +331,39 @@ public partial class StartScreen : CanvasLayer
         _loading = Hud.MakeLabel("", 26);
         _loading.Visible = false;
         center.AddChild(_loading);
+
+        Relayout();
+        GetViewport().SizeChanged += Relayout;
+    }
+
+    public override void _ExitTree()
+    {
+        if (_factionGrid != null) GetViewport().SizeChanged -= Relayout;
+    }
+
+    /// <summary>Space between the faction cards, and between the buttons under Against.</summary>
+    private const int Gap = 14;
+
+    /// <summary>The widest the rows of factions get, in a big window.</summary>
+    private const int MaxRowWidth = 1540;
+
+    /// <summary>
+    /// Sizes the faction cards and the Against buttons to the window: the factions in up to 4 columns (two rows of
+    /// them when there are more than 4), each card as tall as its description needs, and the Against buttons in one
+    /// row as wide as the cards. Done again when the window is resized.
+    /// </summary>
+    private void Relayout()
+    {
+        int count = Math.Max(1, _content.Factions.Count);
+        int columns = count <= 4 ? count : (count + 1) / 2;
+        // The panel's own margins (28 a side) and a little room round it.
+        int window = (int)GetViewport().GetVisibleRect().Size.X - 2 * 28 - 2 * 16;
+        int row = Math.Clamp(window, 600, MaxRowWidth);
+        _factionGrid.Columns = columns;
+        int cardWidth = (row - Gap * (columns - 1)) / columns;
+        foreach (var card in _factionCards) card.CustomMinimumSize = new Vector2(cardWidth, 0);
+        int rivalWidth = (row - Gap * (count - 1)) / count;
+        foreach (var b in _rivalButtons) b.CustomMinimumSize = new Vector2(rivalWidth, 40);
     }
 
     /// <summary>Hides the choices and says the world is being made (shown for a frame or two before the match starts).</summary>
@@ -317,7 +377,22 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={FactionOf(_player).Id} rival={FactionOf(Rival).Id} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={SelectedLevel.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)}";
+        $"level={SelectedLevel.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} " +
+        $"cards_fit={(CardsFit() ? 1 : 0)}";
+
+    /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
+    private bool CardsFit()
+    {
+        float window = GetViewport().GetVisibleRect().Size.X;
+        for (int k = 0; k < _factionCards.Count; k++)
+        {
+            var card = _factionCards[k].GetGlobalRect();
+            var text = _factionDescriptions[k];
+            if (card.Position.X < 0 || card.End.X > window) return false;
+            if (text.GetGlobalRect().Position.Y + text.GetLineCount() * text.GetLineHeight() > card.End.Y) return false;
+        }
+        return true;
+    }
 
     private AiLevel SelectedLevel => _level.Selected >= 0 ? Levels[_level.Selected].Level : AiLevel.Normal;
     private int SelectedSize => _size.Selected >= 0 ? Sizes[_size.Selected].Size : Rts.Sim.World.RegionGenerator.DefaultSize;
@@ -343,23 +418,23 @@ public partial class StartScreen : CanvasLayer
         return usual ? null : Array.ConvertAll(_factions, f => (string?)f.Id);
     }
 
-    /// <summary>Width of a faction's button: 300, narrower when there are too many factions for a row of them to fit the screen.</summary>
-    private int ButtonWidth => Math.Min(300, (1540 - 14 * (_content.Factions.Count - 1)) / Math.Max(1, _content.Factions.Count));
-
     /// <summary>
-    /// A faction to play. Picking it puts you at its usual start, if it has one (the other side moves to the other
-    /// start), and the menus take its look.
+    /// A faction to play, as a card: its button (<paramref name="b"/>) with the faction's name and description over
+    /// it, the card as tall as the wrapped description needs (see <see cref="Relayout"/> for its width). Picking it
+    /// puts you at its usual start, if it has one (the other side moves to the other start), and the menus take its look.
     /// </summary>
-    private Button FactionButton(FactionDef faction)
+    private Control FactionCard(FactionDef faction, out Button b)
     {
-        var b = new Button
+        var card = new MarginContainer { Name = "card_" + faction.Id, MouseFilter = Control.MouseFilterEnum.Ignore };
+        b = new Button
         {
             Name = "start_" + faction.Id,
             ToggleMode = true,
             FocusMode = Control.FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(ButtonWidth, ButtonWidth < 300 ? 124 : 108),
+            CustomMinimumSize = new Vector2(0, 96),
             TooltipText = $"Play the {faction.Name}",
         };
+        card.AddChild(b);
         b.Pressed += () =>
         {
             // The other side keeps its faction, unless it is the one you take: then it takes yours (pick it again
@@ -374,17 +449,25 @@ public partial class StartScreen : CanvasLayer
             if (UiStyle.For(faction) != UiStyle.Current) LookChanged?.Invoke(CurrentSetup());
         };
 
+        // The name and description lie over the button (clicks go through them to it) with a margin round them.
+        var pad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foreach (var side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
+            pad.AddThemeConstantOverride(side, 12);
+        card.AddChild(pad);
         var inner = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        inner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect, Control.LayoutPresetMode.Minsize, 12);
         inner.AddThemeConstantOverride("separation", 4);
-        b.AddChild(inner);
+        pad.AddChild(inner);
         var name = Hud.MakeLabel(faction.Name, 24);
         name.ThemeTypeVariation = UiStyle.Heading;
+        name.MouseFilter = Control.MouseFilterEnum.Ignore;
         inner.AddChild(name);
+        _factionNames.Add(name);
         var description = Hud.MakeLabel(faction.Description, 14);
         description.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        description.MouseFilter = Control.MouseFilterEnum.Ignore;
         inner.AddChild(description);
-        return b;
+        _factionDescriptions.Add(description);
+        return card;
     }
 
     /// <summary>A faction for the other side to play: the same as yours makes a mirror match.</summary>
@@ -396,7 +479,6 @@ public partial class StartScreen : CanvasLayer
             Text = faction.Name,
             ToggleMode = true,
             FocusMode = Control.FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(ButtonWidth, 40),
             TooltipText = $"The other side plays the {faction.Name}",
         };
         b.AddThemeFontSizeOverride("font_size", 18);
@@ -429,8 +511,8 @@ public partial class StartScreen : CanvasLayer
             b.AddThemeStyleboxOverride("hover", FactionStyle(team, chosen: false, hover: true));
             b.AddThemeStyleboxOverride("pressed", FactionStyle(team, chosen: true, hover: false));
             b.AddThemeStyleboxOverride("hover_pressed", FactionStyle(team, chosen: true, hover: true));
-            if (b.GetChildCount() > 0 && b.GetChild(0) is VBoxContainer inner && inner.GetChild(0) is Label name)
-                name.AddThemeColorOverride("font_color", team.Lightened(0.45f));
+            if (buttons == _factionButtons)
+                _factionNames[k].AddThemeColorOverride("font_color", team.Lightened(0.45f));
         }
     }
 
