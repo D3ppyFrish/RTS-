@@ -389,6 +389,8 @@ from elves import ELVES
 BUILD.update(ELVES)
 from reptilians import REPTILIANS
 BUILD.update(REPTILIANS)
+from kage import KAGE
+BUILD.update(KAGE)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

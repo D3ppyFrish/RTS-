@@ -137,6 +137,17 @@ public static partial class Sculpted
         ["marsh_shaman"] = LitImportedRig("res://models/marsh_shaman.vox.gz", LizardEye,
             Color.Color8(190, 255, 120), Color.Color8(240, 255, 200)),
         ["raptor_rider"] = LitImportedRig("res://models/raptor_rider.vox.gz", 1.6f, 1.2f, LizardEye),
+        // Clan Kage (issue #303, scripts/restyle/kage.py): Sawyer's Settlers made ratfolk, grey-brown fur with a pale
+        // muzzle, a pointed snout with whiskers, big round ears and a long bare tail, in dark ninja wrappings with a
+        // red sash. The red eyes and the shadow caster's violet flame lit.
+        ["kage/worker"] = LitImportedRig("res://models/kage_worker.vox.gz", RatEye),
+        ["kage/sapper"] = LitImportedRig("res://models/kage_sapper.vox.gz", RatEye),
+        ["kunoichi"] = LitImportedRig("res://models/kunoichi.vox.gz", RatEye),
+        ["shinobi"] = LitImportedRig("res://models/shinobi.vox.gz", RatEye),
+        ["shuriken_thrower"] = LitImportedRig("res://models/shuriken_thrower.vox.gz", RatEye),
+        ["shadow_caster"] = LitImportedRig("res://models/shadow_caster.vox.gz", RatEye,
+            Color.Color8(150, 70, 230), Color.Color8(220, 170, 255)),
+        ["master_ninja"] = LitImportedRig("res://models/master_ninja.vox.gz", RatEye),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -151,6 +162,7 @@ public static partial class Sculpted
 
     private static readonly Color HiveEye = Color.Color8(255, 178, 38);
     private static readonly Color LizardEye = Color.Color8(255, 200, 40);
+    private static readonly Color RatEye = Color.Color8(242, 52, 40);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 
