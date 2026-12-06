@@ -409,6 +409,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   grows out of (recoloured, with crowns, capes, hats, pelts and props added in the same voxels), so proportions, detail and
   colours match Sawyer's; `scripts/ui-restyle-screenshots.sh` stands each next to its source model. `--lineup-units=a,b,c`
   limits `--lineup` to those types, in that order.
+  The Dwarves come from Sawyer's Meshy miner dwarf (`game/models/dwarf.vox.gz`, imported at 50, a head shorter than
+  the Settlers): he is their worker as made, his candle and lantern lit, and their sapper, ironshield, crossbowman and
+  runesmith are kitbashed from him the same way; `scripts/ui-restyle-dwarves-screenshots.sh` stands them in a row
+  next to the spearman and archer they share.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

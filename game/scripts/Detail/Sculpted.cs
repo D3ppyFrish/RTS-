@@ -35,6 +35,8 @@ public static partial class Sculpted
     private static readonly FineMaterial GolemEye = new(new Color(1f, 0.7f, 0.25f), Surface.Glow);
     private static readonly FineMaterial Team = new(new Color(1f, 0, 0, 0)), TeamDark = new(new Color(0.7f, 0, 0, 0)), TeamDeep = new(new Color(0.5f, 0, 0, 0));
 
+    private static readonly Color DwarfCandle = Color.Color8(255, 196, 90), DwarfLamp = Color.Color8(255, 236, 150);
+
     private static readonly Role[] Person = { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB };
     private const int LegL = 0, LegR = 1, Body = 2, Head = 3, ArmL = 4, ArmR = 5;
 
@@ -95,6 +97,14 @@ public static partial class Sculpted
         ["breachmaster"] = LitImportedRig("res://models/breachmaster.vox.gz", Color.Color8(255, 236, 150)),
         ["archmage"] = LitImportedRig("res://models/archmage.vox.gz",
             Color.Color8(120, 220, 255), Color.Color8(225, 250, 255), Color.Color8(70, 150, 235)),
+        // The Dwarves (issue #303): Sawyer's Meshy miner dwarf as their worker, his candle and lantern lit, and the
+        // rest kitbashed from him (scripts/restyle/build.py) so they share his build, beard and colours.
+        ["dwarves/worker"] = LitImportedRig("res://models/dwarf_miner.vox.gz", 1f, 1f, DwarfCandle, DwarfLamp),
+        ["dwarves/sapper"] = LitImportedRig("res://models/dwarf_sapper.vox.gz", 1f, 1f,
+            DwarfCandle, DwarfLamp, Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
+        ["ironshield"] = ImportedRig("res://models/ironshield.vox.gz", stride: 1f),
+        ["crossbowman"] = ImportedRig("res://models/crossbowman.vox.gz", stride: 1f),
+        ["runesmith"] = LitImportedRig("res://models/runesmith.vox.gz", 1f, 1f, Color.Color8(90, 235, 255)),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
