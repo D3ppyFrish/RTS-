@@ -199,6 +199,186 @@ def sapper():
 BUILD = {'marshal': marshal, 'master_builder': master_builder, 'siege_engineer': siege_engineer, 'bowmaster': bowmaster,
          'horselord': horselord, 'breachmaster': breachmaster, 'archmage': archmage, 'wolfheart': wolfheart, 'sapper': sapper}
 
+
+# ---- Dwarves (from Sawyer's Meshy miner dwarf, game/models/dwarf.vox.gz) ------------------------------------
+# The dwarf faces +z, 33 x 52 x 50. He carries a pick over his right shoulder (low x): its iron head hangs
+# behind him (z <= 17), its handle runs forward and down to his right hand (x 1..5, z 40..47, y 24..31).
+# A candle burns on his steel helm (y 44..49), a lantern hangs at his left hip (y 12..17).
+IRON, IRON_D = (96, 100, 110), (70, 72, 80)
+CANDLE = (255, 196, 90)
+RUNE = (90, 235, 255)
+BRONZE = (196, 132, 58)
+DWARF_RED, DWARF_BLUE, SLATE = (150, 40, 36), (52, 84, 150), (70, 78, 96)
+HORN, HORN_D = (232, 222, 196), (190, 176, 146)
+tunic = lambda h, s, v: 0.05 < h < 0.1 and 0.18 < s < 0.37 and 0.5 < v < 0.84
+_hsv = lambda rgb: __import__('colorsys').rgb_to_hsv(*(v / 255 for v in rgb))
+
+
+def _mask(m, pick):
+    ok = np.zeros(256, bool)
+    for k, p in enumerate(m.pal):
+        ok[k + 1] = pick(*_hsv(p))
+    return ok[m.c]
+
+
+def _pick_head(m):
+    """The pick's iron head behind him."""
+    X, Y, Z = m.shape
+    grey = _mask(m, lambda h, s, v: s < 0.17 and v > 0.35)
+    xs, ys, zs = np.indices(m.shape)
+    return grey & (zs <= 17) & (ys >= 21) & (xs >= 8) & (xs <= 17)
+
+
+def _handle(m):
+    """The pick's wooden handle, from behind his head down to his right hand (and its iron butt)."""
+    wood = _mask(m, lambda h, s, v: 0.07 < h < 0.13 and s > 0.42)
+    grey = _mask(m, lambda h, s, v: s < 0.17 and v > 0.35)
+    xs, ys, zs = np.indices(m.shape)
+    line = 11 - 9 * (zs - 10) / 37
+    near = (abs(xs - line) <= 2.5) & (ys >= 22) & (ys <= 39)
+    return (wood & near) | (grey & (zs >= 39) & (xs <= 6) & (ys >= 22) & (ys <= 31))
+
+
+def _candle(m):
+    """The candle on his helm, wax and flame."""
+    xs, ys, zs = np.indices(m.shape)
+    return (ys >= 44) & (zs >= 18) & (m.c > 0)
+
+
+def _tidy(m, smallest=12):
+    """Drop loose scraps (pieces of fewer than `smallest` voxels) left where a prop was cut away."""
+    from collections import deque
+    X, Y, Z = m.shape
+    seen = np.zeros(m.shape, bool)
+    for start in zip(*np.nonzero(m.c)):
+        if seen[start]: continue
+        part, dq = [start], deque([start]); seen[start] = True
+        while dq:
+            x, y, z = dq.popleft()
+            for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                p = (x + dx, y + dy, z + dz)
+                if 0 <= p[0] < X and 0 <= p[1] < Y and 0 <= p[2] < Z and m.c[p] and not seen[p]:
+                    seen[p] = True; part.append(p); dq.append(p)
+        if len(part) < smallest:
+            for p in part: m.c[p] = 0
+    return m
+
+
+def _dwarf():
+    """Sawyer's dwarf, a little brighter: his browns read darker in the game than the Settlers' reds and blues."""
+    m = kb.Model(M + 'dwarf.vox.gz')
+    m.pal = [tuple(min(255, round(v * 1.14)) for v in p) for p in m.pal]
+    return m
+
+
+def dwarf_miner():
+    m = _dwarf()
+    xs, ys, zs = np.indices(m.shape)
+    skin = _mask(m, lambda h, s, v: h < 0.07 and s < 0.34 and v > 0.9)
+    m.c[skin & (ys >= 46) & (zs >= 18)] = m.colour(CANDLE)                 # the candle's flame burns
+    m.c[(ys >= 48) & (zs >= 18) & (m.c > 0)] = m.colour(LAMP)
+    wax = np.array([p == (255, 255, 213) for p in m.pal])
+    m.c[np.isin(m.c, np.nonzero(wax)[0] + 1) & (ys < 20)] = m.colour(LAMP)   # the lantern is lit
+    return m
+
+
+def dwarf_sapper():
+    m = dwarf_miner()
+    m.c[_pick_head(m)] = 0
+    _tidy(m).grow(nz0=4)
+    # a spade blade at the back end of the handle
+    m.box(9, 32, 6, 15, 40, 8, STEEL, shade=0.08).box(10, 41, 6, 14, 41, 8, STEEL_D).box(11, 34, 9, 13, 36, 14, WOOD_D)
+    # a powder keg strapped to his back, its fuse lit
+    zb = kb.back_z(m, 26, 8, 26)
+    for y in range(14, 33):
+        r = 6.5 - abs(y - 23) * 0.12
+        m.ball(17, y, zb - 6, r, WOOD, sy=0.01, only_empty=True, shade=0.1)
+    for y in (16, 23, 30):
+        m.box(9, y, zb - 14, 25, y, zb - 1, IRON_D, only_full=True)
+    m.box(16, 33, zb - 6, 18, 33, zb - 5, WOOD_D)
+    m.box(17, 34, zb - 6, 17, 36, zb - 6, DARK).box(17, 37, zb - 6, 17, 37, zb - 6, FIRE).box(17, 38, zb - 6, 17, 38, zb - 6, (255, 220, 90))
+    # a red band round his helm
+    kb.ring(m, 39, 39, DWARF_RED, ref_y=39)
+    return m
+
+
+def ironshield():
+    m = _dwarf().grow(nx1=4, ny1=4, nz1=6)
+    xs, ys, zs = np.indices(m.shape)
+    m.c[_candle(m)] = 0
+    m.recolour(tunic, STEEL, box=(0, 8, 0, 40, 40, 60))                  # plate over the tunic
+    m.c[_pick_head(m)] = 0                                                 # the pick becomes a war hammer
+    m.box(8, 30, 3, 16, 38, 11, IRON, shade=0.08).box(8, 33, 2, 16, 35, 12, IRON_D).box(11, 39, 6, 13, 41, 8, IRON_D)
+    _tidy(m)
+    # thick bone horns curving out from the helm, then up
+    for sd, x0 in ((-1, 10), (1, 21)):
+        for i, (dx, dy) in enumerate(((0, 0), (1, 0), (2, 1), (3, 2), (3, 3), (4, 4), (4, 5), (4, 6))):
+            x = x0 + sd * dx
+            r = 1 if i < 5 else 0
+            m.box(min(x, x + sd * r), 40 + dy, 26, max(x, x + sd * r), 40 + dy + r, 27 + r, HORN if i < 6 else HORN_D)
+    # a great round shield held before his left side, iron rimmed, a steel boss on a red field, gold bands
+    zf = kb.front_z(m, 18, 18, 32)
+    cx, cy, cz = 25, 17, zf + 2
+    for y in range(cy - 10, cy + 11):
+        for x in range(cx - 10, cx + 11):
+            d = ((y - cy) ** 2 + (x - cx) ** 2) ** 0.5
+            if d > 10: continue
+            col = IRON_D if d > 8.6 else STEEL if d <= 2.5 else GOLD_D if abs(y - cy) in (5, 6) else DWARF_RED
+            m.box(x, y, cz, x, y, cz + 1, col, shade=0.05)
+            if d <= 2.5: m.box(x, y, cz + 2, x, y, cz + 2, STEEL_D)
+    return m
+
+
+def crossbowman():
+    m = _dwarf()
+    m.c[_candle(m)] = 0
+    m.c[_pick_head(m)] = 0
+    m.c[_handle(m)] = 0
+    m.grow(nx0=6, nx1=4, nz1=6, ny1=2)                                            # x and z below are after the grow
+    m.recolour(tunic, DWARF_BLUE, box=(0, 8, 0, 45, 40, 60))
+    # a steel spike on the helm
+    m.box(18, 44, 26, 20, 45, 28, STEEL_D).box(19, 46, 27, 19, 47, 27, STEEL)
+    _tidy(m)
+    # a heavy crossbow held level in his right hand
+    y = 28
+    m.box(8, y, 30, 10, y + 1, 52, WOOD, shade=0.08)                     # stock
+    m.box(9, y + 2, 34, 9, y + 2, 51, (220, 210, 190))                    # bolt
+    m.box(9, y + 2, 52, 9, y + 2, 53, STEEL)
+    for i in range(12):                                                    # steel prod, swept back
+        dz = i // 4
+        for x in (9 + i, 9 - i):
+            m.box(x, y, 50 - dz, x, y + 2, 50 - dz, STEEL, shade=0.05)
+    m.box(0, y + 1, 46, 20, y + 1, 46, (200, 190, 160))                   # string
+    # a case of bolts on his back
+    zb = kb.back_z(m, 26, 12, 30)
+    m.box(20, 16, zb - 4, 25, 36, zb - 1, LEATHER, only_empty=True, shade=0.1)
+    m.box(20, 36, zb - 4, 25, 38, zb - 1, (220, 210, 190), only_empty=True)
+    return m
+
+
+def runesmith():
+    m = _dwarf().grow(ny1=4)
+    xs, ys, zs = np.indices(m.shape)
+    m.c[_candle(m)] = 0
+    m.recolour(tunic, SLATE, box=(0, 8, 0, 40, 40, 60))                  # a slate robe
+    kb.ring(m, 39, 39, GOLD, ref_y=39)                                      # a gold circlet round the helm
+    zf = kb.front_z(m, 40, 12, 20)
+    m.box(15, 39, zf + 1, 16, 41, zf + 1, RUNE)                             # a rune on its brow
+    m.c[_pick_head(m)] = 0                                                 # the pick becomes a rune hammer
+    m.box(7, 30, 2, 17, 39, 11, Rock, shade=0.1)
+    m.box(7, 34, 1, 17, 35, 12, BRONZE)
+    m.box(11, 31, 1, 13, 33, 1, RUNE).box(12, 36, 1, 12, 38, 1, RUNE)
+    m.box(6, 32, 5, 6, 37, 8, RUNE).box(18, 32, 5, 18, 37, 8, RUNE)
+    # a leather apron over the robe, below the beard
+    zf = kb.front_z(m, 18, 10, 22)
+    m.box(11, 6, zf + 1, 22, 24, zf + 1, LEATHER, shade=0.08)
+    return m
+
+
+Rock = (130, 126, 118)
+BUILD.update({'dwarf_miner': dwarf_miner, 'dwarf_sapper': dwarf_sapper, 'ironshield': ironshield,
+              'crossbowman': crossbowman, 'runesmith': runesmith})
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)
     built = []
