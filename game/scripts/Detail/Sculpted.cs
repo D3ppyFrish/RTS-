@@ -127,6 +127,16 @@ public static partial class Sculpted
         ["elf_archer"] = ImportedRig("res://models/elf_archer.vox.gz"),
         ["druid"] = LitImportedRig("res://models/druid.vox.gz", Color.Color8(240, 236, 170)),
         ["treant"] = LitImportedRig("res://models/treant.vox.gz", 1.6f, 1.5f, Color.Color8(255, 214, 90)),
+        // The Reptilians (issue #303, scripts/restyle/reptilians.py): Sawyer's Settlers made lizards, teal-green scales,
+        // a long toothed snout, amber eyes on the sides of the head, a crest of red spines and a long tail, dressed in
+        // hide, bone and reed; the raptor rider's swamp raptor sculpted at the Meshy models' scale. Eyes, the bog light lit.
+        ["reptilians/worker"] = LitImportedRig("res://models/lizard_worker.vox.gz", LizardEye),
+        ["reptilians/sapper"] = LitImportedRig("res://models/lizard_sapper.vox.gz", LizardEye),
+        ["scale_guard"] = LitImportedRig("res://models/scale_guard.vox.gz", LizardEye),
+        ["blowpiper"] = LitImportedRig("res://models/blowpiper.vox.gz", LizardEye),
+        ["marsh_shaman"] = LitImportedRig("res://models/marsh_shaman.vox.gz", LizardEye,
+            Color.Color8(190, 255, 120), Color.Color8(240, 255, 200)),
+        ["raptor_rider"] = LitImportedRig("res://models/raptor_rider.vox.gz", 1.6f, 1.2f, LizardEye),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -140,6 +150,7 @@ public static partial class Sculpted
     };
 
     private static readonly Color HiveEye = Color.Color8(255, 178, 38);
+    private static readonly Color LizardEye = Color.Color8(255, 200, 40);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 
