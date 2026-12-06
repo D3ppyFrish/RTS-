@@ -5,6 +5,8 @@
 # replay back to the same end (same winner, same final state hash). Look around and Results hide and show
 # the panel again, and New match goes back to the start screen. Then, started from the command line, 40
 # units next to the Orcs' town hall bring it down: Victory (no replay, since --units is a test setup).
+# Then the start screen in a small window (1280 by 720, issue #302): every faction's description wraps inside its card
+# and the cards fit the window's width; the rest of the screen scrolls.
 # Last, a mirror match: the Orcs picked for both sides on the start screen (Against: Orcs), the match starts
 # with the computer playing the Orcs too, and its replay keeps both factions and plays back the same.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -64,6 +66,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 7 ] || fail "expected 7 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" screen)" = start ] && [ "$(field "${UI[0]}" player)" -eq 0 ] && [ "$(field "${UI[0]}" seed)" = 1234 ] \
   && [ "$(field "${UI[0]}" computer)" -eq 1 ] || fail "the start screen is not as set up: ${UI[0]}"
+[ "$(field "${UI[0]}" cards_fit)" -eq 1 ] || fail "a faction's description runs off its card: ${UI[0]}"
 [ "$(field "${UI[1]}" player)" -eq 1 ] || fail "picking the Orcs did not pick player 1: ${UI[1]}"
 grep -q '^Player 0 (Settlers) is a computer player' "$LOG" || fail "the computer is not playing the Settlers"
 [ "$(field "${UI[2]}" screen)" = match ] && [ "$(field "${UI[2]}" player)" -eq 1 ] && [ "$(field "${UI[2]}" result)" = none ] \
@@ -121,6 +124,22 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 grep -q '^Match over at .*Victory, player 0 won' "$LOG" || fail "no victory line"
 [ "$(ls "$REPLAYS" | wc -l)" -eq 1 ] || fail "a test setup's match was saved as a replay"
 [ "$(cat "$OUT"/ui-match.log "$LOG" | grep -c '^Saved screenshot')" -eq 5 ] || fail "missing screenshots"
+
+# The start screen in a small window: the faction cards still fit.
+STEPS="
+wait 10
+print
+shot $OUT/ui-start-small.png
+"
+LOG="$OUT/ui-match-small.log"
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  godot --path game --rendering-driver opengl3 --resolution 1280x720 -- --menu --seed=1234 --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line in the small window, got ${#UI[@]}"
+[ "$(field "${UI[0]}" screen)" = start ] && [ "$(field "${UI[0]}" cards_fit)" -eq 1 ] \
+  || fail "in a 1280 by 720 window a faction card runs off the window or its description off the card: ${UI[0]}"
+grep -q '^Saved screenshot' "$LOG" || fail "missing the small-window start screen screenshot"
 
 # A mirror match: the Orcs against the Orcs. You surrender at once, and the replay keeps the factions.
 STEPS="
