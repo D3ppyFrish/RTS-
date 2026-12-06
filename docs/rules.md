@@ -2230,6 +2230,17 @@ still and strike from hiding, at home in the dark and weaker in bright daylight 
   never night, so only the underground, the wilds and the dark count. A raid by night gets in and home again before
   the sun is up; the same army walks at its own pace by day. The unit panel says "running in the dark" for a moving
   unit that has it. Computer players research it after Cut roads. The number is a first guess for playtesting.
+- **Shadow dance** (`kage_shadow_dance`, after Night runners, 50 food and 40 wood, 40 seconds; a `shadow_dance` tech
+  effect with `percent`, `Units/CombatSystem.ShadowDance.cs`, `ShadowDanceTests`): out of the sun, a rat is hard to pin
+  down. Once researched, a blow or shot on a unit of theirs with **camouflage** (a shinobi, kunoichi or master ninja; not
+  an illusion, nor aboard a ship) while it stands **out of the daylight** (by night, at dawn or dusk, underground, in the
+  shadowed wilds or in a pall of their Blinding dark, as for Night runners: `CombatSystem.OutOfDaylight`) **misses one
+  time in four** (`percent`: 25; `CombatSystem.ShadowDanceOf`, `DancesAside`, from `Wound`): it lands nothing, so no
+  wound, no bleeding and none of what the blow carries (poison, plague, staggering and the rest). The roll comes from the
+  match seed, the tick and the two units, as a shield's block does. A blast's splash still catches them, a shot that
+  already misses in the dark misses as ever, and by day in the open they are struck as ever. It works whether the unit
+  hides, walks or fights. The unit panel says "dancing in the shadows" for a unit that has it. Computer players research
+  it after Watchers in the dark. The number is a first guess for playtesting.
 - **Lick their wounds** (`kage_lick_wounds`, after Strike from the shadows, 50 food and 30 wood, 40 seconds; a
   `lick_wounds` tech effect with `percent`, `Units/CombatSystem.LickWounds.cs`, `LickWoundsTests`): a rat that gets away
   lives to bite again. Once researched, a unit of theirs that is **hiding** (see Hiding above: a shinobi, kunoichi or

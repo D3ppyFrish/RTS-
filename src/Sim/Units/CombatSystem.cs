@@ -1070,7 +1070,10 @@ public sealed partial class CombatSystem
         // A lurking monster's first blow coming up out of the water is an ambush (see MonsterSystem.Spring).
         int ambush = splash ? 0 : Math.Max(_sim.Monsters.Spring(i), SpringLurker(i));
         bool blocked = !splash && Shielded(i, t);
+        // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
+        bool danced = !blocked && !splash && DancesAside(i, t);
         if (blocked) Blocks++;
+        else if (danced) ShadowDances++;
         else
         {
             damage = HitDamage(i, def, t, part);

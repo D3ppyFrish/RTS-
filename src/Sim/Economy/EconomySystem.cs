@@ -176,6 +176,8 @@ public sealed class PlayerEconomy
     internal TechEffect? Heartwood;
     /// <summary>The player's Lick their wounds (<see cref="TechEffectType.LickWounds"/>): percent their hiding units heal a second, 0 if none.</summary>
     internal int LickPercent;
+    /// <summary>The player's Shadow dance (<see cref="TechEffectType.ShadowDance"/>): percent of hits on their camouflaged units out of the daylight that miss, 0 if none.</summary>
+    internal int DancePercent;
     /// <summary>The player's Watchers in the dark (<see cref="TechEffectType.Watchers"/>): percent further their hiding units see, 0 if none.</summary>
     internal int WatchPercent;
     /// <summary>The player's Run them down (<see cref="TechEffectType.RunDown"/>): percent more their hits on routing enemies deal, 0 if none.</summary>

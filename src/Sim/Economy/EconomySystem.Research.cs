@@ -260,6 +260,12 @@ public sealed partial class EconomySystem
     public int LickPercent(int player) => Find(player)?.LickPercent ?? 0;
 
     /// <summary>
+    /// Percent of the blows and shots on a unit of the player's with camouflage out of the daylight that miss, for their
+    /// Shadow dance (a <see cref="TechEffectType.ShadowDance"/> tech); 0 if they have none.
+    /// </summary>
+    public int DancePercent(int player) => Find(player)?.DancePercent ?? 0;
+
+    /// <summary>
     /// Percent further a hiding unit of the player's sees, for their Watchers in the dark (a
     /// <see cref="TechEffectType.Watchers"/> tech); 0 if they have none.
     /// </summary>
@@ -654,6 +660,7 @@ public sealed partial class EconomySystem
         p.LarderPercent = 0;
         p.NightRunPercent = 0;
         p.LickPercent = 0;
+        p.DancePercent = 0;
         p.WatchPercent = 0;
         p.RunDownPercent = 0;
         p.LoneBlade = null;
@@ -777,6 +784,7 @@ public sealed partial class EconomySystem
                     case TechEffectType.Larder: p.LarderPercent = Math.Max(p.LarderPercent, e.Percent); break;
                     case TechEffectType.NightRun: p.NightRunPercent = Math.Max(p.NightRunPercent, e.Percent); break;
                     case TechEffectType.LickWounds: p.LickPercent = Math.Max(p.LickPercent, e.Percent); break;
+                    case TechEffectType.ShadowDance: p.DancePercent = Math.Max(p.DancePercent, e.Percent); break;
                     case TechEffectType.Watchers: p.WatchPercent = Math.Max(p.WatchPercent, e.Percent); break;
                     case TechEffectType.RunDown: p.RunDownPercent = Math.Max(p.RunDownPercent, e.Percent); break;
                     case TechEffectType.LoneBlade:

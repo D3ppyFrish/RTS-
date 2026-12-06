@@ -2157,6 +2157,12 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 50, 0, required: true) });
                         break;
+                    case TechEffectType.ShadowDance:
+                        // { "type": "shadow_dance", "percent": 25 }: a blow or shot on a unit of the player's with
+                        // camouflage out of the daylight misses "percent" of the time.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 75, 0, required: true) });
+                        break;
                     case TechEffectType.Watchers:
                         // { "type": "watchers", "percent": 50 }: a unit of the player's hiding sees "percent" further.
                         o.Keys("type", "percent");
