@@ -379,6 +379,9 @@ Rock = (130, 126, 118)
 BUILD.update({'dwarf_miner': dwarf_miner, 'dwarf_sapper': dwarf_sapper, 'ironshield': ironshield,
               'crossbowman': crossbowman, 'runesmith': runesmith})
 
+from orcs import ORCS
+BUILD.update(ORCS)
+
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)
     built = []

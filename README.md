@@ -413,6 +413,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the Settlers): he is their worker as made, his candle and lantern lit, and their sapper, ironshield, crossbowman and
   runesmith are kitbashed from him the same way; `scripts/ui-restyle-dwarves-screenshots.sh` stands them in a row
   next to the spearman and archer they share.
+  The Orcs' worker, spearman, archer, sapper, shaman (`orcs/mage`), healer and war drummer are Sawyer's Settlers made
+  orcs by `scripts/restyle/orcs.py` (run through `build.py`): red eyes, a brow, tusks and pointed ears put on the face,
+  the skin turned green, the whole broadened and a little taller, then dressed in hide, bone and blood red;
+  `scripts/ui-restyle-orcs-screenshots.sh` stands the seven in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

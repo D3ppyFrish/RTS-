@@ -50,8 +50,6 @@ public static partial class Sculpted
     // Built on first use: static fields are set in the order they are written, and these use ones further down.
     private static Dictionary<string, RigDef> MakeRigs() => new()
     {
-        ["orcs/spearman"] = new RigDef { Roles = Person, Pivots = OrcPivots, Build = OrcSpearman },
-        ["orcs/worker"] = new RigDef { Roles = Person, Pivots = OrcPivots, Build = OrcWorker },
         ["wolf"] = new RigDef
         {
             Roles = WolfRoles, Pivots = WolfPivots(1f, Vector3.Zero), Build = s => Wolf(s),
@@ -65,7 +63,7 @@ public static partial class Sculpted
         ["dusk_warden"] = WardenRig(), // the dusk tree's guardian (Sculpted.Warden)
         ["knight"] = ImportedRig("res://models/knight.vox.gz"), // made with Meshy AI (Sculpted.Imported)
         // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
-        // the Orcs keep their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
+        // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
         ["worker"] = ImportedRig("res://models/worker.vox.gz"),
         ["foreman"] = ImportedRig("res://models/foreman.vox.gz"),
         ["militia"] = ImportedRig("res://models/militia.vox.gz"),
@@ -105,6 +103,15 @@ public static partial class Sculpted
         ["ironshield"] = ImportedRig("res://models/ironshield.vox.gz", stride: 1f),
         ["crossbowman"] = ImportedRig("res://models/crossbowman.vox.gz", stride: 1f),
         ["runesmith"] = LitImportedRig("res://models/runesmith.vox.gz", 1f, 1f, Color.Color8(90, 235, 255)),
+        // The Orcs (issue #303): Sawyer's Settlers made orcs (scripts/restyle/orcs.py): green skin, red eyes, tusks and
+        // pointed ears, broadened and a little taller, then dressed in hide, bone and blood red.
+        ["orcs/worker"] = ImportedRig("res://models/orc_worker.vox.gz"),
+        ["orcs/spearman"] = ImportedRig("res://models/orc_spearman.vox.gz"),
+        ["orcs/archer"] = ImportedRig("res://models/orc_archer.vox.gz"),
+        ["orcs/sapper"] = ImportedRig("res://models/orc_sapper.vox.gz"),
+        ["orcs/mage"] = LitImportedRig("res://models/orc_shaman.vox.gz", Color.Color8(150, 255, 70), Color.Color8(220, 255, 190)),
+        ["orcs/healer"] = ImportedRig("res://models/orc_healer.vox.gz"),
+        ["war_drummer"] = ImportedRig("res://models/war_drummer.vox.gz"),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -118,14 +125,6 @@ public static partial class Sculpted
     };
 
     // ---- Orcs ---------------------------------------------------------------------------------------
-
-    /// <summary>Six sculpts for an orc's parts at a step, each big enough for its part with gear held out.</summary>
-    private static Sculpt[] OrcParts(int step) => new[]
-    {
-        new Sculpt(step, -16, -2, -12, 2, 32, 14), new Sculpt(step, -2, -2, -12, 16, 32, 14),
-        new Sculpt(step, -26, 0, -22, 26, 66, 22), new Sculpt(step, -18, 38, -12, 18, 72, 20),
-        new Sculpt(step, -36, -4, -16, 0, 70, 22), new Sculpt(step, 0, -4, -16, 36, 100, 22),
-    };
 
     private static FineGrid[] Grids(Sculpt[] s)
     {
@@ -257,51 +256,6 @@ public static partial class Sculpted
            .Limb(V(hand.X, top, hand.Z), V(hand.X, top + 11, hand.Z), 2.5f, 0.3f, Bone)
            .Box(hand.X - 0.3f, top - 12, hand.Z + 0.8f, hand.X + 0.3f, top - 4, hand.Z + 8, Team)
            .Box(hand.X - 0.3f, top - 9, hand.Z + 5.5f, hand.X + 0.3f, top - 7, hand.Z + 8, default, Sculpt.Op.Carve);
-    }
-
-    private static FineGrid[] OrcSpearman(int step)
-    {
-        var s = OrcParts(step);
-        var o = Vector3.Zero;
-        Orc(s[LegL], s[LegR], s[Body], s[Head], s[ArmL], s[ArmR], o, seed: 3);
-        HornedHelm(s[Head], o);
-        Pauldron(s[ArmR], o, 1);
-        FurShoulder(s[ArmL], o, -1, 5);
-        Spear(s[ArmR], V(16.5f, 19.5f, 4));
-        // A round shield on the left arm, facing out: wood in the owner's colour, an iron rim with rivets, a boss.
-        var c = V(-22, 25, 3);
-        s[ArmL].Rod(c + V(1, 0, 0), c - V(0.6f, 0, 0), 11, Iron)
-               .Rod(c + V(0.8f, 0, 0), c - V(0.2f, 0, 0), 9.6f, TeamDark)
-               .Box(c.X - 0.4f, c.Y - 1.6f, c.Z - 9.6f, c.X + 1, c.Y + 1.6f, c.Z + 9.6f, WoodPlanks, Sculpt.Op.Paint)
-               .Ball(c - V(0.8f, 0, 0), 3, IronLight);
-        for (int k = 0; k < 8; k++)
-        {
-            float a = k * Mathf.Tau / 8;
-            s[ArmL].Ball(c + V(-0.7f, 10.2f * MathF.Sin(a), 10.2f * MathF.Cos(a)), 0.9f, IronLight);
-        }
-        return Grids(s);
-    }
-
-    private static FineGrid[] OrcWorker(int step)
-    {
-        var s = OrcParts(step);
-        var o = Vector3.Zero;
-        Orc(s[LegL], s[LegR], s[Body], s[Head], s[ArmL], s[ArmR], o, seed: 7);
-        FurShoulder(s[ArmL], o, -1, 9);
-        FurShoulder(s[ArmR], o, 1, 10);
-        s[Head].RoundBox(V(0, 54.2f, 5.8f), V(7.2f, 1, 7.2f), 0.8f, Leather);                              // headband
-        // A hide sack on the back, tied with rope.
-        s[Body].Ball(V(0, 34, -11.5f), V(8, 9, 5), Hide).Mottle(Hide, HideDark, 4, 0.35f, 8)
-               .RoundBox(V(0, 38, -11.5f), V(7, 0.9f, 5.2f), 0.6f, Rope).Limb(V(0, 42, -14), V(0, 44, -10), 1.4f, Rope);
-        // A stone pick in the right hand.
-        var h = V(16.5f, 19.5f, 4);
-        s[ArmR].Rod(h - V(0, 12, 0), h + V(0, 28, 0), 1.2f, Wood)
-               .RoundBox(h + V(0, 28, 0), V(2.3f, 2.8f, 7.5f), 1.4f, Stone)
-               .Limb(h + V(0, 28, 7), h + V(0, 25, 14), 2.2f, 0.4f, Stone)
-               .Limb(h + V(0, 28, -7), h + V(0, 26, -12), 2.2f, 0.7f, StoneDark)
-               .Rod(h + V(0, 25, 0), h + V(0, 31, 0), 1.9f, Rope)
-               .Mottle(Stone, StoneDark, 3, 0.3f, 4);
-        return Grids(s);
     }
 
     // ---- Wolves -------------------------------------------------------------------------------------
