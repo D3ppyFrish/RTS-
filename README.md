@@ -417,6 +417,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   orcs by `scripts/restyle/orcs.py` (run through `build.py`): red eyes, a brow, tusks and pointed ears put on the face,
   the skin turned green, the whole broadened and a little taller, then dressed in hide, bone and blood red;
   `scripts/ui-restyle-orcs-screenshots.sh` stands the seven in a row.
+  The Orcs' beast mounts (wolf rider, tusker, giant rider) come from `scripts/restyle/mounts.py`: the restyled
+  spearman cut at the waist and seated astride, on a wolf and a war boar sculpted voxel by voxel at the Meshy scale
+  (each voxel one of a few nearby tones, like Meshy's textures) and on Sawyer's stone giant, saddled; their eyes are lit.
+  `scripts/ui-restyle-mounts-screenshots.sh` stands them between the spearman and archer.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
