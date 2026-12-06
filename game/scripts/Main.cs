@@ -1086,8 +1086,17 @@ public partial class Main : Node3D
         {
             var faction = _sim.Economy.Faction(player);
             var types = new List<UnitDef>();
-            foreach (var d in _sim.Content.Units)
-                if (d.Faction == null || d.Faction == faction) types.Add(d);
+            // --lineup-units=a,b,c: only these types, in this order (a close look at a few models side by side)
+            var only = _args.TryGetValue("lineup-units", out var list) ? list.Split(',') : null;
+            if (only != null)
+            {
+                foreach (var id in only)
+                    foreach (var d in _sim.Content.Units)
+                        if (d.Id == id && (d.Faction == null || d.Faction == faction)) types.Add(d);
+            }
+            else
+                foreach (var d in _sim.Content.Units)
+                    if (d.Faction == null || d.Faction == faction) types.Add(d);
             int z = Math.Clamp(fz + (player == 0 ? -9 : 9), 0, WorldZ - 1);
             for (int k = 0; k < types.Count; k++)
             {
