@@ -747,6 +747,13 @@ public static class UnitModels
             .Box(3, 12, 1, 3, 24, 1, Wood).Box(3, 25, 1, 3, 26, 1, Steel),               // lance
 
         // The Orcs' versions of the trained types: bigger, green, tusked, with crude bone and iron gear.
+        // The Elves' versions of everyone's: a woodsman with an axe and a green hat, a sapper in a moss-green coat.
+        "elves/worker" => new Builder().Elf()
+            .Box(-2, 13, -2, 1, 14, 1, ElfGreenDark)                                                         // green hat
+            .Box(3, 3, 0, 3, 12, 0, Wood).Box(3, 11, 1, 3, 12, 2, Steel),                                     // axe
+        "elves/sapper" => new Builder().Elf()
+            .Box(-2, 14, -2, 1, 14, 1, Steel).Box(-2, 13, -2, 1, 13, 1, ElfGreen)                            // helm with a band
+            .Box(3, 4, 0, 3, 11, 0, Wood).Box(3, 1, -1, 3, 3, 1, Steel),                                      // shovel
         // The Dwarves' versions of everyone's: a miner with a pick and a lamp on his cap, a sapper with a powder keg.
         "dwarves/worker" => new Builder().Dwarf()
             .Box(-2, 11, -2, 1, 12, 1, Leather).Box(-1, 12, 2, -1, 12, 2, Lamp)                               // cap and lamp

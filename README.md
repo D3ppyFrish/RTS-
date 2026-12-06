@@ -425,6 +425,11 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/restyle/deepfolk.py` (run through `build.py`, with `mounts.py`'s `Painter`): banded brown chitin, violet
   back plates, bone-tipped claws, amber eyes and the spitter's acid lit; `scripts/ui-restyle-deepfolk-screenshots.sh`
   stands them in a row beside the worker.
+  The Elves' worker, sapper, glade warden, elf archer and druid are Sawyer's Settlers made elves by
+  `scripts/restyle/elves.py` (`elfify`: slimmer and a little taller, long ears swept back, green eyes, fair hair,
+  dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
+  and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
+  them in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

@@ -118,6 +118,15 @@ public static partial class Sculpted
         ["spitter"] = LitImportedRig("res://models/spitter.vox.gz", 1.1f, 0.6f, HiveEye,
             Color.Color8(178, 255, 64), Color.Color8(226, 255, 150)),
         ["burrower"] = LitImportedRig("res://models/burrower.vox.gz", 1.1f, 0.5f, HiveEye),
+        // The Elves (issue #303, scripts/restyle/elves.py): Sawyer's Settlers made elves, slimmer and taller, long ears
+        // swept back, green eyes and fair hair, dressed in leaf green, moss and gold; the treant sculpted at the Meshy
+        // models' scale, its eyes lit, and the druid's staff blossom lit.
+        ["elves/worker"] = ImportedRig("res://models/elf_worker.vox.gz"),
+        ["elves/sapper"] = ImportedRig("res://models/elf_sapper.vox.gz"),
+        ["glade_warden"] = ImportedRig("res://models/glade_warden.vox.gz"),
+        ["elf_archer"] = ImportedRig("res://models/elf_archer.vox.gz"),
+        ["druid"] = LitImportedRig("res://models/druid.vox.gz", Color.Color8(240, 236, 170)),
+        ["treant"] = LitImportedRig("res://models/treant.vox.gz", 1.6f, 1.5f, Color.Color8(255, 214, 90)),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
