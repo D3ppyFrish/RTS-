@@ -236,6 +236,7 @@ public partial class TechTreePanel : PanelContainer
         TechEffectType.SunWarmed => $"Your cold-blooded units out in the daylight (not chilled) strike {e.Percent}% harder",
         TechEffectType.HewnStone => $"Every hit on your buildings deals {e.Percent}% less",
         TechEffectType.TunnelFight => $"Your units fighting underground (rock over their heads) strike {e.Percent}% harder",
+        TechEffectType.ShadowDance => $"Blows and shots on your shinobi, kunoichi and master ninja out of the daylight miss {e.Percent}% of the time",
         TechEffectType.Watchers => $"Your units hiding see {e.Percent}% further",
         TechEffectType.LickWounds => $"Your units hiding heal {e.Percent}% of their hit points a second, at once",
         TechEffectType.CombinedArms => $"Your fighting units with yours of {e.Amount} other kinds within {e.Radius} blocks strike {e.Percent}% harder",

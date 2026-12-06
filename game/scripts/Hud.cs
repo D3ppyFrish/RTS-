@@ -3300,6 +3300,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.CombinedArmsOf(i) is > 0 and int arms) heals += $" (combined arms, +{arms}%)"; // the Settlers' Combined arms
             if (_sim.Combat.VengeanceOf(i) is > 0 and int vengeance) heals += $" (avenging the fallen, +{vengeance}%)"; // the Dwarves' Avenge the fallen
             if (_sim.Combat.LoneBladeOf(i) is > 0 and int lone) heals += $" (a lone blade, +{lone}%)"; // Clan Kage's Lone blade
+            if (_sim.Combat.ShadowDanceOf(i) is > 0 and int shadowDance) heals += $" (dancing in the shadows, {shadowDance}% of hits miss)"; // Clan Kage's Shadow dance
             if (u.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunOf(i) is > 0 and int night) heals += $" (running in the dark, +{night}%)"; // Clan Kage's Night runners
             if (u.Owner[i] != PlayerControl.LocalPlayer && _sim.Combat.Scents(PlayerControl.LocalPlayer, i)) heals += " (blood in the water: scented)"; // the Reptilians' Blood in the water
             if (_sim.Combat.CanRoll(i)) heals += $" (death roll, +{_sim.Economy.DeathRollPercent(_sim.Units.Owner[i])}% in the water)"; // the Reptilians' Death roll

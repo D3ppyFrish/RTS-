@@ -589,6 +589,11 @@ public enum TechEffectType : byte
     /// </summary>
     LickWounds,
     /// <summary>
+    /// Clan Kage's Shadow dance: a blow or shot (not a blast's splash) on a unit of the player's with camouflage that stands
+    /// out of the daylight misses <see cref="TechEffect.Percent"/> of the time (see <c>Units/CombatSystem.ShadowDance.cs</c>).
+    /// </summary>
+    ShadowDance,
+    /// <summary>
     /// Clan Kage's Watchers in the dark: a unit of the player's that is hiding (<c>CombatSystem.Hiding</c>: standing still
     /// with camouflage) sees <see cref="TechEffect.Percent"/> further, through the fog of war and for finding enemies (see
     /// <c>Units/CombatSystem.Watchers.cs</c>).

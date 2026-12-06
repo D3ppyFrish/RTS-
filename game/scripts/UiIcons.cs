@@ -763,6 +763,12 @@ public static class UiIcons
             "........g...", ".......ggg..", "........g...", "...ccccc....", "..cCCCCCc...", ".cCsssssCc..",
             "cCswksssCc..", "cSssssssSc..", "cSssssssSScc", ".cSSSSSSSc.P", "..cccccc.PP.", "............",
         },
+        // Shadow dance (Clan Kage): a dark rat's shape twisting aside as a white blade sweeps past it, under a crescent moon.
+        ["shadow_dance"] = new[]
+        {
+            "........yy..", ".........yy.", "..cc......y.", ".cCCc...yyy.", ".cCCCc......", "..cCCCc..w..",
+            "...cCCc.w...", "..cCCc.w....", ".cCCc.w.....", ".cCc.w......", "..c.w.......", "...w........",
+        },
         // Watchers in the dark (Clan Kage): a hooded rat's head in the dark, two yellow eyes looking out far.
         ["watchers"] = new[]
         {
