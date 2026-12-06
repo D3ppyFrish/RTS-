@@ -1054,7 +1054,8 @@ public sealed partial class EconomySystem
 
     /// <summary>
     /// Capture or burn progress: the raider standing at the building with the lowest unit id decides who
-    /// raids and how; any unit of the owner within <see cref="GuardRadius"/> holds it off. Returns true if
+    /// raids and how; any unit of the owner within <see cref="GuardRadius"/> holds it off, and then the raiders
+    /// who can fight attack the building instead. Returns true if
     /// the building burned down (and is gone).
     /// </summary>
     private bool StepRaid(Building b)
@@ -1080,7 +1081,11 @@ public sealed partial class EconomySystem
         }
         if (Defended(b))
         {
+            // Held off: the raiders who can fight stop waiting at its wall and attack it instead (issue #322), and
+            // fight off its defenders as they come; the rest wait for the way to clear.
             b.RaidTicks = 0;
+            foreach (var (id, i) in _raiders)
+                if (id == b.Id && U.Owner[i] != b.Owner && U.Job[i] is UnitJob.Capture or UnitJob.Burn) _sim.Combat.AttackBuilding(i, b);
             return false;
         }
         if (++b.RaidTicks < (kind == RaidKind.Burn ? BurnTicks : CaptureTicks)) return false;
@@ -1400,8 +1405,10 @@ public sealed partial class EconomySystem
     {
         var b = Buildings.Get(building);
         if (b == null || !_sim.Truces.Hostile(c.PlayerId, b.Owner) || !b.Def.Raidable || b.Planned) return;
+        // Held off already (its owner's units are near it): those who can fight attack it instead (issue #322).
+        bool held = Defended(b);
         foreach (int i in OwnedUnits(c))
-            StartJob(i, job, b.Id);
+            if (!held || !_sim.Combat.AttackBuilding(i, b)) StartJob(i, job, b.Id);
     }
 
     /// <summary>Lays road block by block along the line until the player runs out of stone.</summary>

@@ -594,7 +594,7 @@ public class EconomyTests
     }
 
     [Fact]
-    public void ADefenderNearbyStopsTheRaid()
+    public void ADefenderNearbyStopsTheCaptureAndTheRaidersAttackTheStorehouseInstead()
     {
         var sim = Flat();
         var store = Place(sim, 0, "storehouse", 10, 10);
@@ -603,10 +603,31 @@ public class EconomyTests
         // attack the raider (see CombatTests).
         int guard = sim.SpawnUnit(0, "worker", 20, 12);
         sim.Schedule(0, new CaptureCommand(1, new[] { raider }, store.Id));
+        int hp = store.Health;
         sim.Run(EconomySystem.CaptureTicks + 400);
         Assert.Equal(0, store.Owner);
-        Assert.Equal(UnitJob.Capture, sim.Units.Job[Index(sim, raider)]);
-        sim.Schedule(sim.Tick, new MoveCommand(0, new[] { guard }, 50, 50));
+        // Held off, it does not stand at the wall waiting (issue #322): it attacks the storehouse.
+        Assert.Equal(UnitJob.None, sim.Units.Job[Index(sim, raider)]);
+        Assert.Equal(store.Id, sim.Units.TargetBuilding[Index(sim, raider)]);
+        Assert.True(store.Health < hp);
+        Assert.True(sim.Units.Exists(guard));
+    }
+
+    [Fact]
+    public void ACaptureOrderedWhileTheStorehouseIsDefendedIsAnAttackAndAnUndefendedOneStillCaptures()
+    {
+        var sim = Flat();
+        var store = Place(sim, 0, "storehouse", 10, 10);
+        int raider = sim.SpawnUnit(1, "spearman", 40, 40);
+        int guard = sim.SpawnUnit(0, "worker", 20, 12);
+        sim.Schedule(0, new CaptureCommand(1, new[] { raider }, store.Id));
+        sim.Step();
+        Assert.Equal(UnitJob.None, sim.Units.Job[Index(sim, raider)]);
+        Assert.Equal(store.Id, sim.Units.TargetBuilding[Index(sim, raider)]);
+        // With the guard gone, a fresh order captures it.
+        sim.Schedule(sim.Tick, new MoveCommand(0, new[] { guard }, 60, 60));
+        sim.Run(10 * Tps);
+        sim.Schedule(sim.Tick, new CaptureCommand(1, new[] { raider }, store.Id));
         RunUntil(sim, () => store.Owner == 1, EconomySystem.CaptureTicks + 400, "the capture once the guard left");
     }
 

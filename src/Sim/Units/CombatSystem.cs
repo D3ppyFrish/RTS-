@@ -1918,12 +1918,19 @@ public sealed partial class CombatSystem
         // A player may knock out their own bridge, to cut the way across behind them.
         if (b == null || b.Planned || (b.Owner == c.PlayerId ? !b.Def.IsBridge : !Hostile(c.PlayerId, b.Owner))) return;
         if (_sim.Vision.HiddenFrom(c.PlayerId, b)) return; // a hidden village's building it has not found (VisionSystem.Villages.cs)
-        foreach (int i in _sim.OwnedUnits(c))
-        {
-            if (!Def(i).CanAttack) continue;
-            StartAttack(i);
-            U.TargetBuilding[i] = b.Id;
-        }
+        foreach (int i in _sim.OwnedUnits(c)) AttackBuilding(i, b);
+    }
+
+    /// <summary>
+    /// Unit i goes at building b, as if sent at it (see <see cref="AttackBuildingCommand"/>): melee units walk up and
+    /// strike it, ranged units stop in range and shoot. False (and nothing changes) if it cannot fight.
+    /// </summary>
+    internal bool AttackBuilding(int i, Building b)
+    {
+        if (!Def(i).CanAttack) return false;
+        StartAttack(i);
+        U.TargetBuilding[i] = b.Id;
+        return true;
     }
 
     /// <summary>Sets the stance of the units that fight (workers fight only when ordered to, so they keep theirs).</summary>
