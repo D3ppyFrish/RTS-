@@ -383,6 +383,8 @@ from orcs import ORCS
 BUILD.update(ORCS)
 from mounts import MOUNTS
 BUILD.update(MOUNTS)
+from deepfolk import DEEPFOLK
+BUILD.update(DEEPFOLK)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

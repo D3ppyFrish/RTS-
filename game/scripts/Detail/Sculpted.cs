@@ -112,6 +112,12 @@ public static partial class Sculpted
         ["wolf_rider"] = LitImportedRig("res://models/wolf_rider.vox.gz", 1.4f, 1.3f, Color.Color8(255, 190, 60)),
         ["tusker"] = LitImportedRig("res://models/tusker.vox.gz", 1.3f, 1.3f, Color.Color8(255, 70, 30)),
         ["giant_rider"] = LitImportedRig("res://models/giant_rider.vox.gz", 4f, 3f, Color.Color8(255, 179, 64)),
+        // The Deepfolk's hive insects (issue #303, scripts/restyle/deepfolk.py): sculpted at the Meshy models' scale in
+        // their hand-painted way, banded chitin with violet back plates. Amber eyes and the spitter's acid lit.
+        ["skitterling"] = LitImportedRig("res://models/skitterling.vox.gz", 1.2f, 0.5f, HiveEye),
+        ["spitter"] = LitImportedRig("res://models/spitter.vox.gz", 1.1f, 0.6f, HiveEye,
+            Color.Color8(178, 255, 64), Color.Color8(226, 255, 150)),
+        ["burrower"] = LitImportedRig("res://models/burrower.vox.gz", 1.1f, 0.5f, HiveEye),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -123,6 +129,8 @@ public static partial class Sculpted
         ["stone_giant"] = ImportedRig("res://models/stone_giant.vox.gz", stride: 4f, bob: 3f,
             (79, 182, 47, 82, 186, 50, GolemEye), (86, 182, 47, 89, 186, 50, GolemEye)),
     };
+
+    private static readonly Color HiveEye = Color.Color8(255, 178, 38);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 
