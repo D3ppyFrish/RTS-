@@ -284,6 +284,13 @@ public sealed partial class EconomySystem
     public TechEffect? LoneBlade(int player) => Find(player)?.LoneBlade;
 
     /// <summary>
+    /// The player's The horde (a <see cref="TechEffectType.Horde"/> tech: a unit of theirs with at least
+    /// <see cref="TechEffect.Amount"/> others of theirs within <see cref="TechEffect.Radius"/> columns strikes
+    /// <see cref="TechEffect.Percent"/> harder), null if they have none.
+    /// </summary>
+    public TechEffect? Horde(int player) => Find(player)?.Horde;
+
+    /// <summary>
     /// The player's Combined arms (a <see cref="TechEffectType.CombinedArms"/> tech: a fighting unit of theirs with units of
     /// theirs of <see cref="TechEffect.Amount"/> other fighting roles within <see cref="TechEffect.Radius"/> columns strikes
     /// <see cref="TechEffect.Percent"/> harder), null if they have none.
@@ -664,6 +671,7 @@ public sealed partial class EconomySystem
         p.WatchPercent = 0;
         p.RunDownPercent = 0;
         p.LoneBlade = null;
+        p.Horde = null;
         p.CombinedArms = null;
         p.Vengeance = null;
         p.Bloodlust = null;
@@ -790,6 +798,10 @@ public sealed partial class EconomySystem
                     case TechEffectType.LoneBlade:
                         // The hardest blow wins; of two as hard, the one that asks the least room.
                         if (p.LoneBlade == null || e.Percent > p.LoneBlade.Percent || (e.Percent == p.LoneBlade.Percent && e.Radius < p.LoneBlade.Radius)) p.LoneBlade = e;
+                        break;
+                    case TechEffectType.Horde:
+                        // The hardest blow wins; of two as hard, the one that asks the fewest beside it.
+                        if (p.Horde == null || e.Percent > p.Horde.Percent || (e.Percent == p.Horde.Percent && e.Amount < p.Horde.Amount)) p.Horde = e;
                         break;
                     case TechEffectType.CombinedArms:
                         // The hardest blow wins; of two as hard, the one that asks fewer kinds beside it.

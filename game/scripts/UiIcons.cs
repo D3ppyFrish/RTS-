@@ -751,6 +751,12 @@ public static class UiIcons
             "............", "............", "............", "........kk..", ".......kgGk.", "kk...kkgygGk",
             "kgkkkgGgGggk", "nkgGgGgGgkkn", "wwnnnnnnnnnn", "nwwtnnnntnnn", "nnnnwnntnnnt", "nnnnnnnnnnnn",
         },
+        // The horde (the Orcs): three green orc heads packed shoulder to shoulder under a red war banner.
+        ["horde"] = new[]
+        {
+            "....kk......", "...krrk.....", "...krrrk....", "...krk......", "...kk.......", "............",
+            ".kk..kk..kk.", "kggkkggkkggk", "kgGgkgGgkgGg", "kggkkggkkggk", ".kk..kk..kk.", "ss.ss.ss.ss.",
+        },
         // Bloodlust (the Orcs): a red drop of blood over the speed lines of a charge.
         ["bloodlust"] = new[]
         {

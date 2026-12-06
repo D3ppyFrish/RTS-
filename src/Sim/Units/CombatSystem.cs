@@ -310,6 +310,7 @@ public sealed partial class CombatSystem
         StepSwarm();
         StepLoneBlade(); // Clan Kage's Lone blade (CombatSystem.LoneBlade.cs)
         StepCombinedArms(); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
+        StepHorde(); // the Orcs' The horde (CombatSystem.Horde.cs)
         StepDrums();
         StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
@@ -1112,6 +1113,7 @@ public sealed partial class CombatSystem
             if (!splash && damage > 0 && SunWarmedOf(i) > 0) SunWarmedBlows++;
             if (!splash && damage > 0 && LoneBladeOf(i) > 0) LoneBlows++;
             if (!splash && damage > 0 && CombinedArmsOf(i) > 0) CombinedBlows++;
+            if (!splash && damage > 0 && HordeOf(i) > 0) HordeBlows++;
             if (!splash && damage > 0 && VengeanceOf(i) > 0) VengefulBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
             _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
@@ -1194,6 +1196,8 @@ public sealed partial class CombatSystem
         if (lone > 0) attack = attack * (100 + lone) / 100;
         int arms = CombinedArmsOf(i); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
         if (arms > 0) attack = attack * (100 + arms) / 100;
+        int horde = HordeOf(i); // the Orcs' The horde (CombatSystem.Horde.cs)
+        if (horde > 0) attack = attack * (100 + horde) / 100;
         int vengeance = VengeanceOf(i); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
         if (vengeance > 0) attack = attack * (100 + vengeance) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)

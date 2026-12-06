@@ -2136,6 +2136,16 @@ public static class ContentLoader
                             Type = type, Radius = o.Int("radius", 1, 16, 0, required: true), Percent = o.Int("percent", 1, 300, 0, required: true),
                         });
                         break;
+                    case TechEffectType.Horde:
+                        // { "type": "horde", "amount": 4, "radius": 4, "percent": 20 }: a unit of the player's with at
+                        // least "amount" other units of theirs within "radius" columns strikes "percent" harder.
+                        o.Keys("type", "amount", "radius", "percent");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Amount = o.Int("amount", 1, 30, 0, required: true), Radius = o.Int("radius", 1, 16, 0, required: true),
+                            Percent = o.Int("percent", 1, 300, 0, required: true),
+                        });
+                        break;
                     case TechEffectType.RunDown:
                         // { "type": "run_down", "percent": 50 }: a hit of the player's units on a routing enemy unit
                         // deals "percent" more.

@@ -184,6 +184,8 @@ public sealed class PlayerEconomy
     internal int RunDownPercent;
     /// <summary>The player's Lone blade (<see cref="TechEffectType.LoneBlade"/>), null if their units strike alone as any do.</summary>
     internal TechEffect? LoneBlade;
+    /// <summary>The player's The horde (<see cref="TechEffectType.Horde"/>), null if a crowd of theirs strikes as any unit does.</summary>
+    internal TechEffect? Horde;
     /// <summary>The player's Combined arms (<see cref="TechEffectType.CombinedArms"/>), null if a mixed army of theirs strikes as any does.</summary>
     internal TechEffect? CombinedArms;
     /// <summary>The player's Avenge the fallen (<see cref="TechEffectType.Vengeance"/>), null if their units take a death near them as any do.</summary>

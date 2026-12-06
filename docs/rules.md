@@ -1522,6 +1522,25 @@ food and 50 wood, 40 seconds, needs Grisly trophies; a `run_down` tech effect wi
 - **In the game**: the tech tree shows a red drop of blood over the speed lines of a charge; `print` counts
   `bloodlusts`. Computer players research it after Thick hides. The numbers are first guesses for playtesting.
 
+### The horde
+
+`src/Sim/Units/CombatSystem.Horde.cs` (tests in `HordeTests`): the Orcs' **The horde** tech (`orc_horde`, 60 food and
+50 wood, 40 seconds, needs Thick hides; a `horde` tech effect with `amount`, `radius` and `percent`).
+
+- **The mob**: once researched, a unit of theirs with at least **4** other units of theirs (`amount`) within **4
+  columns** (`radius`, and 4 levels up or down) strikes **20% harder** (`percent`): blows and shots, on units and
+  buildings alike (`CombatSystem.HordeOf`, used in `AttackOf`; worked out each tick before anyone strikes, in
+  `StepHorde`).
+- **Who counts**: company is counted as for the Dwarves' Shoulder to shoulder (`Kin`): units of the same side, workers
+  too, but not ones running away, aboard a ship, siege machines or boats. Machines, carts and ships gain nothing
+  themselves, nor do illusions, units aboard a ship or wild monsters.
+- **So**: the warband fights best packed together, the opposite of Clan Kage's Lone blade; spread it out (or kill
+  enough of it) and it strikes as anyone does. With Blood rage and Run them down, a packed mob hitting a line breaks it
+  fast.
+- **In the game**: the tech tree shows three orc heads under a red war banner; the unit panel says "in the horde";
+  `print` counts `in_horde` and `horde_blows`. Computer players research it after Bloodlust. The numbers are first
+  guesses for playtesting.
+
 ### The dusk tree
 
 `src/Sim/Units/DuskTreeSystem.cs` (tests in `DuskTreeTests`): every map has exactly one dusk tree, a
