@@ -113,11 +113,54 @@ vec3 block_glow(vec3 c, float mark) {
 }
 ";
 
+
+    // See-through canopies over units (issue #311, CanopyMask): canopy_map has a texel per column of a window
+    // (CanopyMask.Size on a side) whose corner is the column canopy_origin, the height of the feet (blocks, plus
+    // one) of a unit you see standing within 2 columns of it, or 0. A leaf follows the view ray on from itself: where the
+    // ray passes through a unit, or the leaf hangs over one, most of its pixels are dropped (a fine dither), so the
+    // unit shows through. Not in the sun's shadow pass (drawn with an orthographic projection): the leaves still
+    // cast their shade.
+    private const string CanopyCode = @"
+uniform sampler2D canopy_map : filter_nearest, repeat_disable;
+uniform vec2 canopy_origin = vec2(0.0);
+uniform float canopy_on = 0.0;
+const int CANOPY_SIZE = 256;
+float canopy_feet(vec3 q) {
+    ivec2 c = ivec2(floor(q.xz / block_size)) - ivec2(canopy_origin);
+    if (c.x < 0 || c.y < 0 || c.x >= CANOPY_SIZE || c.y >= CANOPY_SIZE) return -1.0;
+    float f = texelFetch(canopy_map, c, 0).r;
+    return f > 0.0 ? (f - 1.0) * block_size : -1.0;
+}
+bool canopy_hides(vec3 p, vec3 eye) {
+    float under = canopy_feet(p);
+    if (under >= 0.0 && p.y > under && p.y < under + block_size * 16.0) return true;
+    vec3 d = normalize(p - eye);
+    if (d.y > -0.05) return false;
+    // Far enough on for the crown of a big tree high over a unit, seen from low down.
+    float stride = block_size * 0.7;
+    for (int k = 1; k < 56; k++) {
+        vec3 q = p + d * (float(k) * stride);
+        float feet = canopy_feet(q);
+        if (feet >= 0.0 && q.y >= feet - block_size * 0.5 && q.y <= feet + block_size * 2.5) return true;
+    }
+    return false;
+}
+float canopy_bayer(vec2 frag) {
+    ivec2 b = ivec2(mod(frag, 4.0));
+    int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+    return (float(m[b.x + b.y * 4]) + 0.5) / 16.0;
+}
+bool canopy_clear(float mark, vec3 world, vec3 cam, vec2 frag, mat4 projection) {
+    if (canopy_on < 0.5 || !is_leaf(mark) || projection[3][3] > 0.5) return false;
+    return canopy_bayer(frag) < 0.85 && canopy_hides(world, cam);
+}
+";
+
     // Without the slice: plain vertex colours, back faces culled, no discard (keeps early depth testing).
     private const string OpaqueCode = @"
 shader_type spatial;
 render_mode cull_back;
-" + FogCode + LookCode + @"
+" + FogCode + LookCode + CanopyCode + @"
 void vertex() {
     v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -126,6 +169,7 @@ void vertex() {
     if (is_leaf(COLOR.a)) VERTEX += sway(v_world, TIME);
 }
 void fragment() {
+    if (canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     vec2 fog = fog_at(v_fog_xz);
     LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
     float wet_top = wet * smoothstep(0.5, 0.9, v_world_normal.y);
@@ -154,7 +198,7 @@ uniform float slice_y = 100000.0;
 uniform vec3 cut_color : source_color = vec3(0.30, 0.23, 0.17);
 varying float v_world_y;
 varying float v_normal_y;
-" + FogCode + LookCode + @"
+" + FogCode + LookCode + CanopyCode + @"
 void vertex() {
     v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -166,6 +210,7 @@ void vertex() {
 }
 void fragment() {
     if (v_world_y > slice_y + 0.002 || (v_world_y > slice_y - 0.002 && v_normal_y < -0.5)) discard;
+    if (FRONT_FACING && canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     if (FRONT_FACING) {
         vec2 fog = fog_at(v_fog_xz);
         LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
@@ -321,6 +366,7 @@ void fragment() {
             Opaque.SetShaderParameter("mud", _mud);
         }
         if (_night >= 0) Opaque.SetShaderParameter("night_glow", _night);
+        if (_canopy != null) SetCanopy(_canopy, _canopyOrigin);
         float y = sliceY ?? 100000f;
         if (sliceY != null) Opaque.SetShaderParameter("slice_y", y);
         Water.SetShaderParameter("slice_y", y);
@@ -329,6 +375,25 @@ void fragment() {
 
     private Texture2D? _fog;
     private Vector2 _fogSize;
+    private Texture2D? _canopy;
+    private Vector2I _canopyOrigin;
+    private Shader? _canopyShader;
+
+    /// <summary>
+    /// Leaves hiding a unit from the camera are drawn see-through (see
+    /// <see cref="CanopyMask"/>): <paramref name="mask"/> is a window of columns with its corner at column
+    /// <paramref name="origin"/>, or null for none.
+    /// </summary>
+    public void SetCanopy(Texture2D? mask, Vector2I origin)
+    {
+        bool same = mask == _canopy && origin == _canopyOrigin && _canopyShader == Opaque.Shader;
+        (_canopy, _canopyOrigin, _canopyShader) = (mask, origin, Opaque.Shader);
+        if (same) return;
+        Opaque.SetShaderParameter("canopy_on", mask != null ? 1f : 0f);
+        if (mask == null) return;
+        Opaque.SetShaderParameter("canopy_map", mask);
+        Opaque.SetShaderParameter("canopy_origin", new Vector2(origin.X, origin.Y));
+    }
 
     /// <summary>Draws fog of war from <paramref name="fog"/> (a texel per column of a world of <paramref name="sizeMetres"/>), or none if null.</summary>
     public void SetFog(Texture2D? fog, Vector2 sizeMetres)

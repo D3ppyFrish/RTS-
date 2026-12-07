@@ -260,7 +260,7 @@ steps such as `drag 500,300 900,600`, `click 1150,330 right`, `key space`, `key 
 `camera X,Z YAW PITCH DISTANCE`, `shot PATH` and `print`, separated by `;` or new lines (the full list is
 in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the camera shows it, and
 `clickui NAME [right]` clicks (or right-clicks) a HUD button by name, such as `tech_roads` or `train_worker`; `clickmap X,Z [right] [ctrl]`
-clicks the minimap where that column is drawn; `dragworld` drags
+clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does).

@@ -158,6 +158,26 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
             }
+            case "clickunit":
+            {
+                // clickunit [N]: a left click where your Nth newest unit (1 the newest) is drawn, as on its middle.
+                var sim = main.Sim;
+                if (sim == null) return true;
+                int nth = parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 1;
+                var u = sim.Units;
+                int found = -1;
+                for (int i = u.Count - 1, seen = 0; i >= 0 && found < 0; i--)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && ++seen == nth) found = i;
+                if (found < 0)
+                {
+                    GD.PrintErr($"Input script: no unit {nth} to click");
+                    return true;
+                }
+                var at = main.BlockOnScreen((int)MathF.Floor(u.X[found].ToFloat()), u.Y[found], (int)MathF.Floor(u.Z[found].ToFloat()));
+                Button(at, ButtonOf(parts), true, parts);
+                Button(at, ButtonOf(parts), false, parts);
+                return false;
+            }
             case "clickmap":
             {
                 // A click on the minimap where column (X, Z) is drawn.
