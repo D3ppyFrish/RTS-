@@ -133,6 +133,7 @@ Controls:
 | K | open the tech tree: click a tech to research it at your town hall |
 | . | select your next idle worker and look at it (as the Idle workers button does) |
 | F3 | hide or show the minimap |
+| F4, F5 | open or close the key hints along the bottom (the Controls tab under the minimap) and the build menu on the left (the Build tab); the build keys work with it closed, and both tabs remember whether they were open for your next match |
 | F2 | select all your combat units, leaving workers, caravans and carts out (as the Army button does) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
@@ -144,7 +145,8 @@ Controls:
 
 The HUD shows the goods in your storage (crystal, gold, planks and cut stone among them), your mana (the violet drop: what spells cost, channelled from crystal at a shrine, see [Economy](rules.md#economy)) and your population over housing (each beside its picture; hover for its name), food a minute beside the food (the food gathered in the last minute; units eat nothing once trained), the game clock, the tech
 being researched, the tech tree, automatic workers and speed buttons, the Idle workers and Army buttons and alerts under the top bar on the left, a button per city-state town under its middle (who holds it; click to look at it), a truce button per rival beside them (offer a truce, accept theirs, take an offer back or break a truce off; see [Truces](rules.md#truces)) and a trade button per rival (offer a trade deal, accept theirs, take an offer back or end the deal; with a deal on, right-click their town hall with caravans selected to trade there; see [Trade deals](rules.md#trade-deals)) (see [Alerts and idle workers](rules.md#alerts-and-idle-workers)), build buttons on the left (a building you lack the
-tech for says which tech it needs), the height slice slider, the minimap in the bottom right corner (below) and what is selected: a unit's hit points,
+tech for says which tech it needs; the Build tab or F5 closes them), the height slice slider, the minimap in the bottom right corner (below) with
+the Controls and Build tabs under it (Controls, or F4, shows the list of keys along the bottom; it starts closed, and a tool's own hint shows either way) and what is selected: a unit's hit points,
 what it is doing, its load and morale, its level and experience and what its type is about, or a
 building's health, progress, goods, workers and training queue (with train buttons and a repeat
 button); a storehouse or town hall of yours has a Keep stocked button per good for its supply rules (click
