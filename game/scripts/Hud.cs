@@ -125,6 +125,11 @@ public partial class Hud : CanvasLayer
     private PrioritiesPanel _prioritiesPanel = null!;
     private Label _toolLabel = null!;
     private Minimap _minimap = null!;
+    // The tabs under the minimap that open and close the key hints and the build menu (see BuildTabs).
+    private HBoxContainer _tabs = null!;
+    private Button _controlsTab = null!, _buildTab = null!;
+    private Control _buildPanel = null!;
+    private const string TabsFile = "user://hud.cfg";
     private SelectionBox _box = null!;
     private bool _updatingSlider;
     private double _textTimer;
@@ -138,6 +143,18 @@ public partial class Hud : CanvasLayer
 
     /// <summary>The minimap in the bottom right corner (see <see cref="Minimap"/>).</summary>
     public Minimap Map => _minimap;
+
+    /// <summary>
+    /// Whether the tabs under the minimap keep their open or closed state between matches (in user://hud.cfg).
+    /// Off for scripted and screenshot runs, so those always start the same. Set before <see cref="Init"/>.
+    /// </summary>
+    public bool RememberTabs { get; set; }
+
+    /// <summary>The key hints along the bottom are open (the Controls tab, F4). Closed, only a tool's own hint shows.</summary>
+    public bool ControlsOpen { get; private set; }
+
+    /// <summary>The build menu on the left is open (the Build tab, F5).</summary>
+    public bool BuildOpen { get; private set; } = true;
 
     /// <summary>The match is over for you: the Surrender button reads Results and raises <see cref="ResultsPressed"/>.</summary>
     public bool MatchOver { get; set; }
@@ -201,11 +218,82 @@ public partial class Hud : CanvasLayer
         _minimap.GrowHorizontal = Control.GrowDirection.Begin;
         _minimap.GrowVertical = Control.GrowDirection.Begin;
         root.AddChild(_minimap);
+        BuildTabs(root);
 
         _slice.Changed += SyncSlider;
         _control.Changed += () => _textDirty = true;
         SyncSlider();
     }
+
+    /// <summary>
+    /// Two tabs just under the minimap: Controls opens and closes the key hints along the bottom, Build the build
+    /// menu on the left, so neither has to be on screen the whole time. The keys still work with either closed.
+    /// </summary>
+    private void BuildTabs(Control root)
+    {
+        LoadTabs();
+        _tabs = new HBoxContainer { Name = "hud_tabs", MouseFilter = Control.MouseFilterEnum.Ignore };
+        _tabs.AddThemeConstantOverride("separation", 4);
+        _controlsTab = MakeButton("Controls [F4]");
+        _controlsTab.Name = "controls_tab";
+        _controlsTab.AddThemeFontSizeOverride("font_size", 14);
+        _controlsTab.TooltipText = "Show or hide the key hints along the bottom [F4]";
+        _controlsTab.Toggled += on => SetTabs(on, BuildOpen);
+        _tabs.AddChild(_controlsTab);
+        _buildTab = MakeButton("Build [F5]");
+        _buildTab.Name = "build_tab";
+        _buildTab.AddThemeFontSizeOverride("font_size", 14);
+        _buildTab.TooltipText = "Show or hide the build menu [F5] (the build keys work either way)";
+        _buildTab.Toggled += on => SetTabs(ControlsOpen, on);
+        _tabs.AddChild(_buildTab);
+        Place(_tabs, Control.LayoutPreset.BottomRight, -12, -12);
+        _tabs.GrowHorizontal = Control.GrowDirection.Begin;
+        _tabs.GrowVertical = Control.GrowDirection.Begin;
+        root.AddChild(_tabs);
+        SetTabs(ControlsOpen, BuildOpen);
+    }
+
+    private void SetTabs(bool controls, bool build)
+    {
+        bool changed = controls != ControlsOpen || build != BuildOpen;
+        ControlsOpen = controls;
+        BuildOpen = build;
+        _controlsTab.SetPressedNoSignal(controls);
+        _buildTab.SetPressedNoSignal(build);
+        _buildPanel.Visible = build;
+        _textDirty = true;
+        if (changed) SaveTabs();
+    }
+
+    private void LoadTabs()
+    {
+        if (!RememberTabs) return;
+        var cfg = new ConfigFile();
+        if (cfg.Load(TabsFile) != Error.Ok) return;
+        ControlsOpen = (bool)cfg.GetValue("tabs", "controls", ControlsOpen);
+        BuildOpen = (bool)cfg.GetValue("tabs", "build", BuildOpen);
+    }
+
+    private void SaveTabs()
+    {
+        if (!RememberTabs) return;
+        var cfg = new ConfigFile();
+        cfg.SetValue("tabs", "controls", ControlsOpen);
+        cfg.SetValue("tabs", "build", BuildOpen);
+        cfg.Save(TabsFile);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false } key || key.CtrlPressed || key.ShiftPressed || key.AltPressed) return;
+        if (key.Keycode == Key.F4) SetTabs(!ControlsOpen, BuildOpen);
+        else if (key.Keycode == Key.F5) SetTabs(ControlsOpen, !BuildOpen);
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The tabs' state for scripted checks.</summary>
+    public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)}";
 
     private void BuildTopBar(Control root)
     {
@@ -484,10 +572,11 @@ public partial class Hud : CanvasLayer
     /// </summary>
     private void BuildBuildPanel(Control root)
     {
-        var panel = new PanelContainer();
+        var panel = new PanelContainer { Name = "build_panel" };
         Place(panel, Control.LayoutPreset.CenterLeft, 12, -30);
         panel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(panel);
+        _buildPanel = panel;
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 4);
         panel.AddChild(column);
@@ -1532,8 +1621,10 @@ public partial class Hud : CanvasLayer
         _box.Rect = _control.DragRect;
         _box.QueueRedraw();
         _alerts.Refresh(delta, _clock.Paused);
-        // The minimap sits just above the key hints in the bottom right corner, however many lines they take.
-        _minimap.OffsetBottom = _minimap.OffsetTop = _toolLabel.Text.Length > 0 ? -10 - _toolLabel.Size.Y - 6 : -12;
+        // The tabs sit just above the key hints in the bottom right corner, however many lines they take, and the
+        // minimap just above the tabs.
+        _tabs.OffsetBottom = _tabs.OffsetTop = _toolLabel.Text.Length > 0 ? -10 - _toolLabel.Size.Y - 6 : -12;
+        _minimap.OffsetBottom = _minimap.OffsetTop = _tabs.OffsetTop - _tabs.Size.Y - 4;
         _minimap.Refresh();
 
         _textTimer -= delta;
@@ -1566,7 +1657,8 @@ public partial class Hud : CanvasLayer
         _descriptionLabel.Text = DescribeUnitType();
         _descriptionLabel.Visible = _descriptionLabel.Text.Length > 0;
         RefreshButtons();
-        _toolLabel.Text = DescribeTool();
+        // A tool's own hint always shows; the list of keys only with the Controls tab open.
+        _toolLabel.Text = _control.Tool == PlayerControl.ToolMode.Select && !ControlsOpen ? "" : DescribeTool();
         _researchLabel.Text = DescribeResearch();
         if (_techPanel.Visible) _techPanel.Refresh();
         if (_prioritiesPanel.Visible) _prioritiesPanel.Refresh();

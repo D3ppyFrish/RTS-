@@ -458,7 +458,7 @@ public partial class Main : Node3D
         _match.AddChild(_control);
         _control.Init(_sim, _rig, _clock, _slice, _selectionRenderer, _fog);
         UiStyle.UseFor(_sim.Economy.Faction(PlayerControl.LocalPlayer));
-        _hud = new Hud();
+        _hud = new Hud { RememberTabs = _script == null && _screenshotPath == null };
         _match.AddChild(_hud);
         _hud.Init(_sim, _clock, _slice, _control, _lighting);
         _hud.ResultsPressed += () => ShowEndPanel(true);
@@ -846,7 +846,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} " +
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "");
     }
 
