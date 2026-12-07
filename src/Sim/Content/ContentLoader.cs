@@ -575,7 +575,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -635,6 +635,7 @@ public static class ContentLoader
                 Guard = guard,
                 Leash = Math.Max(leash, guard),
                 Reward = o.Cost("reward"),
+                Lore = o.Str("lore", false) ?? "",
                 DuskTree = dusk,
                 Biome = biome,
                 Count = biome != null || cavern != CavernSpot.None ? count : 0,

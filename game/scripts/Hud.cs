@@ -137,6 +137,7 @@ public partial class Hud : CanvasLayer
     private Button _surrenderButton = null!;
     private Control _surrenderPanel = null!;
     private Alerts _alerts = null!;
+    private LairClearedPopup _lairPopup = null!;
 
     /// <summary>The alerts column and idle workers button (see <see cref="Alerts"/>).</summary>
     public Alerts AlertFeed => _alerts;
@@ -189,6 +190,14 @@ public partial class Hud : CanvasLayer
         _alerts.Init(_sim, _control);
         Place(_alerts, Control.LayoutPreset.TopLeft, 12, 54);
         root.AddChild(_alerts);
+
+        _lairPopup = new LairClearedPopup();
+        _lairPopup.Init(_sim, _control);
+        Place(_lairPopup, Control.LayoutPreset.Center, 0, -60);
+        _lairPopup.GrowHorizontal = Control.GrowDirection.Both;
+        _lairPopup.GrowVertical = Control.GrowDirection.Both;
+        root.AddChild(_lairPopup);
+        _alerts.LairPopup = _lairPopup;
 
         _techPanel = new TechTreePanel { Visible = false };
         _techPanel.Init(_sim, _control);
@@ -2899,7 +2908,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>What a relic gives its bearer, as ": +60 hit points, +2 armour", or "" for nothing.</summary>
-    private static string RelicText(Rts.Sim.Content.RelicDef relic)
+    internal static string RelicText(Rts.Sim.Content.RelicDef relic)
     {
         var parts = new List<string>();
         if (relic.Hp > 0) parts.Add($"+{relic.Hp} hit points");

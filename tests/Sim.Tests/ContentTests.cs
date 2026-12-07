@@ -666,4 +666,13 @@ public class ContentTests
         Assert.Equal("town_hall", ContentLoader.SnakeName(BuildingKind.TownHall));
         Assert.Equal("unit_hp", ContentLoader.SnakeName(TechEffectType.UnitHp));
     }
+
+    /// <summary>Every monster lair that is not a grazing herd has words for whoever clears it (issue #309).</summary>
+    [Fact]
+    public void EveryLairHasLoreForWhoeverClearsIt()
+    {
+        var lairs = ContentDb.Default.Units.Where(u => u.Lair != null && !u.IsGame).ToList();
+        Assert.NotEmpty(lairs);
+        Assert.All(lairs, u => Assert.False(string.IsNullOrWhiteSpace(u.Lair!.Lore), $"{u.Id}'s lair has no \"lore\""));
+    }
 }
