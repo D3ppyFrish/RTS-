@@ -391,6 +391,8 @@ from reptilians import REPTILIANS
 BUILD.update(REPTILIANS)
 from kage import KAGE
 BUILD.update(KAGE)
+from fey import FEY
+BUILD.update(FEY)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

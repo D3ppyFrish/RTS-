@@ -148,6 +148,17 @@ public static partial class Sculpted
         ["shadow_caster"] = LitImportedRig("res://models/shadow_caster.vox.gz", RatEye,
             Color.Color8(150, 70, 230), Color.Color8(220, 170, 255)),
         ["master_ninja"] = LitImportedRig("res://models/master_ninja.vox.gz", RatEye),
+        // The Fey (issue #303, scripts/restyle/fey.py): Sawyer's Settlers made fey, smaller and slighter, pale green-white
+        // skin, long pointed ears, lilac hair and glassy dragonfly wings, dressed in moss, leaf and petal; the wisp a tiny
+        // sprite in a ball of witchfire motes, the wild huntsman's white stag sculpted at the Meshy models' scale. The
+        // sea-green eyes, the witchfire and the healer's dewdrop lit.
+        ["fey/worker"] = LitImportedRig("res://models/fey_worker.vox.gz", FeyEye),
+        ["fey/sapper"] = LitImportedRig("res://models/fey_sapper.vox.gz", FeyEye),
+        ["fey/healer"] = LitImportedRig("res://models/fey_healer.vox.gz", FeyEye, Color.Color8(150, 236, 255)),
+        ["sprite"] = LitImportedRig("res://models/sprite.vox.gz", FeyEye),
+        ["wisp"] = LitImportedRig("res://models/wisp.vox.gz", FeyEye, WispFire, WispCore),
+        ["enchanter"] = LitImportedRig("res://models/enchanter.vox.gz", FeyEye, WispFire, WispCore),
+        ["wild_huntsman"] = LitImportedRig("res://models/wild_huntsman.vox.gz", 1.8f, 1.2f, FeyEye, WispFire, WispCore),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -163,6 +174,9 @@ public static partial class Sculpted
     private static readonly Color HiveEye = Color.Color8(255, 178, 38);
     private static readonly Color LizardEye = Color.Color8(255, 200, 40);
     private static readonly Color RatEye = Color.Color8(242, 52, 40);
+    private static readonly Color FeyEye = Color.Color8(140, 255, 216);
+    private static readonly Color WispFire = Color.Color8(216, 255, 178);
+    private static readonly Color WispCore = Color.Color8(255, 255, 216);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 

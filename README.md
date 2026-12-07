@@ -442,6 +442,14 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   red sash; the kunoichi with a short blade in each hand, the shinobi a sword across the back and a grappling hook,
   the shuriken thrower a bandolier of stars, the shadow caster grey-furred with a lit violet flame, the master ninja
   grey with a white beard, a red cape and a long sword); `scripts/ui-restyle-kage-screenshots.sh` stands them in a row.
+  The Fey's worker, sapper, healer, sprite, enchanter and the wild huntsman's rider are Sawyer's Settlers made fey by
+  `scripts/restyle/fey.py` (`feyify`: smaller and slighter, pale green-white skin, big glowing sea-green eyes, long
+  pointed ears standing up and out, lilac hair and two pairs of glassy dragonfly wings; the worker in a red toadstool
+  cap with a basket of mushrooms, the sapper in an acorn-cup helm with its wings folded, the healer in petal white
+  with a glowing dewdrop on the staff, the sprite with a thorn spear and a leaf crown, the enchanter in a cloak of
+  leaves with a crown of antlers and an orb of witchfire), the wisp a tiny sprite in a ball of witchfire motes trailing
+  sparks, and the wild huntsman's white stag sculpted at the Meshy scale with a great crown of antlers and the fey
+  lord astride it; `scripts/ui-restyle-fey-screenshots.sh` stands them in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
