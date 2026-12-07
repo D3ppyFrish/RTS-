@@ -4059,6 +4059,7 @@ it. Under it the Army button shows how many combat units you have; a click (or F
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings
 finished and town halls won, blue for research. Clicking one moves the camera to where it happened; a
 cleared lair's also opens a pop-up in the middle of the screen (`LairClearedPopup.cs`) with the lair's lore,
-its spoils and what you can make of its den, with Look there and Close (clicking the alert again closes it too). The
+its spoils and what you can make of its den, with Look there and Close (clicking the alert again closes it too, and so does right-clicking the pop-up).
+Right-clicking an alert dismisses it at once (and closes its pop-up if open); the rest move up. The
 same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
 on screen, not counting time paused.

@@ -4,7 +4,7 @@
 # with the camera on each; the workers build a house, a "House finished" alert shows, and clicking it with
 # the camera far away brings the camera back to the house. Then a battle (--battle): F2 selects your whole
 # army and none of your workers, then your army attack-moves into the enemy's: an under attack alert shows, and clicking it moves the camera to the
-# fight. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# fight. Right-clicking an alert dismisses it (#310). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-alerts-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -49,6 +49,9 @@ clickui alert_0
 wait 3
 print
 shot $OUT/ui-alert-clicked.png
+clickui alert_0 right
+wait 2
+print
 "
 LOG="$OUT/ui-alerts.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -57,7 +60,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 idle="$(field "${UI[0]}" idle)"
 [ "$idle" -ge 2 ] && [ "$(field "${UI[0]}" alerts)" -eq 0 ] || fail "the starting workers are not counted idle, or alerts show at the start: ${UI[0]}"
 [ "$(field "${UI[1]}" selected)" -eq 1 ] && [ "$(field "${UI[1]}" unit)" = worker ] || fail "the idle workers button did not select a worker: ${UI[1]}"
@@ -73,6 +76,9 @@ cam="$(field "${UI[4]}" camera)"
 # The camera was far off (200,150); the house is a few columns from the town hall (128..134 x 381..387).
 [ "${cam%,*}" -ge 119 ] && [ "${cam%,*}" -le 149 ] && [ "${cam#*,}" -ge 378 ] && [ "${cam#*,}" -le 413 ] \
   || fail "clicking the alert did not move the camera to the house: ${UI[4]}"
+# Right-clicking the newest alert dismisses it (issue #310) and leaves the camera where it was.
+[ "$(field "${UI[5]}" alerts)" -eq $(( $(field "${UI[4]}" alerts) - 1 )) ] || fail "right-clicking the alert did not dismiss it: ${UI[4]} / ${UI[5]}"
+[ "$(field "${UI[5]}" camera)" = "$(field "${UI[4]}" camera)" ] || fail "right-clicking the alert moved the camera: ${UI[5]}"
 
 # A battle at the map centre: your army attack-moves east into the enemy's.
 STEPS="

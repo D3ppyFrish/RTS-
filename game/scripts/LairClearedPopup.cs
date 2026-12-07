@@ -68,6 +68,20 @@ public partial class LairClearedPopup : PanelContainer
         return label;
     }
 
+    /// <summary>Closes the pop-up if it shows <paramref name="e"/> (its alert was dismissed).</summary>
+    public void CloseIf(GameEvent e)
+    {
+        if (Visible && _event.Seq == e.Seq) Visible = false;
+    }
+
+    /// <summary>A right-click on the pop-up closes it, as on its alert (issue #310).</summary>
+    public override void _GuiInput(InputEvent ev)
+    {
+        if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+        Visible = false;
+        AcceptEvent();
+    }
+
     /// <summary>Opens the pop-up for a <see cref="GameEventKind.LairCleared"/> event, or closes it if it shows that one already.</summary>
     public void Toggle(GameEvent e)
     {

@@ -10,7 +10,8 @@ namespace Rts.Game;
 /// your latest alerts, newest first, from the simulation's event log (see <see cref="EventLog"/>): your
 /// units or buildings under attack, a building finished, research done, a unit trained, a town hall lost,
 /// and an enemy town hall destroyed or taken. Clicking an alert moves the camera there; a cleared lair's also opens a
-/// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). An alert goes after
+/// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). Right-clicking an
+/// alert dismisses it (issue #310). An alert goes after
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
 /// speed); the same alert again soon after is counted on the one showing instead of added.
 /// </summary>
@@ -83,9 +84,16 @@ public partial class Alerts : VBoxContainer
             b.Visible = false;
             b.AddThemeFontSizeOverride("font_size", 14);
             b.Alignment = HorizontalAlignment.Left;
-            b.TooltipText = "Click to look there";
+            b.TooltipText = "Click to look there; right-click to dismiss";
             int index = k;
             b.Pressed += () => Clicked(index);
+            // Right-click dismisses it (the button only presses on the left button, so this does not look there too).
+            b.GuiInput += ev =>
+            {
+                if (ev is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) return;
+                Dismiss(index);
+                b.AcceptEvent();
+            };
             AddChild(b);
             _buttons.Add(b);
         }
@@ -102,6 +110,16 @@ public partial class Alerts : VBoxContainer
         // A great work stands in the deep caves: the height slice cuts the land over it away.
         if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
         else _control.LookAt(e.X, e.Y, e.Z);
+    }
+
+    /// <summary>Takes the alert at <paramref name="index"/> off the screen (a right-click on it), and closes its
+    /// pop-up if it shows; the rest move up.</summary>
+    public void Dismiss(int index)
+    {
+        if (index < 0 || index >= _alerts.Count) return;
+        LairPopup?.CloseIf(_alerts[index].Event);
+        _alerts.RemoveAt(index);
+        _dirty = true;
     }
 
     /// <summary>Takes in new events, drops old alerts and updates the buttons. Call every frame.</summary>
@@ -131,8 +149,8 @@ public partial class Alerts : VBoxContainer
             var a = _alerts[k];
             b.Text = a.Count > 1 ? $"{a.Text}  x{a.Count}" : a.Text;
             Hud.Frame(b, a.Colour);
-            b.TooltipText = a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
-                : a.More != null ? $"{a.More}\nClick to look there" : "Click to look there";
+            b.TooltipText = (a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
+                : a.More != null ? $"{a.More}\nClick to look there" : "Click to look there") + "; right-click to dismiss";
             b.Disabled = a.Event.X < 0;
         }
     }
