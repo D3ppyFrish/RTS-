@@ -33,6 +33,14 @@ public partial class TestPanel : CanvasLayer
 {
     public enum Category { Unit, Building, Tree, Block, Lair, Blood, Erase }
 
+    private List<Rts.Sim.Units.UnitDef>? _lairMonsters;
+    /// <summary>
+    /// Every monster that keeps a lair, in data order, for the Lair list: the wolves first, then the rest of the wild's
+    /// dens (issue #307), but not the dusk warden (its lair is the dusk tree) nor the herds of deer.
+    /// </summary>
+    private List<Rts.Sim.Units.UnitDef> LairMonsters => _lairMonsters ??=
+        new List<Rts.Sim.Units.UnitDef>(System.Linq.Enumerable.Where(_sim.Content.Units, u => u.Lair is { DuskTree: false } && !u.IsGame));
+
     /// <summary>The blocks the brush lays, in the order listed.</summary>
     public static readonly BlockType[] BrushBlocks =
     {
@@ -256,7 +264,7 @@ public partial class TestPanel : CanvasLayer
                 foreach (var b in BrushBlocks) _item.AddItem(b == BlockType.Air ? "Air (dig out)" : b.ToString());
                 break;
             case Category.Lair:
-                foreach (var d in _sim.Content.LairMonsters) _item.AddItem($"{d.Name} lair");
+                foreach (var d in LairMonsters) _item.AddItem($"{d.Name} lair");
                 break;
             case Category.Blood:
                 _item.AddItem("Fresh blood");
@@ -314,7 +322,7 @@ public partial class TestPanel : CanvasLayer
                 break;
             }
             case Category.Lair:
-                if (_sim.Content.LairMonsters.Count > 0) Issue(new SandboxLairCommand(me, _sim.Content.LairMonsters[item].Id, x, z));
+                if (item >= 0 && item < LairMonsters.Count) Issue(new SandboxLairCommand(me, LairMonsters[item].Id, x, z));
                 break;
             case Category.Blood:
                 Issue(new SandboxBloodCommand(me, x, z, size, 120));

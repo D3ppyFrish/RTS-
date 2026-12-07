@@ -164,8 +164,12 @@ them, as on open ground. The land is redrawn a few rows a frame, so digging, bui
 fraction of a second.
 Hurt and selected units and damaged buildings have a health bar; arrows, blasts and blows are drawn as
 they land, units that have broken and are running away have a white ring under them, and your units
-that can evolve, and your beaten monsters, a gold one. Wolf lairs are rock mounds with their pack
-around them. A city-state's town is four stone huts around a market, whose banner takes its ally's
+that can evolve, and your beaten monsters, a gold one. Each kind of monster's lair has a den of its own
+look with its pack around it, so you can tell from afar what lives there: the wolves' rock mound, the boar's
+muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
+hummock with its green lantern, the giant crabs' sandbank of molted shells, the cave crawlers' egg sacs, the
+cave wyrm's crystal mound, the shade stalkers' glowing blighted spires, and round the spiders' and hornets'
+totems, silk-wrapped prey or dead stumps and chewed paper. A city-state's town is four stone huts around a market, whose banner takes its ally's
 colour (pale while it has none).
 
 Day, night and weather (on unless switched off on the start screen; see

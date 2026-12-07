@@ -15,7 +15,7 @@ namespace Rts.Game;
 /// with it, so Orc spearmen look like orcs.
 /// Positions are interpolated between the previous and current simulation tick for smooth motion;
 /// units turn to face the way they walk. Workers carrying goods have a load on their back in the goods'
-/// colour. Monster lairs have a den at their middle (see <see cref="MonsterSystem"/>), and city-state towns a
+/// colour. Monster lairs have a den at their middle, each kind of monster its own (see <see cref="MonsterSystem"/>), and city-state towns a
 /// banner at their market in their ally's colour (see <see cref="CityStateSystem"/>). Under fog of war
 /// (<see cref="FogOfWar"/>) other players' units show only where you can see, and dens and banners once
 /// you have seen where they stand.
@@ -287,13 +287,45 @@ void fragment() {
         foreach (var monster in sim.Content.WildMonsters)
             if (monster.Lair?.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
 
-        // The dens of the lairs, which stay where they are until a player uses one.
-        var den = UnitModels.Build("den");
-        float bs = ChunkMesher.BlockSize;
-        foreach (var lair in sim.Monsters.Lairs)
+        AddDens();
+    }
+
+    /// <summary>The look of each kind of monster's den, by monster id, built once (see <see cref="AddDens"/>).</summary>
+    private readonly Dictionary<string, Mesh> _denMeshes = new();
+    /// <summary>How many of the lairs (in <see cref="MonsterSystem.Lairs"/> order) have been looked at for a den.</summary>
+    private int _densSeen;
+
+    /// <summary>Dens drawn so far, one for each lair but the dusk tree's (see <see cref="AddDens"/>).</summary>
+    public int DenCount => _dens.Count;
+    /// <summary>How many kinds of monster have a den drawn in a look of their own (not the plain "den").</summary>
+    public int DenLooks
+    {
+        get
         {
-            if (!lair.Monster.Lair!.Den) continue; // no den: the warden's lair is the dusk tree itself, and a monster no faction has a prize for leaves none
-            var node = new MeshInstance3D { Mesh = den, MaterialOverride = _material, Position = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs };
+            int n = 0;
+            foreach (var id in _denMeshes.Keys) if (UnitModels.Has("den_" + id)) n++;
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// The dens of the lairs placed since last time, which stay where they are until a player uses one: at match
+    /// start, and those a pack founds as it spreads, or test mode puts down. Each kind of monster's den has its own
+    /// look (issue #307: "den_&lt;monster id&gt;" in <see cref="UnitModels"/>, else the plain "den"). Every lair has one
+    /// but the dusk warden's, whose lair is the dusk tree itself; a den no faction has a prize at is only a look.
+    /// </summary>
+    private void AddDens()
+    {
+        var lairs = _sim.Monsters.Lairs;
+        float bs = ChunkMesher.BlockSize;
+        for (; _densSeen < lairs.Count; _densSeen++)
+        {
+            var lair = lairs[_densSeen];
+            if (lair.Monster.Lair!.DuskTree) continue;
+            string id = lair.Monster.Id;
+            if (!_denMeshes.TryGetValue(id, out var mesh))
+                _denMeshes[id] = mesh = UnitModels.Build(UnitModels.Has("den_" + id) ? "den_" + id : "den");
+            var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _material, Position = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs };
             AddChild(node);
             _dens.Add((node, lair));
         }
@@ -456,6 +488,7 @@ void fragment() {
             if (detailed && camera != null && _detail.Add(model, at, at.DistanceSquaredTo(eye), yaw, team, 0, 0, 0, 0, _time, -1 - k)) continue;
             if (_batches.TryGetValue(model, out var plain)) Write(plain, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team);
         }
+        AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone
 
         _detail.EndFrame();
