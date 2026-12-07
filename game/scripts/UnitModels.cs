@@ -11,7 +11,7 @@ namespace Rts.Game;
 /// their owner's colour (the wild's, until a player tames them). "den" is a lair's den and "banner" the flag
 /// at a city-state's market, in its ally's colour; neither is a unit.
 /// </summary>
-public static class UnitModels
+public static partial class UnitModels
 {
     public const float VoxelSize = ChunkMesher.BlockSize / 8f;
 
@@ -146,7 +146,7 @@ public static class UnitModels
     private static readonly Color Team = new(1f, 0f, 0f, 0f);      // full-strength team colour
     private static readonly Color TeamDark = new(0.7f, 0f, 0f, 0f); // shaded team colour
 
-    private sealed class Builder
+    private sealed partial class Builder
     {
         public readonly Dictionary<Vector3I, Color> Voxels = new();
 
@@ -1562,6 +1562,7 @@ public static class UnitModels
 
         // What a worker carries, on its back: tinted in the colour of the goods (see UnitRenderer.LoadColor).
         "load" => new Builder().Box(-2, 6, -4, 1, 10, -2, Team).Box(-2, 11, -4, 1, 11, -2, TeamDark),
+        _ when model.StartsWith("den_", System.StringComparison.Ordinal) => Den(model[4..]),
         _ => null,
     };
 

@@ -843,7 +843,7 @@ public partial class Main : Node3D
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
-               $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} " +
+               $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +

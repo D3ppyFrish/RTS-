@@ -1,0 +1,138 @@
+using Godot;
+
+namespace Rts.Game;
+
+/// <summary>
+/// The dens of the monster lairs (issue #307), one look for each kind of monster, so a lair tells what lives in
+/// it from afar: "den_&lt;monster id&gt;", drawn by <see cref="UnitRenderer"/> at the lair's den, else the plain
+/// "den". Like the plain den each is about two and a half blocks across, so the pack round it stands clear, with
+/// its way in on the +Z side. The giant spiders' and hornets' dens are the ring round their totem, which stands
+/// on the den itself (three blocks across: voxels -12 to 11), so theirs keep out of it.
+/// </summary>
+public static partial class UnitModels
+{
+    private static readonly Color Mud = new(0.33f, 0.24f, 0.16f);
+    private static readonly Color MudWet = new(0.22f, 0.17f, 0.12f);
+    private static readonly Color Puddle = new(0.2f, 0.24f, 0.22f);
+    private static readonly Color Sand = new(0.86f, 0.78f, 0.56f);
+    private static readonly Color Kelp = new(0.2f, 0.36f, 0.22f);
+    private static readonly Color BogPool = new(0.16f, 0.22f, 0.14f);
+    private static readonly Color CrystalPale = new(0.86f, 0.74f, 1f);
+    private static readonly Color Husk = new(0.66f, 0.62f, 0.52f);
+
+    private static Builder? Den(string monster) => monster switch
+    {
+        // Wolves: a hollow under a heap of rocks, the way in scratched bare, gnawed bones and a skull outside.
+        "wolf" => new Builder()
+            .Box(-10, 0, -10, 9, 2, 9, DarkRock).Box(-8, 3, -8, 7, 5, 7, Rock)
+            .Box(-6, 6, -6, 5, 7, 5, Rock).Box(-4, 8, -4, 3, 9, 3, Rock).Box(-4, 10, -4, 3, 10, -1, Moss)
+            .Box(6, 3, -9, 9, 6, -6, DarkRock).Box(-10, 3, -4, -8, 5, 0, DarkRock)                  // boulders
+            .Clear(-3, 0, 2, 2, 4, 10).Box(-3, 0, 1, 2, 4, 1, Dark)                                  // the way in
+            .Box(-4, 0, 10, 3, 0, 14, Mud)                                                         // trampled earth
+            .Box(4, 1, 11, 7, 1, 11, Bone).Box(-7, 1, 12, -7, 1, 15, Bone).Box(-8, 1, 13, -6, 1, 13, Bone)
+            .Box(5, 1, 14, 7, 3, 16, Bone).Box(5, 2, 17, 5, 2, 17, Dark).Box(7, 2, 17, 7, 2, 17, Dark)  // skull
+            .Box(-11, 1, 6, -11, 1, 9, Bone).Box(10, 1, 3, 12, 1, 3, Bone),
+
+        // Boar: a wallow of churned mud with a puddle, and a lean-to of dug-up roots and brushwood they sleep under.
+        "boar" => new Builder()
+            .Box(-11, 0, -11, 10, 0, 12, Mud).Box(-8, 0, 3, 7, 0, 11, MudWet).Box(-5, 0, 5, 3, 0, 9, Puddle)
+            .Box(-9, 1, -9, 8, 1, -6, MudWet).Box(-10, 1, -1, -8, 2, 2, Mud).Box(8, 1, 0, 10, 2, 4, Mud) // churned ridges
+            .Box(-9, 1, -5, 8, 3, -3, BarkDark)                                                      // the lean-to's back log
+            .Box(-8, 4, -4, 7, 5, -2, Bark).Box(-7, 6, -3, 6, 7, -1, Wood)                           // brushwood heaped on it
+            .Box(-9, 1, -2, -8, 6, 1, BarkDark).Box(7, 1, -2, 8, 6, 1, BarkDark)                     // props
+            .Box(-8, 8, -2, 7, 8, 0, Leaf).Box(-5, 9, -1, 4, 9, 0, Leaf)                             // leaves on top
+            .Box(-11, 1, -10, -9, 4, -8, BarkDark).Box(-12, 5, -11, -10, 6, -9, Bark)                // an upturned root
+            .Box(9, 1, 8, 9, 1, 9, Bristle).Box(-3, 1, 11, -2, 1, 11, Bristle).Box(2, 1, -11, 2, 1, -10, Bristle),
+
+        // Stone giant: a ring of standing stones round a slab it sits on, crushed bones in the grass.
+        "stone_giant" => new Builder()
+            .Box(-11, 0, -11, 10, 0, 10, GiantStoneDark)
+            .Box(-7, 1, -9, 6, 4, -5, GiantStone).Box(-7, 5, -9, 6, 12, -8, GiantStone)            // the seat and its back
+            .Box(-10, 1, -2, -8, 18, 1, GiantStone).Box(-10, 19, -2, -8, 20, 0, GiantStoneDark)      // standing stones
+            .Box(7, 1, -2, 9, 16, 1, GiantStone).Box(7, 17, -1, 9, 18, 1, GiantStoneDark)
+            .Box(-11, 1, -11, -8, 22, -8, GiantStone).Box(7, 1, -11, 10, 20, -8, GiantStone)
+            .Box(-10, 23, -11, 10, 24, -8, GiantStoneDark)                                           // the lintel over the seat
+            .Box(-11, 1, 6, -7, 3, 9, GiantStoneDark).Box(8, 1, 7, 10, 6, 10, GiantStone).Box(8, 7, 8, 9, 7, 9, Moss) // a toppled stone
+            .Box(-3, 1, 7, 2, 1, 8, Bone).Box(3, 1, 10, 5, 2, 12, Bone).Box(-6, 1, 11, -5, 1, 13, Bone)
+            .Box(-8, 13, -9, 7, 13, -9, Moss),
+
+        // Bog horror: a hummock of mud and slime round a sunken black pool, reeds all over it, and the bog lantern
+        // whoever clears the pair takes up, hanging from a crooked stick.
+        "bog_horror" => new Builder()
+            .Box(-11, 0, -11, 10, 1, 10, BogMud).Box(-9, 2, -9, 8, 3, 8, BogMud).Box(-7, 4, -8, 6, 5, 4, BogSlime)
+            .Clear(-5, 1, 2, 4, 5, 12).Box(-5, 0, 2, 4, 0, 12, BogPool).Box(-4, 1, 1, 3, 3, 1, Dark)  // the pool it rises from
+            .Box(-10, 2, -10, -10, 12, -10, Reed).Box(-9, 4, -6, -9, 14, -6, Reed).Box(-10, 2, 3, -10, 10, 3, Reed)
+            .Box(9, 2, -8, 9, 13, -8, Reed).Box(8, 4, -2, 8, 11, -2, Reed).Box(9, 2, 6, 9, 9, 6, Reed)
+            .Box(-2, 6, -6, -2, 12, -6, Reed).Box(3, 6, -4, 3, 10, -4, Reed).Box(-7, 4, 8, -7, 9, 8, Reed)
+            .Box(-10, 13, -10, -10, 14, -10, Hide).Box(9, 14, -8, 9, 15, -8, Hide)                   // bulrush heads
+            .Box(5, 6, -6, 5, 18, -6, DeadWood).Box(5, 18, -6, 9, 18, -6, DeadWood)                  // the crooked stick
+            .Box(9, 13, -6, 9, 17, -6, Dark).Box(8, 10, -7, 10, 12, -5, BogLight),                   // and its lantern
+
+        // Giant crab: a sandbank strewn with the empty shells it molted, driftwood, kelp and the shells of its meals.
+        "giant_crab" => new Builder()
+            .Box(-11, 0, -11, 10, 1, 10, Sand).Box(-8, 2, -9, 7, 2, 6, Sand)
+            .Box(-8, 3, -8, 1, 7, -1, CrabShell).Box(-7, 8, -7, 0, 8, -2, CrabDark)                 // a molted shell, upside up
+            .Clear(-7, 3, -3, 0, 6, -1).Box(-7, 3, -2, 0, 4, -2, CrabBelly)                          // its open front
+            .Box(3, 3, -6, 8, 5, -1, CrabDark).Box(4, 6, -5, 7, 6, -2, CrabShell)                    // another, upturned
+            .Box(-10, 2, 3, 2, 3, 4, DeadWood).Box(3, 2, 2, 4, 4, 5, DeadWood)                      // driftwood
+            .Box(-11, 2, -10, -9, 2, -6, Kelp).Box(7, 3, 2, 9, 3, 5, Kelp).Box(-3, 2, 8, 0, 2, 9, Kelp)
+            .Box(5, 2, 8, 6, 3, 9, Shell).Box(-7, 2, 7, -6, 2, 8, ShellPink).Box(8, 2, -10, 9, 3, -9, Shell)
+            .Box(-2, 9, -5, -1, 12, -4, CrabShell).Box(-1, 13, -5, 1, 13, -4, CrabDark),            // a claw left standing
+
+        // Cave crawlers: a nest of pale egg sacs in a heap of black rubble, holes where they burrow out, husks.
+        "cave_crawler" => new Builder()
+            .Box(-11, 0, -11, 10, 1, 10, DarkRock).Box(-8, 2, -9, 7, 3, 6, DarkRock)
+            .Box(-6, 4, -7, -2, 8, -3, Chitin).Box(-5, 9, -6, -3, 9, -4, ChitinDark)                // egg sacs
+            .Box(0, 4, -8, 4, 7, -4, Chitin).Box(1, 8, -7, 3, 8, -5, ChitinDark)
+            .Box(-3, 4, -2, 1, 6, 2, Chitin).Box(4, 4, -2, 6, 5, 1, ChitinDark)
+            .Box(-8, 2, 3, -5, 4, 6, Chitin).Box(5, 2, 2, 8, 4, 5, Chitin)
+            .Box(-1, 2, 7, 1, 3, 7, Dark).Box(-9, 1, -2, -9, 2, 0, Dark).Box(8, 2, -6, 8, 3, -4, Dark) // burrows
+            .Box(-4, 2, 9, -2, 2, 11, Husk).Box(6, 2, 8, 8, 2, 9, Husk).Box(-11, 2, 6, -10, 2, 8, Husk),
+
+        // Cave wyrm: a black mound split by crystals as tall as a man, a coil of its shed skin round the foot, bones.
+        "cave_wyrm" => new Builder()
+            .Box(-11, 0, -11, 10, 2, 10, Obsidian).Box(-9, 3, -9, 8, 5, 6, DarkRock).Box(-6, 6, -7, 5, 8, 2, DarkRock)
+            .Box(-2, 9, -5, 0, 24, -3, Crystal).Box(-1, 25, -4, -1, 28, -4, CrystalPale)            // the great crystal
+            .Box(-7, 6, -6, -6, 16, -5, Crystal).Box(-8, 17, -6, -8, 19, -6, CrystalPale)
+            .Box(4, 6, -6, 5, 14, -5, Crystal).Box(6, 15, -5, 6, 17, -5, CrystalPale)
+            .Box(-9, 3, 2, -8, 9, 3, Crystal).Box(7, 3, 3, 8, 8, 4, Crystal).Box(2, 9, -1, 3, 13, 0, CrystalPale)
+            .Box(-10, 3, 7, 9, 4, 8, WyrmHide).Box(-11, 3, -2, -10, 4, 8, WyrmHide).Box(9, 3, -3, 10, 4, 8, WyrmHide) // shed skin
+            .Box(-8, 5, 7, 7, 5, 8, WyrmBelly)
+            .Clear(-3, 3, 7, 2, 4, 8).Box(-3, 3, 6, 2, 6, 6, Dark)                                   // the way in
+            .Box(4, 3, 11, 7, 3, 11, Bone).Box(-6, 3, 10, -6, 3, 13, Bone),
+
+        // Shade stalkers: jagged spires of blighted stone round a black mouth, its cracks glowing with the dark power,
+        // pale eyes in the dark.
+        "shade_stalker" => new Builder()
+            .Box(-11, 0, -11, 10, 1, 10, BlightStone).Box(-8, 2, -8, 7, 6, 6, BlightStone)
+            .Box(-8, 7, -8, -5, 16, -5, BlightStone).Box(-7, 17, -7, -6, 20, -6, BlightStone)        // spires
+            .Box(4, 7, -8, 7, 13, -5, BlightStone).Box(5, 14, -7, 6, 18, -6, BlightStone)
+            .Box(-2, 7, -6, 1, 10, -1, BlightStone).Box(-1, 11, -5, 0, 14, -3, BlightStone)
+            .Box(-9, 2, 4, -7, 9, 6, BlightStone).Box(7, 2, 3, 9, 8, 5, BlightStone)
+            .Box(-5, 2, 7, -5, 5, 7, BlightVein).Box(-8, 8, -4, -8, 13, -4, BlightVein)             // glowing cracks
+            .Box(7, 7, -4, 7, 11, -4, BlightVein).Box(-1, 1, 7, 2, 1, 11, BlightVein)
+            .Clear(-3, 2, 3, 2, 5, 6).Box(-3, 2, 2, 2, 5, 2, Dark)                                   // the mouth
+            .Box(-2, 4, 3, -2, 4, 3, ShadeEye).Box(0, 4, 3, 0, 4, 3, ShadeEye)                      // and eyes in it
+            .Box(4, 2, 10, 6, 2, 10, Bone).Box(-8, 2, 10, -8, 2, 12, Bone),
+
+        // Giant spiders: the ring round their totem, silk-wrapped prey lying about and web strung low between them.
+        "giant_spider" => new Builder()
+            .Box(-18, 0, 13, -14, 4, 16, Silk).Box(-17, 5, 14, -15, 5, 15, SpiderMark)              // wrapped prey
+            .Box(14, 0, 14, 17, 6, 17, Silk).Box(15, 7, 15, 16, 7, 16, Silk)
+            .Box(15, 0, -17, 18, 3, -14, Silk).Box(-18, 0, -16, -15, 5, -13, Silk)
+            .Box(-13, 1, 15, 13, 1, 15, Silk).Box(-17, 1, -12, -17, 1, 12, Silk)                    // webs strung low
+            .Box(16, 1, -12, 16, 1, 12, Silk).Box(-13, 1, -15, 13, 1, -15, Silk)
+            .Box(-16, 2, 17, -14, 2, 18, SpiderHair).Box(13, 0, 18, 13, 2, 19, Bone).Box(-3, 0, 17, 2, 0, 19, Bone),
+
+        // Giant hornets: round the hive on its stump, the stumps of the trees they killed, chewed paper and dead hornets.
+        "giant_hornet" => new Builder()
+            .Box(-18, 0, -18, -14, 6, -14, DeadWood).Box(-17, 7, -17, -15, 7, -15, BarkDark)         // dead stumps
+            .Box(14, 0, 13, 17, 4, 16, DeadWood).Box(15, 5, 14, 16, 5, 15, BarkDark)
+            .Box(-19, 0, 6, -14, 1, 9, DeadWood)                                                     // a fallen limb
+            .Box(14, 0, -15, 17, 2, -13, HivePaper).Box(15, 3, -14, 16, 3, -14, HivePaperDark)       // chewed paper
+            .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
+            .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
+            .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        _ => null,
+    };
+}
