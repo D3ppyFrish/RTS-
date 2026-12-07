@@ -13,8 +13,11 @@ public sealed partial class VisionSystem
 {
     /// <summary>How far a unit sees ahead in its cone, as a percentage of its sight.</summary>
     public const int ConePercent = 150;
-    /// <summary>How far a unit sees all round (behind and to the sides), as a percentage of its sight.</summary>
-    public const int NearPercent = 50;
+    /// <summary>
+    /// How far a unit sees all round (behind and to the sides), as a percentage of its sight. At half, the Hard computer
+    /// player's scouts and soldiers lost sight of whoever came up behind them too often to win its matches in time.
+    /// </summary>
+    public const int NearPercent = 75;
     /// <summary>Fewest columns a unit sees all round, however short its sight.</summary>
     public const int NearLeast = 2;
     /// <summary>Degrees either side of the way a unit looks that its cone reaches (cos 60° = 1/2: a third of the turn).</summary>

@@ -68,7 +68,7 @@ public class VisionTests
         var sim = Flat();
         var vision = sim.Vision;
         var u = sim.Units;
-        int scout = sim.SpawnUnit(0, "spearman", 20, 40); // sight 8: ahead 12, all round 4
+        int scout = sim.SpawnUnit(0, "spearman", 20, 40); // sight 8: ahead 12, all round 6
         sim.Schedule(sim.Tick, new MoveCommand(0, new[] { scout }, 50, 40));
         sim.Run(Tps);
         int i = u.IndexOf(scout);
@@ -87,10 +87,10 @@ public class VisionTests
         Assert.NotEqual(Sight.Visible, vision.At(0, x + 13, z));
         Assert.Equal(Sight.Visible, vision.At(0, x + 5, z + 8)); // within 60° of ahead
         Assert.NotEqual(Sight.Visible, vision.At(0, x + 2, z + 8)); // further off to the side than the cone
-        Assert.Equal(Sight.Visible, vision.At(0, x - 4, z)); // close behind
-        Assert.NotEqual(Sight.Visible, vision.At(0, x - 6, z)); // not far behind
-        Assert.Equal(Sight.Visible, vision.At(0, x, z + 4)); // close beside
-        Assert.NotEqual(Sight.Visible, vision.At(0, x, z - 6));
+        Assert.Equal(Sight.Visible, vision.At(0, x - 6, z)); // close behind
+        Assert.NotEqual(Sight.Visible, vision.At(0, x - 7, z)); // not far behind
+        Assert.Equal(Sight.Visible, vision.At(0, x, z + 6)); // close beside
+        Assert.NotEqual(Sight.Visible, vision.At(0, x, z - 7));
     }
 
     [Fact]

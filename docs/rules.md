@@ -3873,7 +3873,7 @@ buildings (a building's `sight` in `data/buildings.json`, in columns beyond its 
 town hall, 6 for the others).
 
 **Sight cone (issue #305).** A unit sees further ahead than around it: once it has looked some way, it sees
-150% of its sight in a cone 60° either side of the way it looks, and only half its sight (at least 2 columns)
+150% of its sight in a cone 60° either side of the way it looks, and only three quarters of its sight (at least 2 columns)
 all round, so it is not blind behind (`VisionSystem.Cone.cs`). It looks towards its target, or the way its
 shield wall faces; else the way it moved; else, standing in a formation, the way the formation faces; else the
 way it last looked (`UnitStore.LookX`/`LookZ`, part of the state hash). A unit that has never looked any way
