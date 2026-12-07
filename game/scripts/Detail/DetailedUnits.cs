@@ -295,11 +295,12 @@ public partial class DetailedUnits : Node3D
     /// <paramref name="yaw"/>, <paramref name="distanceSquared"/> (metres, squared) from the camera.
     /// <paramref name="walk"/> is the walk cycle's phase (radians) and <paramref name="stride"/> how much of a
     /// stride it takes (0 standing, 1 walking); <paramref name="strike"/> is how far it is from one blow to the
-    /// next (0..1, the hit landing at 0; negative when not fighting).
+    /// next (0..1, the hit landing at 0) and <paramref name="fight"/> how much it is fighting rather than walking
+    /// (0..1, eased by the caller so the weapon arm blends between the two poses instead of jumping).
     /// <paramref name="time"/> drives breathing so a crowd standing still is not frozen.
     /// Returns false if the model has no detailed version at that distance.
     /// </summary>
-    public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float time, int id)
+    public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float fight, float time, int id)
     {
         if (RigOf(model) is not { } rig || LevelAt(rig, distanceSquared) is not { } level) return false;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -308,16 +309,16 @@ public partial class DetailedUnits : Node3D
         float swing = Mathf.Sin(walk) * stride;
         float bob = (Mathf.Abs(Mathf.Cos(walk)) * stride * 1.2f + Mathf.Sin(time * 2.1f + id * 1.3f) * 0.25f * (1 - stride)) * rig.Bob;
         // A blow, timed by the unit's attack cooldown: a quick thrust as the hit lands, then the arm comes
-        // back to rest and winds up for the next one. strike < 0: not fighting.
+        // back to rest and winds up for the next one. Weighed by how much it is fighting.
         float blow = 0;
-        if (strike >= 0)
+        if (fight > 0)
         {
             if (strike < 0.3f) blow = 0.5f - 1.9f * Mathf.Sin(strike / 0.3f * Mathf.Pi);
             else if (strike < 0.6f) blow = 0.5f * (1 - Mathf.SmoothStep(0.3f, 0.6f, strike));
             else blow = 0.5f * Mathf.SmoothStep(0.6f, 1f, strike);
             blow *= rig.Blow;
         }
-        float lean = (strike < 0 ? stride * 0.08f : -blow * 0.06f) * rig.Lean;
+        float lean = Mathf.Lerp(stride * 0.08f, -blow * 0.06f, fight) * rig.Lean;
         float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
         // Every joint turns about the X axis, so each part is one turn about X (its own angle, plus the body's
         // lean for what the body carries) and an offset in the Y-Z plane, then the unit's yaw and position.
@@ -333,9 +334,9 @@ public partial class DetailedUnits : Node3D
                 Role.LegA => swing * rig.LegSwing,
                 Role.LegB => -swing * rig.LegSwing,
                 Role.Body => lean,
-                Role.Head => rig.HasWeaponArm ? lean * -0.5f : lean * -0.5f + blow * 0.35f,
+                Role.Head => rig.HasWeaponArm ? lean * -0.5f : lean * -0.5f + blow * 0.35f * fight,
                 Role.ArmA => -swing * rig.ArmSwing,
-                Role.ArmB => strike >= 0 ? blow : swing * rig.ArmSwing,
+                Role.ArmB => Mathf.Lerp(swing * rig.ArmSwing, blow, fight),
                 _ => 0f,
             };
             float py = rig.Pivots[p].Y, pz = rig.Pivots[p].Z;

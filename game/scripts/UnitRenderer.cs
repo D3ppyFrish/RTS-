@@ -82,6 +82,46 @@ public partial class UnitRenderer : Node3D
     private string[][] _modelByOwnerDef = Array.Empty<string[]>();
     private float[] _phaseById = new float[1024];
     private float[] _strideById = new float[1024];
+    // Per unit id: its walking speed smoothed (blocks a second), how far it is between blows, and how much it is
+    // fighting rather than walking (0..1, eased).
+    private float[] _speedById = new float[1024];
+    private float[] _strikeById = new float[1024];
+    private float[] _fightById = new float[1024];
+    /// <summary>How quickly a unit eases between walking and fighting poses (the whole way in a fifth of a second).</summary>
+    private const float FightBlendPerSecond = 5f;
+    /// <summary>Fastest a unit turns, radians a second (a half turn in about a third of a second).</summary>
+    private const float TurnPerSecond = 9f;
+
+    /// <summary>
+    /// Which way unit i wants to face, at (x, z) having moved (dx, dz) this tick: the way its shield wall faces; at
+    /// what it fights while it stands and strikes; the way it walks; standing in formation, the way the formation
+    /// faces; else nowhere new (zero).
+    /// </summary>
+    private (float X, float Z) FaceTowards(UnitStore u, int i, float x, float z, float dx, float dz)
+    {
+        if (u.ShieldWall[i]) return (u.WallX[i].ToFloat(), u.WallZ[i].ToFloat());
+        bool moving = dx * dx + dz * dz > 1e-5f;
+        if (!moving || u.Cooldown[i] > 0)
+        {
+            int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
+            if (t >= 0) return (u.X[t].ToFloat() - x, u.Z[t].ToFloat() - z);
+            if (u.TargetBuilding[i] != 0 && _sim.Buildings.Get(u.TargetBuilding[i]) is { } b)
+                return (b.X + b.Shape.SizeX * 0.5f - x, b.Z + b.Shape.SizeZ * 0.5f - z);
+        }
+        if (moving) return (dx, dz);
+        if (u.Formation[i] && u.Order[i] == UnitOrder.Idle && u.Target[i] == 0 && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
+            return (u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat());
+        return (0, 0);
+    }
+
+    /// <summary>Turns a yaw towards <paramref name="target"/>: easing in as it gets close, at most <see cref="TurnPerSecond"/>.</summary>
+    private static float TurnTowards(float yaw, float target, float delta)
+    {
+        float diff = Mathf.Wrap(target - yaw, -Mathf.Pi, Mathf.Pi);
+        float step = diff * (1f - Mathf.Exp(-delta * 12f));
+        float most = TurnPerSecond * delta;
+        return yaw + Math.Clamp(step, -most, most);
+    }
     private float _time;
 
     /// <summary>Average milliseconds UpdateInstances has taken (all units, plain and detailed) since the first frame.</summary>
@@ -298,7 +338,6 @@ void fragment() {
         }
 
         float bs = ChunkMesher.BlockSize;
-        float turn = Math.Min(1f, delta * 12f);
         _time += delta;
         _detail.BeginFrame();
         bool detailed = DetailedUnits.Enabled;
@@ -323,21 +362,15 @@ void fragment() {
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * 3f);
             y -= _sinkById[id];
             float dx = cx - px, dz = cz - pz;
-            if (u.ShieldWall[i])
-            {
-                // In a shield wall: it turns to face the way the wall faces, whoever it strikes at.
-                _yawById[id] = Mathf.LerpAngle(_yawById[id], Mathf.Atan2(u.WallX[i].ToFloat(), u.WallZ[i].ToFloat()), turn);
-            }
-            else if (dx * dx + dz * dz > 1e-5f)
-            {
-                float target = Mathf.Atan2(dx, dz);
-                _yawById[id] = Mathf.LerpAngle(_yawById[id], target, turn);
-            }
-            else if (u.Formation[i] && u.Order[i] == UnitOrder.Idle && u.Target[i] == 0 && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
-            {
-                // Standing in formation: it turns to face the way the formation faces.
-                _yawById[id] = Mathf.LerpAngle(_yawById[id], Mathf.Atan2(u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat()), turn * 0.5f);
-            }
+            // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the
+            // two poses. It fights while it has a target and is striking or standing at it; chasing, it walks.
+            if (id >= _fightById.Length) Array.Resize(ref _fightById, _yawById.Length);
+            bool fighting = (u.Target[i] != 0 || u.TargetBuilding[i] != 0) && (u.Cooldown[i] > 0 || dx * dx + dz * dz < 1e-5f);
+            _fightById[id] = Mathf.MoveToward(_fightById[id], fighting ? 1f : 0f, delta * FightBlendPerSecond);
+            // It turns towards where it wants to face, easing in and never faster than a steady turning speed, so a
+            // sudden new heading is a quick turn instead of a snap.
+            var (fx, fz) = FaceTowards(u, i, x, z, dx, dz);
+            if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
             float pale = 0f;
@@ -390,15 +423,23 @@ void fragment() {
                 {
                     Array.Resize(ref _phaseById, _yawById.Length);
                     Array.Resize(ref _strideById, _yawById.Length);
+                    Array.Resize(ref _speedById, _yawById.Length);
+                    Array.Resize(ref _strikeById, _yawById.Length);
                 }
-                // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out.
+                // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out. The speed it walks at is
+                // smoothed, so a tick where it waits on its path does not jerk its legs to a stop and off again.
                 float speed = Mathf.Sqrt(dx * dx + dz * dz) * Simulation.TicksPerSecond;
-                _strideById[id] = Mathf.Lerp(_strideById[id], speed > 0.05f ? 1f : 0f, Math.Min(1f, delta * 8f));
-                _phaseById[id] = Mathf.PosMod(_phaseById[id] + speed * delta * Mathf.Tau / _detail.StrideBlocks(model), Mathf.Tau);
+                float ease = 1f - Mathf.Exp(-delta * 10f);
+                _speedById[id] = Mathf.Lerp(_speedById[id], speed, ease);
+                _strideById[id] = Mathf.Lerp(_strideById[id], _speedById[id] > 0.05f ? 1f : 0f, 1f - Mathf.Exp(-delta * 8f));
+                _phaseById[id] = Mathf.PosMod(_phaseById[id] + _speedById[id] * delta * Mathf.Tau / _detail.StrideBlocks(model), Mathf.Tau);
+                // A blow, timed by its attack cooldown; with none due it holds the last one wound up, ready, as the
+                // fighting blend fades.
                 var def = defs[u.Def[i]];
-                float strike = u.Target[i] != 0 && u.Cooldown[i] > 0 && def.AttackTicks > 0
-                    ? 1f - Math.Clamp((u.Cooldown[i] - alpha) / def.AttackTicks, 0f, 1f) : -1f;
-                if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _time, id))
+                if (fighting && def.AttackTicks > 0)
+                    _strikeById[id] = u.Cooldown[i] > 0 ? 1f - Math.Clamp((u.Cooldown[i] - alpha) / def.AttackTicks, 0f, 1f) : 1f;
+                float strike = _strikeById[id];
+                if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _fightById[id], _time, id))
                     continue;
             }
             Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep);
@@ -412,7 +453,7 @@ void fragment() {
         for (int k = 0; k < Showpieces.Count; k++)
         {
             var (model, at, yaw, team) = Showpieces[k];
-            if (detailed && camera != null && _detail.Add(model, at, at.DistanceSquaredTo(eye), yaw, team, 0, 0, -1, _time, -1 - k)) continue;
+            if (detailed && camera != null && _detail.Add(model, at, at.DistanceSquaredTo(eye), yaw, team, 0, 0, 0, 0, _time, -1 - k)) continue;
             if (_batches.TryGetValue(model, out var plain)) Write(plain, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team);
         }
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone
