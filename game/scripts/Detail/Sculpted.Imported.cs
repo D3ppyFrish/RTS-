@@ -58,10 +58,17 @@ public static partial class Sculpted
     /// with a glowing material, for eyes and the like the model's texture can only give as a colour.
     /// </summary>
     private static FineGrid[] Imported(string path, int step, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
-        Color[]? lit = null, bool hover = false)
+        Color[]? lit = null, bool hover = false, bool team = false)
     {
         var g = ReadImported(path);
         if (g == null) return new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid };
+        // Magenta palette colours (green 0, red equal to blue) are drawn in the owner's colour, red giving the shade.
+        if (team)
+            for (int k = 1; k < g.Palette.Length; k++)
+            {
+                var c = g.Palette[k].Colour;
+                if (c.G8 == 0 && c.R8 == c.B8 && c.R8 > 0) g.Palette[k] = new FineMaterial(new Color(c.R, 0, 0, 0));
+            }
         // A flier keeps the empty space under it in the file (y 0 is the ground), so it floats over the ground.
         if (hover) g.Lowest = 0;
         // Palette colours that glow, wherever they are (a crystal of any shape, where a box would not fit).
@@ -117,6 +124,16 @@ public static partial class Sculpted
     {
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit),
         StrideBlocks = stride, Bob = bob, Far = true,
+    };
+
+    /// <summary>
+    /// An imported machine on wheels (the siege engines): it rolls without bobbing, and keeps its owner's colour in
+    /// the voxels painted magenta (see <see cref="Imported"/>).
+    /// </summary>
+    private static RigDef TeamImportedRig(string path, float stride = 1.2f) => new()
+    {
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, null, team: true),
+        StrideBlocks = stride, Bob = 0f, Far = true,
     };
 
     /// <summary>An imported flier (the giant hornet): drawn off the ground as high as the file has it, bobbing as it buzzes.</summary>

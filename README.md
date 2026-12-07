@@ -474,6 +474,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   cracks with crystal shards and ember eyes (the horror's heart burning), and the dusk warden a husk of bark with lit
   cyan veins, a bone skull and ribs and a crown of antlers in violet leaves; `scripts/ui-restyle-monsters-screenshots.sh`
   stands them in a row.
+  The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
+  Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
+  catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed
+  log on chains under a gabled roof of stitched hides. Unlike the people they keep their owner's colour: voxels painted
+  magenta (green 0, red equal to blue) are drawn in it (`TeamImportedRig`, which also drops the bob so they roll);
+  `scripts/ui-restyle-siege-screenshots.sh` stands them between the worker and spearman.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
