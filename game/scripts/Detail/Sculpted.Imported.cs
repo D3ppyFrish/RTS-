@@ -14,7 +14,7 @@ namespace Rts.Game.Detail;
 /// </summary>
 public static partial class Sculpted
 {
-    private sealed class ImportedGrid
+    internal sealed class ImportedGrid
     {
         public int X, Y, Z, Lowest;
         public FineMaterial[] Palette = Array.Empty<FineMaterial>();
@@ -60,8 +60,20 @@ public static partial class Sculpted
     private static FineGrid[] Imported(string path, int step, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
         Color[]? lit = null, bool hover = false, bool team = false)
     {
+        var g = Prepared(path, glows, lit, hover, team);
+        return g == null ? new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid } : Fill(g, step, null, 1);
+    }
+
+    /// <summary>
+    /// An imported model read from <paramref name="path"/> and made ready to fill: <paramref name="glows"/> are boxes
+    /// in the file's own voxels (x0, y0, z0, x1, y1, z1, inclusive) painted with a glowing material, for eyes and the
+    /// like the model's texture can only give as a colour; <paramref name="lit"/> palette colours glow wherever they are.
+    /// </summary>
+    internal static ImportedGrid? Prepared(string path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
+        Color[]? lit = null, bool hover = false, bool team = false)
+    {
         var g = ReadImported(path);
-        if (g == null) return new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid };
+        if (g == null) return null;
         // Magenta palette colours (green 0, red equal to blue) are drawn in the owner's colour, red giving the shade.
         if (team)
             for (int k = 1; k < g.Palette.Length; k++)
@@ -93,10 +105,26 @@ public static partial class Sculpted
             }
             g.Palette = palette;
         }
+        return g;
+    }
+
+    /// <summary>
+    /// Model <paramref name="g"/> in voxels <paramref name="step"/> sculpt units across, as <paramref name="parts"/>
+    /// grids: each voxel goes in the part <paramref name="part"/> gives the file's voxel at its centre (all in one
+    /// without it). Every part spans the whole model, so they share its coordinates.
+    /// </summary>
+    internal static FineGrid[] Fill(ImportedGrid g, int step, sbyte[]? part, int parts)
+    {
         float hx = g.X / 2f, hz = g.Z / 2f;
-        var grid = new Sculpt(step, -hx, 0, -hz, hx, g.Y - g.Lowest, hz).Grid;
-        var codes = new byte[g.Palette.Length];
-        for (int k = 1; k < codes.Length; k++) codes[k] = grid.Of(g.Palette[k]);
+        var grids = new FineGrid[parts];
+        var codes = new byte[parts][];
+        for (int p = 0; p < parts; p++)
+        {
+            grids[p] = new Sculpt(step, -hx, 0, -hz, hx, g.Y - g.Lowest, hz).Grid;
+            codes[p] = new byte[g.Palette.Length];
+            for (int k = 1; k < codes[p].Length; k++) codes[p][k] = grids[p].Of(g.Palette[k]);
+        }
+        var grid = grids[0];
         // Each voxel takes the colour at its centre, as a shape would fill it.
         for (int y = grid.Y0; y < grid.Y0 + grid.NY; y++)
         for (int z = grid.Z0; z < grid.Z0 + grid.NZ; z++)
@@ -105,16 +133,19 @@ public static partial class Sculpted
             int lx = (int)MathF.Floor((x + 0.5f) * step + hx), ly = (int)MathF.Floor((y + 0.5f) * step) + g.Lowest;
             int lz = (int)MathF.Floor((z + 0.5f) * step + hz);
             byte c = g.At(lx, ly, lz);
-            if (c != 0 && c < codes.Length) grid.Set(x, y, z, codes[c]);
+            if (c == 0 || c >= g.Palette.Length) continue;
+            int p = part == null ? 0 : part[lx + g.X * (ly + g.Y * lz)];
+            if (p < 0 || p >= parts) continue;
+            grids[p].Set(x, y, z, codes[p][c]);
         }
-        return new[] { grid };
+        return grids;
     }
 
     private static RigDef ImportedRig(string path, float stride = 1.2f, float bob = 1f,
         params (int, int, int, int, int, int, FineMaterial)[] glows) => new()
     {
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, glows),
-        StrideBlocks = stride, Bob = bob, Far = true,
+        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(path, glows, null),
     };
 
     /// <summary>An imported model whose <paramref name="lit"/> palette colours glow.</summary>
@@ -123,7 +154,7 @@ public static partial class Sculpted
     private static RigDef LitImportedRig(string path, float stride, float bob, params Color[] lit) => new()
     {
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit),
-        StrideBlocks = stride, Bob = bob, Far = true,
+        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(path, null, lit),
     };
 
     /// <summary>

@@ -44,7 +44,7 @@ public static partial class Sculpted
     private static readonly Vector3[] OrcPivots = { V(-6, 23, 0), V(6, 23, 0), V(0, 23, 0), V(0, 45, 3), V(-13, 42, 0), V(13, 42, 0) };
 
     /// <summary>The sculpted models, by the model name units use (see <see cref="UnitModels.ForFaction"/>), plus the golem.</summary>
-    public static Dictionary<string, RigDef> Rigs => _rigs ??= MakeRigs();
+    public static Dictionary<string, RigDef> Rigs => _rigs ??= Limbed(MakeRigs());
     private static Dictionary<string, RigDef>? _rigs;
 
     // Built on first use: static fields are set in the order they are written, and these use ones further down.

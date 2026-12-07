@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Rts.Game.Detail;
+
+/// <summary>
+/// Imported models split into limbs (issue #352), so a soldier draws its bow, swings its sword or casts with its
+/// arms rather than leaning its whole body. Each model comes as one solid piece of voxels (see
+/// <see cref="Imported"/>); a humanoid one is cut, once as it loads, into legs, body, head and two arms, the
+/// weapon, shield or staff in a hand going with its arm:
+/// <list type="bullet">
+/// <item>its middle (x) and the middle of its head (z), and its height up to the top of the head;</item>
+/// <item>everything further to the side than the body is wide (<see cref="Limbs.Width"/> of its height), and not
+/// behind the back, is an arm if it reaches up between the hands and the neck: grown from there along what
+/// touches it, so a spear to the ground, a staff over the head or a shield goes with its hand;</item>
+/// <item>above the neck the head, below the hips each leg, if the legs stand apart (a robe or a tail stays with
+/// the body); the rest the body.</item>
+/// </list>
+/// The weapon arm (<see cref="Role.ArmB"/>) is the arm that reaches furthest from its shoulder: the bow, the spear
+/// or the sword rather than the shield.
+/// </summary>
+public static partial class Sculpted
+{
+    /// <summary>How a humanoid model is cut into limbs, as fractions of its height: defaults that fit most.</summary>
+    public sealed class Limbs
+    {
+        /// <summary>Half the body's width: anything further to the side is an arm.</summary>
+        public float Width = 0.115f;
+        public float Neck = 0.69f, Hip = 0.33f;
+        /// <summary>The lowest the hands hang.</summary>
+        public float Hand = 0.30f;
+        /// <summary>How far behind the middle of the head the back is: what is further back (a quiver, a pack, a cape) stays with the body.</summary>
+        public float Back = 0.11f;
+    }
+
+    /// <summary>Models drawn as one piece: beasts, riders on their mounts, fliers, machines; the treant, a tree.</summary>
+    private static readonly HashSet<string> Unlimbed = new()
+    {
+        "rider", "lancer", "outrider", "horselord", "wolf_rider", "tusker", "giant_rider", "raptor_rider", "wild_huntsman",
+        "centaur_archer", "centaur_lancer", "skitterling", "spitter", "burrower", "treant", "sprite", "wisp",
+        "wolf", "boar", "deer", "shade_stalker", "blight_hound", "giant_spider", "giant_hornet", "cave_crawler", "giant_crab",
+        "bog_horror", "cave_wyrm", "blight_brute", "blight_horror", "dusk_warden", "catapult", "battering_ram",
+    };
+
+    /// <summary>Models whose limbs need other measures than the usual ones: the broad ogres.</summary>
+    private static readonly Dictionary<string, Limbs> LimbsOf = new()
+    {
+        ["ogre_brute"] = new Limbs { Width = 0.2f },
+        ["ogre_hurler"] = new Limbs { Width = 0.17f },
+        ["troll"] = new Limbs { Width = 0.16f },
+    };
+
+    /// <summary>Where an imported model comes from, kept so it can be cut into limbs once the rigs are made.</summary>
+    internal sealed record ImportSource(string Path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? Glows, Color[]? Lit);
+
+    /// <summary>The part each voxel of a model belongs to (<see cref="NoPart"/> for empty), its parts' roles and pivots (sculpt units).</summary>
+    internal sealed class Cut
+    {
+        public required sbyte[] Part;
+        public required Role[] Roles;
+        public required Vector3[] Pivots;
+    }
+
+    internal const sbyte NoPart = -1;
+
+    /// <summary>Models cut into limbs as the rigs were made.</summary>
+    public static int LimbedCount { get; private set; }
+
+    /// <summary>
+    /// The rigs with every humanoid imported model cut into limbs (see the class summary); the rest as they are.
+    /// </summary>
+    private static Dictionary<string, RigDef> Limbed(Dictionary<string, RigDef> rigs)
+    {
+        var names = new List<string>(rigs.Keys);
+        foreach (var name in names)
+        {
+            var def = rigs[name];
+            if (def.Source is not { } src || Unlimbed.Contains(name)) continue;
+            var g = Prepared(src.Path, src.Glows, src.Lit);
+            if (g == null || CutLimbs(g, LimbsOf.GetValueOrDefault(name) ?? new Limbs()) is not { } cut) continue;
+            rigs[name] = new RigDef
+            {
+                Roles = cut.Roles, Pivots = cut.Pivots, Build = step => Fill(g, step, cut.Part, cut.Roles.Length),
+                Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
+                LegSwing = 0.5f, ArmSwing = 0.3f,
+            };
+            LimbedCount++;
+        }
+        return rigs;
+    }
+
+    /// <summary>
+    /// Cuts imported model <paramref name="g"/> into limbs (see the class summary): the part of each voxel, and the
+    /// parts' roles and pivots, leaving out any part with no voxels. Null if it does not stand like a person.
+    /// </summary>
+    internal static Cut? CutLimbs(ImportedGrid g, Limbs m)
+    {
+        int nx = g.X, ny = g.Y, nz = g.Z;
+        int lo = g.Lowest, top = -1;
+        var xs = new List<int>();
+        for (int z = 0; z < nz; z++)
+        for (int y = 0; y < ny; y++)
+        for (int x = 0; x < nx; x++)
+            if (g.Cells[x + nx * (y + ny * z)] != 0) top = Math.Max(top, y);
+        if (top < 0) return null;
+        float all = top - lo + 1;
+        // Its middle across, from the trunk (the middle third of its height): a weapon to one side tips it little.
+        float cx = Median(g, v => v.y >= lo + 0.3f * all && v.y <= lo + 0.6f * all, v => v.x);
+        // Its height, up to the top of its head: what is over its middle, not a spear or staff held up beside it.
+        float middle = Math.Max(2f, 0.08f * all);
+        int head = lo;
+        Each(g, (x, y, z) => { if (MathF.Abs(x - cx) <= middle) head = Math.Max(head, y); });
+        float h = head - lo + 1;
+        if (h < 16) return null;
+        // The middle of the head, across and front to back: the body's middle, whatever it carries on its back.
+        bool InHead((int x, int y, int z) v, float half) => v.y >= lo + 0.74f * h && v.y <= lo + 0.88f * h && MathF.Abs(v.x - cx) <= half * h;
+        float hx = Median(g, v => InHead(v, 0.15f), v => v.x);
+        if (!float.IsNaN(hx)) cx = hx;
+        float cz = Median(g, v => InHead(v, 0.1f), v => v.z);
+        if (float.IsNaN(cz)) cz = Median(g, v => v.y >= lo + 0.3f * all && v.y <= lo + 0.6f * all, v => v.z);
+        float width = m.Width * h, neck = lo + m.Neck * h, hip = lo + m.Hip * h, back = cz - m.Back * h, hand = lo + m.Hand * h;
+        // Legs standing apart: some rows below the hips with a gap between them, near the middle.
+        int gaps = 0, c0 = (int)MathF.Round(cx - 2.5f);
+        for (int y = lo; y < (int)hip; y++)
+        {
+            bool gap = false;
+            for (int x = Math.Max(0, c0); x < Math.Min(nx, c0 + 6) && !gap; x++)
+            {
+                bool any = false;
+                for (int z = 0; z < nz && !any; z++) any = g.Cells[x + nx * (y + ny * z)] != 0;
+                gap = !any;
+            }
+            if (gap) gaps++;
+        }
+        bool legs = gaps > 0.12f * h;
+
+        const sbyte LegL = 0, LegR = 1, Body = 2, Head = 3, ArmL = 4, ArmR = 5;
+        var part = new sbyte[g.Cells.Length];
+        Array.Fill(part, NoPart);
+        bool Side(int x, int z) => MathF.Abs(x - cx) > width && z >= back;
+        // Arms: grown from what is to the side between the hands and the neck, along what touches it to the side.
+        var queue = new Queue<int>();
+        for (int z = 0; z < nz; z++)
+        for (int y = (int)MathF.Ceiling(hand); y < neck && y < ny; y++)
+        for (int x = 0; x < nx; x++)
+        {
+            int k = x + nx * (y + ny * z);
+            if (g.Cells[k] == 0 || !Side(x, z)) continue;
+            part[k] = x < cx ? ArmL : ArmR;
+            queue.Enqueue(k);
+        }
+        while (queue.Count > 0)
+        {
+            int k = queue.Dequeue();
+            int x = k % nx, y = k / nx % ny, z = k / (nx * ny);
+            for (int d = 0; d < 6; d++)
+            {
+                int ax = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ay = y + (d == 2 ? 1 : d == 3 ? -1 : 0), az = z + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                if (ax < 0 || ay < 0 || az < 0 || ax >= nx || ay >= ny || az >= nz) continue;
+                int j = ax + nx * (ay + ny * az);
+                if (part[j] != NoPart || g.Cells[j] == 0 || !Side(ax, az)) continue;
+                part[j] = part[k];
+                queue.Enqueue(j);
+            }
+        }
+        var count = new int[6];
+        for (int k = 0; k < part.Length; k++)
+        {
+            if (g.Cells[k] == 0) continue;
+            if (part[k] == NoPart)
+            {
+                int x = k % nx, y = k / nx % ny, z = k / (nx * ny);
+                part[k] = y >= neck && z >= back && MathF.Abs(x - cx) <= width + 0.06f * h ? Head
+                    : legs && y < hip && z >= back ? (x < cx ? LegL : LegR)
+                    : Body;
+            }
+            count[part[k]]++;
+        }
+        if (count[ArmL] + count[ArmR] == 0) return null;
+        // The weapon arm reaches furthest from its shoulder.
+        float shoulderY = neck - 0.04f * h;
+        var reach = new float[6];
+        Each(g, (x, y, z) =>
+        {
+            int p = part[x + nx * (y + ny * z)];
+            if (p == ArmL || p == ArmR) reach[p] = MathF.Max(reach[p], new Vector2(y - shoulderY, z - cz).Length() + 0.25f * MathF.Abs(x - cx));
+        });
+        sbyte weapon = reach[ArmR] >= reach[ArmL] ? ArmR : ArmL, free = weapon == ArmR ? ArmL : ArmR;
+        // Sculpt units: x and z from the middle of the file's grid, y from its lowest voxel (see Imported).
+        float ox = nx / 2f, oz = nz / 2f;
+        var roles = new List<Role>();
+        var pivots = new List<Vector3>();
+        var renumber = new sbyte[6];
+        void Add(sbyte p, Role role, float px, float py)
+        {
+            renumber[p] = NoPart;
+            if (count[p] == 0) return;
+            renumber[p] = (sbyte)roles.Count;
+            roles.Add(role);
+            pivots.Add(new Vector3(px - ox, py - lo, cz - oz));
+        }
+        Add(LegL, Role.LegA, cx - width / 2, hip);
+        Add(LegR, Role.LegB, cx + width / 2, hip);
+        Add(Body, Role.Body, cx, hip);
+        Add(Head, Role.Head, cx, neck);
+        Add(free, Role.ArmA, free == ArmL ? cx - width : cx + width, shoulderY);
+        Add(weapon, Role.ArmB, weapon == ArmL ? cx - width : cx + width, shoulderY);
+        for (int k = 0; k < part.Length; k++)
+            if (part[k] != NoPart) part[k] = renumber[part[k]];
+        return new Cut { Part = part, Roles = roles.ToArray(), Pivots = pivots.ToArray() };
+    }
+
+    private static void Each(ImportedGrid g, Action<int, int, int> visit)
+    {
+        for (int z = 0; z < g.Z; z++)
+        for (int y = 0; y < g.Y; y++)
+        for (int x = 0; x < g.X; x++)
+            if (g.Cells[x + g.X * (y + g.Y * z)] != 0) visit(x, y, z);
+    }
+
+    /// <summary>The median of <paramref name="of"/> over the voxels <paramref name="where"/> holds for; NaN if none.</summary>
+    private static float Median(ImportedGrid g, Func<(int x, int y, int z), bool> where, Func<(int x, int y, int z), int> of)
+    {
+        var values = new List<int>();
+        Each(g, (x, y, z) => { if (where((x, y, z))) values.Add(of((x, y, z))); });
+        if (values.Count == 0) return float.NaN;
+        values.Sort();
+        return values[values.Count / 2];
+    }
+}

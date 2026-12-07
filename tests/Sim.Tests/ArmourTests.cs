@@ -183,6 +183,9 @@ public class ArmourTests
                 if (s.Attacker == front) { frontHits++; if (s.Blocked) frontBlocked++; }
                 if (s.Attacker == behind) { behindHits++; if (s.Blocked) behindBlocked++; }
                 if (s.Blocked) Assert.Equal(0, s.Damage);
+                // Each hit names the unit it struck, so the shield that stops it can be drawn knocked back.
+                if (s.Attacker == front || s.Attacker == behind) Assert.Equal(knight, s.Target);
+                if (s.Attacker == knight) Assert.Equal(front, s.Target);
             }
         }
         Assert.True(sim.Combat.FromFront(Index(sim, front), Index(sim, knight)));
