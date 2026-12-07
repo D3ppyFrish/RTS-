@@ -181,14 +181,14 @@ public class RareDiscoveryTests
         var sim = TestWorlds.Sim(w);
         sim.Fog = true;
         sim.SpawnUnit(Settlers, "delver", 30, 30, 4);
-        sim.SpawnUnit(Orcs, "spearman", 30, 30, 4);
+        sim.SpawnUnit(Orcs, "spearman", 30, 60, 4); // out of the delver's sight, so neither turns to fight
         sim.Run(VisionSystem.UpdateTicks + 1);
         // The delver's sight is 10: underground it reaches 20 columns.
         Assert.True(sim.Vision.Sees(Settlers, 30 + 19, 30));
         Assert.False(sim.Vision.Sees(Settlers, 30 + 22, 30));
         // The spearman's is 8.
-        Assert.True(sim.Vision.Sees(Orcs, 30 + 8, 30));
-        Assert.False(sim.Vision.Sees(Orcs, 30 + 10, 30));
+        Assert.True(sim.Vision.Sees(Orcs, 30 + 8, 60));
+        Assert.False(sim.Vision.Sees(Orcs, 30 + 10, 60));
     }
 
     /// <summary>Lava's heat hurts a spearman standing by it, not a delver.</summary>

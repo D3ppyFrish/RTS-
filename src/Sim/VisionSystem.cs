@@ -16,7 +16,8 @@ public enum Sight : byte
 
 /// <summary>
 /// Fog of war (issue #39): what each player sees, column by column. A column is in sight while it is within
-/// the sight of one of the player's units (the unit's sight in the unit data, from the column it stands on)
+/// the sight of one of the player's units (the unit's sight in the unit data, from the column it stands on: further
+/// ahead in a cone the way it looks, less all round, see VisionSystem.Cone.cs)
 /// or buildings (the building's sight beyond its footprint, corners rounded), and once seen it stays seen.
 /// It is worked out every <see cref="UpdateTicks"/> ticks, after the units have moved, for every player who
 /// has units or buildings (not the wild monsters), the same on every machine, so a computer player can go by
@@ -211,7 +212,16 @@ public sealed partial class VisionSystem
             bool blind = _sim.Combat.Blinded(i);
             if (blind) s = Fix64.Min(s, _sim.Combat.BlindSight);
             _viewer = (x, z, u.Y[i]);
-            Stamp(p, x, z, x, z, (s * s).FloorToInt());
+            // It sees further ahead in a cone the way it looks, less all round (VisionSystem.Cone.cs); blinded, or
+            // before it has looked any way, all round.
+            var (lx, lz) = Look(i);
+            bool coned = !blind && (lx != 0 || lz != 0);
+            if (coned)
+            {
+                var (near2, far2) = ConeReach(s);
+                Stamp(p, x, z, x, z, far2, cone: (lx, lz, near2));
+            }
+            else Stamp(p, x, z, x, z, (s * s).FloorToInt());
             int hear = Math.Max(HearClose, def.Hearing);
             Hear(p, x, z, x, z, under ? Math.Max((s * s).FloorToInt(), hear * hear) : hear * hear);
             if (!under) Fill(_close[p] ??= new byte[_sizeX * _sizeZ], _closeMarks[p] ??= new Stretches(_sizeX, _sizeZ), x, z, x, z, SpotSubmerged * SpotSubmerged);
@@ -219,7 +229,12 @@ public sealed partial class VisionSystem
             if (lit > dark && !blind)
             {
                 s = sight * lit / 100;
-                Stamp(p, x, z, x, z, (s * s).FloorToInt(), litOnly: true);
+                if (coned)
+                {
+                    var (near2, far2) = ConeReach(s);
+                    Stamp(p, x, z, x, z, far2, litOnly: true, cone: (lx, lz, near2));
+                }
+                else Stamp(p, x, z, x, z, (s * s).FloorToInt(), litOnly: true);
             }
         }
         _viewer = null;
@@ -338,9 +353,10 @@ public sealed partial class VisionSystem
     /// <summary>
     /// Puts the rectangle of columns (x0, z0)-(x1, z1), and every column within the square root of
     /// <paramref name="r2"/> of it, in the player's sight; with <paramref name="litOnly"/>, only those in
-    /// the light (see <see cref="Lights"/>).
+    /// the light (see <see cref="Lights"/>). With a <paramref name="cone"/> (a unit's, x0 = x1 and z0 = z1), only those
+    /// within the square root of its Near2 all round, or in the cone along (Lx, Lz) (see <see cref="InCone"/>).
     /// </summary>
-    private void Stamp(int player, int x0, int z0, int x1, int z1, int r2, bool litOnly = false)
+    private void Stamp(int player, int x0, int z0, int x1, int z1, int r2, bool litOnly = false, (int Lx, int Lz, int Near2)? cone = null)
     {
         var lights = _sim.Conditions.Lights;
         var g = _grids[player] ??= new byte[_sizeX * _sizeZ];
@@ -359,6 +375,11 @@ public sealed partial class VisionSystem
             for (int k = 0; k < row.Length; k++)
             {
                 if (litOnly && !lights.Lit(from + k, z)) continue;
+                if (cone is { } c)
+                {
+                    int cx = from + k - x0, cz = z - z0;
+                    if (cx * cx + cz * cz > c.Near2 && !InCone(cx, cz, c.Lx, c.Lz)) continue;
+                }
                 if (screened && Screened(from + k, z)) continue;
                 if (row[k] == (byte)Sight.Unseen) seen++;
                 row[k] = (byte)Sight.Visible;

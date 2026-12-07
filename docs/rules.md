@@ -3870,7 +3870,16 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 `src/Sim/VisionSystem.cs`: with fog of war on, each player sees only what is within sight of their
 units (each unit type's sight in `data/units.json`, counted from the column it stands on) and their
 buildings (a building's `sight` in `data/buildings.json`, in columns beyond its footprint: 10 for a
-town hall, 6 for the others). Every 4 ticks, the same on every machine, each column is worked out for
+town hall, 6 for the others).
+
+**Sight cone (issue #305).** A unit sees further ahead than around it: once it has looked some way, it sees
+150% of its sight in a cone 60° either side of the way it looks, and only half its sight (at least 2 columns)
+all round, so it is not blind behind (`VisionSystem.Cone.cs`). It looks towards its target, or the way its
+shield wall faces; else the way it moved; else, standing in a formation, the way the formation faces; else the
+way it last looked (`UnitStore.LookX`/`LookZ`, part of the state hash). A unit that has never looked any way
+(fresh from the barracks, never moved) sees its plain sight all round, and so does a blinded one. Buildings,
+towns' scouts and a crystal lens's gaze keep round sight. The cone is only what the player sees under fog of
+war: whom a unit picks to fight still goes by its plain sight all round. Every 4 ticks, the same on every machine, each column is worked out for
 each player as never seen, seen before, or in sight now. How much each player has seen is part of the
 state hash. With fog of war off, every player sees everything.
 

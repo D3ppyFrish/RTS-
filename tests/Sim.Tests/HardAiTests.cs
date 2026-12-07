@@ -100,7 +100,8 @@ public class HardAiTests
             sim.Fog = true;
             sim.TestMode = true;
             var store = sim.Economy.PlaceFinished(1, sim.Content.Building("storehouse"), 80, 96)!;
-            int watcher = sim.SpawnUnit(0, "spearman", 76, 99);
+            // East of it, so it looks at the storehouse as it is sent home (its sight is a cone, VisionSystem.Cone.cs).
+            int watcher = sim.SpawnUnit(0, "spearman", 87, 98);
             var ai = new AiPlayer(0, 1, level);
             var players = new[] { ai };
             Assert.True(Play(sim, players, () => ai.KnownBuildings.Contains(store.Id), 5 * Tps), $"{level} to see the storehouse");
@@ -117,7 +118,7 @@ public class HardAiTests
             Assert.Contains(store.Id, ai.KnownBuildings);
 
             // Someone looks at the place again: gone.
-            sim.SpawnUnit(0, "spearman", 76, 99);
+            sim.SpawnUnit(0, "spearman", 87, 98);
             Assert.True(Play(sim, players, () => !ai.KnownBuildings.Contains(store.Id), 5 * Tps), $"{level} to see it gone");
         }
     }

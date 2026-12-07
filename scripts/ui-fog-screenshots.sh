@@ -2,7 +2,8 @@
 # Scripted-input screenshot test for fog of war (issue #39). From the start screen, where the Fog of war
 # switch is on by default and turns off and on again, a match with two armies facing each other at the map
 # centre (--battle) and no computer player: at first the enemy army stands out of sight and is not drawn,
-# and from above most of the map is dark; your army attack-moves east and the enemy comes into sight. Then
+# and from above most of the map is dark; your army attack-moves east and the enemy comes into sight, and from
+# above its sight reaches further ahead, east, in a cone (issue #305) than behind it. Then
 # the same battle without fog of war, started from the command line: every enemy unit is drawn from the
 # start. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-fog-screenshots.sh [OUT_DIR]
@@ -46,6 +47,9 @@ clickworld 390,g,364 right ctrl
 ticks 60
 print
 shot $OUT/ui-fog-contact.png
+camera 372,360 0 80 60
+wait 3
+shot $OUT/ui-fog-cone.png
 "
 LOG="$OUT/ui-fog.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -67,7 +71,7 @@ seen="$(field "${UI[3]}" seen)"
 [ "$(field "${UI[4]}" enemies_shown)" -ge 4 ] && [ "$(field "${UI[4]}" seen)" -gt "$seen" ] \
   || fail "the enemy army did not come into sight: ${UI[4]}"
 [ "$(field "${UI[4]}" enemies_shown)" -lt "$(field "${UI[4]}" enemies)" ] || fail "enemy units far away are drawn: ${UI[4]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
 
 # Without fog of war (the default from the command line), every enemy unit shows from the start.
 STEPS="
