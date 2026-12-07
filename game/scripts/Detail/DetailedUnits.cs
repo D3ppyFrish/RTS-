@@ -23,6 +23,25 @@ public enum Role
     Fixed,
 }
 
+/// <summary>How a unit's arms move as it strikes (issue #352), by what it fights with.</summary>
+public enum Strike
+{
+    /// <summary>A quick jab of the weapon arm: models without arms of their own (their head bites).</summary>
+    Jab,
+    /// <summary>A sword, axe, club or pick: wound up overhead, then chopped down on the hit.</summary>
+    Swing,
+    /// <summary>A spear, trident or lance: drawn back, then thrust on the hit.</summary>
+    Thrust,
+    /// <summary>A bow: raised, the string drawn back by the other arm and held, loosed on the shot.</summary>
+    Bow,
+    /// <summary>A crossbow or blowpipe: held up to aim, kicking up on the shot, the other arm reloading.</summary>
+    Crossbow,
+    /// <summary>A sling, a thrown rock, star or harpoon: the arm back over the head, then thrown.</summary>
+    Throw,
+    /// <summary>A spell: both arms raised, then pushed forward on the cast.</summary>
+    Cast,
+}
+
 /// <summary>
 /// A detailed model: its parts, what each does and the point it turns about (sculpt units, see
 /// <see cref="Sculpt"/>), how it walks, and how to build its parts at a given voxel size.
@@ -44,6 +63,8 @@ public sealed class RigDef
     public float Blow = 1f;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
+    /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
+    internal Sculpted.ImportSource? Source;
 }
 
 /// <summary>
@@ -115,6 +136,8 @@ public partial class DetailedUnits : Node3D
         public required Level[] Levels;
         public int Body;
         public bool HasWeaponArm;
+        /// <summary>How far (metres) the free arm pulls back drawing a bow: a fifth of its shoulder's height.</summary>
+        public float Pull;
         public float StrideMetres, LegSwing, ArmSwing, Lean, Bob, Blow;
     }
 
@@ -250,6 +273,8 @@ public partial class DetailedUnits : Node3D
         {
             rig.Body = Array.IndexOf(rig.Roles, Role.Body);
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
+            int free = Array.IndexOf(rig.Roles, Role.ArmA);
+            rig.Pull = free >= 0 ? rig.Pivots[free].Y * 0.2f : 0f;
             Triangles[model] = string.Join("/", tris);
         }
         return _rigs[model] = rig;
@@ -297,10 +322,13 @@ public partial class DetailedUnits : Node3D
     /// stride it takes (0 standing, 1 walking); <paramref name="strike"/> is how far it is from one blow to the
     /// next (0..1, the hit landing at 0) and <paramref name="fight"/> how much it is fighting rather than walking
     /// (0..1, eased by the caller so the weapon arm blends between the two poses instead of jumping).
-    /// <paramref name="time"/> drives breathing so a crowd standing still is not frozen.
+    /// <paramref name="time"/> drives breathing so a crowd standing still is not frozen. <paramref name="style"/> is how
+    /// its arms strike (see <see cref="Pose"/>); <paramref name="guard"/> how far its shield is raised against a blow from
+    /// the front (0..1) and <paramref name="jolt"/> how hard a blow its shield just stopped knocks it back (0..1).
     /// Returns false if the model has no detailed version at that distance.
     /// </summary>
-    public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float fight, float time, int id)
+    public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float fight, float time, int id,
+        Strike style = Strike.Jab, float guard = 0f, float jolt = 0f)
     {
         if (RigOf(model) is not { } rig || LevelAt(rig, distanceSquared) is not { } level) return false;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -318,7 +346,22 @@ public partial class DetailedUnits : Node3D
             else blow = 0.5f * Mathf.SmoothStep(0.6f, 1f, strike);
             blow *= rig.Blow;
         }
-        float lean = Mathf.Lerp(stride * 0.08f, -blow * 0.06f, fight) * rig.Lean;
+        // Arms of its own: the weapon arm and the free arm each take the strike's pose, eased in by how much it fights.
+        bool armed = style != Strike.Jab && rig.HasWeaponArm;
+        var pose = armed ? Pose(style, strike) : default;
+        float lean = Mathf.Lerp(stride * 0.08f, armed ? pose.Lean : -blow * 0.06f, fight) * rig.Lean;
+        float weaponArm = Mathf.Lerp(swing * rig.ArmSwing, armed ? pose.Weapon : blow, fight);
+        float freeArm = Mathf.Lerp(-swing * rig.ArmSwing, armed ? pose.Free : -swing * rig.ArmSwing, fight);
+        float pull = armed ? pose.Pull * fight * rig.Pull : 0f;
+        // A thrust pushes the weapon arm out instead.
+        float push = Math.Max(0f, -pull);
+        pull = Math.Max(0f, pull);
+        // The shield raised in front against a blow; one it stops knocks it back towards the body, and the body with it.
+        if (guard > 0f || jolt > 0f)
+        {
+            freeArm = Mathf.Lerp(freeArm, -1.05f + 0.7f * jolt, Math.Max(guard, jolt));
+            lean -= 0.12f * jolt;
+        }
         float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
         // Every joint turns about the X axis, so each part is one turn about X (its own angle, plus the body's
         // lean for what the body carries) and an offset in the Y-Z plane, then the unit's yaw and position.
@@ -335,14 +378,16 @@ public partial class DetailedUnits : Node3D
                 Role.LegB => -swing * rig.LegSwing,
                 Role.Body => lean,
                 Role.Head => rig.HasWeaponArm ? lean * -0.5f : lean * -0.5f + blow * 0.35f * fight,
-                Role.ArmA => -swing * rig.ArmSwing,
-                Role.ArmB => Mathf.Lerp(swing * rig.ArmSwing, blow, fight),
+                Role.ArmA => freeArm,
+                Role.ArmB => weaponArm,
                 _ => 0f,
             };
             float py = rig.Pivots[p].Y, pz = rig.Pivots[p].Z;
             float ca = Mathf.Cos(angle), sa = Mathf.Sin(angle);
             // Turn about the pivot: v -> Ra (v - P) + P, so the offset is P - Ra P.
             float oy = py - (ca * py - sa * pz), oz = pz - (sa * py + ca * pz);
+            if (role == Role.ArmA) oz -= pull; // drawing the bowstring back
+            else if (role == Role.ArmB) oz += push; // lunging with the spear
             float theta = angle;
             if (role is not (Role.LegA or Role.LegB))
             {
@@ -368,6 +413,74 @@ public partial class DetailedUnits : Node3D
         }
         PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         return true;
+    }
+
+    /// <summary>
+    /// The pose of a striking unit's arms (radians about the shoulder, negative raising them forward, -pi/2 level and
+    /// -pi overhead), its lean, and how far its free arm is drawn back drawing a bow (0..1; negative: how far the
+    /// weapon arm is pushed out in a thrust), <paramref name="strike"/> of the way from
+    /// one hit to the next (0 as a hit lands, see <see cref="Add"/>). A blow comes down or a shot is loosed just as
+    /// the hit lands: the motion is shifted so the hit falls in the middle of its quickest part.
+    /// </summary>
+    public static (float Weapon, float Free, float Lean, float Pull) Pose(Strike style, float strike)
+    {
+        float s = Math.Clamp(strike, 0f, 1f);
+        // From a to b over [t0, t1) of the cycle; quick ones ease out (fast first), slow ones ease in and out.
+        static float Quick(float p, float t0, float t1) { float t = Math.Clamp((p - t0) / (t1 - t0), 0f, 1f); return 1f - (1f - t) * (1f - t); }
+        static float Slow(float p, float t0, float t1) => Mathf.SmoothStep(t0, t1, p);
+        static float L(float a, float b, float t) => a + (b - a) * t;
+        switch (style)
+        {
+            case Strike.Swing:
+            {
+                // Overhead (-2.7) down through the hit to low in front (-0.3), back up to the ready (-0.7), wound up again.
+                float p = Mathf.PosMod(s + 0.08f, 1f);
+                if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); return (L(-2.7f, -0.3f, t), -0.55f, L(-0.08f, 0.2f, t), 0f); }
+                if (p < 0.5f) { float t = Slow(p, 0.16f, 0.5f); return (L(-0.3f, -0.7f, t), -0.55f, L(0.2f, 0f, t), 0f); }
+                { float t = Slow(p, 0.5f, 1f); return (L(-0.7f, -2.7f, t), -0.55f, L(0f, -0.08f, t), 0f); }
+            }
+            case Strike.Thrust:
+            {
+                // A spear is held upright, so its point comes down to the front as the arm swings back: lifted (0.1) to
+                // drawn back, levelled (1.35) and pushed out on the hit (see Push), back to the ready (0.45), slanted forward.
+                float p = Mathf.PosMod(s + 0.07f, 1f);
+                if (p < 0.14f) { float t = Quick(p, 0f, 0.14f); return (L(0.1f, 1.35f, t), -0.45f, L(-0.06f, 0.18f, t), -t); }
+                if (p < 0.5f) { float t = Slow(p, 0.14f, 0.5f); return (L(1.35f, 0.45f, t), -0.45f, L(0.18f, 0f, t), t - 1f); }
+                { float t = Slow(p, 0.5f, 1f); return (L(0.45f, 0.1f, t), -0.45f, L(0f, -0.06f, t), 0f); }
+            }
+            case Strike.Bow:
+            {
+                // The bow held up towards the mark; the string hand comes up to it, draws back and holds, and lets go on the shot.
+                float kick = s < 0.1f ? 0.18f * (1f - s / 0.1f) : 0f;
+                float draw = s < 0.12f ? 0f : Slow(s, 0.12f, 0.7f);
+                return (-1.0f + kick, L(-1.15f, -1.45f, draw), -0.05f * draw, draw);
+            }
+            case Strike.Crossbow:
+            {
+                // Held up level to aim; the shot kicks it up, then the other arm drops to reload and comes back.
+                float kick = s < 0.15f ? 0.35f * (1f - s / 0.15f) : 0f;
+                float reload = s > 0.25f && s < 0.75f ? Mathf.Sin((s - 0.25f) / 0.5f * Mathf.Pi) : 0f;
+                return (-kick, L(-0.3f, 0.2f, reload), -0.04f * kick / 0.35f, 0f);
+            }
+            case Strike.Throw:
+            {
+                // Back over the head (-3.6), thrown forward through the hit (-1.0), back down (-0.3), up again.
+                float p = Mathf.PosMod(s + 0.06f, 1f);
+                if (p < 0.14f) { float t = Quick(p, 0f, 0.14f); return (L(-3.6f, -1.0f, t), -0.6f, L(-0.12f, 0.16f, t), 0f); }
+                if (p < 0.5f) { float t = Slow(p, 0.14f, 0.5f); return (L(-1.0f, -0.3f, t), L(-0.6f, -0.3f, t), L(0.16f, 0f, t), 0f); }
+                { float t = Slow(p, 0.5f, 1f); return (L(-0.3f, -3.6f, t), L(-0.3f, -0.6f, t), L(0f, -0.12f, t), 0f); }
+            }
+            case Strike.Cast:
+            {
+                // Both arms raised high (-2.6), pushed out in front (-1.45) as the spell goes, lowered, raised again.
+                float p = Mathf.PosMod(s + 0.08f, 1f);
+                if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); float a = L(-2.6f, -1.45f, t); return (a, a, L(-0.08f, 0.14f, t), 0f); }
+                if (p < 0.5f) { float t = Slow(p, 0.16f, 0.5f); float a = L(-1.45f, -0.4f, t); return (a, a, L(0.14f, 0f, t), 0f); }
+                { float t = Slow(p, 0.5f, 1f); float a = L(-0.4f, -2.6f, t); return (a, a, L(0f, -0.08f, t), 0f); }
+            }
+            default:
+                return (0f, 0f, 0f, 0f);
+        }
     }
 
     /// <summary>Total milliseconds spent placing parts (Add) and handing them to the renderer (EndFrame).</summary>

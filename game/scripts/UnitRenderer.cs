@@ -60,6 +60,14 @@ public partial class UnitRenderer : Node3D
     /// </summary>
     public readonly List<(string Model, Vector3 At, float Yaw, Color Team)> Showpieces = new();
 
+    /// <summary>
+    /// Models striking over and over where they stand (--poses): each unit type's attack motion, and a shield raised
+    /// and knocked back by a blow every time, to look at (issue #352). Positions in metres.
+    /// </summary>
+    public readonly List<(string Model, Vector3 At, float Yaw, Color Team, Strike Style, bool Shield)> Posers = new();
+    /// <summary>Seconds from one blow to the next of a poser.</summary>
+    public const float PoseSeconds = 1.6f;
+
     /// <summary>Units drawn detailed last frame in their finest voxels.</summary>
     public int FineCount => _detail.DrawnFine;
 
@@ -87,6 +95,65 @@ public partial class UnitRenderer : Node3D
     private float[] _speedById = new float[1024];
     private float[] _strikeById = new float[1024];
     private float[] _fightById = new float[1024];
+    // Per unit id: how far its shield is raised against a blow from the front (0..1, eased), and the frame it was last
+    // threatened from the front. Per unit type: how its arms strike (see StrikeOf).
+    private float[] _guardById = new float[1024];
+    private int[] _threatById = new int[1024];
+    private int _frame;
+    private Strike[] _strikeOfDef = Array.Empty<Strike>();
+    /// <summary>Unit ids whose shield stopped a blow or a shot a moment ago, and how hard it is still knocked back (0..1).</summary>
+    private readonly Dictionary<int, float> _jolts = new();
+    /// <summary>How quickly a shield comes up (the whole way in a sixth of a second) and goes down.</summary>
+    private const float GuardPerSecond = 6f;
+    /// <summary>Seconds a shield stays knocked back by a blow it stops.</summary>
+    private const float JoltSeconds = 0.35f;
+
+    /// <summary>
+    /// How a unit type's arms strike (issue #352): casters cast; bows draw, crossbows and blowpipes kick, other shooters
+    /// (slings, rocks, stars, harpoons) throw; in close, spears thrust and swords, axes and clubs swing.
+    /// </summary>
+    public static Strike StrikeOf(UnitDef def)
+    {
+        string m = def.Model;
+        if (def.Role == UnitRole.Caster) return Strike.Cast;
+        if (def.IsRanged)
+        {
+            if (m.Contains("crossbow") || m.Contains("blowpipe")) return Strike.Crossbow;
+            if (m.Contains("archer") || m.Contains("bow") || m.Contains("ranger")) return Strike.Bow;
+            return Strike.Throw;
+        }
+        return def.Attack == AttackKind.Pierce ? Strike.Thrust : Strike.Swing;
+    }
+
+    /// <summary>
+    /// Marks the units with a shield that an enemy is attacking from the front this frame (they raise it), and finds
+    /// how hard each shield that just stopped a hit is knocked back: from when a blow lands, or a shot arrives.
+    /// </summary>
+    private void FindBlocks(float alpha)
+    {
+        var u = _sim.Units;
+        var defs = _sim.Content.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Target[i] == 0) continue;
+            int t = u.IndexOf(u.Target[i]);
+            if (t < 0 || defs[u.Def[t]].Shield <= 0 || !_sim.Combat.FromFront(i, t)) continue;
+            int id = u.Id[t];
+            if (id >= _threatById.Length) Array.Resize(ref _threatById, Math.Max(id + 1, _threatById.Length * 2));
+            _threatById[id] = _frame;
+        }
+        _jolts.Clear();
+        long now = _sim.Tick - 1;
+        foreach (var shot in _sim.Combat.Shots)
+        {
+            if (!shot.Blocked || shot.Target == 0) continue;
+            float since = (now - shot.Tick + alpha - (shot.Ranged ? CombatRenderer.ArrowTicks : 0)) / Simulation.TicksPerSecond;
+            if (since < 0 || since >= JoltSeconds) continue;
+            float jolt = 1f - since / JoltSeconds;
+            jolt *= jolt;
+            if (!_jolts.TryGetValue(shot.Target, out float had) || had < jolt) _jolts[shot.Target] = jolt;
+        }
+    }
     /// <summary>How quickly a unit eases between walking and fighting poses (the whole way in a fifth of a second).</summary>
     private const float FightBlendPerSecond = 5f;
     /// <summary>Fastest a unit turns, radians a second (a half turn in about a third of a second).</summary>
@@ -372,6 +439,13 @@ void fragment() {
         float bs = ChunkMesher.BlockSize;
         _time += delta;
         _detail.BeginFrame();
+        _frame++;
+        FindBlocks(alpha);
+        if (_strikeOfDef.Length != _sim.Content.Units.Count)
+        {
+            _strikeOfDef = new Strike[_sim.Content.Units.Count];
+            for (int d = 0; d < _strikeOfDef.Length; d++) _strikeOfDef[d] = StrikeOf(_sim.Content.Units[d]);
+        }
         bool detailed = DetailedUnits.Enabled;
         var camera = GetViewport()?.GetCamera3D();
         var eye = camera?.GlobalPosition ?? Vector3.Zero;
@@ -458,6 +532,7 @@ void fragment() {
                     Array.Resize(ref _speedById, _yawById.Length);
                     Array.Resize(ref _strikeById, _yawById.Length);
                 }
+                if (id >= _guardById.Length) Array.Resize(ref _guardById, Math.Max(id + 1, _yawById.Length));
                 // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out. The speed it walks at is
                 // smoothed, so a tick where it waits on its path does not jerk its legs to a stop and off again.
                 float speed = Mathf.Sqrt(dx * dx + dz * dz) * Simulation.TicksPerSecond;
@@ -471,7 +546,12 @@ void fragment() {
                 if (fighting && def.AttackTicks > 0)
                     _strikeById[id] = u.Cooldown[i] > 0 ? 1f - Math.Clamp((u.Cooldown[i] - alpha) / def.AttackTicks, 0f, 1f) : 1f;
                 float strike = _strikeById[id];
-                if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _fightById[id], _time, id))
+                // A shield comes up while an enemy attacks from the front, and is knocked back by a blow it stops.
+                bool threatened = id < _threatById.Length && _threatById[id] == _frame;
+                _guardById[id] = Mathf.MoveToward(_guardById[id], threatened ? 1f : 0f, delta * GuardPerSecond);
+                float jolt = _jolts.GetValueOrDefault(id);
+                if (_detail.Add(model, at, d2, yaw, team, _phaseById[id], _strideById[id], strike, _fightById[id], _time, id,
+                        _strikeOfDef[u.Def[i]], _guardById[id], jolt))
                     continue;
             }
             Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep);
@@ -487,6 +567,16 @@ void fragment() {
             var (model, at, yaw, team) = Showpieces[k];
             if (detailed && camera != null && _detail.Add(model, at, at.DistanceSquaredTo(eye), yaw, team, 0, 0, 0, 0, _time, -1 - k)) continue;
             if (_batches.TryGetValue(model, out var plain)) Write(plain, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team);
+        }
+        for (int k = 0; k < Posers.Count; k++)
+        {
+            var (model, at, yaw, team, style, shield) = Posers[k];
+            float strike = Mathf.PosMod(_time / PoseSeconds + k * 0.07f, 1f);
+            // Its shield is struck halfway between its own blows.
+            float since = (strike - 0.5f) * PoseSeconds;
+            float jolt = shield && since >= 0 && since < JoltSeconds ? (1 - since / JoltSeconds) * (1 - since / JoltSeconds) : 0f;
+            if (detailed && camera != null)
+                _detail.Add(model, at, at.DistanceSquaredTo(eye), yaw, team, 0, 0, strike, 1f, _time, -1000 - k, style, shield ? 1f : 0f, jolt);
         }
         AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone

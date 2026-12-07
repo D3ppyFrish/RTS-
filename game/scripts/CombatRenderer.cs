@@ -32,7 +32,10 @@ public partial class CombatRenderer : Node3D
     private static readonly Color Evolvable = new(1f, 0.78f, 0.2f);
 
     /// <summary>Ticks an arrow and a blast take to fly, and that a blast's burst and a blow's flash last.</summary>
-    private const float ArrowTicks = 4, BlastTicks = 6, BurstTicks = 3, FlashTicks = 2, DropTicks = 5;
+    public const float ArrowTicks = 4;
+    private const float BlastTicks = 6, BurstTicks = 3, FlashTicks = 2, DropTicks = 5, SparkTicks = 3;
+    /// <summary>The sparks off a shield that stops a hit.</summary>
+    private static readonly Color Spark = new(1f, 0.85f, 0.4f);
 
     private sealed class Batch
     {
@@ -165,9 +168,12 @@ public partial class CombatRenderer : Node3D
             }
             if (!shot.Ranged)
             {
-                if (age < FlashTicks) Cube(from.Lerp(to, 0.7f), 0.45f * bs * (1 - age / FlashTicks / 2), Blow);
+                if (shot.Blocked) Sparks(from, to, age, shot.Tick);
+                else if (age < FlashTicks) Cube(from.Lerp(to, 0.7f), 0.45f * bs * (1 - age / FlashTicks / 2), Blow);
                 continue;
             }
+            // An arrow a shield stopped glances off it in sparks.
+            if (shot.Blocked && !shot.Splash && age >= ArrowTicks) Sparks(from, to, age - ArrowTicks, shot.Tick);
             float flight = shot.Splash ? BlastTicks : ArrowTicks;
             if (age < flight)
             {
@@ -205,6 +211,28 @@ public partial class CombatRenderer : Node3D
         var color = f > 0.6f ? Healthy : f > 0.3f ? Hurt : Dying;
         var fill = p - right * (width * (1 - f) / 2) + back * 0.01f;
         _fills.Add(right * (width * f), up * height, back, fill, color);
+    }
+
+    /// <summary>
+    /// Sparks off the shield of the unit at <paramref name="to"/> struck from <paramref name="from"/>, <paramref name="age"/>
+    /// ticks after the hit: a bright flash on the shield's face and a few sparks flying off it, scattering and shrinking.
+    /// </summary>
+    private void Sparks(Vector3 from, Vector3 to, float age, long seed)
+    {
+        if (age < 0 || age >= SparkTicks) return;
+        float bs = ChunkMesher.BlockSize, t = age / SparkTicks;
+        var dir = to - from;
+        dir.Y = 0;
+        dir = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector3.Forward;
+        var side = dir.Cross(Vector3.Up);
+        var face = to - dir * 0.4f * bs + Vector3.Up * 0.15f * bs; // the shield's face, in front of the struck unit
+        if (age < 1.2f) Cube(face, 0.3f * bs * (1 - age / 1.2f), Colors.White);
+        for (int k = 0; k < 5; k++)
+        {
+            float a = (seed * 7 + k * 13) % 11 / 11f - 0.5f, b = (seed * 3 + k * 5) % 7 / 7f;
+            var fly = (-dir * 0.6f + side * a * 1.4f + Vector3.Up * (0.3f + b)) * bs;
+            Cube(face + fly * t * 1.6f - Vector3.Up * 0.5f * bs * t * t, 0.12f * bs * (1 - t), Spark);
+        }
     }
 
     private void Cube(Vector3 p, float size, Color c) =>

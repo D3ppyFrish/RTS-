@@ -106,6 +106,10 @@ namespace Rts.Game;
 ///                         camera focus, to look at and measure detailed models (--golem-yaw=DEGREES turns them)
 ///   --showcase[=X,Z]      a golem, orcs and wolves (scenery, in player 1's colour) at block (X, Z), by default
 ///                         six columns east and twelve south of the camera focus (see Detail/Sculpted)
+///   --poses[=X,Z]         every unit type whose model has arms of its own (see Detail/Sculpted.Limbs), striking over
+///                         and over (scenery, in player 1's colour) in rows of ten facing south from block (X, Z), by
+///                         default four columns south of the camera focus, those with a shield blocking a blow
+///                         between their own (issue #352)
 ///   --keeps=N             N detailed stone castles (scenery, not buildings of the rules) on flat ground round the
 ///                         camera focus, the first one next to it (see Detail/DetailedKeep); --keep-lod=off draws
 ///                         them all at full detail however far away
@@ -406,6 +410,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("golems", out var golemArg) && int.TryParse(golemArg, out var golems) && golems > 0)
             PlaceGolems(golems, fx, fz);
         if (_args.TryGetValue("showcase", out var showArg)) PlaceShowcase(showArg, fx, fz);
+        if (_args.TryGetValue("poses", out var posesArg)) PlacePosers(posesArg, fx, fz);
         if (_args.TryGetValue("keeps", out var keepArg) && int.TryParse(keepArg, out var keepCount) && keepCount > 0)
         {
             Detail.DetailedKeep.Lod = !(_args.TryGetValue("keep-lod", out var keepLod) && keepLod == "off");
@@ -934,6 +939,40 @@ public partial class Main : Node3D
             _unitRenderer.Showpieces.Add(("golem", new Vector3(x + 0.5f, y, z + 0.5f) * bs, yaw, UnitRenderer.TeamColors[1]));
         }
         GD.Print($"Golems: {count} from {fx + 6},{fz + 6}");
+    }
+
+    /// <summary>
+    /// --poses[=X,Z]: every unit type (each model once) whose detailed model has arms, striking where it stands, in rows
+    /// of ten 1.6 columns apart, eight columns between rows, facing south (+z) from block (X, Z). Prints each
+    /// row's models and where its middle is, so a script can look at them.
+    /// </summary>
+    private void PlacePosers(string at, int fx, int fz)
+    {
+        int cx = fx, cz = fz + 4;
+        var parts = at.Split(',');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var px) && int.TryParse(parts[1], out var pz)) (cx, cz) = (px, pz);
+        float bs = ChunkMesher.BlockSize;
+        var team = UnitRenderer.TeamColors[1];
+        var seen = new HashSet<string>();
+        var row = new List<string>();
+        int n = 0;
+        foreach (var def in _sim.Content.Units)
+        {
+            if (!def.CanAttack || !seen.Add(def.Model)) continue;
+            if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
+            float x = cx + 0.5f + (n % 10 - 4.5f) * 1.6f, z = cz + 0.5f + n / 10 * 8f;
+            int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
+            _unitRenderer.Posers.Add((def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0));
+            row.Add($"{def.Model}:{UnitRenderer.StrikeOf(def)}");
+            n++;
+            if (n % 10 == 0 || n == 0)
+            {
+                GD.Print($"Poses row {n / 10 - 1} at {cx},{cz + (n / 10 - 1) * 8}: {string.Join(" ", row)}");
+                row.Clear();
+            }
+        }
+        if (row.Count > 0) GD.Print($"Poses row {n / 10} at {cx},{cz + n / 10 * 8}: {string.Join(" ", row)}");
+        GD.Print($"Poses: {n} models, {Detail.Sculpted.LimbedCount} cut into limbs");
     }
 
     /// <summary>

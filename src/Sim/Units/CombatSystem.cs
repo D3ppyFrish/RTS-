@@ -10,10 +10,11 @@ namespace Rts.Sim.Units;
 /// building's nearest face), and whether it was shot from range or blasts what is around it. On a unit it
 /// also says the part it landed on (null for a miss or a building), the hit points it took off after armour,
 /// and whether a shield stopped it. A stone dropped through a gate's murder holes falls straight down from it, by
-/// no unit (<see cref="Dropped"/>). Not part of the game state.
+/// no unit (<see cref="Dropped"/>). <see cref="Target"/> is the id of the unit struck, 0 for a building or none (so a
+/// shield that stops it can be drawn knocked back). Not part of the game state.
 /// </summary>
 public readonly record struct Shot(long Tick, int Attacker, Fix64 FromX, int FromY, Fix64 FromZ, Fix64 ToX, int ToY, Fix64 ToZ, bool Ranged, bool Splash,
-    BodyPart? Part = null, int Damage = 0, bool Blocked = false, bool Dropped = false, bool Web = false);
+    BodyPart? Part = null, int Damage = 0, bool Blocked = false, bool Dropped = false, bool Web = false, int Target = 0);
 
 /// <summary>
 /// Fighting, once per tick after the economy and before pathfinding and movement.
@@ -1040,7 +1041,7 @@ public sealed partial class CombatSystem
                 if (j != t) Wound(i, def, j, splash: true);
         }
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
-            part, dealt, blocked));
+            part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
         if (def.Ignites) _sim.Fire.IgniteAround(u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt(), u.Owner[i]);
         u.ChargeLeft[i] = 0;
