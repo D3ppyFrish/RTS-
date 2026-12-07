@@ -1277,7 +1277,10 @@ areas, and Orcs who beat a wolf keep it.
   home, and with nobody near they go back to the den. Monsters never break and run.
 - **Clearing**: a lair is cleared when none of its pack is left wild. If whoever beat the last wolf
   cannot tame monsters (the Settlers), they get the lair's reward, 150 food and 20 iron, in their
-  storage nearest the den.
+  storage nearest the den. Whoever clears a lair hears of it (a `LairCleared` event, issue #309): an alert
+  "You cleared a wolf lair" which, clicked, opens a pop-up with what their units found there (the lair's
+  `lore` in the data), the goods it paid (`Lair.Spoils`, none for a faction that tames, which keeps the
+  beaten beasts instead) and what their faction can make of the den.
 - **Beaten, not killed**: a wolf that an Orc unit would kill is beaten instead. It stays where it fell
   with 1 hit point, now the Orc player's, and does nothing until they choose (`TameCommand`): **ride**
   it (the nearest spearman of theirs within 12 blocks climbs on and becomes a wolf rider, with speed 9
@@ -4040,8 +4043,8 @@ cannot change a normal match, a computer players' match or the determinism check
 `src/Sim/EventLog.cs`: the simulation keeps a log of what each player should hear about, filled as it
 happens the same way on every machine: your units or a building of yours hit by another side (or a
 capture or burning of it begun), a building site finished, research done, a unit trained, your town hall
-destroyed or captured, an enemy town hall you last hit destroyed, or one you captured, and a unit of
-yours killed by a natural hazard. Under attack
+destroyed or captured, an enemy town hall you last hit destroyed, or one you captured, a unit of
+yours killed by a natural hazard, and a monster's lair you cleared. Under attack
 events are kept to one per place (within 16 columns) every 5 seconds per player. The log keeps the
 newest 256 events, each with a sequence number that only grows, so the game asks for those after the
 last one it saw. Nothing in the simulation reads it, so it is not part of the state hash.
@@ -4054,6 +4057,8 @@ In the game (`game/scripts/Alerts.cs`), under the top bar on the left, the Idle 
 many of your workers are idle; each click (or the . key) selects the next one and moves the camera to
 it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all.
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings
-finished and town halls won, blue for research. Clicking one moves the camera to where it happened. The
+finished and town halls won, blue for research. Clicking one moves the camera to where it happened; a
+cleared lair's also opens a pop-up in the middle of the screen (`LairClearedPopup.cs`) with the lair's lore,
+its spoils and what you can make of its den, with Look there and Close (clicking the alert again closes it too). The
 same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
 on screen, not counting time paused.

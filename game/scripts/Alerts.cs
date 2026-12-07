@@ -9,7 +9,8 @@ namespace Rts.Game;
 /// workers have nothing to do (each click selects the next one; the . key does the same), and below it
 /// your latest alerts, newest first, from the simulation's event log (see <see cref="EventLog"/>): your
 /// units or buildings under attack, a building finished, research done, a unit trained, a town hall lost,
-/// and an enemy town hall destroyed or taken. Clicking an alert moves the camera there. An alert goes after
+/// and an enemy town hall destroyed or taken. Clicking an alert moves the camera there; a cleared lair's also opens a
+/// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). An alert goes after
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
 /// speed); the same alert again soon after is counted on the one showing instead of added.
 /// </summary>
@@ -90,10 +91,14 @@ public partial class Alerts : VBoxContainer
         }
     }
 
+    /// <summary>The pop-up a cleared lair's alert opens (see <see cref="LairClearedPopup"/>); set by the HUD.</summary>
+    public LairClearedPopup? LairPopup { get; set; }
+
     private void Clicked(int index)
     {
         if (index >= _alerts.Count) return;
         var e = _alerts[index].Event;
+        if (e.Kind == GameEventKind.LairCleared) LairPopup?.Toggle(e);
         // A great work stands in the deep caves: the height slice cuts the land over it away.
         if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
         else _control.LookAt(e.X, e.Y, e.Z);
@@ -126,7 +131,8 @@ public partial class Alerts : VBoxContainer
             var a = _alerts[k];
             b.Text = a.Count > 1 ? $"{a.Text}  x{a.Count}" : a.Text;
             Hud.Frame(b, a.Colour);
-            b.TooltipText = a.More != null ? $"{a.More}\nClick to look there" : "Click to look there";
+            b.TooltipText = a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
+                : a.More != null ? $"{a.More}\nClick to look there" : "Click to look there";
             b.Disabled = a.Event.X < 0;
         }
     }
@@ -185,6 +191,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.LairCleared => ($"You cleared a {Lower(content.Units[e.Def].Name)} lair: click to see what you found", GoodColour),
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
                 : "A band waits for room in your houses", Hud.PlainColour),
@@ -300,5 +307,6 @@ public partial class Alerts : VBoxContainer
     /// <summary>For scripted tests: how many alerts show, and the newest one's kind.</summary>
     public string Describe() =>
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +
-        $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")}";
+        $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
+        (LairPopup?.Describe() ?? "lair_popup=0");
 }

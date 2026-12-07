@@ -128,6 +128,12 @@ public enum GameEventKind : byte
     /// </summary>
     BandJoined,
     /// <summary>
+    /// The player cleared a monster's lair (see <see cref="Units.MonsterSystem"/>): its pack is gone, or its totem is
+    /// down. (x, y, z) is the den, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the
+    /// monster's unit type; what it paid is the lair's <see cref="Units.Lair.Spoils"/>.
+    /// </summary>
+    LairCleared,
+    /// <summary>
     /// A lost band is willing to join the player but waits for room in their houses for all of it.
     /// <see cref="GameEvent.Def"/> is the band's index.
     /// </summary>
@@ -263,6 +269,10 @@ public sealed class EventLog
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
+
+    /// <summary>The player cleared the lair.</summary>
+    internal void LairCleared(int player, Units.Lair lair) =>
+        Add(player, GameEventKind.LairCleared, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index);
 
     /// <summary>The player took the site; <paramref name="old"/> (-1 for nobody) held it.</summary>
     internal void SiteTaken(int player, int old, World.AncientRuin ruin)

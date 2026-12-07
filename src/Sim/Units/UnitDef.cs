@@ -547,6 +547,8 @@ public sealed class LairDef
     public int Guard { get; init; } = 12;
     /// <summary>A monster this far from its den (blocks) breaks off and goes back.</summary>
     public int Leash { get; init; } = 20;
+    /// <summary>What the player who clears a lair reads of it (<c>"lore"</c> in the data): the den and what was in it.</summary>
+    public string Lore { get; init; } = "";
     /// <summary>Goods a player gets for clearing the lair, if their faction does not tame monsters.</summary>
     public GoodAmount[] Reward { get; init; } = Array.Empty<GoodAmount>();
     /// <summary>

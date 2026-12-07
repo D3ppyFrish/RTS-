@@ -173,6 +173,39 @@ public class MonsterTests
         Assert.Equal(150, near.Stock[(int)Good.Food]);
     }
 
+    /// <summary>
+    /// Clearing a lair tells whoever cleared it (issue #309): an alert at the den naming the monster, with the goods it
+    /// paid. The Orcs, who keep the beaten wolves instead, hear of it too, with no goods.
+    /// </summary>
+    [Theory]
+    [InlineData(Settlers)]
+    [InlineData(Orcs)]
+    public void ClearingALairTellsWhoeverClearedItAndWhatItPaid(int player)
+    {
+        var sim = Flat();
+        Place(sim, player, "town_hall", 10, 40);
+        var lair = PlaceLair(sim);
+        long seq = sim.Events.NextSeq - 1;
+        var spearmen = Squad(sim, player, "spearman", DenX - 24, DenZ - 2, 8);
+        sim.Schedule(0, new AttackMoveCommand(player, spearmen, DenX, DenZ));
+        RunUntil(sim, () => lair.Cleared, 60 * Tps, "the lair is cleared");
+        sim.Step();
+
+        var cleared = sim.Events.After(seq).Where(e => e.Kind == GameEventKind.LairCleared).ToList();
+        var e = Assert.Single(cleared);
+        Assert.Equal(player, e.Player);
+        Assert.Equal((lair.X, lair.Y, lair.Z), (e.X, e.Y, e.Z));
+        Assert.Equal(lair.Id, e.Subject);
+        Assert.Equal(sim.Content.Unit("wolf").Index, e.Def);
+        Assert.Equal(lair, sim.Monsters.GetLair(e.Subject));
+        if (player == Settlers) Assert.Equal(new[] { new GoodAmount(Good.Food, 150), new GoodAmount(Good.Iron, 20) }, lair.Spoils);
+        else Assert.Empty(lair.Spoils);
+
+        // Once only.
+        sim.Run(5 * Tps);
+        Assert.Single(sim.Events.After(seq), ev => ev.Kind == GameEventKind.LairCleared);
+    }
+
     /// <summary>The reward goes to whoever gets the last of the pack: here the Orcs beat three wolves and the Settlers kill the fourth.</summary>
     [Fact]
     public void TheLairsRewardGoesToWhoeverGetsTheLastWolf()

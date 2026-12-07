@@ -33,6 +33,11 @@ public sealed class Lair
     public bool Cleared { get; internal set; }
     /// <summary>The player whose unit got the last of the pack, once the lair is cleared; otherwise -1.</summary>
     public int ClearedBy { get; internal set; } = -1;
+    /// <summary>
+    /// The goods the lair paid <see cref="ClearedBy"/> when it was cleared (its <see cref="LairDef.Reward"/>), or none: a
+    /// faction that tames monsters keeps the beaten beasts instead, and with no storage there is nowhere to put them.
+    /// </summary>
+    public GoodAmount[] Spoils { get; internal set; } = Array.Empty<GoodAmount>();
     /// <summary>A player used the den once the lair was cleared (see <see cref="MonsterSystem"/>): it is gone from the map.</summary>
     public bool Used { get; internal set; }
     /// <summary>The player who used the den, or -1.</summary>
@@ -1055,10 +1060,14 @@ public sealed class MonsterSystem
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
-        if (p < 0 || p == Simulation.WildPlayer || Economy.Faction(p).TamesMonsters) return;
+        if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = lair.Monster.Lair!.Reward;
-        if (reward.Length == 0 || Economy.NearestStorage(p, lair.X, lair.Z) is not { } store) return;
-        foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
+        if (!Economy.Faction(p).TamesMonsters && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
+        {
+            foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
+            lair.Spoils = reward;
+        }
+        _sim.Events.LairCleared(p, lair);
     }
 
     /// <summary>
