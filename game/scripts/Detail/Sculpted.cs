@@ -191,6 +191,10 @@ public static partial class Sculpted
         ["blight_brute"] = LitImportedRig("res://models/blight_brute.vox.gz", 2f, 2f, BlightEye, BlightVein, BlightVeinLight),
         ["blight_horror"] = LitImportedRig("res://models/blight_horror.vox.gz", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
         ["dusk_warden"] = LitImportedRig("res://models/dusk_warden.vox.gz", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
+        // The siege engines (issue #303, scripts/restyle/siege.py): sculpted at the Meshy models' scale in their
+        // hand-painted way, every faction's; they roll without bobbing and keep their owner's colour.
+        ["catapult"] = TeamImportedRig("res://models/catapult.vox.gz", 1.6f),
+        ["battering_ram"] = TeamImportedRig("res://models/battering_ram.vox.gz", 1.6f),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
