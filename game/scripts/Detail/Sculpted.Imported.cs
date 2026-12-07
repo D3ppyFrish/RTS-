@@ -58,10 +58,12 @@ public static partial class Sculpted
     /// with a glowing material, for eyes and the like the model's texture can only give as a colour.
     /// </summary>
     private static FineGrid[] Imported(string path, int step, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
-        Color[]? lit = null)
+        Color[]? lit = null, bool hover = false)
     {
         var g = ReadImported(path);
         if (g == null) return new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid };
+        // A flier keeps the empty space under it in the file (y 0 is the ground), so it floats over the ground.
+        if (hover) g.Lowest = 0;
         // Palette colours that glow, wherever they are (a crystal of any shape, where a box would not fit).
         if (lit != null)
             for (int k = 1; k < g.Palette.Length; k++)
@@ -115,5 +117,12 @@ public static partial class Sculpted
     {
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit),
         StrideBlocks = stride, Bob = bob, Far = true,
+    };
+
+    /// <summary>An imported flier (the giant hornet): drawn off the ground as high as the file has it, bobbing as it buzzes.</summary>
+    private static RigDef HoverImportedRig(string path, params Color[] lit) => new()
+    {
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit, hover: true),
+        StrideBlocks = 1.2f, Bob = 2f, Far = true,
     };
 }

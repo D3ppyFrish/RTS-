@@ -146,15 +146,14 @@ def seat(m, r, hip, cz, half_width, P, couched_spear=None):
 
 # ---- the wolf -----------------------------------------------------------------------------------------------
 
-def wolf_rider():
-    """A big dark wolf (one and a half times the wild ones), a blood-red cloth and a saddle on its back, a red collar
-    with iron studs, and the Orcs' spearman astride it with his spear upright."""
-    k = 1.45
-    W = 1.25   # broader than the wild wolf, to carry an orc
-    X, Y, Z = 64, 112, 96
-    m = blank(X, Y, Z)
-    P = Painter(m, 31)
-    cx, z0 = X // 2, 44          # the wolf's middle (its origin in the sculpt) sits at z = z0
+def wolf(m, P, cx, z0, k=1.0, W=1.0, coat=(WOLF, WOLF_D, WOLF_P), back=BRISTLE, eye=WOLF_EYE, muzzle=None):
+    """A wolf sculpted into m facing +z, its middle at (cx, z0) and its paws on y 0: `k` times the wild wolf's size,
+    `W` times as broad. coat: the base, dark and pale tones (belly, throat and muzzle pale, a dark stripe down the
+    back in `back`), amber eyes (lit in the game). Returns its placing function p(x, y, z) and scale r(v)."""
+    WOLF, WOLF_D, WOLF_P = coat
+    BRISTLE = back
+    WOLF_EYE = eye
+    X, Y, Z = m.shape
 
     def p(x, y, z): return (cx + x * k * (W if abs(x) > 0 else 1), y * k, z0 + z * k)
 
@@ -169,12 +168,12 @@ def wolf_rider():
     # pale belly and throat, a dark stripe down the back
     xs, ys, zs = np.indices(m.shape)
     full = m.c > 0
-    P.paint(full & (ys < r(15)) & (zs > z0 - r(16)) & (zs < z0 + r(14)), WOLF_P, (176, 170, 156))
+    P.paint(full & (ys < r(15)) & (zs > z0 - r(16)) & (zs < z0 + r(14)), WOLF_P, muzzle or (176, 170, 156))
     P.paint(full & (ys > r(24)) & (abs(xs - cx) <= r(2.6)) & (zs < z0 + r(8)), WOLF_D, BRISTLE)
     # head: skull, cheeks, a long muzzle with a pale jaw, a black nose and a dark mouth
     P.ellipsoid(p(0, 27, 16.5), (r(4.8) * 1.1, r(4.6), r(5.2)), WOLF, WOLF_D)
     for sd in (-1, 1):
-        P.ellipsoid((cx + sd * r(2.8) * 1.1, r(25.5), z0 + r(18)), (r(2.4), r(2.4), r(2.6)), WOLF_P, (176, 170, 156))
+        P.ellipsoid((cx + sd * r(2.8) * 1.1, r(25.5), z0 + r(18)), (r(2.4), r(2.4), r(2.6)), WOLF_P, muzzle or (176, 170, 156))
     P.limb(p(0, 25.8, 19.5), p(0, 24.8, 26.5), r(2.9), r(2.1), WOLF, WOLF_D)
     sel = (m.c > 0) & (ys < r(24.6)) & (ys >= r(22)) & (zs > z0 + r(19))
     P.paint(sel, WOLF_P)
@@ -202,6 +201,20 @@ def wolf_rider():
     # bushy tail, darker at the tip
     P.limb(p(0, 22, -16), p(0, 16, -24), r(2.9), r(2.4), WOLF, WOLF_D, WOLF_P)
     P.limb(p(0, 16, -24), p(0, 11, -27), r(2.4), r(1.2), WOLF_D, BRISTLE)
+    return p, r
+
+
+def wolf_rider():
+    """A big dark wolf (one and a half times the wild ones), a blood-red cloth and a saddle on its back, a red collar
+    with iron studs, and the Orcs' spearman astride it with his spear upright."""
+    k = 1.45
+    W = 1.25   # broader than the wild wolf, to carry an orc
+    X, Y, Z = 64, 112, 96
+    m = blank(X, Y, Z)
+    P = Painter(m, 31)
+    cx, z0 = X // 2, 44          # the wolf's middle (its origin in the sculpt) sits at z = z0
+    p, r = wolf(m, P, cx, z0, k, W)
+    xs, ys, zs = np.indices(m.shape)
     # a red collar with iron studs
     zc = z0 + r(13.2)
     ring = (m.c > 0) & (abs(zs - zc + (ys - r(24.3)) * 0.4) <= 1.2) & (ys > r(18)) & (ys < r(30))
@@ -222,14 +235,11 @@ def wolf_rider():
 
 # ---- the boar -----------------------------------------------------------------------------------------------
 
-def tusker():
-    """A huge black-brown war boar, its tusks grown long and curving up, a bone plate over its brow for the charge,
-    a bristling mane, a blood-red hide cloth with bone spikes, and the Orcs' spearman astride it with his spear
-    couched low ahead for the charge."""
-    X, Y, Z = 68, 96, 112
-    m = blank(X, Y, Z)
-    P = Painter(m, 47)
-    cx, z0 = X // 2, 50
+def boar(m, P, cx, z0, long_tusks=True):
+    """A black-brown boar sculpted into m facing +z, its middle at (cx, z0) and its hooves on y 0: a great shoulder
+    hump, a wedge of a head, small red eyes (lit in the game), tusks and a bristling mane down the spine. Returns the
+    grid's x, y, z index arrays."""
+    X, Y, Z = m.shape
     # body: a great shoulder hump falling away to lean haunches
     P.ellipsoid((cx, 22, z0 - 2), (14, 11, 23), BOAR, BOAR_D, BOAR_L)
     P.ellipsoid((cx, 26, z0 + 9), (14.5, 12, 12), BOAR, BOAR_D, BOAR_L)
@@ -241,11 +251,15 @@ def tusker():
     for sd in (-1, 1):
         P.put(cx + sd * 2, 14, z0 + 41, DARK); P.put(cx + sd * 2, 15, z0 + 41, DARK)          # nostrils
     P.limb((cx, 12, z0 + 28), (cx, 11, z0 + 37), 4, 3.2, BOAR_D)                              # lower jaw
-    # tusks: from the jaw, out, forward and curving up past the snout
+    # tusks: from the jaw, out, forward and curving up past the snout (a wild boar's short, a war boar's grown long)
     for sd in (-1, 1):
-        P.limb((cx + sd * 4.5, 12, z0 + 35), (cx + sd * 7.5, 15, z0 + 41), 1.8, 1.5, BONE, BONE_D)
-        P.limb((cx + sd * 7.5, 15, z0 + 41), (cx + sd * 8.5, 22, z0 + 44), 1.5, 1.0, BONE, BONE_D)
-        P.limb((cx + sd * 8.5, 22, z0 + 44), (cx + sd * 7.5, 26, z0 + 43), 1.0, 0.5, BONE_D)
+        if long_tusks:
+            P.limb((cx + sd * 4.5, 12, z0 + 35), (cx + sd * 7.5, 15, z0 + 41), 1.8, 1.5, BONE, BONE_D)
+            P.limb((cx + sd * 7.5, 15, z0 + 41), (cx + sd * 8.5, 22, z0 + 44), 1.5, 1.0, BONE, BONE_D)
+            P.limb((cx + sd * 8.5, 22, z0 + 44), (cx + sd * 7.5, 26, z0 + 43), 1.0, 0.5, BONE_D)
+        else:
+            P.limb((cx + sd * 4.5, 12, z0 + 35), (cx + sd * 6.5, 15, z0 + 40), 1.6, 1.2, BONE, BONE_D)
+            P.limb((cx + sd * 6.5, 15, z0 + 40), (cx + sd * 6.5, 19, z0 + 41), 1.2, 0.5, BONE_D)
     # eyes, small, mean and red (lit in the game), deep under the brow
     xs, ys, zs = np.indices(m.shape)
     for sd in (-1, 1):
@@ -253,12 +267,6 @@ def tusker():
         zf = max(z for z in range(Z) if m.c[ex, ey, z])
         m.c[ex, ey, zf] = m.colour(BOAR_EYE)
         m.c[ex - sd, ey, zf] = m.colour(BOAR_EYE)
-    # a bone plate over the brow and down the nose ridge, riveted with iron
-    plate = (m.c > 0) & (ys >= 25) & (ys <= 31) & (zs >= z0 + 26) & (abs(xs - cx) <= 5)
-    P.paint(plate, BONE, BONE_D)
-    P.limb((cx, 23, z0 + 31), (cx, 19, z0 + 36), 2.6, 2, BONE, BONE_D, only_empty=True)
-    for sd in (-1, 1):
-        P.put(cx + sd * 3, 29, max(z for z in range(Z) if m.c[cx + sd * 3, 29, z]) , IRON_D)
     # ears, laid back
     for sd in (-1, 1):
         P.limb((cx + sd * 7, 30, z0 + 20), (cx + sd * 10, 35, z0 + 15), 2.4, 0.8, BOAR, BOAR_D)
@@ -280,9 +288,26 @@ def tusker():
         for dx in (-1, 0, 1):
             for dy in range(1, h + (1 if dx == 0 else 0)):
                 P.put(cx + dx, y + dy, z, BRISTLE, DARK)
+    return np.indices(m.shape)
+
+
+def tusker():
+    """A huge black-brown war boar, its tusks grown long and curving up, a bone plate over its brow for the charge,
+    a bristling mane, a blood-red hide cloth with bone spikes, and the Orcs' spearman astride it with his spear
+    couched low ahead for the charge."""
+    X, Y, Z = 68, 96, 112
+    m = blank(X, Y, Z)
+    P = Painter(m, 47)
+    cx, z0 = X // 2, 50
+    xs, ys, zs = boar(m, P, cx, z0)
+    # a bone plate over the brow and down the nose ridge, riveted with iron
+    plate = (m.c > 0) & (ys >= 25) & (ys <= 31) & (zs >= z0 + 26) & (abs(xs - cx) <= 5)
+    P.paint(plate, BONE, BONE_D)
+    P.limb((cx, 23, z0 + 31), (cx, 19, z0 + 36), 2.6, 2, BONE, BONE_D, only_empty=True)
+    for sd in (-1, 1):
+        P.put(cx + sd * 3, 29, max(z for z in range(Z) if m.c[cx + sd * 3, 29, z]) , IRON_D)
     # a blood-red hide cloth over the back, a bone-studded hem, and a leather saddle behind the mane
     back = (m.c > 0) & (ys >= 21) & (zs >= z0 - 12) & (zs <= z0 + 6)
-    mane = np.isin(m.c, [m.colour(c) for c in ()]) if False else None
     cloth = back & ~((abs(xs - cx) <= 1) & (ys >= 33))
     P.paint(cloth, RAG, RAG_D)
     hem = (m.c > 0) & (abs(ys - 21) < 1) & (zs >= z0 - 12) & (zs <= z0 + 6)

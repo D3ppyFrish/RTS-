@@ -27,8 +27,8 @@ public static partial class Sculpted
     private static readonly FineMaterial Iron = M(0.66f, 0.67f, 0.7f), IronDark = M(0.47f, 0.48f, 0.51f),
         IronLight = M(0.82f, 0.83f, 0.86f, Surface.Metal);
     private static readonly FineMaterial Wood = M(0.5f, 0.33f, 0.17f), WoodPlanks = M(0.5f, 0.34f, 0.18f, Surface.Planks);
-    private static readonly FineMaterial Fur = M(0.62f, 0.6f, 0.57f), FurDark = M(0.44f, 0.42f, 0.4f), FurPale = M(0.84f, 0.82f, 0.77f);
-    private static readonly FineMaterial WolfEye = M(0.95f, 0.72f, 0.2f), Dark = M(0.1f, 0.09f, 0.09f);
+    private static readonly FineMaterial Fur = M(0.62f, 0.6f, 0.57f), FurDark = M(0.44f, 0.42f, 0.4f);
+    private static readonly FineMaterial Dark = M(0.1f, 0.09f, 0.09f);
     private static readonly FineMaterial Stone = M(0.74f, 0.72f, 0.67f), StoneLight = M(0.85f, 0.83f, 0.78f),
         StoneWarm = M(0.78f, 0.7f, 0.58f), StoneDark = M(0.56f, 0.55f, 0.52f);
     private static readonly FineMaterial Moss = M(0.45f, 0.58f, 0.2f), MossDark = M(0.31f, 0.44f, 0.15f);
@@ -50,12 +50,6 @@ public static partial class Sculpted
     // Built on first use: static fields are set in the order they are written, and these use ones further down.
     private static Dictionary<string, RigDef> MakeRigs() => new()
     {
-        ["wolf"] = new RigDef
-        {
-            Roles = WolfRoles, Pivots = WolfPivots(1f, Vector3.Zero), Build = s => Wolf(s),
-            StrideBlocks = 1.1f, LegSwing = 0.55f, Lean = 0.3f, Bob = 1f, Blow = 0.8f,
-        },
-        ["dusk_warden"] = WardenRig(), // the dusk tree's guardian (Sculpted.Warden)
         ["knight"] = ImportedRig("res://models/knight.vox.gz"), // made with Meshy AI (Sculpted.Imported)
         // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
         // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
@@ -178,6 +172,25 @@ public static partial class Sculpted
         ["merfolk_harpooner"] = ImportedRig("res://models/merfolk_harpooner.vox.gz"),
         ["centaur_archer"] = ImportedRig("res://models/centaur_archer.vox.gz", 1.8f, 1.2f),
         ["centaur_lancer"] = ImportedRig("res://models/centaur_lancer.vox.gz", 1.8f, 1.2f),
+        // The wild monsters (issue #303, scripts/restyle/monsters.py), sculpted at the Meshy models' scale in their noisy,
+        // hand-painted way: the wolf and boar the Orcs' mounts bare, the deer after the fey's stag, the shade stalker and
+        // blight hound bigger wolves of the wilds and the dark power, spiders, hornets, crawlers, crabs, the bog horror,
+        // the cave wyrm, the blight brute and horror and the dusk tree's warden. Their eyes, the bog horror's lure, the
+        // dark power's cracks and crystals, the wyrm's crystals and the warden's veins and specks lit; the hornet hovers.
+        ["wolf"] = LitImportedRig("res://models/wolf.vox.gz", 1.1f, 1f, WolfAmber),
+        ["boar"] = LitImportedRig("res://models/boar.vox.gz", 1.2f, 1f, BoarRed),
+        ["deer"] = ImportedRig("res://models/deer.vox.gz", 1.3f, 1f),
+        ["shade_stalker"] = LitImportedRig("res://models/shade_stalker.vox.gz", 1.3f, 1f, Color.Color8(178, 235, 255)),
+        ["blight_hound"] = LitImportedRig("res://models/blight_hound.vox.gz", 1.3f, 1f, BlightEye, BlightVein, BlightVeinLight),
+        ["giant_spider"] = LitImportedRig("res://models/giant_spider.vox.gz", 1.6f, 0.5f, Color.Color8(242, 46, 26)),
+        ["giant_hornet"] = HoverImportedRig("res://models/giant_hornet.vox.gz"),
+        ["cave_crawler"] = LitImportedRig("res://models/cave_crawler.vox.gz", 1.1f, 0.5f, Color.Color8(102, 230, 255)),
+        ["giant_crab"] = ImportedRig("res://models/giant_crab.vox.gz", 1.4f, 0.8f),
+        ["bog_horror"] = LitImportedRig("res://models/bog_horror.vox.gz", 1.6f, 1.5f, Color.Color8(140, 255, 115)),
+        ["cave_wyrm"] = LitImportedRig("res://models/cave_wyrm.vox.gz", 3f, 1.5f, Color.Color8(180, 120, 255), Color.Color8(226, 196, 255)),
+        ["blight_brute"] = LitImportedRig("res://models/blight_brute.vox.gz", 2f, 2f, BlightEye, BlightVein, BlightVeinLight),
+        ["blight_horror"] = LitImportedRig("res://models/blight_horror.vox.gz", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
+        ["dusk_warden"] = LitImportedRig("res://models/dusk_warden.vox.gz", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -197,6 +210,10 @@ public static partial class Sculpted
     private static readonly Color WispFire = Color.Color8(216, 255, 178);
     private static readonly Color WispCore = Color.Color8(255, 255, 216);
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
+    private static readonly Color WolfAmber = Color.Color8(255, 190, 60);
+    private static readonly Color BoarRed = Color.Color8(255, 70, 30);
+    private static readonly Color BlightEye = Color.Color8(255, 82, 26);
+    private static readonly Color BlightVein = Color.Color8(170, 70, 232), BlightVeinLight = Color.Color8(214, 150, 255);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 
@@ -310,84 +327,6 @@ public static partial class Sculpted
                 .Limb(o + V(sd * 11, 59.5f, 6), o + V(sd * 12, 64.5f, 8.8f), 1.7f, 0.5f, Bone)
                 .Box(o.X + sd * 8.2f, o.Y + 57.2f, o.Z + 4.6f, o.X + sd * 9.4f, o.Y + 59, o.Z + 6.8f, BoneDark, Sculpt.Op.Paint);
         }
-    }
-
-    // ---- Wolves -------------------------------------------------------------------------------------
-
-    private static readonly Role[] WolfRoles = { Role.LegA, Role.LegB, Role.LegB, Role.LegA, Role.Body, Role.Head, Role.Fixed };
-
-    /// <summary>A wolf's pivots: front legs, hind legs, body, neck, tail; scaled by <paramref name="k"/> and moved by <paramref name="o"/>.</summary>
-    private static Vector3[] WolfPivots(float k, Vector3 o) => new[]
-    {
-        o + V(-4, 18, 9) * k, o + V(4, 18, 9) * k, o + V(-4, 18, -11) * k, o + V(4, 18, -11) * k,
-        o + V(0, 19, 0) * k, o + V(0, 23, 11) * k, o + V(0, 22, -16) * k,
-    };
-
-    /// <summary>The seven sculpts of a wolf (four legs, body, head, tail) scaled by <paramref name="k"/>.</summary>
-    private static Sculpt[] WolfParts(int step, float k)
-    {
-        Sculpt S(float x0, float y0, float z0, float x1, float y1, float z1) => new(step, x0 * k, y0 * k, z0 * k, x1 * k, y1 * k, z1 * k);
-        return new[]
-        {
-            S(-9, -1, 4, 0, 22, 16), S(0, -1, 4, 9, 22, 16), S(-9, -1, -18, 0, 24, -6), S(0, -1, -18, 9, 24, -6),
-            S(-12, 8, -20, 12, 32, 18), S(-9, 17, 6, 9, 40, 31), S(-5, 6, -30, 5, 26, -12),
-        };
-    }
-
-    /// <summary>
-    /// A wolf into its seven sculpts (front left, front right, hind left, hind right, body, head, tail), scaled by
-    /// <paramref name="k"/>: a lean grey body with a pale belly and muzzle, a darker back, a ruff, amber eyes,
-    /// and a collar in its owner's colour.
-    /// </summary>
-    private static void WolfInto(Sculpt[] s, float k, FineMaterial coat, FineMaterial belly, FineMaterial back, int seed)
-    {
-        Vector3 P(float x, float y, float z) => V(x, y, z) * k;
-        float R(float r) => r * k;
-        var body = s[4];
-        body.Ball(P(0, 19, -1), V(6, 6.2f, 12) * k, coat)
-            .Ball(P(0, 19.5f, 7.5f), V(6.6f, 7.2f, 6) * k, coat)
-            .Ball(P(0, 19, -10), V(6.2f, 6.5f, 6) * k, coat)
-            .Limb(P(0, 21, 9), P(0, 26, 14), R(5.2f), R(4.6f), coat)
-            .Ball(P(0, 22.5f, 11), V(7, 6.5f, 4.6f) * k, coat);                                                   // ruff
-        body.Box(-R(9), R(10), -R(16), R(9), R(15.2f), R(10), belly, Sculpt.Op.Paint)
-            .Box(-R(2.6f), R(24), -R(18), R(2.6f), R(28), R(8), back, Sculpt.Op.Paint)
-            .Mottle(coat, back, 4 * k, 0.3f, seed).Mottle(coat, belly, 5 * k, 0.15f, seed + 1)
-            .Erode(2 * k, 0.12f, seed + 2, coat, back)
-            .Limb(P(0, 23.6f, 12.8f), P(0, 25, 13.8f), R(5.4f), R(5), Team)                                      // collar
-            .Ball(P(-4.4f, 24.4f, 13.6f), R(0.9f), Iron).Ball(P(4.4f, 24.4f, 13.6f), R(0.9f), Iron);
-        var head = s[5];
-        head.Ball(P(0, 27, 16.5f), V(4.8f, 4.6f, 5.2f) * k, coat)
-            .Ball(P(-2.8f, 25.5f, 18), V(2.4f, 2.4f, 2.6f) * k, belly).Ball(P(2.8f, 25.5f, 18), V(2.4f, 2.4f, 2.6f) * k, belly)
-            .Limb(P(0, 25.8f, 19.5f), P(0, 24.8f, 26.5f), R(2.9f), R(2.1f), coat)
-            .Box(-R(4), R(22), R(19), R(4), R(24.6f), R(28), belly, Sculpt.Op.Paint)
-            .Box(-R(3), R(23.2f), R(20), R(3), R(23.9f), R(28), Dark, Sculpt.Op.Paint)                         // mouth
-            .Ball(P(0, 25.7f, 27.2f), V(1.5f, 1.2f, 1.2f) * k, Dark);
-        foreach (int sd in new[] { -1, 1 })
-            head.Box(sd * R(1.5f), R(27.6f), R(20.2f), sd * R(3.3f), R(28.8f), R(21.8f), WolfEye)
-                .Limb(P(sd * 2.8f, 30.5f, 15.5f), P(sd * 3.6f, 35.5f, 15), R(2.1f), R(0.5f), coat)
-                .Limb(P(sd * 2.8f, 31, 16.2f), P(sd * 3.5f, 34, 16), R(1), R(0.4f), Dark);
-        head.Box(-R(5), R(30), R(10), R(5), R(36), R(13.5f), back, Sculpt.Op.Paint);
-        for (int f = 0; f < 2; f++)
-        {
-            int sd = f == 0 ? -1 : 1;
-            s[f].Limb(P(sd * 4, 18, 9), P(sd * 4, 8, 10), R(2.9f), R(2.2f), coat)
-                .Limb(P(sd * 4, 8, 10), P(sd * 4, 1.5f, 10.5f), R(2.1f), R(1.8f), coat)
-                .Ball(P(sd * 4, 1.4f, 11.7f), V(2.3f, 1.4f, 2.8f) * k, back);
-            s[f + 2].Ball(P(sd * 4, 16, -11), V(3.2f, 5, 4.5f) * k, coat)
-                .Limb(P(sd * 4, 15, -11), P(sd * 4, 8, -14), R(3.4f), R(2.1f), coat)
-                .Limb(P(sd * 4, 8, -14), P(sd * 4, 1.5f, -12), R(2), R(1.8f), coat)
-                .Ball(P(sd * 4, 1.4f, -11), V(2.3f, 1.4f, 2.8f) * k, back);
-        }
-        s[6].Limb(P(0, 22, -16), P(0, 16, -24), R(2.7f), R(2.2f), coat)
-            .Limb(P(0, 16, -24), P(0, 11, -27), R(2.2f), R(1.1f), back)
-            .Erode(2 * k, 0.15f, seed + 3, coat);
-    }
-
-    private static FineGrid[] Wolf(int step)
-    {
-        var s = WolfParts(step, 1f);
-        WolfInto(s, 1f, Fur, FurPale, FurDark, 21);
-        return Grids(s);
     }
 
     // ---- Golem --------------------------------------------------------------------------------------
