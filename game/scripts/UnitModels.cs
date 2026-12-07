@@ -1192,7 +1192,7 @@ public static class UnitModels
 
         // The dusk tree's guardian: a hulking husk of grey bark taller than a house's door, cyan light in its
         // cracks, a glowing heart behind bone ribs, a stag's skull for a face under branching antlers, and long
-        // claws of root. Drawn here at the size of its sculpt (Detail/Sculpted.Warden), which is what shows
+        // claws of root. Drawn here at the size of its sculpt (scripts/restyle/monsters.py), which is what shows
         // unless detailed units are off.
         "dusk_warden" => new Builder()
             .Box(-8, 0, -2, -5, 17, 2, DuskBark).Box(4, 0, -2, 7, 17, 2, DuskBark)                // legs

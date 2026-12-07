@@ -395,6 +395,8 @@ from fey import FEY
 BUILD.update(FEY)
 from citystates import CITYSTATES
 BUILD.update(CITYSTATES)
+from monsters import MONSTERS
+BUILD.update(MONSTERS)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

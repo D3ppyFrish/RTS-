@@ -463,6 +463,17 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   lancer his horse rider grown into one beast (`centaurify`: the horse's neck and head gone, the rider's upper body set
   down over its chest; a short bow and quiver, a pale coat with a lance and hide shield);
   `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row.
+  The monsters come from `scripts/restyle/monsters.py`, every one but Sawyer's stone giant sculpted at the Meshy scale
+  with `mounts.py`'s Painter: the wolf and wild boar are the Orcs' wolf and war boar bare (`mounts.wolf`, `mounts.boar`;
+  short tusks), the red deer a russet stag after the fey's, the shade stalker and blight hound bigger wolves (blue-black,
+  ribbed and maned with pale lit eyes; black with lit violet veins, crystal spines and ember eyes), the giant spider
+  hairy and banded with a pale cross and red lit eyes, the giant hornet banded black and amber with four veined wings,
+  floating (`HoverImportedRig` keeps the empty space under it), the cave crawler pale and plated with lit eyes, the giant
+  crab red and knobbly with its claws raised, the bog horror a heap of mud and violet slime with reeds and a lit green
+  lure, the cave wyrm winding and crystal-crusted (lit), the blight brute and horror black-violet stone split by lit
+  cracks with crystal shards and ember eyes (the horror's heart burning), and the dusk warden a husk of bark with lit
+  cyan veins, a bone skull and ribs and a crown of antlers in violet leaves; `scripts/ui-restyle-monsters-screenshots.sh`
+  stands them in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine
