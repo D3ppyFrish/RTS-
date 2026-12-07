@@ -24,7 +24,7 @@ namespace Rts.Game;
 ///                        it: g+1 is the middle of a unit standing there)
 ///   clickworld X,Y,Z [right] [ctrl] [shift] [alt]   click the top of block (X, Y, Z)
 ///   clickmap X,Z [right] [ctrl]   click the minimap where block column (X, Z) is drawn
-///   clickui NAME         click the middle of the visible HUD control with that node name (tech_roads,
+///   clickui NAME [right] click (right-click with right) the middle of the visible HUD control with that node name (tech_roads,
 ///                        train_worker, build_house, techs_button, ...)
 ///   select NAME N|TEXT   pick item N (from 0) of the visible option list with that node name, or the first
 ///                        whose text starts with TEXT (any case; _ for a space), as a click on it does
@@ -180,8 +180,8 @@ public sealed class InputScript
                     return true;
                 }
                 var at = control.GetGlobalRect().GetCenter();
-                Button(at, MouseButton.Left, true);
-                Button(at, MouseButton.Left, false);
+                Button(at, ButtonOf(parts), true);
+                Button(at, ButtonOf(parts), false);
                 return false;
             }
             case "select" or "spin":
