@@ -450,6 +450,19 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   leaves with a crown of antlers and an orb of witchfire), the wisp a tiny sprite in a ball of witchfire motes trailing
   sparks, and the wild huntsman's white stag sculpted at the Meshy scale with a great crown of antlers and the fey
   lord astride it; `scripts/ui-restyle-fey-screenshots.sh` stands them in a row.
+  The city-states' troops come from `scripts/restyle/citystates.py`: the goblin cutthroat, slinger and keg bomber are
+  Sawyer's militia, archer and demolisher made goblins (`goblinify`: `orcify` made small, yellow-green, with glowing
+  yellow eyes, a long nose and long ears out sideways; a bandana and knives, a leather cap and sling, the keg's fuse
+  lit), the ogre brute and hurler his militia and worker made ogres (`ogrify`: half again as tall, twice as broad,
+  sallow and pot-bellied; a tree-trunk club, a sack of rocks and a boulder on the shoulder), the troll his spearman
+  (grey-green, a long drooping nose, small pale eyes lit, a mossy stone back, stony plates and a stone maul), the
+  kobold digger and spear his tunneller and spearman put through `reptilians.lizardify` and made small and rust-scaled
+  with bone horns (the digger's candle and crystal lit), the merfolk trident and harpooner his militia and spearman cut
+  at the hip with a scaled fish tail coiled under them (`merify`: sea-green skin, weed-dark hair, fins for ears and a
+  fin crest; the pitchfork a trident, a shield of shell, a barbed harpoon, a coil of line), and the centaur archer and
+  lancer his horse rider grown into one beast (`centaurify`: the horse's neck and head gone, the rider's upper body set
+  down over its chest; a short bow and quiver, a pale coat with a lance and hide shield);
+  `scripts/ui-restyle-citystates-screenshots.sh` stands the twelve in a row.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

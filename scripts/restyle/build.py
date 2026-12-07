@@ -393,6 +393,8 @@ from kage import KAGE
 BUILD.update(KAGE)
 from fey import FEY
 BUILD.update(FEY)
+from citystates import CITYSTATES
+BUILD.update(CITYSTATES)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)
