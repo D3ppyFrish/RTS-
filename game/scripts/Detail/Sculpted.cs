@@ -159,6 +159,25 @@ public static partial class Sculpted
         ["wisp"] = LitImportedRig("res://models/wisp.vox.gz", FeyEye, WispFire, WispCore),
         ["enchanter"] = LitImportedRig("res://models/enchanter.vox.gz", FeyEye, WispFire, WispCore),
         ["wild_huntsman"] = LitImportedRig("res://models/wild_huntsman.vox.gz", 1.8f, 1.2f, FeyEye, WispFire, WispCore),
+        // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made goblins (small,
+        // yellow-green, long-eared), ogres (half again as tall, twice as broad, sallow and pot-bellied), a troll (grey-green,
+        // long-nosed, a mossy stone back), kobolds (small rust-scaled lizards with bone horns) and merfolk (a scaled fish
+        // tail coiled under them, fins for ears); the centaurs Sawyer's horse rider grown into one beast. The goblins' and
+        // kobolds' yellow eyes, the troll's pale ones, the keg's fuse, the digger's candle and crystal lit.
+        ["goblin_cutthroat"] = LitImportedRig("res://models/goblin_cutthroat.vox.gz", GoblinEye),
+        ["goblin_slinger"] = LitImportedRig("res://models/goblin_slinger.vox.gz", GoblinEye),
+        ["goblin_bomber"] = LitImportedRig("res://models/goblin_bomber.vox.gz", GoblinEye,
+            Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
+        ["ogre_brute"] = ImportedRig("res://models/ogre_brute.vox.gz", 1.6f, 1.5f),
+        ["ogre_hurler"] = ImportedRig("res://models/ogre_hurler.vox.gz", 1.6f, 1.5f),
+        ["troll"] = LitImportedRig("res://models/troll.vox.gz", 1.6f, 1.5f, Color.Color8(255, 236, 150)),
+        ["kobold_digger"] = LitImportedRig("res://models/kobold_digger.vox.gz", GoblinEye,
+            Color.Color8(255, 236, 150), Color.Color8(150, 110, 255)),
+        ["kobold_spear"] = LitImportedRig("res://models/kobold_spear.vox.gz", GoblinEye),
+        ["merfolk_trident"] = ImportedRig("res://models/merfolk_trident.vox.gz"),
+        ["merfolk_harpooner"] = ImportedRig("res://models/merfolk_harpooner.vox.gz"),
+        ["centaur_archer"] = ImportedRig("res://models/centaur_archer.vox.gz", 1.8f, 1.2f),
+        ["centaur_lancer"] = ImportedRig("res://models/centaur_lancer.vox.gz", 1.8f, 1.2f),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },
@@ -177,6 +196,7 @@ public static partial class Sculpted
     private static readonly Color FeyEye = Color.Color8(140, 255, 216);
     private static readonly Color WispFire = Color.Color8(216, 255, 178);
     private static readonly Color WispCore = Color.Color8(255, 255, 216);
+    private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
 
     // ---- Orcs ---------------------------------------------------------------------------------------
 
