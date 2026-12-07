@@ -238,7 +238,7 @@ public class WildsTests
     /// Every wild monster's lair leaves a den with a prize (see PrizeTests).
     /// </summary>
     [Fact]
-    public void StoneGiantsPayStoneAndIron()
+    public void StoneGiantsPayStoneIronAndGold()
     {
         var sim = Flat(96);
         var db = sim.Content;
@@ -258,7 +258,7 @@ public class WildsTests
         sim.Schedule(0, new AttackCommand(Settlers, new[] { archer }, giant));
         RunUntil(sim, () => lair.Cleared, 10 * Tps, "the archer fells the giant");
         sim.Step();
-        Assert.Equal((200, 60), (hall.Stock[(int)Good.Stone], hall.Stock[(int)Good.Iron]));
+        Assert.Equal((600, 200, 100), (hall.Stock[(int)Good.Stone], hall.Stock[(int)Good.Iron], hall.Stock[(int)Good.Gold]));
     }
 
     // --- Data ---------------------------------------------------------------------------------------

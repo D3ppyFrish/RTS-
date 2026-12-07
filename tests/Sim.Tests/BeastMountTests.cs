@@ -61,7 +61,8 @@ public class BeastMountTests
         Assert.Equal(("orcs", UnitRole.HeavyInfantry), (rider.Faction!.Id, rider.Role));
         foreach (var part in new[] { BodyPart.Head, BodyPart.Torso, BodyPart.Arms, BodyPart.Legs })
             Assert.True(rider.ArmourOn(part) > giant.ArmourOn(part), $"{part}: rider {rider.ArmourOn(part)}, giant {giant.ArmourOn(part)}");
-        Assert.True(rider.MaxHp > giant.MaxHp && rider.Speed == giant.Speed && !rider.Bleeds);
+        // A tamed giant under a rider is no longer the pass's boss (issue #308): fewer hit points than the wild one.
+        Assert.True(rider.MaxHp < giant.MaxHp && rider.Speed == giant.Speed && !rider.Bleeds);
         Assert.Null(rider.TrainedAt);
     }
 

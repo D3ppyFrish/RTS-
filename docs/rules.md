@@ -1151,8 +1151,12 @@ areas, and Orcs who beat a wolf keep it.
   many as ever. Each den is at least 100 blocks from
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
-  Beast mounts, below). A stone giant stands alone: 450 hit points, slow, heavy armour and
-  crushing blows, and pays 200 stone and 60 iron; Orcs can recruit it or ride it (a giant rider). A bog horror (140 hit points,
+  Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
+  `StoneGiantTests`): 2000 hit points, slow, heavy armour (4 on every part) and crushing blows of 45
+  every 1.75 seconds that sweep (`splash` 2: everyone within 2 blocks of whom it strikes is struck too), so the army a
+  match starts with, or twice it, falls before it, and it takes a late army (ten knights, ten longbowmen, six
+  lancers, six battle mages and three healers beat it). It pays 600
+  stone, 200 iron and 100 gold; Orcs can recruit it or ride it (a giant rider). A bog horror (140 hit points,
   slashing claws) lurks in the swamp's pools (below), heals 2% of its hit points a second even in a fight and follows a fresh blood trail
   well past its leash; a pair pays 120 food. A giant crab (160 hit points, slow, crushing claws) is
   shelled hard all over (head 3, body 5, legs 2); a pair pays 150 food. Each leaves a den with its own
@@ -1325,8 +1329,8 @@ The den is gone from the map either way.
   (25 wood, 12 seconds): it houses 2 and its boars bring in 8 food every 15 seconds.
 - **Settlers: the giant's heart, a relic.** A relic (`{ "relic": id }`, from `data/relics.json`) is a
   one-of-a-kind thing a unit takes up: the selected fighting unit (not a worker) nearest the den that bears
-  no relic yet takes it up at once. The giant's heart gives its bearer 60 more hit points (it gets them
-  at once too) and 2 more armour on every part. A unit bears one relic at most, keeps it when it evolves,
+  no relic yet takes it up at once. The giant's heart, a boss's prize, gives its bearer 150 more hit points (it gets them
+  at once too) and 3 more armour on every part. A unit bears one relic at most, keeps it when it evolves,
   and drops it where it falls when it dies (see "Dropped relics and the Dusk Staff"). The bog lantern adds 4 damage to each
   hit, the crab shell shield 3 armour on every part, the spider silk 1 damage and webs whom its bearer strikes, the queen's sting 2 damage and takes 8 morale from whom its bearer strikes, and the wyrm crystal 40 hit points, 6 damage a hit and
   1 armour on every part.

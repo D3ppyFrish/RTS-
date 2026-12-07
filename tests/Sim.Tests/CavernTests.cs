@@ -134,7 +134,7 @@ public class CavernTests
     {
         var sim = Flat(96);
         var db = sim.Content;
-        Assert.True(db.Unit("cave_wyrm").MaxHp > db.Unit("stone_giant").MaxHp);
+        Assert.True(db.Unit("cave_wyrm").MaxHp > 10 * db.Unit("cave_crawler").MaxHp); // the stone giant, the late-game boss, has more (StoneGiantTests)
         var crystal = db.Relic("wyrm_crystal");
         Assert.True(crystal.Hp > 0 && crystal.Damage > 0 && crystal.Armour > 0);
 
