@@ -59,6 +59,7 @@ public class RareDiscoveryTests
         Assert.Equal(ResearchResult.NotDiscovered, sim.Economy.CanResearch(Settlers, marrow, checkCost: false));
 
         var giant = sim.Monsters.Place(sim.Content.Unit("stone_giant"), 90, 90)!;
+        sim.Units.Hp[sim.Units.IndexOf(giant.Pack[0])] = 100; // a boss (StoneGiantTests): worn down, so this band can finish it
         var army = Enumerable.Range(0, 20).Select(k => sim.SpawnUnit(Settlers, k % 2 == 0 ? "spearman" : "archer", 70 + k % 5, 80 + k / 5 * 2)).ToArray();
         sim.Schedule(sim.Tick, new AttackMoveCommand(Settlers, army, 90, 90));
         RunUntil(sim, () => giant.Cleared, 120 * Tps, "the stone giant is beaten");

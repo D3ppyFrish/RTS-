@@ -214,7 +214,7 @@ public class PrizeTests
         Edit(files, "units.json", "\"prizes\": { \"settlers\": { \"relic\": \"giant_heart\" } }", "\"prizes\": { \"settlers\": { \"relic\": \"crown\" } }");
         Edit(files, "units.json", "\"lair\": { \"pack\": 1, \"guard\": 10, \"leash\": 16, \"duskTree\": true }",
             "\"lair\": { \"pack\": 1, \"guard\": 10, \"leash\": 16, \"duskTree\": true, \"prizes\": {} }");
-        Edit(files, "relics.json", "\"hp\": 60, \"armor\": 2 }", "\"hp\": 60, \"armor\": 2, \"speed\": 1 },\n  { \"id\": \"giant_heart\", \"name\": \"Again\" }");
+        Edit(files, "relics.json", "\"hp\": 150, \"armor\": 3 }", "\"hp\": 150, \"armor\": 3, \"speed\": 1 },\n  { \"id\": \"giant_heart\", \"name\": \"Again\" }");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains("units.json: unit 'stone_giant', lair, prizes, settlers: \"relic\" is \"crown\", which is not in relics.json", e.Errors);
         Assert.Contains(e.Errors, m => m.Contains("unit 'dusk_warden', lair") && m.Contains("no \"biome\", \"cavern\", \"atStarts\" or \"prizes\""));
@@ -233,8 +233,8 @@ public class PrizeTests
         }
         ulong original = ContentDb.Default.Hash;
         Assert.NotEqual(original, Hash("units.json", "\"settlers\": { \"building\": \"boar_pen\" }", "\"settlers\": { \"relic\": \"giant_heart\" }"));
-        Assert.NotEqual(original, Hash("relics.json", "\"hp\": 60", "\"hp\": 61"));
-        Assert.NotEqual(original, Hash("relics.json", "\"armor\": 2", "\"armor\": 3"));
+        Assert.NotEqual(original, Hash("relics.json", "\"hp\": 150", "\"hp\": 151"));
+        Assert.NotEqual(original, Hash("relics.json", "\"armor\": 3", "\"armor\": 4"));
     }
 
     private static Dictionary<string, string> Files()
