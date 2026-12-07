@@ -134,7 +134,10 @@ public class HiddenVillageTests
         memory.Update();
         Assert.Equal(block.Block, memory.World.Get(bx, by, bz));
 
-        // A Kage house raised in the rider's sight but out of its reach does not show either.
+        // A Kage house raised in the rider's sight but out of its reach does not show either. The rider steps back east,
+        // so it looks that way (its sight is a cone the way it looks, VisionSystem.Cone.cs).
+        sim.Schedule(sim.Tick, new MoveCommand(1, new[] { scout }, hall.MaxX + 5, (hall.Z + hall.MaxZ) / 2));
+        Run(sim, 2 * Tps);
         var house = Place(sim, 0, "house", hall.MaxX + 12, hall.Z);
         var hb = house.Shape.Blocks.Where(t => t.Y >= 0).OrderBy(t => t.X).First();
         Run(sim, VisionSystem.UpdateTicks * 2);

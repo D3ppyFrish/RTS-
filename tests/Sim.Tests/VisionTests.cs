@@ -55,11 +55,65 @@ public class VisionTests
         // It walks east: what it leaves behind stays seen, but is no longer in sight.
         sim.Schedule(sim.Tick, new MoveCommand(0, new[] { scout }, 60, 20));
         for (int t = 0; t < 30 * Tps && vision.At(0, 60, 20) != Sight.Visible; t++) sim.Step();
-        Assert.True(sim.Units.X[sim.Units.IndexOf(scout)].FloorToInt() >= 52);
+        Assert.True(sim.Units.X[sim.Units.IndexOf(scout)].FloorToInt() >= 48); // its cone reaches 12 ahead
         Assert.Equal(Sight.Seen, vision.At(0, 20, 20));
         Assert.Equal(Sight.Visible, vision.At(0, 60, 20));
         Assert.Equal(Sight.Unseen, vision.At(0, 60, 40));
         Assert.True(vision.SeenColumns(0) > 2 * first);
+    }
+
+    [Fact]
+    public void AUnitThatHasLookedSomewhereSeesFurtherAheadInAConeButLittleBehind()
+    {
+        var sim = Flat();
+        var vision = sim.Vision;
+        var u = sim.Units;
+        int scout = sim.SpawnUnit(0, "spearman", 20, 40); // sight 8: ahead 12, all round 6
+        sim.Schedule(sim.Tick, new MoveCommand(0, new[] { scout }, 50, 40));
+        sim.Run(Tps);
+        int i = u.IndexOf(scout);
+        Assert.Equal(Rts.Sim.Units.UnitOrder.Move, u.Order[i]);
+        Assert.True(u.LookX[i] == VisionSystem.LookScale && Math.Abs(u.LookZ[i]) < 100, $"looks {u.LookX[i]},{u.LookZ[i]}");
+        Assert.True(vision.At(0, u.X[i].FloorToInt() + 11, u.Z[i].FloorToInt()) == Sight.Visible
+            || vision.At(0, u.X[i].FloorToInt() + 10, u.Z[i].FloorToInt()) == Sight.Visible); // walking, it sees well ahead
+
+        // It stops and keeps looking the way it went: further ahead than its sight, but little behind.
+        sim.Schedule(sim.Tick, new StopCommand(0, new[] { scout }));
+        sim.Run(2 * VisionSystem.UpdateTicks);
+        i = u.IndexOf(scout);
+        Assert.Equal(VisionSystem.LookScale, u.LookX[i]);
+        int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        Assert.Equal(Sight.Visible, vision.At(0, x + 12, z));
+        Assert.NotEqual(Sight.Visible, vision.At(0, x + 13, z));
+        Assert.Equal(Sight.Visible, vision.At(0, x + 5, z + 8)); // within 60° of ahead
+        Assert.NotEqual(Sight.Visible, vision.At(0, x + 2, z + 8)); // further off to the side than the cone
+        Assert.Equal(Sight.Visible, vision.At(0, x - 6, z)); // close behind
+        Assert.NotEqual(Sight.Visible, vision.At(0, x - 7, z)); // not far behind
+        Assert.Equal(Sight.Visible, vision.At(0, x, z + 6)); // close beside
+        Assert.NotEqual(Sight.Visible, vision.At(0, x, z - 7));
+    }
+
+    [Fact]
+    public void AUnitThatHasNotLookedAnyWaySeesAllRound()
+    {
+        var sim = Flat();
+        int scout = sim.SpawnUnit(0, "spearman", 40, 40);
+        sim.Run(VisionSystem.UpdateTicks);
+        Assert.Equal(0, sim.Units.LookX[sim.Units.IndexOf(scout)]);
+        foreach (var (dx, dz) in new[] { (8, 0), (-8, 0), (0, 8), (0, -8) })
+            Assert.Equal(Sight.Visible, sim.Vision.At(0, 40 + dx, 40 + dz));
+        Assert.NotEqual(Sight.Visible, sim.Vision.At(0, 49, 40));
+    }
+
+    [Fact]
+    public void TheConeTakesInSixtyDegreesEitherSide()
+    {
+        Assert.True(VisionSystem.InCone(10, 0, VisionSystem.LookScale, 0));
+        Assert.True(VisionSystem.InCone(5, 8, VisionSystem.LookScale, 0)); // 58°
+        Assert.False(VisionSystem.InCone(4, 8, VisionSystem.LookScale, 0)); // 63°
+        Assert.False(VisionSystem.InCone(-1, 0, VisionSystem.LookScale, 0));
+        Assert.True(VisionSystem.InCone(7, 7, VisionSystem.LookScale, VisionSystem.LookScale)); // along a diagonal
+        Assert.False(VisionSystem.InCone(-7, 7, VisionSystem.LookScale, VisionSystem.LookScale));
     }
 
     [Fact]
@@ -84,12 +138,12 @@ public class VisionTests
         Assert.False(vision.Hears(0, 20, 20));
         Assert.Equal(Sight.Visible, vision.At(1, 70, 70));
         Assert.True(vision.Close(1, 70, 70));
-        // Nothing of player 0's is in sight far beyond its unit's eight columns (it may have moved a step since the look).
+        // Nothing of player 0's is in sight far beyond its unit's twelve columns ahead (it may have moved a step since the look).
         int x = sim.Units.X[sim.Units.IndexOf(a)].FloorToInt(), z = sim.Units.Z[sim.Units.IndexOf(a)].FloorToInt();
         for (int cx = 0; cx < 96; cx++)
         for (int cz = 0; cz < 96; cz++)
             if (vision.At(0, cx, cz) == Sight.Visible)
-                Assert.True((cx - x) * (cx - x) + (cz - z) * (cz - z) <= 100, $"({cx}, {cz}) still in sight");
+                Assert.True((cx - x) * (cx - x) + (cz - z) * (cz - z) <= 14 * 14, $"({cx}, {cz}) still in sight");
     }
 
     [Fact]

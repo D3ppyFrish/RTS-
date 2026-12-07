@@ -259,6 +259,12 @@ public sealed class UnitStore
     /// <summary>Which way the formation faces (a unit vector), or zero.</summary>
     public Fix64[] FaceX = Array.Empty<Fix64>();
     public Fix64[] FaceZ = Array.Empty<Fix64>();
+    /// <summary>
+    /// Which way the unit last looked (whole numbers, the larger of the two 1024 long), or zero while it has not yet looked
+    /// any way: what its sight's cone points along under fog of war (issue #305, see <see cref="VisionSystem"/>).
+    /// </summary>
+    public int[] LookX = Array.Empty<int>();
+    public int[] LookZ = Array.Empty<int>();
     /// <summary>Fastest the unit walks on its formation move (blocks per tick, before roads): the slowest unit's speed.</summary>
     public Fix64[] SpeedCap = Array.Empty<Fix64>();
     /// <summary>
@@ -693,6 +699,7 @@ public sealed class UnitStore
         Molting[i] = Soft[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
+        LookX[i] = LookZ[i] = 0;
         return id;
     }
 
@@ -772,7 +779,7 @@ public sealed class UnitStore
             Mix(X[i].Raw); Mix(Z[i].Raw); Mix(Y[i]);
             Mix(Hp[i]); Mix((int)Order[i]); Mix(OrderX[i]); Mix(OrderZ[i]);
             Mix(Group[i]); Mix(ArriveRadius[i].Raw); Mix(Blocked[i]); Mix(Field[i]);
-            Mix(Formation[i] ? 1 : 0); Mix(SlotX[i].Raw); Mix(SlotZ[i].Raw); Mix(FaceX[i].Raw); Mix(FaceZ[i].Raw);
+            Mix(Formation[i] ? 1 : 0); Mix(SlotX[i].Raw); Mix(SlotZ[i].Raw); Mix(FaceX[i].Raw); Mix(FaceZ[i].Raw); Mix(LookX[i]); Mix(LookZ[i]);
             Mix(SpeedCap[i].Raw); Mix(Loose[i]); Mix(SlideX[i].Raw); Mix(SlideZ[i].Raw);
             Mix((int)Job[i]); Mix((int)Phase[i]); Mix(JobTarget[i]); Mix(JobX[i]); Mix(JobY[i]); Mix(JobZ[i]);
             Mix((int)JobBlock[i]); Mix(JobTimer[i]); Mix(JobStore[i]); Mix(JobRetry[i]); Mix(JobMisses[i]);
@@ -810,7 +817,7 @@ public sealed class UnitStore
         Group[to] = Group[from]; ArriveRadius[to] = ArriveRadius[from]; Blocked[to] = Blocked[from];
         Field[to] = Field[from];
         Formation[to] = Formation[from]; SlotX[to] = SlotX[from]; SlotZ[to] = SlotZ[from];
-        FaceX[to] = FaceX[from]; FaceZ[to] = FaceZ[from]; SpeedCap[to] = SpeedCap[from]; Loose[to] = Loose[from]; SlideX[to] = SlideX[from]; SlideZ[to] = SlideZ[from];
+        FaceX[to] = FaceX[from]; FaceZ[to] = FaceZ[from]; LookX[to] = LookX[from]; LookZ[to] = LookZ[from]; SpeedCap[to] = SpeedCap[from]; Loose[to] = Loose[from]; SlideX[to] = SlideX[from]; SlideZ[to] = SlideZ[from];
         Job[to] = Job[from]; Phase[to] = Phase[from]; JobTarget[to] = JobTarget[from];
         JobX[to] = JobX[from]; JobY[to] = JobY[from]; JobZ[to] = JobZ[from]; JobBlock[to] = JobBlock[from];
         JobTimer[to] = JobTimer[from]; JobStore[to] = JobStore[from]; JobRetry[to] = JobRetry[from]; JobMisses[to] = JobMisses[from];
@@ -852,7 +859,7 @@ public sealed class UnitStore
         Array.Resize(ref Group, capacity); Array.Resize(ref ArriveRadius, capacity); Array.Resize(ref Blocked, capacity);
         Array.Resize(ref Field, capacity);
         Array.Resize(ref Formation, capacity); Array.Resize(ref SlotX, capacity); Array.Resize(ref SlotZ, capacity);
-        Array.Resize(ref FaceX, capacity); Array.Resize(ref FaceZ, capacity); Array.Resize(ref SpeedCap, capacity); Array.Resize(ref SlideX, capacity); Array.Resize(ref SlideZ, capacity);
+        Array.Resize(ref FaceX, capacity); Array.Resize(ref FaceZ, capacity); Array.Resize(ref LookX, capacity); Array.Resize(ref LookZ, capacity); Array.Resize(ref SpeedCap, capacity); Array.Resize(ref SlideX, capacity); Array.Resize(ref SlideZ, capacity);
         Array.Resize(ref Loose, capacity);
         Array.Resize(ref Job, capacity); Array.Resize(ref Phase, capacity); Array.Resize(ref JobTarget, capacity);
         Array.Resize(ref JobX, capacity); Array.Resize(ref JobY, capacity); Array.Resize(ref JobZ, capacity);

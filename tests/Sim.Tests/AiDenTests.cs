@@ -20,7 +20,7 @@ public class AiDenTests
     /// with its starting units, and a cleared lair of <paramref name="monster"/> between them, seen by player 0 unless
     /// <paramref name="seen"/> is false.
     /// </summary>
-    private static (Simulation Sim, Lair Lair) Map(string faction, string monster, bool seen = true)
+    private static (Simulation Sim, Lair Lair) Map(string faction, string monster, bool seen = true, int denX = DenX)
     {
         var sim = TestWorlds.Sim(TestWorlds.Flat(256, 32, 256, Ground));
         sim.Fog = true;
@@ -30,13 +30,13 @@ public class AiDenTests
         sim.Map.Starts.Add(new StartArea(1, 230, Ground + 1, 128));
         sim.PlaceStartingBuildings();
         sim.SpawnStartingUnits(24);
-        var lair = sim.Monsters.Place(sim.Content.Unit(monster), DenX, DenZ) ?? throw new InvalidOperationException("no ground for the den");
+        var lair = sim.Monsters.Place(sim.Content.Unit(monster), denX, DenZ) ?? throw new InvalidOperationException("no ground for the den");
         foreach (int id in lair.Pack.ToArray()) sim.Units.Remove(id);
         sim.Step();
         Assert.True(lair.Cleared);
         if (seen)
         {
-            int scout = sim.SpawnUnit(0, "worker", DenX - 4, DenZ);
+            int scout = sim.SpawnUnit(0, "worker", denX - 4, DenZ);
             sim.Run(2);
             sim.Units.Remove(scout);
         }
@@ -106,7 +106,8 @@ public class AiDenTests
     [Fact]
     public void ItLeavesADenItHasNotSeenAndOneWithNoPrizeForItsFaction()
     {
-        var (unseen, lair) = Map("settlers", "wolf", seen: false);
+        // Further off than its units see ahead as they go about the town.
+        var (unseen, lair) = Map("settlers", "wolf", seen: false, denX: DenX + 20);
         var ai = new AiPlayer(0, 1, AiLevel.Hard);
         Play(unseen, ai, 3 * AiPlayer.ArmyTicks, () => false);
         Assert.Equal(Sight.Unseen, unseen.Vision.At(0, lair.X, lair.Z));
