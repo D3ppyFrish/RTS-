@@ -24,7 +24,8 @@ namespace Rts.Game;
 /// the selection box being dragged, and a line of key hints. The Surrender button just under the right
 /// end of the top bar asks first (surrender_yes, surrender_no); once the match is over for you it reads
 /// Results and opens the end of match panel again (see <see cref="MatchEndPanel"/>). Under the top bar on
-/// the left are the Idle workers button and the latest alerts (see <see cref="Alerts"/>).
+/// the left are the Idle workers button and the latest alerts (see <see cref="Alerts"/>); when the column would
+/// run down over the open build menu it moves to the menu's right.
 /// </summary>
 public partial class Hud : CanvasLayer
 {
@@ -137,6 +138,8 @@ public partial class Hud : CanvasLayer
     private Button _surrenderButton = null!;
     private Control _surrenderPanel = null!;
     private Alerts _alerts = null!;
+    // The row of city-state, rival and site buttons under the middle of the top bar.
+    private Control _underBar = null!;
     private LairClearedPopup _lairPopup = null!;
 
     /// <summary>The alerts column and idle workers button (see <see cref="Alerts"/>).</summary>
@@ -188,7 +191,7 @@ public partial class Hud : CanvasLayer
 
         _alerts = new Alerts();
         _alerts.Init(_sim, _control);
-        Place(_alerts, Control.LayoutPreset.TopLeft, 12, 54);
+        Place(_alerts, Control.LayoutPreset.TopLeft, AlertsLeft, AlertsTop);
         root.AddChild(_alerts);
 
         _lairPopup = new LairClearedPopup();
@@ -302,7 +305,37 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>The tabs' state for scripted checks.</summary>
-    public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)}";
+    public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)} " +
+                                    $"alerts_left={(int)_alerts.OffsetLeft} alerts_over_build={(AlertsOverBuild() ? 1 : 0)} " +
+                                    $"alerts_over_bar={(AlertsOverBar() ? 1 : 0)}";
+
+    /// <summary>Where the alerts column starts, under the top bar on the left.</summary>
+    private const float AlertsLeft = 12, AlertsTop = 54;
+
+    /// <summary>
+    /// Alerts never cover the build menu (issue #315): while the build menu is open and the alerts column, as long as
+    /// it is now, would reach down over it, the column moves to the right of the menu; otherwise it sits in the top
+    /// left corner, and below the row of buttons under the top bar if it would overlap them. Call every frame, after the alerts are refreshed.
+    /// </summary>
+    private void PlaceAlerts()
+    {
+        float height = _alerts.GetCombinedMinimumSize().Y;
+        var menu = _buildPanel.GetRect();
+        float left = _buildPanel.Visible && AlertsTop + height > menu.Position.Y - 4 ? menu.End.X + 8 : AlertsLeft;
+        // Moved right, it may run into the row of city-state and rival buttons under the top bar: then it goes below it.
+        var size = _alerts.GetCombinedMinimumSize();
+        var under = _underBar.GetRect();
+        float top = AlertsTop;
+        if (_underBar.GetCombinedMinimumSize().X > 0 && new Rect2(left, top, size).Intersects(under)) top = under.End.Y + 6;
+        _alerts.OffsetLeft = _alerts.OffsetRight = left;
+        _alerts.OffsetTop = _alerts.OffsetBottom = top;
+    }
+
+    /// <summary>For scripted tests: whether the alerts column overlaps the open build menu.</summary>
+    private bool AlertsOverBuild() => _buildPanel.Visible && _alerts.Visible && _alerts.GetRect().Intersects(_buildPanel.GetRect());
+
+    /// <summary>For scripted tests: whether the alerts column overlaps the row of buttons under the top bar.</summary>
+    private bool AlertsOverBar() => _underBar.GetCombinedMinimumSize().X > 0 && _alerts.GetRect().Intersects(_underBar.GetRect());
 
     private void BuildTopBar(Control root)
     {
@@ -446,6 +479,7 @@ public partial class Hud : CanvasLayer
         Place(under, Control.LayoutPreset.CenterTop, 0, 54);
         under.GrowHorizontal = Control.GrowDirection.Both;
         bar.GetParent().AddChild(under);
+        _underBar = under;
 
         _pauseButton = MakeButton("Pause");
         _pauseButton.Pressed += () => _clock.TogglePause();
@@ -1630,6 +1664,7 @@ public partial class Hud : CanvasLayer
         _box.Rect = _control.DragRect;
         _box.QueueRedraw();
         _alerts.Refresh(delta, _clock.Paused);
+        PlaceAlerts();
         // The tabs sit just above the key hints in the bottom right corner, however many lines they take, and the
         // minimap just above the tabs.
         _tabs.OffsetBottom = _tabs.OffsetTop = _toolLabel.Text.Length > 0 ? -10 - _toolLabel.Size.Y - 6 : -12;

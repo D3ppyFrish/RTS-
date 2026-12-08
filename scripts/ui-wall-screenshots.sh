@@ -128,7 +128,7 @@ wait 5
 shot $OUT/ui-tower-building.png
 ticks 800
 print
-drag 360,100 1450,780
+drag 520,100 1450,780
 wait 2
 clickworld 146,g,394 right
 ticks 800

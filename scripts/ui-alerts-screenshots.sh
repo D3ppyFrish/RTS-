@@ -4,7 +4,7 @@
 # with the camera on each; the workers build a house, a "House finished" alert shows, and clicking it with
 # the camera far away brings the camera back to the house. Then a battle (--battle): F2 selects your whole
 # army and none of your workers, then your army attack-moves into the enemy's: an under attack alert shows, and clicking it moves the camera to the
-# fight. Right-clicking an alert dismisses it (#310). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# fight. Right-clicking an alert dismisses it (#310). The alerts never cover the open build menu (#315). Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-alerts-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -61,6 +61,11 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
+for line in "${UI[@]}"; do
+  # Alerts never cover the open build menu or the row of buttons under the top bar (issue #315).
+  [ "$(field "$line" build_tab)" -eq 1 ] && [ "$(field "$line" alerts_over_build)" -eq 0 ] && [ "$(field "$line" alerts_over_bar)" -eq 0 ] \
+    || fail "the alerts cover the build menu or the buttons under the top bar: $line"
+done
 idle="$(field "${UI[0]}" idle)"
 [ "$idle" -ge 2 ] && [ "$(field "${UI[0]}" alerts)" -eq 0 ] || fail "the starting workers are not counted idle, or alerts show at the start: ${UI[0]}"
 [ "$(field "${UI[1]}" selected)" -eq 1 ] && [ "$(field "${UI[1]}" unit)" = worker ] || fail "the idle workers button did not select a worker: ${UI[1]}"
@@ -109,6 +114,11 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click in the battle"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines in the battle, got ${#UI[@]}"
+for line in "${UI[@]}"; do
+  # Alerts never cover the open build menu or the row of buttons under the top bar (issue #315).
+  [ "$(field "$line" build_tab)" -eq 1 ] && [ "$(field "$line" alerts_over_build)" -eq 0 ] && [ "$(field "$line" alerts_over_bar)" -eq 0 ] \
+    || fail "the alerts cover the build menu or the buttons under the top bar: $line"
+done
 [ "$(field "${UI[0]}" alerts)" -eq 0 ] || fail "alerts before the battle: ${UI[0]}"
 army="$(field "${UI[1]}" army)"
 [ "$army" -gt 0 ] && [ "$(field "${UI[1]}" selected)" -eq "$army" ] && [ "$(field "${UI[1]}" selected_workers)" -eq 0 ] \
