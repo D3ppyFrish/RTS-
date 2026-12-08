@@ -134,7 +134,8 @@ Controls:
 | . | select your next idle worker and look at it (as the Idle workers button does) |
 | F3 | hide or show the minimap |
 | F4, F5 | open or close the key hints along the bottom (the Controls tab under the minimap) and the build menu on the left (the Build tab); the build keys work with it closed, and both tabs remember whether they were open for your next match |
-| F2 | select all your combat units, leaving workers, caravans and carts out (as the Army button does) |
+| F2 | select all your combat units, leaving workers, caravans, carts and the town guard out (as the Army button does) |
+| Shift+F2 | select your soldiers set to defend a town, the ones guarding a town hall (as the Town guard button does) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |

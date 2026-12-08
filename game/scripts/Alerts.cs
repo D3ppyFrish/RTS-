@@ -6,7 +6,8 @@ namespace Rts.Game;
 
 /// <summary>
 /// The alerts column at the top left, under the top bar: an Idle workers button with how many of your
-/// workers have nothing to do (each click selects the next one; the . key does the same), and below it
+/// workers have nothing to do (each click selects the next one; the . key does the same), the Army button
+/// (F2) and, once you have any, the Town guard button (Shift+F2, issue #318), and below them
 /// your latest alerts, newest first, from the simulation's event log (see <see cref="EventLog"/>): your
 /// units or buildings under attack, a building finished, research done, a unit trained, a town hall lost,
 /// and an enemy town hall destroyed or taken. Clicking an alert moves the camera there; a cleared lair's also opens a
@@ -44,6 +45,7 @@ public partial class Alerts : VBoxContainer
     private PlayerControl _control = null!;
     private Button _idleButton = null!;
     private Button _armyButton = null!;
+    private Button _townGuardButton = null!;
     private readonly List<Alert> _alerts = new(); // newest first
     private readonly List<Button> _buttons = new();
     private long _lastSeq;
@@ -72,9 +74,18 @@ public partial class Alerts : VBoxContainer
         _armyButton.ToggleMode = false;
         _armyButton.AddThemeFontSizeOverride("font_size", 14);
         _armyButton.Alignment = HorizontalAlignment.Left;
-        _armyButton.TooltipText = "Your combat units: click (or press F2) to select them all, leaving workers out";
+        _armyButton.TooltipText = "Your combat units: click (or press F2) to select them all, leaving workers and the town guard out";
         _armyButton.Pressed += () => _control.SelectArmy();
         AddChild(_armyButton);
+
+        _townGuardButton = Hud.MakeButton("");
+        _townGuardButton.Name = "town_guard_button";
+        _townGuardButton.ToggleMode = false;
+        _townGuardButton.AddThemeFontSizeOverride("font_size", 14);
+        _townGuardButton.Alignment = HorizontalAlignment.Left;
+        _townGuardButton.TooltipText = "Your soldiers set to defend a town (guarding a town hall): click (or press Shift+F2) to select them all";
+        _townGuardButton.Pressed += () => _control.SelectTownGuard();
+        AddChild(_townGuardButton);
 
         for (int k = 0; k < MaxShown; k++)
         {
@@ -131,6 +142,9 @@ public partial class Alerts : VBoxContainer
         int army = _sim.Combat.ArmyUnits(PlayerControl.LocalPlayer).Count;
         _armyButton.Text = $"Army: {army}  [F2]";
         _armyButton.Disabled = army == 0;
+        int guard = _sim.Combat.TownDefenders(PlayerControl.LocalPlayer).Count;
+        _townGuardButton.Text = $"Town guard: {guard}  [Shift+F2]";
+        _townGuardButton.Visible = guard > 0; // only once you have handed soldiers to a town, so the column stays short
 
         foreach (var e in _sim.Events.After(_lastSeq, PlayerControl.LocalPlayer)) Add(e);
         _lastSeq = _sim.Events.NextSeq - 1;

@@ -4082,11 +4082,16 @@ last one it saw. Nothing in the simulation reads it, so it is not part of the st
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
-caravan, leaving out beaten monsters not yet ridden or recruited.
+caravan, leaving out beaten monsters not yet ridden or recruited and the town's defenders.
+`CombatSystem.TownDefenders` lists those defenders: the player's combat units guarding one of their own town
+halls (handed to its governor with Defend the town, or told to guard the hall), but not workers a watch bell
+called to arms. Any other order takes a defender off the hall and back into the army.
 
 In the game (`game/scripts/Alerts.cs`), under the top bar on the left, the Idle workers button shows how
 many of your workers are idle; each click (or the . key) selects the next one and moves the camera to
-it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all.
+it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all,
+leaving the town guard out, so the soldiers you set to defend a town stay home when you send the army off.
+Once you have any, the Town guard button under it shows how many; a click (or Shift+F2) selects them.
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings
 finished and town halls won, blue for research. Clicking one moves the camera to where it happened; a
 cleared lair's also opens a pop-up in the middle of the screen (`LairClearedPopup.cs`) with the lair's lore,
