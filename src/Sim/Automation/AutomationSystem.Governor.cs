@@ -21,7 +21,8 @@ namespace Rts.Sim.Automation;
 ///    barracks. Defence wants a barracks, then a watchtower at each of the four corners
 ///    <see cref="TowerRing"/> columns out from the hall, those facing the most dry land first (see
 ///    <see cref="CornersByLand"/>). Every building is placed leaving room for upgrades (see
-///    <see cref="LeavesRoomToGrow"/>).
+///    <see cref="LeavesRoomToGrow"/>). After the house and the farm, any focus wants a quarry when stone runs
+///    short; with nothing else wanted, a Defence governor walls the town (see AutomationSystem.GovernorWalls.cs).
 /// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/>.
 ///    With Army or Defence, each barracks in the settlement with nothing queued trains a soldier: Army the
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
@@ -119,6 +120,7 @@ public sealed partial class AutomationSystem
                 }
                 else saving = true;
             }
+            else if (focus == GovernorFocus.Defence && LayWall(p, s, cx, cz)) Refresh();
         }
 
         // A worker at the hall, while the player has fewer than the focus wants.
@@ -269,6 +271,8 @@ public sealed partial class AutomationSystem
         bool foodShort = s.Stock[(int)Good.Food] < FoodShort;
         if (foodShort && s.FreeFarmSlots == 0 && s.FarmSlots < Math.Max(2, s.Workers / 3)
             && (def = Unlocked(p, BuildingKind.Farm)) != null && Room(p, def, hall, out x, out z))
+            return (def, x, z);
+        if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Room(p, def, hall, out x, out z))
             return (def, x, z);
 
         switch (focus)
