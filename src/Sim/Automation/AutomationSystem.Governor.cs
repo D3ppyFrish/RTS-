@@ -19,7 +19,9 @@ namespace Rts.Sim.Automation;
 ///    Growth wants a storehouse out at the edge of the settlement once the player has
 ///    <see cref="StorehouseWorkers"/> workers, then a smelter once there is iron ore to smelt. Army wants a
 ///    barracks. Defence wants a barracks, then a watchtower at each of the four corners
-///    <see cref="TowerRing"/> columns out from the hall.
+///    <see cref="TowerRing"/> columns out from the hall, those facing the most dry land first (see
+///    <see cref="CornersByLand"/>). Every building is placed leaving room for upgrades (see
+///    <see cref="LeavesRoomToGrow"/>).
 /// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/>.
 ///    With Army or Defence, each barracks in the settlement with nothing queued trains a soldier: Army the
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
@@ -51,6 +53,8 @@ public sealed partial class AutomationSystem
     public const int TowerRing = 9;
     /// <summary>How far (columns) from each corner spot a Defence governor looks for room for its watchtower.</summary>
     public const int TowerSlack = 4;
+    /// <summary>How far (columns from the hall's middle) a Defence governor looks for dry land when choosing which corners get towers first.</summary>
+    public const int TowerLook = 32;
 
     /// <summary>The workers a governor's hall trains up to, by focus.</summary>
     public static int WorkerTarget(GovernorFocus focus) => focus switch
@@ -272,7 +276,7 @@ public sealed partial class AutomationSystem
             case GovernorFocus.Growth:
                 if (s.Workers >= StorehouseWorkers && !HasNear(p, BuildingKind.Storehouse, cx, cz, GovernRadius)
                     && (def = Unlocked(p, BuildingKind.Storehouse)) != null
-                    && FindRoom(p, def, cx, cz, GovernRadius, out x, out z, (bx, bz) => Far(def, bx, bz, cx, cz, StorehouseRing)))
+                    && FindRoom(p, def, cx, cz, GovernRadius, out x, out z, (bx, bz) => Far(def, bx, bz, cx, cz, StorehouseRing), growRoom: true))
                     return (def, x, z);
                 if (!s.Smelter && s.Stock[(int)Good.IronOre] >= SmelterOre && !HasNear(p, BuildingKind.Smelter, cx, cz, GovernRadius)
                     && (def = Unlocked(p, BuildingKind.Smelter)) != null && Room(p, def, hall, out x, out z))
@@ -283,15 +287,71 @@ public sealed partial class AutomationSystem
                     && Room(p, def, hall, out x, out z))
                     return (def, x, z);
                 if (focus == GovernorFocus.Defence && (def = Unlocked(p, BuildingKind.Tower)) != null)
-                    foreach (var (dx, dz) in TowerCorners)
+                    foreach (var (dx, dz) in CornersByLand(cx, cz))
                     {
                         int tx = cx + dx * TowerRing, tz = cz + dz * TowerRing;
                         if (HasNear(p, BuildingKind.Tower, tx, tz, TowerSlack + 1)) continue;
-                        if (FindRoom(p, def, tx, tz, TowerSlack, out x, out z)) return (def, x, z);
+                        if (FindRoom(p, def, tx, tz, TowerSlack, out x, out z, growRoom: true)) return (def, x, z);
                     }
                 break;
         }
         return (null, 0, 0);
+    }
+
+    /// <summary>
+    /// The four tower corners, those that face the most dry land first (see <see cref="LandBeyond"/>): enemies
+    /// on foot come from there, not across water. Ties keep the order of <see cref="TowerCorners"/>.
+    /// </summary>
+    private (int Dx, int Dz)[] CornersByLand(int cx, int cz)
+    {
+        var land = new int[TowerCorners.Length];
+        var order = new int[TowerCorners.Length];
+        for (int k = 0; k < order.Length; k++)
+        {
+            order[k] = k;
+            land[k] = LandBeyond(cx, cz, TowerCorners[k].Dx, TowerCorners[k].Dz);
+        }
+        // A stable insertion sort, most land first.
+        for (int i = 1; i < order.Length; i++)
+            for (int j = i; j > 0 && land[order[j]] > land[order[j - 1]]; j--)
+                (order[j], order[j - 1]) = (order[j - 1], order[j]);
+        var corners = new (int, int)[order.Length];
+        for (int k = 0; k < order.Length; k++) corners[k] = TowerCorners[order[k]];
+        return corners;
+    }
+
+    /// <summary>
+    /// Columns of dry land (their top is solid ground, not water, ice or lava) in the quarter of the map
+    /// that way (<paramref name="dx"/>, <paramref name="dz"/>) from the hall's middle, from
+    /// <see cref="TowerRing"/> out to <see cref="TowerLook"/> columns away. Off the map counts as none.
+    /// </summary>
+    private int LandBeyond(int cx, int cz, int dx, int dz)
+    {
+        var w = World;
+        int n = 0;
+        long near = (long)TowerRing * TowerRing, far = (long)TowerLook * TowerLook;
+        for (int a = 0; a <= TowerLook; a++)
+        for (int b = 0; b <= TowerLook; b++)
+        {
+            long d = (long)a * a + (long)b * b;
+            if (d < near || d > far) continue;
+            int x = cx + dx * a, z = cz + dz * b;
+            if (x < 0 || z < 0 || x >= w.SizeX || z >= w.SizeZ) continue;
+            if (DryLand(w, x, z)) n++;
+        }
+        return n;
+    }
+
+    /// <summary>True if the column's highest block is solid ground units can walk on, not water, ice or lava.</summary>
+    private static bool DryLand(VoxelWorld w, int x, int z)
+    {
+        for (int y = w.SizeY - 1; y >= 0; y--)
+        {
+            var t = w.Get(x, y, z);
+            if (t == BlockType.Air || BlockInfo.IsLeaves(t)) continue;
+            return t is not (BlockType.Water or BlockType.Ice or BlockType.Lava) && BlockInfo.CanStandOn(t);
+        }
+        return false;
     }
 
     /// <summary>True if a building with its corner at (x, z) has its middle at least <paramref name="ring"/> columns from (cx, cz).</summary>

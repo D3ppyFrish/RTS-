@@ -727,19 +727,23 @@ public sealed partial class AutomationSystem
 
     /// <summary>
     /// The nearest spot to the middle of the town hall, ring by ring out to <see cref="PlanRadius"/>, where
-    /// the building fits without standing in front of a door or having its own door blocked.
+    /// the building fits without standing in front of a door or having its own door blocked, leaving every
+    /// building room to grow through its upgrades (see <see cref="LeavesRoomToGrow"/>).
     /// </summary>
     private bool Room(int p, BuildingDef def, Building hall, out int bx, out int bz) =>
-        FindRoom(p, def, hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2, PlanRadius, out bx, out bz);
+        FindRoom(p, def, hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2, PlanRadius, out bx, out bz, growRoom: true);
 
     /// <summary>
     /// The corner of the building's footprint nearest to having its middle on column (cx, cz), ring by ring
     /// out to <paramref name="radius"/> columns, where the player can put it now (see
     /// <see cref="EconomySystem.CanPlace"/>) without it standing in front of a door or having its own door
     /// blocked. False if there is no such spot. Computer players place their buildings with this too, and
-    /// can rule spots out with <paramref name="allowed"/> (given the footprint's corner).
+    /// can rule spots out with <paramref name="allowed"/> (given the footprint's corner). With
+    /// <paramref name="growRoom"/>, only spots that leave every building room for all its upgrades count (see
+    /// <see cref="LeavesRoomToGrow"/>).
     /// </summary>
-    public bool FindRoom(int p, BuildingDef def, int cx, int cz, int radius, out int bx, out int bz, Func<int, int, bool>? allowed = null)
+    public bool FindRoom(int p, BuildingDef def, int cx, int cz, int radius, out int bx, out int bz, Func<int, int, bool>? allowed = null,
+        bool growRoom = false)
     {
         bx = bz = -1;
         for (int r = 1; r <= radius; r++)
@@ -755,6 +759,7 @@ public sealed partial class AutomationSystem
                     int x = cx + dx - def.SizeX / 2, z = cz + dz - def.SizeZ / 2;
                     if (allowed != null && !allowed(x, z)) continue;
                     if (Economy.CanPlace(p, def, x, z, out _) != PlaceResult.Ok || BlocksDoor(def, x, z)) continue;
+                    if (growRoom && !LeavesRoomToGrow(def, x, z)) continue;
                     best = d;
                     (bx, bz) = (x, z);
                 }
@@ -762,6 +767,45 @@ public sealed partial class AutomationSystem
             if (best != long.MaxValue) return true;
         }
         return false;
+    }
+
+    /// <summary>Most upgrade tiers followed when working out how big a building grows.</summary>
+    private const int MaxTiers = 8;
+
+    /// <summary>
+    /// The columns a building of <paramref name="def"/> with its corner at (x, z) is planned to grow to: a town
+    /// hall through every upgrade in the data (to a castle keep), anything else through its next upgrade (a house
+    /// to a large house), so a town does not sprawl for manors it may never build. Each bigger tier grows from
+    /// its middle, as <see cref="Building.CornerOf"/> does.
+    /// </summary>
+    public static (int X0, int Z0, int X1, int Z1) Grown(BuildingDef def, int x, int z)
+    {
+        var d = def;
+        int tiers = def.Kind == BuildingKind.TownHall ? MaxTiers : 1;
+        for (int k = 0; k < tiers && d.Upgrade is { } to; k++)
+        {
+            x -= (to.SizeX - d.SizeX) / 2;
+            z -= (to.SizeZ - d.SizeZ) / 2;
+            d = to;
+        }
+        return (x, z, x + d.SizeX - 1, z + d.SizeZ - 1);
+    }
+
+    /// <summary>
+    /// True if a building of <paramref name="def"/> with its corner at (x, z) leaves room for upgrades: once
+    /// both have grown as <see cref="Grown"/> plans, it and each other building still keep the column's gap an
+    /// upgrade that grows needs (see <see cref="EconomySystem.CanUpgrade"/>), and it is still on the map.
+    /// </summary>
+    private bool LeavesRoomToGrow(BuildingDef def, int x, int z)
+    {
+        var (x0, z0, x1, z1) = Grown(def, x, z);
+        if (x0 < 1 || z0 < 1 || x1 > World.SizeX - 2 || z1 > World.SizeZ - 2) return false;
+        foreach (var b in Buildings.All)
+        {
+            var (ox0, oz0, ox1, oz1) = Grown(b.Def, b.X, b.Z);
+            if (Overlap(x0 - 1, z0 - 1, x1 + 1, z1 + 1, ox0, oz0, ox1, oz1)) return false;
+        }
+        return true;
     }
 
     /// <summary>True if a building with its corner at (x, z) would stand in front of a door, or have another building in front of its own.</summary>

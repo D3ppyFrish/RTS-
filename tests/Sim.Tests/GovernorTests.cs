@@ -148,6 +148,81 @@ public class GovernorTests
         Assert.True(soldiers.Count(id => id == "archer") > soldiers.Count / 2, string.Join(",", soldiers));
     }
 
+    /// <summary>
+    /// Fails if any two of the player's buildings would come within a column of each other once both had grown
+    /// as the governor plans (the gap an upgrade that grows needs).
+    /// </summary>
+    private static void AssertRoomToGrow(Simulation sim, int owner)
+    {
+        var mine = sim.Buildings.All.Where(b => b.Owner == owner && !b.Def.IsWall).ToList();
+        foreach (var a in mine)
+        foreach (var b in mine)
+        {
+            if (a.Id >= b.Id) continue;
+            var (ax0, az0, ax1, az1) = AutomationSystem.Grown(a.Def, a.X, a.Z);
+            var (bx0, bz0, bx1, bz1) = AutomationSystem.Grown(b.Def, b.X, b.Z);
+            bool close = ax0 - 1 <= bx1 && ax1 + 1 >= bx0 && az0 - 1 <= bz1 && az1 + 1 >= bz0;
+            Assert.False(close, $"{a.Def.Id} at ({a.X}, {a.Z}) and {b.Def.Id} at ({b.X}, {b.Z}) leave no room to grow");
+        }
+    }
+
+    [Fact]
+    public void TheGovernorLeavesTheTownHallRoomToBeUpgradedToACastleKeep()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 32, 64, 3)); // tall enough for a castle keep
+        var hall = Place(sim, 0, "town_hall", 20, 20);
+        hall.Stock[(int)Good.Wood] = 5000;
+        hall.Stock[(int)Good.Food] = 5000;
+        hall.Stock[(int)Good.Stone] = 2000;
+        hall.Stock[(int)Good.Iron] = 100;
+        for (int k = 0; k < 6; k++) sim.SpawnUnit(0, "worker", 18 + k, 32);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
+        RunUntil(sim, () => Count(sim, 0, BuildingKind.Tower, built: true) == 4 && Count(sim, 0, BuildingKind.House, built: true) >= 2,
+            15 * 60 * Tps, "houses, a barracks and four watchtowers");
+        AssertRoomToGrow(sim, 0);
+
+        // The hall is upgraded twice where it stands: to a great hall, then (with masonry) a castle keep.
+        sim.Schedule(sim.Tick, new GovernCommand(0, hall.Id, GovernorFocus.None));
+        sim.Economy.Grant(0, sim.Content.Tech("masonry"));
+        var workers = Enumerable.Range(0, sim.Units.Count)
+            .Where(i => sim.Units.Owner[i] == 0 && sim.Content.Units[sim.Units.Def[i]].Role == UnitRole.Worker)
+            .Select(i => sim.Units.Id[i]).ToArray();
+        foreach (var next in new[] { "great_hall", "castle_keep" })
+        {
+            sim.Step();
+            Assert.Equal(PlaceResult.Ok, sim.Economy.CanUpgrade(hall));
+            sim.Schedule(sim.Tick, new UpgradeCommand(0, workers, hall.Id));
+            RunUntil(sim, () => hall.Def.Id == next && hall.Upgrade == null, 10 * 60 * Tps, $"the {next}");
+        }
+    }
+
+    [Fact]
+    public void TheFirstWatchtowersFaceTheLandNotTheSea()
+    {
+        // The hall's middle is at (48, 48); east of column 62 is sea, so the eastern corners face mostly water.
+        var w = TestWorlds.Flat(96, 16, 96, 3);
+        TestWorlds.Box(w, 63, 1, 0, 95, 3, 95, BlockType.Water);
+        var sim = TestWorlds.Sim(w);
+        var hall = Place(sim, 0, "town_hall", 45, 45);
+        hall.Stock[(int)Good.Wood] = 3000;
+        hall.Stock[(int)Good.Food] = 3000;
+        hall.Stock[(int)Good.Stone] = 500;
+        for (int k = 0; k < 6; k++) sim.SpawnUnit(0, "worker", 43 + k, 55);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
+        int cx = hall.X + hall.Def.SizeX / 2;
+        var towers = new List<int>(); // the side (west -1, east 1) of each tower, in the order they were placed
+        RunUntil(sim, () =>
+        {
+            foreach (var b in sim.Buildings.All)
+                if (b.Owner == 0 && b.Def.IsTower && !b.Planned && !towers.Contains(b.Id)) towers.Add(b.Id);
+            return towers.Count >= 3;
+        }, 12 * 60 * Tps, "three watchtowers");
+        int Side(int id) { var b = sim.Buildings.Get(id)!; return Math.Sign(b.X + b.Def.SizeX / 2 - cx); }
+        Assert.Equal(-1, Side(towers[0]));
+        Assert.Equal(-1, Side(towers[1]));
+        Assert.Equal(1, Side(towers[2])); // the sea side still gets its towers, last
+    }
+
     [Fact]
     public void TakingTheGovernorAwayStopsItsOrders()
     {
@@ -197,6 +272,9 @@ public class GovernorTests
         Assert.True(Count(sim, 0, BuildingKind.Farm, built: true) >= 2, "farms");
         Assert.True(Count(sim, 0, BuildingKind.Storehouse) >= 1, "a storehouse");
         Assert.Equal(0, Count(sim, 0, BuildingKind.Barracks));
+        AssertRoomToGrow(sim, 0);
+        var hall = sim.Economy.TownHall(0)!;
+        Assert.NotEqual(PlaceResult.Blocked, sim.Economy.CanUpgrade(hall));
         Assert.Contains(given, g => g.Command is AutomateCommand);
         Assert.Contains(given, g => g.Command is TrainCommand { Unit: "worker" });
     }
