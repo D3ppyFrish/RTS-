@@ -255,6 +255,8 @@ public sealed class CommandLog
                 PatrolCommand pa => pa.Y < 0
                     ? string.Create(ci, $"{tick} patrol {pa.PlayerId} {pa.X} {pa.Z} {Ids(pa.Units)}")
                     : string.Create(ci, $"{tick} patrol {pa.PlayerId} {pa.X} {pa.Z} {Ids(pa.Units)} {pa.Y}"),
+                ExploreCommand ex => string.Create(ci, $"{tick} explore {ex.PlayerId} {Ids(ex.Units)}"),
+                PatrolAreaCommand pr => string.Create(ci, $"{tick} patrol-area {pr.PlayerId} {pr.X1} {pr.Z1} {pr.X2} {pr.Z2} {Ids(pr.Units)}"),
                 GuardCommand gd => string.Create(ci, $"{tick} guard {gd.PlayerId} {gd.Unit} {gd.Building} {Ids(gd.Units)}"),
                 RallyCommand ra => string.Create(ci, $"{tick} rally {ra.PlayerId} {ra.Building} {ra.X} {ra.Z} {ra.Y}"),
                 RampCommand rc => string.Create(ci, $"{tick} ramp {rc.PlayerId} {rc.X1} {rc.Z1} {rc.X2} {rc.Z2} {Ids(rc.Units)}"),
@@ -441,6 +443,8 @@ public sealed class CommandLog
                                 f.Length > 6 ? Int(f[6]) : -1),
                             "patrol" => new PatrolCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4]),
                                 f.Length > 6 ? Int(f[6]) : -1),
+                            "explore" => new ExploreCommand(Int(f[2]), ParseIds(f[3])),
+                            "patrol-area" => new PatrolAreaCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "ramp" => new RampCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "ladder" => new LadderCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "dam" => new DamCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
