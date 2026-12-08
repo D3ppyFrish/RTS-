@@ -20,7 +20,7 @@ namespace Rts.Sim.Automation;
 ///    <see cref="StorehouseWorkers"/> workers, then a smelter once there is iron ore to smelt. Army wants a
 ///    barracks. Defence wants a barracks, then a watchtower at each of the four corners
 ///    <see cref="TowerRing"/> columns out from the hall, those facing the most dry land first (see
-///    <see cref="CornersByLand"/>). Every building is placed leaving room for all upgrades (see
+///    <see cref="CornersByLand"/>). Every building is placed leaving room for upgrades (see
 ///    <see cref="LeavesRoomToGrow"/>).
 /// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/>.
 ///    With Army or Defence, each barracks in the settlement with nothing queued trains a soldier: Army the

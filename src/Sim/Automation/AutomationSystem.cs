@@ -773,13 +773,16 @@ public sealed partial class AutomationSystem
     private const int MaxTiers = 8;
 
     /// <summary>
-    /// The columns a building of <paramref name="def"/> with its corner at (x, z) takes once it has had every
-    /// upgrade in the data: each bigger tier grows from its middle, as <see cref="Building.CornerOf"/> does.
+    /// The columns a building of <paramref name="def"/> with its corner at (x, z) is planned to grow to: a town
+    /// hall through every upgrade in the data (to a castle keep), anything else through its next upgrade (a house
+    /// to a large house), so a town does not sprawl for manors it may never build. Each bigger tier grows from
+    /// its middle, as <see cref="Building.CornerOf"/> does.
     /// </summary>
     public static (int X0, int Z0, int X1, int Z1) Grown(BuildingDef def, int x, int z)
     {
         var d = def;
-        for (int k = 0; k < MaxTiers && d.Upgrade is { } to; k++)
+        int tiers = def.Kind == BuildingKind.TownHall ? MaxTiers : 1;
+        for (int k = 0; k < tiers && d.Upgrade is { } to; k++)
         {
             x -= (to.SizeX - d.SizeX) / 2;
             z -= (to.SizeZ - d.SizeZ) / 2;
@@ -789,8 +792,8 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>
-    /// True if a building of <paramref name="def"/> with its corner at (x, z) leaves room for every upgrade:
-    /// once both have grown to their last tier, it and each other building still keep the column's gap an
+    /// True if a building of <paramref name="def"/> with its corner at (x, z) leaves room for upgrades: once
+    /// both have grown as <see cref="Grown"/> plans, it and each other building still keep the column's gap an
     /// upgrade that grows needs (see <see cref="EconomySystem.CanUpgrade"/>), and it is still on the map.
     /// </summary>
     private bool LeavesRoomToGrow(BuildingDef def, int x, int z)

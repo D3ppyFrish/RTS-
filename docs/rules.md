@@ -976,9 +976,10 @@ its commands played back ends the same. An order of the player's always comes fi
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
-  houses and farms put up for all-automatic workers) leaves every building room for all its upgrades: it puts
-  nothing where, once both had their last upgrade, the two would not keep the column's gap a growing upgrade
-  needs, so a town hall can still become a great hall and a castle keep. The hall trains workers up to 30
+  houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
+  both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
+  every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building

@@ -149,8 +149,8 @@ public class GovernorTests
     }
 
     /// <summary>
-    /// Fails if any two of the player's buildings would come within a column of each other once both had every
-    /// upgrade in the data (the gap an upgrade that grows needs).
+    /// Fails if any two of the player's buildings would come within a column of each other once both had grown
+    /// as the governor plans (the gap an upgrade that grows needs).
     /// </summary>
     private static void AssertRoomToGrow(Simulation sim, int owner)
     {
