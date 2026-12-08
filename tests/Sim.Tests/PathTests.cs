@@ -215,10 +215,11 @@ public class PathTests
     public void UnitsStuckInAPitGiveUpWithoutTheSearchCombingTheMap()
     {
         var w = TestWorlds.Flat(256, 16, 256);
-        TestWorlds.Box(w, 100, 2, 100, 101, 3, 100, BlockType.Air); // two blocks deep: easy to fall in, no way out
+        // Three blocks deep: easy to fall in, no way out (two deep it would scramble up, see LedgeTests).
+        TestWorlds.Box(w, 100, 1, 100, 101, 3, 100, BlockType.Air);
         var sim = TestWorlds.Sim(w);
         int stuck = sim.SpawnUnit(0, "worker", 100, 100);
-        Assert.Equal(2, sim.Units.Y[sim.Units.IndexOf(stuck)]);
+        Assert.Equal(1, sim.Units.Y[sim.Units.IndexOf(stuck)]);
         var group = SpawnGroup(sim, 5, 110, 100);
         sim.Schedule(0, new MoveCommand(0, group.Append(stuck).ToArray(), 200, 200));
         sim.Step();

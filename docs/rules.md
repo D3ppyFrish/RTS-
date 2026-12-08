@@ -275,6 +275,15 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   height), and stops there.
 - **Climbing down**: a unit on top of a wall, gate or tower, or on the roof of any other building, sent
   somewhere it cannot walk to from up there, climbs down on the side nearest to where it is going.
+- **Scrambling up** (#319): a unit sent somewhere it cannot walk to, standing on a ledge or in a hole it can walk
+  to 1024 places from or fewer (a river bank's sandy strip under a bank two blocks high, the floor of a shallow
+  pit), scrambles up a bank of natural ground two blocks high beside it (never a wall or a building's face, never
+  on a diagonal, never three blocks: a chasm still holds whoever falls in) onto ground it can walk on from, and
+  carries on. If the nearest such bank is not beside it, it walks to the bank's foot first and scrambles up when
+  next sent on. Workers and sappers in a hole too deep for that dig out (below).
+- **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
+  nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
+  stop short on the bank above.
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
   to the nearest ground outside, and stops once it can walk on. An automatic worker then takes up work

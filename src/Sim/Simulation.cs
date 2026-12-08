@@ -88,6 +88,8 @@ public sealed class Simulation
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
+    /// <summary>Moves units each tick (see <see cref="UnitMovement"/>).</summary>
+    public UnitMovement Movement => _movement;
     private int _nextGroup = 1;
     private Replay.CommandLog? _recording;
     private bool _fog;
