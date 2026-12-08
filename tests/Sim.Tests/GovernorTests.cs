@@ -476,4 +476,110 @@ public class GovernorTests
         Assert.Equal(tower, sim.Economy.WallUnder(i));
         Assert.True(sim.Combat.TownGuard(i));
     }
+
+    [Fact]
+    public void AGovernorPutsUpAQuarryWhenStoneRunsShort()
+    {
+        var (sim, hall) = Town(wood: 2000, food: 3000);
+        hall.Stock[(int)Good.Stone] = 0;
+        for (int k = 0; k < AutomationSystem.QuarryWorkers - 1; k++) sim.SpawnUnit(0, "worker", 18 + k, 30);
+        Place(sim, 0, "house", 40, 20);
+        Place(sim, 0, "house", 40, 26);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Army));
+        sim.Run(AutomationSystem.GovernTicks * 2);
+        Assert.Equal(0, Count(sim, 0, BuildingKind.Quarry)); // too few workers yet
+
+        sim.SpawnUnit(0, "worker", 30, 30);
+        RunUntil(sim, () => Count(sim, 0, BuildingKind.Quarry) == 1, 3 * 60 * Tps, "a quarry");
+        var quarry = sim.Buildings.All.Single(b => b.Owner == 0 && b.Def.IsQuarry);
+        Assert.Equal("quarry", quarry.Def.Id);
+        RunUntil(sim, () => quarry.Active, 3 * 60 * Tps, "the quarry to be built");
+        RunUntil(sim, () => sim.Economy.Stock(0, Good.Stone) > 0, 3 * 60 * Tps, "stone from the quarry");
+        sim.Run(60 * Tps);
+        Assert.Equal(1, Count(sim, 0, BuildingKind.Quarry)); // one is enough
+    }
+
+    [Fact]
+    public void NoQuarryWhileThereIsStoneEnough()
+    {
+        var (sim, hall) = Town(wood: 2000, food: 3000);
+        hall.Stock[(int)Good.Stone] = 10 * AutomationSystem.QuarryStone; // plenty, even after what the town spends of it
+        for (int k = 0; k < AutomationSystem.QuarryWorkers + 2; k++) sim.SpawnUnit(0, "worker", 18 + k % 8, 30 + k / 8);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Run(60 * Tps);
+        Assert.Equal(0, Count(sim, 0, BuildingKind.Quarry));
+    }
+
+    /// <summary>
+    /// Player 0's town hall with its middle at (63, 63) on a 128-column flat map, with goods, a Defence governor,
+    /// <see cref="AutomationSystem.WallWorkers"/> workers, a barracks and the four watchtowers already up. With
+    /// <paramref name="seaFrom"/>, the map is water from that column east.
+    /// </summary>
+    private static (Simulation Sim, int Cx, int Cz) WalledTown(int seaFrom = 0)
+    {
+        var w = TestWorlds.Flat(128, 16, 128, 3);
+        if (seaFrom > 0) TestWorlds.Box(w, seaFrom, 1, 0, 127, 3, 127, BlockType.Water);
+        var sim = TestWorlds.Sim(w);
+        var hall = Place(sim, 0, "town_hall", 60, 60);
+        hall.Stock[(int)Good.Wood] = 5000;
+        hall.Stock[(int)Good.Food] = 5000;
+        hall.Stock[(int)Good.Stone] = 500;
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
+        Place(sim, 0, "barracks", cx - 3, cz + 12);
+        foreach (var (dx, dz) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+            Place(sim, 0, "watchtower", cx + dx * AutomationSystem.TowerRing - 1, cz + dz * AutomationSystem.TowerRing - 1);
+        for (int k = 0; k < AutomationSystem.WallWorkers; k++) sim.SpawnUnit(0, "worker", cx - 6 + k, cz + 6);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
+        return (sim, cx, cz);
+    }
+
+    /// <summary>Player 0's walls and gates (not plans) on the ring round (cx, cz).</summary>
+    private static List<Building> RingWalls(Simulation sim, int cx, int cz) =>
+        sim.Buildings.All.Where(b => b.Owner == 0 && b.Def.IsWall && !b.Planned
+            && Math.Max(Math.Abs(b.X - cx), Math.Abs(b.Z - cz)) == AutomationSystem.WallRing).ToList();
+
+    /// <summary>The side (-1 or 1 along x or z) of the ring a wall column stands on.</summary>
+    private static (int, int) SideOf(Building b, int cx, int cz)
+    {
+        int R = AutomationSystem.WallRing;
+        if (b.Z == cz - R) return (0, -1);
+        if (b.Z == cz + R) return (0, 1);
+        return (Math.Sign(b.X - cx), 0);
+    }
+
+    [Fact]
+    public void ADefenceGovernorWallsTheTownWithAGateInEachSide()
+    {
+        var (sim, cx, cz) = WalledTown();
+        RunUntil(sim, () => RingWalls(sim, cx, cz).Select(b => SideOf(b, cx, cz)).Distinct().Count() == 4, 10 * 60 * Tps, "walls on every side");
+        RunUntil(sim, () => RingWalls(sim, cx, cz).All(b => b.Active), 10 * 60 * Tps, "the wall to be built");
+        var walls = RingWalls(sim, cx, cz);
+        int side = 2 * AutomationSystem.WallRing + 1;
+        Assert.Equal(4 * side - 4, walls.Count); // closed all round
+        foreach (var g in walls.Where(b => b.Def.Kind == BuildingKind.Gate).GroupBy(b => SideOf(b, cx, cz)))
+            Assert.Equal(AutomationSystem.WallGate, g.Count());
+        Assert.Equal(4, walls.Where(b => b.Def.Kind == BuildingKind.Gate).Select(b => SideOf(b, cx, cz)).Distinct().Count());
+        // Nothing else of the town stands on or beyond the wall.
+        Assert.All(sim.Buildings.All.Where(b => b.Owner == 0 && !b.Def.IsWall),
+            b => Assert.True(Math.Max(Math.Abs(b.X - cx), Math.Abs(b.Z - cz)) < AutomationSystem.WallRing
+                && Math.Max(Math.Abs(b.MaxX - cx), Math.Abs(b.MaxZ - cz)) < AutomationSystem.WallRing, $"{b.Def.Id} at {b.X},{b.Z}"));
+    }
+
+    [Fact]
+    public void TheWallGoesUpTowardTheEnemyFirst()
+    {
+        var (sim, cx, cz) = WalledTown();
+        Place(sim, 1, "storehouse", 112, 70); // east of the town, in sight with no fog
+        RunUntil(sim, () => RingWalls(sim, cx, cz).Count > 0, 10 * 60 * Tps, "the first wall");
+        Assert.All(RingWalls(sim, cx, cz), b => Assert.Equal((1, 0), SideOf(b, cx, cz)));
+    }
+
+    [Fact]
+    public void ASideFacingTheSeaIsLeftOpen()
+    {
+        var (sim, cx, cz) = WalledTown(seaFrom: 88);
+        RunUntil(sim, () => RingWalls(sim, cx, cz).Select(b => SideOf(b, cx, cz)).Distinct().Count() == 3, 10 * 60 * Tps, "walls on the land sides");
+        sim.Run(2 * 60 * Tps);
+        Assert.DoesNotContain(RingWalls(sim, cx, cz), b => b.X == cx + AutomationSystem.WallRing);
+    }
 }

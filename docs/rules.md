@@ -972,13 +972,23 @@ its commands played back ends the same. An order of the player's always comes fi
   of the hall, and gives the orders you would. It makes your idle workers there automatic (not ones you held
   with an order of your own). If no site of yours in the town is still going up, it places the first
   building wanted: a house when fewer than 4 places are free in your housing, a farm on the same rule as
-  above, then what its focus wants. Growth wants a storehouse at least 12 columns out once you have 10
+  above, then a quarry when stone runs short (any focus: once you have 8 workers, less than 40 stone and no
+  quarry in the town; issue #317), then what its focus wants. Growth wants a storehouse at least 12 columns out once you have 10
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
   houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
   both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
   every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
+  (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
+  from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
+  time, as your wall tool would (barriers, or your faction's own wall, on every free column, built by the
+  automatic workers), with a gate 3 columns wide in the middle of each side laid first. The side toward the
+  threat goes up first: the side facing the nearest enemy building you have seen, then the sides facing the
+  most dry land (16 columns beyond). A side that is mostly water, or off the map, is left open. It lays a side
+  only when it can pay for all of it, and the next once no wall site on the ring is still going up; a column
+  that loses its wall is laid again the same way. Upgrading the wall to wood and stone is left to you.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
