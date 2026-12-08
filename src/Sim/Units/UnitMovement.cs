@@ -9,7 +9,7 @@ namespace Rts.Sim.Units;
 /// road walk twice as fast. A unit posted on a wall too high to step off climbs down when an order takes it
 /// somewhere it cannot walk to from up there.
 /// </summary>
-public sealed class UnitMovement
+public sealed partial class UnitMovement
 {
     /// <summary>How many times slower a unit goes pushing through an orchard's trees (<see cref="BlockType.Orchard"/>).</summary>
     public const int OrchardSlow = 2;
@@ -491,13 +491,14 @@ public sealed class UnitMovement
     }
 
     /// <summary>
-    /// There is no way from where unit i stands to where it is going. Up on a wall it climbs down; in a pit or
-    /// hole it cannot walk out of, a worker or sapper digs its way out (see <see cref="CombatSystem.DigOut"/>);
+    /// There is no way from where unit i stands to where it is going. Up on a wall it climbs down; on a ledge
+    /// or in a hole it dropped into, it scrambles up out of it if the bank is low enough (see <see cref="ScrambleOut"/>);
+    /// in a pit or hole it cannot walk out of, a worker or sapper digs its way out (see <see cref="CombatSystem.DigOut"/>);
     /// otherwise it stops.
     /// </summary>
     private void GiveUp(UnitStore u, int i)
     {
-        if (ClimbDown(u, i)) return;
+        if (ClimbDown(u, i) || ScrambleOut(u, i)) return;
         var field = _sim.Paths.Get(u.Field[i]);
         bool chase = u.Order[i] == UnitOrder.Chase;
         var combat = u.Combat[i];
@@ -533,6 +534,8 @@ public sealed class UnitMovement
 
     /// <summary>Most nodes searched for the nearest reachable place to a goal a unit cannot get to.</summary>
     public const int NearestSearchLimit = 40_000;
+    /// <summary>Traps (see <see cref="TrapLimit"/>) ruled out in turn before a unit going as near as it can stays put.</summary>
+    public const int TrapTries = 8;
     private ulong[] _seen = Array.Empty<ulong>();
     // The search's queue: nodes in the order they were found, read from the front (never wraps, so it
     // visits in the same order a first-in first-out queue would).
@@ -557,8 +560,7 @@ public sealed class UnitMovement
         if (open.Length == 0) open = _open = new int[1024];
         open[tail++] = start;
         seen[start >> 6] |= 1UL << start;
-        int best = -1, visited = 0;
-        long bestScore = long.MaxValue;
+        int visited = 0;
         int sizeX = g.SizeX;
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
@@ -566,14 +568,6 @@ public sealed class UnitMovement
         {
             int a = open[head++];
             visited++;
-            int col = g.Column(a), az = col / sizeX, ax = col - az * sizeX;
-            long dx = ax - gx, dz = az - gz, dy = g.Level(a) - gy;
-            long score = (dx * dx + dz * dz) * 1024 + Math.Abs(dy);
-            if (score < bestScore || (score == bestScore && a < best))
-            {
-                bestScore = score;
-                best = a;
-            }
             if (tail + 8 > open.Length)
             {
                 Array.Resize(ref open, open.Length * 2);
@@ -591,7 +585,30 @@ public sealed class UnitMovement
                 open[tail++] = b;
             }
         }
-        return best;
+        // The nearest of them, but not on a ledge or in a hole it could not walk out of again (#319): a few tries,
+        // each ruling out the whole trap the last one was in, then it stays where it is.
+        bool startTrapped = !OutInTheOpen(start, _beyond);
+        _notOut.Clear();
+        for (int attempt = 0; attempt < TrapTries; attempt++)
+        {
+            int best = -1;
+            long bestScore = long.MaxValue;
+            for (int k = 0; k < visited; k++)
+            {
+                int a = open[k];
+                if (_notOut.Contains(a)) continue;
+                int col = g.Column(a), az = col / sizeX, ax = col - az * sizeX;
+                long dx = ax - gx, dz = az - gz, dy = g.Level(a) - gy;
+                long score = (dx * dx + dz * dz) * 1024 + Math.Abs(dy);
+                if (score < bestScore || (score == bestScore && a < best))
+                {
+                    bestScore = score;
+                    best = a;
+                }
+            }
+            if (best < 0 || WalksBackFrom(best, startTrapped, _notOut)) return best;
+        }
+        return start;
     }
 
     /// <summary>Nodes found by the last pocket check (see <see cref="OffRoof"/>).</summary>
