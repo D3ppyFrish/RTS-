@@ -21,6 +21,55 @@ public class VisionTests
     private static Building Place(Simulation sim, int owner, string def, int x, int z) =>
         sim.Economy.PlaceFinished(owner, sim.Content.Building(def), x, z) ?? throw new InvalidOperationException($"{def} does not fit");
 
+    /// <summary>A flat world with a wood east of (20, 25): trunks and leaves filling x 23..28, z 20..30, up to level 9.</summary>
+    private static Simulation Wood(bool onPillar = false)
+    {
+        var w = TestWorlds.Flat(96, 16, 96, Ground);
+        TestWorlds.Box(w, 23, Ground + 1, 20, 28, Ground + 6, 30, BlockType.Leaves);
+        for (int x = 24; x <= 28; x += 3) TestWorlds.Box(w, x, Ground + 1, 25, x, Ground + 4, 25, BlockType.Wood);
+        if (onPillar) TestWorlds.Box(w, 20, Ground + 1, 25, 20, Ground + 9, 25, BlockType.Stone); // stands at 13, over the trees
+        var sim = TestWorlds.Sim(w);
+        sim.Fog = true;
+        sim.SpawnUnit(0, "archer", 20, 25); // sees 10 columns
+        sim.Run(VisionSystem.UpdateTicks);
+        return sim;
+    }
+
+    [Fact]
+    public void TreesScreenSightALittleWayIn()
+    {
+        var sim = Wood();
+        var v = sim.Vision;
+        Assert.True(v.Sees(0, 23, 25), "the wood's edge");
+        Assert.True(v.Sees(0, 24, 25), "a column in");
+        Assert.False(v.Sees(0, 25, 25), "deeper in");
+        Assert.False(v.Sees(0, 27, 25), "deep in the wood");
+        Assert.False(v.Sees(0, 29, 25), "behind it");
+        Assert.True(v.Sees(0, 24, 18), "beside it");
+        Assert.True(v.Sees(0, 12, 25), "the other way");
+        // A unit standing behind the wood is not seen there.
+        int hidden = sim.SpawnUnit(1, "worker", 29, 25);
+        sim.Run(VisionSystem.UpdateTicks);
+        Assert.False(v.SeesUnit(0, sim.Units.IndexOf(hidden)));
+    }
+
+    [Fact]
+    public void TreesCutDownNoLongerScreenSight()
+    {
+        var sim = Wood();
+        Assert.False(sim.Vision.Sees(0, 29, 25));
+        TestWorlds.Box(sim.World, 23, Ground + 1, 20, 28, Ground + 6, 30, BlockType.Air);
+        sim.Run(VisionSystem.UpdateTicks);
+        Assert.True(sim.Vision.Sees(0, 29, 25));
+    }
+
+    [Fact]
+    public void LookingDownOverTheTreesSeesIntoTheWood()
+    {
+        var sim = Wood(onPillar: true);
+        Assert.True(sim.Vision.Sees(0, 29, 25));
+    }
+
     [Fact]
     public void WithoutFogEveryoneSeesEverything()
     {
