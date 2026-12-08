@@ -129,6 +129,32 @@ public class GuardTests
     }
 
     [Fact]
+    public void TownDefendersAreSelectedApartFromTheArmy()
+    {
+        var sim = Flat();
+        var hall = Place(sim, 0, "town_hall", 30, 30);
+        var store = Place(sim, 0, "storehouse", 10, 40);
+        int a = sim.SpawnUnit(0, "spearman", 5, 5);
+        int b = sim.SpawnUnit(0, "archer", 6, 5);
+        int c = sim.SpawnUnit(0, "spearman", 7, 5);
+        int d = sim.SpawnUnit(0, "spearman", 8, 5);
+        sim.SpawnUnit(0, "worker", 9, 5);
+        sim.Schedule(0, new GuardCommand(0, new[] { a, b }, 0, hall.Id)); // the town's defenders
+        sim.Schedule(0, new GuardCommand(0, new[] { c }, 0, store.Id)); // guarding a storehouse is still the army
+        sim.Schedule(0, new GuardCommand(0, new[] { d }, a)); // so is guarding a unit
+        sim.Step();
+        Assert.Equal(new[] { a, b }, sim.Combat.TownDefenders(0));
+        Assert.Equal(new[] { c, d }, sim.Combat.ArmyUnits(0));
+        Assert.Empty(sim.Combat.TownDefenders(1));
+
+        // Another order takes a defender back into the army.
+        sim.Schedule(sim.Tick, new MoveCommand(0, new[] { b }, 20, 20));
+        sim.Step();
+        Assert.Equal(new[] { a }, sim.Combat.TownDefenders(0));
+        Assert.Equal(new[] { b, c, d }, sim.Combat.ArmyUnits(0));
+    }
+
+    [Fact]
     public void TheGuardEndsWhenItsChargeDiesOrAnotherOrderComes()
     {
         var sim = Flat();

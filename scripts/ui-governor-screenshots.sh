@@ -2,7 +2,8 @@
 # Scripted-input screenshot test for town governors: the town hall is selected and given a Defence governor
 # (its Defence button). With no other orders, the governor makes the starting workers automatic, trains
 # more, puts up a barracks, researches archery and puts up a watchtower at each corner of the town. Then the
-# army is selected (F2) and handed to the governor with Shift+V, and the hall shows its town guard. Then
+# army is selected (F2) and handed to the governor with Shift+V, and the hall shows its town guard; F2 now
+# leaves the guard out and the Town guard button selects it (#318). Then
 # Shift+U steps the governor on to off. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-governor-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -46,6 +47,12 @@ mouse 800,200
 wait 2
 print
 shot $OUT/ui-governor-town-guard.png
+key f2
+wait 2
+print
+clickui town_guard_button
+wait 2
+print
 ticks 900
 shot $OUT/ui-governor-town-watch.png
 key shift+u
@@ -59,7 +66,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 fail() { echo "UI governor test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 7 ] || fail "expected 7 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" building)" = town_hall ] || fail "the town hall is not selected: ${UI[0]}"
 [ "$(field "${UI[0]}" governor)" = defence ] || fail "the governor is not set: ${UI[0]}"
 # An automatic worker counts as idle for the few ticks between one job and the next, so either later look will do.
@@ -70,6 +77,12 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" techs)" -ge 2 ] || fail "farming and archery were not researched: ${UI[2]}"
 [ "$(field "${UI[3]}" building)" = town_hall ] || fail "the town hall is not selected again: ${UI[3]}"
 [ "$(field "${UI[3]}" town_guard)" -ge 2 ] || fail "Shift+V did not hand the army to the governor: ${UI[3]}"
-[ "$(field "${UI[4]}" governor)" = none ] || fail "Shift+U did not step the governor to off: ${UI[4]}"
+# The town guard is not in the army any more: F2 selects none of it, and its own button selects it all (#318).
+guard="$(field "${UI[3]}" defenders)"
+[ "$guard" -eq "$(field "${UI[3]}" town_guard)" ] || fail "the town guard is not counted as the town's defenders: ${UI[3]}"
+[ "$guard" -ge 2 ] && [ "$(field "${UI[4]}" selected)" -eq "$(field "${UI[4]}" army)" ] && [ "$(field "${UI[4]}" defenders)" -eq "$guard" ] \
+  || fail "F2 still selects the town guard: ${UI[4]}"
+[ "$(field "${UI[5]}" selected)" -eq "$guard" ] || fail "the Town guard button did not select the town guard: ${UI[5]}"
+[ "$(field "${UI[6]}" governor)" = none ] || fail "Shift+U did not step the governor to off: ${UI[6]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 5 ] || fail "missing screenshots"
 echo "UI governor screenshot test OK: $OUT"
