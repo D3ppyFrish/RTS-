@@ -14,7 +14,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   pick berry bushes (5 food each). A felled tree topples over away from the worker (0.8 seconds) and
   lands as a line of tree rubble along the ground, one block for each block of its trunk (following
   steps of one up or drops of up to three down; logs with no room heap up over the stump). Its crown
-  goes with it. The worker then clears the rubble, 2 wood a block, before felling the next tree, so a
+  goes with it, and so do any leaves round it left resting on nothing but leaves (a neighbour's crown that
+  touched it, once that tree is down too), so no leaves stay hanging in the air. The worker then clears the rubble, 2 wood a block, before felling the next tree, so a
   tree gives twice the wood its trunk did before (8 or 10 for most trees). Units walk over tree rubble
   at half speed, like other rubble, and any worker sent to it clears it as wood. Every kind of tree
   (broad-leaved trees, birches, pines, willows and giant mushrooms; not the dusk tree) is felled and cleared
