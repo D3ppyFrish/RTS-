@@ -156,6 +156,8 @@ public partial class Main : Node3D
     private WorldLighting _lighting = null!;
     private Ambience _ambience = null!;
     private UnitRenderer _unitRenderer = null!;
+    /// <summary>Where units stand under the trees, for see-through canopies; null with --canopy=off.</summary>
+    private CanopyMask? _canopy;
     private SelectionRenderer _selectionRenderer = null!;
     private GhostRenderer _ghostRenderer = null!;
     private CombatRenderer _combatRenderer = null!;
@@ -459,6 +461,8 @@ public partial class Main : Node3D
 
         _slice = new HeightSlice(WorldY);
         _slice.Changed += ApplySlice;
+        if (!(_args.TryGetValue("canopy", out var canopyArg) && canopyArg == "off"))
+            _canopy = new CanopyMask(_sim, _fog, _slice);
         _control = new PlayerControl();
         _match.AddChild(_control);
         _control.Init(_sim, _rig, _clock, _slice, _selectionRenderer, _fog);
@@ -534,6 +538,11 @@ public partial class Main : Node3D
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
+        if (_canopy != null)
+        {
+            _canopy.Update(_rig.Position, alpha);
+            _terrain.SetCanopy(_canopy.Texture, _canopy.Origin);
+        }
         _control.UpdateFrame();
         _selectionRenderer.UpdateRings(_control.Selected, _control.Preview, PlayerControl.LocalPlayer, alpha, delta);
         _selectionRenderer.UpdateTools(_control);

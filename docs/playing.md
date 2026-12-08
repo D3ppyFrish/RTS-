@@ -194,6 +194,9 @@ cyan cracks and a skull at its foot, standing in purple mist and guarded by the 
 is gone, right-click the tree with battle priests to heal it (it grows a violet canopy and one priest gets
 the Dusk Staff), or, as the Orcs, with fighters to hack it down.
 
+Units in the woods stay in view: the leaves that would hide a unit you can see (yours, or another's in your
+sight) turn see-through over it, so you can see it and click it under the trees. The leaves still cast their shade.
+
 The time of day and the weather are beside the game clock at the top (a sun or moon, the hour, and the
 weather unless it is clear, then Damp or Muddy while the ground is wet). Its tooltip says what is coming,
 how far units see now and how often shots land, how wet the ground is and how much it slows units off the
