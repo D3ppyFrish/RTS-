@@ -14,8 +14,8 @@ namespace Rts.Sim.Units;
 /// defend the whole town, the ground within <see cref="TownReach"/> columns of the hall. They pick fights with
 /// enemies anywhere in it, let them go only past <see cref="TownLeash"/> columns, and, with nothing to fight,
 /// the governor sends them after the enemy in the town nearest to them that the player can see (see
-/// <see cref="Intruder"/>), even out of their own sight. With nobody left in the town they walk back to the
-/// hall. When the governor steps off, they are plain guards of the hall again.
+/// <see cref="Intruder"/>), even out of their own sight. With nobody left in the town they man its towers or walk
+/// rounds of it (see <see cref="KeepWatch"/>). When the governor steps off, they are plain guards of the hall again.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -189,6 +189,12 @@ public sealed partial class CombatSystem
             return;
         }
         if (!now && (_sim.Tick + u.Id[i]) % GuardInterval != 0) return;
+        // The governor's town guard mans the towers and walks rounds of the town (CombatSystem.TownWatch.cs).
+        if (b != null && u.Called[i] == 0 && TownHallGuarded(i) == b)
+        {
+            KeepWatch(i, b);
+            return;
+        }
         int gx, gz, gy;
         if (b != null)
         {

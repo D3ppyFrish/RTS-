@@ -414,7 +414,7 @@ public sealed partial class CombatSystem
             u.ChaseRetry[i] = 0;
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b)) u.Cooldown[i] = def.AttackTicks;
         }
-        else if (u.Combat[i] == CombatOrder.Auto && Holding(i))
+        else if (HoldsGround(i, u.Combat[i]))
         {
             // Holding its ground: it waits for the enemy to come within reach (or a clear line) and never chases.
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
@@ -460,8 +460,8 @@ public sealed partial class CombatSystem
             u.Target[i] = 0;
             return false;
         }
-        // Holding its ground, it only fights what it can reach from where it stands.
-        bool hold = order == CombatOrder.Auto && Holding(i);
+        // Holding its ground, it only fights what it can reach from where it stands: a guard too, up on a wall or tower.
+        bool hold = HoldsGround(i, order);
         if (u.Target[i] != 0)
         {
             t = u.IndexOf(u.Target[i]);
@@ -604,6 +604,13 @@ public sealed partial class CombatSystem
         if (Fix64.Abs(dx) >= def.MinRange || Fix64.Abs(dz) >= def.MinRange) return false;
         return dx * dx + dz * dz < def.MinRange * def.MinRange;
     }
+
+    /// <summary>
+    /// True if unit i under that combat order fights only what it can reach from where it stands: holding its ground
+    /// with no order (see <see cref="Holding"/>), or a guard up on a wall, gate or tower (a town guard manning a tower).
+    /// </summary>
+    private bool HoldsGround(int i, CombatOrder order) =>
+        order == CombatOrder.Auto ? Holding(i) : order == CombatOrder.Guard && _sim.Economy.WallUnder(i) != null;
 
     /// <summary>
     /// True if the unit holds its ground when it has no order: in a shield wall, on the hold stance, on the retreat stance and

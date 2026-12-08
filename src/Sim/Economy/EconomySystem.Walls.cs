@@ -540,6 +540,50 @@ public sealed partial class EconomySystem
         }
     }
 
+    /// <summary>
+    /// Posts unit i of the governor's town guard of <paramref name="hall"/> on a tower of its player's in the town
+    /// (a finished tower within <paramref name="reach"/> columns of the hall): the free post nearest to it (ties to
+    /// the lowest building id, then row, then column) that nobody else is on their way to. It stays in the town
+    /// guard while it climbs. False if it cannot be posted or no tower in the town has room.
+    /// </summary>
+    internal bool PostTownGuard(int i, Building hall, int reach)
+    {
+        if (!CanPost(i) || U.Illusion[i] > 0) return false;
+        int owner = U.Owner[i];
+        int ux = U.X[i].FloorToInt(), uz = U.Z[i].FloorToInt();
+        HashSet<long>? taken = null;
+        Building? best = null;
+        int bx = 0, bz = 0;
+        long bestD = long.MaxValue;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Owner != owner || !b.Def.IsTower || !b.Def.Walkway || !b.Active || b.Planned) continue;
+            if (hall.ColumnDistance(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2) > reach) continue;
+            if (taken == null)
+            {
+                taken = new HashSet<long>();
+                for (int j = 0; j < U.Count; j++)
+                    if (U.Job[j] == UnitJob.Post) taken.Add(Column(U.JobX[j], U.JobZ[j]));
+            }
+            for (int z = b.Z; z <= b.MaxZ; z++)
+            for (int x = b.X; x <= b.MaxX; x++)
+            {
+                long dx = x - ux, dz = z - uz, d = dx * dx + dz * dz;
+                if (d >= bestD || taken.Contains(Column(x, z)) || !PostFree(b, x, z)) continue;
+                (best, bx, bz, bestD) = (b, x, z, d);
+            }
+        }
+        if (best == null) return false;
+        int charge = U.GuardBuilding[i];
+        StartJob(i, UnitJob.Post, best.Id);
+        U.JobX[i] = bx;
+        U.JobZ[i] = bz;
+        // Still the hall's guard: once up, it keeps the town from the tower.
+        U.Combat[i] = CombatOrder.Guard;
+        U.GuardBuilding[i] = charge;
+        return true;
+    }
+
     /// <summary>True if unit i can be posted on a wall: a ranged unit that fights (see <see cref="UnitDef.IsRanged"/>).</summary>
     public bool CanPost(int i)
     {

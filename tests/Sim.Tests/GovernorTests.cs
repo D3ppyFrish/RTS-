@@ -325,6 +325,9 @@ public class GovernorTests
         return (sim, hall, guards);
     }
 
+    /// <summary>The furthest (columns from the hall) a town guard on its rounds gets: the ring and a little over.</summary>
+    private const int OnRounds = CombatSystem.RoundOut + 3;
+
     private static int Hp(Simulation sim, int id) => sim.Units.Exists(id) ? sim.Units.Hp[sim.Units.IndexOf(id)] : 0;
 
     private static int FromHall(Simulation sim, Building hall, int id)
@@ -364,7 +367,7 @@ public class GovernorTests
 
         int raider = Raid(GovernorFocus.Defence, out var sim1, out var hall, out var guards);
         Assert.False(sim1.Units.Exists(raider));
-        RunUntil(sim1, () => guards.All(g => FromHall(sim1, hall, g) <= CombatSystem.GuardFollow), 30 * Tps, "the town guard to walk back");
+        RunUntil(sim1, () => guards.All(g => FromHall(sim1, hall, g) <= OnRounds), 30 * Tps, "the town guard to go back to its rounds");
         foreach (int g in guards) Assert.Equal(CombatOrder.Guard, sim1.Units.Combat[sim1.Units.IndexOf(g)]);
     }
 
@@ -376,7 +379,7 @@ public class GovernorTests
         int outsider = sim.SpawnUnit(1, "worker", 26 + CombatSystem.TownReach + 6, 23);
         sim.Run(15 * Tps);
         Assert.Equal(40, Hp(sim, outsider));
-        foreach (int g in guards) Assert.True(FromHall(sim, hall, g) <= CombatSystem.GuardFollow + 1);
+        foreach (int g in guards) Assert.True(FromHall(sim, hall, g) <= OnRounds);
     }
 
     [Fact]
@@ -388,10 +391,89 @@ public class GovernorTests
         sim.Run(10 * Tps);
         Assert.False(sim.Vision.SeesUnit(0, sim.Units.IndexOf(raider)));
         Assert.Equal(40, Hp(sim, raider));
-        foreach (int g in guards) Assert.True(FromHall(sim, hall, g) <= CombatSystem.GuardFollow + 1);
+        foreach (int g in guards) Assert.True(FromHall(sim, hall, g) <= OnRounds);
 
         // A scout of the player's sees the raider: the governor sends the town guard.
         sim.SpawnUnit(0, "worker", 45, 44);
         RunUntil(sim, () => !sim.Units.Exists(raider), 30 * Tps, "the town guard to cut down the raider it now sees");
+    }
+
+    // --- The town guard's watch (issue #316) -------------------------------------------------------
+
+    [Fact]
+    public void TheTownGuardWalksRoundsOfTheTownInsteadOfStandingInAGroup()
+    {
+        var (sim, hall, guards) = Guarded(GovernorFocus.Defence);
+        var u = sim.Units;
+        var seen = guards.ToDictionary(g => g, _ => new HashSet<(int, int)>());
+        int furthest = 0;
+        for (int t = 0; t < 60 * Tps; t++)
+        {
+            sim.Step();
+            foreach (int g in guards)
+            {
+                int i = u.IndexOf(g);
+                Assert.Equal(CombatOrder.Guard, u.Combat[i]);
+                if (u.Order[i] == UnitOrder.Move) seen[g].Add((u.OrderX[i], u.OrderZ[i]));
+                furthest = Math.Max(furthest, FromHall(sim, hall, g));
+                Assert.True(FromHall(sim, hall, g) <= OnRounds, "it keeps to the town");
+            }
+        }
+        // Each walks on round the ring, not back and forth to the hall.
+        foreach (int g in guards) Assert.True(seen[g].Count >= 3, $"guard {g} walked to {seen[g].Count} points of its rounds");
+        Assert.True(furthest >= CombatSystem.RoundOut - 1, "the rounds go out round the town");
+        // They start at different points, so they spread round the town rather than walk as a group.
+        Assert.NotEqual(u.PatrolState[u.IndexOf(guards[0])], u.PatrolState[u.IndexOf(guards[1])]);
+        Assert.Equal(2, sim.Combat.TownGuardCount(hall));
+    }
+
+    [Fact]
+    public void ArchersInTheTownGuardManTheTowersAndTheRestWalkRounds()
+    {
+        var sim = Flat();
+        var hall = Place(sim, 0, "town_hall", 20, 20);
+        hall.Stock[(int)Good.Food] = 300;
+        var tower = Place(sim, 0, "watchtower", 33, 22);
+        int posts = sim.Economy.FreePosts(tower);
+        Assert.True(posts > 0);
+        var archers = Enumerable.Range(0, posts + 1).Select(k => sim.SpawnUnit(0, "archer", 18 + k, 30)).ToArray();
+        int spear = sim.SpawnUnit(0, "spearman", 22, 31);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
+        sim.Schedule(0, new GuardCommand(0, archers.Append(spear).ToArray(), 0, hall.Id));
+        var u = sim.Units;
+        bool OnTower(int id) => sim.Economy.WallUnder(u.IndexOf(id)) == tower;
+        RunUntil(sim, () => archers.Count(OnTower) == posts, 40 * Tps, "the archers to man the tower");
+        sim.Run(10 * Tps);
+        Assert.Equal(posts, archers.Count(OnTower));
+        Assert.False(OnTower(spear), "only those that shoot are posted");
+        foreach (int g in archers.Append(spear))
+        {
+            Assert.True(sim.Combat.TownGuard(u.IndexOf(g)), "posted or not, it stays in the town guard");
+        }
+        Assert.Equal(posts + 2, sim.Combat.TownGuardCount(hall));
+
+        // A raider comes by the tower: those on it shoot it down from up there.
+        int raider = sim.SpawnUnit(1, "worker", 40, 23);
+        u.Stance[u.IndexOf(raider)] = UnitStance.Hold;
+        RunUntil(sim, () => !u.Exists(raider), 30 * Tps, "the town guard to cut down the raider");
+        sim.Run(5 * Tps);
+        Assert.Equal(posts, archers.Count(OnTower));
+    }
+
+    [Fact]
+    public void AGuardHandedToTheGovernorFromATowerOfTheTownStaysUpThere()
+    {
+        var sim = Flat();
+        var hall = Place(sim, 0, "town_hall", 20, 20);
+        var tower = Place(sim, 0, "watchtower", 33, 22);
+        int archer = sim.SpawnUnit(0, "archer", 32, 25);
+        sim.Schedule(0, new PostCommand(0, new[] { archer }, tower.Id));
+        RunUntil(sim, () => sim.Economy.WallUnder(sim.Units.IndexOf(archer)) == tower, 20 * Tps, "the archer to climb the tower");
+        sim.Schedule(sim.Tick, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
+        sim.Schedule(sim.Tick, new GuardCommand(0, new[] { archer }, 0, hall.Id));
+        sim.Run(20 * Tps);
+        int i = sim.Units.IndexOf(archer);
+        Assert.Equal(tower, sim.Economy.WallUnder(i));
+        Assert.True(sim.Combat.TownGuard(i));
     }
 }

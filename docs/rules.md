@@ -995,7 +995,14 @@ its commands played back ends the same. An order of the player's always comes fi
   one go only past 30; with nothing to fight, the governor sends each after the enemy in the town nearest
   to it that you can see (any of your units or buildings seeing it will do, so a raider out of the guards'
   own sight is still caught), except beaten monsters and a neutral city-state's guards. With the town clear
-  they walk back to the hall. If the governor steps off they stay as plain guards of the hall (8 columns);
+  they **keep watch** (issue #316, `CombatSystem.TownWatch.cs`) instead of standing about the hall: those that
+  shoot are posted on the towers of the town (a finished tower within 24 columns of the hall with a free post,
+  the one nearest them), and hold them, shooting what comes within their reach rather than climbing down to
+  chase; the rest, and archers the towers have no room for, walk **rounds** of the town, a ring of 8 points
+  (corners and the middles of the sides) 8 columns out from the hall's sides, each starting at its own point and
+  going on round the ring, so they spread round the town. An archer on its rounds looks for a free post at each
+  point it reaches. A guard (town guard or not) on a wall, gate or tower fights only what it can reach from there.
+  If the governor steps off they stay as plain guards of the hall (8 columns);
   any other order takes a soldier out of the town guard. The hall's panel shows how many it has.
 - **Stances** (`StanceCommand`, V): soldiers are aggressive (they chase what they see), hold their
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
