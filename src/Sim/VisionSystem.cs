@@ -24,7 +24,8 @@ public enum Sight : byte
 /// it. With day and night on (<see cref="Simulation.DayNight"/>), sight is shortened by the dark, the weather
 /// and the swamp's mist, but lit columns are seen from as far as by day (see <see cref="Conditions"/>). A grown orchard's
 /// trees screen sight: a unit or building sees only <see cref="ScreenDepth"/> columns into one, and nothing behind it,
-/// unless it looks down over the trees (see <see cref="Economy.BuildingKind.Orchard"/>). With fog of war off (<see cref="Simulation.Fog"/>) nothing is worked out and every player sees
+/// unless it looks down over the trees (see <see cref="Economy.BuildingKind.Orchard"/>); so do wild trees, forests
+/// and woods (see VisionSystem.Forest.cs). With fog of war off (<see cref="Simulation.Fog"/>) nothing is worked out and every player sees
 /// everything.
 /// <para>
 /// Units underground (natural ground over their heads: in a tunnel or a cave, see <see cref="Covered"/>) are not seen
@@ -75,6 +76,7 @@ public sealed partial class VisionSystem
         _sim = sim;
         _sizeX = sim.World.SizeX;
         _sizeZ = sim.World.SizeZ;
+        sim.World.BlockChanged += OnBlockChanged; // the trees' tops (VisionSystem.Forest.cs)
     }
 
     /// <summary>Counts the looks taken, so a renderer can tell when there is something new to draw.</summary>
@@ -187,6 +189,7 @@ public sealed partial class VisionSystem
         }
 
         _sim.Economy.Screens(_screens);
+        RefreshCanopy();
         var u = _sim.Units;
         var defs = _sim.Content.Units;
         var c = _sim.Conditions;
@@ -365,6 +368,7 @@ public sealed partial class VisionSystem
         int r = half.Length - 1;
         long seen = 0;
         bool screened = ScreensNear(x0 - r, z0 - r, x1 + r, z1 + r);
+        bool trees = TreesNear(x0 - r, z0 - r, x1 + r, z1 + r);
         for (int z = Math.Max(0, z0 - r); z <= Math.Min(_sizeZ - 1, z1 + r); z++)
         {
             int dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
@@ -381,6 +385,7 @@ public sealed partial class VisionSystem
                     if (cx * cx + cz * cz > c.Near2 && !InCone(cx, cz, c.Lx, c.Lz)) continue;
                 }
                 if (screened && Screened(from + k, z)) continue;
+                if (trees && InTrees(from + k, z)) continue;
                 if (row[k] == (byte)Sight.Unseen) seen++;
                 row[k] = (byte)Sight.Visible;
             }

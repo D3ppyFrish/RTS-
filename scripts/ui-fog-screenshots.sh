@@ -5,7 +5,9 @@
 # and from above most of the map is dark; your army attack-moves east and the enemy comes into sight, and from
 # above its sight reaches further ahead, east, in a cone (issue #305) than behind it. Then
 # the same battle without fog of war, started from the command line: every enemy unit is drawn from the
-# start. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# start. Last, test mode with fog of war: an enemy worker set down in sight east of a spearman of yours is
+# seen, then a wood (leaves three columns deep) grown between them hides it (trees screen sight, issue #314).
+# Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-fog-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -89,4 +91,31 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line without fog of war, got ${#UI[@]}"
 [ "$(field "${UI[0]}" fog)" = off ] && [ "$(field "${UI[0]}" enemies_shown)" -eq "$(field "${UI[0]}" enemies)" ] \
   && [ "$(field "${UI[0]}" enemies)" -eq "$enemies" ] || fail "without fog of war not every enemy unit shows: ${UI[0]}"
+
+# Trees screen sight (issue #314): in test mode with fog of war, on open grass south-east of your town hall, a
+# spearman of yours sees an enemy worker 7 columns east of it; a wood three columns deep grown between them hides it.
+# (The --battle runs above are fought in the gloom forest round the map's middle, where the trees already screen.)
+STEPS="
+wait 20
+spawn spearman 155,400
+spawn worker 162,400 1 1
+ticks 8
+print
+blocks 157,g1,395 159,g8,405 leaves
+ticks 8
+print
+camera 158,400 0 55 24
+wait 5
+shot $OUT/ui-fog-trees.png
+"
+LOG="$OUT/ui-fog-trees.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --seed=1234 --focus=158,400 --fog=on --test-mode --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
+! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines with trees, got ${#UI[@]}"
+[ "$(field "${UI[0]}" fog)" = on ] && [ "$(field "${UI[0]}" enemies_shown)" -ge 1 ] || fail "the enemy worker in sight is not drawn: ${UI[0]}"
+[ "$(field "${UI[1]}" enemies_shown)" -eq 0 ] || fail "the wood does not hide the enemy worker behind it: ${UI[1]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 1 ] || fail "missing the trees screenshot"
 echo "UI fog of war screenshot test OK: $OUT"

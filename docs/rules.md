@@ -3896,6 +3896,14 @@ war: whom a unit picks to fight still goes by its plain sight all round. Every 4
 each player as never seen, seen before, or in sight now. How much each player has seen is part of the
 state hash. With fog of war off, every player sees everything.
 
+**Trees screen sight (issue #314).** Woods and forests hide what is in and behind them, as a grown orchard
+does: along each line of sight a unit or building sees only 2 columns of trees (`VisionSystem.ScreenDepth`)
+and nothing beyond, the trees along a line adding up, so a thin wood hides what is far behind it too
+(`VisionSystem.Forest.cs`). A column counts as trees when its top block is a tree's (a trunk or a crown of
+leaves, needles or caps) reaching the viewer's eyes (one over the level it stands on); a unit on a hill or a
+building taller than the trees looks down over them and sees in. Felled or burnt trees stop screening at the
+next look. A town's scouts and a crystal lens's gaze are not screened.
+
 In the game (`game/scripts/FogOfWar.cs`), ground you have never seen is black. Ground you have seen but
 cannot see now is dimmed and greyed, and shows the land and buildings as they were when you last saw
 them (`src/Sim/WorldMemory.cs`): a change out of your sight shows once you see that column again.
