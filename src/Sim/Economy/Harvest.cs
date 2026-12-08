@@ -183,7 +183,73 @@ public static class Harvest
             w.Set(lx, ly, lz, BlockType.Air);
             taken?.Add(new SectionBlock(lx, ly, lz, leaf));
         }
+        // Leaves left round the crown that nothing holds up any more (a neighbour's crown kept for a trunk that has
+        // since come down, or a willow's curtain past the crown's reach) go too: every patch of leaves touching where
+        // the crown was that rests on nothing but other leaves.
+        var held = new HashSet<(int, int, int)>();
+        for (int ly = low - 1 - s; ly <= topY + above + s; ly++)
+        for (int lz = z0 - reach - s; lz <= z0 + s - 1 + reach + s; lz++)
+        for (int lx = x0 - reach - s; lx <= x0 + s - 1 + reach + s; lx++)
+            if (BlockInfo.IsLeaves(w.Get(lx, ly, lz)) && !held.Contains((lx, ly, lz))) DropIfLoose(w, lx, ly, lz, taken, held);
         return wood;
+    }
+
+    /// <summary>Most leaves <see cref="DropIfLoose"/> looks through for something holding a patch up before taking it as held.</summary>
+    public const int MaxLoosePatch = 1 << 16;
+
+    private static readonly (int Dx, int Dy, int Dz)[] Faces = { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) };
+
+    /// <summary>
+    /// True if a leaf block in the world rests on nothing but other leaves: the patch of leaves it is part of (joined
+    /// face to face) touches no solid block (a trunk, the ground, a wall).
+    /// </summary>
+    public static bool Loose(VoxelWorld w, int x, int y, int z) => LoosePatch(w, x, y, z, new HashSet<(int, int, int)>()) != null;
+
+    /// <summary>Takes the patch of leaves holding (x, y, z) out of the world if it is <see cref="Loose"/>.</summary>
+    private static void DropIfLoose(VoxelWorld w, int x, int y, int z, List<SectionBlock>? taken, HashSet<(int, int, int)> held)
+    {
+        var patch = LoosePatch(w, x, y, z, held);
+        if (patch == null) return;
+        foreach (var (px, py, pz) in patch)
+        {
+            var leaf = w.Get(px, py, pz);
+            w.Set(px, py, pz, BlockType.Air);
+            taken?.Add(new SectionBlock(px, py, pz, leaf));
+        }
+    }
+
+    /// <summary>
+    /// The leaves of the patch holding (x, y, z), in the order found, or null if something solid holds it up. Every leaf
+    /// looked at is added to <paramref name="held"/> once the patch is found held, so that a later look that reaches
+    /// one of them knows at once its patch is held too.
+    /// </summary>
+    private static List<(int X, int Y, int Z)>? LoosePatch(VoxelWorld w, int x, int y, int z, HashSet<(int, int, int)> held)
+    {
+        var patch = new List<(int X, int Y, int Z)> { (x, y, z) };
+        var mine = new HashSet<(int, int, int)> { (x, y, z) };
+        for (int i = 0; i < patch.Count; i++)
+        {
+            var (px, py, pz) = patch[i];
+            foreach (var (dx, dy, dz) in Faces)
+            {
+                int nx = px + dx, ny = py + dy, nz = pz + dz;
+                if (!w.InBounds(nx, ny, nz)) continue;
+                var b = w.Get(nx, ny, nz);
+                bool holds;
+                if (BlockInfo.IsLeaves(b))
+                {
+                    holds = held.Contains((nx, ny, nz));
+                    if (!holds && mine.Add((nx, ny, nz))) patch.Add((nx, ny, nz));
+                }
+                else holds = BlockInfo.IsSolid(b);
+                if (holds || patch.Count > MaxLoosePatch)
+                {
+                    held.UnionWith(mine);
+                    return null;
+                }
+            }
+        }
+        return patch;
     }
 
     /// <summary>Most columns a tree's crown reaches out from its trunk (see <see cref="World.RegionGenerator"/>).</summary>
