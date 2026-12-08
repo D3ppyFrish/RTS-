@@ -46,6 +46,8 @@ mouse 800,200
 wait 2
 print
 shot $OUT/ui-governor-town-guard.png
+ticks 900
+shot $OUT/ui-governor-town-watch.png
 key shift+u
 ticks 2
 print
@@ -69,5 +71,5 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[3]}" building)" = town_hall ] || fail "the town hall is not selected again: ${UI[3]}"
 [ "$(field "${UI[3]}" town_guard)" -ge 2 ] || fail "Shift+V did not hand the army to the governor: ${UI[3]}"
 [ "$(field "${UI[4]}" governor)" = none ] || fail "Shift+U did not step the governor to off: ${UI[4]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 5 ] || fail "missing screenshots"
 echo "UI governor screenshot test OK: $OUT"
