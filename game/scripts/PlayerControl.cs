@@ -2659,7 +2659,20 @@ public partial class PlayerControl : Node
     public void ToggleTechTree()
     {
         TechTreeOpen = !TechTreeOpen;
+        PickedTech = null;
         if (TechTreeOpen) PrioritiesOpen = EmpireOpen = false;
+        Changed?.Invoke();
+    }
+
+    /// <summary>The tech a research alert recommended, picked out in the tech tree while it stays open (issue #329); null if none.</summary>
+    public TechDef? PickedTech { get; private set; }
+
+    /// <summary>Opens the tech tree with <paramref name="tech"/> picked out (a research alert was clicked).</summary>
+    public void OpenTechTreeOn(TechDef tech)
+    {
+        TechTreeOpen = true;
+        PickedTech = tech;
+        PrioritiesOpen = EmpireOpen = false;
         Changed?.Invoke();
     }
 
@@ -3745,7 +3758,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"techtree={(TechTreeOpen ? 1 : 0)} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
+               $"techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} " +

@@ -1014,11 +1014,9 @@ its commands played back ends the same. An order of the player's always comes fi
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
-  waits for goods. With nothing being researched, the governor of your first town hall researches the next
-  tech its focus needs, read from the data: whatever farms need, then what smelters need (Growth), what the
-  barracks' fighting units need (Army) or what its ranged units need (Defence); a tech that needs another
-  starts with that one. Nothing is trained or researched without room in the houses and a minute's food left
-  for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
+  waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
+  focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
+  trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
   **Town guard**: soldiers you hand to the governor (Shift+V or the Defend the town button with soldiers
   selected, which picks your nearest governed hall, or Alt+right click on the hall: a guard order on it)
@@ -4178,6 +4176,15 @@ yours killed by a natural hazard, and a monster's lair you cleared. Under attack
 events are kept to one per place (within 16 columns) every 5 seconds per player. The log keeps the
 newest 256 events, each with a sequence number that only grows, so the game asks for those after the
 last one it saw. Nothing in the simulation reads it, so it is not part of the state hash.
+**Research recommendations** (`src/Sim/Automation/AutomationSystem.Advice.cs`, issue #329): every 5 seconds,
+a player with a town hall and nothing being researched hears of the tech worth getting next
+(`AutomationSystem.Recommend`), read from the data. With a governor (in the main town hall, else the first
+governed hall) it follows the governor's focus: whatever farms need, then what smelters need (Growth), what the
+barracks' fighting units need (Army) or what its ranged units need (Defence). Without one: what farms need,
+then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
+tech that needs another gives that one first; techs of another faction, not yet discovered or already
+researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
+to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
@@ -4197,6 +4204,8 @@ Below those are your latest five alerts, newest first, red for attacks and losse
 finished and town halls won, blue for research. Clicking one moves the camera to where it happened; a
 cleared lair's also opens a pop-up in the middle of the screen (`LairClearedPopup.cs`) with the lair's lore,
 its spoils and what you can make of its den, with Look there and Close (clicking the alert again closes it too, and so does right-clicking the pop-up).
+A research recommendation ("Research Archery: your barracks' archers need it", or "your Defence governor
+wants archers") opens the tech tree instead, with that tech picked out in gold and marked "recommended" until the tree closes.
 Right-clicking an alert dismisses it at once (and closes its pop-up if open); the rest move up. The
 same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
 on screen, not counting time paused.

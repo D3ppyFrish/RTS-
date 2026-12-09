@@ -29,6 +29,7 @@ public partial class TechTreePanel : PanelContainer
     private readonly List<(TechDef Tech, Button Button)> _buttons = new();
     private readonly Dictionary<State, StyleBox> _styles = new();
     private readonly Dictionary<State, StyleBox> _hover = new();
+    private StyleBox _picked = null!, _pickedHover = null!;
 
     public void Init(Simulation sim, PlayerControl control)
     {
@@ -143,6 +144,8 @@ public partial class TechTreePanel : PanelContainer
         _status.Text = current != null
             ? $"Researching {current.Name}: {100L * econ.ResearchTicks(player) / current.ResearchTicks}%"
             : econ.TownHall(player) == null ? "You need a town hall to research" : "Nothing being researched";
+        var picked = _control.PickedTech;
+        if (picked != null && current == null && !econ.HasTech(player, picked)) _status.Text += $"   Recommended: {picked.Name}";
         foreach (var (tech, button) in _buttons)
         {
             var can = econ.CanResearch(player, tech);
@@ -158,10 +161,12 @@ public partial class TechTreePanel : PanelContainer
                 _ when can == ResearchResult.NotDiscovered => DiscoveryText(tech.Discovery),
                 _ => $"{Hud.CostText(tech.Cost, tech.Honour)}   {tech.ResearchTicks / Simulation.TicksPerSecond} s",
             };
-            button.Text = $"{tech.Name}\n{second}";
+            bool pick = tech == picked && state is State.Available or State.Unaffordable;
+            button.Text = pick ? $"{tech.Name}: recommended\n{second}" : $"{tech.Name}\n{second}";
             button.Disabled = state != State.Available;
-            foreach (var slot in new[] { "normal", "disabled", "pressed", "focus" }) button.AddThemeStyleboxOverride(slot, _styles[state]);
-            button.AddThemeStyleboxOverride("hover", _hover[state]);
+            // The tech a research alert recommended is framed in gold until it is started (issue #329).
+            foreach (var slot in new[] { "normal", "disabled", "pressed", "focus" }) button.AddThemeStyleboxOverride(slot, pick ? _picked : _styles[state]);
+            button.AddThemeStyleboxOverride("hover", pick ? _pickedHover : _hover[state]);
             var text = state == State.Locked ? UiStyle.Current.DimText with { A = 0.75f } : UiStyle.Current.Text;
             button.AddThemeColorOverride("font_color", text);
             button.AddThemeColorOverride("font_disabled_color", text);
@@ -313,6 +318,12 @@ public partial class TechTreePanel : PanelContainer
         Add(State.Available, look.ButtonFill, look.Highlight);
         Add(State.Unaffordable, look.ButtonFill.Darkened(0.15f), look.Frame);
         Add(State.Locked, look.Fill.Darkened(0.3f), look.Frame.Darkened(0.35f));
+        var gold = new Color(1f, 0.82f, 0.3f);
+        var warm = look.ButtonFill.Lerp(new Color(0.72f, 0.5f, 0.08f), 0.75f);
+        _picked = UiStyle.Box(warm, gold, false, 1f, 10, 6);
+        _pickedHover = UiStyle.Box(warm.Lightened(0.12f), gold.Lightened(0.25f), false, 1f, 10, 6);
+        foreach (var box in new[] { _picked, _pickedHover })
+            if (box is StyleBoxFlat flat) flat.SetBorderWidthAll(4);
     }
 
     private static Label MakeLabel(string text, int size)
