@@ -20,10 +20,13 @@ shadowed wilds, and whose town, but its walls and towers, is hidden under fog of
 of it, and who earn clan honour by assassinations, sabotage and scouting to train their master ninja; see
 [Clan Kage](rules.md#clan-kage)) or the Fey (tricksters of old magic: cheap, frail sprites, wisps and enchanters, the last two
 paid in mana too, and fairy rings that channel mana from the trees round them instead of shrines and crystal; see
-[The Fey](rules.md#the-fey)), and under Against the faction of the other side (the same as yours makes a mirror match), the
+[The Fey](rules.md#the-fey)), and under Against your rivals: one to start with, and **Add rival** for up to six, a
+free-for-all where every side fights every other (**Remove** takes one out again). Each rival has its own faction (the
+same as yours makes a mirror match) and its own computer level; with two sides you start in the west or east, and with
+more the sides take turns along the west and east coasts. Then the
 world seed, the map size (Standard, 768 by 768 blocks, or Large, 1024 by 1024: nearly twice the land, the towns
 about 700 blocks apart instead of 520, and the land beyond the standard map's twice as thick with monster lairs; see
-[Monsters and taming](rules.md#monsters-and-taming)), whether the computer plays the other side and how well (Computer level: Easy, Normal, which
+[Monsters and taming](rules.md#monsters-and-taming)), whether the computer plays your rivals and how well (each rival's level: Easy, Normal, which
 is the default, Hard, or Classic, the first computer player; hover a level to read how it plays. No level
 is given anything you are not, and only Classic sees through the fog of war), and whether there is fog of
 war, then Start match. The computer plays the two factions differently: the Orcs mass their soldiers and

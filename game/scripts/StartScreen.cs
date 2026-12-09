@@ -14,28 +14,39 @@ namespace Rts.Game;
 /// <see cref="Rts.Sim.Conditions"/>), whether it is a test mode match (see <see cref="TestPanel"/>), and the map's width and
 /// depth in blocks (<see cref="Size"/>: 0 keeps the size the game was started with), and whether you start with your
 /// workers automatic and a Growth governor in your town hall (<see cref="Automation"/>, issue #325; see
-/// <see cref="Rts.Sim.Automation.AutomationSystem.AutomatedStart"/>).
+/// <see cref="Rts.Sim.Automation.AutomationSystem.AutomatedStart"/>). <see cref="Players"/> is how many sides the map has
+/// starts for (2, or more for a free-for-all against several computer rivals, issue #342), and <see cref="Levels"/> each
+/// computer player's level, by player (null, or a missing entry, for <see cref="Level"/>).
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
-    bool Automation = false);
+    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null)
+{
+    /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
+    public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
+}
 
 /// <summary>
-/// The start screen: pick your faction and the other side's (any faction for either, so both can play the same
-/// one), the world seed, whether a computer player plays the other side and
-/// whether there is fog of war, then start the match. Generated maps have two start areas, player 0's in the west and player 1's in the
-/// east. Picking your faction puts you at that faction's usual start (player 0, the west, for the first faction in
-/// the data, player 1, the east, for the second; see <see cref="Rts.Sim.Simulation.FactionOf"/>), and the other side
-/// keeps the faction picked for it. Shown when the game starts without command-line options (or with
-/// --menu), and again from the end of a match. Its controls are named for scripted input: start_ plus the
-/// faction id (start_settlers, start_orcs) for yours, start_vs_ plus the faction id (start_vs_settlers, start_vs_orcs) for the
-/// other side's, start_seed, start_new_seed, start_size, start_computer, start_level, start_fog, start_daynight, start_dominion, start_automation, start_test,
-/// start_button and start_quit.
+/// The start screen: pick your faction and your rivals' (one to six of them, a free-for-all with more than one, issue
+/// #342), each rival's faction and computer level (any faction for any side, so two can play the same one), the world seed,
+/// whether computer players play the rivals and whether there is fog of war, then start the match. A generated map has a
+/// start for each side: with two, player 0's in the west and player 1's in the east; with more, the even players along
+/// the west coast and the odd ones along the east (see <see cref="Rts.Sim.World.RegionGenerator"/>). Picking your
+/// faction puts you at that faction's usual start (player 0, the west, for the first faction in the data, player 1, the
+/// east, for the second; see <see cref="Rts.Sim.Simulation.FactionOf"/>), and the rivals take the other starts in order,
+/// keeping the factions picked for them. Shown when the game starts without command-line options (or with --menu), and
+/// again from the end of a match. Its controls are named for scripted input: start_ plus the faction id (start_settlers,
+/// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
+/// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
+/// start_automation, start_test, start_button and start_quit.
 /// </summary>
 public partial class StartScreen : CanvasLayer
 {
-    /// <summary>Start areas on a generated map (see <see cref="Rts.Sim.World.RegionGenerator"/>).</summary>
+    /// <summary>Factions with a usual start of their own: the first two in the data (player 0 in the west, player 1 in the east).</summary>
     private const int Starts = 2;
+
+    /// <summary>The most rivals a match can have: a start for every player on the map (see <see cref="Rts.Sim.World.RegionGenerator.MaxStarts"/>).</summary>
+    public const int MaxRivals = Rts.Sim.World.RegionGenerator.MaxStarts - 1;
 
     /// <summary>Raised when Start match is pressed, with the choices made.</summary>
     public event Action<MatchSetup>? StartPressed;
@@ -51,10 +62,15 @@ public partial class StartScreen : CanvasLayer
     /// <summary>Each faction's description on its card, in data order.</summary>
     private readonly List<Label> _factionDescriptions = new();
     private GridContainer _factionGrid = null!;
-    private readonly List<Button> _rivalButtons = new();
     private Label _where = null!;
-    /// <summary>Each start's faction (by player), as picked.</summary>
-    private readonly FactionDef[] _factions = new FactionDef[Starts];
+    /// <summary>Your faction, as picked.</summary>
+    private FactionDef _mine = null!;
+    /// <summary>Each rival's faction and computer level, as picked, in the order they take the starts that are not yours.</summary>
+    private readonly List<(FactionDef Faction, AiLevel Level)> _rivals = new();
+    /// <summary>The rows of rivals (one per rival), and the Add rival button under them.</summary>
+    private GridContainer _rivalRows = null!;
+    private Button _addRival = null!;
+    private Label _hint = null!;
     private Control _panel = null!;
     private LineEdit _seed = null!;
     private CheckButton _computer = null!;
@@ -64,7 +80,6 @@ public partial class StartScreen : CanvasLayer
     private CheckButton _dominion = null!;
     private CheckButton _awakening = null!;
     private CheckButton _automation = null!;
-    private OptionButton _level = null!;
     private OptionButton _size = null!;
 
     /// <summary>The map sizes on the start screen, in the order shown.</summary>
@@ -90,19 +105,30 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The faction a player has unless one is picked for them: the factions in data order.</summary>
     private FactionDef UsualFaction(int player) => _content.Factions[player % _content.Factions.Count];
 
-    private FactionDef FactionOf(int player) => _factions[player];
+    /// <summary>How many sides the match has: you and your rivals.</summary>
+    private int Players => _rivals.Count + 1;
 
-    private int Rival => 1 - _player;
+    /// <summary>The player rival <paramref name="k"/> (from 0) plays: the starts that are not yours, in order.</summary>
+    private int RivalPlayer(int k) => k < _player ? k : k + 1;
+
+    /// <summary>The faction player <paramref name="p"/> has, as picked.</summary>
+    private FactionDef FactionOf(int p) => p == _player ? _mine : _rivals[p < _player ? p : p - 1].Faction;
+
+    /// <summary>Which coast player <paramref name="p"/> starts on (see <see cref="Rts.Sim.World.RegionGenerator"/>).</summary>
+    private static string Coast(int p) => p % 2 == 0 ? "west" : "east";
 
     public void Init(ContentDb content, MatchSetup setup)
     {
         Layer = 10;
+        int players = Math.Clamp(setup.Players, 2, MaxRivals + 1);
         _player = Math.Clamp(setup.Player, 0, Starts - 1);
         _content = content;
-        for (int p = 0; p < Starts; p++)
-            _factions[p] = setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f)
-                ? f : UsualFaction(p);
-        UiStyle.UseFor(FactionOf(_player));
+        FactionDef Picked(int p) =>
+            setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f) ? f : UsualFaction(p);
+        _mine = Picked(_player);
+        for (int p = 0; p < players; p++)
+            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p)));
+        UiStyle.UseFor(_mine);
 
         var look = UiStyle.Current;
         var backdrop = new Panel();
@@ -150,17 +176,25 @@ public partial class StartScreen : CanvasLayer
         _where.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(_where);
 
-        column.AddChild(Hud.MakeLabel("Against", 16));
-        var rivals = new HBoxContainer();
-        rivals.AddThemeConstantOverride("separation", Gap);
-        column.AddChild(rivals);
-        foreach (var faction in content.Factions)
-        {
-            var b = RivalButton(faction);
-            rivals.AddChild(b);
-            _rivalButtons.Add(b);
-        }
-        ShowChoice();
+        // Against, with Add rival beside it, then the rivals two to a line.
+        var against = new HBoxContainer();
+        against.AddThemeConstantOverride("separation", 16);
+        column.AddChild(against);
+        var againstLabel = Hud.MakeLabel("Against", 16);
+        againstLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        against.AddChild(againstLabel);
+        _rivalRows = new GridContainer { Columns = 2 };
+        _rivalRows.AddThemeConstantOverride("h_separation", 40);
+        _rivalRows.AddThemeConstantOverride("v_separation", 6);
+        column.AddChild(_rivalRows);
+        _addRival = Hud.MakeButton("Add rival");
+        _addRival.Name = "start_add_rival";
+        _addRival.ToggleMode = false;
+        _addRival.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        _addRival.TooltipText = $"Another computer rival, for a free-for-all: every side against every other (up to {MaxRivals} rivals)";
+        Hud.Frame(_addRival, Hud.PlainColour);
+        _addRival.Pressed += AddRival;
+        against.AddChild(_addRival);
 
         // The match's options in two columns side by side, so the screen fits a 900 pixel high window.
         var optionColumns = new HBoxContainer();
@@ -219,26 +253,12 @@ public partial class StartScreen : CanvasLayer
             ButtonPressed = setup.Computer,
             FocusMode = Control.FocusModeEnum.None,
             SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
-            TooltipText = "A computer player plays the other side. Off: the other side stays where it starts and does nothing.",
+            TooltipText = "Computer players play your rivals, each at the level picked for it. Off: they stay where they start and do nothing.",
         };
         _computer.AddThemeFontSizeOverride("font_size", 16);
         options.AddChild(_computer);
+        _computer.Toggled += _ => ShowRivals();
 
-        var levelRow = new HBoxContainer();
-        levelRow.AddThemeConstantOverride("separation", 10);
-        levelRow.AddChild(Hud.MakeLabel("Computer level", 16));
-        _level = new OptionButton { Name = "start_level", FocusMode = Control.FocusModeEnum.None };
-        _level.AddThemeFontSizeOverride("font_size", 16);
-        for (int k = 0; k < Levels.Length; k++)
-        {
-            _level.AddItem(Levels[k].Name, k);
-            _level.SetItemTooltip(k, Levels[k].Tip);
-            if (Levels[k].Level == setup.Level) _level.Select(k);
-        }
-        levelRow.AddChild(_level);
-        options.AddChild(levelRow);
-        _computer.Toggled += on => _level.Disabled = !on;
-        _level.Disabled = !setup.Computer;
 
         _fog = new CheckButton
         {
@@ -332,10 +352,10 @@ public partial class StartScreen : CanvasLayer
         start.Pressed += PressStart;
         column.AddChild(start);
 
-        var hint = Hud.MakeLabel("Win by destroying the other side's town hall.", 14);
-        hint.HorizontalAlignment = HorizontalAlignment.Center;
-        hint.ThemeTypeVariation = UiStyle.Dim;
-        column.AddChild(hint);
+        _hint = Hud.MakeLabel("", 14);
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        _hint.ThemeTypeVariation = UiStyle.Dim;
+        column.AddChild(_hint);
 
         var quit = Hud.MakeButton("Quit");
         quit.Name = "start_quit";
@@ -350,6 +370,7 @@ public partial class StartScreen : CanvasLayer
         _loading.Visible = false;
         center.AddChild(_loading);
 
+        ShowRivals();
         Relayout();
         GetViewport().SizeChanged += Relayout;
     }
@@ -359,16 +380,15 @@ public partial class StartScreen : CanvasLayer
         if (_factionGrid != null) GetViewport().SizeChanged -= Relayout;
     }
 
-    /// <summary>Space between the faction cards, and between the buttons under Against.</summary>
+    /// <summary>Space between the faction cards.</summary>
     private const int Gap = 14;
 
     /// <summary>The widest the rows of factions get, in a big window.</summary>
     private const int MaxRowWidth = 1540;
 
     /// <summary>
-    /// Sizes the faction cards and the Against buttons to the window: the factions in up to 4 columns (two rows of
-    /// them when there are more than 4), each card as tall as its description needs, and the Against buttons in one
-    /// row as wide as the cards. Done again when the window is resized.
+    /// Sizes the faction cards to the window: the factions in up to 4 columns (two rows of them when there are more
+    /// than 4), each card as tall as its description needs. Done again when the window is resized.
     /// </summary>
     private void Relayout()
     {
@@ -380,8 +400,6 @@ public partial class StartScreen : CanvasLayer
         _factionGrid.Columns = columns;
         int cardWidth = (row - Gap * (columns - 1)) / columns;
         foreach (var card in _factionCards) card.CustomMinimumSize = new Vector2(cardWidth, 0);
-        int rivalWidth = (row - Gap * (count - 1)) / count;
-        foreach (var b in _rivalButtons) b.CustomMinimumSize = new Vector2(rivalWidth, 40);
     }
 
     /// <summary>Hides the choices and says the world is being made (shown for a frame or two before the match starts).</summary>
@@ -394,8 +412,8 @@ public partial class StartScreen : CanvasLayer
 
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
-        $"player={_player} faction={FactionOf(_player).Id} rival={FactionOf(Rival).Id} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={SelectedLevel.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
+        $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
+        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
@@ -412,7 +430,15 @@ public partial class StartScreen : CanvasLayer
         return true;
     }
 
-    private AiLevel SelectedLevel => _level.Selected >= 0 ? Levels[_level.Selected].Level : AiLevel.Normal;
+    /// <summary>Every side, by player, for scripted tests: its faction, and you or its level (orcs:you,settlers:hard).</summary>
+    private string Sides()
+    {
+        var sides = new string[Players];
+        for (int p = 0; p < Players; p++)
+            sides[p] = FactionOf(p).Id + ":" + (p == _player ? "you" : _rivals[p < _player ? p : p - 1].Level.ToString().ToLowerInvariant());
+        return string.Join(",", sides);
+    }
+
     private int SelectedSize => _size.Selected >= 0 ? Sizes[_size.Selected].Size : Rts.Sim.World.RegionGenerator.DefaultSize;
 
     /// <summary>A seed for a new match: short enough to read out and type in.</summary>
@@ -424,16 +450,23 @@ public partial class StartScreen : CanvasLayer
     private MatchSetup CurrentSetup()
     {
         ulong seed = ulong.TryParse(_seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : RandomSeed();
-        return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, SelectedLevel, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed);
+        var levels = new AiLevel[Players];
+        for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
+        return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels);
     }
 
-    /// <summary>Each player's faction as picked, for the match; null when both have their usual ones.</summary>
+    /// <summary>Each player's faction as picked, for the match; null when every side has its usual one.</summary>
     private string?[]? Factions()
     {
+        var ids = new string?[Players];
         bool usual = true;
-        for (int p = 0; p < Starts; p++) usual &= _factions[p] == UsualFaction(p);
-        return usual ? null : Array.ConvertAll(_factions, f => (string?)f.Id);
+        for (int p = 0; p < Players; p++)
+        {
+            ids[p] = FactionOf(p).Id;
+            usual &= FactionOf(p) == UsualFaction(p);
+        }
+        return usual ? null : ids;
     }
 
     /// <summary>
@@ -455,15 +488,13 @@ public partial class StartScreen : CanvasLayer
         card.AddChild(b);
         b.Pressed += () =>
         {
-            // The other side keeps its faction, unless it is the one you take: then it takes yours (pick it again
-            // under Against for a mirror match).
-            var mine = FactionOf(_player);
-            var rival = FactionOf(Rival);
-            if (rival == faction && mine != faction) rival = mine;
+            // The first rival keeps its faction, unless it is the one you take: then it takes yours (pick it again
+            // under Against for a mirror match). The rivals keep their order, taking the starts that are not yours.
+            var first = _rivals[0];
+            if (first.Faction == faction && _mine != faction) _rivals[0] = (_mine, first.Level);
             if (faction.Index < Starts) _player = faction.Index;
-            _factions[_player] = faction;
-            _factions[Rival] = rival;
-            ShowChoice();
+            _mine = faction;
+            ShowRivals();
             if (UiStyle.For(faction) != UiStyle.Current) LookChanged?.Invoke(CurrentSetup());
         };
 
@@ -488,50 +519,125 @@ public partial class StartScreen : CanvasLayer
         return card;
     }
 
-    /// <summary>A faction for the other side to play: the same as yours makes a mirror match.</summary>
-    private Button RivalButton(FactionDef faction)
+    /// <summary>Adds a rival (up to <see cref="MaxRivals"/>): the faction in data order for its start, at the first rival's level.</summary>
+    private void AddRival()
     {
-        var b = new Button
-        {
-            Name = "start_vs_" + faction.Id,
-            Text = faction.Name,
-            ToggleMode = true,
-            FocusMode = Control.FocusModeEnum.None,
-            TooltipText = $"The other side plays the {faction.Name}",
-        };
-        b.AddThemeFontSizeOverride("font_size", 18);
-        b.Pressed += () =>
-        {
-            _factions[Rival] = faction;
-            ShowChoice();
-        };
-        return b;
+        if (_rivals.Count >= MaxRivals) return;
+        int p = RivalPlayer(_rivals.Count);
+        _rivals.Add((UsualFaction(p), _rivals[0].Level));
+        ShowRivals();
     }
 
-    /// <summary>Shows which faction each side has (one at a time), in that side's colour, and where you start.</summary>
-    private void ShowChoice()
+    /// <summary>
+    /// Makes the rivals again, two to a line (each its colour and number, faction, computer level, coast and a
+    /// Remove button while there is more than one), then <see cref="ShowWhere"/>.
+    /// </summary>
+    private void ShowRivals()
     {
-        Colour(_factionButtons, FactionOf(_player), UnitRenderer.TeamColors[_player]);
-        Colour(_rivalButtons, FactionOf(Rival), UnitRenderer.TeamColors[Rival]);
-        var mine = FactionOf(_player);
-        var theirs = FactionOf(Rival);
-        _where.Text = $"You start in the {(_player == 0 ? "west" : "east")}, the {theirs.Name} in the {(_player == 0 ? "east" : "west")}" +
-                      (mine == theirs ? ": a mirror match" : "");
+        foreach (var child in _rivalRows.GetChildren()) { _rivalRows.RemoveChild(child); child.QueueFree(); }
+        for (int k = 0; k < _rivals.Count; k++) _rivalRows.AddChild(RivalRow(k));
+        _addRival.Disabled = _rivals.Count >= MaxRivals;
+        ShowWhere();
     }
 
-    private void Colour(List<Button> buttons, FactionDef picked, Color team)
+    /// <summary>Shows your faction's card picked in your colour, where you start, and how the match is won.</summary>
+    private void ShowWhere()
     {
-        for (int k = 0; k < buttons.Count; k++)
+        for (int k = 0; k < _factionButtons.Count; k++)
         {
-            var b = buttons[k];
-            b.SetPressedNoSignal(_content.Factions[k] == picked);
+            var b = _factionButtons[k];
+            var team = UnitRenderer.TeamColors[_player];
+            b.SetPressedNoSignal(_content.Factions[k] == _mine);
             b.AddThemeStyleboxOverride("normal", FactionStyle(team, chosen: false, hover: false));
             b.AddThemeStyleboxOverride("hover", FactionStyle(team, chosen: false, hover: true));
             b.AddThemeStyleboxOverride("pressed", FactionStyle(team, chosen: true, hover: false));
             b.AddThemeStyleboxOverride("hover_pressed", FactionStyle(team, chosen: true, hover: true));
-            if (buttons == _factionButtons)
-                _factionNames[k].AddThemeColorOverride("font_color", team.Lightened(0.45f));
+            _factionNames[k].AddThemeColorOverride("font_color", team.Lightened(0.45f));
         }
+        if (_rivals.Count == 1)
+        {
+            var theirs = _rivals[0].Faction;
+            _where.Text = $"You start in the {Coast(_player)}, the {theirs.Name} in the {Coast(RivalPlayer(0))}" + (_mine == theirs ? ": a mirror match" : "");
+            _hint.Text = "Win by destroying the other side's town hall.";
+        }
+        else
+        {
+            _where.Text = $"A free-for-all of {Players}: you start on the {Coast(_player)} coast, every side against every other";
+            _hint.Text = "Win by destroying every rival's town hall.";
+        }
+    }
+
+    /// <summary>Rival <paramref name="k"/>'s row (from 0; named for scripted input from 1).</summary>
+    private Control RivalRow(int k)
+    {
+        int p = RivalPlayer(k);
+        var team = UnitRenderer.TeamColors[p];
+        var row = new HBoxContainer { Name = $"rival{k + 1}" };
+        row.AddThemeConstantOverride("separation", 10);
+
+        var swatch = new Panel { CustomMinimumSize = new Vector2(16, 16), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        swatch.AddThemeStyleboxOverride("panel", UiStyle.Box(team, team.Lightened(0.3f), margin: 0));
+        row.AddChild(swatch);
+        var name = Hud.MakeLabel($"Rival {k + 1}", 16);
+        name.CustomMinimumSize = new Vector2(64, 0);
+        name.TooltipText = $"Starts on the {Coast(p)} coast";
+        name.MouseFilter = Control.MouseFilterEnum.Pass;
+        name.AddThemeColorOverride("font_color", team.Lightened(0.45f));
+        row.AddChild(name);
+
+        var faction = new OptionButton { Name = $"start_rival{k + 1}_faction", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(170, 0) };
+        faction.AddThemeFontSizeOverride("font_size", 16);
+        for (int f = 0; f < _content.Factions.Count; f++)
+        {
+            faction.AddItem(_content.Factions[f].Name, f);
+            faction.SetItemTooltip(f, $"Rival {k + 1} plays the {_content.Factions[f].Name}" + (_content.Factions[f] == _mine ? ", as you do" : ""));
+        }
+        faction.Select(_rivals[k].Faction.Index);
+        faction.TooltipText = "This rival's faction: the same as yours makes a mirror match";
+        faction.ItemSelected += f =>
+        {
+            _rivals[k] = (_content.Factions[(int)f], _rivals[k].Level);
+            ShowWhere();
+        };
+        row.AddChild(faction);
+
+        var level = new OptionButton { Name = $"start_rival{k + 1}_level", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 0) };
+        level.AddThemeFontSizeOverride("font_size", 16);
+        for (int l = 0; l < Levels.Length; l++)
+        {
+            level.AddItem(Levels[l].Name, l);
+            level.SetItemTooltip(l, Levels[l].Tip);
+            if (Levels[l].Level == _rivals[k].Level) level.Select(l);
+        }
+        level.TooltipText = "How well the computer plays this rival";
+        level.Disabled = !_computer.ButtonPressed;
+        level.ItemSelected += l =>
+        {
+            _rivals[k] = (_rivals[k].Faction, Levels[(int)l].Level);
+        };
+        row.AddChild(level);
+
+        var where = Hud.MakeLabel(Coast(p), 14);
+        where.ThemeTypeVariation = UiStyle.Dim;
+        where.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        where.CustomMinimumSize = new Vector2(36, 0);
+        row.AddChild(where);
+
+        if (_rivals.Count > 1)
+        {
+            var remove = Hud.MakeButton("Remove");
+            remove.Name = $"start_rival{k + 1}_remove";
+            remove.ToggleMode = false;
+            remove.TooltipText = $"Take rival {k + 1} out of the match";
+            Hud.Frame(remove, Hud.PlainColour);
+            remove.Pressed += () =>
+            {
+                _rivals.RemoveAt(k);
+                ShowRivals();
+            };
+            row.AddChild(remove);
+        }
+        return row;
     }
 
     private static StyleBox FactionStyle(Color team, bool chosen, bool hover)

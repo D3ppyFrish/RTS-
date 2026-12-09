@@ -4106,7 +4106,11 @@ and evolves, whoever plays the Orcs tames monsters, and a computer player plays 
 made before the match (`Simulation.SetFaction`, before the first tick; without one, players have the factions in
 data order: `Simulation.FactionOf`), counts in the state hash and is kept in the replay ("faction P id" lines; see
 `CommandLog`). With options, `--factions=orcs,orcs` sets each player's faction in player order, and the match runner
-takes the same option with `--ai` (`FactionChoiceTests`). The world seed comes up at random (New seed draws another), and the computer
+takes the same option with `--ai` (`FactionChoiceTests`). **Add rival** under Against adds another computer rival,
+up to six (issue #342), for a free-for-all on a map with a start for every side (see the several-sides rules from
+issue #323): the rivals take the starts that are not yours in order, each with its own faction and computer level, and
+**Remove** takes one out (at least one stays). From the command line, `--players=N` and `--ai-levels=hard,easy,...` do
+the same. The world seed comes up at random (New seed draws another), and the computer
 opponent is on unless switched off, which leaves the other side standing idle. So is fog of war (see
 [Fog of war](#fog-of-war)), and so is winning by holding the ancient sites (see
 [Ancient sites and dominion](#ancient-sites-and-dominion)), and so is starting automated: your workers start
