@@ -62,6 +62,10 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _supplyBox = null!;
     private VBoxContainer _governorBox = null!;
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
+    private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
+    private HBoxContainer _governorFocusRow = null!;
+    private VBoxContainer _zoneBox = null!;
+    private readonly List<(Button Button, ZoneKind Kind)> _zoneButtons = new();
     private readonly Button[] _supplyButtons = new Button[Goods.Count];
     private VBoxContainer _marketBox = null!;
     private Label _marketTitle = null!;
@@ -1557,38 +1561,99 @@ public partial class Hud : CanvasLayer
         }
     }
 
-    /// <summary>"Governor": Off, Growth, Army and Defence buttons for the selected town hall of yours (see <see cref="GovernCommand"/>).</summary>
+    /// <summary>
+    /// "Governor" for the selected town hall of yours: Off, Zones and On buttons for its mode, Growth, Army and
+    /// Defence for its focus (see <see cref="GovernCommand"/>), and the Paint zones buttons, which drag out the
+    /// zones a governor in Zones mode builds in (see <see cref="ZoneCommand"/>).
+    /// </summary>
     private void BuildGovernorRow(VBoxContainer column)
     {
         _governorBox = new VBoxContainer { Name = "governor_box", Visible = false };
         _governorBox.AddThemeConstantOverride("separation", 4);
-        var title = MakeLabel("Governor (runs this town for you; Shift+U steps through):", 13);
+        var title = MakeLabel("Governor (runs this town for you; Shift+U steps off, zones, on; Ctrl+Shift+U steps the focus):", 13);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         title.CustomMinimumSize = new Vector2(360, 0);
         title.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(title);
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 4);
-        _governorBox.AddChild(row);
+        var modes = new HBoxContainer();
+        modes.AddThemeConstantOverride("separation", 4);
+        _governorBox.AddChild(modes);
+        foreach (var (mode, label, tip) in new[]
+        {
+            (GovernorMode.Off, "Off", "No governor: you run this town yourself."),
+            (GovernorMode.Zones, "Zones", "The governor builds only inside the zones you paint round the town, each building in a zone of " +
+                "its kind, and walls only along wall zones. It still trains for its focus."),
+            (GovernorMode.On, "On", "Full control: the governor builds in the town and beyond it where a building is worth it " +
+                "(storehouses and mines by ore, outposts toward enemies), walls toward threats and trains troops. It leaves keep-clear zones empty."),
+        })
+        {
+            var m = mode;
+            var button = MakeToolButton(label);
+            button.Name = "governor_" + m.ToString().ToLowerInvariant();
+            button.CustomMinimumSize = new Vector2(100, 0);
+            button.TooltipText = tip + (m == GovernorMode.Off ? "" : " It makes idle workers in the town automatic, gives only orders you could give, and recommends research.");
+            button.Pressed += () => _control.SetGovernorMode(m);
+            modes.AddChild(button);
+            _governorModeButtons.Add((button, m));
+        }
+        _governorFocusRow = new HBoxContainer();
+        _governorFocusRow.AddThemeConstantOverride("separation", 4);
+        _governorBox.AddChild(_governorFocusRow);
         foreach (var (focus, label, tip) in new[]
         {
-            (GovernorFocus.None, "Off", "You run this town yourself."),
             (GovernorFocus.Growth, "Growth", "Houses and farms as needed, workers up to " + AutomationSystem.WorkerTarget(GovernorFocus.Growth) +
-                ", a storehouse and a smelter, and the techs for them."),
+                ", a storehouse and a smelter."),
             (GovernorFocus.Army, "Army", "Houses and farms as needed, workers up to " + AutomationSystem.WorkerTarget(GovernorFocus.Army) +
-                ", a barracks and a steady stream of mixed soldiers, and the techs for them."),
+                ", a barracks and a steady stream of mixed soldiers."),
             (GovernorFocus.Defence, "Defence", "Houses and farms as needed, workers up to " + AutomationSystem.WorkerTarget(GovernorFocus.Defence) +
-                ", a barracks, a watchtower at each corner of the town, archers, and archery."),
+                ", a barracks, a watchtower at each corner of the town, and archers."),
         })
         {
             var f = focus;
             var button = MakeToolButton(label);
             button.Name = "governor_" + f.ToString().ToLowerInvariant();
-            button.TooltipText = tip + " The governor makes idle workers in the town automatic and gives only orders you could give.";
+            button.CustomMinimumSize = new Vector2(100, 0);
+            button.TooltipText = "Focus: " + tip + " Picking a focus with the governor off turns it on.";
             button.Pressed += () => _control.SetGovernor(f);
-            row.AddChild(button);
+            _governorFocusRow.AddChild(button);
             _governorButtons.Add((button, f));
         }
+        _zoneBox = new VBoxContainer { Name = "zone_box" };
+        _zoneBox.AddThemeConstantOverride("separation", 4);
+        var zoneTitle = MakeLabel("Paint zones (drag on the ground; the last painted wins):", 13);
+        zoneTitle.ThemeTypeVariation = UiStyle.Dim;
+        _zoneBox.AddChild(zoneTitle);
+        HBoxContainer? zoneRow = null;
+        int n = 0;
+        foreach (var (kind, label, tip) in new[]
+        {
+            (ZoneKind.Homes, "Homes", "Houses go here."),
+            (ZoneKind.Farms, "Farms", "Farms and orchards go here."),
+            (ZoneKind.Industry, "Industry", "Storehouses, quarries, mines, smelters and workshops go here."),
+            (ZoneKind.Military, "Military", "Barracks, towers and listening posts go here."),
+            (ZoneKind.Wall, "Wall", "The governor lays a wall along it, with a gate in the middle of a long one."),
+            (ZoneKind.KeepClear, "Keep clear", "Nothing is built here, in Zones mode or On: roads, fields of fire, room to grow."),
+            (ZoneKind.None, "Rub out", "Rubs out the zones under it."),
+        })
+        {
+            if (n++ % 4 == 0)
+            {
+                zoneRow = new HBoxContainer();
+                zoneRow.AddThemeConstantOverride("separation", 4);
+                _zoneBox.AddChild(zoneRow);
+            }
+            var k = kind;
+            var button = MakeToolButton(label);
+            button.Name = "zone_" + (k == ZoneKind.KeepClear ? "keep_clear" : k == ZoneKind.None ? "rub_out" : k.ToString().ToLowerInvariant());
+            button.CustomMinimumSize = new Vector2(88, 0);
+            button.AddThemeColorOverride("font_color", k == ZoneKind.None ? Colors.White : SelectionRenderer.ZoneColor(k).Lightened(0.25f));
+            button.TooltipText = tip + " Zones are yours, for every governor in Zones mode; keep-clear zones count in On mode too. " +
+                                 $"Up to {Zone.MaxSide} columns a side. Right click or Esc to stop.";
+            button.Pressed += () => _control.TogglePaintZone(k);
+            zoneRow!.AddChild(button);
+            _zoneButtons.Add((button, k));
+        }
+        _governorBox.AddChild(_zoneBox);
         _townGuardLabel = MakeLabel("", 13);
         _townGuardLabel.Name = "town_guard";
         _townGuardLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -1609,7 +1674,11 @@ public partial class Hud : CanvasLayer
         bool show = b != null && b.Owner == PlayerControl.LocalPlayer && b.Def.Kind == BuildingKind.TownHall && !b.Planned;
         _governorBox.Visible = show;
         if (!show) return;
+        foreach (var (button, mode) in _governorModeButtons) button.SetPressedNoSignal(b!.GovernorMode == mode);
         foreach (var (button, focus) in _governorButtons) button.SetPressedNoSignal(b!.Governor == focus);
+        bool painting = _control.Tool == PlayerControl.ToolMode.Zone;
+        _zoneBox.Visible = b!.GovernorMode != GovernorMode.Off || painting;
+        foreach (var (button, kind) in _zoneButtons) button.SetPressedNoSignal(painting && _control.PaintZone == kind);
         int guard = _sim.Combat.TownGuardCount(b!);
         _townGuardLabel.Visible = b.Governor != GovernorFocus.None || guard > 0;
         _townGuardLabel.Text = b.Governor == GovernorFocus.None
@@ -3070,6 +3139,19 @@ public partial class Hud : CanvasLayer
                 return "Tunnel: left click where the selected sappers dig to (on a building: under it, to bring it down)" +
                        (_control.OwnSappers().Count == 0 ? "   (select sappers first)" : "") +
                        "\nShift+click to dig another, right click or Esc to stop";
+            case PlayerControl.ToolMode.Zone:
+            {
+                string kind = _control.PaintZone switch
+                {
+                    ZoneKind.None => "rub out zones",
+                    ZoneKind.KeepClear => "paint a keep-clear zone",
+                    var k => $"paint a {k.ToString().ToLowerInvariant()} zone",
+                };
+                return (_control.ZoneStarted
+                           ? $"Zones: let go to {kind} over {_control.ZonePreview.Count} columns"
+                           : $"Zones: drag out an area to {kind} for your governors (up to {Zone.MaxSide} a side)") +
+                       "\nThe buttons pick another kind   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Dig:
                 return (_control.DigStarted
                            ? $"Dig: let go to mark out {_control.DigPreview.Count} columns, dug {_control.DigDepth} deep"
@@ -3689,7 +3771,9 @@ public partial class Hud : CanvasLayer
                     ? "\nRally point set: new units walk to the flag (right click the building to clear it)"
                     : "\nRight click the ground to set a rally point for new units");
             if (b.Governor != GovernorFocus.None)
-                text.Append($"\nGoverned for {b.Governor.ToString().ToLowerInvariant()}: the governor builds and trains for this town, and recommends research");
+                text.Append($"\nGoverned for {b.Governor.ToString().ToLowerInvariant()}" +
+                            (b.GovernorMode == GovernorMode.Zones ? ", in your zones" : "") +
+                            ": the governor builds and trains for this town, and recommends research");
             if (b.Repeat)
             {
                 text.Append("\nOn repeat");
