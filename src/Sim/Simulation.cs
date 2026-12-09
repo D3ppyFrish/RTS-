@@ -632,6 +632,7 @@ public sealed class Simulation
             case AutomateAllCommand a: Automation.Apply(a); break;
             case RebuildCommand rb: Automation.Apply(rb); break;
             case GovernCommand gv: Automation.Apply(gv); break;
+            case ZoneCommand zn: Economy.Apply(zn); break;
             case PriorityCommand pr: Automation.Apply(pr); break;
             case DefaultPriorityCommand dp: Automation.Apply(dp); break;
             case EvolveCommand e: Evolution.Apply(e); break;

@@ -91,8 +91,10 @@ public sealed partial class AutomationSystem
     {
         var b = Buildings.Get(c.Building);
         if (b == null || b.Owner != c.PlayerId || b.Def.Kind != BuildingKind.TownHall || b.Planned) return;
-        if (!Enum.IsDefined(c.Focus)) return;
-        b.Governor = c.Focus;
+        if (!Enum.IsDefined(c.Focus) || !Enum.IsDefined(c.Mode)) return;
+        bool off = c.Focus == GovernorFocus.None || c.Mode == GovernorMode.Off;
+        b.Governor = off ? GovernorFocus.None : c.Focus;
+        b.GovernorMode = off ? GovernorMode.Off : c.Mode;
     }
 
     /// <summary>True if the hall the player's houses and farms are planned around (see <see cref="Plan"/>) has a governor.</summary>
@@ -116,6 +118,7 @@ public sealed partial class AutomationSystem
         int p = hall.Owner;
         if (p < 0 || p >= Economy.PlayerCount) return;
         var focus = hall.Governor;
+        var mode = hall.GovernorMode;
         int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
 
         AutomateIdleWorkers(p, cx, cz);
@@ -128,7 +131,7 @@ public sealed partial class AutomationSystem
         bool saving = false;
         if (!SiteNear(p, cx, cz))
         {
-            var (def, x, z) = Wanted(p, hall, focus, s, cx, cz);
+            var (def, x, z) = Wanted(p, hall, focus, mode, s, cx, cz);
             if (def != null)
             {
                 if (Economy.CanAfford(p, def.Cost))
@@ -138,7 +141,9 @@ public sealed partial class AutomationSystem
                 }
                 else saving = true;
             }
-            else if (focus == GovernorFocus.Defence && LayWall(p, s, cx, cz)) Refresh();
+            else if (mode == GovernorMode.Zones ? LayWallZones(p)
+                : focus == GovernorFocus.Defence ? LayWall(p, s, cx, cz)
+                : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) Refresh();
         }
 
         // A worker at the hall, while the player has fewer than the focus wants.
@@ -155,20 +160,39 @@ public sealed partial class AutomationSystem
         if (saving) return;
         if (hall == Economy.TownHall(p)) Research(p, focus, s);
 
-        if (focus is not (GovernorFocus.Army or GovernorFocus.Defence)) return;
-        long r2 = (long)GovernRadius * GovernRadius;
+        bool guard = focus == GovernorFocus.Growth && mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
+        if (focus is not (GovernorFocus.Army or GovernorFocus.Defence) && !guard) return;
+        int soldiers = guard ? Soldiers(p) : 0;
+        long r2 = (long)GovernFar * GovernFar;
         var all = Buildings.All;
         for (int k = 0; k < all.Count; k++)
         {
             var b = all[k];
             if (b.Owner != p || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count > 0) continue;
             if (b.CentreDistance2(cx, cz) > 4 * r2) continue; // CentreDistance2 is in half-columns
-            if (!HasRoom(s)) return;
+            if (!HasRoom(s) || guard && soldiers >= GrowthGuard) return;
             var soldier = NextSoldier(b, p, focus);
             if (soldier == null || !CanPay(s, soldier.Cost)) continue;
             Issue(new TrainCommand(p, b.Id, soldier.Id));
             Refresh();
+            soldiers++;
         }
+    }
+
+    /// <summary>The player's fighting units, and those queued.</summary>
+    private int Soldiers(int p)
+    {
+        int n = 0;
+        var u = U;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == p && Fights(_sim.Content.Units[u.Def[i]].Role)) n++;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Owner != p) continue;
+            foreach (int q in b.Queue)
+                if (Fights(_sim.Content.Units[q].Role)) n++;
+        }
+        return n;
     }
 
     /// <summary>
@@ -260,7 +284,7 @@ public sealed partial class AutomationSystem
     /// <summary>True if a site of the player's (not a plan) stands in the settlement.</summary>
     private bool SiteNear(int p, int cx, int cz)
     {
-        long r2 = 4L * GovernRadius * GovernRadius;
+        long r2 = 4L * GovernFar * GovernFar;
         foreach (var b in Buildings.All)
             if (b.Owner == p && b.State == BuildingState.Site && b.CentreDistance2(cx, cz) <= r2) return true;
         return false;
@@ -279,45 +303,62 @@ public sealed partial class AutomationSystem
     /// The building the settlement wants next and where it goes, or (null, ..) if it wants none or there is
     /// no room for it.
     /// </summary>
-    private (BuildingDef? Def, int X, int Z) Wanted(int p, Building hall, GovernorFocus focus, Stats s, int cx, int cz)
+    private (BuildingDef? Def, int X, int Z) Wanted(int p, Building hall, GovernorFocus focus, GovernorMode mode, Stats s, int cx, int cz)
     {
         int x, z;
         BuildingDef? def;
         if (s.Housing - (s.Population + s.Waiting) < HouseHeadroom && (def = Unlocked(p, BuildingKind.House)) != null
-            && Room(p, def, hall, out x, out z))
+            && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
         bool foodShort = s.Stock[(int)Good.Food] < FoodShort;
         if (foodShort && s.FreeFarmSlots == 0 && s.FarmSlots < Math.Max(2, s.Workers / 3)
-            && (def = Unlocked(p, BuildingKind.Farm)) != null && Room(p, def, hall, out x, out z))
+            && (def = Unlocked(p, BuildingKind.Farm)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
-        if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Room(p, def, hall, out x, out z))
+        if (WantsQuarry(p, s, cx, cz) && (def = QuarryFor(p, Good.Stone)) != null && Spot(p, def, hall, mode, out x, out z))
             return (def, x, z);
 
+        bool threat = mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         switch (focus)
         {
             case GovernorFocus.Growth:
-                if (s.Workers >= StorehouseWorkers && !HasNear(p, BuildingKind.Storehouse, cx, cz, GovernRadius)
-                    && (def = Unlocked(p, BuildingKind.Storehouse)) != null
-                    && FindRoom(p, def, cx, cz, GovernRadius, out x, out z, (bx, bz) => Far(def, bx, bz, cx, cz, StorehouseRing), growRoom: true))
+                if (s.Workers >= StorehouseWorkers && !HasNear(p, BuildingKind.Storehouse, cx, cz, GovernFar)
+                    && (def = Unlocked(p, BuildingKind.Storehouse)) != null)
+                {
+                    var store = def;
+                    if (Spot(p, store, hall, mode, out x, out z, (bx, bz) => Far(store, bx, bz, cx, cz, StorehouseRing))) return (store, x, z);
+                }
+                if (!s.Smelter && s.Stock[(int)Good.IronOre] >= SmelterOre && !HasNear(p, BuildingKind.Smelter, cx, cz, GovernFar)
+                    && (def = Unlocked(p, BuildingKind.Smelter)) != null && Spot(p, def, hall, mode, out x, out z))
                     return (def, x, z);
-                if (!s.Smelter && s.Stock[(int)Good.IronOre] >= SmelterOre && !HasNear(p, BuildingKind.Smelter, cx, cz, GovernRadius)
-                    && (def = Unlocked(p, BuildingKind.Smelter)) != null && Room(p, def, hall, out x, out z))
+                if (threat && !HasNear(p, BuildingKind.Barracks, cx, cz, GovernFar) && (def = Unlocked(p, BuildingKind.Barracks)) != null
+                    && Spot(p, def, hall, mode, out x, out z))
                     return (def, x, z);
                 break;
             case GovernorFocus.Army or GovernorFocus.Defence:
-                if (!HasNear(p, BuildingKind.Barracks, cx, cz, GovernRadius) && (def = Unlocked(p, BuildingKind.Barracks)) != null
-                    && Room(p, def, hall, out x, out z))
+                if (!HasNear(p, BuildingKind.Barracks, cx, cz, GovernFar) && (def = Unlocked(p, BuildingKind.Barracks)) != null
+                    && Spot(p, def, hall, mode, out x, out z))
                     return (def, x, z);
                 if (focus == GovernorFocus.Defence && (def = Unlocked(p, BuildingKind.Tower)) != null)
-                    foreach (var (dx, dz) in CornersByLand(cx, cz))
+                {
+                    var corners = CornersByLand(cx, cz);
+                    if (mode == GovernorMode.Zones)
+                    {
+                        // Each tower in turn as near the next corner as the military zones allow.
+                        int n = CountNear(p, BuildingKind.Tower, cx, cz, GovernFar);
+                        if (n < corners.Length && Spot(p, def, hall, mode, cx + corners[n].Dx * TowerRing, cz + corners[n].Dz * TowerRing, TowerSlack, out x, out z))
+                            return (def, x, z);
+                        break;
+                    }
+                    foreach (var (dx, dz) in corners)
                     {
                         int tx = cx + dx * TowerRing, tz = cz + dz * TowerRing;
                         if (HasNear(p, BuildingKind.Tower, tx, tz, TowerSlack + 1)) continue;
-                        if (FindRoom(p, def, tx, tz, TowerSlack, out x, out z, growRoom: true)) return (def, x, z);
+                        if (Spot(p, def, hall, mode, tx, tz, TowerSlack, out x, out z)) return (def, x, z);
                     }
+                }
                 break;
         }
-        return (null, 0, 0);
+        return mode == GovernorMode.On ? WantedBeyond(p, hall, s, cx, cz) : (null, 0, 0);
     }
 
     /// <summary>

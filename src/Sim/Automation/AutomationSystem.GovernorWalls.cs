@@ -70,13 +70,13 @@ public sealed partial class AutomationSystem
 
     /// <summary>True if the settlement wants a quarry for stone (see the summary above).</summary>
     private bool WantsQuarry(int p, Stats s, int cx, int cz) =>
-        s.Workers >= QuarryWorkers && s.Stock[(int)Good.Stone] < QuarryStone && !HasQuarryNear(p, Good.Stone, cx, cz, GovernRadius);
+        s.Workers >= QuarryWorkers && s.Stock[(int)Good.Stone] < QuarryStone && !HasQuarryNear(p, Good.Stone, cx, cz, GovernFar);
 
     /// <summary>
     /// A Defence governor's wall: lays the first side (toward the threat first) that has open columns, if the
     /// player can pay for them. True if it laid something.
     /// </summary>
-    private bool LayWall(int p, Stats s, int cx, int cz)
+    private bool LayWall(int p, Stats s, int cx, int cz, bool threatOnly = false)
     {
         if (s.Workers < WallWorkers) return false;
         var wall = Unlocked(p, BuildingKind.Wall);
@@ -84,8 +84,10 @@ public sealed partial class AutomationSystem
         if (wall == null || gate == null || WallSiteOnRing(p, cx, cz)) return false;
         var ownWall = _sim.FactionOf(p).Own(wall);
         var ownGate = _sim.FactionOf(p).Own(gate);
+        var threat = threatOnly ? ThreatFacing(p, cx, cz) : null;
         foreach (var side in WallSides(p, cx, cz))
         {
+            if (threatOnly && threat != (side.Dx, side.Dz)) continue;
             var cols = side.Columns;
             int mid = cols.Count / 2, h = WallGate / 2;
             int gates = 0, walls = 0;
@@ -206,6 +208,15 @@ public sealed partial class AutomationSystem
     /// </summary>
     private (int Dx, int Dz)? ThreatFacing(int p, int cx, int cz)
     {
+        var nearest = NearestThreat(p, cx, cz);
+        if (nearest == null) return null;
+        int ex = nearest.X + nearest.Def.SizeX / 2 - cx, ez = nearest.Z + nearest.Def.SizeZ / 2 - cz;
+        return Math.Abs(ex) >= Math.Abs(ez) ? (Math.Sign(ex) == 0 ? 1 : Math.Sign(ex), 0) : (0, Math.Sign(ez));
+    }
+
+    /// <summary>The nearest building to (cx, cz) of a player hostile to <paramref name="p"/> whose ground <paramref name="p"/> has seen; null if none.</summary>
+    private Building? NearestThreat(int p, int cx, int cz)
+    {
         Building? nearest = null;
         long best = long.MaxValue;
         foreach (var b in Buildings.All)
@@ -217,8 +228,6 @@ public sealed partial class AutomationSystem
             if (d >= best) continue;
             (nearest, best) = (b, d);
         }
-        if (nearest == null) return null;
-        int ex = nearest.X + nearest.Def.SizeX / 2 - cx, ez = nearest.Z + nearest.Def.SizeZ / 2 - cz;
-        return Math.Abs(ex) >= Math.Abs(ez) ? (Math.Sign(ex) == 0 ? 1 : Math.Sign(ex), 0) : (0, Math.Sign(ez));
+        return nearest;
     }
 }
