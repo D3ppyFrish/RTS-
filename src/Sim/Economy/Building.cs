@@ -41,6 +41,26 @@ public enum GovernorFocus : byte
     Defence,
 }
 
+/// <summary>
+/// How much of a town the governor of a town hall runs (issue #326, see <see cref="GovernCommand"/>). Its focus
+/// (<see cref="GovernorFocus"/>) applies in both Zones and On.
+/// </summary>
+public enum GovernorMode : byte
+{
+    /// <summary>No governor.</summary>
+    Off,
+    /// <summary>
+    /// The governor builds only inside the zones the player paints round the town (<see cref="ZoneCommand"/>),
+    /// each building in a zone of its kind, and walls only along wall zones.
+    /// </summary>
+    Zones,
+    /// <summary>
+    /// Full control: it builds in the town and beyond it where a building is worth it (storehouses and mines by
+    /// ore, outposts toward threats), walls toward threats and trains troops.
+    /// </summary>
+    On,
+}
+
 public sealed class Building
 {
     public int Id { get; }
@@ -149,6 +169,8 @@ public sealed class Building
 
     /// <summary>A town hall's governor and its focus, or <see cref="GovernorFocus.None"/> (see <see cref="GovernCommand"/>).</summary>
     public GovernorFocus Governor { get; internal set; }
+    /// <summary>A town hall's governor's mode: <see cref="GovernorMode.Off"/> exactly when <see cref="Governor"/> is none.</summary>
+    public GovernorMode GovernorMode { get; internal set; }
 
     /// <summary>
     /// The toughness of its placed blocks that are gone: knocked out, dug away or fallen. It collapses once
@@ -337,7 +359,7 @@ public sealed class BuildingStore
             Mix(b.Lost); Mix(b.Damage);
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY);
-            Mix((int)b.Governor);
+            Mix((int)b.Governor); Mix((int)b.GovernorMode);
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);

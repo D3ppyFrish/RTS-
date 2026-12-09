@@ -1035,6 +1035,25 @@ its commands played back ends the same. An order of the player's always comes fi
   point it reaches. A guard (town guard or not) on a wall, gate or tower fights only what it can reach from there.
   If the governor steps off they stay as plain guards of the hall (8 columns);
   any other order takes a soldier out of the town guard. The hall's panel shows how many it has.
+  **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
+  or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
+  - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,
+    farms, industry, military, wall or keep clear; painting none rubs zones out, and the zone last painted over
+    a column is the one it is in. The governor builds only inside them, out to 48 columns from the hall, each
+    building wholly in a zone of its kind: houses in homes, farms and orchards in farms, barracks, towers and
+    listening posts in military, and the rest (storehouses, quarries, mines, smelters, workshops) in industry. A
+    building with no zone of its kind is not built. A Defence governor puts its four towers in military zones,
+    each in turn as near the next corner as it can. It lays no ring wall of its own: it lays a wall along each
+    wall zone instead (along its longer side through its middle, on the columns still in a wall zone), with a
+    gate 3 wide in the middle of a line at least 7 long, a zone at a time once it can pay for all of it.
+  - **On**: full control. Anything wanted that has no room within 24 columns of the hall goes up out to 48.
+    Beyond what its focus wants it builds a storehouse by the nearest iron ore or coal (at or just under the
+    top of the ground, 24 to 48 columns out) once you have 10 workers and no storage within 12 columns of it,
+    and a mine there once a smelter of yours is short of iron ore. Once you have 12 workers and have seen an
+    enemy building, it puts a listening post 36 columns out toward the nearest, walls the side of the town
+    facing it (a Defence governor walls every side, as above) and a Growth governor puts up a barracks and
+    keeps 6 soldiers.
+  - In both modes nothing is built on a keep-clear zone. Off is no governor at all.
 - **Stances** (`StanceCommand`, V): soldiers are aggressive (they chase what they see), hold their
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home

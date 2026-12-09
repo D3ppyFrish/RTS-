@@ -271,7 +271,10 @@ public class GovernorTests
         Assert.True(Count(sim, 0, BuildingKind.House, built: true) >= 2, "houses");
         Assert.True(Count(sim, 0, BuildingKind.Farm, built: true) >= 2, "farms");
         Assert.True(Count(sim, 0, BuildingKind.Storehouse) >= 1, "a storehouse");
-        Assert.Equal(0, Count(sim, 0, BuildingKind.Barracks));
+        // With no fog it sees the other start's hall, so (in On mode) it keeps a small guard: one barracks at most.
+        Assert.InRange(Count(sim, 0, BuildingKind.Barracks), 0, 1);
+        Assert.InRange(Enumerable.Range(0, sim.Units.Count).Count(i => sim.Units.Owner[i] == 0
+            && sim.Content.Units[sim.Units.Def[i]].Role is not (UnitRole.Worker or UnitRole.Hauler)), 0, AutomationSystem.GrowthGuard);
         AssertRoomToGrow(sim, 0);
         var hall = sim.Economy.TownHall(0)!;
         Assert.NotEqual(PlaceResult.Blocked, sim.Economy.CanUpgrade(hall));

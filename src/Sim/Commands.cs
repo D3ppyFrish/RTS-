@@ -411,9 +411,20 @@ public sealed record RebuildCommand(int PlayerId, bool On) : Command(PlayerId);
 /// away (<see cref="Economy.GovernorFocus.None"/>). The governor runs the settlement around the hall: it makes
 /// the idle workers there automatic, trains workers, puts up houses and farms as they are needed, and then
 /// builds and trains for its focus (see <see cref="Automation.AutomationSystem"/>). It acts only through the
-/// commands a player could give.
+/// commands a player could give. Its <paramref name="Mode"/> says how much it runs (issue #326): only inside the
+/// zones the player paints (<see cref="Economy.GovernorMode.Zones"/>), or everything
+/// (<see cref="Economy.GovernorMode.On"/>); <see cref="Economy.GovernorMode.Off"/> takes it away, as no focus does.
 /// </summary>
-public sealed record GovernCommand(int PlayerId, int Building, Economy.GovernorFocus Focus) : Command(PlayerId);
+public sealed record GovernCommand(int PlayerId, int Building, Economy.GovernorFocus Focus, Economy.GovernorMode Mode = Economy.GovernorMode.On)
+    : Command(PlayerId);
+
+/// <summary>
+/// Paints a zone of that kind over columns [X1, X2] by [Z1, Z2] (corners in either order) for the player's
+/// governors in Zones mode (issue #326, see <see cref="Economy.GovernorMode.Zones"/>): homes, farms, industry,
+/// military, wall or keep clear. Painted over an older zone it takes those columns; <see cref="Economy.ZoneKind.None"/>
+/// rubs zones out. At most <see cref="Economy.Zone.MaxSide"/> columns on a side.
+/// </summary>
+public sealed record ZoneCommand(int PlayerId, Economy.ZoneKind Kind, int X1, int Z1, int X2, int Z2) : Command(PlayerId);
 
 /// <summary>
 /// Sets where the building's trained units walk when they step out: level Y (-1 for the top) of column

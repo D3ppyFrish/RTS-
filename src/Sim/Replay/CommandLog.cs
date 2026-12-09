@@ -47,7 +47,9 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 55 automate 0 on 5,6              (workers 5 and 6 find their own jobs; off: they wait for orders)
 /// 56 automate-all 0 on              (all of player 0's workers, and those trained later)
 /// 57 repeat 0 1 on                  (building 1 repeats its training)
-/// 57 governor 0 1 army             (a governor runs town hall 1 for an army; none, growth, army or defence)
+/// 57 governor 0 1 army             (a governor runs town hall 1 for an army; none, growth, army or defence;
+///                                   a last field, zones, off or on, gives its mode: on if there is none)
+/// 57 zone 0 farms 10 10 20 14       (player 0 paints a farms zone; homes, farms, industry, military, wall, keep-clear or none)
 /// 58 stance 0 hold 1,2,3            (hold, aggressive or retreat)
 /// 59 shieldwall 0 on 1,2,3          (a shield wall raised; off: lowered)
 /// 59 molt 0 1,2,3                    (badly hurt units molt)
@@ -299,7 +301,8 @@ public sealed class CommandLog
                 UnpenCommand up => string.Create(ci, $"{tick} unpen {up.PlayerId} {up.Building}"),
                 AutomateCommand au => string.Create(ci, $"{tick} automate {au.PlayerId} {OnOff(au.On)} {Ids(au.Units)}"),
                 AutomateAllCommand aa => string.Create(ci, $"{tick} automate-all {aa.PlayerId} {OnOff(aa.On)}"),
-                GovernCommand gv => string.Create(ci, $"{tick} governor {gv.PlayerId} {gv.Building} {gv.Focus.ToString().ToLowerInvariant()}"),
+                GovernCommand gv => string.Create(ci, $"{tick} governor {gv.PlayerId} {gv.Building} {gv.Focus.ToString().ToLowerInvariant()}{(gv.Mode == Economy.GovernorMode.On ? "" : " " + gv.Mode.ToString().ToLowerInvariant())}"),
+                ZoneCommand zn => string.Create(ci, $"{tick} zone {zn.PlayerId} {ZoneName(zn.Kind)} {zn.X1} {zn.Z1} {zn.X2} {zn.Z2}"),
                 RebuildCommand rb => string.Create(ci, $"{tick} rebuild {rb.PlayerId} {OnOff(rb.On)}"),
                 PriorityCommand pr => string.Create(ci, $"{tick} priority {pr.PlayerId} {WorkPriorities.ToLog(pr.List)} {Ids(pr.Units)}"),
                 DefaultPriorityCommand dp => string.Create(ci, $"{tick} default-priority {dp.PlayerId} {WorkPriorities.ToLog(dp.List)}"),
@@ -491,7 +494,8 @@ public sealed class CommandLog
                             "unpen" => new UnpenCommand(Int(f[2]), Int(f[3])),
                             "automate" => new AutomateCommand(Int(f[2]), ParseIds(f[4]), ParseOnOff(f[3])),
                             "automate-all" => new AutomateAllCommand(Int(f[2]), ParseOnOff(f[3])),
-                            "governor" => new GovernCommand(Int(f[2]), Int(f[3]), ParseFocus(f[4])),
+                            "governor" => new GovernCommand(Int(f[2]), Int(f[3]), ParseFocus(f[4]), f.Length > 5 ? ParseMode(f[5]) : Economy.GovernorMode.On),
+                            "zone" => new ZoneCommand(Int(f[2]), ParseZone(f[3]), Int(f[4]), Int(f[5]), Int(f[6]), Int(f[7])),
                             "rebuild" => new RebuildCommand(Int(f[2]), ParseOnOff(f[3])),
                             "priority" => new PriorityCommand(Int(f[2]), ParseIds(f[4]), WorkPriorities.ParseLog(f[3])),
                             "default-priority" => new DefaultPriorityCommand(Int(f[2]), WorkPriorities.ParseLog(f[3])),
@@ -641,6 +645,16 @@ public sealed class CommandLog
         UnitStance.Retreat => "retreat",
         _ => throw new NotSupportedException($"No log name for stance {(int)stance}"),
     };
+
+    private static Economy.GovernorMode ParseMode(string s) =>
+        Enum.TryParse<Economy.GovernorMode>(s, ignoreCase: true, out var m) && Enum.IsDefined(m) && !char.IsDigit(s[0]) ? m : throw new FormatException($"Unknown governor mode '{s}'");
+
+    private static string ZoneName(Economy.ZoneKind k) => k == Economy.ZoneKind.KeepClear ? "keep-clear" : k.ToString().ToLowerInvariant();
+
+    private static Economy.ZoneKind ParseZone(string s) =>
+        s == "keep-clear" ? Economy.ZoneKind.KeepClear
+        : Enum.TryParse<Economy.ZoneKind>(s, ignoreCase: true, out var k) && Enum.IsDefined(k) && !char.IsDigit(s[0]) && k != Economy.ZoneKind.KeepClear ? k
+        : throw new FormatException($"Unknown zone kind '{s}'");
 
     private static Economy.GovernorFocus ParseFocus(string s) =>
         Enum.TryParse<Economy.GovernorFocus>(s, ignoreCase: true, out var f) && Enum.IsDefined(f) && !char.IsDigit(s[0]) ? f : throw new FormatException($"Unknown governor focus '{s}'");

@@ -496,6 +496,7 @@ public sealed partial class EconomySystem
         h = (h ^ (ulong)RoadsCut) * 1099511628211UL;
         MixHonour(ref h);
         MixMarkets(ref h);
+        MixZones(ref h);
         return h;
     }
 
@@ -1112,6 +1113,7 @@ public sealed partial class EconomySystem
             b.Owed.Clear();
             Array.Clear(b.Supply); // the old owner's supply rules go with it
             b.Governor = GovernorFocus.None; // and so does their governor
+            b.GovernorMode = GovernorMode.Off;
             b.Salvaging = false; // and their mark to take it down
             b.Sabotaged = b.SabotageWork = 0; // a sabotage is the old owner's trouble
             b.SabotagePlayer = -1;
