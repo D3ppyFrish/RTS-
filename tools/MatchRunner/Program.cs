@@ -34,7 +34,8 @@ using Rts.Sim.Replay;
 //                         default map, 768x64x768)
 //     --minutes=M         generated match length in game minutes (default 10; with --ai, at most this
 //                         long, default 40)
-//     --players=N         scripted players (default 2)
+//     --players=N         scripted players (default 2); with --ai, computer players in a free-for-all, the
+//                         map getting a start for each (2 to 7, default 2)
 //     --apm=N             dig/build commands per player per minute (default 600)
 //     --units=N           units each player starts with; they get new orders every second (default 100)
 //     --record=FILE       save the generated match as a command log (a replay)
@@ -190,6 +191,9 @@ try
         foreach (var name in Opt("levels", "classic").Split(','))
             levels.Add(Enum.TryParse<AiLevel>(name.Trim(), ignoreCase: true, out var level)
                 ? level : throw new ArgumentException($"--levels: unknown level '{name}' (classic, easy, normal or hard)"));
+        int players = int.Parse(Opt("players", "2"), ci);
+        if (players < 2 || players > Rts.Sim.World.RegionGenerator.MaxStarts)
+            throw new ArgumentException($"--players: 2 to {Rts.Sim.World.RegionGenerator.MaxStarts} computer players");
         string?[]? factions = opts.TryGetValue("factions", out var fs)
             ? Array.ConvertAll(fs.Split(','), f => (string?)f.Trim())
             : null;
@@ -201,7 +205,7 @@ try
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
             watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
-            awakening: opts.ContainsKey("awakening"), factions: factions);
+            awakening: opts.ContainsKey("awakening"), factions: factions, players: players);
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         log = result.Log;
         aiWinner = result.Winner;

@@ -68,11 +68,21 @@ public static partial class RegionGenerator
     /// </summary>
     public const int DefaultTreeScale = 2;
 
-    public static RegionMap Generate(ulong seed, int sizeX, int sizeY, int sizeZ, int treeScale = DefaultTreeScale) =>
-        new Builder(seed, new VoxelWorld(sizeX, sizeY, sizeZ) { TreeScale = Math.Clamp(treeScale, 1, Trees.MaxScale) }).Build();
+    /// <summary>
+    /// The most players a generated map has starts for (issue #323): every player id below
+    /// <see cref="Simulation.WildPlayer"/>.
+    /// </summary>
+    public const int MaxStarts = Simulation.WildPlayer;
+
+    /// <summary>
+    /// Generates a map with a start for each of <paramref name="players"/> players (2 to <see cref="MaxStarts"/>, see
+    /// the builder's PlaceStarts). Two players get the map every seed always had.
+    /// </summary>
+    public static RegionMap Generate(ulong seed, int sizeX, int sizeY, int sizeZ, int treeScale = DefaultTreeScale, int players = 2) =>
+        new Builder(seed, new VoxelWorld(sizeX, sizeY, sizeZ) { TreeScale = Math.Clamp(treeScale, 1, Trees.MaxScale) }, players).Build();
 
     /// <summary>Fills an existing empty world. The map's biomes and starts are returned.</summary>
-    public static RegionMap Generate(VoxelWorld world, ulong seed) => new Builder(seed, world).Build();
+    public static RegionMap Generate(VoxelWorld world, ulong seed, int players = 2) => new Builder(seed, world, players).Build();
 
     public static int WaterLevel(int sizeY)
     {
@@ -174,8 +184,13 @@ public static partial class RegionGenerator
         /// <summary>Where each cavern's way in comes up to the surface.</summary>
         private readonly List<(int X, int Z)> _caveMouths = new();
 
-        public Builder(ulong seed, VoxelWorld world)
+        /// <summary>How many players the map has starts for.</summary>
+        private readonly int _players;
+
+        public Builder(ulong seed, VoxelWorld world, int players = 2)
         {
+            if (players < 2 || players > MaxStarts) throw new ArgumentOutOfRangeException(nameof(players), $"a map has 2 to {MaxStarts} starts");
+            _players = players;
             _seed = seed;
             _w = world;
             _map = new RegionMap(seed, world);
@@ -209,14 +224,41 @@ public static partial class RegionGenerator
             for (int k = 1; k < FeatureSets(_sx, _sz); k++, side ^= 1)
             {
                 int hx = side == 0 ? _sx / 4 : _sx * 3 / 4, sx = side == 0 ? _sx * 4 / 5 : _sx / 5;
-                _hills.Add((hx + Sx(more.Range(-16, 17)), _swampZ + Sz(more.Range(-20, 21)), Math.Max(4, _hillR * 3 / 4)));
-                _swamps.Add((sx + Sx(more.Range(-12, 13)), _hillZ + Sz(more.Range(-20, 21)), Math.Max(3, _swampR * 3 / 4)));
+                var hill = (hx + Sx(more.Range(-16, 17)), _swampZ + Sz(more.Range(-20, 21)), Math.Max(4, _hillR * 3 / 4));
+                var swamp = (sx + Sx(more.Range(-12, 13)), _hillZ + Sz(more.Range(-20, 21)), Math.Max(3, _swampR * 3 / 4));
+                _hills.Add(ClearOfStarts(hill));
+                _swamps.Add(ClearOfStarts(swamp));
             }
             // Three fords, roughly at a quarter, half and three quarters of the river's length. Their own
             // random stream, so adding them did not move anything else on existing seeds.
             var fordRng = new DeterministicRandom(seed ^ 0xF02D5UL);
             _fordZ = new int[3];
             for (int k = 0; k < 3; k++) _fordZ[k] = _sz * (k + 1) / 4 + Sz(fordRng.Range(-24, 25));
+        }
+
+        /// <summary>
+        /// With more than two players (issue #323), a further hill range or swamp moved in toward the river until its
+        /// edge stays clear of every start's resources, so no start lies in the hills or the swamp; with two, as it was
+        /// (their two starts are on the middle row, away from these).
+        /// </summary>
+        private (int X, int Z, int R) ClearOfStarts((int X, int Z, int R) f)
+        {
+            if (_players <= 2) return f;
+            int step = Math.Max(1, Sx(4)), toward = f.X < _sx / 2 ? 1 : -1;
+            for (int k = 0; k < _sx / 2 / step; k++)
+            {
+                bool clear = true;
+                for (int p = 0; p < _players && clear; p++)
+                {
+                    var (x, z) = StartSpot(p);
+                    long far = f.R + Sx(StartResourceRadius) + Sx(24);
+                    long dx = x - f.X, dz = z - f.Z;
+                    clear = dx * dx + dz * dz > far * far;
+                }
+                if (clear || (f.X - _sx / 2) * toward >= 0) break;
+                f.X += toward * step;
+            }
+            return f;
         }
 
         /// <summary>Rows each side of a ford's middle that are still shallow.</summary>
@@ -382,14 +424,17 @@ public static partial class RegionGenerator
             _map.SetBiome(x, z, biome);
         }
 
+        /// <summary>
+        /// A start for every player: a flat grass clearing near their coast. Two players face each other across the
+        /// river at the map's middle row. With more (issue #323), the even players take the west coast and the odd
+        /// ones the east, each coast's starts spread evenly from north to south (so a coast with k starts has them
+        /// at 1/2k, 3/2k ... of the way down), and every start gets the same clearing and resources.
+        /// </summary>
         private void PlaceStarts()
         {
-            int z = _sz / 2;
-            int west = Math.Min(CoastWest(z) + Sx(10) + Sx(24), RiverCentre(z) - RiverHalfWidth - Sx(40));
-            int east = Math.Max(_sx - 1 - CoastEast(z) - Sx(10) - Sx(24), RiverCentre(z) + RiverHalfWidth + Sx(40));
-            for (int p = 0; p < 2; p++)
+            for (int p = 0; p < _players; p++)
             {
-                int x = Math.Clamp(p == 0 ? west : east, 0, _sx - 1);
+                var (x, z) = StartSpot(p);
                 int y = Math.Max(_water + 2, _height[Idx(x, z)]);
                 y = Math.Min(y, _water + Sy(6));
                 int r = Math.Max(2, Sx(9));
@@ -405,6 +450,20 @@ public static partial class RegionGenerator
                 }
                 _map.Starts.Add(new StartArea(p, x, y, z));
             }
+        }
+
+        /// <summary>
+        /// Where player <paramref name="p"/>'s start goes (see PlaceStarts): on the west coast for even players and
+        /// the east for odd ones, near the coast but well clear of the river.
+        /// </summary>
+        private (int X, int Z) StartSpot(int p)
+        {
+            int side = p % 2, onSide = (_players + 1 - side) / 2, k = p / 2;
+            int z = _sz * (2 * k + 1) / (2 * onSide);
+            int x = side == 0
+                ? Math.Min(CoastWest(z) + Sx(10) + Sx(24), RiverCentre(z) - RiverHalfWidth - Sx(40))
+                : Math.Max(_sx - 1 - CoastEast(z) - Sx(10) - Sx(24), RiverCentre(z) + RiverHalfWidth + Sx(40));
+            return (Math.Clamp(x, 0, _sx - 1), z);
         }
 
         private void Fill()
