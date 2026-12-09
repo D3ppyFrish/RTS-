@@ -229,6 +229,9 @@ public partial class Main : Node3D
             : null;
         bool? dominion = _args.TryGetValue("dominion", out var dms) ? dms is not ("off" or "0" or "false") : null;
         bool? awakening = _args.TryGetValue("awakening", out var aws) ? aws is not ("off" or "0" or "false") : _args.ContainsKey("awaken") ? true : null;
+        // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
+        // #325). On by default from the start screen; off by default for a match started from the command line.
+        bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
         if (_args.TryGetValue("scenario", out var scenarioPath))
         {
             _scenario = ReadScenario(scenarioPath);
@@ -244,9 +247,10 @@ public partial class Main : Node3D
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true));
         else
-            StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions), fromMenu: false);
+            StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
+                Automation: automation ?? false), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -362,7 +366,15 @@ public partial class Main : Node3D
         _rig.SetView(ArgFloat(_args, "cam-yaw", 45f), ArgFloat(_args, "cam-pitch", 50f), ArgFloat(_args, "cam-distance", 60f));
 
         if (scenario != null) PlayScenario(scenario);
-        else SetUpMatch(setup, fx, fz);
+        else
+        {
+            SetUpMatch(setup, fx, fz);
+            // Your workers automatic and a Growth governor in your town hall (issue #325): your own orders on the
+            // first tick, so they show in the replay and turn off as any order does.
+            if (setup.Automation)
+                foreach (var order in Rts.Sim.Automation.AutomationSystem.AutomatedStart(_sim, setup.Player))
+                    _sim.Schedule(_sim.Tick, order);
+        }
         // What is drawn is the world as you know it: with fog of war, the land as the match was set up, and
         // after that what you have seen of it.
         _fog = new FogOfWar(_sim, PlayerControl.LocalPlayer);

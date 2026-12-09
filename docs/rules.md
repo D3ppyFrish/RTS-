@@ -4042,9 +4042,13 @@ data order: `Simulation.FactionOf`), counts in the state hash and is kept in the
 takes the same option with `--ai` (`FactionChoiceTests`). The world seed comes up at random (New seed draws another), and the computer
 opponent is on unless switched off, which leaves the other side standing idle. So is fog of war (see
 [Fog of war](#fog-of-war)), and so is winning by holding the ancient sites (see
-[Ancient sites and dominion](#ancient-sites-and-dominion)). Matches from the start screen have no terrain tool. With options, the game starts a match
+[Ancient sites and dominion](#ancient-sites-and-dominion)), and so is starting automated: your workers start
+automatic, and so does every worker you train, and your first town hall starts with a governor on Growth (the
+**Automatic workers and governor** box; `AutomationSystem.AutomatedStart` gives your own `AutomateAllCommand` and
+`GovernCommand` on the first tick, so the replay has them and each turns off like any order; see
+[Automation](#automation); `AutomatedStartTests`). Matches from the start screen have no terrain tool. With options, the game starts a match
 at once as they say (seed 1234 unless given, the computer only with `--ai`, fog of war only with
-`--fog`, dominion only with `--dominion`), as the tests run it.
+`--fog`, dominion only with `--dominion`, starting automated only with `--automation`), as the tests run it.
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
 you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows

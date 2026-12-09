@@ -12,10 +12,13 @@ namespace Rts.Game;
 /// player's faction (<see cref="Factions"/>, by player; null, or a null entry, for the faction in data order), whether a computer plays the other side and how well (see <see cref="AiLevel"/>), whether there
 /// is fog of war (see <see cref="FogOfWar"/>) and whether there are day, night and weather (see
 /// <see cref="Rts.Sim.Conditions"/>), whether it is a test mode match (see <see cref="TestPanel"/>), and the map's width and
-/// depth in blocks (<see cref="Size"/>: 0 keeps the size the game was started with).
+/// depth in blocks (<see cref="Size"/>: 0 keeps the size the game was started with), and whether you start with your
+/// workers automatic and a Growth governor in your town hall (<see cref="Automation"/>, issue #325; see
+/// <see cref="Rts.Sim.Automation.AutomationSystem.AutomatedStart"/>).
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
-    bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0);
+    bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
+    bool Automation = false);
 
 /// <summary>
 /// The start screen: pick your faction and the other side's (any faction for either, so both can play the same
@@ -26,7 +29,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// keeps the faction picked for it. Shown when the game starts without command-line options (or with
 /// --menu), and again from the end of a match. Its controls are named for scripted input: start_ plus the
 /// faction id (start_settlers, start_orcs) for yours, start_vs_ plus the faction id (start_vs_settlers, start_vs_orcs) for the
-/// other side's, start_seed, start_new_seed, start_size, start_computer, start_level, start_fog, start_daynight, start_dominion, start_test,
+/// other side's, start_seed, start_new_seed, start_size, start_computer, start_level, start_fog, start_daynight, start_dominion, start_automation, start_test,
 /// start_button and start_quit.
 /// </summary>
 public partial class StartScreen : CanvasLayer
@@ -60,6 +63,7 @@ public partial class StartScreen : CanvasLayer
     private CheckButton _test = null!;
     private CheckButton _dominion = null!;
     private CheckButton _awakening = null!;
+    private CheckButton _automation = null!;
     private OptionButton _level = null!;
     private OptionButton _size = null!;
 
@@ -291,6 +295,20 @@ public partial class StartScreen : CanvasLayer
         _awakening.AddThemeFontSizeOverride("font_size", 16);
         rules.AddChild(_awakening);
 
+        _automation = new CheckButton
+        {
+            Name = "start_automation",
+            Text = "Automatic workers and governor",
+            ButtonPressed = setup.Automation,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = "Your workers start automatic, finding work for themselves, and so does every worker you train; " +
+                          "your town hall starts with a governor on Growth, building houses and farms and training workers. " +
+                          "Turn either off at any time in the match. Off: your workers wait for orders and nobody governs.",
+        };
+        _automation.AddThemeFontSizeOverride("font_size", 16);
+        rules.AddChild(_automation);
+
         _test = new CheckButton
         {
             Name = "start_test",
@@ -377,7 +395,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={FactionOf(_player).Id} rival={FactionOf(Rival).Id} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={SelectedLevel.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} " +
+        $"level={SelectedLevel.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
@@ -407,7 +425,7 @@ public partial class StartScreen : CanvasLayer
     {
         ulong seed = ulong.TryParse(_seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : RandomSeed();
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, SelectedLevel, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize);
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed);
     }
 
     /// <summary>Each player's faction as picked, for the match; null when both have their usual ones.</summary>
