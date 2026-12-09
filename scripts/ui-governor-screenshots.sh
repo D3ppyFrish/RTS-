@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for town governors: the town hall is selected and given a Defence governor
 # (its Defence button). With no other orders, the governor makes the starting workers automatic, trains
-# more, puts up a barracks, researches archery and puts up a watchtower at each corner of the town. Then the
+# more, puts up a barracks and puts up a watchtower at each corner of the town. The governor researches nothing
+# (#329): the player researches farming, then archery, from the tech tree, as the alerts recommend. Then the
 # army is selected (F2) and handed to the governor with Shift+V, and the hall shows its town guard; F2 now
 # leaves the guard out and the Town guard button selects it (#318). Then
 # Shift+U steps the governor on to off. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -26,11 +27,23 @@ clickworld 131,g,384
 wait 3
 clickui governor_defence
 mouse 800,200
+key k
+wait 3
+clickui tech_farming
+ticks 2
+key k
+wait 2
 ticks 2
 print
 shot $OUT/ui-governor-on.png
 key plus*2
 ticks 2400
+key k
+wait 3
+clickui tech_archery
+ticks 2
+key k
+wait 2
 print
 shot $OUT/ui-governor-building.png
 ticks 3000
@@ -61,10 +74,11 @@ print
 "
 LOG="$OUT/ui-governor.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
-  godot --path game --rendering-driver opengl3 -- --goods=1000 --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot)" | tee "$LOG"
+  godot --path game --rendering-driver opengl3 -- --goods=1000 --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 
 fail() { echo "UI governor test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
+! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 7 ] || fail "expected 7 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" building)" = town_hall ] || fail "the town hall is not selected: ${UI[0]}"

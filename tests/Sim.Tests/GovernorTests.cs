@@ -29,6 +29,28 @@ public class GovernorTests
         Assert.Fail($"Not done after {maxTicks} ticks: {what}");
     }
 
+    /// <summary>
+    /// Runs the match for <paramref name="ticks"/> while player 0 does what the research alerts recommend (issue
+    /// #329): each recommended tech is researched on the next tick. Those orders go into <paramref name="given"/>
+    /// if one is passed, so a replay can give them again.
+    /// </summary>
+    internal static void RunFollowingAdvice(Simulation sim, int ticks, List<(long Tick, Command Command)>? given = null)
+    {
+        long seen = sim.Events.NextSeq - 1;
+        for (int t = 0; t < ticks; t++)
+        {
+            sim.Step();
+            foreach (var e in sim.Events.After(seen, 0))
+            {
+                if (e.Kind != GameEventKind.ResearchRecommended) continue;
+                var order = new ResearchCommand(0, sim.Content.Techs[e.Def].Id);
+                sim.Schedule(sim.Tick, order);
+                given?.Add((sim.Tick, order));
+            }
+            seen = sim.Events.NextSeq - 1;
+        }
+    }
+
     /// <summary>Player 0's town hall at (20, 20) on a flat map with goods in it.</summary>
     private static (Simulation Sim, Building Hall) Town(int wood = 300, int food = 300)
     {
@@ -130,7 +152,8 @@ public class GovernorTests
         var (sim, hall) = Town(wood: 3000, food: 3000);
         for (int k = 0; k < 6; k++) sim.SpawnUnit(0, "worker", 18 + k, 30);
         sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Defence));
-        RunUntil(sim, () => Count(sim, 0, BuildingKind.Tower, built: true) == 4, 12 * 60 * Tps, "four watchtowers");
+        RunFollowingAdvice(sim, 12 * 60 * Tps);
+        Assert.Equal(4, Count(sim, 0, BuildingKind.Tower, built: true));
         Assert.Equal(1, Count(sim, 0, BuildingKind.Barracks, built: true));
         int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
         var corners = sim.Buildings.All.Where(b => b.Owner == 0 && b.Def.IsTower)
@@ -138,11 +161,11 @@ public class GovernorTests
         Assert.Equal(4, corners.Count);
         Assert.DoesNotContain(corners, c => c.Item1 == 0 || c.Item2 == 0);
 
-        sim.Run(2 * 60 * Tps);
+        RunFollowingAdvice(sim, 2 * 60 * Tps);
         var soldiers = Enumerable.Range(0, sim.Units.Count)
             .Where(i => sim.Units.Owner[i] == 0 && sim.Content.Units[sim.Units.Def[i]].Role != UnitRole.Worker)
             .Select(i => sim.Content.Units[sim.Units.Def[i]].Id).ToList();
-        // Spearmen hold the town until archery is researched (the governor researches it); then archers.
+        // Spearmen hold the town until archery is researched (the player, as the alerts recommend); then archers.
         Assert.True(sim.Economy.HasTech(0, sim.Content.Tech("archery")));
         Assert.All(soldiers, id => Assert.Contains(id, new[] { "archer", "spearman" }));
         Assert.True(soldiers.Count(id => id == "archer") > soldiers.Count / 2, string.Join(",", soldiers));
@@ -241,7 +264,8 @@ public class GovernorTests
 
     /// <summary>
     /// From a generated region's real start (a town hall with the starting goods and five workers) the player
-    /// gives the hall a governor and researches farming, then gives no more orders for ten minutes.
+    /// gives the hall a governor and researches farming, then for ten minutes gives no orders but the research
+    /// the alerts recommend (see <see cref="RunFollowingAdvice"/>). With a replay, those come from it instead.
     /// </summary>
     private static (Simulation Sim, List<(long Tick, Command Command)> Given) RunGoverned(GovernorFocus focus, int minutes,
         bool automation = true, List<(long Tick, Command Command)>? replay = null)
@@ -257,8 +281,11 @@ public class GovernorTests
         sim.Automation.Enabled = automation;
         sim.Automation.Record = given;
         if (replay != null)
+        {
             foreach (var (tick, cmd) in replay) sim.Schedule(tick, cmd);
-        sim.Run(minutes * 60 * Tps);
+            sim.Run(minutes * 60 * Tps);
+        }
+        else RunFollowingAdvice(sim, minutes * 60 * Tps, given);
         return (sim, given);
     }
 

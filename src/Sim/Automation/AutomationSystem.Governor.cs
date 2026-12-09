@@ -28,9 +28,10 @@ namespace Rts.Sim.Automation;
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
 ///    infantry). Soldiers wait while a wanted building is waiting for goods, so the town keeps up with its
 ///    army. Nothing is trained without room in the houses, or without a minute's food left for everyone.
-/// 4. At the player's research hall, with nothing being researched, it starts the next tech its focus
-///    needs (see <see cref="Research"/>): farming first, then smelting for Growth, the barracks' soldiers'
-///    techs for Army, archery for Defence. Until then, Defence trains line infantry.
+/// 4. It researches nothing: research stays the player's choice. The techs its focus needs (farming first,
+///    then smelting for Growth, the barracks' soldiers' techs for Army, archery for Defence) are recommended
+///    to the player in an alert instead (see <see cref="Recommend"/>, issue #329). Until archery is
+///    researched, Defence trains line infantry.
 ///
 /// A captured hall loses its governor. A player who makes all their workers automatic gets houses and
 /// farms put up near their hall anyway (see <see cref="Plan"/>); with a governor in that hall, the governor
@@ -158,7 +159,6 @@ public sealed partial class AutomationSystem
         }
 
         if (saving) return;
-        if (hall == Economy.TownHall(p)) Research(p, focus, s);
 
         bool guard = focus == GovernorFocus.Growth && mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;
         if (focus is not (GovernorFocus.Army or GovernorFocus.Defence) && !guard) return;
@@ -196,46 +196,40 @@ public sealed partial class AutomationSystem
     }
 
     /// <summary>
-    /// With nothing being researched, starts the first tech the focus needs that the player can pay for (and
-    /// still keep a minute's food): what farms need, then for Growth what smelters need, for Army what each
-    /// fighting unit at the barracks needs, for Defence what its ranged units need. A tech that needs
-    /// another first starts with that one. Which techs these are comes from the data.
+    /// What the focus builds and trains that needs techs, in order, each with the tech it needs: what farms need,
+    /// then for Growth what smelters need, for Army what each fighting unit at the barracks needs, for Defence
+    /// what its ranged units need. Which techs these are comes from the data. The governor researches none of
+    /// them itself: they are what <see cref="Recommend"/> recommends to the player (issue #329).
     /// </summary>
-    private void Research(int p, GovernorFocus focus, Stats s)
-    {
-        if (Economy.Researching(p) != null) return;
-        foreach (var want in TechWants(p, focus))
-        {
-            var tech = FirstMissing(p, want);
-            if (tech == null || Economy.CanResearch(p, tech, checkCost: false) != ResearchResult.Ok) continue;
-            if (!CanPay(s, tech.Cost)) return; // saves up for it rather than skipping ahead
-            Issue(new ResearchCommand(p, tech.Id));
-            Refresh();
-            return;
-        }
-    }
-
-    /// <summary>The techs (in order) that unlock what the focus builds and trains.</summary>
-    private IEnumerable<TechDef> TechWants(int p, GovernorFocus focus)
+    private IEnumerable<(TechDef Tech, BuildingDef? Building, UnitDef? Unit)> TechWants(int p, GovernorFocus focus)
     {
         var farm = Wants(p, BuildingKind.Farm);
         if (farm != null)
-            foreach (var t in farm.Requires) yield return t;
+            foreach (var t in farm.Requires) yield return (t, farm, null);
         if (focus == GovernorFocus.Growth)
         {
             var smelter = Wants(p, BuildingKind.Smelter);
             if (smelter != null)
-                foreach (var t in smelter.Requires) yield return t;
+                foreach (var t in smelter.Requires) yield return (t, smelter, null);
             yield break;
         }
         var barracks = Wants(p, BuildingKind.Barracks);
         if (barracks == null) yield break;
+        foreach (var d in FightersAt(p, barracks))
+        {
+            if (focus == GovernorFocus.Defence && d.Role != UnitRole.Ranged) continue;
+            foreach (var t in d.Requires) yield return (t, null, d);
+        }
+    }
+
+    /// <summary>The fighting units of the player's faction the barracks trains, in its order.</summary>
+    private IEnumerable<UnitDef> FightersAt(int p, BuildingDef barracks)
+    {
         foreach (var id in barracks.Trains)
         {
             if (!_sim.Content.TryGetUnit(id, out var d) || !Fights(d.Role)) continue;
             if (d.Faction != null && d.Faction != Economy.Faction(p)) continue;
-            if (focus == GovernorFocus.Defence && d.Role != UnitRole.Ranged) continue;
-            foreach (var t in d.Requires) yield return t;
+            yield return d;
         }
     }
 

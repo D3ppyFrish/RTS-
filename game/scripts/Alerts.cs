@@ -9,8 +9,9 @@ namespace Rts.Game;
 /// workers have nothing to do (each click selects the next one; the . key does the same), the Army button
 /// (F2) and, once you have any, the Town guard button (Shift+F2, issue #318), and below them
 /// your latest alerts, newest first, from the simulation's event log (see <see cref="EventLog"/>): your
-/// units or buildings under attack, a building finished, research done, a unit trained, a town hall lost,
-/// and an enemy town hall destroyed or taken. Clicking an alert moves the camera there; a cleared lair's also opens a
+/// units or buildings under attack, a building finished, research done, a tech recommended (issue #329), a
+/// unit trained, a town hall lost, and an enemy town hall destroyed or taken. Clicking an alert moves the
+/// camera there, or for a recommended tech opens the tech tree with it picked out; a cleared lair's also opens a
 /// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). Right-clicking an
 /// alert dismisses it (issue #310). An alert goes after
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
@@ -65,6 +66,7 @@ public partial class Alerts : VBoxContainer
         _idleButton.ToggleMode = false;
         _idleButton.AddThemeFontSizeOverride("font_size", 14);
         _idleButton.Alignment = HorizontalAlignment.Left;
+        _idleButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _idleButton.TooltipText = "Your workers with nothing to do: click (or press .) to select the next one and look at it";
         _idleButton.Pressed += () => _control.SelectNextIdleWorker();
         AddChild(_idleButton);
@@ -74,6 +76,7 @@ public partial class Alerts : VBoxContainer
         _armyButton.ToggleMode = false;
         _armyButton.AddThemeFontSizeOverride("font_size", 14);
         _armyButton.Alignment = HorizontalAlignment.Left;
+        _armyButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _armyButton.TooltipText = "Your combat units: click (or press F2) to select them all, leaving workers and the town guard out";
         _armyButton.Pressed += () => _control.SelectArmy();
         AddChild(_armyButton);
@@ -83,6 +86,7 @@ public partial class Alerts : VBoxContainer
         _townGuardButton.ToggleMode = false;
         _townGuardButton.AddThemeFontSizeOverride("font_size", 14);
         _townGuardButton.Alignment = HorizontalAlignment.Left;
+        _townGuardButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _townGuardButton.TooltipText = "Your soldiers set to defend a town (guarding a town hall): click (or press Shift+F2) to select them all";
         _townGuardButton.Pressed += () => _control.SelectTownGuard();
         AddChild(_townGuardButton);
@@ -95,6 +99,7 @@ public partial class Alerts : VBoxContainer
             b.Visible = false;
             b.AddThemeFontSizeOverride("font_size", 14);
             b.Alignment = HorizontalAlignment.Left;
+            b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // each alert as wide as its own text, so a long one covers no more than it must
             b.TooltipText = "Click to look there; right-click to dismiss";
             int index = k;
             b.Pressed += () => Clicked(index);
@@ -117,6 +122,11 @@ public partial class Alerts : VBoxContainer
     {
         if (index >= _alerts.Count) return;
         var e = _alerts[index].Event;
+        if (e.Kind == GameEventKind.ResearchRecommended)
+        {
+            _control.OpenTechTreeOn(_sim.Content.Techs[e.Def]);
+            return;
+        }
         if (e.Kind == GameEventKind.LairCleared) LairPopup?.Toggle(e);
         // A great work stands in the deep caves: the height slice cuts the land over it away.
         if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
@@ -164,8 +174,9 @@ public partial class Alerts : VBoxContainer
             b.Text = a.Count > 1 ? $"{a.Text}  x{a.Count}" : a.Text;
             Hud.Frame(b, a.Colour);
             b.TooltipText = (a.Event.Kind == GameEventKind.LairCleared ? "Click to look there and read what your units found"
+                : a.Event.Kind == GameEventKind.ResearchRecommended ? "Click to open the tech tree on it"
                 : a.More != null ? $"{a.More}\nClick to look there" : "Click to look there") + "; right-click to dismiss";
-            b.Disabled = a.Event.X < 0;
+            b.Disabled = a.Event.X < 0 && a.Event.Kind != GameEventKind.ResearchRecommended;
         }
     }
 
@@ -209,6 +220,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BuildingAttacked => ($"Your {Lower(content.Buildings[e.Def].Name)} is under attack", AttackColour),
             GameEventKind.BuildingFinished => ($"{content.Buildings[e.Def].Name} finished", GoodColour),
             GameEventKind.ResearchDone => ($"Research done: {content.Techs[e.Def].Name}", ResearchColour),
+            GameEventKind.ResearchRecommended => ($"Research {content.Techs[e.Def].Name}: {Advice(e)}", ResearchColour),
             GameEventKind.TechDiscovered => ($"Discovery: {content.Techs[e.Def].Name} can be researched", ResearchColour),
             GameEventKind.UnitTrained => ($"{content.Units[e.Def].Name} trained", Hud.PlainColour),
             GameEventKind.TownHallDestroyed => ("Your town hall was destroyed", AttackColour),
@@ -266,6 +278,17 @@ public partial class Alerts : VBoxContainer
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
             _ => (null, Hud.PlainColour),
         };
+    }
+
+    /// <summary>Why a tech is recommended: "your barracks' archers need it", "your Growth governor wants smelters".</summary>
+    private string Advice(GameEvent e)
+    {
+        int unit = EventLog.AdviceUnit(e), building = EventLog.AdviceBuilding(e);
+        string what = unit >= 0 && unit < _sim.Content.Units.Count ? Lower(_sim.Content.Units[unit].Name) + "s"
+            : building >= 0 && building < _sim.Content.Buildings.Count ? Lower(_sim.Content.Buildings[building].Name) + "s"
+            : "it";
+        if (e.Subject != 0) return $"your {(Rts.Sim.Economy.GovernorFocus)e.Subject} governor wants {what}";
+        return unit >= 0 ? $"your barracks' {what} need it" : $"{what} need it";
     }
 
     private string GreatWork(GameEvent e) => e.Def >= 0 ? _sim.Content.Buildings[e.Def].Name : "great work";

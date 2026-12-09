@@ -3689,7 +3689,7 @@ public partial class Hud : CanvasLayer
                     ? "\nRally point set: new units walk to the flag (right click the building to clear it)"
                     : "\nRight click the ground to set a rally point for new units");
             if (b.Governor != GovernorFocus.None)
-                text.Append($"\nGoverned for {b.Governor.ToString().ToLowerInvariant()}: the governor builds, trains and researches for this town");
+                text.Append($"\nGoverned for {b.Governor.ToString().ToLowerInvariant()}: the governor builds and trains for this town, and recommends research");
             if (b.Repeat)
             {
                 text.Append("\nOn repeat");

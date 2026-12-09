@@ -138,14 +138,23 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Def"/> is the band's index.
     /// </summary>
     BandNeedsRoom,
+    /// <summary>
+    /// Nothing is being researched and a tech is worth getting (see <see cref="Automation.AutomationSystem.Recommend"/>,
+    /// issue #329). <see cref="GameEvent.Def"/> is the tech, <see cref="GameEvent.Subject"/> the
+    /// <see cref="Economy.GovernorFocus"/> of the governor the recommendation follows (0 for none), and
+    /// <see cref="GameEvent.Detail"/> what it leads to (see <see cref="EventLog.AdviceUnit"/> and
+    /// <see cref="EventLog.AdviceBuilding"/>). (x, y, z) is the player's town hall.
+    /// </summary>
+    ResearchRecommended,
 }
 
 /// <summary>
 /// Something that happened in the simulation that a player should hear about. <see cref="Player"/> is the
 /// player it is for; (X, Y, Z) is where it happened. <see cref="Subject"/> is the unit or building id
-/// (0 for research), <see cref="Def"/> the unit, building or tech definition index.
+/// (0 for research), <see cref="Def"/> the unit, building or tech definition index. <see cref="Detail"/> is more
+/// for some kinds (-1 if none).
 /// </summary>
-public readonly record struct GameEvent(long Seq, long Tick, int Player, GameEventKind Kind, int X, int Y, int Z, int Subject, int Def);
+public readonly record struct GameEvent(long Seq, long Tick, int Player, GameEventKind Kind, int X, int Y, int Z, int Subject, int Def, int Detail = -1);
 
 /// <summary>
 /// The events of the last while, for alerts: under attack, buildings finished, research done, units trained
@@ -197,10 +206,10 @@ public sealed class EventLog
         return result;
     }
 
-    private void Add(int player, GameEventKind kind, int x, int y, int z, int subject, int def)
+    private void Add(int player, GameEventKind kind, int x, int y, int z, int subject, int def, int detail = -1)
     {
         if (player < 0 || player >= Simulation.WildPlayer) return;
-        _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def));
+        _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
     }
 
@@ -243,6 +252,21 @@ public sealed class EventLog
         if (hall != null) Add(player, GameEventKind.ResearchDone, (hall.X + hall.MaxX) / 2, hall.Y, (hall.Z + hall.MaxZ) / 2, 0, tech);
         else Add(player, GameEventKind.ResearchDone, -1, -1, -1, 0, tech);
     }
+
+    /// <summary>Recommends the tech to the player (issue #329).</summary>
+    internal void ResearchRecommended(int player, Automation.TechAdvice advice)
+    {
+        int detail = advice.Unit != null ? advice.Unit.Index : advice.Building != null ? -2 - advice.Building.Index : -1;
+        var hall = _sim.Economy.TownHall(player);
+        int x = hall != null ? (hall.X + hall.MaxX) / 2 : -1, y = hall?.Y ?? -1, z = hall != null ? (hall.Z + hall.MaxZ) / 2 : -1;
+        Add(player, GameEventKind.ResearchRecommended, x, y, z, (int)advice.Focus, advice.Tech.Index, detail);
+    }
+
+    /// <summary>The unit type a <see cref="GameEventKind.ResearchRecommended"/> event's tech leads to, or -1.</summary>
+    public static int AdviceUnit(GameEvent e) => e.Detail >= 0 ? e.Detail : -1;
+
+    /// <summary>The building type a <see cref="GameEventKind.ResearchRecommended"/> event's tech leads to, or -1.</summary>
+    public static int AdviceBuilding(GameEvent e) => e.Detail <= -2 ? -2 - e.Detail : -1;
 
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);

@@ -148,6 +148,7 @@ public class GovernorModeTests
         sim.Schedule(0, new ZoneCommand(0, ZoneKind.Farms, x1, z1, x2, z2));
         sim.Schedule(0, new ZoneCommand(0, ZoneKind.KeepClear, x1, z1, x2, cz + 18));
         sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth, GovernorMode.Zones));
+        sim.Schedule(0, new ResearchCommand(0, "farming")); // the governor recommends it; the player researches it
         RunUntil(sim, () => Of(sim, BuildingKind.Farm).Count >= 2, 3 * 60 * Tps, "two farms");
         Assert.All(Of(sim, BuildingKind.Farm), f => Assert.True(Inside(f, x1, cz + 19, x2, z2), $"farm at {f.X},{f.Z}"));
         Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && Touches(b, x1, z1, x2, cz + 18));
@@ -255,6 +256,7 @@ public class GovernorModeTests
             sim.Schedule(0, new ZoneCommand(0, ZoneKind.Farms, cx - 30, cz + 8, cx + 30, cz + 30));
             sim.Schedule(0, new ZoneCommand(0, ZoneKind.Wall, cx + 20, cz - 10, cx + 20, cz + 10));
             sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth, GovernorMode.Zones));
+            sim.Schedule(0, new ResearchCommand(0, "farming")); // the governor recommends it; the player researches it
             var given = new List<(long, Command)>();
             sim.Automation.Enabled = replay == null;
             sim.Automation.Record = given;
