@@ -3361,7 +3361,13 @@ caravans trade at the other's town halls.
 `src/Sim/MatchSystem.cs`: every player given a town hall at the start is in the match. A player with no
 finished town hall left standing is out, and so is a player who surrenders (`SurrenderCommand`; their
 units and buildings stay). The last player in wins; players who go out on the same tick draw. A sandbox
-with fewer than two players never ends. With dominion on, a player who holds most of the ancient sites for 3
+with fewer than two players never ends. A match can have up to 7 players, a free-for-all (issue #323): the
+generated map (`RegionGenerator.Generate`'s `players`, `RegionGenerator.MaxStarts`) gives each a start, even
+players on the west coast and odd ones on the east, each coast's starts spread evenly from north to south,
+every one with the same flat clearing and resources and none of them in the hills or the swamp (a bigger map's
+further hill range and swamp are moved in toward the river to keep clear of them). Truces and trade deals are
+between two players at a time, each player has its own fog, and a player who goes out leaves the rest playing
+on until one is left. A command log keeps the count as `players N`. With dominion on, a player who holds most of the ancient sites for 3
 minutes wins at once (see [Ancient sites and dominion](#ancient-sites-and-dominion)). A player whose great work stands finished in the deep caves for 5 minutes wins too
 (see [Ascendancy and great works](#ascendancy-and-great-works)). Who is out, who won (and
 whether by dominion) and when are part of the state hash.

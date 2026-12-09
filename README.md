@@ -240,6 +240,14 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
 ```
 
+With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
+start for every player, even players on the west coast and odd ones on the east, each coast's starts spread
+evenly from north to south. A command log records it as `players N`. For example, four sides:
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40
+```
+
 Scripted players dig and build near their home and, once a second, send a slice of their army (100
 units each by default, `--units=N`) to their start or their dig site, attack-move it to the map centre
 or the enemy start, set it on the nearest enemy or an enemy building, or have its sappers tunnel.

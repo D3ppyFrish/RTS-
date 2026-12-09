@@ -93,7 +93,8 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// <see cref="Simulation.Dominion"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
-/// order). A log with a "content" line only replays with the same data
+/// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
+/// (see <see cref="Rts.Sim.World.RegionGenerator.MaxStarts"/>). A log with a "content" line only replays with the same data
 /// (see <see cref="ContentDb.Hash"/>).
 /// </summary>
 public sealed class CommandLog
@@ -135,6 +136,11 @@ public sealed class CommandLog
     /// in data order (see <see cref="Simulation.FactionOf"/>).
     /// </summary>
     public IReadOnlyList<string?>? Factions { get; init; }
+    /// <summary>
+    /// How many players the map has starts for ("players N" in the log, 2 if not given): each start's player is in the
+    /// match once given a town hall (see <see cref="Simulation.PlaceStartingBuildings"/>).
+    /// </summary>
+    public int Players { get; init; } = 2;
     /// <summary>Hash of the game data the match was played with, if recorded.</summary>
     public ulong? ContentHash { get; init; }
     public List<LoggedCommand> Commands { get; } = new();
@@ -146,7 +152,7 @@ public sealed class CommandLog
     /// </summary>
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
-        bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null)
+        bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2)
     {
         content ??= ContentDb.Default;
         return new CommandLog
@@ -154,7 +160,7 @@ public sealed class CommandLog
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
             TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening,
-            Factions = factions is { Count: > 0 } ? factions.ToArray() : null,
+            Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
         };
     }
 
@@ -168,7 +174,7 @@ public sealed class CommandLog
         if (ContentHash is { } hash && hash != content.Hash)
             throw new InvalidOperationException(
                 $"This match was played with different game data (content {hash:x16}, this game has {content.Hash:x16})");
-        var sim = new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale) { Fog = Fog, DayNight = DayNight, DayStart = DayStart, TestMode = TestMode,
+        var sim = new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale, Players) { Fog = Fog, DayNight = DayNight, DayStart = DayStart, TestMode = TestMode,
             Dominion = Dominion, Awakening = Awakening };
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
@@ -211,6 +217,7 @@ public sealed class CommandLog
         if (Dominion) w.WriteLine("dominion 1");
         if (Awakening) w.WriteLine("awakening 1");
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
+        if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
@@ -357,6 +364,7 @@ public sealed class CommandLog
         int startUnits = 0;
         bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false;
         int treeScale = 1;
+        int players = 2;
         var factions = new List<string?>();
         int dayStart = Conditions.StartMinute;
         ulong? content = null;
@@ -396,6 +404,11 @@ public sealed class CommandLog
                     case "dominion": dominion = Flag(f); break;
                     case "awakening": awakening = Flag(f); break;
                     case "trees": treeScale = Int(f[1]); break;
+                    case "players":
+                        players = Int(f[1]);
+                        if (players < 2 || players > Rts.Sim.World.RegionGenerator.MaxStarts)
+                            throw new FormatException($"players: a map has 2 to {Rts.Sim.World.RegionGenerator.MaxStarts} starts");
+                        break;
                     case "faction":
                     {
                         int player = Int(f[1]);
@@ -555,6 +568,7 @@ public sealed class CommandLog
             Dominion = dominion,
             Awakening = awakening,
             TreeScale = treeScale,
+            Players = players,
             Factions = factions.Count > 0 ? factions.ToArray() : null,
         };
         log.Commands.AddRange(commands);
