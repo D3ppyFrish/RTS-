@@ -1723,11 +1723,12 @@ public partial class Hud : CanvasLayer
     {
         var serving = _control.OwnServing();
         bool goalTool = _control.Tool == PlayerControl.ToolMode.ArmyGoal;
-        _armyBox.Visible = serving.Count > 0;
-        if (serving.Count == 0) return;
+        bool any = serving.Exists(id => _sim.Armies.Of(id) != null);
+        // A lone soldier in no army is no army to form: the rows wait for two or more, or one already serving.
+        _armyBox.Visible = serving.Count > 1 || any;
+        if (!_armyBox.Visible) return;
         var army = _control.SelectedArmy();
         var join = _control.ArmyToJoin();
-        bool any = serving.Exists(id => _sim.Armies.Of(id) != null);
         _armyFormButton.Text = join != null ? $"Join army {join.Id}  [F8]" : army != null ? "Form a new army  [F8]" : "Form an army  [F8]";
         _armySelectButton.Visible = any;
         _armyLeaveButton.Visible = any;
