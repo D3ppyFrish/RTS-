@@ -66,6 +66,7 @@ public partial class Alerts : VBoxContainer
         _idleButton.ToggleMode = false;
         _idleButton.AddThemeFontSizeOverride("font_size", 14);
         _idleButton.Alignment = HorizontalAlignment.Left;
+        _idleButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _idleButton.TooltipText = "Your workers with nothing to do: click (or press .) to select the next one and look at it";
         _idleButton.Pressed += () => _control.SelectNextIdleWorker();
         AddChild(_idleButton);
@@ -75,6 +76,7 @@ public partial class Alerts : VBoxContainer
         _armyButton.ToggleMode = false;
         _armyButton.AddThemeFontSizeOverride("font_size", 14);
         _armyButton.Alignment = HorizontalAlignment.Left;
+        _armyButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _armyButton.TooltipText = "Your combat units: click (or press F2) to select them all, leaving workers and the town guard out";
         _armyButton.Pressed += () => _control.SelectArmy();
         AddChild(_armyButton);
@@ -84,6 +86,7 @@ public partial class Alerts : VBoxContainer
         _townGuardButton.ToggleMode = false;
         _townGuardButton.AddThemeFontSizeOverride("font_size", 14);
         _townGuardButton.Alignment = HorizontalAlignment.Left;
+        _townGuardButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
         _townGuardButton.TooltipText = "Your soldiers set to defend a town (guarding a town hall): click (or press Shift+F2) to select them all";
         _townGuardButton.Pressed += () => _control.SelectTownGuard();
         AddChild(_townGuardButton);
@@ -96,6 +99,7 @@ public partial class Alerts : VBoxContainer
             b.Visible = false;
             b.AddThemeFontSizeOverride("font_size", 14);
             b.Alignment = HorizontalAlignment.Left;
+            b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // each alert as wide as its own text, so a long one covers no more than it must
             b.TooltipText = "Click to look there; right-click to dismiss";
             int index = k;
             b.Pressed += () => Clicked(index);
