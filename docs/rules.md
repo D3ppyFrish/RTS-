@@ -1064,6 +1064,47 @@ its commands played back ends the same. An order of the player's always comes fi
 of food, from 5 to 40 people with 7 houses and 7 farms, and the same game replayed from its recorded
 commands with automation off ends in the same state. All the numbers are first guesses for playtesting.
 
+## Armies
+
+`src/Sim/Units/ArmySystem.cs` (issue #327): the player commands armies, not only soldiers. Direct control of
+single soldiers stays; an army only gives orders to its soldiers that have nothing to do, so an order of the
+player's to one of them is carried out first. Like automation it acts only through the commands a player could
+give, right after automation each tick, so a replay gives the same orders again.
+
+- **Forming** (`ArmyCommand`): selected soldiers form a new army, join one of the player's armies, or leave
+  theirs (army -1). Workers, caravans, carts and boats serve in none. A soldier is in one army at a time; an army
+  left with nobody is gone.
+- **Goal** (`ArmyGoalCommand`), checked once a second for each army:
+  - *Attack a town* at a spot: the army goes for the enemy town hall nearest the spot within 24 columns (or,
+    with none, their nearest building there), among buildings the player has seen. It forms up 10 columns short
+    of it, then attacks it, fighting whoever comes; then the next building of theirs there, and so on. With
+    nothing of theirs left there, it holds the place it took.
+  - *Hold a place*: it goes there and fights what comes; a soldier that has strayed more than 6 columns walks back.
+  - *Guard a road*: it goes to the road's first end, then walks up and down between its two ends on patrol,
+    fighting what it meets.
+  - *Raid caravans*: it lies in wait at a spot, and falls on the enemy caravans and carts it sees within 24
+    columns of it.
+  - *None*: it gathers where it is and waits.
+- **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
+  the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
+- **Fighting setup** (`ArmySetupCommand`): formation or loose (in formation it marches as a line across its way,
+  melee in front and ranged behind, at the pace of the slowest; see Formations), the stance every soldier takes
+  (aggressive, hold or retreat), and when to fall back: once its hit points are down to that many percent of the
+  most it has had since its goal was set (0, the default, never), it walks home to its nearest town hall without
+  fighting, and goes out again once it has 90% of its (new) full strength.
+- **Healing**: a soldier down to a third of its hit points leaves the body and walks home to the town hall
+  nearest it; once back to 90% it walks out to the army again.
+- **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
+  wherever it is (in place of a rally point; a rally point set later takes its place).
+- **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
+  20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
+  (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
+  heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
+  caltrops and smoke bombs).
+
+Armies are part of the game state. The panel to form armies and give goals and calls is #344. All the numbers
+are first guesses for playtesting.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.

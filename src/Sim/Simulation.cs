@@ -38,6 +38,8 @@ public sealed class Simulation
     public CombatSystem Combat { get; }
     /// <summary>Optional automation: workers that find their own jobs, repeating training, retreating soldiers.</summary>
     public AutomationSystem Automation { get; }
+    /// <summary>Armies with goals that fight on their own (issue #327).</summary>
+    public ArmySystem Armies { get; }
     /// <summary>Experience and evolution into new forms (the Settlers').</summary>
     public EvolutionSystem Evolution { get; }
     /// <summary>Wild monsters and their lairs, and taming them (the Orcs').</summary>
@@ -137,6 +139,7 @@ public sealed class Simulation
         Truces = new TruceSystem(this);
         Deals = new TradeDealSystem(this);
         Automation = new AutomationSystem(this);
+        Armies = new ArmySystem(this);
         Vision = new VisionSystem(this);
         Physics = new PhysicsSystem(this);
         Blood = new BloodSystem(this);
@@ -446,6 +449,7 @@ public sealed class Simulation
         Conditions.Step();
         Lap(3);
         Automation.Step();
+        Armies.Step(); // armies give their orders as automation does (issue #327)
         Lap(4);
         Economy.Step();
         Lap(5);
@@ -515,6 +519,7 @@ public sealed class Simulation
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
+        ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL
         ^ (_fog ? Vision.ComputeHash() * 0xBF58476D1CE4E5B9UL : 0)
         ^ (_testMode ? 0x7A3E1C5B9D2F4E61UL ^ Sandbox.ComputeHash() * 0xE7037ED1A0B428DBUL : 0)
@@ -559,6 +564,11 @@ public sealed class Simulation
             case ExploreCommand ex: Combat.Apply(ex); break;
             case PatrolAreaCommand pr: Combat.Apply(pr); break;
             case RallyCommand ra: Economy.Apply(ra); break;
+            case ArmyRallyCommand ar: Economy.Apply(ar); break;
+            case ArmyCommand am: Armies.Apply(am); break;
+            case ArmyGoalCommand ag: Armies.Apply(ag); break;
+            case ArmySetupCommand asu: Armies.Apply(asu); break;
+            case ArmyCallCommand ac: Armies.Apply(ac); break;
             case FormationMoveCommand fm:
                 ApplyFormation(fm);
                 break;

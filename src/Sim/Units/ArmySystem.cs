@@ -1,0 +1,729 @@
+using System;
+using System.Collections.Generic;
+using Rts.Sim.Economy;
+
+namespace Rts.Sim.Units;
+
+/// <summary>What an army is out to do (see <see cref="ArmySystem"/>, issue #327).</summary>
+public enum ArmyGoal : byte
+{
+    /// <summary>No goal: the army gathers where it is and waits.</summary>
+    None = 0,
+    /// <summary>Attack the enemy town at a spot: its town hall first, then every other building of theirs round the spot.</summary>
+    AttackTown,
+    /// <summary>Hold a place: go there and fight whatever comes, never straying far from it.</summary>
+    Hold,
+    /// <summary>Guard a road: walk up and down between its two ends, fighting what it meets.</summary>
+    GuardRoad,
+    /// <summary>Raid caravans: wait at a spot and fall on the enemy caravans and carts that pass near it.</summary>
+    RaidCaravans,
+}
+
+/// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
+public enum ArmyCall : byte
+{
+    /// <summary>Charge now: every soldier of the army attack-moves at the nearest enemy, drums beating.</summary>
+    Charge = 0,
+    /// <summary>Retreat: the army walks home to the nearest town hall without fighting, and waits there for a new goal or a charge.</summary>
+    Retreat,
+    /// <summary>Abilities: the army's heroes and soldiers use the abilities they have ready that need no target.</summary>
+    Abilities,
+}
+
+/// <summary>Where an army stands with its goal.</summary>
+public enum ArmyState : byte
+{
+    /// <summary>Going about its goal.</summary>
+    Advancing = 0,
+    /// <summary>Fell back on its own (see <see cref="Army.FallBack"/>): home to heal, then out again once it is fit.</summary>
+    FallingBack,
+    /// <summary>Called home by the player: it waits there until it is given a goal or a charge.</summary>
+    Retreating,
+}
+
+/// <summary>A group of a player's soldiers with a goal and a fighting setup (see <see cref="ArmySystem"/>).</summary>
+public sealed class Army
+{
+    public int Id { get; internal set; }
+    public int Owner { get; internal set; }
+    public ArmyGoal Goal { get; internal set; }
+    /// <summary>The goal's spot (column X, Z): the town to attack, the place to hold, the road's first end, where to lie in wait.</summary>
+    public int X { get; internal set; }
+    public int Z { get; internal set; }
+    /// <summary>The road's other end (<see cref="ArmyGoal.GuardRoad"/> only).</summary>
+    public int X2 { get; internal set; }
+    public int Z2 { get; internal set; }
+    /// <summary>Marches in formation (a line, melee in front and ranged behind) rather than each on its own.</summary>
+    public bool Formation { get; internal set; } = true;
+    /// <summary>The stance every soldier of the army takes (see <see cref="UnitStance"/>).</summary>
+    public UnitStance Stance { get; internal set; }
+    /// <summary>
+    /// When to fall back: once the army's hit points are down to this many percent of the most it has had since its
+    /// goal was set, it goes home; 0 never.
+    /// </summary>
+    public int FallBack { get; internal set; }
+    public ArmyState State { get; internal set; }
+    /// <summary>Where the army's main body stands (column), as of its last step.</summary>
+    public int PosX { get; internal set; }
+    public int PosZ { get; internal set; }
+    /// <summary>The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or 0.</summary>
+    public int Target { get; internal set; }
+    /// <summary>The most hit points the army has had since its goal was set or it last fell back (its full strength).</summary>
+    public int Peak { get; internal set; }
+    /// <summary>The goal or setup changed since the last step: every soldier gets fresh orders.</summary>
+    internal bool Fresh;
+
+    internal readonly List<ArmyMember> Roll = new();
+
+    /// <summary>The army's soldiers (ids), in ascending order.</summary>
+    public IEnumerable<int> Members
+    {
+        get { foreach (var m in Roll) yield return m.Id; }
+    }
+
+    public int Count => Roll.Count;
+
+    /// <summary>True if the soldier (id) is in the army's main body; false while it is on its way out to it or home healing.</summary>
+    public bool InBody(int id) => Find(id) is >= 0 and int k && Roll[k].InBody;
+
+    /// <summary>True if the soldier (id) is on its way home to heal, or healing there.</summary>
+    public bool Healing(int id) => Find(id) is >= 0 and int k && Roll[k].Healing;
+
+    internal int Find(int id)
+    {
+        int lo = 0, hi = Roll.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = (lo + hi) / 2;
+            int d = Roll[mid].Id;
+            if (d == id) return mid;
+            if (d < id) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        return -1;
+    }
+
+    internal void Add(int id)
+    {
+        if (Find(id) >= 0) return;
+        int k = 0;
+        while (k < Roll.Count && Roll[k].Id < id) k++;
+        Roll.Insert(k, new ArmyMember { Id = id });
+    }
+}
+
+internal struct ArmyMember
+{
+    public int Id;
+    public bool InBody;
+    public bool Healing;
+}
+
+/// <summary>
+/// Armies (issue #327): the player groups soldiers into an army and gives it a goal (attack a town, hold a place, guard
+/// a road, raid caravans) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
+/// toward its goal on its own. Once a second each army looks at its soldiers: those far from its main body walk out to
+/// it (reinforcements from a building rallied to the army, and the healed coming back); those badly hurt go home to the
+/// nearest town hall to heal and come back once they are fit; and the rest get the orders their goal needs whenever
+/// they have none. Like automation it acts only through the commands a player could give, and an order of the
+/// player's to one of its soldiers is carried out first: the army only gives orders to soldiers with nothing to do.
+/// The player keeps a few battle calls (<see cref="ArmyCall"/>).
+/// </summary>
+public sealed class ArmySystem
+{
+    private const int Tps = Simulation.TicksPerSecond;
+    /// <summary>Columns from the main body within which a soldier counts as part of it.</summary>
+    public const int GatherRadius = 12;
+    /// <summary>A soldier holding a place goes back to it once it is idle further than this many columns from it.</summary>
+    public const int HoldRadius = 6;
+    /// <summary>How far round its spot (columns) an army attacking a town looks for the enemy's buildings.</summary>
+    public const int TownRadius = 24;
+    /// <summary>Columns short of its target building where an army attacking a town forms up first.</summary>
+    public const int StageDistance = 10;
+    /// <summary>How far round its spot (columns) an army raiding caravans falls on them.</summary>
+    public const int RaidRadius = 24;
+    /// <summary>How far from its main body (columns) a charging army looks for the enemy to charge.</summary>
+    public const int ChargeRadius = 20;
+    /// <summary>A soldier home healing goes back out once it has this many percent of its hit points.</summary>
+    public const int HealedPercent = 90;
+    /// <summary>An army that fell back goes out again once it has this many percent of its full strength.</summary>
+    public const int ResumePercent = 90;
+    /// <summary>The highest <see cref="Army.FallBack"/> a player can set.</summary>
+    public const int MaxFallBack = 90;
+
+    private readonly Simulation _sim;
+    private readonly List<Army> _armies = new();
+    private int _nextId = 1;
+
+    public ArmySystem(Simulation sim)
+    {
+        _sim = sim;
+    }
+
+    private UnitStore U => _sim.Units;
+
+    /// <summary>Every army, in ascending id order.</summary>
+    public IReadOnlyList<Army> All => _armies;
+
+    public Army? Get(int id)
+    {
+        foreach (var a in _armies) if (a.Id == id) return a;
+        return null;
+    }
+
+    /// <summary>The army the unit (id) belongs to, or null.</summary>
+    public Army? Of(int unitId)
+    {
+        foreach (var a in _armies) if (a.Find(unitId) >= 0) return a;
+        return null;
+    }
+
+    /// <summary>True if the unit can serve in an army: a fighting unit, not a worker, caravan, cart or boat.</summary>
+    public bool CanServe(int i)
+    {
+        var def = _sim.Content.Units[U.Def[i]];
+        return def.CanAttack && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) && !def.IsBoat;
+    }
+
+    // --- Commands ----------------------------------------------------------------------------------
+
+    /// <summary>Forms a new army of the command's soldiers, adds them to one of the player's armies, or takes them out of theirs.</summary>
+    internal void Apply(ArmyCommand c)
+    {
+        var units = _sim.OwnedUnits(c);
+        units.RemoveAll(i => !CanServe(i));
+        Army? army = null;
+        if (c.Army > 0)
+        {
+            army = Get(c.Army);
+            if (army == null || army.Owner != c.PlayerId) return;
+        }
+        else if (c.Army == 0)
+        {
+            if (units.Count == 0) return;
+            army = new Army { Id = _nextId++, Owner = c.PlayerId };
+            _armies.Add(army);
+        }
+        foreach (int i in units)
+        {
+            int id = U.Id[i];
+            var old = Of(id);
+            if (old == army) continue;
+            if (old != null) Leave(old, id);
+            army?.Add(id);
+        }
+        if (army != null) army.Peak = Math.Max(army.Peak, Strength(army).Full);
+        _armies.RemoveAll(a => a.Count == 0);
+    }
+
+    internal void Apply(ArmyGoalCommand c)
+    {
+        var a = Get(c.Army);
+        if (a == null || a.Owner != c.PlayerId || !Enum.IsDefined(c.Goal)) return;
+        if (c.Goal != ArmyGoal.None && !OnMap(c.X1, c.Z1)) return;
+        if (c.Goal == ArmyGoal.GuardRoad && (!OnMap(c.X2, c.Z2) || c.X1 == c.X2 && c.Z1 == c.Z2)) return;
+        a.Goal = c.Goal;
+        (a.X, a.Z) = (c.X1, c.Z1);
+        (a.X2, a.Z2) = c.Goal == ArmyGoal.GuardRoad ? (c.X2, c.Z2) : (0, 0);
+        a.Target = 0;
+        Resume(a);
+    }
+
+    internal void Apply(ArmySetupCommand c)
+    {
+        var a = Get(c.Army);
+        if (a == null || a.Owner != c.PlayerId || !Enum.IsDefined(c.Stance)) return;
+        a.Formation = c.Formation;
+        a.Stance = c.Stance;
+        a.FallBack = Math.Clamp(c.FallBack, 0, MaxFallBack);
+    }
+
+    internal void Apply(ArmyCallCommand c)
+    {
+        var a = Get(c.Army);
+        if (a == null || a.Owner != c.PlayerId) return;
+        Prune(a);
+        var fit = Fit(a);
+        if (fit.Count == 0) return;
+        switch (c.Call)
+        {
+            case ArmyCall.Charge:
+                Resume(a);
+                a.Fresh = false;
+                Charge(a, fit);
+                break;
+            case ArmyCall.Retreat:
+                a.State = ArmyState.Retreating;
+                GoHome(a, fit);
+                break;
+            case ArmyCall.Abilities:
+            {
+                var ids = Ids(fit);
+                Issue(new ChargeCommand(a.Owner, ids));
+                Issue(new ForcedMarchCommand(a.Owner, ids));
+                Issue(new GlamourCommand(a.Owner, ids));
+                Issue(new CaltropsCommand(a.Owner, ids));
+                Issue(new SmokeCommand(a.Owner, ids));
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A unit (id) the player's building <paramref name="b"/> has just trained joins the army it rallies to (see
+    /// <see cref="Building.RallyArmy"/>), and will walk out to it. False if it cannot (the army is gone, or the unit
+    /// cannot serve in one): then it stays at the door.
+    /// </summary>
+    internal bool Reinforce(Building b, int id)
+    {
+        var a = Get(b.RallyArmy);
+        int i = U.IndexOf(id);
+        if (a == null || a.Owner != b.Owner || i < 0 || !CanServe(i)) return false;
+        a.Add(id);
+        return true;
+    }
+
+    private bool OnMap(int x, int z) => x >= 0 && z >= 0 && x < _sim.World.SizeX && z < _sim.World.SizeZ;
+
+    private void Resume(Army a)
+    {
+        a.State = ArmyState.Advancing;
+        a.Fresh = true;
+        a.Peak = Strength(a).Full;
+    }
+
+    private void Leave(Army a, int id)
+    {
+        int k = a.Find(id);
+        if (k >= 0) a.Roll.RemoveAt(k);
+    }
+
+    // --- Step --------------------------------------------------------------------------------------
+
+    /// <summary>Once a second for each army (spread over the ticks): its soldiers get the orders their goal needs.</summary>
+    public void Step()
+    {
+        if (_armies.Count == 0) return;
+        long tick = _sim.Tick;
+        for (int k = 0; k < _armies.Count; k++)
+        {
+            var a = _armies[k];
+            if ((tick + a.Id) % Tps != 0 && !a.Fresh) continue;
+            Prune(a);
+            if (a.Count > 0) StepArmy(a);
+        }
+        _armies.RemoveAll(a => a.Count == 0);
+    }
+
+    /// <summary>Drops soldiers that died or changed hands.</summary>
+    private void Prune(Army a)
+    {
+        a.Roll.RemoveAll(m => U.IndexOf(m.Id) is var i && (i < 0 || U.Owner[i] != a.Owner));
+    }
+
+    private void StepArmy(Army a)
+    {
+        var u = U;
+        // Who is hurt goes home to heal, who is healed comes back.
+        var healing = new List<int>();
+        for (int k = 0; k < a.Roll.Count; k++)
+        {
+            var m = a.Roll[k];
+            int i = u.IndexOf(m.Id);
+            if (m.Healing)
+            {
+                if (u.Hp[i] * 100 >= _sim.MaxHpOf(i) * HealedPercent) m.Healing = m.InBody = false;
+            }
+            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null)
+            {
+                m.Healing = true;
+                m.InBody = false;
+                healing.Add(i);
+            }
+            a.Roll[k] = m;
+        }
+        foreach (int i in healing) SendHome(a.Owner, i);
+
+        var fit = Fit(a);
+        if (fit.Count == 0) return;
+        MarkBody(a, fit);
+        Stances(a, fit);
+
+        var (full, now) = Strength(a);
+        if (a.State == ArmyState.Advancing)
+        {
+            a.Peak = Math.Max(a.Peak, full);
+            if (a.FallBack > 0 && a.Goal != ArmyGoal.None && now * 100 <= a.FallBack * a.Peak)
+            {
+                a.State = ArmyState.FallingBack;
+                GoHome(a, fit);
+                return;
+            }
+        }
+        else
+        {
+            if (a.State == ArmyState.FallingBack && now * 100 >= full * ResumePercent)
+            {
+                Resume(a);
+            }
+            else
+            {
+                GoHome(a, fit);
+                return;
+            }
+        }
+
+        bool fresh = a.Fresh;
+        a.Fresh = false;
+        // Reinforcements and the healed walk out to the main body.
+        var join = new List<int>();
+        var body = new List<int>();
+        foreach (int i in fit)
+        {
+            if (a.InBody(u.Id[i])) { if (fresh || Idle(i)) body.Add(i); }
+            else if (fresh || Idle(i) || Far(u.DestX[i], u.DestZ[i], a.PosX, a.PosZ, GatherRadius / 2)) join.Add(i);
+        }
+        if (join.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(join), a.PosX, a.PosZ));
+        if (body.Count > 0) Pursue(a, body);
+    }
+
+    /// <summary>The army's soldiers (indexes) that are not off healing.</summary>
+    private List<int> Fit(Army a)
+    {
+        var fit = new List<int>(a.Roll.Count);
+        foreach (var m in a.Roll)
+            if (!m.Healing) fit.Add(U.IndexOf(m.Id));
+        return fit;
+    }
+
+    /// <summary>
+    /// Finds the main body: the soldiers within <see cref="GatherRadius"/> of where it stood, or with none left there,
+    /// round the soldier nearest the middle of them all; then moves its place to their middle.
+    /// </summary>
+    private void MarkBody(Army a, List<int> fit)
+    {
+        var u = U;
+        bool any = false;
+        foreach (int i in fit) any |= a.InBody(u.Id[i]);
+        if (!any)
+        {
+            long sx = 0, sz = 0;
+            foreach (int i in fit) { sx += u.X[i].FloorToInt(); sz += u.Z[i].FloorToInt(); }
+            int mx = (int)(sx / fit.Count), mz = (int)(sz / fit.Count);
+            long best = long.MaxValue;
+            foreach (int i in fit)
+            {
+                long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), mx, mz);
+                if (d >= best) continue;
+                best = d;
+                (a.PosX, a.PosZ) = (u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+            }
+        }
+        long bx = 0, bz = 0;
+        int n = 0;
+        for (int k = 0; k < a.Roll.Count; k++)
+        {
+            var m = a.Roll[k];
+            if (m.Healing) continue;
+            int i = u.IndexOf(m.Id);
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            m.InBody = !Far(x, z, a.PosX, a.PosZ, GatherRadius);
+            a.Roll[k] = m;
+            if (!m.InBody) continue;
+            bx += x;
+            bz += z;
+            n++;
+        }
+        if (n > 0) (a.PosX, a.PosZ) = ((int)(bx / n), (int)(bz / n));
+    }
+
+    /// <summary>Every soldier of the army takes its stance.</summary>
+    private void Stances(Army a, List<int> fit)
+    {
+        List<int>? off = null;
+        foreach (int i in fit)
+            if (U.Stance[i] != a.Stance) (off ??= new List<int>()).Add(i);
+        if (off != null) Issue(new StanceCommand(a.Owner, Ids(off), a.Stance));
+    }
+
+    /// <summary>The army's full strength (the hit points of all its living soldiers when unhurt) and what it has now.</summary>
+    private (int Full, int Now) Strength(Army a)
+    {
+        int full = 0, now = 0;
+        foreach (var m in a.Roll)
+        {
+            int i = U.IndexOf(m.Id);
+            if (i < 0) continue;
+            full += _sim.MaxHpOf(i);
+            now += U.Hp[i];
+        }
+        return (full, now);
+    }
+
+    /// <summary>True if the soldier has nothing to do: no order, no fight, no job, and is not running away.</summary>
+    private bool Idle(int i)
+    {
+        var u = U;
+        return u.Order[i] == UnitOrder.Idle && u.Combat[i] == CombatOrder.Auto && u.Target[i] == 0 && u.TargetBuilding[i] == 0
+               && u.Job[i] == UnitJob.None && u.Rout[i] == 0;
+    }
+
+    // --- Goals -------------------------------------------------------------------------------------
+
+    /// <summary>Gives the main body's idle soldiers (indexes) the orders the army's goal needs.</summary>
+    private void Pursue(Army a, List<int> body)
+    {
+        var u = U;
+        switch (a.Goal)
+        {
+            case ArmyGoal.AttackTown:
+            {
+                var target = PickTarget(a);
+                if (target == null)
+                {
+                    // Nothing of the enemy's left there: the army holds the place it took.
+                    a.Goal = ArmyGoal.Hold;
+                    Pursue(a, body);
+                    return;
+                }
+                int tx = (target.X + target.MaxX) / 2, tz = (target.Z + target.MaxZ) / 2;
+                var (sx, sz) = Stage(a.PosX, a.PosZ, tx, tz, StageDistance);
+                var attack = new List<int>();
+                var march = new List<int>();
+                foreach (int i in body)
+                    (target.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius ? attack : march).Add(i);
+                if (attack.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
+                if (march.Count > 0) March(a, march, sx, sz, tx, tz);
+                break;
+            }
+            case ArmyGoal.Hold:
+            {
+                var go = new List<int>();
+                foreach (int i in body)
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
+                if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                break;
+            }
+            case ArmyGoal.GuardRoad:
+            {
+                var toB = new List<int>();
+                var toA = new List<int>();
+                var go = new List<int>();
+                foreach (int i in body)
+                {
+                    int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+                    if (!Far(x, z, a.X, a.Z, HoldRadius)) toB.Add(i);
+                    else if (!Far(x, z, a.X2, a.Z2, HoldRadius)) toA.Add(i);
+                    else go.Add(i);
+                }
+                if (toB.Count > 0) Issue(new PatrolCommand(a.Owner, Ids(toB), a.X2, a.Z2));
+                if (toA.Count > 0) Issue(new PatrolCommand(a.Owner, Ids(toA), a.X, a.Z));
+                if (go.Count > 0) March(a, go, a.X, a.Z, a.X2, a.Z2);
+                break;
+            }
+            case ArmyGoal.RaidCaravans:
+            {
+                var go = new List<int>();
+                foreach (int i in body)
+                {
+                    int prey = Prey(a, u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+                    if (prey != 0) Issue(new AttackCommand(a.Owner, new[] { u.Id[i] }, prey));
+                    else if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
+                }
+                if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends the soldiers to column (x, z) fighting what they meet on the way: in formation, a line across the way
+    /// there facing (fx, fz), if the army marches in one and there are two or more of them; else each on its own.
+    /// </summary>
+    private void March(Army a, List<int> ids, int x, int z, int fx, int fz)
+    {
+        x = Math.Clamp(x, 0, _sim.World.SizeX - 1);
+        z = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
+        if (!a.Formation || ids.Count < 2)
+        {
+            Issue(new AttackMoveCommand(a.Owner, Ids(ids), x, z));
+            return;
+        }
+        // A line across the facing, about a column and a half for each soldier in the front rank.
+        long dx = fx - x, dz = fz - z;
+        long len = IntMath.ISqrt(dx * dx + dz * dz);
+        if (len == 0) (dx, dz, len) = (0, 1, 1);
+        int half = Math.Max(1, ids.Count * 3 / 8);
+        int px = (int)(-dz * half / len), pz = (int)(dx * half / len);
+        int x1 = Math.Clamp(x + px, 0, _sim.World.SizeX - 1), z1 = Math.Clamp(z + pz, 0, _sim.World.SizeZ - 1);
+        int x2 = Math.Clamp(x - px, 0, _sim.World.SizeX - 1), z2 = Math.Clamp(z - pz, 0, _sim.World.SizeZ - 1);
+        Issue(new FormationMoveCommand(a.Owner, Ids(ids), x1, z1, x2, z2, Attack: true));
+    }
+
+    /// <summary>The column <paramref name="short"/> columns short of (tx, tz) on the way from (fromX, fromZ).</summary>
+    private static (int X, int Z) Stage(int fromX, int fromZ, int tx, int tz, int @short)
+    {
+        long dx = fromX - tx, dz = fromZ - tz;
+        long len = IntMath.ISqrt(dx * dx + dz * dz);
+        if (len <= @short) return (fromX, fromZ);
+        return (tx + (int)(dx * @short / len), tz + (int)(dz * @short / len));
+    }
+
+    /// <summary>
+    /// The building an army attacking a town goes for: the one it is on, while it stands; else the player's enemy's town
+    /// hall nearest the goal's spot within <see cref="TownRadius"/>, or failing one their building nearest it, among those
+    /// the player has seen.
+    /// </summary>
+    private Building? PickTarget(Army a)
+    {
+        if (a.Target != 0 && _sim.Buildings.Get(a.Target) is { } held && !held.Planned && _sim.Truces.Hostile(a.Owner, held.Owner))
+            return held;
+        Building? best = null;
+        bool bestHall = false;
+        long bestD = long.MaxValue;
+        foreach (var b in _sim.Buildings.All)
+        {
+            if (b.Planned || b.Owner < 0 || !_sim.Truces.Hostile(a.Owner, b.Owner) || b.ColumnDistance(a.X, a.Z) > TownRadius) continue;
+            if (_sim.Vision.At(a.Owner, (b.X + b.MaxX) / 2, (b.Z + b.MaxZ) / 2) == Sight.Unseen) continue;
+            bool hall = b.Def.Kind == BuildingKind.TownHall;
+            long d = b.CentreDistance2(a.X, a.Z);
+            if (bestHall && !hall || bestHall == hall && d >= bestD) continue;
+            best = b;
+            bestHall = hall;
+            bestD = d;
+        }
+        a.Target = best?.Id ?? 0;
+        return best;
+    }
+
+    /// <summary>The enemy caravan or cart (id) nearest column (x, z) within <see cref="RaidRadius"/> of the army's spot that the player sees, or 0.</summary>
+    private int Prey(Army a, int x, int z)
+    {
+        var u = U;
+        int best = 0;
+        long bestD = long.MaxValue;
+        for (int t = 0; t < u.Count; t++)
+        {
+            var def = _sim.Content.Units[u.Def[t]];
+            if (!(def.IsTrader || def.IsHauler) || u.Aboard[t] != 0 || !_sim.Truces.Hostile(a.Owner, u.Owner[t])) continue;
+            int tx = u.X[t].FloorToInt(), tz = u.Z[t].FloorToInt();
+            if (Far(tx, tz, a.X, a.Z, RaidRadius) || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            long d = Dist2(tx, tz, x, z);
+            if (d >= bestD) continue;
+            best = u.Id[t];
+            bestD = d;
+        }
+        return best;
+    }
+
+    // --- Calls -------------------------------------------------------------------------------------
+
+    /// <summary>Charge now: every fit soldier attack-moves at the enemy nearest the main body, or at the goal, drums beating.</summary>
+    private void Charge(Army a, List<int> fit)
+    {
+        var u = U;
+        MarkBody(a, fit);
+        int best = -1;
+        long bestD = (long)ChargeRadius * ChargeRadius + 1;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (!_sim.Truces.Hostile(a.Owner, u.Owner[t]) || u.Hp[t] <= 0 || u.Aboard[t] != 0) continue;
+            long d = Dist2(u.X[t].FloorToInt(), u.Z[t].FloorToInt(), a.PosX, a.PosZ);
+            if (d >= bestD || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            best = t;
+            bestD = d;
+        }
+        var ids = Ids(fit);
+        Issue(new ChargeCommand(a.Owner, ids));
+        if (best >= 0)
+        {
+            Issue(new AttackMoveCommand(a.Owner, ids, u.X[best].FloorToInt(), u.Z[best].FloorToInt()));
+            return;
+        }
+        if (a.Goal == ArmyGoal.AttackTown && PickTarget(a) is { } target)
+        {
+            Issue(new AttackBuildingCommand(a.Owner, ids, target.Id));
+            return;
+        }
+        if (a.Goal != ArmyGoal.None) Issue(new AttackMoveCommand(a.Owner, ids, a.X, a.Z));
+    }
+
+    /// <summary>Sends the fit soldiers home to the town hall nearest the main body, without fighting, unless there or on their way already.</summary>
+    private void GoHome(Army a, List<int> fit)
+    {
+        var home = Home(a.Owner, a.PosX, a.PosZ);
+        if (home == null || !_sim.Economy.AccessSpot(home, out int x, out int z, out int y)) return;
+        var go = new List<int>();
+        foreach (int i in fit)
+            if (!Homeward(i, home)) go.Add(i);
+        if (go.Count > 0) Issue(new MoveCommand(a.Owner, Ids(go), x, z, y));
+    }
+
+    /// <summary>Sends a hurt soldier home to the town hall nearest it to heal.</summary>
+    private void SendHome(int owner, int i)
+    {
+        var home = Home(owner, U.X[i].FloorToInt(), U.Z[i].FloorToInt());
+        if (home == null || Homeward(i, home) || !_sim.Economy.AccessSpot(home, out int x, out int z, out int y)) return;
+        Issue(new MoveCommand(owner, new[] { U.Id[i] }, x, z, y));
+    }
+
+    /// <summary>True if the soldier is at the hall, or walking there without fighting.</summary>
+    private bool Homeward(int i, Building home)
+    {
+        var u = U;
+        if (home.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= CombatSystem.HomeRadius) return true;
+        return u.Order[i] == UnitOrder.Move && !u.FightsOnTheWay(i) && home.ColumnDistance(u.OrderX[i], u.OrderZ[i]) <= CombatSystem.HomeRadius;
+    }
+
+    /// <summary>The player's finished town hall nearest column (x, z) (ties to the lower id), or null.</summary>
+    private Building? Home(int player, int x, int z)
+    {
+        Building? best = null;
+        long bestD = long.MaxValue;
+        foreach (var b in _sim.Buildings.All)
+        {
+            if (b.Owner != player || !b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
+            long d = b.CentreDistance2(x, z);
+            if (d >= bestD) continue;
+            best = b;
+            bestD = d;
+        }
+        return best;
+    }
+
+    // --- Helpers -----------------------------------------------------------------------------------
+
+    private void Issue(Command c) => _sim.Issue(c);
+
+    private int[] Ids(List<int> indexes)
+    {
+        var ids = new int[indexes.Count];
+        for (int k = 0; k < ids.Length; k++) ids[k] = U.Id[indexes[k]];
+        return ids;
+    }
+
+    private static long Dist2(int x0, int z0, int x1, int z1)
+    {
+        long dx = x1 - x0, dz = z1 - z0;
+        return dx * dx + dz * dz;
+    }
+
+    private static bool Far(int x0, int z0, int x1, int z1, int r) => Dist2(x0, z0, x1, z1) > (long)r * r;
+
+    public ulong ComputeHash()
+    {
+        ulong h = 0xCBF29CE484222325UL;
+        void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
+        Mix(_nextId);
+        Mix(_armies.Count);
+        foreach (var a in _armies)
+        {
+            Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2);
+            Mix(a.Formation ? 1 : 0); Mix((int)a.Stance); Mix(a.FallBack); Mix((int)a.State);
+            Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0);
+            Mix(a.Roll.Count);
+            foreach (var m in a.Roll) Mix(m.Id << 2 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0));
+        }
+        return h;
+    }
+}

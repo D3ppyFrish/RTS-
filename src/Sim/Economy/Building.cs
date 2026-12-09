@@ -162,6 +162,9 @@ public sealed class Building
     /// <summary>True if it has a rally point.</summary>
     public bool HasRally => RallyX >= 0;
 
+    /// <summary>The army (id) its trained units join and walk out to, in place of a rally point (see <see cref="ArmyRallyCommand"/>); 0 for none.</summary>
+    public int RallyArmy { get; internal set; }
+
     /// <summary>An orchard: the tick its saplings were (last) planted, when it was finished or cut down.</summary>
     public long Planted { get; internal set; }
     /// <summary>An orchard whose trees have grown: they screen sight and shots, and bear fruit.</summary>
@@ -358,7 +361,7 @@ public sealed class BuildingStore
             foreach (int o in b.Owed) Mix(o);
             Mix(b.Lost); Mix(b.Damage);
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
-            Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY);
+            Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY); Mix(b.RallyArmy);
             Mix((int)b.Governor); Mix((int)b.GovernorMode);
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
