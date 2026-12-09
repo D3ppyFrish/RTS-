@@ -42,6 +42,8 @@ namespace Rts.Game;
 ///   Shift+U               the selected town hall's governor's mode: off, zones, on, then off again
 ///   Ctrl+Shift+U          the selected town hall's governor's focus: growth, army, defence, then growth again
 ///                         (the hall's Paint zones buttons drag out zones round the town for it)
+///   F8                    the selected soldiers form an army (or join the one some of them are in); the
+///                         selection panel's Army rows give it a goal, its setup and the battle calls
 ///   K                     open or close the tech tree
 ///   Ctrl+1..9, 1..9       assign / recall a control group (press twice to centre the camera on it)
 ///   Space, -, +           pause, slower, faster (0.5x to 4x)
@@ -79,7 +81,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -279,6 +281,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Zone:
                             ZoneStart(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
+                        case ToolMode.ArmyGoal:
+                            ArmyGoalAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Wall or ToolMode.Bridge or ToolMode.Ramp or ToolMode.Ladder or ToolMode.Dam or ToolMode.EarthWall or ToolMode.IceBridge or ToolMode.Chasm or ToolMode.GrowForest or ToolMode.Flood or ToolMode.Fell or ToolMode.Prospect or ToolMode.Kindle or ToolMode.Stampede:
@@ -489,6 +495,7 @@ public partial class PlayerControl : Node
             case Key.F2 when key.ShiftPressed: SelectTownGuard(); break;
             case Key.F2: SelectArmy(); break;
             case Key.F6: ToggleEmpire(); break;
+            case Key.F8: FormArmy(); break;
             case Key.Space: _clock.TogglePause(); break;
             case Key.Minus or Key.KpSubtract: _clock.Slower(); break;
             case Key.Equal or Key.Plus or Key.KpAdd: _clock.Faster(); break;
@@ -1273,6 +1280,7 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Road) _roadStarted = false;
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
+        if (tool != ToolMode.ArmyGoal) _roadEnd = null;
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
@@ -2689,6 +2697,188 @@ public partial class PlayerControl : Node
         if (ids.Count > 0) SetSelection(ids);
     }
 
+    // ---- Armies (issue #344, rules in #327) ----
+
+    private (int X, int Z)? _roadEnd;
+
+    /// <summary>The goal the army goal tool gives (attack a town, hold a place, guard a road, raid caravans).</summary>
+    public ArmyGoal GoalTool { get; private set; } = ArmyGoal.AttackTown;
+    /// <summary>The guard-road tool has its first end and waits for the second.</summary>
+    public bool RoadEndSet => _roadEnd != null;
+
+    /// <summary>The selected soldiers of yours that can serve in an army (see <see cref="ArmySystem.CanServe"/>), in id order.</summary>
+    public List<int> OwnServing()
+    {
+        var list = OwnSelected();
+        list.RemoveAll(id => !_sim.Armies.CanServe(_sim.Units.IndexOf(id)));
+        return list;
+    }
+
+    /// <summary>The army every selected soldier of yours is in, or null (none selected, some in none, or in different armies).</summary>
+    public Army? SelectedArmy()
+    {
+        Army? army = null;
+        foreach (int id in OwnServing())
+        {
+            var a = _sim.Armies.Of(id);
+            if (a == null || army != null && a != army) return null;
+            army = a;
+        }
+        return army;
+    }
+
+    /// <summary>
+    /// The army <see cref="FormArmy"/> adds the selection to: the one army some of the selected soldiers are in
+    /// while the rest are in none. Null if they are in no army, all in one, or in several.
+    /// </summary>
+    public Army? ArmyToJoin()
+    {
+        Army? army = null;
+        bool loose = false;
+        foreach (int id in OwnServing())
+        {
+            var a = _sim.Armies.Of(id);
+            if (a == null) { loose = true; continue; }
+            if (army != null && a != army) return null;
+            army = a;
+        }
+        return loose ? army : null;
+    }
+
+    /// <summary>
+    /// The selected soldiers form a new army (see <see cref="ArmyCommand"/>), or, with some of them in one army and the
+    /// rest in none, the rest join it. Soldiers already all in one army form a new one of just them.
+    /// </summary>
+    public void FormArmy()
+    {
+        var units = OwnServing();
+        if (units.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new ArmyCommand(LocalPlayer, units.ToArray(), ArmyToJoin()?.Id ?? 0));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The selected soldiers leave their armies.</summary>
+    public void LeaveArmy()
+    {
+        var units = OwnServing().FindAll(id => _sim.Armies.Of(id) != null);
+        if (units.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new ArmyCommand(LocalPlayer, units.ToArray(), -1));
+        if (Tool == ToolMode.ArmyGoal) SetTool(ToolMode.Select);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Selects the whole army of the first selected soldier that is in one: stragglers, the healing and reinforcements too.</summary>
+    public void SelectWholeArmy()
+    {
+        foreach (int id in OwnServing())
+            if (_sim.Armies.Of(id) is { } a)
+            {
+                SetSelection(a.Members.ToList());
+                return;
+            }
+    }
+
+    /// <summary>
+    /// A goal button: <see cref="ArmyGoal.None"/> stands the selected army down at once; any other picks the goal and
+    /// starts (or stops) the tool that clicks its spot (two spots, the road's ends, for guarding a road).
+    /// </summary>
+    public void ToggleArmyGoal(ArmyGoal goal)
+    {
+        var army = SelectedArmy();
+        if (army == null) return;
+        if (goal == ArmyGoal.None)
+        {
+            _sim.Schedule(_sim.Tick, new ArmyGoalCommand(LocalPlayer, army.Id, ArmyGoal.None, 0, 0));
+            if (Tool == ToolMode.ArmyGoal) SetTool(ToolMode.Select);
+            Changed?.Invoke();
+            return;
+        }
+        if (Tool == ToolMode.ArmyGoal && GoalTool == goal) { SetTool(ToolMode.Select); return; }
+        GoalTool = goal;
+        _roadEnd = null;
+        if (Tool != ToolMode.ArmyGoal) SetTool(ToolMode.ArmyGoal);
+        else Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// A click with the army goal tool: the selected army gets its goal at the ground clicked; then the tool is put
+    /// away. Guarding a road takes two clicks, one for each end.
+    /// </summary>
+    private void ArmyGoalAt(Vector2 screen)
+    {
+        var army = SelectedArmy();
+        if (army == null) { SetTool(ToolMode.Select); return; }
+        if (!GroundUnder(screen, out int x, out int y, out int z)) return;
+        var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (GoalTool == ArmyGoal.GuardRoad && _roadEnd == null)
+        {
+            _roadEnd = (x, z);
+            _rings.ShowMarker(spot, SelectionRenderer.Own);
+            Changed?.Invoke();
+            return;
+        }
+        var (x1, z1) = GoalTool == ArmyGoal.GuardRoad ? _roadEnd!.Value : (x, z);
+        if (GoalTool == ArmyGoal.GuardRoad && x1 == x && z1 == z) return;
+        _sim.Schedule(_sim.Tick, GoalTool == ArmyGoal.GuardRoad
+            ? new ArmyGoalCommand(LocalPlayer, army.Id, ArmyGoal.GuardRoad, x1, z1, x, z)
+            : new ArmyGoalCommand(LocalPlayer, army.Id, GoalTool, x, z));
+        _rings.ShowMarker(spot, GoalTool == ArmyGoal.AttackTown ? SelectionRenderer.Other : SelectionRenderer.Own);
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>Sets the selected army's fighting setup (see <see cref="ArmySetupCommand"/>).</summary>
+    public void SetArmySetup(bool formation, UnitStance stance, int fallBack)
+    {
+        var army = SelectedArmy();
+        if (army == null) return;
+        _sim.Schedule(_sim.Tick, new ArmySetupCommand(LocalPlayer, army.Id, formation, stance, fallBack));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The fall-back points the Fall back button steps through (percent of full strength; 0 never).</summary>
+    public static readonly int[] FallBackSteps = { 0, 25, 50, 75 };
+
+    /// <summary>Steps the selected army's stance: aggressive, hold, retreat when hurt, then aggressive again.</summary>
+    public void CycleArmyStance()
+    {
+        if (SelectedArmy() is not { } a) return;
+        SetArmySetup(a.Formation, (UnitStance)(((int)a.Stance + 1) % Enum.GetValues<UnitStance>().Length), a.FallBack);
+    }
+
+    /// <summary>Steps when the selected army falls back: never, at 25%, 50%, 75% of its strength, then never again.</summary>
+    public void CycleArmyFallBack()
+    {
+        if (SelectedArmy() is not { } a) return;
+        int k = Array.IndexOf(FallBackSteps, a.FallBack);
+        SetArmySetup(a.Formation, a.Stance, FallBackSteps[(k + 1) % FallBackSteps.Length]);
+    }
+
+    /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
+    public void CallArmy(ArmyCall call)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyCallCommand(LocalPlayer, a.Id, call));
+        float bs = ChunkMesher.BlockSize;
+        int y = Walk.GroundLevel(World, a.PosX, a.PosZ);
+        _rings.ShowMarker(new Vector3(a.PosX + 0.5f, y, a.PosZ + 0.5f) * bs, call == ArmyCall.Retreat ? SelectionRenderer.Own : SelectionRenderer.Other);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The selected building of yours that trains sends what it trains to your next army (by id), after the one it
+    /// rallies to now; after the last, to none (see <see cref="ArmyRallyCommand"/>).
+    /// </summary>
+    public void CycleRallyArmy()
+    {
+        var b = _sim.Buildings.Get(SelectedBuilding);
+        if (b == null || b.Owner != LocalPlayer || b.Def.Trains.Length == 0 || b.Planned) return;
+        int next = 0;
+        foreach (var a in _sim.Armies.All)
+            if (a.Owner == LocalPlayer && a.Id > b.RallyArmy) { next = a.Id; break; }
+        _sim.Schedule(_sim.Tick, new ArmyRallyCommand(LocalPlayer, b.Id, next));
+        Changed?.Invoke();
+    }
+
     /// <summary>The camera, for the minimap's view of what it looks at.</summary>
     public CameraRig Rig => _rig;
 
@@ -3955,7 +4145,8 @@ public partial class PlayerControl : Node
                $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
                $"selected_workers={_selected.Count(id => u.IndexOf(id) is int k && k >= 0 && _sim.Content.Units[u.Def[k]].Role == UnitRole.Worker)} camera={cam.X},{cam.Z} " +
                $"dusk_tree={duskState} warden={warden} staff={staff} staff_at={staffAt} tending={tending} bloom_ready={(StaffSelected() is int sb && sb != 0 && dusk.CanBloom(u.IndexOf(sb)) ? 1 : 0)} " +
-               $"formation={inFormation} line_preview={_formationPreview.Count} spread={Spread(own)}";
+               $"formation={inFormation} line_preview={_formationPreview.Count} spread={Spread(own)} " +
+               DescribeArmies(sel);
     }
 
     /// <summary>Your units walking into range to raise an earth wall.</summary>
@@ -4156,6 +4347,20 @@ public partial class PlayerControl : Node
             else outside++;
         }
         return inside;
+    }
+
+    /// <summary>Your armies and the selected one, for the UI print.</summary>
+    private string DescribeArmies(Building? sel)
+    {
+        var a = SelectedArmy();
+        string Lower(object o) => o.ToString()!.ToLowerInvariant();
+        return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
+               $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
+               $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} " +
+               $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} " +
+               $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
+               $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
+               $"rally_army={sel?.RallyArmy ?? 0}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>

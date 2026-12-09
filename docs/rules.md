@@ -1108,7 +1108,8 @@ give, right after automation each tick, so a replay gives the same orders again.
   heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
   caltrops and smoke bombs).
 
-Armies are part of the game state. The panel to form armies and give goals and calls is #344. All the numbers
+Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
+goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
 
 ## Evolution

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
+using Rts.Sim.World;
 
 namespace Rts.Game;
 
@@ -64,6 +66,7 @@ void fragment() {
     private double _markerAge = double.MaxValue;
     private const double MarkerSeconds = 0.7;
     private MeshInstance3D _frame = null!;
+    private Node3D _goalFlag = null!, _roadFlag = null!;
     private Node3D _rally = null!;
     private StandardMaterial3D _frameMaterial = null!;
     private int _frameBuilding;
@@ -120,6 +123,10 @@ void fragment() {
         AddChild(_frame);
         _rally = RallyFlag();
         AddChild(_rally);
+        _goalFlag = RallyFlag(GoalCloth);
+        AddChild(_goalFlag);
+        _roadFlag = RallyFlag(GoalCloth);
+        AddChild(_roadFlag);
         _road = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -195,6 +202,13 @@ void fragment() {
             var foot = new Vector3(b!.RallyX + 0.5f, b.RallyY, b.RallyZ + 0.5f) * bs;
             _rally.Position = foot + new Vector3(0, ChunkRenderer.GroundDropAt(foot), 0);
         }
+
+        // The selected army's goal: a red-pennant flag at its spot, and a second at the road's other end.
+        var army = control.SelectedArmy();
+        bool goal = army is { Goal: not ArmyGoal.None };
+        PlaceFlag(_goalFlag, goal, goal ? army!.X : 0, goal ? army!.Z : 0);
+        bool guard = army is { Goal: ArmyGoal.GuardRoad };
+        PlaceFlag(_roadFlag, guard, guard ? army!.X2 : 0, guard ? army!.Z2 : 0);
 
         var road = control.RoadPreview;
         int needed = Math.Max(16, road.Count);
@@ -454,15 +468,28 @@ void fragment() {
         return count + 1;
     }
 
-    /// <summary>A rally flag: a pole with a pale pennant and a ring in the player's selection colour at its foot. Its origin is the ground.</summary>
-    private static Node3D RallyFlag()
+    /// <summary>The army goal flags' pennant: a war red.</summary>
+    private static readonly Color GoalCloth = new(0.85f, 0.2f, 0.15f);
+
+    private void PlaceFlag(Node3D flag, bool show, int x, int z)
+    {
+        flag.Visible = show;
+        if (!show) return;
+        var w = _sim.World;
+        int cx = Math.Clamp(x, 0, w.SizeX - 1), cz = Math.Clamp(z, 0, w.SizeZ - 1);
+        var foot = new Vector3(cx + 0.5f, Walk.GroundLevel(w, cx, cz), cz + 0.5f) * ChunkMesher.BlockSize;
+        flag.Position = foot + new Vector3(0, ChunkRenderer.GroundDropAt(foot), 0);
+    }
+
+    /// <summary>A rally flag: a pole with a pennant (pale unless given) and a ring in the player's selection colour at its foot. Its origin is the ground.</summary>
+    private static Node3D RallyFlag(Color? pennant = null)
     {
         float bs = ChunkMesher.BlockSize;
         var flag = new Node3D { Visible = false };
         var pole = new StandardMaterial3D { AlbedoColor = new Color(0.45f, 0.32f, 0.2f) };
         var ring = new StandardMaterial3D { AlbedoColor = Own, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         // A pale pennant: it stands out on grass, sand and stone alike.
-        var cloth = new StandardMaterial3D { AlbedoColor = new Color(1f, 0.96f, 0.85f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+        var cloth = new StandardMaterial3D { AlbedoColor = pennant ?? new Color(1f, 0.96f, 0.85f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
         flag.AddChild(new MeshInstance3D
         {
             Mesh = new BoxMesh { Size = new Vector3(0.15f, 3f, 0.15f) * bs },
