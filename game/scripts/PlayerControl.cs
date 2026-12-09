@@ -39,7 +39,9 @@ namespace Rts.Game;
 ///                         deck across deep water or a drop (Shift keeps the tool); Ctrl+right click a
 ///                         bridge to knock that column out
 ///   U                     train at the selected building (a worker at a town hall, a spearman at a barracks)
-///   Shift+U               the selected town hall's governor: off, growth, army, defence, then off again
+///   Shift+U               the selected town hall's governor's mode: off, zones, on, then off again
+///   Ctrl+Shift+U          the selected town hall's governor's focus: growth, army, defence, then growth again
+///                         (the hall's Paint zones buttons drag out zones round the town for it)
 ///   K                     open or close the tech tree
 ///   Ctrl+1..9, 1..9       assign / recall a control group (press twice to centre the camera on it)
 ///   Space, -, +           pause, slower, faster (0.5x to 4x)
@@ -77,7 +79,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -115,6 +117,11 @@ public partial class PlayerControl : Node
     private bool _digDragging;
     private int _digX, _digZ, _digLevel;
     private readonly List<(int X, int Y, int Z)> _digPreview = new();
+    private bool _zoneDragging;
+    private int _zoneX, _zoneZ;
+    private readonly List<(int X, int Y, int Z)> _zonePreview = new();
+    // The focus each town hall's governor had before it was turned off, so turning it on again keeps it (UI only).
+    private readonly Dictionary<int, GovernorFocus> _lastFocus = new();
     private bool _wallDragging;
     private int _wallX, _wallZ;
     private readonly List<(int X, int Y, int Z, bool Ok)> _wallPreview = new();
@@ -147,6 +154,14 @@ public partial class PlayerControl : Node
     /// <summary>The columns the dig tool would mark, at ground level (empty until a drag starts).</summary>
     public IReadOnlyList<(int X, int Y, int Z)> DigPreview => _digPreview;
     public bool DigStarted => _digDragging;
+    /// <summary>The kind of zone the zone tool paints (<see cref="ZoneKind.None"/> rubs zones out).</summary>
+    public ZoneKind PaintZone { get; private set; } = ZoneKind.Homes;
+    /// <summary>The columns the zone tool would paint, at ground level (empty until a drag starts).</summary>
+    public IReadOnlyList<(int X, int Y, int Z)> ZonePreview => _zonePreview;
+    public bool ZoneStarted => _zoneDragging;
+    /// <summary>Your painted zones show on the ground: the zone tool is on, or a town hall of yours is selected.</summary>
+    public bool ShowZones => Tool == ToolMode.Zone ||
+                             _sim.Buildings.Get(SelectedBuilding) is { Def.Kind: BuildingKind.TownHall } hall && hall.Owner == LocalPlayer;
     /// <summary>
     /// The columns the wall tool would wall off along the line being dragged, at ground level, each with
     /// whether a wall goes there (room, and goods enough by then); empty until a drag starts.
@@ -232,6 +247,7 @@ public partial class PlayerControl : Node
         UpdateGhost();
         UpdateRoadPreview();
         UpdateDigPreview();
+        UpdateZonePreview();
         UpdateWallPreview();
         UpdateFormationPreview();
     }
@@ -260,6 +276,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Dig:
                             DigStart(mb.Position);
+                            return;
+                        case ToolMode.Zone:
+                            ZoneStart(mb.Position);
+                            GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Wall or ToolMode.Bridge or ToolMode.Ramp or ToolMode.Ladder or ToolMode.Dam or ToolMode.EarthWall or ToolMode.IceBridge or ToolMode.Chasm or ToolMode.GrowForest or ToolMode.Flood or ToolMode.Fell or ToolMode.Prospect or ToolMode.Kindle or ToolMode.Stampede:
                             WallStart(mb.Position);
@@ -317,6 +337,11 @@ public partial class PlayerControl : Node
                     _dragging = false;
                     _pressPos = _mousePos = mb.Position;
                     if (mb.DoubleClick) SelectSameTypeOnScreen(mb.Position);
+                }
+                else if (Tool == ToolMode.Zone && _zoneDragging)
+                {
+                    _mousePos = mb.Position;
+                    ZoneEnd();
                 }
                 else if (Tool == ToolMode.Dig && _digDragging)
                 {
@@ -421,7 +446,10 @@ public partial class PlayerControl : Node
                          && (key.CtrlPressed || grows.Def.Trains.Length == 0))
                     UpgradeSelected(stretch: false);
                 else if (key.ShiftPressed && _sim.Buildings.Get(SelectedBuilding) is { Def.Kind: BuildingKind.TownHall } hall)
-                    SetGovernor((GovernorFocus)(((int)hall.Governor + 1) % Enum.GetValues<GovernorFocus>().Length));
+                {
+                    if (key.CtrlPressed) SetGovernor(NextFocus(hall));
+                    else SetGovernorMode((GovernorMode)(((int)hall.GovernorMode + 1) % Enum.GetValues<GovernorMode>().Length));
+                }
                 else TrainAtSelected(null);
                 break;
             case Key.J:
@@ -1244,9 +1272,11 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Build) BuildDef = null;
         if (tool != ToolMode.Road) _roadStarted = false;
         if (tool != ToolMode.Dig) _digDragging = false;
+        if (tool != ToolMode.Zone) _zoneDragging = false;
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
+        _zonePreview.Clear();
         _wallPreview.Clear();
         Changed?.Invoke();
     }
@@ -1353,13 +1383,95 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Puts a governor with that focus in charge of the selected town hall of yours, or takes it away (see <see cref="GovernCommand"/>).</summary>
+    /// <summary>
+    /// Gives the selected town hall of yours a governor with that focus, keeping its mode (On if it had none), or
+    /// takes it away with <see cref="GovernorFocus.None"/> (see <see cref="GovernCommand"/>).
+    /// </summary>
     public void SetGovernor(GovernorFocus focus)
     {
         var b = _sim.Buildings.Get(SelectedBuilding);
         if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
-        _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, focus));
+        SetGovernorOf(b.Id, focus);
+    }
+
+    /// <summary>
+    /// Sets the selected town hall's governor to Off, Zones or On (see <see cref="GovernorMode"/>), keeping its
+    /// focus; one turned on again gets back the focus it had, Growth the first time.
+    /// </summary>
+    public void SetGovernorMode(GovernorMode mode)
+    {
+        var b = _sim.Buildings.Get(SelectedBuilding);
+        if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
+        var focus = b.Governor != GovernorFocus.None ? b.Governor : _lastFocus.GetValueOrDefault(b.Id, GovernorFocus.Growth);
+        if (b.Governor != GovernorFocus.None) _lastFocus[b.Id] = b.Governor;
+        _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, mode == GovernorMode.Off ? GovernorFocus.None : focus, mode));
+        if (mode == GovernorMode.Off && Tool == ToolMode.Zone) SetTool(ToolMode.Select);
         Changed?.Invoke();
+    }
+
+    /// <summary>The focus after the hall's (Growth, Army, Defence, then Growth again).</summary>
+    private static GovernorFocus NextFocus(Building hall) => hall.Governor switch
+    {
+        GovernorFocus.Growth => GovernorFocus.Army,
+        GovernorFocus.Army => GovernorFocus.Defence,
+        _ => GovernorFocus.Growth,
+    };
+
+    // ---- Zone tool ----
+
+    /// <summary>
+    /// A Paint zones button: starts (or stops) dragging out zones of that kind for your governors (see
+    /// <see cref="ZoneCommand"/>); <see cref="ZoneKind.None"/> rubs zones out. It stays on for the next zone.
+    /// </summary>
+    public void TogglePaintZone(ZoneKind kind)
+    {
+        if (Tool == ToolMode.Zone && PaintZone == kind) { SetTool(ToolMode.Select); return; }
+        PaintZone = kind;
+        if (Tool != ToolMode.Zone) SetTool(ToolMode.Zone);
+        else Changed?.Invoke();
+    }
+
+    private void ZoneStart(Vector2 screen)
+    {
+        if (!GroundUnder(screen, out int x, out _, out int z)) return;
+        (_zoneDragging, _zoneX, _zoneZ) = (true, x, z);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Letting go paints the zone out to the column under the cursor; the tool stays on for the next.</summary>
+    private void ZoneEnd()
+    {
+        _zoneDragging = false;
+        if (ZoneCorner(out int x2, out int z2))
+        {
+            _sim.Schedule(_sim.Tick, new ZoneCommand(LocalPlayer, PaintZone, _zoneX, _zoneZ, x2, z2));
+            int y = Walk.GroundLevel(World, (_zoneX + x2) / 2, (_zoneZ + z2) / 2);
+            _rings.ShowMarker(new Vector3((_zoneX + x2) / 2f + 0.5f, y, (_zoneZ + z2) / 2f + 0.5f) * ChunkMesher.BlockSize,
+                SelectionRenderer.ZoneColor(PaintZone));
+        }
+        _zonePreview.Clear();
+        Changed?.Invoke();
+    }
+
+    /// <summary>The column under the cursor, kept within <see cref="Zone.MaxSide"/> of where the drag started.</summary>
+    private bool ZoneCorner(out int x2, out int z2)
+    {
+        x2 = z2 = 0;
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return false;
+        int m = Zone.MaxSide - 1;
+        x2 = Math.Clamp(x, _zoneX - m, _zoneX + m);
+        z2 = Math.Clamp(z, _zoneZ - m, _zoneZ + m);
+        return true;
+    }
+
+    private void UpdateZonePreview()
+    {
+        _zonePreview.Clear();
+        if (Tool != ToolMode.Zone || !_zoneDragging || !ZoneCorner(out int x2, out int z2)) return;
+        var w = World;
+        for (int z = Math.Max(0, Math.Min(_zoneZ, z2)); z <= Math.Min(w.SizeZ - 1, Math.Max(_zoneZ, z2)); z++)
+        for (int x = Math.Max(0, Math.Min(_zoneX, x2)); x <= Math.Min(w.SizeX - 1, Math.Max(_zoneX, x2)); x++)
+            _zonePreview.Add((x, Walk.GroundLevel(w, x, z), z));
     }
 
     /// <summary>
@@ -3793,7 +3905,8 @@ public partial class PlayerControl : Node
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
-               $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} " +
+               $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
+               $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} " +
                $"houses={OwnKind(BuildingKind.House)} quarries={OwnKind(BuildingKind.Quarry)} " +
                $"quarrying={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry)} " +
                $"fishing={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Quarry && _sim.Buildings.Get(u.JobTarget[i])?.Def.Shore == true)} " +
@@ -4027,6 +4140,30 @@ public partial class PlayerControl : Node
             if (u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Haul && _sim.Buildings.Get(u.JobTarget[i]) is { } b
                 && b.Def.Kind == BuildingKind.Workshop && b.Def.Makes == makes) n++;
         return n;
+    }
+
+    /// <summary>
+    /// Your buildings other than town halls whose middle column is in a zone of their kind (see
+    /// <see cref="EconomySystem.ZoneFor"/>), and in <paramref name="outside"/> those that are not, for the UI print.
+    /// </summary>
+    private int InZones(out int outside)
+    {
+        int inside = outside = 0;
+        foreach (var b in _sim.Buildings.All)
+        {
+            if (b.Owner != LocalPlayer || b.Def.Kind == BuildingKind.TownHall) continue;
+            if (_sim.Economy.ZoneAt(LocalPlayer, (b.X + b.MaxX) / 2, b.Z + b.Def.SizeZ / 2) == EconomySystem.ZoneFor(b.Def.Kind)) inside++;
+            else outside++;
+        }
+        return inside;
+    }
+
+    /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>
+    private string ZoneKinds()
+    {
+        var kinds = _sim.Economy.Zones.Where(zn => zn.Owner == LocalPlayer).Select(zn => zn.Kind == ZoneKind.KeepClear ? "keep-clear" : zn.Kind.ToString().ToLowerInvariant())
+            .Distinct().OrderBy(k => k, StringComparer.Ordinal).ToList();
+        return kinds.Count > 0 ? string.Join(',', kinds) : "none";
     }
 
     private int OwnKind(BuildingKind kind)

@@ -26,6 +26,18 @@ public partial class SelectionRenderer : Node3D
     private static readonly Color FormationSpot = new(1f, 1f, 1f);
     private static readonly Color DigMarked = new(0.75f, 0.55f, 0.3f);
 
+    /// <summary>The colour a governor's zone of that kind is painted on the ground in (white: rubbing out).</summary>
+    public static Color ZoneColor(ZoneKind kind) => kind switch
+    {
+        ZoneKind.Homes => new Color(0.98f, 0.72f, 0.38f),
+        ZoneKind.Farms => new Color(0.55f, 0.92f, 0.28f),
+        ZoneKind.Industry => new Color(0.62f, 0.58f, 0.82f),
+        ZoneKind.Military => new Color(0.95f, 0.28f, 0.25f),
+        ZoneKind.Wall => new Color(0.82f, 0.82f, 0.78f),
+        ZoneKind.KeepClear => new Color(0.3f, 0.65f, 1f),
+        _ => new Color(1f, 1f, 1f),
+    };
+
     /// <summary>How far (metres) a selection ring, a formation spot and the order marker reach from their middles.</summary>
     private const float RingRadius = 0.4f, SpotRadius = 0.34f, MarkerRadius = 0.7f;
 
@@ -59,6 +71,11 @@ void fragment() {
     private float[] _roadBuffer = Array.Empty<float>();
     private MultiMesh _dig = null!;
     private float[] _digBuffer = Array.Empty<float>();
+    private MultiMesh _zones = null!;
+    private float[] _zoneBuffer = Array.Empty<float>();
+    private readonly List<(int X, int Y, int Z, float Size, Color C)> _zoneSquares = new();
+    private long _zoneKey = long.MinValue;
+    private int _zoneFrames;
     private MultiMesh _spots = null!;
     private float[] _spotBuffer = Array.Empty<float>();
     private MultiMesh _shields = null!;
@@ -117,6 +134,13 @@ void fragment() {
             Mesh = Square(0.3f),
         };
         AddChild(new MultiMeshInstance3D { Multimesh = _dig, MaterialOverride = _material, CustomAabb = worldBox });
+        _zones = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = Square(ChunkMesher.BlockSize / 2),
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = _zones, MaterialOverride = _material, CustomAabb = worldBox });
         _spots = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -195,6 +219,7 @@ void fragment() {
         RenderingServer.MultimeshSetBuffer(_road.GetRid(), _roadBuffer);
         _road.VisibleInstanceCount = road.Count;
         UpdateDig(control);
+        UpdateZones(control);
         UpdateSpots(control);
         UpdateShields(control);
     }
@@ -303,6 +328,72 @@ void fragment() {
         }
         RenderingServer.MultimeshSetBuffer(_dig.GetRid(), _digBuffer);
         _dig.VisibleInstanceCount = _digSquares.Count;
+    }
+
+    /// <summary>
+    /// Your painted governor zones (see <see cref="ZoneCommand"/>), while <see cref="PlayerControl.ShowZones"/>: a
+    /// full square on each column at a zone's edge and a small one on every other column inside, in the zone's
+    /// colour, so the ground still shows through; and the zone being dragged out, filled.
+    /// </summary>
+    private void UpdateZones(PlayerControl control)
+    {
+        var zones = _sim.Economy.Zones;
+        var preview = control.ZonePreview;
+        bool show = control.ShowZones;
+        // Rebuilt when the zones or the drag change, and now and then for the ground under them.
+        long key = show ? zones.Count * 1000003L + preview.Count : -1;
+        if (show && zones.Count > 0) key = key * 31 + zones[^1].GetHashCode();
+        if (show && preview.Count > 0) key = key * 31 + preview[0].GetHashCode() * 17 + preview[^1].GetHashCode();
+        key = key * 7 + (int)control.PaintZone;
+        if (key == _zoneKey && ++_zoneFrames < 30) return;
+        _zoneKey = key;
+        _zoneFrames = 0;
+        _zoneSquares.Clear();
+        if (show)
+        {
+            var w = control.Fog.World;
+            var econ = _sim.Economy;
+            int p = PlayerControl.LocalPlayer;
+            var seen = new HashSet<(int, int)>();
+            for (int k = zones.Count - 1; k >= 0; k--)
+            {
+                var zn = zones[k];
+                if (zn.Owner != p || zn.Kind == ZoneKind.None) continue;
+                for (int z = zn.Z1; z <= zn.Z2; z++)
+                for (int x = zn.X1; x <= zn.X2; x++)
+                {
+                    if (!seen.Add((x, z)) || econ.ZoneAt(p, x, z) != zn.Kind) continue;
+                    bool edge = econ.ZoneAt(p, x - 1, z) != zn.Kind || econ.ZoneAt(p, x + 1, z) != zn.Kind ||
+                                econ.ZoneAt(p, x, z - 1) != zn.Kind || econ.ZoneAt(p, x, z + 1) != zn.Kind;
+                    if (!edge && ((x + z) & 1) != 0) continue;
+                    int y = Rts.Sim.Units.Walk.GroundLevel(w, x, z);
+                    if (y >= 1) _zoneSquares.Add((x, y, z, edge ? 0.9f : 0.4f, ZoneColor(zn.Kind)));
+                }
+            }
+            var paint = ZoneColor(control.PaintZone);
+            foreach (var (x, y, z) in preview)
+                if (y >= 1) _zoneSquares.Add((x, y, z, 0.6f, paint));
+        }
+        float bs = ChunkMesher.BlockSize;
+        int needed = Math.Max(16, _zoneSquares.Count);
+        if (_zones.InstanceCount < needed)
+        {
+            int cap = 1 << (int)Math.Ceiling(Math.Log2(needed));
+            _zones.InstanceCount = cap;
+            _zoneBuffer = new float[cap * FloatsPerInstance];
+        }
+        for (int k = 0; k < _zoneSquares.Count; k++)
+        {
+            var (x, y, z, size, color) = _zoneSquares[k];
+            int o = k * FloatsPerInstance;
+            var r = _zoneBuffer;
+            r[o + 0] = size; r[o + 1] = 0; r[o + 2] = 0; r[o + 3] = (x + 0.5f) * bs;
+            r[o + 4] = 0; r[o + 5] = 1; r[o + 6] = 0; r[o + 7] = (y + ChunkRenderer.GroundDrop(x + 0.5f, y, z + 0.5f)) * bs + 0.025f;
+            r[o + 8] = 0; r[o + 9] = 0; r[o + 10] = size; r[o + 11] = (z + 0.5f) * bs;
+            r[o + 12] = color.R; r[o + 13] = color.G; r[o + 14] = color.B; r[o + 15] = 1;
+        }
+        if (_zoneSquares.Count > 0) RenderingServer.MultimeshSetBuffer(_zones.GetRid(), _zoneBuffer);
+        _zones.VisibleInstanceCount = _zoneSquares.Count;
     }
 
     /// <summary>Shows the order marker at a world position (metres), on the ground as it is drawn there.</summary>

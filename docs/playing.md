@@ -49,7 +49,7 @@ New match goes back to the start screen. See [Start screen, match end and replay
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
-Governor buttons in the hall's panel) steps the governor off (see [Automation](rules.md#automation)).
+Governor's Off button in the hall's panel) turns the governor off (see [Automation](rules.md#automation)).
 
 Tick **Test mode** on the start screen to try things out: a test panel puts any unit, building, tree,
 block (water and lava too), monster lair or blood where you click, heals, kills or wounds the selected
@@ -98,7 +98,7 @@ Controls:
 | U | train at the selected building: a worker at a town hall, a spearman at a barracks (its panel has a button for each unit it trains) |
 | P | repeat at the selected building: each unit it finishes is queued again once there are goods for it and a minute's food to spare |
 | Shift+P | rebuild orders on or off (also the top bar's Rebuild button): your destroyed buildings are cleared and put back where they stood by your automatic workers, once no enemy is near and you can pay; a pale ghost marks each one waiting (see [Automation](rules.md#automation)) |
-| Shift+U | with your town hall selected: its governor steps off, growth, army, defence (also the Governor buttons in its panel). The governor runs the town for you: idle workers there go automatic, houses, farms and the buildings of its focus go up, workers and soldiers are trained, and the techs its focus needs are recommended to you in an alert (see [Automation](rules.md#automation)) |
+| Shift+U | with your town hall selected: its governor's mode steps off, zones, on (also the Off, Zones and On buttons in its panel); Ctrl+Shift+U steps its focus growth, army, defence (also the Growth, Army and Defence buttons; picking one with the governor off turns it on). The governor runs the town for you: idle workers there go automatic, houses, farms and the buildings of its focus go up, workers and soldiers are trained, and the techs its focus needs are recommended to you in an alert. In Zones mode it builds only inside the zones you paint: the hall's Paint zones buttons (Homes, Farms, Industry, Military, Wall, Keep clear, Rub out) start a tool that drags out a zone of that kind on the ground, up to 64 columns a side, and stays on for the next (right click or Esc to stop). Your zones show on the ground, in their kind's colour, while a town hall of yours is selected or the tool is on (see [Automation](rules.md#automation)) |
 | J, Shift+J | make the selected workers automatic, or stop; Shift+J does it for all your workers, and those trained later (see [Automation](rules.md#automation)) |
 | Ctrl+J | work priorities menu (also the top bar's Priorities button, and Work priorities in a worker's panel): on the left pick the default list, the selected workers or any one worker; on the right move each kind of work up or down, take it off, or add one back. The default list is for new workers and every worker without a list of its own; "Use the default list" drops a worker's own list, "Put every worker on it" does that for all of them (see [Work priorities](rules.md#automation)) |
 | V | stance of the selected soldiers, in turn: aggressive, hold their ground, retreat when hurt |
