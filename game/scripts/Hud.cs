@@ -1724,8 +1724,9 @@ public partial class Hud : CanvasLayer
         var serving = _control.OwnServing();
         bool goalTool = _control.Tool == PlayerControl.ToolMode.ArmyGoal;
         bool any = serving.Exists(id => _sim.Armies.Of(id) != null);
-        // A lone soldier in no army is no army to form: the rows wait for two or more, or one already serving.
-        _armyBox.Visible = serving.Count > 1 || any;
+        // A lone soldier in no army is no army to form: the rows wait for two or more, or one already serving. A
+        // selection with workers in it is about work, so they wait for the soldiers alone (F8 still forms one).
+        _armyBox.Visible = (serving.Count > 1 || any) && _control.OwnWorkers().Count == 0;
         if (!_armyBox.Visible) return;
         var army = _control.SelectedArmy();
         var join = _control.ArmyToJoin();
