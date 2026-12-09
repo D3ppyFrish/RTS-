@@ -69,6 +69,24 @@ public sealed partial class AutomationSystem
     private static readonly (int Dx, int Dz)[] TowerCorners = { (-1, -1), (1, -1), (-1, 1), (1, 1) };
 
     /// <summary>Puts a governor with that focus in charge of the player's own town hall, or takes it away.</summary>
+    /// <summary>
+    /// The orders that start a player's match automated (issue #325), to be scheduled on the match's first
+    /// tick: every worker of theirs automatic, and those trained later too (<see cref="AutomateAllCommand"/>),
+    /// and a governor with the <see cref="GovernorFocus.Growth"/> focus in their first town hall (the
+    /// finished one with the lowest id). Both are the player's own orders, so they turn off as always and a
+    /// replay plays them back. Nothing for a player with no workers and no town hall.
+    /// </summary>
+    public static List<Command> AutomatedStart(Simulation sim, int player)
+    {
+        var orders = new List<Command> { new AutomateAllCommand(player, true) };
+        Building? first = null;
+        foreach (var b in sim.Buildings.All)
+            if (b.Owner == player && b.Def.Kind == BuildingKind.TownHall && b.Active && (first == null || b.Id < first.Id))
+                first = b;
+        if (first != null) orders.Add(new GovernCommand(player, first.Id, GovernorFocus.Growth));
+        return orders;
+    }
+
     internal void Apply(GovernCommand c)
     {
         var b = Buildings.Get(c.Building);

@@ -9,6 +9,8 @@
 # and the cards fit the window's width; the rest of the screen scrolls.
 # Last, a mirror match: the Orcs picked for both sides on the start screen (Against: Orcs), the match starts
 # with the computer playing the Orcs too, and its replay keeps both factions and plays back the same.
+# Matches from the start screen start automated (issue #325: your workers automatic, a Growth governor in your
+# town hall), and the replay plays those orders back; a command-line match does not.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-match-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -67,11 +69,13 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" screen)" = start ] && [ "$(field "${UI[0]}" player)" -eq 0 ] && [ "$(field "${UI[0]}" seed)" = 1234 ] \
   && [ "$(field "${UI[0]}" computer)" -eq 1 ] || fail "the start screen is not as set up: ${UI[0]}"
 [ "$(field "${UI[0]}" cards_fit)" -eq 1 ] || fail "a faction's description runs off its card: ${UI[0]}"
+[ "$(field "${UI[0]}" automation)" -eq 1 ] || fail "starting automated is not on by default (issue #325): ${UI[0]}"
 [ "$(field "${UI[1]}" player)" -eq 1 ] || fail "picking the Orcs did not pick player 1: ${UI[1]}"
 grep -q '^Player 0 (Settlers) is a computer player' "$LOG" || fail "the computer is not playing the Settlers"
 [ "$(field "${UI[2]}" screen)" = match ] && [ "$(field "${UI[2]}" player)" -eq 1 ] && [ "$(field "${UI[2]}" result)" = none ] \
   && [ "$(field "${UI[2]}" terrain_tool)" -eq 0 ] && [ "$(field "${UI[2]}" units)" -eq 24 ] \
   || fail "the match did not start as the Orcs (without the terrain tool): ${UI[2]}"
+[ "$(field "${UI[2]}" auto_all)" -eq 1 ] || fail "the match did not start with your workers automatic (issue #325): ${UI[2]}"
 [ "$(field "${UI[3]}" screen)" = end ] && [ "$(field "${UI[3]}" result)" = defeat ] && [ "$(field "${UI[3]}" replay)" = saved ] \
   && [ "$(field "${UI[3]}" paused)" -eq 1 ] || fail "surrendering did not end the match in defeat with a replay: ${UI[3]}"
 [ "$(field "${UI[4]}" screen)" = match ] && [ "$(field "${UI[4]}" result)" = defeat ] || fail "Look around did not close the panel: ${UI[4]}"
@@ -118,6 +122,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" screen)" = match ] && [ "$(field "${UI[0]}" player)" -eq 0 ] && [ "$(field "${UI[0]}" terrain_tool)" -eq 1 ] \
   || fail "the command-line match did not start (with the terrain tool): ${UI[0]}"
+[ "$(field "${UI[0]}" auto_all)" -eq 0 ] || fail "a command-line match started automated without --automation: ${UI[0]}"
 [ "$(field "${UI[1]}" own)" -eq 40 ] || fail "the 40 units are not selected: ${UI[1]}"
 [ "$(field "${UI[2]}" screen)" = end ] && [ "$(field "${UI[2]}" result)" = victory ] && [ "$(field "${UI[2]}" replay)" = none ] \
   || fail "bringing down the Orcs' town hall did not end the match in victory: ${UI[2]}"

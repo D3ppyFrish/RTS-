@@ -46,6 +46,11 @@ over for you, the clock stops, a panel says Victory or Defeat and how, and the m
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
+does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
+see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
+Governor buttons in the hall's panel) steps the governor off (see [Automation](rules.md#automation)).
+
 Tick **Test mode** on the start screen to try things out: a test panel puts any unit, building, tree,
 block (water and lava too), monster lair or blood where you click, heals, kills or wounds the selected
 units, sets the weather and time of day, hands out goods and techs, turns on cheats (instant building,
