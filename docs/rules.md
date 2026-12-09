@@ -1054,6 +1054,14 @@ its commands played back ends the same. An order of the player's always comes fi
     facing it (a Defence governor walls every side, as above) and a Growth governor puts up a barracks and
     keeps 6 soldiers.
   - In both modes nothing is built on a keep-clear zone. Off is no governor at all.
+  **Empire** (issue #328, `AutomationSystem.Empire.cs`): you choose where new towns go; the governor never founds
+  one. A town hall you finish building gets a governor of its own (Growth, mode On) when another town hall of
+  yours already has one; a player who runs their towns themselves (computer players too) gets none, and a hall
+  put down at match setup or in test mode gets none. A town is one finished hall of yours and everything of yours
+  within 48 columns of it (the nearer hall where two reach). The empire panel (F6, `AutomationSystem.Towns`)
+  lists each town with its governor's focus and mode, its people and housing, the food in its stores and what it
+  is building and training; its buttons change a town's focus (keeping its mode) or look at the town and select
+  its hall.
 - **Stances** (`StanceCommand`, V): soldiers are aggressive (they chase what they see), hold their
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home

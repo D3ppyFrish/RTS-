@@ -851,6 +851,7 @@ public sealed partial class EconomySystem
             b.State = BuildingState.Active;
             Absorb(b);
             if (b.Def.Kind == BuildingKind.Orchard) Replant(b);
+            _sim.Automation.HallBuilt(b); // a new town gets a governor (issue #328)
             _sim.Events.BuildingFinished(b);
         }
     }

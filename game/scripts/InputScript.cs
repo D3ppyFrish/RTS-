@@ -401,6 +401,7 @@ public sealed class InputScript
         "f3" => Key.F3,
         "f4" => Key.F4,
         "f5" => Key.F5,
+        "f6" => Key.F6,
         "f7" => Key.F7,
         _ when n.Length == 1 && char.IsDigit(n[0]) => Key.Key0 + (n[0] - '0'),
         _ when n.Length == 1 && char.IsLetter(n[0]) => Key.A + (char.ToUpperInvariant(n[0]) - 'A'),

@@ -460,6 +460,7 @@ public partial class PlayerControl : Node
             case Key.Period: SelectNextIdleWorker(); break;
             case Key.F2 when key.ShiftPressed: SelectTownGuard(); break;
             case Key.F2: SelectArmy(); break;
+            case Key.F6: ToggleEmpire(); break;
             case Key.Space: _clock.TogglePause(); break;
             case Key.Minus or Key.KpSubtract: _clock.Slower(); break;
             case Key.Equal or Key.Plus or Key.KpAdd: _clock.Faster(); break;
@@ -489,6 +490,7 @@ public partial class PlayerControl : Node
             case Key.Escape:
                 if (TechTreeOpen) ToggleTechTree();
                 else if (PrioritiesOpen) TogglePriorities();
+                else if (EmpireOpen) ToggleEmpire();
                 else if (Tool != ToolMode.Select) SetTool(ToolMode.Select);
                 else SetSelection(Array.Empty<int>());
                 break;
@@ -2657,7 +2659,7 @@ public partial class PlayerControl : Node
     public void ToggleTechTree()
     {
         TechTreeOpen = !TechTreeOpen;
-        if (TechTreeOpen) PrioritiesOpen = false;
+        if (TechTreeOpen) PrioritiesOpen = EmpireOpen = false;
         Changed?.Invoke();
     }
 
@@ -2669,8 +2671,43 @@ public partial class PlayerControl : Node
     public void TogglePriorities()
     {
         PrioritiesOpen = !PrioritiesOpen;
-        if (PrioritiesOpen) TechTreeOpen = false;
+        if (PrioritiesOpen) TechTreeOpen = EmpireOpen = false;
         Changed?.Invoke();
+    }
+
+    // ---- Empire ----
+
+    /// <summary>The empire panel (F6) is open: every town of yours (see <see cref="EmpirePanel"/>).</summary>
+    public bool EmpireOpen { get; private set; }
+
+    public void ToggleEmpire()
+    {
+        EmpireOpen = !EmpireOpen;
+        if (EmpireOpen) TechTreeOpen = PrioritiesOpen = false;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Puts a governor with that focus in charge of a town hall of yours (by id), or takes it away; a hall that
+    /// already has one keeps its mode (see <see cref="GovernCommand"/>).
+    /// </summary>
+    public void SetGovernorOf(int hall, GovernorFocus focus)
+    {
+        var b = _sim.Buildings.Get(hall);
+        if (b == null || b.Owner != LocalPlayer || b.Def.Kind != BuildingKind.TownHall) return;
+        var mode = b.GovernorMode == GovernorMode.Off ? GovernorMode.On : b.GovernorMode;
+        _sim.Schedule(_sim.Tick, new GovernCommand(LocalPlayer, b.Id, focus, mode));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Moves the camera to a town hall of yours (by id) and selects it.</summary>
+    public void GoToTown(int hall)
+    {
+        var b = _sim.Buildings.Get(hall);
+        if (b == null || b.Owner != LocalPlayer) return;
+        if (EmpireOpen) EmpireOpen = false; // out of the way of the town
+        LookAt((b.X + b.MaxX) / 2, b.Y, (b.Z + b.MaxZ) / 2);
+        SelectBuilding(b.Id);
     }
 
     /// <summary>Gives the workers (yours, by id) a priority list; <see cref="WorkPriorities.UseDefault"/> puts them back on your default.</summary>
@@ -3708,7 +3745,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"techtree={(TechTreeOpen ? 1 : 0)} priorities_menu={(PrioritiesOpen ? 1 : 0)} " +
+               $"techtree={(TechTreeOpen ? 1 : 0)} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} " +
