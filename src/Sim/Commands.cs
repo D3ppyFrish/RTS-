@@ -432,6 +432,39 @@ public sealed record ZoneCommand(int PlayerId, Economy.ZoneKind Kind, int X1, in
 /// </summary>
 public sealed record RallyCommand(int PlayerId, int Building, int X, int Z, int Y = -1) : Command(PlayerId);
 
+/// <summary>
+/// Groups the command's soldiers into an army (issue #327, see <see cref="Units.ArmySystem"/>): <paramref name="Army"/> 0
+/// forms a new one, the id of one of the player's armies adds them to it, and -1 takes them out of theirs. A soldier joining
+/// an army leaves its old one; an army left with nobody is gone. Workers, caravans, carts and boats serve in none.
+/// </summary>
+public sealed record ArmyCommand(int PlayerId, int[] Units, int Army) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(ArmyCommand? other) => base.Equals(other) && Army == other!.Army;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Army);
+}
+
+/// <summary>
+/// Gives the player's army its goal (see <see cref="Units.ArmyGoal"/>): attack the town at column (X1, Z1), hold the place
+/// there, guard the road from there to (X2, Z2), or raid the caravans passing near it; <see cref="Units.ArmyGoal.None"/>
+/// stands it down. A new goal also sends a retreated army out again.
+/// </summary>
+public sealed record ArmyGoalCommand(int PlayerId, int Army, Units.ArmyGoal Goal, int X1, int Z1, int X2 = 0, int Z2 = 0) : Command(PlayerId);
+
+/// <summary>
+/// Sets how the player's army fights: in <paramref name="Formation"/> or not on the march, the <paramref name="Stance"/>
+/// every soldier takes, and when it falls back (<paramref name="FallBack"/> percent of its strength left; 0 never).
+/// </summary>
+public sealed record ArmySetupCommand(int PlayerId, int Army, bool Formation, Units.UnitStance Stance, int FallBack) : Command(PlayerId);
+
+/// <summary>A battle call to the player's army (see <see cref="Units.ArmyCall"/>): charge now, retreat, or use abilities.</summary>
+public sealed record ArmyCallCommand(int PlayerId, int Army, Units.ArmyCall Call) : Command(PlayerId);
+
+/// <summary>
+/// The units the player's building trains join their army <paramref name="Army"/> and walk out to it, wherever it is
+/// (in place of a rally point); 0 clears it.
+/// </summary>
+public sealed record ArmyRallyCommand(int PlayerId, int Building, int Army) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {

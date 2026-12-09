@@ -1038,7 +1038,11 @@ public sealed partial class EconomySystem
             if (def.Role == UnitRole.Worker) U.Auto[U.IndexOf(id)] = Player(owner).AutoWorkers;
             else if (def.IsHauler) U.Auto[U.IndexOf(id)] = true; // a cart looks for supply work on its own
             if (_sim.Evolution.TrainedXp(owner, def) is > 0 and int xp) U.Xp[U.IndexOf(id)] = xp; // the Settlers' Veterans' school
-            if (b.HasRally)
+            if (b.RallyArmy != 0 && _sim.Armies.Reinforce(b, id))
+            {
+                // It walks out to its army on the army's next step.
+            }
+            else if (b.HasRally)
             {
                 int i = U.IndexOf(id);
                 _sim.SendUnit(i, b.RallyX, b.RallyZ, b.RallyY);
@@ -1108,6 +1112,7 @@ public sealed partial class EconomySystem
             b.Owner = player;
             b.Queue.Clear();
             b.RallyX = -1;
+            b.RallyArmy = 0;
             b.TrainTicks = 0;
             b.Repeat = false;
             b.Owed.Clear();
@@ -1496,10 +1501,29 @@ public sealed partial class EconomySystem
         {
             b.RallyX = -1;
             b.RallyZ = b.RallyY = 0;
+            b.RallyArmy = 0;
             return;
         }
         var (x, z, y) = _sim.StandingGoal(c.X, c.Z, c.Y);
         (b.RallyX, b.RallyZ, b.RallyY) = (x, z, y);
+        b.RallyArmy = 0;
+    }
+
+    /// <summary>The building's trained units join one of the player's armies (issue #327), or none.</summary>
+    internal void Apply(ArmyRallyCommand c)
+    {
+        var b = Buildings.Get(c.Building);
+        if (b == null || b.Owner != c.PlayerId || b.Def.Trains.Length == 0) return;
+        if (c.Army == 0)
+        {
+            b.RallyArmy = 0;
+            return;
+        }
+        var army = _sim.Armies.Get(c.Army);
+        if (army == null || army.Owner != c.PlayerId) return;
+        b.RallyArmy = army.Id;
+        b.RallyX = -1;
+        b.RallyZ = b.RallyY = 0;
     }
 
     /// <summary>The command's units that exist, belong to the player and are not routing, without duplicates, in order.</summary>

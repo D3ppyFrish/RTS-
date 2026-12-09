@@ -51,6 +51,12 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 ///                                   a last field, zones, off or on, gives its mode: on if there is none)
 /// 57 zone 0 farms 10 10 20 14       (player 0 paints a farms zone; homes, farms, industry, military, wall, keep-clear or none)
 /// 58 stance 0 hold 1,2,3            (hold, aggressive or retreat)
+/// 58 army 0 0 1,2,3                 (units 1, 2 and 3 form a new army; an army's id adds them to it, -1 takes them out)
+/// 58 army-goal 0 1 attack-town 90 40 (army 1 attacks the town at 90,40; none, attack-town, hold, guard-road (two ends:
+///                                   army-goal 0 1 guard-road 10 10 40 10) or raid-caravans)
+/// 58 army-setup 0 1 formation hold 30 (army 1 marches in formation (or loose), holds its ground, falls back at 30%)
+/// 58 army-call 0 1 charge           (a battle call to army 1: charge, retreat or abilities)
+/// 58 army-rally 0 4 1               (building 4's trained units join army 1; 0: none)
 /// 59 shieldwall 0 on 1,2,3          (a shield wall raised; off: lowered)
 /// 59 molt 0 1,2,3                    (badly hurt units molt)
 /// 59 charge 1 7                     (player 1's war drummer 7 beats the charge)
@@ -310,6 +316,11 @@ public sealed class CommandLog
                 SupplyCommand sp => string.Create(ci, $"{tick} supply {sp.PlayerId} {sp.Building} {sp.Good} {sp.Amount}"),
                 ExchangeCommand ex => string.Create(ci, $"{tick} exchange {ex.PlayerId} {ex.Building} {ex.Good} {(ex.Buy ? "buy" : "sell")} {ex.Lots}"),
                 StanceCommand st => string.Create(ci, $"{tick} stance {st.PlayerId} {StanceName(st.Stance)} {Ids(st.Units)}"),
+                ArmyCommand am => string.Create(ci, $"{tick} army {am.PlayerId} {am.Army} {Ids(am.Units)}"),
+                ArmyGoalCommand ag => string.Create(ci, $"{tick} army-goal {ag.PlayerId} {ag.Army} {GoalName(ag.Goal)} {ag.X1} {ag.Z1}{(ag.Goal == ArmyGoal.GuardRoad ? $" {ag.X2} {ag.Z2}" : "")}"),
+                ArmySetupCommand asu => string.Create(ci, $"{tick} army-setup {asu.PlayerId} {asu.Army} {(asu.Formation ? "formation" : "loose")} {StanceName(asu.Stance)} {asu.FallBack}"),
+                ArmyCallCommand ac => string.Create(ci, $"{tick} army-call {ac.PlayerId} {ac.Army} {ac.Call.ToString().ToLowerInvariant()}"),
+                ArmyRallyCommand ar => string.Create(ci, $"{tick} army-rally {ar.PlayerId} {ar.Building} {ar.Army}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
@@ -510,6 +521,18 @@ public sealed class CommandLog
                             "guard" => new GuardCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "rally" => new RallyCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "stance" => new StanceCommand(Int(f[2]), ParseIds(f[4]), ParseStance(f[3])),
+                            "army" => new ArmyCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "army-goal" => ParseGoal(f[4]) is var goal && goal == ArmyGoal.GuardRoad
+                                ? new ArmyGoalCommand(Int(f[2]), Int(f[3]), goal, Int(f[5]), Int(f[6]), Int(f[7]), Int(f[8]))
+                                : new ArmyGoalCommand(Int(f[2]), Int(f[3]), goal, Int(f[5]), Int(f[6])),
+                            "army-setup" => new ArmySetupCommand(Int(f[2]), Int(f[3]), f[4] switch
+                            {
+                                "formation" => true,
+                                "loose" => false,
+                                _ => throw new FormatException($"army-setup: \"{f[4]}\" should be formation or loose"),
+                            }, ParseStance(f[5]), Int(f[6])),
+                            "army-call" => new ArmyCallCommand(Int(f[2]), Int(f[3]), ParseCall(f[4])),
+                            "army-rally" => new ArmyRallyCommand(Int(f[2]), Int(f[3]), Int(f[4])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
@@ -658,6 +681,34 @@ public sealed class CommandLog
 
     private static Economy.GovernorFocus ParseFocus(string s) =>
         Enum.TryParse<Economy.GovernorFocus>(s, ignoreCase: true, out var f) && Enum.IsDefined(f) && !char.IsDigit(s[0]) ? f : throw new FormatException($"Unknown governor focus '{s}'");
+
+    private static string GoalName(ArmyGoal g) => g switch
+    {
+        ArmyGoal.None => "none",
+        ArmyGoal.AttackTown => "attack-town",
+        ArmyGoal.Hold => "hold",
+        ArmyGoal.GuardRoad => "guard-road",
+        ArmyGoal.RaidCaravans => "raid-caravans",
+        _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
+    };
+
+    private static ArmyGoal ParseGoal(string s) => s switch
+    {
+        "none" => ArmyGoal.None,
+        "attack-town" => ArmyGoal.AttackTown,
+        "hold" => ArmyGoal.Hold,
+        "guard-road" => ArmyGoal.GuardRoad,
+        "raid-caravans" => ArmyGoal.RaidCaravans,
+        _ => throw new FormatException($"Unknown army goal '{s}'"),
+    };
+
+    private static ArmyCall ParseCall(string s) => s switch
+    {
+        "charge" => ArmyCall.Charge,
+        "retreat" => ArmyCall.Retreat,
+        "abilities" => ArmyCall.Abilities,
+        _ => throw new FormatException($"Unknown army call '{s}'"),
+    };
 
     private static UnitStance ParseStance(string s) => s switch
     {
