@@ -3862,10 +3862,13 @@ public partial class Hud : CanvasLayer
         {
             CombatOrder.AttackMove => "attack-moving",
             CombatOrder.Patrol => "patrolling",
+            CombatOrder.PatrolArea => "patrolling an area",
+            CombatOrder.Explore => "exploring",
             CombatOrder.Guard => GuardActivity(u, i),
             _ => "moving",
         };
         if (u.Combat[i] == CombatOrder.Guard) return GuardActivity(u, i);
+        if (u.Combat[i] == CombatOrder.Explore) return "exploring";
         return "idle";
     }
 

@@ -552,6 +552,8 @@ public sealed class Simulation
                 ApplyMove(pa, pa.X, pa.Z, pa.Y, attack: true, patrol: true);
                 break;
             case GuardCommand gd: Combat.Apply(gd); break;
+            case ExploreCommand ex: Combat.Apply(ex); break;
+            case PatrolAreaCommand pr: Combat.Apply(pr); break;
             case RallyCommand ra: Economy.Apply(ra); break;
             case FormationMoveCommand fm:
                 ApplyFormation(fm);

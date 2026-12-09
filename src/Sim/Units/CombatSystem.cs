@@ -185,16 +185,17 @@ public sealed partial class CombatSystem
     /// <summary>
     /// The player's combat units, in id order: everything they own that is not a worker or a caravan. A beaten
     /// monster that is not yet ridden or recruited is left out, and so are the town's defenders
-    /// (<see cref="TownDefenders"/>), which have their own button. The HUD's Army button (and F2) selects these.
+    /// (<see cref="TownDefenders"/>) and the scouts (<see cref="Scouts"/>), which have their own buttons. The HUD's
+    /// Army button (and F2) selects these.
     /// </summary>
-    public List<int> ArmyUnits(int player) => Fighters(player, defenders: false);
+    public List<int> ArmyUnits(int player) => Fighters(player, FighterKind.Army);
 
     /// <summary>
     /// The player's combat units set to defend a town, in id order: those guarding one of the player's town halls
     /// (handed to its governor with Defend the town, or told to guard the hall). Workers called to arms by a watch
     /// bell are not counted. The HUD's Town guard button (and Shift+F2) selects these.
     /// </summary>
-    public List<int> TownDefenders(int player) => Fighters(player, defenders: true);
+    public List<int> TownDefenders(int player) => Fighters(player, FighterKind.Defender);
 
     /// <summary>True if unit i guards one of its player's town halls (it is one of the town's defenders).</summary>
     public bool DefendsTown(int i)
@@ -205,8 +206,10 @@ public sealed partial class CombatSystem
         return b != null && b.Owner == u.Owner[i] && !b.Planned && b.Def.Kind == BuildingKind.TownHall;
     }
 
-    /// <summary>The player's combat units (not workers, caravans or beaten monsters), either the town's defenders or the rest.</summary>
-    private List<int> Fighters(int player, bool defenders)
+    private enum FighterKind { Army, Defender, Scout }
+
+    /// <summary>The player's combat units (not workers, caravans or beaten monsters) of one kind: the town's defenders, the scouts, or the rest.</summary>
+    private List<int> Fighters(int player, FighterKind kind)
     {
         var u = U;
         var ids = new List<int>();
@@ -215,7 +218,8 @@ public sealed partial class CombatSystem
             if (u.Owner[i] != player || u.Subdued[i]) continue;
             var role = _sim.Content.Units[u.Def[i]].Role;
             if (role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat) continue;
-            if (DefendsTown(i) != defenders) continue;
+            var k = DefendsTown(i) ? FighterKind.Defender : Scouting(i) ? FighterKind.Scout : FighterKind.Army;
+            if (k != kind) continue;
             ids.Add(u.Id[i]);
         }
         ids.Sort();
@@ -247,6 +251,7 @@ public sealed partial class CombatSystem
         HashCaveIns(Mix);
         HashScent(Mix);
         HashTrails(Mix);
+        HashScouting(Mix);
         return h;
     }
 
@@ -397,6 +402,12 @@ public sealed partial class CombatSystem
             return;
         }
         if (u.Cooldown[i] > 0) u.Cooldown[i]--;
+        if (u.Combat[i] == CombatOrder.Explore && u.Job[i] == UnitJob.None)
+        {
+            // Exploring: it never stops to fight (CombatSystem.Scouting.cs).
+            Explore(i);
+            return;
+        }
         var def = Def(i);
         if (!def.CanAttack) return;
         if (u.Job[i] != UnitJob.None)
@@ -426,6 +437,7 @@ public sealed partial class CombatSystem
             if (u.Combat[i] == CombatOrder.Attack) u.Combat[i] = CombatOrder.Auto;
             else if (u.Combat[i] == CombatOrder.AttackMove && u.Order[i] == UnitOrder.Idle) Resume(i);
             else if (u.Combat[i] == CombatOrder.Patrol && u.Order[i] == UnitOrder.Idle && Turn(i)) Resume(i);
+            else if (u.Combat[i] == CombatOrder.PatrolArea && u.Order[i] == UnitOrder.Idle) PatrolArea(i);
             else if (u.Combat[i] == CombatOrder.Guard) Follow(i);
             return;
         }

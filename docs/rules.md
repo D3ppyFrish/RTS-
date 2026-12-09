@@ -376,7 +376,19 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   stood when it was given the order, and so on, until it is given another order. A unit that stops to
   fight carries on to the same end afterwards. A walk that ends more than 2 columns past the arrival
   radius from its end counts as a miss, and two misses in a row end the patrol (there is no way between
-  the ends); a goal less than 3 columns away is only an attack-move. A guard order (`GuardCommand`) puts
+  the ends); a goal less than 3 columns away is only an attack-move. Scouting (`CombatSystem.Scouting.cs`,
+  issue #320) gives a scout (a pathfinder or any other combat unit on land) one of two standing orders.
+  Exploring (`ExploreCommand`): it walks to the nearest point of an 8-column grid its player has never seen,
+  turning off to the next as soon as it sees the one it heads for, until every point is seen; then the order
+  ends. It never stops to fight, and keeps away from known danger: it never heads for a point within 12
+  columns of an enemy soldier its player sees, the one that just hit it, or an enemy tower on ground its
+  player has seen, and every 8 ticks on its way it turns off if danger has come that near its goal. With only
+  dangerous ground left to see, it stands and looks again every 3 seconds. A point it ends its walk short of,
+  still unseen, is given up for good, for its player. With the fog of war off there is nothing to explore.
+  Patrolling an area (`PatrolAreaCommand`, two corners): it walks rounds of the area's corners and the middles
+  of its sides, clockwise, starting at the point nearest it, fighting what it meets as on a patrol and then
+  going back to the point it was heading for; three walks in a row that end short of a point pass it over.
+  Any other order ends either. A guard order (`GuardCommand`) puts
   units in charge of one of their player's units or buildings: each keeps within 3 columns of it, walking
   after it when it moves (it looks every 8 ticks), and fights enemies within 8 columns of it, first whoever
   hits it; it lets an enemy go once that enemy is more than 12 columns from the charge, and walks back. A
@@ -4091,7 +4103,9 @@ last one it saw. Nothing in the simulation reads it, so it is not part of the st
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
-caravan, leaving out beaten monsters not yet ridden or recruited and the town's defenders.
+caravan, leaving out beaten monsters not yet ridden or recruited, the town's defenders and the scouts.
+`CombatSystem.Scouts` lists the scouts: the player's combat units exploring or patrolling an area (see
+Orders in Combat). Any other order puts a scout back into the army.
 `CombatSystem.TownDefenders` lists those defenders: the player's combat units guarding one of their own town
 halls (handed to its governor with Defend the town, or told to guard the hall), but not workers a watch bell
 called to arms. Any other order takes a defender off the hall and back into the army.

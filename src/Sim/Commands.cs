@@ -256,6 +256,24 @@ public sealed record PatrolCommand(int PlayerId, int[] Units, int X, int Z, int 
 }
 
 /// <summary>
+/// The units explore on their own: each walks to the nearest ground its player has never seen, then the next,
+/// keeping away from known danger and never stopping to fight, until there is nothing left to see (see
+/// <see cref="Units.CombatSystem"/>, CombatSystem.Scouting.cs). Workers, traders, carts and boats are left out.
+/// </summary>
+public sealed record ExploreCommand(int PlayerId, int[] Units) : UnitsCommand(PlayerId, Units);
+
+/// <summary>
+/// The units patrol the area between columns (X1, Z1) and (X2, Z2): they walk rounds of its corners and the
+/// middles of its sides, fighting what they meet on the way, until they are given another order (see
+/// CombatSystem.Scouting.cs). Workers, traders, carts and boats are left out.
+/// </summary>
+public sealed record PatrolAreaCommand(int PlayerId, int[] Units, int X1, int Z1, int X2, int Z2) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(PatrolAreaCommand? other) => base.Equals(other) && X1 == other!.X1 && Z1 == other.Z1 && X2 == other.X2 && Z2 == other.Z2;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), X1, Z1, X2, Z2);
+}
+
+/// <summary>
 /// The units guard one of their player's units (<paramref name="Unit"/>, by id) or buildings
 /// (<paramref name="Building"/>, by id; the other is 0): they keep near it, follow it where it goes, and fight
 /// the enemies that come near it or hit it, until they are given another order or it is gone. Units that

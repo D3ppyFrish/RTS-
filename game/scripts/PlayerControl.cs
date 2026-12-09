@@ -55,7 +55,7 @@ namespace Rts.Game;
 ///   V                     the selected soldiers' stance: aggressive, hold their ground, retreat when hurt
 ///   .                     select your next idle worker and centre the camera on it (as the HUD's Idle
 ///                         workers button does)
-///   F2                    select all your combat units, leaving workers, caravans and the town guard out
+///   F2                    select all your combat units, leaving workers, caravans, the town guard and scouts out
 ///                         (as the HUD's Army button does)
 ///   Shift+F2              select your soldiers set to defend a town (as the HUD's Town guard button does)
 /// Evolving has no key: the selection panel has a button for each form the selected units can take, and
