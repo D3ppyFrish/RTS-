@@ -403,6 +403,7 @@ public sealed class InputScript
         "f5" => Key.F5,
         "f6" => Key.F6,
         "f7" => Key.F7,
+        "f8" => Key.F8,
         _ when n.Length == 1 && char.IsDigit(n[0]) => Key.Key0 + (n[0] - '0'),
         _ when n.Length == 1 && char.IsLetter(n[0]) => Key.A + (char.ToUpperInvariant(n[0]) - 'A'),
         _ => throw new FormatException($"Input script: unknown key '{n}'"),

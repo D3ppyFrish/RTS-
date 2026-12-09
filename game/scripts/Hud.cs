@@ -61,6 +61,11 @@ public partial class Hud : CanvasLayer
     // Supply rules of the selected storage building of yours: a button per good.
     private VBoxContainer _supplyBox = null!;
     private VBoxContainer _governorBox = null!;
+    private VBoxContainer _armyBox = null!, _armyOrders = null!;
+    private Label _armyLabel = null!;
+    private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
+        _armyStanceButton = null!, _armyFallBackButton = null!, _rallyArmyButton = null!;
+    private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
     private HBoxContainer _governorFocusRow = null!;
@@ -896,6 +901,14 @@ public partial class Hud : CanvasLayer
         BuildSupplyRow(column);
         BuildMarketRow(column);
         BuildGovernorRow(column);
+        _rallyArmyButton = MakeToolButton("Reinforce an army: none");
+        _rallyArmyButton.Name = "rally_army";
+        _rallyArmyButton.ToggleMode = false;
+        _rallyArmyButton.TooltipText = "Steps through your armies: the units this building trains join that army and walk out to it, wherever it is, " +
+                                       "in place of a rally point. Setting a rally point (right click the ground) takes its place.";
+        _rallyArmyButton.Pressed += () => _control.CycleRallyArmy();
+        _rallyArmyButton.Visible = false;
+        column.AddChild(_rallyArmyButton);
         _evolveBox = new VBoxContainer();
         _evolveBox.AddThemeConstantOverride("separation", 4);
         column.AddChild(_evolveBox);
@@ -924,6 +937,8 @@ public partial class Hud : CanvasLayer
         _defendTownButton.Pressed += () => _control.DefendTown();
         _defendTownButton.Visible = false;
         column.AddChild(_defendTownButton);
+
+        BuildArmyRows(column);
 
         _shieldWallButton = MakeToolButton("Shield wall  [Ctrl+V]");
         _shieldWallButton.Name = "shield_wall";
@@ -1559,6 +1574,199 @@ public partial class Hud : CanvasLayer
             sell.TooltipText = $"Sell {m.Lot} {Goods.Name(g).ToLowerInvariant()} for {econ.SellPrice(player, m, g)} gold. " +
                                $"Each lot you sell lowers its price by {m.Step}% of the usual, down to {m.Least}%.";
         }
+    }
+
+    private static HBoxContainer Row(VBoxContainer parent)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        parent.AddChild(row);
+        return row;
+    }
+
+    /// <summary>
+    /// "Army" for the selected soldiers (issue #344, rules in #327): form an army of them, join the army some of them are
+    /// in, or leave it; and for one army selected, its goal (each a click on the map), its fighting setup and the battle calls.
+    /// </summary>
+    private void BuildArmyRows(VBoxContainer column)
+    {
+        _armyBox = new VBoxContainer { Name = "army_box", Visible = false };
+        _armyBox.AddThemeConstantOverride("separation", 4);
+        column.AddChild(_armyBox);
+        _armyLabel = MakeLabel("", 13);
+        _armyLabel.Name = "army_label";
+        _armyLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _armyLabel.CustomMinimumSize = new Vector2(360, 0);
+        _armyBox.AddChild(_armyLabel);
+        var top = Row(_armyBox);
+        _armyFormButton = MakeToolButton("Form an army  [F8]");
+        _armyFormButton.Name = "army_form";
+        _armyFormButton.ToggleMode = false;
+        _armyFormButton.TooltipText = "The selected soldiers form an army: give it a goal and it marches and fights on its own, sends its hurt home " +
+                                      "to heal and takes in reinforcements. With some of them in an army already, the rest join it.";
+        _armyFormButton.Pressed += () => _control.FormArmy();
+        top.AddChild(_armyFormButton);
+        _armySelectButton = MakeToolButton("Select all of it");
+        _armySelectButton.Name = "army_select";
+        _armySelectButton.ToggleMode = false;
+        _armySelectButton.CustomMinimumSize = new Vector2(110, 0);
+        _armySelectButton.TooltipText = "Selects the whole army, with those on their way out to it and those home healing.";
+        _armySelectButton.Pressed += () => _control.SelectWholeArmy();
+        top.AddChild(_armySelectButton);
+        _armyLeaveButton = MakeToolButton("Leave it");
+        _armyLeaveButton.Name = "army_leave";
+        _armyLeaveButton.ToggleMode = false;
+        _armyLeaveButton.CustomMinimumSize = new Vector2(80, 0);
+        _armyLeaveButton.TooltipText = "The selected soldiers leave their army and take your orders only. An army left with nobody is gone.";
+        _armyLeaveButton.Pressed += () => _control.LeaveArmy();
+        top.AddChild(_armyLeaveButton);
+
+        _armyOrders = new VBoxContainer { Name = "army_orders" };
+        _armyOrders.AddThemeConstantOverride("separation", 4);
+        _armyBox.AddChild(_armyOrders);
+        var goalTitle = MakeLabel("Goal (click it on the map):", 13);
+        goalTitle.ThemeTypeVariation = UiStyle.Dim;
+        _armyOrders.AddChild(goalTitle);
+        HBoxContainer? goalRow = null;
+        int n = 0;
+        foreach (var (goal, label, tip) in new[]
+        {
+            (ArmyGoal.AttackTown, "Attack a town", $"Click an enemy town: the army forms up {ArmySystem.StageDistance} columns short of it and attacks its town hall, " +
+                $"then every other building of theirs within {ArmySystem.TownRadius} columns, fighting whoever comes. Then it holds the place."),
+            (ArmyGoal.Hold, "Hold a place", $"Click a place: the army goes there and fights what comes; a soldier that strays more than {ArmySystem.HoldRadius} columns walks back."),
+            (ArmyGoal.GuardRoad, "Guard a road", "Click one end of the road, then the other: the army walks up and down between them on patrol, fighting what it meets."),
+            (ArmyGoal.RaidCaravans, "Raid caravans", $"Click a spot by a trade road: the army lies in wait there and falls on the enemy caravans and carts it sees within {ArmySystem.RaidRadius} columns."),
+            (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
+        })
+        {
+            if (n++ % 3 == 0) goalRow = Row(_armyOrders);
+            var g = goal;
+            var button = MakeToolButton(label);
+            button.Name = "army_goal_" + (g == ArmyGoal.None ? "none" : g switch
+            {
+                ArmyGoal.AttackTown => "attack",
+                ArmyGoal.Hold => "hold",
+                ArmyGoal.GuardRoad => "road",
+                _ => "raid",
+            });
+            button.CustomMinimumSize = new Vector2(118, 0);
+            button.ToggleMode = g != ArmyGoal.None;
+            button.TooltipText = tip + (g == ArmyGoal.None ? "" : " A new goal also sends a retreated army out again. Right click or Esc to stop.");
+            button.Pressed += () => _control.ToggleArmyGoal(g);
+            goalRow!.AddChild(button);
+            _armyGoalButtons.Add((button, g));
+        }
+        var setupTitle = MakeLabel("How it fights:", 13);
+        setupTitle.ThemeTypeVariation = UiStyle.Dim;
+        _armyOrders.AddChild(setupTitle);
+        var setup = Row(_armyOrders);
+        _armyFormationButton = MakeToolButton("Formation");
+        _armyFormationButton.Name = "army_formation";
+        _armyFormationButton.CustomMinimumSize = new Vector2(100, 0);
+        _armyFormationButton.TooltipText = "On: it marches as a line across its way, melee in front and ranged behind, at the pace of the slowest. Off: each walks on its own.";
+        _armyFormationButton.Toggled += on =>
+        {
+            if (_control.SelectedArmy() is { } a) _control.SetArmySetup(on, a.Stance, a.FallBack);
+        };
+        setup.AddChild(_armyFormationButton);
+        _armyStanceButton = MakeToolButton("Stance");
+        _armyStanceButton.Name = "army_stance";
+        _armyStanceButton.ToggleMode = false;
+        _armyStanceButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyStanceButton.TooltipText = "The stance every soldier of the army takes: aggressive (chases what it sees), hold (fights only what it reaches) " +
+                                        "or retreat (walks home once badly hurt).";
+        _armyStanceButton.Pressed += () => _control.CycleArmyStance();
+        setup.AddChild(_armyStanceButton);
+        _armyFallBackButton = MakeToolButton("Fall back");
+        _armyFallBackButton.Name = "army_fall_back";
+        _armyFallBackButton.ToggleMode = false;
+        _armyFallBackButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyFallBackButton.TooltipText = "When the whole army falls back: once its hit points are down to this share of its full strength it walks home without " +
+                                          $"fighting, and goes out again at {ArmySystem.ResumePercent}%. A soldier down to a third goes home to heal on its own either way.";
+        _armyFallBackButton.Pressed += () => _control.CycleArmyFallBack();
+        setup.AddChild(_armyFallBackButton);
+        var callTitle = MakeLabel("Battle calls:", 13);
+        callTitle.ThemeTypeVariation = UiStyle.Dim;
+        _armyOrders.AddChild(callTitle);
+        var calls = Row(_armyOrders);
+        foreach (var (call, label, icon, tip) in new[]
+        {
+            (ArmyCall.Charge, "Charge!", "drum", $"Every soldier attack-moves at the enemy nearest the army within {ArmySystem.ChargeRadius} columns that you see, " +
+                "or else at its goal, war drums beating. It also ends a retreat."),
+            (ArmyCall.Retreat, "Retreat", "", "The army walks home to its nearest town hall without fighting, and waits there for a new goal or a charge."),
+            (ArmyCall.Abilities, "Abilities", "", "Its soldiers and heroes use the abilities they have ready that need no target: war drums, forced march, " +
+                "glamour, caltrops and smoke bombs."),
+        })
+        {
+            var c = call;
+            var button = MakeToolButton(label);
+            button.Name = "army_" + c.ToString().ToLowerInvariant();
+            button.ToggleMode = false;
+            button.CustomMinimumSize = new Vector2(118, 0);
+            if (icon.Length > 0) button.Icon = UiIcons.Get(icon);
+            button.TooltipText = tip;
+            button.Pressed += () => _control.CallArmy(c);
+            calls.AddChild(button);
+        }
+    }
+
+    private static string GoalText(Army a) => a.Goal switch
+    {
+        ArmyGoal.AttackTown => $"attacking the town at {a.X},{a.Z}",
+        ArmyGoal.Hold => $"holding {a.X},{a.Z}",
+        ArmyGoal.GuardRoad => $"guarding the road {a.X},{a.Z} to {a.X2},{a.Z2}",
+        ArmyGoal.RaidCaravans => $"raiding caravans near {a.X},{a.Z}",
+        _ => "no goal, waiting",
+    };
+
+    private void RefreshArmy()
+    {
+        var serving = _control.OwnServing();
+        bool goalTool = _control.Tool == PlayerControl.ToolMode.ArmyGoal;
+        bool any = serving.Exists(id => _sim.Armies.Of(id) != null);
+        // A lone soldier in no army is no army to form: the rows wait for two or more, or one already serving. A
+        // selection with workers in it is about work, so they wait for the soldiers alone (F8 still forms one).
+        _armyBox.Visible = (serving.Count > 1 || any) && _control.OwnWorkers().Count == 0;
+        if (!_armyBox.Visible) return;
+        var army = _control.SelectedArmy();
+        var join = _control.ArmyToJoin();
+        _armyFormButton.Text = join != null ? $"Join army {join.Id}  [F8]" : army != null ? "Form a new army  [F8]" : "Form an army  [F8]";
+        _armySelectButton.Visible = any;
+        _armyLeaveButton.Visible = any;
+        _armyOrders.Visible = army != null;
+        if (army == null)
+        {
+            _armyLabel.Text = any ? "Army: these soldiers are in different armies, or some in none" : "Army: none (these soldiers take your orders only)";
+            return;
+        }
+        int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
+        string state = army.State switch
+        {
+            ArmyState.FallingBack => ", falling back to heal",
+            ArmyState.Retreating => ", retreated home",
+            _ => "",
+        };
+        _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
+                          $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
+                          (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "");
+        foreach (var (button, goal) in _armyGoalButtons)
+            button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
+        _armyFormationButton.SetPressedNoSignal(army.Formation);
+        _armyStanceButton.Text = "Stance: " + army.Stance switch
+        {
+            UnitStance.Hold => "hold",
+            UnitStance.Retreat => "retreat",
+            _ => "aggressive",
+        };
+        _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
+    }
+
+    private void RefreshRallyArmy(Building? b)
+    {
+        bool show = b != null && b.Owner == PlayerControl.LocalPlayer && b.Def.Trains.Length > 0 && !b.Planned
+                    && (b.RallyArmy != 0 || _sim.Armies.All.Any(a => a.Owner == PlayerControl.LocalPlayer));
+        _rallyArmyButton.Visible = show;
+        if (show) _rallyArmyButton.Text = b!.RallyArmy != 0 ? $"Reinforce army {b.RallyArmy}" : "Reinforce an army: none";
     }
 
     /// <summary>
@@ -2305,6 +2513,7 @@ public partial class Hud : CanvasLayer
         RefreshSupply(b);
         RefreshMarket(b);
         RefreshGovernor(b);
+        RefreshRallyArmy(b);
         bool trains = b != null && b.Owner == player && b.Active && b.Def.Trains.Length > 0;
         var trainFor = trains ? b!.Def : null;
         if (trainFor != _trainFor) BuildTrainButtons(trainFor);
@@ -2335,6 +2544,7 @@ public partial class Hud : CanvasLayer
         _digButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Dig);
         _workerPrioritiesButton.Visible = _control.OwnWorkers().Count > 0;
         _defendTownButton.Visible = _control.TownToDefend() != null;
+        RefreshArmy();
         var walls = _control.OwnShieldWallers();
         _shieldWallButton.Visible = walls.Count > 0;
         _shieldWallButton.SetPressedNoSignal(walls.Count > 0 && walls.TrueForAll(id => _sim.Units.ShieldWall[_sim.Units.IndexOf(id)]));
@@ -3139,6 +3349,17 @@ public partial class Hud : CanvasLayer
                 return "Tunnel: left click where the selected sappers dig to (on a building: under it, to bring it down)" +
                        (_control.OwnSappers().Count == 0 ? "   (select sappers first)" : "") +
                        "\nShift+click to dig another, right click or Esc to stop";
+            case PlayerControl.ToolMode.ArmyGoal:
+            {
+                string what = _control.GoalTool switch
+                {
+                    ArmyGoal.AttackTown => "Attack a town: click the enemy town for the army to attack",
+                    ArmyGoal.Hold => "Hold a place: click where the army stands its ground",
+                    ArmyGoal.GuardRoad => _control.RoadEndSet ? "Guard a road: click the road's other end" : "Guard a road: click one end of the road",
+                    _ => "Raid caravans: click where the army lies in wait",
+                };
+                return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
+            }
             case PlayerControl.ToolMode.Zone:
             {
                 string kind = _control.PaintZone switch
