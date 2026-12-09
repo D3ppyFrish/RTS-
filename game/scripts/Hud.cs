@@ -124,6 +124,8 @@ public partial class Hud : CanvasLayer
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
+    private EmpirePanel _empirePanel = null!;
+    private Button _empireButton = null!;
     private Label _toolLabel = null!;
     private Minimap _minimap = null!;
     // The tabs under the minimap that open and close the key hints and the build menu (see BuildTabs).
@@ -215,6 +217,13 @@ public partial class Hud : CanvasLayer
         _prioritiesPanel.GrowHorizontal = Control.GrowDirection.Both;
         _prioritiesPanel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(_prioritiesPanel);
+
+        _empirePanel = new EmpirePanel { Visible = false };
+        _empirePanel.Init(_sim, _control);
+        Place(_empirePanel, Control.LayoutPreset.Center, 0, 0);
+        _empirePanel.GrowHorizontal = Control.GrowDirection.Both;
+        _empirePanel.GrowVertical = Control.GrowDirection.Both;
+        root.AddChild(_empirePanel);
 
         _toolLabel = MakeLabel("", 14);
         Place(_toolLabel, Control.LayoutPreset.BottomRight, -14, -10);
@@ -397,6 +406,11 @@ public partial class Hud : CanvasLayer
         _prioritiesButton.TooltipText = "Work priorities [Ctrl+J]: what each automatic worker does first, and the default list for new workers";
         _prioritiesButton.Pressed += () => _control.TogglePriorities();
         row.AddChild(_prioritiesButton);
+        _empireButton = MakeButton("Empire");
+        _empireButton.Name = "empire_button";
+        _empireButton.TooltipText = "Empire [F6]: every town of yours with its governor, people, housing, food and what it is building";
+        _empireButton.Pressed += () => _control.ToggleEmpire();
+        row.AddChild(_empireButton);
         _beatenButton = MakeButton("");
         _beatenButton.Name = "beaten_button";
         _beatenButton.ToggleMode = false;
@@ -1653,6 +1667,14 @@ public partial class Hud : CanvasLayer
             _prioritiesPanel.Opened();
         }
         _prioritiesPanel.Visible = _control.PrioritiesOpen;
+        _empireButton.SetPressedNoSignal(_control.EmpireOpen);
+        if (_control.EmpireOpen && !_empirePanel.Visible)
+        {
+            _empirePanel.Visible = true;
+            _empirePanel.Opened();
+        }
+        _empirePanel.Visible = _control.EmpireOpen;
+        if (_control.EmpireOpen) _empirePanel.Refresh(delta);
         for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].SetPressedNoSignal(!_clock.Paused && i == _clock.SpeedIndex);
         _pausedBanner.Visible = _clock.Paused;
         _pausedHint.Text = MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";

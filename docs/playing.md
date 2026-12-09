@@ -141,6 +141,7 @@ Controls:
 | F4, F5 | open or close the key hints along the bottom (the Controls tab under the minimap) and the build menu on the left (the Build tab); the build keys work with it closed, and both tabs remember whether they were open for your next match |
 | F2 | select all your combat units, leaving workers, caravans, carts, the town guard and scouts exploring or patrolling an area out (as the Army button does) |
 | Shift+F2 | select your soldiers set to defend a town, the ones guarding a town hall (as the Town guard button does) |
+| F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
