@@ -129,7 +129,8 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private HBoxContainer _scoutRow = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -938,6 +939,28 @@ public partial class Hud : CanvasLayer
         _defendTownButton.Visible = false;
         column.AddChild(_defendTownButton);
 
+        // Scouts (issue #345, rules in #320): standing orders that keep the selected soldiers busy on their own, apart from the army.
+        _exploreButton = MakeToolButton("Explore  [F9]");
+        _exploreButton.Name = "explore";
+        _exploreButton.TooltipText = "The selected soldiers explore on their own: they walk to ground you have never seen, one place after " +
+                                     "another, keep away from enemies you know of and never stop to fight. They leave the army (F2) and are " +
+                                     "selected with the Scouts button (Ctrl+F2). Press again to stop them.";
+        _exploreButton.Toggled += _ => _control.ToggleExplore();
+        _exploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        // The two side by side, so the panel grows by one row, not two.
+        _scoutRow = new HBoxContainer { Visible = false };
+        _scoutRow.AddThemeConstantOverride("separation", 4);
+        _scoutRow.AddChild(_exploreButton);
+        column.AddChild(_scoutRow);
+        _patrolAreaButton = MakeToolButton("Patrol an area  [Shift+F9]");
+        _patrolAreaButton.Name = "patrol_area";
+        _patrolAreaButton.TooltipText = "Drag out an area for the selected soldiers to patrol: they walk rounds of its corners and the middles " +
+                                        "of its sides, fight what they meet and go back to their rounds. They leave the army (F2) and are " +
+                                        "selected with the Scouts button (Ctrl+F2). Press again to stop them.";
+        _patrolAreaButton.Toggled += _ => _control.TogglePatrolArea();
+        _patrolAreaButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _scoutRow.AddChild(_patrolAreaButton);
+
         BuildArmyRows(column);
 
         _shieldWallButton = MakeToolButton("Shield wall  [Ctrl+V]");
@@ -1718,6 +1741,21 @@ public partial class Hud : CanvasLayer
         ArmyGoal.RaidCaravans => $"raiding caravans near {a.X},{a.Z}",
         _ => "no goal, waiting",
     };
+
+    /// <summary>The Explore and Patrol an area buttons: shown for selected soldiers that can scout, pressed while they all do.</summary>
+    private void RefreshScouting()
+    {
+        bool any = _control.OwnScoutable().Count > 0;
+        bool exploring = _control.AllScouting(CombatOrder.Explore);
+        bool marking = _control.Tool == PlayerControl.ToolMode.PatrolArea;
+        bool patrolling = _control.AllScouting(CombatOrder.PatrolArea);
+        _scoutRow.Visible = any || marking;
+        _exploreButton.SetPressedNoSignal(exploring);
+        _exploreButton.Text = exploring ? "Exploring: stop  [F9]" : "Explore  [F9]";
+        _patrolAreaButton.SetPressedNoSignal(marking || patrolling);
+        _patrolAreaButton.Text = marking ? "Patrol: drag the area  [Shift+F9]"
+            : patrolling ? "Patrolling: stop  [Shift+F9]" : "Patrol an area  [Shift+F9]";
+    }
 
     private void RefreshArmy()
     {
@@ -2544,6 +2582,7 @@ public partial class Hud : CanvasLayer
         _digButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Dig);
         _workerPrioritiesButton.Visible = _control.OwnWorkers().Count > 0;
         _defendTownButton.Visible = _control.TownToDefend() != null;
+        RefreshScouting();
         RefreshArmy();
         var walls = _control.OwnShieldWallers();
         _shieldWallButton.Visible = walls.Count > 0;
@@ -3360,6 +3399,12 @@ public partial class Hud : CanvasLayer
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.PatrolArea:
+                return (_control.AreaStarted
+                           ? "Patrol an area: let go to send the selected soldiers on rounds of it"
+                           : "Patrol an area: drag out the area for the selected soldiers to patrol") +
+                       (_control.OwnScoutable().Count == 0 ? "   (select soldiers first)" : "") +
+                       "\nShift keeps the tool for another   Right click or Esc to stop";
             case PlayerControl.ToolMode.Zone:
             {
                 string kind = _control.PaintZone switch
@@ -3798,7 +3843,7 @@ public partial class Hud : CanvasLayer
                    DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
-        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0;
+        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0;
         var stances = new int[3];
         foreach (int id in sel)
         {
@@ -3811,6 +3856,8 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Healing(i, out _)) healing++;
             if (u.Combat[i] == CombatOrder.Patrol) patrolling++;
             if (u.Combat[i] == CombatOrder.Guard) guarding++;
+            if (u.Combat[i] == CombatOrder.Explore) exploring++;
+            if (u.Combat[i] == CombatOrder.PatrolArea) rounds++;
             if (u.ShieldWall[i]) walled++;
             if (u.Subdued[i]) beaten++;
             else if (u.Rout[i] > 0) routing++;
@@ -3823,6 +3870,8 @@ public partial class Hud : CanvasLayer
         if (fighting > 0) parts.Add($"{fighting} fighting");
         if (patrolling > 0) parts.Add($"{patrolling} patrolling");
         if (guarding > 0) parts.Add($"{guarding} guarding");
+        if (exploring > 0) parts.Add($"{exploring} exploring");
+        if (rounds > 0) parts.Add($"{rounds} patrolling an area");
         if (walled > 0) parts.Add($"{walled} in a shield wall");
         if (routing > 0) parts.Add($"{routing} running away");
         if (healing > 0) parts.Add($"{healing} healing");

@@ -7,7 +7,7 @@ namespace Rts.Game;
 /// <summary>
 /// The alerts column at the top left, under the top bar: an Idle workers button with how many of your
 /// workers have nothing to do (each click selects the next one; the . key does the same), the Army button
-/// (F2) and, once you have any, the Town guard button (Shift+F2, issue #318), and below them
+/// (F2) and, once you have any, the Town guard button (Shift+F2, issue #318) and the Scouts button (Ctrl+F2, issue #345), and below them
 /// your latest alerts, newest first, from the simulation's event log (see <see cref="EventLog"/>): your
 /// units or buildings under attack, a building finished, research done, a tech recommended (issue #329), a
 /// unit trained, a town hall lost, and an enemy town hall destroyed or taken. Clicking an alert moves the
@@ -47,6 +47,7 @@ public partial class Alerts : VBoxContainer
     private Button _idleButton = null!;
     private Button _armyButton = null!;
     private Button _townGuardButton = null!;
+    private Button _scoutsButton = null!;
     private readonly List<Alert> _alerts = new(); // newest first
     private readonly List<Button> _buttons = new();
     private long _lastSeq;
@@ -90,6 +91,16 @@ public partial class Alerts : VBoxContainer
         _townGuardButton.TooltipText = "Your soldiers set to defend a town (guarding a town hall): click (or press Shift+F2) to select them all";
         _townGuardButton.Pressed += () => _control.SelectTownGuard();
         AddChild(_townGuardButton);
+
+        _scoutsButton = Hud.MakeButton("");
+        _scoutsButton.Name = "scouts_button";
+        _scoutsButton.ToggleMode = false;
+        _scoutsButton.AddThemeFontSizeOverride("font_size", 14);
+        _scoutsButton.Alignment = HorizontalAlignment.Left;
+        _scoutsButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
+        _scoutsButton.TooltipText = "Your scouts (exploring or patrolling an area): click (or press Ctrl+F2) to select them all";
+        _scoutsButton.Pressed += () => _control.SelectScouts();
+        AddChild(_scoutsButton);
 
         for (int k = 0; k < MaxShown; k++)
         {
@@ -155,6 +166,9 @@ public partial class Alerts : VBoxContainer
         int guard = _sim.Combat.TownDefenders(PlayerControl.LocalPlayer).Count;
         _townGuardButton.Text = $"Town guard: {guard}  [Shift+F2]";
         _townGuardButton.Visible = guard > 0; // only once you have handed soldiers to a town, so the column stays short
+        int scouts = _sim.Combat.Scouts(PlayerControl.LocalPlayer).Count;
+        _scoutsButton.Text = $"Scouts: {scouts}  [Ctrl+F2]";
+        _scoutsButton.Visible = scouts > 0; // only once you have sent soldiers scouting
 
         foreach (var e in _sim.Events.After(_lastSeq, PlayerControl.LocalPlayer)) Add(e);
         _lastSeq = _sim.Events.NextSeq - 1;
