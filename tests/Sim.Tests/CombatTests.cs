@@ -588,7 +588,7 @@ public class CombatTests
         var def = sim.Content.Unit(unit);
         if (def.IsRanged) Assert.True(gap > 3, $"the archer shoots from range, not from beside the wall ({gap} columns off)");
         else Assert.True(gap <= 2, $"the spearman strikes it from beside it ({gap} columns off)");
-        RunUntil(sim, () => sim.Buildings.Get(b.Id) == null || b.Health < hp / 2, 600 * Tps, $"the {unit} to wear the {building} down");
+        RunUntil(sim, () => sim.Buildings.Get(b.Id) == null || b.Health < hp / 2, 600 * Tps * b.Def.Sturdy, $"the {unit} to wear the {building} down");
     }
 
     // --- Tunnels -----------------------------------------------------------------------------------

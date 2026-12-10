@@ -55,6 +55,20 @@ public class PlagueTests
         Assert.False(sim.Combat.CarriesPlague(Index(sim, kunoichi), sim.Content.Unit("kunoichi"))); // only the casters' bolts
     }
 
+    /// <summary>
+    /// The wild side (monsters and their kin) plays no faction of the data (its index is -1): asking whether its units
+    /// are plague-free must say no, not run off the end of the list (it crashed a free-for-all, issue #324).
+    /// </summary>
+    [Fact]
+    public void TheWildSideIsNotPlagueFreeAndAskingDoesNotCrash()
+    {
+        var sim = Flat();
+        Assert.Equal(-1, sim.FactionOf(Simulation.WildPlayer).Index);
+        Assert.False(sim.Economy.PlagueFree(Simulation.WildPlayer));
+        Assert.True(sim.Economy.PlagueFree(0)); // Clan Kage
+        Assert.False(sim.Economy.PlagueFree(1));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

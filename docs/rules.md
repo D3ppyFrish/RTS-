@@ -64,9 +64,9 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
 - **Building upgrades** (`UpgradeCommand`, `"upgrade"` and `"speed"` in `data/buildings.json`, #47): a
   finished building is upgraded where it stands into a bigger one of its kind, for that building's cost and
   build time. A house (4 by 4, houses 5) becomes a large house (6 by 6, houses 12; 45 wood, 10 stone) and then a
-  manor (8 by 8, houses 25; 60 wood, 60 stone, needs Masonry); a town hall (7 by 7, houses 25) a great hall
-  (9 by 9, houses 40, trains at 150%, sees 12; 150 wood, 150 stone) and then a castle keep (11 by 11, stone,
-  houses 60, trains at 200%, sees 15, twice as sturdy; 300 stone, 100 wood, 10 iron, needs Masonry); a
+  manor (8 by 8, houses 25; 60 wood, 60 stone, needs Masonry); a town hall (7 by 7, houses 25, twice as sturdy as other buildings) a great hall
+  (9 by 9, houses 40, as sturdy, trains at 150%, sees 12; 150 wood, 150 stone) and then a castle keep (11 by 11, stone,
+  houses 60, trains at 200%, sees 15, three times as sturdy; 300 stone, 100 wood, 10 iron, needs Masonry); a
   storehouse a warehouse (7 by 7, sturdier, and cannot be captured or burned; 50 wood, 40 stone); a barracks a
   great barracks (8 by 7, trains at 175%; 80 wood, 60 stone); a smelter a foundry (5 by 5, smelts at 200%, two
   workers; 60 stone, 20 wood); and a farm a large farm (9 by 9, four farmers; 30 wood). An upgrade trains what
@@ -1712,13 +1712,13 @@ have no magic and their units are weak one on one; they win by surprise and numb
   (`FactionDef.StartUnits`): 4 workers, 8 skitterlings, 8 spitters and 4 burrowers at the usual start. Workers,
   the town hall, houses, walls, siege workshops, docks and the rest are everyone's.
 - **Hatching in batches** (`"batch"` in `data/units.json`, `UnitDef.Batch`): one training at a brood chamber hatches
-  a batch, all for one cost and one training time: 4 skitterlings for 80 food, 3 spitters for 60 food and 30 wood,
+  a batch, all for one cost and one training time: 4 skitterlings for 120 food (24 seconds), 3 spitters for 75 food and 45 wood (22 seconds),
   or one burrower. A batch waits until there is housing for all of it, then steps out side by side at the door. A
   brood chamber (70 wood and 10 stone) houses 12 itself, so the first batches need no houses and the swarm can
   outgrow a town of the same size.
 - **The units**: the **skitterling** (line infantry, 50 hit points, 6 damage every 0.9 seconds, speed 5) and the
-  **spitter** (ranged, 35 hit points, 5 damage at 8 blocks) are about half a spearman or archer each, a quarter
-  of the price: frail alone, deadly by the dozen. The **burrower** is
+  **spitter** (ranged, 35 hit points, 5 damage at 8 blocks) are about half a spearman or archer each, for half
+  a spearman's price and two thirds of an archer's (20 and 30 a head before issue #324, when the swarm was never put out of a free-for-all): frail alone, deadly by the dozen. The **burrower** is
   their sapper: it digs tunnels twice as fast as a sapper (`"work": 200`), and like any unit with natural ground
   over its head it is unseen underground unless it is heard (see [Fog of war](#fog-of-war)), so a swarm can follow
   it under a wall. None of them bleed.
@@ -1746,14 +1746,14 @@ have no magic and their units are weak one on one; they win by surprise and numb
 
 - **Techs** (`data/techs.json`): Molting (badly hurt hive units shed their shells and heal to full, then stay soft a
   while; see Molting under [Combat](#combat); it replaced Hardened chitin's +10 and +8 hit points, issue #153), Brood
-  warrens (each brood chamber houses twice as many, 24 in place of 12; a `housing` effect with a `percent`; needs
-  farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood, Terror from below and Gnawing jaws (below), and their final tech, The Queen's brood,
+  warrens (each brood chamber houses half as many again, 18 in place of 12; a `housing` effect with a `percent`; 120
+  food and 120 wood, 60 seconds; needs farming), Swarm frenzy, Corrosive spit, Pheromone trails, Hive larder, Teeming brood, Acid blood, Terror from below and Gnawing jaws (below), and their final tech, The Queen's brood,
   which opens their great work, the **Queen's Chamber** (see [Ascendancy and great works](#ascendancy-and-great-works)).
 
 - **Swarm frenzy** (`deep_swarm`, after Molting, 80 food and 40 wood; a `swarm` tech effect, `SwarmTests`,
   `CombatSystem.Swarm.cs`): the hive fights as one. Each tick, before anyone strikes, every fighting unit of theirs
   (not workers) counts the others of theirs within 3 columns and 2 levels that are fit to fight (not broken and
-  running, not aboard a ship or penned, not an illusion), and strikes 8% harder for each, up to 40% with five or more
+  running, not aboard a ship or penned, not an illusion), and strikes 8% harder for each, up to 24% with three or more
   beside it (`"percent"`, `"most"`, `"radius"` in the effect), at units and buildings alike. It adds to bursting out
   of the ground, so a packed wave pouring up out of a tunnel hits hardest of all, and a lone insect, or the last of a
   swarm cut down round it, fights as it always did. Units in a frenzy are drawn flushed red, redder the bigger the
@@ -1785,7 +1785,7 @@ have no magic and their units are weak one on one; they win by surprise and numb
   `percent`, `Units/CombatSystem.Larder.cs`, `LarderTests`): the hive wastes nothing. Once researched, a unit of theirs
   that dies in a fight (a blow, a shot, or bleeding out) is dragged home and eaten: **half the food one of it cost**
   (`percent`: 50; its training cost's food over its batch, rounded down) comes back at once into their storage nearest
-  where it fell. A skitterling (a batch of 4 for 80 food) gives back 10, a spitter 10, a burrower 20, a worker 15.
+  where it fell. A skitterling (a batch of 4 for 120 food) gives back 15, a spitter 12, a burrower 20, a worker 15.
   Machines, carts and ships have nothing in them to eat, illusions are not real, and with no storehouse or town hall
   standing the food has nowhere to go. So the swarm can be spent freely: every wave that breaks on a wall pays for part
   of the next. The numbers are first guesses for playtesting.
@@ -1793,10 +1793,10 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Teeming brood** (`deep_teeming`, after Brood warrens, 90 food and 50 wood, 50 seconds; a `teeming` tech effect with
   `amount`, `EconomySystem.BatchOf`, `TeemingTests`): the Queen lays faster than the hive can count. Once researched,
   every batch of theirs that hatches several at once (a `"batch"` over 1) hatches **one more**, for the same cost and the
-  same training time: **5 skitterlings** for 80 food, **4 spitters** for 60 food and 30 wood. A burrower (or a worker)
+  same training time: **5 skitterlings** for 120 food, **4 spitters** for 75 food and 45 wood. A burrower (or a worker)
   still comes one at a time. The bigger batch waits for housing for all of it, as any batch does, so it goes with Brood
   warrens' deeper nests. Each extra one is a full unit of its kind; Hive larder still gives back half of the batch's
-  usual share of the food for each that falls (a skitterling 10). The Hatch button shows the bigger number. A swarm
+  usual share of the food for each that falls (a skitterling 15). The Hatch button shows the bigger number. A swarm
   already cheap one for one gets a quarter more skitterlings and a third more spitters from the same food. The numbers
   are first guesses for playtesting.
 
@@ -3434,7 +3434,8 @@ players on the west coast and odd ones on the east, each coast's starts spread e
 every one with the same flat clearing and resources and none of them in the hills or the swamp (a bigger map's
 further hill range and swamp are moved in toward the river to keep clear of them). Truces and trade deals are
 between two players at a time, each player has its own fog, and a player who goes out leaves the rest playing
-on until one is left. A command log keeps the count as `players N`. With dominion on, a player who holds most of the ancient sites for 3
+on until one is left. A town hall is twice as sturdy as other buildings (a great hall too, a castle keep three times;
+issue #324), so a neighbour's first wave cannot raze it before the army gets home to defend it. A command log keeps the count as `players N`. With dominion on, a player who holds most of the ancient sites for 3
 minutes wins at once (see [Ancient sites and dominion](#ancient-sites-and-dominion)). A player whose great work stands finished in the deep caves for 5 minutes wins too
 (see [Ascendancy and great works](#ascendancy-and-great-works)). Who is out, who won (and
 whether by dominion) and when are part of the state hash.

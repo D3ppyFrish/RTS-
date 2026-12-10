@@ -67,15 +67,15 @@ public class LarderTests
     [Fact]
     public void AFallenSkitterlingGivesBackHalfItsShareOfTheBatchFood()
     {
-        // A batch of 4 skitterlings costs 80 food: 20 each, so 10 comes back, into the storehouse nearest the body.
+        // A batch of 4 skitterlings costs 120 food: 30 each, so 15 comes back, into the storehouse nearest the body.
         var (none, _, noneEaten, _) = Fall(learn: false, "skitterling");
         Assert.Equal(0, none);
         Assert.Equal(0, noneEaten);
         var (near, far, eaten, food) = Fall(learn: true, "skitterling");
-        Assert.Equal(10, near);
+        Assert.Equal(15, near);
         Assert.Equal(0, far);
         Assert.Equal(1, eaten);
-        Assert.Equal(10, food);
+        Assert.Equal(15, food);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class LarderTests
         sim.Step();
         int r = sim.Units.IndexOf(ram), s = sim.Units.IndexOf(skitter), f = sim.Units.IndexOf(foe);
         Assert.Equal(0, sim.Combat.LarderOf(r)); // nothing in a ram to eat
-        Assert.Equal(10, sim.Combat.LarderOf(s));
+        Assert.Equal(15, sim.Combat.LarderOf(s));
         Assert.Equal(0, sim.Combat.LarderOf(f)); // the foe has no larder
         Assert.Equal(0, sim.Combat.LarderOf(-1));
 
