@@ -93,18 +93,25 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
   && [ "$(field "${UI[0]}" enemies)" -eq "$enemies" ] || fail "without fog of war not every enemy unit shows: ${UI[0]}"
 
 # Trees screen sight (issue #314): in test mode with fog of war, on open grass south-east of your town hall, a
-# spearman of yours sees an enemy worker 7 columns east of it; a wood three columns deep grown between them hides it.
+# spearman of yours, holding its ground (V, before the worker is set down) so that it does not chase into the wood however long the script takes,
+# sees an enemy worker 7 columns east of it; a wood three columns deep grown between them hides it.
 # (The --battle runs above are fought in the gloom forest round the map's middle, where the trees already screen.)
 STEPS="
 wait 20
 spawn spearman 155,400
+key escape
+camera 158,400 0 55 24
+wait 3
+dragworld 152,g,396 158,g,404
+wait 1
+key v
+ticks 2
 spawn worker 162,400 1 1
 ticks 8
 print
 blocks 157,g1,395 159,g8,405 leaves
 ticks 8
 print
-camera 158,400 0 55 24
 wait 5
 shot $OUT/ui-fog-trees.png
 "
@@ -115,6 +122,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines with trees, got ${#UI[@]}"
+[ "$(field "${UI[0]}" stance)" = Hold ] || fail "the spearman is not holding its ground: ${UI[0]}"
 [ "$(field "${UI[0]}" fog)" = on ] && [ "$(field "${UI[0]}" enemies_shown)" -ge 1 ] || fail "the enemy worker in sight is not drawn: ${UI[0]}"
 [ "$(field "${UI[1]}" enemies_shown)" -eq 0 ] || fail "the wood does not hide the enemy worker behind it: ${UI[1]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 1 ] || fail "missing the trees screenshot"
