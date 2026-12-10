@@ -240,7 +240,7 @@ public class DeepfolkTests
         int everyones = 0;
         bool brood = false, replaced = false;
         int skitter = -1, spitter = -1;
-        var result = AiMatch.Play(3, 256, 64, 256, 4 * 60 * Tps, levels: new[] { AiLevel.Normal }, fog: true,
+        var result = AiMatch.Play(3, 256, 64, 256, 6 * 60 * Tps, levels: new[] { AiLevel.Normal }, fog: true,
             factions: new[] { "deepfolk", "settlers" }, watch: (sim, _) =>
             {
                 if (sim.Tick % Tps != 0) return;

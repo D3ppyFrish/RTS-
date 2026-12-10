@@ -47,6 +47,7 @@ scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a chann
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
 scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
+scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
 scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 ```
@@ -172,7 +173,7 @@ replay made with different data says so instead of drifting apart.
   wall (`shield_wall`), aimed felling and prospecting (`felling`, `prospecting`), murder holes in stone gates
   (`murder_holes`, Masonry), salvage and field repairs (`salvage`, `field_repairs`, Craft guilds: take down your own buildings for half their cost back, and mend catapults and rams in the field; repairing buildings needs no tech, and docks and siege workshops mend their own ships and siege machines beside them: `mends` in `data/buildings.json`), the watch bell (`town_bell`, the Settlers' Watch bell: workers near a town hall called to arms), molting (`molt`, the Deepfolk's Molting), thorns on living walls (`thorns`, the Elves' Thornwood), grudges (`grudges`, the Dwarves' Book of Grudges), ambushes from the water (`ambush`, the Reptilians' Lurkers' strike), and the
   two large buffs: more housing (`housing`, a number more or a `percent` of the building's own: Brood warrens
-  doubles a brood chamber) and more hit points (`unit_hp`, for units already alive too: Giant's marrow, +30% for
+  adds half again to a brood chamber) and more hit points (`unit_hp`, for units already alive too: Giant's marrow, +30% for
   fighters).
   Design rule for techs (issue #10): **research gives tools, not numbers**. A tech gives players a new ability,
   unit, building or tactic to outsmart enemies and adapt, not a higher number. The few stat buffs kept must be

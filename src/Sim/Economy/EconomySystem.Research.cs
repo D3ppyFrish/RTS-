@@ -567,7 +567,7 @@ public sealed partial class EconomySystem
                     if (t.Faction != null && e.Type == TechEffectType.Plague) free[t.Faction.Index] = true;
             _plagueFactions = free;
         }
-        return p.Faction.Index < _plagueFactions.Length && _plagueFactions[p.Faction.Index];
+        return (uint)p.Faction.Index < (uint)_plagueFactions.Length && _plagueFactions[p.Faction.Index];
     }
 
     /// <summary>True if the player's units of this type can sabotage enemy buildings (a <see cref="TechEffectType.Sabotage"/> tech).</summary>
