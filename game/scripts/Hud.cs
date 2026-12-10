@@ -129,6 +129,7 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
+    private HBoxContainer _scoutRow = null!;
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
@@ -945,16 +946,20 @@ public partial class Hud : CanvasLayer
                                      "another, keep away from enemies you know of and never stop to fight. They leave the army (F2) and are " +
                                      "selected with the Scouts button (Ctrl+F2). Press again to stop them.";
         _exploreButton.Toggled += _ => _control.ToggleExplore();
-        _exploreButton.Visible = false;
-        column.AddChild(_exploreButton);
+        _exploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        // The two side by side, so the panel grows by one row, not two.
+        _scoutRow = new HBoxContainer { Visible = false };
+        _scoutRow.AddThemeConstantOverride("separation", 4);
+        _scoutRow.AddChild(_exploreButton);
+        column.AddChild(_scoutRow);
         _patrolAreaButton = MakeToolButton("Patrol an area  [Shift+F9]");
         _patrolAreaButton.Name = "patrol_area";
         _patrolAreaButton.TooltipText = "Drag out an area for the selected soldiers to patrol: they walk rounds of its corners and the middles " +
                                         "of its sides, fight what they meet and go back to their rounds. They leave the army (F2) and are " +
                                         "selected with the Scouts button (Ctrl+F2). Press again to stop them.";
         _patrolAreaButton.Toggled += _ => _control.TogglePatrolArea();
-        _patrolAreaButton.Visible = false;
-        column.AddChild(_patrolAreaButton);
+        _patrolAreaButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _scoutRow.AddChild(_patrolAreaButton);
 
         BuildArmyRows(column);
 
@@ -1744,13 +1749,12 @@ public partial class Hud : CanvasLayer
         bool exploring = _control.AllScouting(CombatOrder.Explore);
         bool marking = _control.Tool == PlayerControl.ToolMode.PatrolArea;
         bool patrolling = _control.AllScouting(CombatOrder.PatrolArea);
-        _exploreButton.Visible = any;
+        _scoutRow.Visible = any || marking;
         _exploreButton.SetPressedNoSignal(exploring);
         _exploreButton.Text = exploring ? "Exploring: stop  [F9]" : "Explore  [F9]";
-        _patrolAreaButton.Visible = any || marking;
         _patrolAreaButton.SetPressedNoSignal(marking || patrolling);
-        _patrolAreaButton.Text = marking ? "Patrol an area: drag it out  [Shift+F9]"
-            : patrolling ? "Patrolling an area: stop  [Shift+F9]" : "Patrol an area  [Shift+F9]";
+        _patrolAreaButton.Text = marking ? "Patrol: drag the area  [Shift+F9]"
+            : patrolling ? "Patrolling: stop  [Shift+F9]" : "Patrol an area  [Shift+F9]";
     }
 
     private void RefreshArmy()
