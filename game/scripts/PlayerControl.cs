@@ -62,6 +62,9 @@ namespace Rts.Game;
 ///   F2                    select all your combat units, leaving workers, caravans, the town guard and scouts out
 ///                         (as the HUD's Army button does)
 ///   Shift+F2              select your soldiers set to defend a town (as the HUD's Town guard button does)
+///   Ctrl+F2               select your scouts: units exploring or patrolling an area (as the HUD's Scouts button does)
+///   F9                    the selected soldiers explore on their own, or stop exploring
+///   Shift+F9              mark an area for the selected soldiers to patrol (drag it out), or stop their area patrol
 /// Evolving has no key: the selection panel has a button for each form the selected units can take, and
 /// one that picks the form your units of that type take on their own (see <see cref="EvolutionSystem"/>).
 /// Neither has taming: the selection panel has Ride and Recruit buttons for the beaten monsters selected,
@@ -81,7 +84,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -122,6 +125,9 @@ public partial class PlayerControl : Node
     private bool _zoneDragging;
     private int _zoneX, _zoneZ;
     private readonly List<(int X, int Y, int Z)> _zonePreview = new();
+    private bool _areaDragging;
+    private int _areaX, _areaZ;
+    private readonly List<(int X, int Y, int Z)> _areaPreview = new();
     // The focus each town hall's governor had before it was turned off, so turning it on again keeps it (UI only).
     private readonly Dictionary<int, GovernorFocus> _lastFocus = new();
     private bool _wallDragging;
@@ -161,6 +167,9 @@ public partial class PlayerControl : Node
     /// <summary>The columns the zone tool would paint, at ground level (empty until a drag starts).</summary>
     public IReadOnlyList<(int X, int Y, int Z)> ZonePreview => _zonePreview;
     public bool ZoneStarted => _zoneDragging;
+    /// <summary>The edge columns of the area the patrol-area tool is marking out, at ground level (empty until a drag starts).</summary>
+    public IReadOnlyList<(int X, int Y, int Z)> AreaPreview => _areaPreview;
+    public bool AreaStarted => _areaDragging;
     /// <summary>Your painted zones show on the ground: the zone tool is on, or a town hall of yours is selected.</summary>
     public bool ShowZones => Tool == ToolMode.Zone ||
                              _sim.Buildings.Get(SelectedBuilding) is { Def.Kind: BuildingKind.TownHall } hall && hall.Owner == LocalPlayer;
@@ -250,6 +259,7 @@ public partial class PlayerControl : Node
         UpdateRoadPreview();
         UpdateDigPreview();
         UpdateZonePreview();
+        UpdateAreaPreview();
         UpdateWallPreview();
         UpdateFormationPreview();
     }
@@ -281,6 +291,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Zone:
                             ZoneStart(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
+                        case ToolMode.PatrolArea:
+                            AreaStart(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.ArmyGoal:
@@ -348,6 +362,11 @@ public partial class PlayerControl : Node
                 {
                     _mousePos = mb.Position;
                     ZoneEnd();
+                }
+                else if (Tool == ToolMode.PatrolArea && _areaDragging)
+                {
+                    _mousePos = mb.Position;
+                    AreaEnd(mb.ShiftPressed);
                 }
                 else if (Tool == ToolMode.Dig && _digDragging)
                 {
@@ -493,6 +512,9 @@ public partial class PlayerControl : Node
             case Key.K: ToggleTechTree(); break;
             case Key.Period: SelectNextIdleWorker(); break;
             case Key.F2 when key.ShiftPressed: SelectTownGuard(); break;
+            case Key.F2 when key.CtrlPressed: SelectScouts(); break;
+            case Key.F9 when key.ShiftPressed: TogglePatrolArea(); break;
+            case Key.F9: ToggleExplore(); break;
             case Key.F2: SelectArmy(); break;
             case Key.F6: ToggleEmpire(); break;
             case Key.F8: FormArmy(); break;
@@ -1280,11 +1302,13 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Road) _roadStarted = false;
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
+        if (tool != ToolMode.PatrolArea) _areaDragging = false;
         if (tool != ToolMode.ArmyGoal) _roadEnd = null;
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
         _zonePreview.Clear();
+        _areaPreview.Clear();
         _wallPreview.Clear();
         Changed?.Invoke();
     }
@@ -2695,6 +2719,119 @@ public partial class PlayerControl : Node
     {
         var ids = _sim.Combat.TownDefenders(LocalPlayer);
         if (ids.Count > 0) SetSelection(ids);
+    }
+
+    /// <summary>
+    /// Selects your scouts: units exploring or patrolling an area (see <see cref="CombatSystem.Scouts"/>). Does nothing
+    /// if you have none, so the selection you had stays.
+    /// </summary>
+    public void SelectScouts()
+    {
+        var ids = _sim.Combat.Scouts(LocalPlayer);
+        if (ids.Count > 0) SetSelection(ids);
+    }
+
+    // ---- Scouts (issue #345, rules in #320) ----
+
+    /// <summary>
+    /// The selected units of yours that can be sent scouting, in id order: every unit that fights on land, leaving
+    /// workers, traders, carts and boats out (as <see cref="ExploreCommand"/> does).
+    /// </summary>
+    public List<int> OwnScoutable()
+    {
+        var result = OwnSelected();
+        result.RemoveAll(id =>
+        {
+            var def = _sim.Content.Units[_sim.Units.Def[_sim.Units.IndexOf(id)]];
+            return !def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat;
+        });
+        return result;
+    }
+
+    /// <summary>True if there are selected units that can scout and every one of them is on the order.</summary>
+    public bool AllScouting(CombatOrder order)
+    {
+        var ids = OwnScoutable();
+        return ids.Count > 0 && ids.TrueForAll(id => _sim.Units.Combat[_sim.Units.IndexOf(id)] == order);
+    }
+
+    /// <summary>
+    /// The Explore button and F9: the selected soldiers explore on their own (see <see cref="ExploreCommand"/>), or,
+    /// if they all explore already, stop where they are and join the army again.
+    /// </summary>
+    public void ToggleExplore()
+    {
+        var ids = OwnScoutable();
+        if (ids.Count == 0) return;
+        if (Tool == ToolMode.PatrolArea) SetTool(ToolMode.Select);
+        _sim.Schedule(_sim.Tick, AllScouting(CombatOrder.Explore)
+            ? new StopCommand(LocalPlayer, ids.ToArray())
+            : new ExploreCommand(LocalPlayer, ids.ToArray()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The Patrol an area button and Shift+F9: starts (or stops) the tool that marks out an area for the selected
+    /// soldiers to patrol (see <see cref="PatrolAreaCommand"/>). If they all patrol an area already, it stops them
+    /// instead, and they join the army again.
+    /// </summary>
+    public void TogglePatrolArea()
+    {
+        if (Tool == ToolMode.PatrolArea) { SetTool(ToolMode.Select); return; }
+        var ids = OwnScoutable();
+        if (ids.Count == 0) return;
+        if (AllScouting(CombatOrder.PatrolArea))
+        {
+            _sim.Schedule(_sim.Tick, new StopCommand(LocalPlayer, ids.ToArray()));
+            Changed?.Invoke();
+            return;
+        }
+        SetTool(ToolMode.PatrolArea);
+    }
+
+    private void AreaStart(Vector2 screen)
+    {
+        if (!GroundUnder(screen, out int x, out _, out int z)) return;
+        (_areaDragging, _areaX, _areaZ) = (true, x, z);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Letting go sends the selected soldiers to patrol the area out to the column under the cursor (Shift keeps the tool).</summary>
+    private void AreaEnd(bool keep)
+    {
+        _areaDragging = false;
+        var ids = OwnScoutable();
+        if (ids.Count > 0 && GroundUnder(_mousePos, out int x2, out _, out int z2))
+        {
+            _sim.Schedule(_sim.Tick, new PatrolAreaCommand(LocalPlayer, ids.ToArray(), _areaX, _areaZ, x2, z2));
+            int y = Walk.GroundLevel(World, (_areaX + x2) / 2, (_areaZ + z2) / 2);
+            _rings.ShowMarker(new Vector3((_areaX + x2) / 2f + 0.5f, y, (_areaZ + z2) / 2f + 0.5f) * ChunkMesher.BlockSize,
+                SelectionRenderer.PatrolRoute);
+        }
+        _areaPreview.Clear();
+        if (!keep) SetTool(ToolMode.Select);
+        else Changed?.Invoke();
+    }
+
+    private void UpdateAreaPreview()
+    {
+        _areaPreview.Clear();
+        if (Tool != ToolMode.PatrolArea || !_areaDragging || !GroundUnder(_mousePos, out int x2, out _, out int z2)) return;
+        AreaEdge(World, _areaX, _areaZ, x2, z2, _areaPreview);
+    }
+
+    /// <summary>The columns round the edge of the area between two corners (kept on the map), at ground level, into <paramref name="into"/>.</summary>
+    public static void AreaEdge(VoxelWorld w, int ax, int az, int bx, int bz, List<(int X, int Y, int Z)> into)
+    {
+        int x0 = Math.Max(0, Math.Min(ax, bx)), x1 = Math.Min(w.SizeX - 1, Math.Max(ax, bx));
+        int z0 = Math.Max(0, Math.Min(az, bz)), z1 = Math.Min(w.SizeZ - 1, Math.Max(az, bz));
+        for (int z = z0; z <= z1; z++)
+        for (int x = x0; x <= x1; x++)
+        {
+            if (x != x0 && x != x1 && z != z0 && z != z1) continue;
+            int y = Walk.GroundLevel(w, x, z);
+            if (y >= 1) into.Add((x, y, z));
+        }
     }
 
     // ---- Armies (issue #344, rules in #327) ----
@@ -4143,6 +4280,8 @@ public partial class PlayerControl : Node
                $"pool={town?.Ready ?? 0} caravans={caravans} trading={trading} markets={markets} mercs={mercs} " +
                $"bridge={(town?.HasBridge == true ? 1 : 0)} tolls={town?.Tolls ?? 0} feud={town?.FeudWith(LocalPlayer) ?? 0} " +
                $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
+               $"scouts={_sim.Combat.Scouts(LocalPlayer).Count} exploring={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.Explore)} " +
+               $"patrolling_area={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.PatrolArea)} area_preview={_areaPreview.Count} selected_scouts={own.Count(id => _sim.Combat.Scouting(u.IndexOf(id)))} " +
                $"selected_workers={_selected.Count(id => u.IndexOf(id) is int k && k >= 0 && _sim.Content.Units[u.Def[k]].Role == UnitRole.Worker)} camera={cam.X},{cam.Z} " +
                $"dusk_tree={duskState} warden={warden} staff={staff} staff_at={staffAt} tending={tending} bloom_ready={(StaffSelected() is int sb && sb != 0 && dusk.CanBloom(u.IndexOf(sb)) ? 1 : 0)} " +
                $"formation={inFormation} line_preview={_formationPreview.Count} spread={Spread(own)} " +

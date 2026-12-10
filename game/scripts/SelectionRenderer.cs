@@ -27,6 +27,8 @@ public partial class SelectionRenderer : Node3D
     /// <summary>The places in a formation line being dragged out.</summary>
     private static readonly Color FormationSpot = new(1f, 1f, 1f);
     private static readonly Color DigMarked = new(0.75f, 0.55f, 0.3f);
+    /// <summary>The edge of an area scouts patrol (issue #345), and of the one the patrol-area tool marks out.</summary>
+    public static readonly Color PatrolRoute = new(0.35f, 0.85f, 0.95f);
 
     /// <summary>The colour a governor's zone of that kind is painted on the ground in (white: rubbing out).</summary>
     public static Color ZoneColor(ZoneKind kind) => kind switch
@@ -302,10 +304,15 @@ void fragment() {
         _spots.VisibleInstanceCount = line.Count;
     }
 
+    private readonly List<(int, int, int, int)> _areas = new();
+    private readonly List<(int X, int Y, int Z)> _areaEdge = new();
+
     /// <summary>
     /// A small square on each column of the area the dig tool is marking out, and on each column of your dig
-    /// areas that still has something to dig.
+    /// areas that still has something to dig; and round the edge of the area the patrol-area tool is marking
+    /// out, and of each area the selected scouts patrol (issue #345).
     /// </summary>
+
     private void UpdateDig(PlayerControl control)
     {
         float bs = ChunkMesher.BlockSize;
@@ -313,6 +320,21 @@ void fragment() {
         foreach (var (x, y, z) in control.DigPreview) _digSquares.Add((x, y, z, Work));
         foreach (var (x, y, z, ok) in control.WallPreview) _digSquares.Add((x, y, z, ok ? Own : Other));
         var w = control.Fog.World;
+        foreach (var (x, y, z) in control.AreaPreview) _digSquares.Add((x, y, z, PatrolRoute));
+        // The areas the selected scouts of yours patrol, each once.
+        _areas.Clear();
+        var u = _sim.Units;
+        foreach (int id in control.Selected)
+        {
+            int i = u.IndexOf(id);
+            if (i < 0 || u.Owner[i] != PlayerControl.LocalPlayer || u.Combat[i] != CombatOrder.PatrolArea) continue;
+            var area = (u.PatrolX[i], u.PatrolZ[i], u.AreaX[i], u.AreaZ[i]);
+            if (_areas.Contains(area)) continue;
+            _areas.Add(area);
+            _areaEdge.Clear();
+            PlayerControl.AreaEdge(w, area.Item1, area.Item2, area.Item3, area.Item4, _areaEdge);
+            foreach (var (x, y, z) in _areaEdge) _digSquares.Add((x, y, z, PatrolRoute));
+        }
         foreach (var a in _sim.Economy.DigAreas)
         {
             if (a.Owner != PlayerControl.LocalPlayer) continue;
