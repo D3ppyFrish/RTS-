@@ -74,6 +74,8 @@ namespace Rts.Game;
 ///   --player=N            play as player N: 0 (the default) is the Settlers at start0, 1 the Orcs at start1
 ///   --ai                  the other players in the match are computer players (see AiPlayer)
 ///   --ai-level=L          how well they play: easy, normal (the default), hard or classic (see AiLevel)
+///   --ai-levels=A,B,..    each computer player's level, in player order (--ai-level for any not given)
+///   --players=N           a map with a start for each of N sides (2 to 7, default 2): a free-for-all
 ///   --daynight[=off]      day, night and weather (see Rts.Sim.Conditions): night, bad weather and mist shorten
 ///                         sight and make ranged shots miss. A match started from the command line has them only
 ///                         with --daynight or --time-of-day; on the start screen they are ticked unless --daynight=off
@@ -232,6 +234,13 @@ public partial class Main : Node3D
         // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
         // #325). On by default from the start screen; off by default for a match started from the command line.
         bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
+        // --players=N: a map with a start for each of N sides, a free-for-all (issue #342); --ai-levels=hard,easy,...:
+        // each computer player's level, in player order (--ai-level for any not given).
+        int players = _args.TryGetValue("players", out var pls) && int.TryParse(pls, out var pn)
+            ? Math.Clamp(pn, 2, Rts.Sim.World.RegionGenerator.MaxStarts) : 2;
+        AiLevel[]? levels = _args.TryGetValue("ai-levels", out var als)
+            ? Array.ConvertAll(als.Split(','), a => Enum.TryParse<AiLevel>(a.Trim(), ignoreCase: true, out var al) ? al : level)
+            : null;
         if (_args.TryGetValue("scenario", out var scenarioPath))
         {
             _scenario = ReadScenario(scenarioPath);
@@ -247,10 +256,10 @@ public partial class Main : Node3D
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels));
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -338,7 +347,7 @@ public partial class Main : Node3D
             if (setup.Size > 0) WorldX = WorldZ = setup.Size;
             // --trees=1 grows the first, smaller trees, --trees=3 bigger ones still (see VoxelWorld.TreeScale).
             int treeScale = _args.TryGetValue("trees", out var ts) && int.TryParse(ts, out var tv) ? tv : Rts.Sim.World.RegionGenerator.DefaultTreeScale;
-            _sim = new Simulation(setup.Seed, WorldX, WorldY, WorldZ, _content, treeScale);
+            _sim = new Simulation(setup.Seed, WorldX, WorldY, WorldZ, _content, treeScale, setup.Players);
         }
         _sim.Fog = setup.Fog;
         _sim.DayNight = setup.DayNight;
@@ -393,8 +402,8 @@ public partial class Main : Node3D
             foreach (int p in _sim.Match.Players)
                 if (p != PlayerControl.LocalPlayer)
                 {
-                    _computer.Add(new AiPlayer(p, setup.Seed, setup.Level));
-                    GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.Level})");
+                    _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p)));
+                    GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
                 }
         var cycle = new DayCycle(_sim);
         if (_args.TryGetValue("weather", out var weather) && Enum.TryParse<Weather>(weather, ignoreCase: true, out var w))
@@ -749,7 +758,7 @@ public partial class Main : Node3D
             if (_args.ContainsKey(option)) odd.Add("--" + option);
         _noReplay = odd.Count > 0 ? $"the match was set up with {string.Join(", ", odd)}" : "";
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
-            setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions());
+            setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(), setup.Players);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>

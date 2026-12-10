@@ -7,8 +7,10 @@
 # units next to the Orcs' town hall bring it down: Victory (no replay, since --units is a test setup).
 # Then the start screen in a small window (1280 by 720, issue #302): every faction's description wraps inside its card
 # and the cards fit the window's width; the rest of the screen scrolls.
-# Last, a mirror match: the Orcs picked for both sides on the start screen (Against: Orcs), the match starts
+# Then a mirror match: the Orcs picked for both sides on the start screen (Against: Orcs), the match starts
 # with the computer playing the Orcs too, and its replay keeps both factions and plays back the same.
+# Last, a free-for-all (issue #342): three computer rivals added on the start screen, each with its own faction and
+# level, one more added and taken out again, and the match starts with a computer player for each of them.
 # Matches from the start screen start automated (issue #325: your workers automatic, a Growth governor in your
 # town hall), and the replay plays those orders back; a command-line match does not.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -151,7 +153,7 @@ STEPS="
 wait 10
 clickui start_orcs
 wait 2
-clickui start_vs_orcs
+select start_rival1_faction Orcs
 wait 2
 print
 shot $OUT/ui-start-mirror.png
@@ -187,4 +189,45 @@ dotnet run --no-build -c Release --project tools/MatchRunner -- --log="$REPLAY" 
   || fail "the mirror match's replay did not play back the same twice"
 grep -q '^Result: player 0 won' "$OUT/ui-mirror-replay.log" || fail "the mirror match's replay does not end with the computer's Orcs winning"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing mirror match screenshots"
+
+# A free-for-all: you (the Settlers, in the west) against three computer rivals, each picked its own faction and level.
+# A fourth rival is added and taken out again. The match starts with a computer player for each rival.
+STEPS="
+wait 10
+clickui start_add_rival
+wait 2
+clickui start_add_rival
+wait 2
+clickui start_add_rival
+wait 2
+clickui start_rival4_remove
+wait 2
+select start_rival1_level Hard
+select start_rival2_faction Elves
+select start_rival2_level Easy
+select start_rival3_faction Fey
+wait 2
+print
+shot $OUT/ui-start-rivals.png
+clickui start_button
+waitmatch
+wait 10
+print
+"
+LOG="$OUT/ui-match-ffa.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --menu --seed=1234 --replays="$REPLAYS" --input="$STEPS" 2>&1 \
+  | grep -E "^(UI|Saved|Screenshot|Input script|Player)" | tee "$LOG"
+
+! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click (free-for-all)"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines in the free-for-all, got ${#UI[@]}"
+[ "$(field "${UI[0]}" screen)" = start ] && [ "$(field "${UI[0]}" rivals)" -eq 3 ] \
+  && [ "$(field "${UI[0]}" sides)" = settlers:you,orcs:hard,elves:easy,fey:normal ] \
+  || fail "the start screen does not have the three rivals as picked: ${UI[0]}"
+grep -q '^Player 1 (Orcs) is a computer player (Hard)' "$LOG" && grep -q '^Player 2 (Elves) is a computer player (Easy)' "$LOG" \
+  && grep -q '^Player 3 (Fey) is a computer player (Normal)' "$LOG" || fail "the free-for-all did not start a computer player for each rival"
+[ "$(grep -c '^Player [0-9]* (.*) is a computer player' "$LOG")" -eq 3 ] || fail "the free-for-all has other than 3 computer players"
+[ "$(field "${UI[1]}" screen)" = match ] && [ "$(field "${UI[1]}" player)" -eq 0 ] || fail "the free-for-all did not start: ${UI[1]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 1 ] || fail "missing the free-for-all start screen screenshot"
 echo "UI match screenshot test OK: $OUT"
