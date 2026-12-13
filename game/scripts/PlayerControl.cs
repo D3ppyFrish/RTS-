@@ -133,7 +133,7 @@ public partial class PlayerControl : Node
     private bool _wallDragging;
     private int _wallX, _wallZ;
     private readonly List<(int X, int Y, int Z, bool Ok)> _wallPreview = new();
-    private bool _rightDown, _lineDragging, _rightCtrl, _rightAlt;
+    private bool _rightDown, _lineDragging, _rightCtrl, _rightAlt, _rightShift;
     private Vector2 _rightPos;
     private readonly List<Vector3> _formationPreview = new();
 
@@ -400,13 +400,15 @@ public partial class PlayerControl : Node
                     _rightPos = mb.Position;
                     _rightCtrl = mb.CtrlPressed;
                     _rightAlt = mb.AltPressed;
+                    _rightShift = mb.ShiftPressed;
                 }
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } mb:
                 _mousePos = mb.Position;
                 if (!_rightDown) break;
                 _rightDown = false;
-                if (_lineDragging) OrderLine(_rightPos, mb.Position, _rightCtrl || mb.CtrlPressed);
+                if ((_rightShift || mb.ShiftPressed) && QueueOrder(_rightPos, _rightCtrl || mb.CtrlPressed)) { }
+                else if (_lineDragging) OrderLine(_rightPos, mb.Position, _rightCtrl || mb.CtrlPressed);
                 else if (_rightAlt || mb.AltPressed) Patrol(_rightPos);
                 else Order(_rightPos, _rightCtrl || mb.CtrlPressed);
                 _lineDragging = false;
@@ -886,6 +888,51 @@ public partial class PlayerControl : Node
         // Both ends the same: they move there keeping their shape.
         _sim.Schedule(_sim.Tick, new FormationMoveCommand(LocalPlayer, own.ToArray(), x, z, x, z, ctrl, y));
         _rings.ShowMarker(new Vector3(x + 0.5f, y, z + 0.5f) * bs, ctrl ? SelectionRenderer.Other : SelectionRenderer.Own);
+    }
+
+    /// <summary>
+    /// A Shift+right click (issue #378): the order goes to the end of the selected units' queues instead of replacing
+    /// what they do. On an enemy unit, those that can fight queue an attack on it (the rest a move to where it stands);
+    /// on an enemy building, an attack on it; on the ground, a move there (with Ctrl, an attack-move). False when the
+    /// click was on anything else (a resource, your own building...), which is then ordered as a plain right click.
+    /// </summary>
+    private bool QueueOrder(Vector2 screen, bool ctrl)
+    {
+        var own = OwnSelected();
+        if (own.Count == 0) return false;
+        var u = _sim.Units;
+        float bs = ChunkMesher.BlockSize;
+        own.RemoveAll(IsBoat); // ships sail on plain orders only
+        if (own.Count == 0) return false;
+        var fighters = own.FindAll(id => _sim.Content.Units[u.Def[u.IndexOf(id)]].CanAttack);
+        int target = PickUnit(screen);
+        if (target > 0 && _sim.Units.Aboard[_sim.Units.IndexOf(target)] is int ship and > 0 && _sim.Units.Exists(ship)) target = ship;
+        if (target > 0 && OwnerOf(target) != LocalPlayer)
+        {
+            int t = u.IndexOf(target);
+            if (fighters.Count > 0)
+                _sim.Schedule(_sim.Tick, new QueueOrderCommand(LocalPlayer, fighters.ToArray(), QueuedOrderKind.Attack, 0, 0, -1, target));
+            own.RemoveAll(fighters.Contains);
+            if (own.Count > 0)
+                _sim.Schedule(_sim.Tick, new QueueOrderCommand(LocalPlayer, own.ToArray(), QueuedOrderKind.Move, u.X[t].FloorToInt(), u.Z[t].FloorToInt(), u.Y[t]));
+            _rings.ShowMarker(new Vector3(u.X[t].ToFloat(), u.Y[t], u.Z[t].ToFloat()) * bs, SelectionRenderer.Other);
+            return true;
+        }
+        if (target > 0) return false;
+        var building = BuildingUnder(screen);
+        if (building != null && !(building.Def.IsBridge && building.State == BuildingState.Active))
+        {
+            if (building.Owner == LocalPlayer || building.Planned || fighters.Count == 0) return false;
+            _sim.Schedule(_sim.Tick, new QueueOrderCommand(LocalPlayer, fighters.ToArray(), QueuedOrderKind.AttackBuilding, 0, 0, -1, building.Id));
+            _rings.ShowMarker(new Vector3(building.X + building.Def.SizeX / 2f, building.Y, building.Z + building.Def.SizeZ / 2f) * bs, SelectionRenderer.Other);
+            return true;
+        }
+        if (CityUnder(screen) != null || DuskTreeUnder(screen) || RuinUnder(screen) != null || BandUnder(screen) != null
+            || ResourceUnder(screen, out _, out _, out _)) return false;
+        if (!GroundUnder(screen, out int x, out int y, out int z)) return true;
+        _sim.Schedule(_sim.Tick, new QueueOrderCommand(LocalPlayer, own.ToArray(), ctrl ? QueuedOrderKind.AttackMove : QueuedOrderKind.Move, x, z, y));
+        _rings.ShowMarker(new Vector3(x + 0.5f, y, z + 0.5f) * bs, ctrl ? SelectionRenderer.Other : SelectionRenderer.Own);
+        return true;
     }
 
     /// <summary>
@@ -4203,7 +4250,7 @@ public partial class PlayerControl : Node
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} " +
                $"units={units} enemies={enemies} enemies_shown={enemiesShown} fog={(Fog.Enabled ? "on" : "off")} gazes={_sim.Economy.Gazes.Count(g => g.Player == LocalPlayer)} lens_selected={(SelectedLens() != null ? 1 : 0)} " +
                $"faction={_sim.FactionOf(LocalPlayer).Id} batches={Batches()} bursting={Bursting()} fairy_rings={FairyRings(out int ringTrees)} ring_trees={ringTrees} " +
-               $"seen={_sim.Vision.SeenColumns(LocalPlayer)} fighting={fighting} patrolling={patrolling} guarding={guarding} routing={routing} drumming={drumming} drums_heard={drumsHeard} molting={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Molting[i] > 0)} soft={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Soft[i] > 0)} penned={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Penned[i] != 0)} stampeding={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.RunStage[i] != 0)} trampled={_sim.Combat.Trampled} pens={OwnKind(BuildingKind.Pen)} tunnelling={tunnelling} " +
+               $"seen={_sim.Vision.SeenColumns(LocalPlayer)} fighting={fighting} patrolling={patrolling} queued={Selected.Count(id => _sim.Queues.Of(id).Count > 0)} guarding={guarding} routing={routing} drumming={drumming} drums_heard={drumsHeard} molting={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Molting[i] > 0)} soft={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Soft[i] > 0)} penned={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Penned[i] != 0)} stampeding={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.RunStage[i] != 0)} trampled={_sim.Combat.Trampled} pens={OwnKind(BuildingKind.Pen)} tunnelling={tunnelling} " +
                $"digging={digging} dig_areas={_sim.Economy.DigAreas.Count} dig_preview={_digPreview.Count} dig_depth={DigDepth} " +
                $"casters={OwnCasters().Count} caster_ready={(ReadyCaster() != 0 ? 1 : 0)} casting={OwnCasting()} earth_walls={OwnEarthWalls()} earth_blocks={OwnEarthBlocks()} " +
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
