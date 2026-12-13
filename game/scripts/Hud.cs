@@ -148,6 +148,9 @@ public partial class Hud : CanvasLayer
     private double _textTimer;
     private bool _textDirty = true;
     private Button _surrenderButton = null!;
+    private Button _saveButton = null!;
+    private Label _savedLabel = null!;
+    private double _savedShown;
     private Control _surrenderPanel = null!;
     private Alerts _alerts = null!;
     // The row of city-state, rival and site buttons under the middle of the top bar.
@@ -177,6 +180,20 @@ public partial class Hud : CanvasLayer
 
     /// <summary>The Results button was pressed (once the match is over for you).</summary>
     public event Action? ResultsPressed;
+
+    /// <summary>The Save button (or F10) was pressed: save the match to carry on with later (issue #379).</summary>
+    public event Action? SaveRequested;
+
+    /// <summary>Why this match cannot be saved (set up other than the usual start, say), or null if it can.</summary>
+    public string? CannotSave { get; set; }
+
+    /// <summary>Shows <paramref name="text"/> under the Save button for a few seconds ("Saved at 12:34", say).</summary>
+    public void ShowSaved(string text)
+    {
+        _savedLabel.Text = text;
+        _savedLabel.Visible = true;
+        _savedShown = 0;
+    }
 
     public void Init(Simulation sim, GameClock clock, HeightSlice slice, PlayerControl control, WorldLighting lighting)
     {
@@ -319,6 +336,7 @@ public partial class Hud : CanvasLayer
         if (e is not InputEventKey { Pressed: true, Echo: false } key || key.CtrlPressed || key.ShiftPressed || key.AltPressed) return;
         if (key.Keycode == Key.F4) SetTabs(!ControlsOpen, BuildOpen);
         else if (key.Keycode == Key.F5) SetTabs(ControlsOpen, !BuildOpen);
+        else if (key.Keycode == Key.F10 && !MatchOver && CannotSave == null) SaveRequested?.Invoke();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -534,9 +552,30 @@ public partial class Hud : CanvasLayer
             if (MatchOver) ResultsPressed?.Invoke();
             else _surrenderPanel.Visible = !_surrenderPanel.Visible;
         };
-        Place(_surrenderButton, Control.LayoutPreset.TopRight, -12, 54);
-        _surrenderButton.GrowHorizontal = Control.GrowDirection.Begin;
-        root.AddChild(_surrenderButton);
+        // Save (issue #379) sits under Surrender, at the right end under the top bar (the row of town and site
+        // buttons beside them reaches nearly to Surrender).
+        _saveButton = MakeButton("Save");
+        _saveButton.Name = "save_button";
+        _saveButton.ToggleMode = false;
+        _saveButton.AddThemeFontSizeOverride("font_size", 14);
+        _saveButton.Pressed += () => SaveRequested?.Invoke();
+        var corner = new VBoxContainer { Name = "corner_buttons" };
+        corner.AddThemeConstantOverride("separation", 6);
+        Place(corner, Control.LayoutPreset.TopRight, -12, 54);
+        corner.GrowHorizontal = Control.GrowDirection.Begin;
+        root.AddChild(corner);
+        _surrenderButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        _saveButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        _saveButton.CustomMinimumSize = new Vector2(_surrenderButton.GetCombinedMinimumSize().X, 0);
+        corner.AddChild(_surrenderButton);
+        corner.AddChild(_saveButton);
+        _savedLabel = MakeLabel("", 14);
+        _savedLabel.Name = "saved_label";
+        _savedLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        _savedLabel.Visible = false;
+        Place(_savedLabel, Control.LayoutPreset.TopRight, -14, 132);
+        _savedLabel.GrowHorizontal = Control.GrowDirection.Begin;
+        root.AddChild(_savedLabel);
 
         var panel = new PanelContainer { Visible = false };
         panel.AddThemeStyleboxOverride("panel", UiStyle.Panel(0.97f, 18));
@@ -1996,6 +2035,13 @@ public partial class Hud : CanvasLayer
         // Only a player still in a match of two or more can give up; once it is over for them, the button shows the results.
         _surrenderButton.Visible = MatchOver || _sim.Match.Players.Count >= 2 && _sim.Match.InPlay(PlayerControl.LocalPlayer);
         _surrenderButton.Text = MatchOver ? "Results" : "Surrender";
+        // Save: until the match is over, and only a match that can be played back (issue #379).
+        _saveButton.Visible = !MatchOver;
+        _saveButton.Disabled = CannotSave != null;
+        _saveButton.TooltipText = CannotSave == null
+            ? "[F10] Save the match, to carry on with it later from the start screen's Saved games"
+            : $"This match cannot be saved: {CannotSave}";
+        if (_savedLabel.Visible && (_savedShown += delta) > 4) _savedLabel.Visible = false;
         if (MatchOver) _surrenderPanel.Visible = false;
         _box.Active = _control.Dragging;
         _box.Rect = _control.DragRect;
