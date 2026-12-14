@@ -21,6 +21,7 @@ namespace Rts.Sim.Net;
 /// resume T                     the pause that began at turn T is over (anyone may end it)
 /// left PEER T                  (from the host) PEER's connection was lost: its players surrender at turn T, and from
 ///                              then on it is counted as giving no orders
+/// chat NAME TEXT               a chat message (see NetChat): kept in Chat, never part of a turn
 /// </code>
 /// </summary>
 public sealed class LockstepSession
@@ -49,6 +50,7 @@ public sealed class LockstepSession
     private readonly long[] _leftAt; // the turn each peer left at, long.MaxValue while it plays
     private readonly long[] _lastTurnFrom; // the last turn each peer sent a batch for (for the host, when one leaves)
     private readonly int[] _pausesLeft;
+    private readonly List<ChatLine> _chat = new();
     private bool _turnStarted, _sent, _pauseAsked;
     private long _pauseAt = -1;
 
@@ -110,6 +112,28 @@ public sealed class LockstepSession
 
     /// <summary>The peers whose hash at <see cref="DesyncTurn"/> differed from the lowest-numbered peer's that came in.</summary>
     public IReadOnlyList<int> DesyncPeers { get; private set; } = Array.Empty<int>();
+
+    /// <summary>
+    /// The chat so far, oldest first: this PC's own messages and those that came in (issue #396). Talking never
+    /// touches the simulation, so it goes on while the match is paused or waiting.
+    /// </summary>
+    public IReadOnlyList<ChatLine> Chat => _chat;
+
+    /// <summary>
+    /// Says <paramref name="text"/> to everyone as <paramref name="name"/>, at once (not with a turn). False when the
+    /// message is empty once cleaned (see <see cref="NetChat.Clean"/>).
+    /// </summary>
+    public bool Say(string name, string text)
+    {
+        var message = NetChat.Format(name, text);
+        if (message == null || !NetChat.TryRead(Peer, message, out var line)) return false;
+        _link.Send(message);
+        _chat.Add(line);
+        return true;
+    }
+
+    /// <summary>Reads what came in without running a tick: for the chat and the news while the game is not stepping.</summary>
+    public void Poll() => Receive();
 
     /// <summary>Called before each tick this session runs (the computer players think here, giving orders through <see cref="Issue"/>).</summary>
     public Action? BeforeTick { get; set; }
@@ -284,6 +308,8 @@ public sealed class LockstepSession
             _lastTurnFrom[from] = Math.Max(_lastTurnFrom[from], turn);
             if (f[2] != "-") RecordHash(turn - InputDelay, from, ulong.Parse(f[2], NumberStyles.AllowHexSpecifier, ci));
         }
+        else if (NetChat.TryRead(from, message, out var chat))
+            _chat.Add(chat);
         else if (message.StartsWith("resume ", StringComparison.Ordinal))
             _resumed.Add(long.Parse(message[7..], ci));
         else if (message.StartsWith("left ", StringComparison.Ordinal) && from == 0)

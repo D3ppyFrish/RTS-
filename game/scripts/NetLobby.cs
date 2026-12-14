@@ -15,7 +15,9 @@ namespace Rts.Game;
 /// Waiting to start a networked match (issue #382). Hosting: it listens for players, lists who has joined and which
 /// side each takes (the rivals', in order; computer players keep the rest), and Start match starts it for everyone.
 /// Joining: it connects to the host and waits for the host to start. Either way <see cref="Started"/> hands over the
-/// match's setup and the connection. Controls for scripted input: lobby_start, lobby_cancel; lobby_status is the text.
+/// match's setup and the connection. Everyone in the lobby can talk (issue #396): the chat line under the sides sends
+/// on Enter. Controls for scripted input: lobby_start, lobby_cancel, lobby_chat_input; lobby_status is the text and
+/// lobby_chat the talk.
 /// </summary>
 public partial class NetLobby : CanvasLayer
 {
@@ -35,7 +37,13 @@ public partial class NetLobby : CanvasLayer
     private Label _status = null!;
     private Label _sides = null!;
     private Button? _start;
+    private Label _chat = null!;
+    private LineEdit _say = null!;
+    private readonly List<string> _talk = new();
     private bool _done;
+
+    /// <summary>How many lines of talk the lobby shows.</summary>
+    private const int TalkShown = 6;
 
     /// <summary>For scripted tests: the host starts the match by itself once this many have joined (0: never).</summary>
     public int AutoStart { get; set; }
@@ -70,7 +78,7 @@ public partial class NetLobby : CanvasLayer
         if (address.Length == 0) address = "127.0.0.1";
         _address = $"{address}:{port}";
         _status.Text = $"Connecting to {_address}…";
-        string name = System.Environment.UserName;
+        string name = Main.NetName;
         ulong hash = content.Hash;
         _connecting = Task.Run(() => TcpJoin.Connect(address, port, hash, name));
     }
@@ -112,6 +120,23 @@ public partial class NetLobby : CanvasLayer
         rules.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(rules);
 
+        _chat = Hud.MakeLabel("", 15);
+        _chat.Name = "lobby_chat";
+        _chat.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _chat.CustomMinimumSize = new Vector2(560, 0);
+        _chat.Visible = false;
+        column.AddChild(_chat);
+        _say = new LineEdit
+        {
+            Name = "lobby_chat_input",
+            PlaceholderText = "Say to everyone here (Enter sends)",
+            MaxLength = NetChat.MaxLength,
+            CustomMinimumSize = new Vector2(560, 34),
+            Editable = false,
+        };
+        _say.TextSubmitted += Say;
+        column.AddChild(_say);
+
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         buttons.AddThemeConstantOverride("separation", 14);
         column.AddChild(buttons);
@@ -138,8 +163,10 @@ public partial class NetLobby : CanvasLayer
     public override void _Process(double delta)
     {
         if (_done) return;
+        _say.Editable = _host != null || _join != null;
         if (_host != null)
         {
+            Hear(_host);
             var joined = _host.Joined;
             _start!.Disabled = joined.Count == 0;
             if (AutoStart > 0 && joined.Count >= AutoStart)
@@ -183,9 +210,40 @@ public partial class NetLobby : CanvasLayer
                 Started?.Invoke(setup, _join, mine);
                 return;
             }
+            Hear(_join);
             _status.Text = _join.Lost ? "The host closed the match." : $"Joined {_address}. Waiting for the host to start the match…";
         }
     }
+
+    /// <summary>Sends a line of talk to everyone in the lobby.</summary>
+    private void Say(string text)
+    {
+        INetLink? link = _host != null ? _host : _join;
+        var message = NetChat.Format(Main.NetName, text);
+        _say.Text = "";
+        if (link == null || message == null || !NetChat.TryRead(link.Peer, message, out var line)) return;
+        link.Send(message);
+        Show($"You: {line.Text}");
+    }
+
+    /// <summary>Takes in the talk that came in (before the match starts, nothing else comes).</summary>
+    private void Hear(INetLink link)
+    {
+        while (link.TryReceive(out var e))
+            if (e.Message != null && NetChat.TryRead(e.From, e.Message, out var line))
+                Show($"{line.Name}: {line.Text}");
+    }
+
+    private void Show(string text)
+    {
+        _talk.Add(text);
+        if (_talk.Count > TalkShown) _talk.RemoveAt(0);
+        _chat.Text = string.Join("\n", _talk);
+        _chat.Visible = true;
+    }
+
+    /// <summary>For scripted tests: the lines of talk shown.</summary>
+    public int TalkCount => _talk.Count;
 
     /// <summary>The players the rivals play: every start but the host's, in order.</summary>
     private List<int> RivalPlayers() => Enumerable.Range(0, _setup.Players).Where(p => p != _setup.Player).ToList();
