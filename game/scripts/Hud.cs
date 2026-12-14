@@ -346,6 +346,7 @@ public partial class Hud : CanvasLayer
         else if (key.Keycode == Key.F5) SetTabs(ControlsOpen, !BuildOpen);
         else if (key.Keycode == Key.F10 && !MatchOver && CannotSave == null) SaveRequested?.Invoke();
         else if (key.Keycode == Key.F12) StepSound();
+        else if (key.Keycode == Key.F11) OptionsPanel.Toggle(this);
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -586,9 +587,19 @@ public partial class Hud : CanvasLayer
         _soundButton.ToggleMode = false;
         _soundButton.AddThemeFontSizeOverride("font_size", 14);
         _soundButton.TooltipText = "[F12] Sound on, quiet or off";
-        _soundButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
         _soundButton.Pressed += StepSound;
-        corner.AddChild(_soundButton);
+        // Options (issue #398): volume, graphics and camera, also F11; beside Sound, as the height slice is under them.
+        var soundRow = new HBoxContainer { Name = "sound_row", SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
+        soundRow.AddThemeConstantOverride("separation", 6);
+        corner.AddChild(soundRow);
+        var options = MakeButton("Options");
+        options.Name = "options_button";
+        options.ToggleMode = false;
+        options.AddThemeFontSizeOverride("font_size", 14);
+        options.TooltipText = "[F11] Sound volume, graphics and camera";
+        options.Pressed += () => OptionsPanel.Toggle(this);
+        soundRow.AddChild(options);
+        soundRow.AddChild(_soundButton);
         _savedLabel = MakeLabel("", 14);
         _savedLabel.Name = "saved_label";
         _savedLabel.HorizontalAlignment = HorizontalAlignment.Right;

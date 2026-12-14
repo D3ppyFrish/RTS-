@@ -104,6 +104,8 @@ public partial class WorldLighting : Node3D
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         };
         AddChild(_sun);
+        ApplyShadows();
+        GameSettings.Changed += ApplyShadows;
 
         _sunTexture = Pixels(SunGlyph);
         _moonTexture = Pixels(MoonGlyph);
@@ -155,6 +157,23 @@ public partial class WorldLighting : Node3D
         AddChild(_lanterns);
         _rig.Camera.AddChild(new Outlines { Position = new Vector3(0, 0, -1f) });
         UpdateFrame(0f);
+    }
+
+    public override void _ExitTree() => GameSettings.Changed -= ApplyShadows;
+
+    /// <summary>
+    /// The sun's shadows as the Options panel sets them (issue #398): high is the full look, low draws them on a
+    /// smaller map and only out to 90 metres, off draws none.
+    /// </summary>
+    private void ApplyShadows()
+    {
+        var q = GameSettings.Shadows;
+        _sun.ShadowEnabled = q != ShadowQuality.Off;
+        _sun.DirectionalShadowMaxDistance = q == ShadowQuality.Low ? 90f : 150f;
+        _sun.DirectionalShadowMode = q == ShadowQuality.Low
+            ? DirectionalLight3D.ShadowMode.Orthogonal
+            : DirectionalLight3D.ShadowMode.Parallel4Splits;
+        RenderingServer.DirectionalShadowAtlasSetSize(q == ShadowQuality.Low ? 2048 : 4096, true);
     }
 
     /// <summary>Lights the world for the time of day at the last tick plus <paramref name="alpha"/> of the next.</summary>

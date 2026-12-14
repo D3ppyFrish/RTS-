@@ -1,0 +1,161 @@
+using System;
+using System.Globalization;
+using Godot;
+
+namespace Rts.Game;
+
+/// <summary>How the sun's shadows are drawn: not at all, cheaper and shorter, or full (the default).</summary>
+public enum ShadowQuality
+{
+    Off,
+    Low,
+    High,
+}
+
+/// <summary>
+/// The player's options (issue #398; the Options panel, <see cref="OptionsPanel"/>): graphics and camera, kept
+/// between sessions in user://settings.cfg. The volume lives with the rest of the sound, in
+/// <see cref="Sound.SoundSettings"/>. Nothing here touches the simulation, so matches, replays and networked play are
+/// the same whatever is set. A scripted or screenshot run (<see cref="UseSaved"/> false) starts from the defaults and
+/// saves nothing, so its pictures don't depend on what a player picked, and it never scrolls at the screen edge.
+/// </summary>
+public static class GameSettings
+{
+    private const string File = "user://settings.cfg";
+
+    /// <summary>The frame-rate caps offered, 0 for none.</summary>
+    public static readonly int[] FpsCaps = { 0, 30, 60, 120, 144 };
+    /// <summary>The render scales offered, in percent of the window's pixels.</summary>
+    public static readonly int[] RenderScales = { 50, 67, 75, 85, 100 };
+
+    public static bool Fullscreen { get; private set; }
+    public static bool VSync { get; private set; } = true;
+    /// <summary>0 for no cap; otherwise frames a second (see <see cref="FpsCaps"/>).</summary>
+    public static int MaxFps { get; private set; }
+    /// <summary>The 3D world is drawn at this percent of the window's size and scaled up; the HUD stays sharp.</summary>
+    public static int RenderScale { get; private set; } = 100;
+    public static ShadowQuality Shadows { get; private set; } = ShadowQuality.High;
+    /// <summary>How fast the keys and the screen edge pan the camera, in percent of the usual speed.</summary>
+    public static int PanSpeed { get; private set; } = 100;
+    /// <summary>How fast Q, E, R, F and the middle mouse turn the camera, in percent of the usual speed.</summary>
+    public static int RotateSpeed { get; private set; } = 100;
+    /// <summary>Move the camera when the mouse touches the edge of the window.</summary>
+    public static bool EdgeScroll { get; private set; } = true;
+
+    /// <summary>Whether the saved options are used and changes saved (false for scripted and screenshot runs).</summary>
+    public static bool UseSaved { get; private set; } = true;
+
+    /// <summary>Raised after any option changes, so what draws the world can follow it.</summary>
+    public static event Action? Changed;
+
+    private static bool _loaded;
+
+    /// <summary>
+    /// Loads the saved options once (unless <paramref name="useSaved"/> is false) and applies the window ones.
+    /// </summary>
+    public static void Init(bool useSaved)
+    {
+        if (_loaded) return;
+        _loaded = true;
+        UseSaved = useSaved;
+        if (!useSaved) return;
+        var cfg = new ConfigFile();
+        if (cfg.Load(File) == Error.Ok)
+        {
+            Fullscreen = (bool)cfg.GetValue("graphics", "fullscreen", Fullscreen);
+            VSync = (bool)cfg.GetValue("graphics", "vsync", VSync);
+            MaxFps = Nearest(FpsCaps, (int)cfg.GetValue("graphics", "max_fps", MaxFps));
+            RenderScale = Nearest(RenderScales, (int)cfg.GetValue("graphics", "render_scale", RenderScale));
+            Shadows = (ShadowQuality)Math.Clamp((int)cfg.GetValue("graphics", "shadows", (int)Shadows), 0, 2);
+            PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
+            RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
+            EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
+        }
+        ApplyWindow();
+    }
+
+    public static void SetFullscreen(bool on) { Fullscreen = on; Done(window: true); }
+    public static void SetVSync(bool on) { VSync = on; Done(window: true); }
+    public static void SetMaxFps(int fps) { MaxFps = Nearest(FpsCaps, fps); Done(window: true); }
+    public static void SetRenderScale(int percent) { RenderScale = Nearest(RenderScales, percent); Done(window: true); }
+    public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
+    public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
+    public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
+    public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
+
+    /// <summary>Back to how the game starts with no options saved.</summary>
+    public static void ResetDefaults()
+    {
+        Fullscreen = false;
+        VSync = true;
+        MaxFps = 0;
+        RenderScale = 100;
+        Shadows = ShadowQuality.High;
+        PanSpeed = RotateSpeed = 100;
+        EdgeScroll = true;
+        Done(window: true);
+    }
+
+    /// <summary>
+    /// Edge scrolling turned on for a scripted run (<c>--edge-scroll</c>), so its test can push the mouse to the edge;
+    /// the window then counts as focused, as a virtual screen's may not be.
+    /// </summary>
+    public static bool EdgeScrollTest { get; set; }
+
+    /// <summary>Edge scrolling, only where a player could be pushing the mouse there.</summary>
+    public static bool EdgeScrollActive => EdgeScroll && (UseSaved || EdgeScrollTest);
+
+    private static void Done(bool window = false)
+    {
+        if (window) ApplyWindow();
+        Save();
+        Changed?.Invoke();
+    }
+
+    private static void Save()
+    {
+        if (!UseSaved) return;
+        var cfg = new ConfigFile();
+        cfg.SetValue("graphics", "fullscreen", Fullscreen);
+        cfg.SetValue("graphics", "vsync", VSync);
+        cfg.SetValue("graphics", "max_fps", MaxFps);
+        cfg.SetValue("graphics", "render_scale", RenderScale);
+        cfg.SetValue("graphics", "shadows", (int)Shadows);
+        cfg.SetValue("camera", "pan_speed", PanSpeed);
+        cfg.SetValue("camera", "rotate_speed", RotateSpeed);
+        cfg.SetValue("camera", "edge_scroll", EdgeScroll);
+        cfg.Save(File);
+    }
+
+    /// <summary>The window mode, vertical sync, frame cap and render scale.</summary>
+    private static void ApplyWindow()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        var mode = DisplayServer.WindowGetMode();
+        bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+        if (Fullscreen != full)
+            DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+        DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        Engine.MaxFps = MaxFps;
+        if (Engine.GetMainLoop() is SceneTree tree)
+        {
+            var root = tree.Root;
+            root.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
+            root.Scaling3DScale = RenderScale / 100f;
+        }
+    }
+
+    private static int Nearest(int[] options, int value)
+    {
+        int best = options[0];
+        foreach (int o in options)
+            if (Math.Abs(o - value) < Math.Abs(best - value)) best = o;
+        return best;
+    }
+
+    /// <summary>The options, for scripted checks.</summary>
+    public static string Describe() => string.Create(CultureInfo.InvariantCulture,
+        $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
+        $"shadows={Shadows.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
+        $"volume={Sound.SoundSettings.Volume}");
+}
