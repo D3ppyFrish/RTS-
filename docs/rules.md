@@ -369,6 +369,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
 
 `src/Sim/Units/CombatSystem*.cs` runs the fighting each tick, after the economy.
 
+- **Queued orders** (`QueueOrderCommand`, Shift+right click, `Units/OrderQueueSystem.cs`, issue #378): a move, an
+  attack-move, or an attack on an enemy unit or building can go to the end of each unit's queue instead of
+  replacing what it does. Each unit works through its own queue: once it has finished what it is doing (it has
+  arrived, or what it attacked is gone), it starts the next queued order, before automation hands out jobs that
+  tick; units that start the same queued order on the same tick start it together, and a move keeps the arrival
+  room of the whole group it was queued for. A unit with nothing to do starts a queued order at once, and so does
+  one on an order that never ends (a patrol, a guard order, exploring, patrolling an area) or on a job. An attack
+  whose target is gone by its turn is skipped. A broken, penned or boarded unit keeps its queue until it can take
+  orders again. Any other order clears the unit's queue (a plain move, stop, a job, a patrol, joining an army),
+  but not one that only changes how it fights or what it is (stance, shield wall, a charge or forced march, a
+  spell of its own, evolving, automation). Ships take plain orders only. Queues are kept by unit id, in order,
+  and are part of the state hash.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -4138,6 +4150,27 @@ seed, with a comment line saying who played whom and how it ended. The match run
 prints who won (see [Headless matches and replays](../README.md#headless-matches-and-replays)). A match set up with `--map`, `--units`, `--battle`,
 `--goods`, `--houses` or `--xp` would not replay from such a log, so it is not saved, and the panel
 says why.
+
+### Saving a match and carrying on with it later
+
+A match from the usual start can be saved and carried on with later (issue #379): **Save** beside Surrender under the
+top bar, or F10. A saved game is the match's command log so far (the replay as it stands), with who plays at the
+keyboard (`you P`), each computer player and its level (`computer P level`), the state hash at the moment it was saved
+(`hash H`) and any orders given but not yet carried out (while paused, say), written to `user://saves` (on Windows
+`%APPDATA%\Godot\app_userdata\RTS\saves`; change with `--saves=DIR`) under a first line saying who plays whom and the
+match time (`MatchResume.Save`, `Replays.SaveGame`). The match also autosaves every five minutes of match time, over
+one `autosave.log` (`--autosave=off` stops it). A match set up with a test option, which would not replay, cannot be
+saved: the button is greyed out and its tooltip says why.
+
+The start screen lists the five newest saved games under **Saved games**, each with a **Continue** button (or start the
+game with `--load=PATH`). Carrying on plays the log back from the start to the tick it was saved at, a few ticks a frame
+with a bar showing how far, so a long match takes a little while but never freezes the window (`MatchResume`). The
+computer players play along as the match plays back, each thinking before every tick as it did, with what it orders
+dropped (the log already has it), so they come back with the same memory and plans they had. Since the simulation is
+deterministic, the match then stands exactly as it was saved: the state hash is checked, and a save made with a
+different version of the game says so (it plays on, but not as it would have). The match starts paused, and records on
+from there, so a later save and the replay at the end hold the whole match (`SaveGameTests`). The camera, the selection
+and the speed are not saved.
 
 ## Test mode
 

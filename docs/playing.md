@@ -44,7 +44,7 @@ the top bar counts down (see [Ascendancy and great works](rules.md#ascendancy-an
 the start screen, the dark power under the Heartscar, at the heart of the land, wakes 45 minutes in (sooner if you dig
 near it): corrupted ground spreads from it and hurts your units on it, and broods of corrupted beasts come for your
 town hall every few minutes. The dark power button in the top bar counts down to it and to each next stage; click it
-to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up. When the match is
+to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
@@ -69,6 +69,7 @@ Controls:
 | Left click, left drag | select a unit or building, box-select your units (Shift adds, double-click picks that type on screen) |
 | Right click | depends on what is under the cursor: units attack an enemy unit or building (an enemy storehouse they capture instead, or attack if any of its owner's units are within 8 blocks); workers gather a tree (or a felled tree's rubble), berry bush, stone or ore, build a site or start a plan, repair a damaged building, wall, gate or tower of yours (every faction, no tech needed; they go on along a wall; the building's panel says it is damaged or being repaired), take down a building of yours marked to take down (Craft guilds, Settlers only: the **Take down** button on its panel marks it), mend a damaged catapult or battering ram of yours where it stands (Craft guilds, Settlers only), or work a farm, smelter, quarry or mine, go on supply duty at a storehouse or town hall of yours that has supply rules (carts too, and they do nothing else), or clean up blood on the ground (the stains within 8 columns, nearest first); caravans trade with a city-state's town; on an old ruin nobody has searched yet, the selected units walk in and search it (see [Old ruins](rules.md#old-ruins-and-what-they-hold)); on a lost band's camp (two tents by a fire), they walk to the fire and talk the band round to join you (see [Lost bands](rules.md#lost-bands)); otherwise move there |
 | Ctrl+right click | attack-move: walk there and fight whatever is met on the way; on an enemy storehouse, burn it |
+| Shift+right click | queue the order: it goes to the end of what the selected units are doing instead of replacing it, so they walk a route or carry out attacks one after another; on the ground a move (Ctrl+Shift: an attack-move), on an enemy unit or building an attack (those that cannot fight walk to the unit). The selected units' waypoints show as rings joined by dots (green a move, red an attack), and the selection panel counts the units with orders queued. Any plain order clears the queue (see [Combat](rules.md#combat)) |
 | Alt+right click | patrol: the selected soldiers walk there and back again and again, fighting whatever they meet, until given another order (units that cannot fight just walk there); the selection panel says "patrolling" |
 | Alt+right click on one of your units or buildings | guard it: the selected units that can fight keep near it, follow it, and fight enemies that come near it or hit it, until given another order or it is gone; the selection panel says "guarding" |
 | Right click, with only your town hall or barracks selected | set its rally point: a flag shows where the units it trains walk to when they step out (right click the building itself to clear it) |
@@ -141,6 +142,7 @@ Controls:
 | K | open the tech tree: click a tech to research it at your town hall |
 | . | select your next idle worker and look at it (as the Idle workers button does) |
 | F3 | hide or show the minimap |
+| F10, Save button | save the match, to carry on with it later from the start screen's Saved games (Continue); a match also autosaves every five minutes (see [Saving a match](rules.md#saving-a-match-and-carrying-on-with-it-later)) |
 | F4, F5 | open or close the key hints along the bottom (the Controls tab under the minimap) and the build menu on the left (the Build tab); the build keys work with it closed, and both tabs remember whether they were open for your next match |
 | F2 | select all your combat units, leaving workers, caravans, carts, the town guard and scouts exploring or patrolling an area out (as the Army button does) |
 | Shift+F2 | select your soldiers set to defend a town, the ones guarding a town hall (as the Town guard button does) |

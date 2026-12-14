@@ -43,6 +43,8 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 51 attack 0 57 1,2,3               (attack unit 57)
 /// 52 attack-building 0 4 1,2,3      (attack building 4)
 /// 53 attack-move 0 200 260 1,2,3    (optional last field: the level, as for move)
+/// 53 queue 0 move 200 260 1,2,3   (Shift: queued after their other orders; move or attack-move X Z, optional level;
+///                                   attack T or attack-building B)
 /// 54 tunnel 0 30 9 41 8,9           (sappers dig a tunnel to column (30, 41), feet at level 9)
 /// 55 automate 0 on 5,6              (workers 5 and 6 find their own jobs; off: they wait for orders)
 /// 56 automate-all 0 on              (all of player 0's workers, and those trained later)
@@ -103,7 +105,9 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
 /// (see <see cref="Rts.Sim.World.RegionGenerator.MaxStarts"/>). A log with a "content" line only replays with the same data
-/// (see <see cref="ContentDb.Hash"/>).
+/// (see <see cref="ContentDb.Hash"/>). A saved game (issue #379) is a log cut where it was saved, with "you P" (the player at
+/// the keyboard), "computer P level" (one line a computer player) and "hash H" (the state hash at "ticks"), which a replay
+/// leaves out and plays back without (see <see cref="MatchResume"/>).
 /// </summary>
 public sealed class CommandLog
 {
@@ -151,6 +155,21 @@ public sealed class CommandLog
     public int Players { get; init; } = 2;
     /// <summary>Hash of the game data the match was played with, if recorded.</summary>
     public ulong? ContentHash { get; init; }
+    /// <summary>
+    /// A saved game's player at the keyboard ("you P" in the log, issue #379): null in a replay or a scenario, which
+    /// say nothing of who played.
+    /// </summary>
+    public int? You { get; set; }
+    /// <summary>
+    /// A saved game's computer players and the level each plays at, in player order ("computer P level" in the log,
+    /// issue #379): resuming the match puts them back (see <see cref="MatchResume"/>).
+    /// </summary>
+    public List<(int Player, AI.AiLevel Level)> Computers { get; } = new();
+    /// <summary>
+    /// A saved game's state hash at <see cref="Ticks"/> ("hash H" in the log, issue #379): resuming checks that playing
+    /// the log back reaches the same state (see <see cref="MatchResume.Matches"/>).
+    /// </summary>
+    public ulong? StateHash { get; set; }
     public List<LoggedCommand> Commands { get; } = new();
 
     /// <summary>
@@ -199,6 +218,27 @@ public sealed class CommandLog
         return sim;
     }
 
+    /// <summary>
+    /// A copy of this log, header and commands, to record a match on into from the tick it reaches (see
+    /// <see cref="Simulation.Recording"/>, <see cref="MatchResume"/>), so that saving the copy later holds the whole match.
+    /// Only the commands before tick <paramref name="before"/> are copied, if given: those from it on are still to be
+    /// carried out, and are recorded when they are.
+    /// </summary>
+    public CommandLog Continue(long before = long.MaxValue)
+    {
+        var copy = new CommandLog
+        {
+            Seed = Seed, SizeX = SizeX, SizeY = SizeY, SizeZ = SizeZ, Ticks = Ticks, StartUnits = StartUnits,
+            StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
+            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, TreeScale = TreeScale,
+            Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
+        };
+        copy.Computers.AddRange(Computers);
+        foreach (var c in Commands)
+            if (c.Tick < before) copy.Commands.Add(c);
+        return copy;
+    }
+
     public void Add(long tick, Command command)
     {
         if (Commands.Count > 0 && tick < Commands[^1].Tick)
@@ -229,6 +269,9 @@ public sealed class CommandLog
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
+        if (You is { } you) w.WriteLine(string.Create(ci, $"you {you}"));
+        foreach (var (player, level) in Computers) w.WriteLine(string.Create(ci, $"computer {player} {level}"));
+        if (StateHash is { } stateHash) w.WriteLine(string.Create(ci, $"hash {stateHash:x16}"));
         foreach (var (tick, cmd) in Commands)
         {
             w.WriteLine(cmd switch
@@ -264,6 +307,12 @@ public sealed class CommandLog
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
                 AttackCommand a => string.Create(ci, $"{tick} attack {a.PlayerId} {a.Target} {Ids(a.Units)}"),
                 AttackBuildingCommand ab => string.Create(ci, $"{tick} attack-building {ab.PlayerId} {ab.Building} {Ids(ab.Units)}"),
+                QueueOrderCommand qo => qo.Kind switch
+                {
+                    QueuedOrderKind.Attack => string.Create(ci, $"{tick} queue {qo.PlayerId} attack {qo.Target} {Ids(qo.Units)}"),
+                    QueuedOrderKind.AttackBuilding => string.Create(ci, $"{tick} queue {qo.PlayerId} attack-building {qo.Target} {Ids(qo.Units)}"),
+                    _ => string.Create(ci, $"{tick} queue {qo.PlayerId} {(qo.Kind == QueuedOrderKind.AttackMove ? "attack-move" : "move")} {qo.X} {qo.Z} {Ids(qo.Units)}{(qo.Y < 0 ? "" : " " + qo.Y.ToString(ci))}"),
+                },
                 AttackMoveCommand am => am.Y < 0
                     ? string.Create(ci, $"{tick} attack-move {am.PlayerId} {am.X} {am.Z} {Ids(am.Units)}")
                     : string.Create(ci, $"{tick} attack-move {am.PlayerId} {am.X} {am.Z} {Ids(am.Units)} {am.Y}"),
@@ -380,6 +429,9 @@ public sealed class CommandLog
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
+        int? you = null;
+        ulong? stateHash = null;
+        var computers = new List<(int, AI.AiLevel)>();
         int dayStart = Conditions.StartMinute;
         ulong? content = null;
         int? version = null;
@@ -423,6 +475,18 @@ public sealed class CommandLog
                         if (players < 2 || players > Rts.Sim.World.RegionGenerator.MaxStarts)
                             throw new FormatException($"players: a map has 2 to {Rts.Sim.World.RegionGenerator.MaxStarts} starts");
                         break;
+                    case "you":
+                        you = Int(f[1]);
+                        if (you < 0 || you >= Simulation.WildPlayer) throw new FormatException($"you: no player {you}");
+                        break;
+                    case "computer":
+                    {
+                        int player = Int(f[1]);
+                        if (player < 0 || player >= Simulation.WildPlayer) throw new FormatException($"computer: no player {player}");
+                        computers.Add((player, ParseEnum<AI.AiLevel>(f[2])));
+                        break;
+                    }
+                    case "hash": stateHash = ulong.Parse(f[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture); break;
                     case "faction":
                     {
                         int player = Int(f[1]);
@@ -466,6 +530,14 @@ public sealed class CommandLog
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
                             "attack" => new AttackCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "attack-building" => new AttackBuildingCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "queue" => f[3] switch
+                            {
+                                "attack" => new QueueOrderCommand(Int(f[2]), ParseIds(f[5]), QueuedOrderKind.Attack, 0, 0, -1, Int(f[4])),
+                                "attack-building" => new QueueOrderCommand(Int(f[2]), ParseIds(f[5]), QueuedOrderKind.AttackBuilding, 0, 0, -1, Int(f[4])),
+                                "attack-move" => new QueueOrderCommand(Int(f[2]), ParseIds(f[6]), QueuedOrderKind.AttackMove, Int(f[4]), Int(f[5]), f.Length > 7 ? Int(f[7]) : -1),
+                                "move" => new QueueOrderCommand(Int(f[2]), ParseIds(f[6]), QueuedOrderKind.Move, Int(f[4]), Int(f[5]), f.Length > 7 ? Int(f[7]) : -1),
+                                _ => throw new FormatException($"line {lineNo}: unknown queued order '{f[3]}'"),
+                            },
                             "attack-move" => new AttackMoveCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4]),
                                 f.Length > 6 ? Int(f[6]) : -1),
                             "patrol" => new PatrolCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4]),
@@ -597,7 +669,10 @@ public sealed class CommandLog
             TreeScale = treeScale,
             Players = players,
             Factions = factions.Count > 0 ? factions.ToArray() : null,
+            You = you,
+            StateHash = stateHash,
         };
+        log.Computers.AddRange(computers);
         log.Commands.AddRange(commands);
         return log;
     }

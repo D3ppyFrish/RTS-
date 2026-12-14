@@ -165,6 +165,7 @@ void fragment() {
             Mesh = new BoxMesh { Size = new Vector3(0.8f, 1f, 0.12f) * ChunkMesher.BlockSize },
         };
         AddChild(new MultiMeshInstance3D { Multimesh = _shields, MaterialOverride = _material, CustomAabb = worldBox });
+        InitWaypoints(worldBox);
     }
 
     /// <summary>Updates the building being placed, the selected building's frame and the road preview.</summary>
@@ -456,6 +457,7 @@ void fragment() {
         foreach (int id in preview) count = Add(id, Preview, localPlayer, count, alpha);
         RenderingServer.MultimeshSetBuffer(_rings.GetRid(), _buffer);
         _rings.VisibleInstanceCount = count;
+        UpdateWaypoints(selected, localPlayer);
 
         if (_marker.Visible)
         {
