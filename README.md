@@ -34,6 +34,7 @@ scripts/ui-stampede-screenshots.sh    # scripted beast pen: Orc wolves penned, t
 scripts/ui-citystate-screenshots.sh   # scripted city-state: break the goblins' totem, hire goblins, a caravan trades, the ogres' hold, the kobolds' warren, the troll bridge, the centaur camp, the merfolk cove
 scripts/ui-keg-screenshots.sh         # scripted goblin keg bombers: an Orc stone wall, bombers sent at it blow up and topple a gap
 scripts/ui-match-screenshots.sh       # scripted match flow: start screen, surrender, defeat and its replay, victory
+scripts/ui-save-screenshots.sh        # scripted save and carry on: a match saved, Continue on the start screen plays it back to the same state, --load
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
@@ -229,7 +230,8 @@ dotnet run -c Release --project tools/MatchRunner -- --log=match.log --runs=3   
 ```
 
 The replays the game saves are command logs too: `--log=FILE` plays one back, checks it replays the
-same, and prints who won and when.
+same, and prints who won and when. A saved game (issue #379) is a command log too, cut where it was saved, with
+`you`, `computer` and `hash` lines the match runner ignores; the game carries on with one with `--load=FILE`.
 
 `--profile` with `--ai` prints, every five game minutes and at the end, where the time went: the
 simulation's systems one by one (`Simulation.Timings`), the computer players' thinking, and how many

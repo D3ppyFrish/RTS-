@@ -44,7 +44,7 @@ the top bar counts down (see [Ascendancy and great works](rules.md#ascendancy-an
 the start screen, the dark power under the Heartscar, at the heart of the land, wakes 45 minutes in (sooner if you dig
 near it): corrupted ground spreads from it and hurts your units on it, and broods of corrupted beasts come for your
 town hall every few minutes. The dark power button in the top bar counts down to it and to each next stage; click it
-to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up. When the match is
+to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
@@ -142,6 +142,7 @@ Controls:
 | K | open the tech tree: click a tech to research it at your town hall |
 | . | select your next idle worker and look at it (as the Idle workers button does) |
 | F3 | hide or show the minimap |
+| F10, Save button | save the match, to carry on with it later from the start screen's Saved games (Continue); a match also autosaves every five minutes (see [Saving a match](rules.md#saving-a-match-and-carrying-on-with-it-later)) |
 | F4, F5 | open or close the key hints along the bottom (the Controls tab under the minimap) and the build menu on the left (the Build tab); the build keys work with it closed, and both tabs remember whether they were open for your next match |
 | F2 | select all your combat units, leaving workers, caravans, carts, the town guard and scouts exploring or patrolling an area out (as the Army button does) |
 | Shift+F2 | select your soldiers set to defend a town, the ones guarding a town hall (as the Town guard button does) |

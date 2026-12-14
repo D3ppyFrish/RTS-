@@ -393,16 +393,29 @@ public sealed class Simulation
     /// The match as it is played, when set: each scheduled command is added to this log on the tick it is
     /// carried out, and the log's length keeps up with the clock, so replaying the log plays the match so
     /// far. Automation's own orders are left out, since a replay gives them again. Set it before the first
-    /// tick, on a simulation set up as the log's header says (see <see cref="Replay.CommandLog.CreateSimulation"/>).
+    /// tick, on a simulation set up as the log's header says (see <see cref="Replay.CommandLog.CreateSimulation"/>), or
+    /// later to record on into a log of the match so far, played back to the tick it reaches (a saved game, see
+    /// <see cref="Replay.MatchResume"/>).
     /// </summary>
     public Replay.CommandLog? Recording
     {
         get => _recording;
         set
         {
-            if (value != null && Tick != 0) throw new InvalidOperationException("Start recording before the first tick");
+            if (value != null && Tick != value.Ticks)
+                throw new InvalidOperationException(Tick == 0 ? "Start recording before the first tick" : "Record on only into a log that reaches this tick");
             _recording = value;
         }
+    }
+
+    /// <summary>
+    /// The commands queued for this tick and later, not yet carried out, in the order they will be: a game saved now
+    /// keeps them (see <see cref="Replay.MatchResume.Save"/>), orders given while paused, say.
+    /// </summary>
+    public IEnumerable<Replay.LoggedCommand> Queued()
+    {
+        foreach (var (tick, list) in _scheduled)
+            foreach (var c in list) yield return new Replay.LoggedCommand(tick, c);
     }
 
     /// <summary>Queue a command to run at the start of a future tick.</summary>
