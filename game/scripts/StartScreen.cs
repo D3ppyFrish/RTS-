@@ -51,6 +51,11 @@ public partial class StartScreen : CanvasLayer
     /// <summary>Raised when Start match is pressed, with the choices made.</summary>
     public event Action<MatchSetup>? StartPressed;
 
+    /// <summary>Raised when a saved game's Continue is pressed, with its file (issue #379).</summary>
+    public event Action<string>? ContinuePressed;
+
+    private VBoxContainer _saves = null!;
+
     /// <summary>Host match was pressed: play these choices with others over the network, each joining player taking a rival's side (issue #382).</summary>
     public event Action<MatchSetup>? HostPressed;
 
@@ -214,6 +219,10 @@ public partial class StartScreen : CanvasLayer
         var rules = new VBoxContainer();
         rules.AddThemeConstantOverride("separation", 12);
         optionColumns.AddChild(rules);
+        // Saved games (issue #379) in a third column beside them, filled in by ShowSaves; hidden while there are none.
+        _saves = new VBoxContainer { Name = "saved_games", Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _saves.AddThemeConstantOverride("separation", 8);
+        optionColumns.AddChild(_saves);
 
         var seedRow = new HBoxContainer();
         seedRow.AddThemeConstantOverride("separation", 10);
@@ -447,6 +456,55 @@ public partial class StartScreen : CanvasLayer
     {
         _panel.Visible = false;
         _loading.Text = $"Making world {seed}…";
+        _loading.Visible = true;
+    }
+
+    /// <summary>Most saved games listed, newest first.</summary>
+    public const int MaxSavesShown = 5;
+
+    /// <summary>
+    /// Lists the saved games (newest first), each with a Continue button that raises <see cref="ContinuePressed"/>
+    /// (issue #379); the list is hidden when there are none.
+    /// </summary>
+    public void ShowSaves(IReadOnlyList<Replays.SavedGame> saves)
+    {
+        foreach (var child in _saves.GetChildren()) child.QueueFree();
+        _saves.Visible = saves.Count > 0;
+        if (saves.Count == 0) return;
+        var heading = Hud.MakeLabel("Saved games", 16);
+        _saves.AddChild(heading);
+        for (int i = 0; i < saves.Count && i < MaxSavesShown; i++)
+        {
+            var save = saves[i];
+            var row = new HBoxContainer { Name = $"save_{i}" };
+            row.AddThemeConstantOverride("separation", 12);
+            var go = Hud.MakeButton("Continue");
+            go.Name = $"save_continue_{i}";
+            go.ToggleMode = false;
+            go.CustomMinimumSize = new Vector2(120, 0);
+            Hud.Frame(go, Hud.AccentColour);
+            go.TooltipText = save.Path;
+            go.Pressed += () => ContinuePressed?.Invoke(save.Path);
+            row.AddChild(go);
+            string when = save.Written.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+            var text = Hud.MakeLabel($"{(save.Autosave ? "Autosave: " : "")}{save.Comment}   ·   {when}", 14);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            text.CustomMinimumSize = new Vector2(360, 0);
+            row.AddChild(text);
+            _saves.AddChild(row);
+        }
+    }
+
+    /// <summary>Says <paramref name="text"/> under Start match (a saved game that could not be read, say).</summary>
+    public void Say(string text) => _hint.Text = text;
+
+    /// <summary>Hides the choices and shows <paramref name="text"/> instead (a saved game being played back, say).</summary>
+    public void ShowLoadingText(string text)
+    {
+        _panel.Visible = false;
+        _loading.Text = text;
         _loading.Visible = true;
     }
 

@@ -4149,6 +4149,27 @@ prints who won (see [Headless matches and replays](../README.md#headless-matches
 `--goods`, `--houses` or `--xp` would not replay from such a log, so it is not saved, and the panel
 says why.
 
+### Saving a match and carrying on with it later
+
+A match from the usual start can be saved and carried on with later (issue #379): **Save** beside Surrender under the
+top bar, or F10. A saved game is the match's command log so far (the replay as it stands), with who plays at the
+keyboard (`you P`), each computer player and its level (`computer P level`), the state hash at the moment it was saved
+(`hash H`) and any orders given but not yet carried out (while paused, say), written to `user://saves` (on Windows
+`%APPDATA%\Godot\app_userdata\RTS\saves`; change with `--saves=DIR`) under a first line saying who plays whom and the
+match time (`MatchResume.Save`, `Replays.SaveGame`). The match also autosaves every five minutes of match time, over
+one `autosave.log` (`--autosave=off` stops it). A match set up with a test option, which would not replay, cannot be
+saved: the button is greyed out and its tooltip says why.
+
+The start screen lists the five newest saved games under **Saved games**, each with a **Continue** button (or start the
+game with `--load=PATH`). Carrying on plays the log back from the start to the tick it was saved at, a few ticks a frame
+with a bar showing how far, so a long match takes a little while but never freezes the window (`MatchResume`). The
+computer players play along as the match plays back, each thinking before every tick as it did, with what it orders
+dropped (the log already has it), so they come back with the same memory and plans they had. Since the simulation is
+deterministic, the match then stands exactly as it was saved: the state hash is checked, and a save made with a
+different version of the game says so (it plays on, but not as it would have). The match starts paused, and records on
+from there, so a later save and the replay at the end hold the whole match (`SaveGameTests`). The camera, the selection
+and the speed are not saved.
+
 ## Multiplayer
 
 `src/Sim/Net/` (`LockstepSession`, `NetSetup`, `TcpHost`, `TcpJoin`; `NetTests`; issue #382): a match played over the

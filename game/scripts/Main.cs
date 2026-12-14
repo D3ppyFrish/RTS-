@@ -99,6 +99,9 @@ namespace Rts.Game;
 ///   --scenario=PATH       start from a saved scenario (a test mode match's command log), played back to the
 ///                         moment it was saved, paused
 ///   --scenarios=DIR       save and list scenarios in DIR instead of user://scenarios
+///   --load=PATH           carry on with a saved game (issue #379): played back to where it was saved, paused
+///   --saves=DIR           save and list saved games in DIR instead of user://saves
+///   --autosave=off        no autosave every five minutes of a match
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
 ///   --detail-distance=M   how near the camera (metres, default 40) units are drawn detailed
@@ -149,6 +152,16 @@ public partial class Main : Node3D
     private CommandLog? _scenario;
     private TestPanel? _testPanel;
     private const string ScenarioFolder = "user://scenarios";
+    // A saved game being played back to where it was saved (issue #379), a few ticks a frame, and the screen saying so.
+    private MatchResume? _resume;
+    private CanvasLayer? _resumeScreen;
+    private Label? _resumeText;
+    private ProgressBar? _resumeBar;
+    // A saved game played back, for the next match to carry on from.
+    private MatchResume? _resumed;
+    /// <summary>A match autosaves every this many ticks of match time (five minutes).</summary>
+    private const long AutosaveTicks = 5 * 60 * Simulation.TicksPerSecond;
+    private long _nextAutosave;
 
     private Simulation _sim = null!;
     private CameraRig _rig = null!;
@@ -241,6 +254,15 @@ public partial class Main : Node3D
         AiLevel[]? levels = _args.TryGetValue("ai-levels", out var als)
             ? Array.ConvertAll(als.Split(','), a => Enum.TryParse<AiLevel>(a.Trim(), ignoreCase: true, out var al) ? al : level)
             : null;
+        if (_args.TryGetValue("load", out var loadPath))
+        {
+            if (!BeginResume(loadPath))
+            {
+                SetProcess(false);
+                GetTree().Quit(1);
+            }
+            return;
+        }
         if (_args.TryGetValue("scenario", out var scenarioPath))
         {
             _scenario = ReadScenario(scenarioPath);
@@ -275,7 +297,11 @@ public partial class Main : Node3D
     {
         long workStart = Stopwatch.GetTimestamp();
         _script?.Update(this);
-        if (_starting != null && --_startFrames <= 0)
+        if (_resume != null)
+        {
+            ContinueResume();
+        }
+        else if (_starting != null && --_startFrames <= 0)
         {
             var setup = _starting;
             _starting = null;
@@ -305,6 +331,12 @@ public partial class Main : Node3D
         var screen = new StartScreen { Name = "StartScreen" };
         AddChild(screen);
         screen.Init(_content, setup);
+        screen.ShowSaves(Replays.ListSaves(SavesDir));
+        screen.ContinuePressed += path =>
+        {
+            if (_starting != null || _resume != null) return;
+            if (!BeginResume(path)) screen.Say($"Could not carry on with {System.IO.Path.GetFileName(path)}: see the log.");
+        };
         screen.LookChanged += chosen =>
         {
             if (_starting != null) return;
@@ -342,7 +374,14 @@ public partial class Main : Node3D
         var loadTimer = Stopwatch.StartNew();
         var scenario = _scenario;
         _scenario = null;
+        var resumed = _resumed;
+        _resumed = null;
         if (NetSimulation() is { } netSim) _sim = netSim; // a networked match: the host's setup (issue #382)
+        else if (resumed != null)
+        {
+            _sim = resumed.Sim;
+            (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
+        }
         else if (scenario != null)
         {
             _sim = scenario.CreateSimulation(_content);
@@ -368,11 +407,11 @@ public partial class Main : Node3D
         _sim.Dominion = setup.Dominion;
         _sim.Awakening = setup.Awakening;
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
-        if (scenario == null && _netStart == null && setup.Factions != null)
+        if (scenario == null && resumed == null && _netStart == null && setup.Factions != null)
             for (int p = 0; p < setup.Factions.Count; p++)
                 if (setup.Factions[p] is { } factionId && _content.TryGetFaction(factionId, out var faction))
                     _sim.SetFaction(p, faction);
-        if (scenario == null && _netStart == null && _args.ContainsKey("time-of-day"))
+        if (scenario == null && resumed == null && _netStart == null && _args.ContainsKey("time-of-day"))
             _sim.DayStart = (int)(Mathf.PosMod(ArgFloat(_args, "time-of-day", 8f), 24f) * 60f);
         _issue = c => _sim.Schedule(_sim.Tick, c);
         double generateMs = loadTimer.Elapsed.TotalMilliseconds;
@@ -388,6 +427,7 @@ public partial class Main : Node3D
         _rig.SetView(ArgFloat(_args, "cam-yaw", 45f), ArgFloat(_args, "cam-pitch", 50f), ArgFloat(_args, "cam-distance", 60f));
 
         if (scenario != null) PlayScenario(scenario);
+        else if (resumed != null) _noReplay = ""; // played back already, and recording on
         else
         {
             if (_netStart != null) StartSession();
@@ -412,7 +452,8 @@ public partial class Main : Node3D
         }
         _chunks.Init(_fog.World, _terrain, () => _rig.Camera.GlobalPosition);
         _terrain.SetFog(_fog.Texture, new Vector2(WorldX, WorldZ) * ChunkMesher.BlockSize);
-        if (setup.Computer)
+        if (resumed != null) _computer.AddRange(resumed.Computers); // caught up as the match played back
+        else if (setup.Computer)
             foreach (int p in _sim.Match.Players)
                 if (p != PlayerControl.LocalPlayer && PlaysHere(p))
                 {
@@ -507,6 +548,15 @@ public partial class Main : Node3D
         _hud.Init(_sim, _clock, _slice, _control, _lighting);
         _hud.ResultsPressed += () => ShowEndPanel(true);
         ShowNetStatus();
+        _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
+        _hud.SaveRequested += () => SaveGame(autosave: false);
+        _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
+        if (resumed != null)
+        {
+            _clock.Pause();
+            _hud.ShowSaved(resumed.Matches ? $"Carried on from {Clock(_sim.Tick)}, paused"
+                : "Saved with another version of the game: it plays on, but not as it would have");
+        }
         if (setup.TestMode)
         {
             _testPanel = new TestPanel { Name = "TestPanel" };
@@ -570,6 +620,12 @@ public partial class Main : Node3D
             }
         }
         if (ticks == MaxTicksPerFrame) _accumulator = Math.Min(_accumulator, step);
+        if (!_ended && _sim.Tick >= _nextAutosave)
+        {
+            _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
+            if (_session == null && _sim.Recording != null && !(_args.TryGetValue("autosave", out var autosave) && autosave is "off" or "0" or "false"))
+                SaveGame(autosave: true);
+        }
         _fog.Update();
         float alpha = (float)Math.Clamp(_accumulator / step, 0, 1);
         _lighting.UpdateFrame(alpha);
@@ -674,13 +730,7 @@ public partial class Main : Node3D
 
         if (_sim.Recording is { } log)
         {
-            var sides = new List<string>();
-            foreach (int p in match.Players)
-            {
-                bool computer = _computer.Exists(ai => ai.Player == p);
-                sides.Add($"{Name(p)} (player {p}{(p == me ? ", you" : computer ? ", computer" : "")})");
-            }
-            _replayPath = Replays.Save(log, $"{string.Join(" against ", sides)}: {outcome} at {time}",
+            _replayPath = Replays.Save(log, $"{Sides()}: {outcome} at {time}",
                 _args.TryGetValue("replays", out var folder) ? folder : null);
             if (_replayPath == null) _noReplay = "it could not be saved";
         }
@@ -728,6 +778,110 @@ public partial class Main : Node3D
         _ended = false;
         _replayPath = null;
         _noReplay = "";
+    }
+
+    /// <summary>Who plays whom, for a replay's or a saved game's first line.</summary>
+    private string Sides()
+    {
+        var sides = new List<string>();
+        int me = PlayerControl.LocalPlayer;
+        foreach (int p in _sim.Match.Players)
+        {
+            var computer = _computer.Find(ai => ai.Player == p);
+            sides.Add($"{_sim.Economy.Player(p).Faction.Name} (player {p}{(p == me ? ", you" : computer != null ? ", computer" : "")})");
+        }
+        return string.Join(" against ", sides);
+    }
+
+    private string? SavesDir => _args.TryGetValue("saves", out var dir) ? dir : null;
+
+    /// <summary>
+    /// Saves the match to carry on with later (issue #379): its log so far, with who plays, the computer players and
+    /// the state hash, in the saves folder; an autosave goes over the one autosave file.
+    /// </summary>
+    private void SaveGame(bool autosave)
+    {
+        if (_sim.Recording == null || _ended) return;
+        var log = MatchResume.Save(_sim, PlayerControl.LocalPlayer, _computer);
+        string time = Clock(_sim.Tick);
+        string? path = Replays.SaveGame(log, $"{Sides()} at {time}", SavesDir, autosave);
+        GD.Print(path != null ? $"Game saved to {path} at tick {_sim.Tick}, state hash {log.StateHash:X16}" : "The game could not be saved");
+        _hud.ShowSaved(path == null ? "The game could not be saved" : autosave ? $"Autosaved at {time}" : $"Saved at {time}");
+    }
+
+    /// <summary>
+    /// Starts carrying on with the saved game in <paramref name="path"/>: it is played back from the start, a few ticks a
+    /// frame, with a screen saying how far (see <see cref="ContinueResume"/>), and the match starts once it is there.
+    /// False if it cannot be (the problem is printed).
+    /// </summary>
+    private bool BeginResume(string path)
+    {
+        CommandLog log;
+        try
+        {
+            log = CommandLog.Parse(System.IO.File.ReadAllText(path));
+            if (log.You == null) throw new FormatException("it is a replay, not a saved game");
+            _resume = new MatchResume(log, _content);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or FormatException or InvalidOperationException)
+        {
+            GD.PrintErr($"Could not carry on with {path}: {e.Message}");
+            return false;
+        }
+        GD.Print($"Carrying on with {path}: playing it back to tick {_resume.Target}");
+        _startScreen?.QueueFree();
+        _startScreen = null;
+        _resumeScreen = new CanvasLayer { Layer = 20, Name = "ResumeScreen" };
+        AddChild(_resumeScreen);
+        var backdrop = new Panel { Theme = UiStyle.Theme };
+        var fill = UiStyle.Current.Fill.Darkened(0.45f);
+        backdrop.AddThemeStyleboxOverride("panel", UiStyle.Box(fill, fill));
+        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _resumeScreen.AddChild(backdrop);
+        var center = new CenterContainer { Theme = UiStyle.Theme };
+        center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _resumeScreen.AddChild(center);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 14);
+        center.AddChild(column);
+        _resumeText = Hud.MakeLabel("", 26);
+        _resumeText.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_resumeText);
+        _resumeBar = new ProgressBar { Name = "resume_bar", MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 22) };
+        column.AddChild(_resumeBar);
+        ShowResumeProgress();
+        return true;
+    }
+
+    /// <summary>A frame of playing a saved game back: as many ticks as fit in a few milliseconds, then the match once there.</summary>
+    private void ContinueResume()
+    {
+        var resume = _resume!;
+        var watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < 40 && !resume.Advance(20)) { }
+        ShowResumeProgress();
+        if (!resume.Done) return;
+        var log = resume.Sim.Recording!;
+        GD.Print($"Saved game played back to tick {resume.Sim.Tick}, state hash {resume.Sim.StateHash():X16} ({(resume.Matches ? "as saved" : "NOT as saved: the game changed since")})");
+        var levels = new AiLevel[Math.Max(log.Players, Rts.Sim.Simulation.WildPlayer)];
+        Array.Fill(levels, AiLevel.Normal);
+        foreach (var (player, level) in log.Computers) levels[player] = level;
+        var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
+            log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels);
+        _resume = null;
+        _resumeScreen?.QueueFree();
+        _resumeScreen = null;
+        _resumed = resume;
+        StartMatch(setup, fromMenu: true);
+    }
+
+    private void ShowResumeProgress()
+    {
+        var resume = _resume!;
+        double done = resume.Target > 0 ? 100.0 * resume.Sim.Tick / resume.Target : 100;
+        _resumeText!.Text = $"Carrying on from {Clock(resume.Target)}: playing the match back… {done:F0}%";
+        _resumeBar!.Value = done;
     }
 
     private string ScenarioDir => _args.TryGetValue("scenarios", out var dir) ? dir : ScenarioFolder;
@@ -894,7 +1048,7 @@ public partial class Main : Node3D
         if (_match == null) return $"screen=start {_startScreen?.Describe()}";
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
-        return $"tick={_sim.Tick} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
+        return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
