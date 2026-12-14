@@ -243,29 +243,105 @@ public class NetTests
         Assert.Equal(at + 10 * Turn, sims[0].Tick);
     }
 
-    [Fact]
-    public void A_player_who_drops_out_surrenders_and_the_match_goes_on()
+    /// <summary>Three PCs on one hub, peer k playing player k.</summary>
+    private static (LoopbackHub Hub, CommandLog Header, Simulation[] Sims, LockstepSession[] Sessions) ThreePeers()
     {
         var header = CommandLog.UsualStart(3, 256, 64, 256, players: 3);
         var setup = new NetSetup(header, NetSetup.OnePlayerEach(3, 3));
         var hub = new LoopbackHub(3);
         var sims = Enumerable.Range(0, 3).Select(_ => header.CreateSimulation()).ToArray();
         var sessions = Enumerable.Range(0, 3).Select(k => new LockstepSession(sims[k], hub.Links[k], setup)).ToArray();
+        return (hub, header, sims, sessions);
+    }
+
+    [Fact]
+    public void A_player_who_drops_out_and_stays_away_surrenders_and_the_match_goes_on()
+    {
+        var (hub, _, sims, sessions) = ThreePeers();
+        sessions[0].RejoinTurns = 20;
         RunAll(sessions, sims, 10 * Turn);
 
         hub.Drop(2);
         var left = new[] { sessions[0], sessions[1] };
         var leftSims = new[] { sims[0], sims[1] };
+        RunAll(left, leftSims, 20 * Turn);
+        // Away, not gone: the match goes on without waiting, and their side is still in it.
+        Assert.Equal(20 * Turn, sims[1].Tick);
+        Assert.True(sessions[0].IsAway(2));
+        Assert.True(sessions[1].IsAway(2));
+        Assert.Equal(sessions[0].AwaySince(2), sessions[1].AwaySince(2));
+        Assert.True(sims[1].Match.InPlay(2));
+
         RunAll(left, leftSims, 40 * Turn);
 
         Assert.Equal(40 * Turn, sims[0].Tick);
         Assert.Equal(40 * Turn, sims[1].Tick);
         Assert.True(sessions[0].HasLeft(2));
         Assert.True(sessions[1].HasLeft(2));
+        Assert.False(sessions[1].IsAway(2));
         Assert.False(sims[0].Match.InPlay(2));
         Assert.False(sims[1].Match.InPlay(2));
         Assert.True(sims[0].Match.InPlay(1));
         Assert.Equal(sims[0].StateHash(), sims[1].StateHash());
+    }
+
+    [Fact]
+    public void A_player_who_drops_out_can_rejoin_catch_up_and_play_on()
+    {
+        var (hub, header, sims, sessions) = ThreePeers();
+        sessions[0].Say("Host", "before the drop");
+        RunAll(sessions, sims, 10 * Turn);
+        hub.Drop(2);
+        RunAll(new[] { sessions[0], sessions[1] }, new[] { sims[0], sims[1] }, 30 * Turn);
+        Assert.True(sessions[1].IsAway(2));
+
+        // Back, on a fresh game: it plays the match through from the start to where the others are.
+        int n = hub.Rejoin(2);
+        Assert.Equal(1, n);
+        sims[2] = header.CreateSimulation();
+        sessions[2] = new LockstepSession(sims[2], hub.Links[2], sessions[0].Setup, rejoin: n);
+        Assert.True(sessions[2].CatchingUp);
+        Assert.False(sessions[2].Pause()); // no pause while catching up
+        RunAll(sessions, sims, 60 * Turn);
+
+        Assert.All(sims, s => Assert.Equal(60 * Turn, s.Tick));
+        Assert.False(sessions[2].CatchingUp);
+        Assert.False(sessions[0].IsAway(2));
+        Assert.False(sessions[1].IsAway(2));
+        Assert.True(sims[0].Match.InPlay(2));
+        Assert.Equal(sims[0].StateHash(), sims[2].StateHash());
+        Assert.Equal(sims[1].StateHash(), sims[2].StateHash());
+        Assert.Contains(sessions[2].Chat, c => c.Text == "before the drop"); // the chat so far comes back too
+
+        // Its orders count again, on every PC (a surrender is the plainest to see).
+        sessions[2].Issue(new SurrenderCommand(2));
+        RunAll(sessions, sims, 70 * Turn);
+        Assert.All(sims, s => Assert.False(s.Match.InPlay(2)));
+        Assert.Equal(sims[0].StateHash(), sims[2].StateHash());
+        Assert.Equal(sims[1].StateHash(), sims[2].StateHash());
+        Assert.All(sessions, s => Assert.Equal(-1, s.DesyncTurn));
+    }
+
+    [Fact]
+    public void A_player_can_drop_and_rejoin_more_than_once()
+    {
+        var (hub, header, sims, sessions) = ThreePeers();
+        for (int time = 1; time <= 2; time++)
+        {
+            RunAll(sessions, sims, (time * 40 - 20) * Turn);
+            hub.Drop(2);
+            RunAll(new[] { sessions[0], sessions[1] }, new[] { sims[0], sims[1] }, time * 40 * Turn);
+            int n = hub.Rejoin(2);
+            Assert.Equal(time, n);
+            sims[2] = header.CreateSimulation();
+            sessions[2] = new LockstepSession(sims[2], hub.Links[2], sessions[0].Setup, rejoin: n);
+        }
+        RunAll(sessions, sims, 120 * Turn);
+
+        Assert.All(sims, s => Assert.Equal(120 * Turn, s.Tick));
+        Assert.False(sessions[2].CatchingUp);
+        Assert.Equal(sims[0].StateHash(), sims[2].StateHash());
+        Assert.Equal(sims[1].StateHash(), sims[2].StateHash());
     }
 
     [Fact]
@@ -377,6 +453,58 @@ public class NetTests
         }
 
         Assert.True(session.HostLost);
+    }
+
+    [Fact]
+    public void A_dropped_player_rejoins_over_tcp_under_the_same_name()
+    {
+        var header = Header();
+        using var host = new TcpHost(0, 7, maxClients: 1);
+        var first = TcpJoin.Connect("127.0.0.1", host.Port, 7, "Bo");
+        var wait = Stopwatch.StartNew();
+        while (host.Joined.Count < 1 && wait.ElapsedMilliseconds < 5000) Thread.Sleep(5);
+        var setup = new NetSetup(header, NetSetup.OnePlayerEach(2, 2));
+        host.Start(setup);
+        NetSetup? got = null;
+        while ((got = first.TryStart()) == null && wait.ElapsedMilliseconds < 5000) Thread.Sleep(5);
+        var sims = new[] { header.CreateSimulation(), header.CreateSimulation() };
+        var sessions = new[] { new LockstepSession(sims[0], host, setup), new LockstepSession(sims[1], first, got!) };
+
+        void Run(long goal, bool both)
+        {
+            while ((sims[0].Tick < goal || (both && sims[1].Tick < goal)) && wait.ElapsedMilliseconds < 60_000)
+            {
+                bool moved = sessions[0].Advance((int)Math.Min(20, goal - sims[0].Tick)) > 0;
+                if (both && sims[1].Tick < goal) moved |= sessions[1].Advance((int)Math.Min(200, goal - sims[1].Tick)) > 0;
+                if (!moved) Thread.Sleep(1);
+            }
+        }
+        Run(10 * Tps, both: true);
+        first.Dispose(); // the connection drops
+        while (!sessions[0].IsAway(1) && wait.ElapsedMilliseconds < 10_000)
+        {
+            sessions[0].Advance(4);
+            Thread.Sleep(2);
+        }
+        Assert.True(sessions[0].IsAway(1));
+        Run(20 * Tps, both: false); // the host plays on alone
+
+        // Someone else cannot take the seat; the same name can.
+        var e = Assert.Throws<System.IO.IOException>(() => TcpJoin.Connect("127.0.0.1", host.Port, 7, "Cy"));
+        Assert.Contains("already started", e.Message);
+        using var again = TcpJoin.Connect("127.0.0.1", host.Port, 7, "Bo");
+        Assert.Equal(1, again.Peer);
+        Assert.Equal(1, again.Rejoin);
+        while ((got = again.TryStart()) == null && wait.ElapsedMilliseconds < 10_000) Thread.Sleep(5);
+        sims[1] = got!.Header.CreateSimulation();
+        sessions[1] = new LockstepSession(sims[1], again, got, again.Rejoin);
+        Run(40 * Tps, both: true);
+
+        Assert.Equal(40 * Tps, sims[0].Tick);
+        Assert.Equal(40 * Tps, sims[1].Tick);
+        Assert.False(sessions[1].CatchingUp);
+        Assert.False(sessions[0].IsAway(1));
+        Assert.Equal(sims[0].StateHash(), sims[1].StateHash());
     }
 
     [Fact]

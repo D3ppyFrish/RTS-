@@ -276,7 +276,9 @@ again from the saved log in a second process, and uploads the log and hash trace
 its final state hash, which must match (`--seed`, `--world`, default 256x64x256, `--fog`, `--minutes`, default 5, and
 one `--levels`). `scripts/net-match.sh` runs them on localhost; CI plays three PCs and four players for 5 minutes.
 In the game, `--net-host` (with `--net-port=N` and `--net-peers=N`) opens the host's lobby and starts once that many are
-in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does.
+in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does. Joining a match that has started
+under the name of a player whose connection was lost rejoins it (issue #400), as `scripts/ui-rejoin-screenshots.sh`
+does.
 
 ### Scripted input
 
