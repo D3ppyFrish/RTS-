@@ -959,6 +959,17 @@ its commands played back ends the same. An order of the player's always comes fi
   is most likely out of its reach as well. A worker that gives up again and again is most likely stuck,
   in a pit say: from its second failure in a row it waits 10 seconds before looking again, then 20, 40
   and at most 60, instead of switching between idle and working.
+- **Automatic caravans** (#393; `AutomationSystem.Caravans.cs`): J makes selected caravans automatic too, and Shift+J
+  covers caravans like workers (those you have, and those trained while it is on). Once a second an idle automatic
+  caravan looks at every place it may trade: each city-state town not held by an enemy of yours (a player you have
+  no truce with) and not at feud with you, and each trade deal partner's finished town hall far enough off to pay
+  (see [Trade deals](#trade-deals)), where your storage holds a whole load you can spare. It takes the one with the
+  fewest of your caravans already trading there, so caravans spread over the routes; ties go to the shortest route,
+  then to towns before halls, then the lowest id. It then trades there as if you had sent it. An automatic caravan
+  never takes a load that would leave you with less than 100 of that good (`EconomySystem.CaravanReserve`): it waits
+  on its route instead, so trade never empties the town. Moving or stopping it holds it until it is made automatic
+  again or sent to trade; one you send to a route by hand keeps that route. Computer players don't use automatic
+  caravans (they run their own, below).
 - **Work priorities** (`PriorityCommand`, `DefaultPriorityCommand`, Ctrl+J): each worker has a priority
   list, the kinds of work it takes on its own, top first: build, farm, smelt, supply storehouses (below), gather what's needed most
   (the rule above), or gather one good (food, wood, stone, iron ore or coal; iron ore and coal then even
