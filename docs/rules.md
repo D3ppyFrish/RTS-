@@ -4173,9 +4173,25 @@ at once as they say (seed 1234 unless given, the computer only with `--ai`, fog 
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
 you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows
-Victory, Defeat or Draw, how it came about, the match time and the seed. Look around hides it (the
-button under the top bar, now Results, brings it back), New match goes back to the start screen and
-Quit leaves.
+Victory, Defeat or Draw, how it came about, the match time and the seed, and the match's statistics (below). Look
+around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
+and Quit leaves.
+
+### Match statistics
+
+`src/Sim/MatchStats.cs` (`Simulation.Stats`, issue #388, `MatchStatsTests`) keeps how each side's match went. Every 30
+seconds of match time (`MatchStats.SampleTicks`), from the first tick, and on the tick the match ends, it takes a sample
+of every player in the match: workers alive, soldiers alive (every fighting unit, tamed monsters included; caravans,
+carts and ships are neither), finished buildings, goods in storage, goods gathered and spent so far, units killed so far
+(rivals' and monsters), units lost so far and techs researched. Over the whole match it also counts the units each side
+trained, the buildings it finished and the finished buildings it lost (knocked down, burned, fallen in or captured).
+Once the match is over it takes no more samples. It only reads the game, so it is not in the state hash, and a replay or
+a saved game played back builds the same statistics again.
+
+The end of match panel shows a row per side, in their colour, with units trained, the biggest army (the most soldiers
+in any sample), kills, losses, goods gathered and spent, buildings built and lost, and techs, and under it a line graph
+of the match, one line per side, with buttons for Army, Workers, Goods gathered and Kills (`MatchStatsView`). The match
+runner prints the same table with `--stats`.
 
 Every match from the usual start is recorded as it is played: `Simulation.Recording` keeps each command
 on the tick it is carried out (automation's own orders are left out, since a replay gives them again),

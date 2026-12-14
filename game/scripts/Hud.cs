@@ -530,6 +530,7 @@ public partial class Hud : CanvasLayer
         {
             int index = i;
             var b = MakeButton(GameClock.Label(GameClock.Speeds[i]));
+            b.Name = $"speed_{i}"; // for scripted input: speed_3 is 4x
             b.Pressed += () => _clock.SetSpeed(index, resume: true);
             row.AddChild(b);
             _speedButtons.Add(b);

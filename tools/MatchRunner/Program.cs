@@ -30,6 +30,9 @@ using Rts.Sim.Replay;
 //     --standings         with --ai: print at the end each player's faction, when it went out (or that it
 //                         is still in), and its workers, soldiers, their power and its buildings (for
 //                         balancing several factions in a free-for-all, issue #324)
+//     --stats             print each player's match statistics at the end of the first run (units
+//                         trained, biggest army, kills, losses, goods gathered and spent, buildings
+//                         finished and lost, techs; issue #388)
 //     --trace             with --ai: print every minute what each player has (workers, soldiers and their
 //                         worth, goods, buildings, housing) and what its army is doing
 //     --seed=N            seed for a generated match (default 1234)
@@ -298,6 +301,7 @@ try
             var m = sim.Match;
             Console.WriteLine("Result: " + (m.Winner >= 0 ? $"player {m.Winner} won{(m.ByDominion ? " by dominion" : m.ByAscendancy ? " by ascendancy" : "")} at {Clock(m.EndTick)}"
                 : m.Over ? $"a draw at {Clock(m.EndTick)}" : "nobody has won"));
+            if (opts.ContainsKey("stats")) Console.Write(sim.Stats.Report());
         }
         if (aiWinner is int won && (sim.Match.Winner != won || sim.Match.EndTick != aiEnd))
         {

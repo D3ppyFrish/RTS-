@@ -820,7 +820,7 @@ public partial class Main : Node3D
 
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me);
         _endPanel.NewMatchPressed += NewMatch;
         _endPanel.Closed += () => ShowEndPanel(false);
         _hud.MatchOver = true;
