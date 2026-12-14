@@ -1152,7 +1152,7 @@ public partial class Main : Node3D
     public string DescribeUi()
     {
         if (_editor != null) return $"screen=editor {_editor.Describe()}";
-        if (_match == null) return $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
+        if (_match == null) return _lobby != null ? $"screen=lobby lobby_talk={_lobby.TalkCount}" : $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
