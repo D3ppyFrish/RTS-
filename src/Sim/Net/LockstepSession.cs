@@ -63,6 +63,11 @@ public sealed class LockstepSession
         _leftAt = Enumerable.Repeat(long.MaxValue, setup.Peers).ToArray();
         _lastTurnFrom = Enumerable.Repeat((long)InputDelay - 1, setup.Peers).ToArray();
         _pausesLeft = Enumerable.Repeat(PausesPerPeer, setup.Peers).ToArray();
+        // Orders the game schedules go out with this PC's batches; those for players it does not play are dropped.
+        sim.Outbox = c =>
+        {
+            if (Array.IndexOf(_controls[Peer], c.PlayerId) >= 0) Issue(c);
+        };
     }
 
     public NetSetup Setup { get; }
@@ -219,7 +224,7 @@ public sealed class LockstepSession
         {
             if (_leftAt[k] == Turn)
                 foreach (int p in _controls[k])
-                    _sim.Schedule(_sim.Tick, new SurrenderCommand(p));
+                    _sim.Enqueue(_sim.Tick, new SurrenderCommand(p));
             if (Turn >= _leftAt[k] || batch[k] is not { } entries) continue;
             var commands = new List<string>();
             foreach (var entry in entries)
@@ -247,7 +252,7 @@ public sealed class LockstepSession
             }
             foreach (var c in parsed)
                 if (Array.IndexOf(_controls[k], c.PlayerId) >= 0) // a peer gives orders only for its own players
-                    _sim.Schedule(_sim.Tick, c);
+                    _sim.Enqueue(_sim.Tick, c);
         }
     }
 

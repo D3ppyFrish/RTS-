@@ -124,6 +124,22 @@ public class NetTests
     }
 
     [Fact]
+    public void Orders_the_game_schedules_go_out_through_the_session()
+    {
+        var (_, sims, sessions) = TwoPeers();
+        int unit = UnitOf(sims[1], 1);
+        var start = sims[1].Units.X[unit];
+        // The game gives orders with Simulation.Schedule; in a networked match they travel instead of landing at once.
+        sims[1].Schedule(sims[1].Tick, new MoveCommand(1, new[] { sims[1].Units.Id[unit] }, start.FloorToInt() + 12, sims[1].Units.Z[unit].FloorToInt()));
+        sims[1].Schedule(sims[1].Tick, new StopCommand(0, new[] { sims[0].Units.Id[UnitOf(sims[0], 0)] })); // not this PC's player: dropped
+
+        RunAll(sessions, sims, 40 * Turn);
+
+        Assert.NotEqual(start, sims[0].Units.X[unit]);
+        Assert.Equal(sims[0].StateHash(), sims[1].StateHash());
+    }
+
+    [Fact]
     public void Computer_players_on_two_pcs_play_the_same_match()
     {
         var header = Header();

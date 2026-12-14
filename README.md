@@ -45,6 +45,7 @@ scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, 
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
+scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
 scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
@@ -260,6 +261,14 @@ They also send their raiders at the city-states' totems, send idle caravans to t
 mercenaries where they hold the town.
 CI runs `scripts/determinism.sh` on every PR and push: it replays the match twice in one process and
 again from the saved log in a second process, and uploads the log and hash traces.
+
+**Networked matches** (issue #382): `--net-host=PORT` (0 for any free port) hosts a match and waits for `--peers=N`
+(default 2) PCs in all; `--net-join=ADDR:PORT` joins it. Each PC's computer players play its own players through a
+`LockstepSession` (peer k plays player k, the host the players past the last peer of `--players`), and each prints
+its final state hash, which must match (`--seed`, `--world`, default 256x64x256, `--fog`, `--minutes`, default 5, and
+one `--levels`). `scripts/net-match.sh` runs them on localhost; CI plays three PCs and four players for 5 minutes.
+In the game, `--net-host` (with `--net-port=N` and `--net-peers=N`) opens the host's lobby and starts once that many are
+in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does.
 
 ### Scripted input
 
