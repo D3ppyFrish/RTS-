@@ -45,6 +45,7 @@ public partial class Hud : CanvasLayer
     private bool _dayIsNight;
     private Button _pauseButton = null!;
     private readonly List<Button> _speedButtons = new();
+    private Button _soundButton = null!;
     private Control _pausedBanner = null!;
     private Label _pausedHint = null!;
     private VSlider _slider = null!;
@@ -301,6 +302,13 @@ public partial class Hud : CanvasLayer
         SetTabs(ControlsOpen, BuildOpen);
     }
 
+    /// <summary>Steps the sound on, quiet, off (see <see cref="Sound.SoundSettings"/>).</summary>
+    private void StepSound()
+    {
+        Sound.SoundSettings.Step();
+        _soundButton.Text = Sound.SoundSettings.Label;
+    }
+
     private void SetTabs(bool controls, bool build)
     {
         bool changed = controls != ControlsOpen || build != BuildOpen;
@@ -337,6 +345,7 @@ public partial class Hud : CanvasLayer
         if (key.Keycode == Key.F4) SetTabs(!ControlsOpen, BuildOpen);
         else if (key.Keycode == Key.F5) SetTabs(ControlsOpen, !BuildOpen);
         else if (key.Keycode == Key.F10 && !MatchOver && CannotSave == null) SaveRequested?.Invoke();
+        else if (key.Keycode == Key.F12) StepSound();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -569,11 +578,21 @@ public partial class Hud : CanvasLayer
         _saveButton.CustomMinimumSize = new Vector2(_surrenderButton.GetCombinedMinimumSize().X, 0);
         corner.AddChild(_surrenderButton);
         corner.AddChild(_saveButton);
+        // Sound (issue #386): steps on, quiet and off (also F12), kept between matches.
+        Sound.SoundSettings.Load();
+        _soundButton = MakeButton(Sound.SoundSettings.Label);
+        _soundButton.Name = "sound_button";
+        _soundButton.ToggleMode = false;
+        _soundButton.AddThemeFontSizeOverride("font_size", 14);
+        _soundButton.TooltipText = "[F12] Sound on, quiet or off";
+        _soundButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        _soundButton.Pressed += StepSound;
+        corner.AddChild(_soundButton);
         _savedLabel = MakeLabel("", 14);
         _savedLabel.Name = "saved_label";
         _savedLabel.HorizontalAlignment = HorizontalAlignment.Right;
         _savedLabel.Visible = false;
-        Place(_savedLabel, Control.LayoutPreset.TopRight, -14, 132);
+        Place(_savedLabel, Control.LayoutPreset.TopRight, -14, 172);
         _savedLabel.GrowHorizontal = Control.GrowDirection.Begin;
         root.AddChild(_savedLabel);
 

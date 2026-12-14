@@ -153,6 +153,7 @@ Controls:
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
+| F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
 | T | terrain tool, for trying things out (not in matches from the start screen): left click digs a block, right click places stone (T or Esc to leave) |
@@ -209,6 +210,20 @@ and, in the hills about halfway between the starts, the one dusk tree: a huge ba
 cyan cracks and a skull at its foot, standing in purple mist and guarded by the Dusk Warden. Once the warden
 is gone, right-click the tree with battle priests to heal it (it grows a violet canopy and one priest gets
 the Dusk Staff), or, as the Orcs, with fighters to hack it down.
+
+**Sound** (`game/scripts/Sound/`, issue #386). Every sound is made by the game itself when the first match
+starts, so there are no sound files. You hear what you can see, from where it happens: sounds pan left and
+right with the camera and fade the further off they are and the higher you zoom out. Blades clash, spears
+stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
+fall from murder holes. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
+hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
+thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
+Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
+rain hisses, and fire crackles near the camera. Your alerts sound wherever the camera is: a war horn when your
+units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
+when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
+a town or a site is lost, and a rising horn when you take or bring down one of the enemy's. F12, or the Sound
+button at the top right, steps the sound on, quiet and off. Levels are first guesses for playtesting.
 
 Units in the woods stay in view: the leaves that would hide a unit you can see (yours, or another's in your
 sight) turn see-through over it, so you can see it and click it under the trees. The leaves still cast their shade.

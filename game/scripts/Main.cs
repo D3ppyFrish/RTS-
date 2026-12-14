@@ -102,6 +102,7 @@ namespace Rts.Game;
 ///   --load=PATH           carry on with a saved game (issue #379): played back to where it was saved, paused
 ///   --saves=DIR           save and list saved games in DIR instead of user://saves
 ///   --autosave=off        no autosave every five minutes of a match
+///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds)
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
 ///   --detail-distance=M   how near the camera (metres, default 40) units are drawn detailed
@@ -185,6 +186,7 @@ public partial class Main : Node3D
     private OreRenderer _oreRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
+    private Sound.Sounds _sounds = null!;
     private PlayerControl _control = null!;
     private Hud _hud = null!;
     private GameClock _clock = new();
@@ -462,6 +464,11 @@ public partial class Main : Node3D
         _ambience = new Ambience();
         _match.AddChild(_ambience);
         _ambience.Init(_sim, _fog, _rig, _lighting, _terrain);
+        // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
+        if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
+        _sounds = new Sound.Sounds();
+        _match.AddChild(_sounds);
+        _sounds.Init(_sim, _fog, _rig);
         _unitRenderer = new UnitRenderer();
         _match.AddChild(_unitRenderer);
         _unitRenderer.Init(_sim, _fog);
@@ -595,6 +602,7 @@ public partial class Main : Node3D
             foreach (var ai in _computer) ai.Think(_sim, _issue);
             _sim.Step();
             _fallingRenderer.AfterTick();
+            _sounds.AfterTick();
             _accumulator -= step;
             ticks++;
             if (!_ended && Decided())
@@ -614,6 +622,7 @@ public partial class Main : Node3D
         float alpha = (float)Math.Clamp(_accumulator / step, 0, 1);
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
+        _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -1035,7 +1044,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "");
     }
 
