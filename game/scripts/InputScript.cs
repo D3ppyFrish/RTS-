@@ -15,6 +15,8 @@ namespace Rts.Game;
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
 ///   key SPEC[*N]         press and release a key N times: space, pagedown, t, 1, ctrl+1, minus, ...
+///   type TEXT            type TEXT into the focused text box (the chat line after "key enter")
+///   waitchat N           wait until a networked match's chat has N messages (gives up after a minute)
 ///   mouse X,Y            move the mouse (dragging if a button is held)
 ///   down X,Y [right]     press a mouse button (left by default); "here" for X,Y: where the mouse is
 ///   up X,Y [right]       release it
@@ -153,6 +155,14 @@ public sealed class InputScript
                 _untilLeft = 3600;
                 return false;
             }
+            case "waitchat":
+            {
+                int n = Int(parts, 1, 1);
+                _until = () => main.NetChatCount >= n;
+                _untilWhat = $"{n} chat messages";
+                _untilLeft = 3600;
+                return false;
+            }
             case "waitfile":
             {
                 string path = parts.Length > 1 ? parts[1] : "";
@@ -164,6 +174,15 @@ public sealed class InputScript
             case "key":
                 PressKey(parts[1]);
                 return false;
+            case "type":
+            {
+                // Types the rest of the step into the focused text box, letter by letter (the chat line).
+                string text = step.TrimStart()[4..].TrimStart();
+                foreach (char ch in text)
+                    foreach (bool pressed in new[] { true, false })
+                        Input.ParseInputEvent(new InputEventKey { Unicode = ch, Pressed = pressed });
+                return false;
+            }
             case "mouse":
                 MoveMouse(Point(parts[1]));
                 return false;
@@ -420,6 +439,7 @@ public sealed class InputScript
     private static Key KeyFromName(string n) => n switch
     {
         "space" => Key.Space,
+        "enter" or "return" => Key.Enter,
         "pagedown" or "pgdn" => Key.Pagedown,
         "pageup" or "pgup" => Key.Pageup,
         "home" => Key.Home,

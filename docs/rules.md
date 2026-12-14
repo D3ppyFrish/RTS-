@@ -4288,6 +4288,13 @@ and only the players' orders travel, so a match of thousands of units sends a fe
 - **Pauses**: each player has 3 pauses (`PausesPerPeer`, the design doc's "a limited number of pauses per player").
   Space or the Pause button calls one: it goes out with your next batch and stops every PC at the end of that turn.
   Anyone can end a pause, which costs nothing. Orders given while paused go out once it ends.
+- **Chat** (`NetChat`, `LockstepSession.Say`/`Chat`; game: `ChatBox.cs`, `NetLobby.cs`; issue #396): players talk,
+  in the lobby while waiting for the host and during the match, to strike a trade deal or a truce. In a match, Enter
+  opens a line at the bottom left and Enter sends it to everyone (Esc closes it); messages show over the map with the
+  sender's name in their colour and fade after 20 seconds, and the last 8 show again while the line is open. In the
+  lobby the line sits under the sides. A message is one line of at most 160 letters, sent at once as `chat NAME TEXT`
+  beside the turns: it is not an order, waits for no turn, goes through while the match is paused or waiting, and
+  never touches the simulation or the replay.
 - **Speed**: agreed at the start (1x from the start screen); the speed keys and buttons do nothing in a networked match.
 - **Leaving**: a player whose connection is lost surrenders at the turn after the last batch the host passed on
   (the host tells everyone, `left PEER TURN`), and the match goes on for the rest. A player who is out (lost, or

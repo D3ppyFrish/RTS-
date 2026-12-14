@@ -163,6 +163,7 @@ Controls:
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
+| Enter | in a networked match, talk: opens the chat line at the bottom left; Enter sends to everyone, Esc closes it. Messages show over the map in the sender's colour for 20 seconds (see [Multiplayer](rules.md#multiplayer)) |
 | F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |

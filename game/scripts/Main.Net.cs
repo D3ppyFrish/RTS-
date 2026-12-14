@@ -15,6 +15,7 @@ public partial class Main
     private LockstepSession? _session;
     private INetLink? _netLink;
     private NetStatus? _netStatus;
+    private ChatBox? _chat;
 
     /// <summary>
     /// Shows the lobby: hosting <paramref name="setup"/>'s match (on --net-port or the usual port), or with
@@ -86,7 +87,13 @@ public partial class Main
         _netStatus = new NetStatus { Name = "NetStatus" };
         _match!.AddChild(_netStatus);
         _netStatus.Init(_sim, _session);
+        _chat = new ChatBox { Name = "ChatBox" };
+        _match.AddChild(_chat);
+        _chat.Init(_session, NetName);
     }
+
+    /// <summary>The name this PC goes by in a networked match: the lobby's and the chat's.</summary>
+    internal static string NetName => System.Environment.UserName;
 
     /// <summary>
     /// A frame of a networked match: the ticks the clock allows, as far as the other PCs' orders let the session
@@ -119,6 +126,7 @@ public partial class Main
     {
         _session = null;
         _netStatus = null;
+        _chat = null;
         _netLink?.Dispose();
         _netLink = null;
     }
@@ -126,5 +134,8 @@ public partial class Main
     /// <summary>For scripted tests: true while a pause holds the networked match.</summary>
     public bool NetPaused => _session?.Paused ?? false;
 
-    private string DescribeNet() => _netStatus != null ? " " + _netStatus.Describe() : "";
+    /// <summary>For scripted tests: messages in a networked match's chat so far.</summary>
+    public int NetChatCount => _session?.Chat.Count ?? 0;
+
+    private string DescribeNet() => (_netStatus != null ? " " + _netStatus.Describe() : "") + (_chat != null ? " " + _chat.Describe() : "");
 }

@@ -18,7 +18,8 @@ namespace Rts.Sim.Net;
 /// Lines on a connection: a client first sends <c>hello rts-net VERSION CONTENTHASH NAME</c>; the host answers
 /// <c>welcome PEER</c> or <c>refuse REASON</c>. Once the match starts, the host sends each client its
 /// <see cref="NetSetup.StartMessage"/>. After that a client's lines are its own messages, and the host's lines to a
-/// client are <c>FROM MESSAGE</c>, its own and the other clients' messages.
+/// client are <c>FROM MESSAGE</c>, its own and the other clients' messages. Messages are passed on before the match
+/// starts too, so the lobby can talk (<see cref="NetChat"/>).
 /// </summary>
 public sealed class TcpHost : INetLink
 {
@@ -301,6 +302,7 @@ public sealed class TcpJoin : INetLink
                 _setup = setup;
                 return setup;
             }
+            else Take(line); // the lobby's chat, read through TryReceive
         }
         return null;
     }
@@ -314,15 +316,14 @@ public sealed class TcpJoin : INetLink
         }
     }
 
+    /// <summary>
+    /// The next message that came in. Before the match starts only what <see cref="TryStart"/> has read comes out
+    /// (the lobby's chat), so call that first; the lines after the start message wait for the match.
+    /// </summary>
     public bool TryReceive(out NetEvent e)
     {
-        if (_setup == null)
-        {
-            e = default;
-            return false;
-        }
-        // Lines read before the match started (but after its start message) wait in the first queue.
-        while (_lines.TryDequeue(out var line)) Take(line);
+        if (_setup != null)
+            while (_lines.TryDequeue(out var line)) Take(line);
         return _inbox.TryDequeue(out e);
     }
 

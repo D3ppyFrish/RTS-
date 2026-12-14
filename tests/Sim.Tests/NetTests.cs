@@ -378,4 +378,91 @@ public class NetTests
 
         Assert.True(session.HostLost);
     }
+
+    [Fact]
+    public void Chat_is_one_clean_line_of_at_most_160_letters()
+    {
+        Assert.Equal("hello there friend", NetChat.Clean("  hello\tthere \n\r friend\u0007 "));
+        Assert.Equal("", NetChat.Clean(" \n\t "));
+        Assert.Null(NetChat.Format("Ria", "   "));
+        string longText = NetChat.Clean(new string('a', 500));
+        Assert.Equal(NetChat.MaxLength, longText.Length);
+        Assert.Equal("chat RiaTwo truce?", NetChat.Format("Ria Two", "truce?"));
+        Assert.True(NetChat.TryRead(2, "chat Bo want a truce?", out var line));
+        Assert.Equal(new ChatLine(2, "Bo", "want a truce?"), line);
+        Assert.False(NetChat.TryRead(2, "turn 4 -", out _));
+        Assert.False(NetChat.TryRead(2, "chat Bo", out _));
+    }
+
+    [Fact]
+    public void Chat_reaches_every_pc_and_leaves_the_match_alone()
+    {
+        var header = CommandLog.UsualStart(3, 256, 64, 256, players: 3);
+        var setup = new NetSetup(header, NetSetup.OnePlayerEach(3, header.Players));
+        var hub = new LoopbackHub(3);
+        var sims = Enumerable.Range(0, 3).Select(_ => header.CreateSimulation()).ToArray();
+        var sessions = Enumerable.Range(0, 3).Select(k => new LockstepSession(sims[k], hub.Links[k], setup)).ToArray();
+        var alone = header.CreateSimulation();
+
+        RunAll(sessions, sims, 10 * Turn);
+        Assert.True(sessions[1].Say("Bo", "truce for 5 minutes?"));
+        Assert.False(sessions[1].Say("Bo", " \n "));
+        RunAll(sessions, sims, 20 * Turn);
+        Assert.True(sessions[0].Pause());
+        RunAll(sessions, sims, 30 * Turn);
+        Assert.All(sessions, s => Assert.True(s.Paused));
+        // While paused, nothing runs, but talk still goes through.
+        Assert.True(sessions[2].Say("Ria", "deal"));
+        foreach (var s in sessions) s.Poll();
+
+        foreach (var s in sessions)
+            Assert.Equal(new[] { new ChatLine(1, "Bo", "truce for 5 minutes?"), new ChatLine(2, "Ria", "deal") }, s.Chat);
+        long tick = sims[0].Tick;
+        Assert.All(sims, sim => Assert.Equal(tick, sim.Tick));
+        alone.Run((int)tick);
+        Assert.All(sims, sim => Assert.Equal(alone.StateHash(), sim.StateHash()));
+        Assert.All(sessions, s => Assert.Equal(-1, s.DesyncTurn));
+    }
+
+    [Fact]
+    public void The_lobby_talks_over_tcp_before_the_match_starts()
+    {
+        ulong hash = Rts.Sim.Content.ContentDb.Default.Hash;
+        using var host = new TcpHost(0, hash, maxClients: 2);
+        using var one = TcpJoin.Connect("127.0.0.1", host.Port, hash, "One");
+        using var two = TcpJoin.Connect("127.0.0.1", host.Port, hash, "Two");
+        var wait = Stopwatch.StartNew();
+        while (host.Joined.Count < 2 && wait.ElapsedMilliseconds < 5000) Thread.Sleep(5);
+
+        host.Send(NetChat.Format("Host", "ready?")!);
+        one.Send(NetChat.Format("One", "yes")!);
+        var heard = new Dictionary<string, List<ChatLine>> { ["host"] = new(), ["one"] = new(), ["two"] = new() };
+        void Read(string who, INetLink link, TcpJoin? join)
+        {
+            Assert.Null(join?.TryStart());
+            while (link.TryReceive(out var e))
+                if (e.Message != null && NetChat.TryRead(e.From, e.Message, out var line)) heard[who].Add(line);
+        }
+        while ((heard["host"].Count < 1 || heard["one"].Count < 1 || heard["two"].Count < 2) && wait.ElapsedMilliseconds < 10_000)
+        {
+            Read("host", host, null);
+            Read("one", one, one);
+            Read("two", two, two);
+            Thread.Sleep(5);
+        }
+
+        Assert.Equal(new[] { new ChatLine(1, "One", "yes") }, heard["host"]);
+        Assert.Equal(new[] { new ChatLine(0, "Host", "ready?") }, heard["one"]);
+        Assert.Equal(2, heard["two"].Count);
+        Assert.Contains(new ChatLine(0, "Host", "ready?"), heard["two"]);
+        Assert.Contains(new ChatLine(1, "One", "yes"), heard["two"]);
+
+        // The match still starts for everyone after the talk.
+        var header = CommandLog.UsualStart(3, 256, 64, 256, players: 3);
+        host.Start(new NetSetup(header, NetSetup.OnePlayerEach(3, 3)));
+        NetSetup? got = null;
+        while ((got = two.TryStart()) == null && wait.ElapsedMilliseconds < 15_000) Thread.Sleep(5);
+        Assert.NotNull(got);
+        Assert.Equal(2, two.Peer);
+    }
 }
