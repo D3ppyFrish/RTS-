@@ -138,6 +138,7 @@ public sealed partial class AiPlayer
                 foreach (var c in m.Cost)
                     gold |= c.Good == Good.Gold;
         }
+        gold |= _hall != null && GreatWorkDef(sim) is { } work && Price(work.Cost, Good.Gold) > 0 && !sim.Economy.HasGreatWork(Player); // for its great work
         if (gold && sim.Economy.Stock(Player, Good.Gold) < PassGoldWanted) return Good.Gold;
         bool smelter = false;
         foreach (var b in sim.Buildings.All)
