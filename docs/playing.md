@@ -44,7 +44,10 @@ the top bar counts down (see [Ascendancy and great works](rules.md#ascendancy-an
 the start screen, the dark power under the Heartscar, at the heart of the land, wakes 45 minutes in (sooner if you dig
 near it): corrupted ground spreads from it and hurts your units on it, and broods of corrupted beasts come for your
 town hall every few minutes. The dark power button in the top bar counts down to it and to each next stage; click it
-to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
+to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). Before it wakes, omens of its
+waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
+beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
+[Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).

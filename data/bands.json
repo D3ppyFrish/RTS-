@@ -6,6 +6,7 @@
 //   lore: what they tell of how they came to be out here
 //   workers: how many join, as workers of the player's own faction
 //   goods: what they bring with them, put into the player's storage nearest the camp
+//   omen: true for a band only an omen of the waking brings (see data/omens.json): none of them camps out at the start
 // All numbers are first guesses for playtesting.
 [
   { "id": "woodcutters", "name": "a band of woodcutters", "workers": 3,
@@ -22,5 +23,8 @@
     "goods": { "food": 30, "gold": 10 } },
   { "id": "herders", "name": "a family of herders", "workers": 5,
     "lore": "\"The ground shook and the herd ran into the hills. All we have left is our hands. Give them work.\"",
-    "goods": { "food": 40 } }
+    "goods": { "food": 40 } },
+  { "id": "heartland_folk", "name": "folk fleeing the heart of the land", "workers": 4, "omen": true,
+    "lore": "\"The ground under our village grew warm, then it began to hum. Our well filled with black water. We took the children and walked until it was quiet.\"",
+    "goods": { "food": 60, "crystal": 10 } }
 ]

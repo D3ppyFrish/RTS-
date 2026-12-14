@@ -949,6 +949,9 @@ public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage
 /// </summary>
 public sealed record SandboxLightningCommand(int PlayerId, int X, int Z) : Command(PlayerId);
 
+/// <summary>Test mode: the omen of the waking (its index in the data) comes now (see <see cref="World.OmenSystem.Call"/>).</summary>
+public sealed record SandboxOmenCommand(int PlayerId, int Omen) : Command(PlayerId);
+
 /// <summary>Test mode: <paramref name="Owner"/> has the tech (by id) at once, or every tech with "all".</summary>
 public sealed record SandboxTechCommand(int PlayerId, int Owner, string Tech) : Command(PlayerId);
 

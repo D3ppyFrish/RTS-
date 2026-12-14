@@ -18,6 +18,10 @@ public sealed class BandDef
     public int Workers { get; init; }
     /// <summary>Goods they bring, put into the player's storage nearest the camp.</summary>
     public GoodAmount[] Goods { get; init; } = System.Array.Empty<GoodAmount>();
+    /// <summary>
+    /// Only an omen brings them (see <see cref="OmenKind.Refugees"/>): no camp of theirs is put out at match setup.
+    /// </summary>
+    public bool Omen { get; init; }
     /// <summary>Position in <see cref="ContentDb.Bands"/>.</summary>
     public int Index { get; internal set; }
 }

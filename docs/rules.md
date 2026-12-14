@@ -2986,6 +2986,42 @@ in a replay's header); off, it sleeps all match. All numbers are first guesses f
   keep off the corrupted ground once it wakes and walk their units off it (see The Heartscar under the computer
   players).
 
+## Omens of the waking
+
+`src/Sim/World/OmenSystem.cs` (tests in `OmenTests`, issue #384): the design doc's "world events that escalate as the
+dark power wakes", filling the long middle of the match before it does. With the Awakening on, from **12 minutes** into
+the match (`FirstOmenTicks`) until the dark power's warning, an omen comes every **7 minutes** (`OmenGapTicks`) and up
+to 2 minutes later (`JitterTicks`, by the map's seed). Every player still in is told as an alert in the dark power's
+violet ("Omen: a star falls from the sky: 12 blocks of crystal lie in its crater"); hover it to read a line of the
+land's story, click it to look there. The omens are data (`data/omens.json`, `OmenDef`), dealt in an order shuffled by
+the map's seed and round again once each has come; one that cannot come now gives way to the next. Each comes stronger
+than the one before: `grow` more for each omen already come. Once the dark power stirs, no more come (its broods take
+over). All numbers are first guesses for playtesting.
+
+- **A falling star** (`star`): it is seen streaking down the sky for 3 seconds (`StarFallTicks`) onto open ground at
+  least 64 columns from every start (`StartGap`), 24 from every building and town (`BuildingGap`), well away from the
+  heart, the map's edge, water and trees. It blasts a crater 4 columns round (`radius`), a block deep at the edge and
+  deeper toward the middle, and everyone in it loses 40 hit points (`damage`, by no one). Crystal lies in the crater's
+  floor, the columns nearest the middle first: 12 blocks the first time, 4 more for each omen before it. Everyone is
+  told where it fell, so it is a race to dig it.
+- **Beasts flee the heart** (`flight`): a pack bursts up out of the Heartscar and runs out to make a new den in open
+  country, at least 64 columns from the heart and every start and away from buildings and other lairs
+  (`MonsterSystem.Flee`, `FleeDenFits`). The first flight sends wolves, the next wild boars, and round again
+  (`beasts`); the pack is its monster's usual pack and one more for each omen before it. The den is a lair like any
+  other of its monster's: it roams and grows back, and clearing it pays its reward and opens Beast lore, but it spreads
+  no further. It fights whatever it meets on its way out.
+- **Folk flee the heart** (`refugees`): a new lost band camps in the open country (`BandSystem.PlaceOmen`), 64 columns
+  from every start and 24 from every building, on open, level, dry ground: 4 folk fleeing the heart of the land with
+  60 food and 10 crystal (`heartland_folk` in `data/bands.json`, a band with `"omen": true`, which never camps out at
+  the start). Anyone can talk them round as any lost band (see [Lost bands](#lost-bands)).
+- **An eclipse** (`eclipse`): only with day and night on, and only by day: the sun goes dark for **90 seconds**
+  (`Conditions.Eclipse`, `Eclipsed`) and every rule counts it as night: units see as far as at night, shots miss as at
+  night, lanterns and fires light the ground, Clan Kage is out of the daylight, the Fey's moonlight heals and their
+  wisps strike harder, Elves' starsight counts. The sky darkens over 4 seconds to a black sun over a deep violet sky
+  and a dull red horizon, and brightens again at its end.
+- **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
+  buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
+
 ## The shadowed wilds
 
 `src/Sim/World/RegionGenerator.Wilds.cs` (`PlaceWilds`), `Conditions.InGloom`, `MonsterSystem.Grow` (tests in

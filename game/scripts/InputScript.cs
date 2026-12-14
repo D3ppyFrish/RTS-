@@ -39,6 +39,7 @@ namespace Rts.Game;
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
+///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   shot PATH            save a screenshot (after the frame has been drawn)
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
@@ -310,6 +311,17 @@ public sealed class InputScript
                 sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
+            }
+            case "lookomen":
+            {
+                // The camera on the latest omen of the waking (where its star falls, its pack makes its den, its folk camp).
+                if (main.Sim == null || main.Sim.Omens.Past.Count == 0) return true;
+                var omen = main.Sim.Omens.Past[^1];
+                if (omen.X < 0) return true;
+                main.FocusCamera(omen.X, omen.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
             }
             case "camera":
             {

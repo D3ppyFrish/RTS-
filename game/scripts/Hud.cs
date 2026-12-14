@@ -3022,6 +3022,9 @@ public partial class Hud : CanvasLayer
             $"\nAwake, it spreads corrupted ground that hurts your units on it, and every {brood} minutes a brood of corrupted " +
             "beasts claws up out of the Heartscar and comes for your town hall. Each beast killed leaves crystal." +
             (dp.Unrest > 0 ? $"\nDigging near its heart has woken it {Clock(dp.Unrest)} sooner." : "") +
+            (_sim.Omens.Coming && _sim.Omens.NextAt > _sim.Tick
+                ? $"\nOmens of its waking come every {OmenSystem.OmenGapTicks / (60 * Simulation.TicksPerSecond)} minutes or so until it stirs: falling stars, beasts and folk fleeing the heart, the sun going dark. The next comes in about {Clock(_sim.Omens.NextAt - _sim.Tick)}."
+                : "") +
             "\nClick to look at the Heartscar.";
     }
 
