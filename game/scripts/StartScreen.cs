@@ -38,7 +38,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// again from the end of a match. Its controls are named for scripted input: start_ plus the faction id (start_settlers,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
-/// start_automation, start_test, start_button and start_quit.
+/// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer.
 /// </summary>
 public partial class StartScreen : CanvasLayer
 {
@@ -55,6 +55,14 @@ public partial class StartScreen : CanvasLayer
     public event Action<string>? ContinuePressed;
 
     private VBoxContainer _saves = null!;
+
+    /// <summary>Host match was pressed: play these choices with others over the network, each joining player taking a rival's side (issue #382).</summary>
+    public event Action<MatchSetup>? HostPressed;
+
+    /// <summary>Join was pressed, with the host's address as typed (an address or name, and :port if not the usual one) and the choices here.</summary>
+    public event Action<string, MatchSetup>? JoinPressed;
+
+    private LineEdit _joinAddress = null!;
 
     /// <summary>A faction with another look was picked (see <see cref="UiStyle"/>): the screen is to be made again with these choices.</summary>
     public event Action<MatchSetup>? LookChanged;
@@ -360,6 +368,38 @@ public partial class StartScreen : CanvasLayer
         Hud.Frame(start, Hud.AccentColour);
         start.Pressed += PressStart;
         column.AddChild(start);
+
+        // Multiplayer (issue #382): host these choices for others to join, or join someone else's match.
+        var net = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        net.AddThemeConstantOverride("separation", 10);
+        net.AddChild(Hud.MakeLabel("Multiplayer", 16));
+        var host = Hud.MakeButton("Host match");
+        host.Name = "start_host";
+        host.ToggleMode = false;
+        host.TooltipText = "Play this match with others over the network: each player who joins takes a rival's side, " +
+                           "and computer players keep the rest. Your port is " + Rts.Sim.Net.TcpHost.DefaultPort + ".";
+        Hud.Frame(host, Hud.PlainColour);
+        host.Pressed += () => HostPressed?.Invoke(CurrentSetup() with { TestMode = false });
+        net.AddChild(host);
+        _joinAddress = new LineEdit
+        {
+            Name = "start_join_address",
+            Text = "127.0.0.1",
+            PlaceholderText = "host address",
+            CustomMinimumSize = new Vector2(190, 0),
+            TooltipText = "The address of the PC hosting the match, with :port if it is not " + Rts.Sim.Net.TcpHost.DefaultPort + ".",
+        };
+        _joinAddress.AddThemeFontSizeOverride("font_size", 16);
+        _joinAddress.TextSubmitted += address => JoinPressed?.Invoke(address.Trim(), CurrentSetup());
+        net.AddChild(_joinAddress);
+        var join = Hud.MakeButton("Join");
+        join.Name = "start_join";
+        join.ToggleMode = false;
+        join.TooltipText = "Join the match hosted at that address. The host picks the map, the sides and the rules.";
+        Hud.Frame(join, Hud.PlainColour);
+        join.Pressed += () => JoinPressed?.Invoke(_joinAddress.Text.Trim(), CurrentSetup());
+        net.AddChild(join);
+        column.AddChild(net);
 
         _hint = Hud.MakeLabel("", 14);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;

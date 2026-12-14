@@ -48,6 +48,13 @@ using Rts.Sim.Replay;
 //     --runs=N            replay the log N times and require identical hashes (default 2)
 //     --hash-every=N      ticks between hash samples (default 1200 = one game minute)
 //     --hashes=FILE       write the hash trace of the first run
+//     --net-host=PORT     a networked match (issue #382): host it on PORT (0 for any free one) and wait for
+//                         --peers=N (default 2) PCs in all to join; each PC's computer players play its own
+//                         players (peer k plays player k, the host the players past the last peer, of
+//                         --players, default one a peer); --seed, --world (default 256x64x256), --fog,
+//                         --minutes (default 5) and --levels (one level) as above. Prints the final state hash,
+//                         which every PC's must match; exit code 1 on a desync or a lost host
+//     --net-join=ADDR:PORT  a networked match: join the host there (waiting up to 30 s for it to listen)
 // Exit code 0 when every run matches, 1 on a mismatch, 2 on bad arguments, 3 when an --ai match ends
 // with no winner.
 
@@ -201,6 +208,7 @@ void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 
 try
 {
+    if (opts.ContainsKey("net-host") || opts.ContainsKey("net-join")) return Rts.Tools.MatchRunner.NetMatch.Run(opts);
     int runs = int.Parse(Opt("runs", "2"), ci);
     int hashEvery = int.Parse(Opt("hash-every", "1200"), ci);
     if (runs < 1 || hashEvery < 1) throw new ArgumentException("--runs and --hash-every must be at least 1");

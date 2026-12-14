@@ -278,6 +278,15 @@ public partial class Main : Node3D
         if (_scenario != null)
             StartMatch(new MatchSetup(_scenario.Seed, player, _args.ContainsKey("ai"), _scenario.Fog, level, _scenario.DayNight, TestMode: true,
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
+        else if (_args.ContainsKey("net-host") || _args.ContainsKey("net-join"))
+        {
+            // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
+            // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one.
+            var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels);
+            int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
+            ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1);
+        }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
                 WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels));
@@ -343,6 +352,9 @@ public partial class Main : Node3D
             _starting = chosen;
             _startFrames = 2; // let the loading message be drawn before the world is made
         };
+        // Multiplayer (issue #382): host these choices, or join a match someone else hosts.
+        screen.HostPressed += chosen => { if (_starting == null) ShowLobby(chosen, null); };
+        screen.JoinPressed += (address, chosen) => { if (_starting == null) ShowLobby(chosen, address); };
         _startScreen = screen;
     }
 
@@ -366,7 +378,8 @@ public partial class Main : Node3D
         _scenario = null;
         var resumed = _resumed;
         _resumed = null;
-        if (resumed != null)
+        if (NetSimulation() is { } netSim) _sim = netSim; // a networked match: the host's setup (issue #382)
+        else if (resumed != null)
         {
             _sim = resumed.Sim;
             (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
@@ -396,11 +409,11 @@ public partial class Main : Node3D
         _sim.Dominion = setup.Dominion;
         _sim.Awakening = setup.Awakening;
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
-        if (scenario == null && resumed == null && setup.Factions != null)
+        if (scenario == null && resumed == null && _netStart == null && setup.Factions != null)
             for (int p = 0; p < setup.Factions.Count; p++)
                 if (setup.Factions[p] is { } factionId && _content.TryGetFaction(factionId, out var faction))
                     _sim.SetFaction(p, faction);
-        if (scenario == null && resumed == null && _args.ContainsKey("time-of-day"))
+        if (scenario == null && resumed == null && _netStart == null && _args.ContainsKey("time-of-day"))
             _sim.DayStart = (int)(Mathf.PosMod(ArgFloat(_args, "time-of-day", 8f), 24f) * 60f);
         _issue = c => _sim.Schedule(_sim.Tick, c);
         double generateMs = loadTimer.Elapsed.TotalMilliseconds;
@@ -419,7 +432,8 @@ public partial class Main : Node3D
         else if (resumed != null) _noReplay = ""; // played back already, and recording on
         else
         {
-            SetUpMatch(setup, fx, fz);
+            if (_netStart != null) StartSession();
+            else SetUpMatch(setup, fx, fz);
             // Your workers automatic and a Growth governor in your town hall (issue #325): your own orders on the
             // first tick, so they show in the replay and turn off as any order does.
             if (setup.Automation)
@@ -443,7 +457,7 @@ public partial class Main : Node3D
         if (resumed != null) _computer.AddRange(resumed.Computers); // caught up as the match played back
         else if (setup.Computer)
             foreach (int p in _sim.Match.Players)
-                if (p != PlayerControl.LocalPlayer)
+                if (p != PlayerControl.LocalPlayer && PlaysHere(p))
                 {
                     _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p)));
                     GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
@@ -535,7 +549,8 @@ public partial class Main : Node3D
         _match.AddChild(_hud);
         _hud.Init(_sim, _clock, _slice, _control, _lighting);
         _hud.ResultsPressed += () => ShowEndPanel(true);
-        _hud.CannotSave = _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
+        ShowNetStatus();
+        _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
         _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
         if (resumed != null)
@@ -590,7 +605,8 @@ public partial class Main : Node3D
             if (_clock.Paused && !_ended) _accumulator = step;
         }
         int ticks = 0;
-        while (_accumulator >= step && ticks < MaxTicksPerFrame)
+        if (_session != null) RunNetTicks(step);
+        else while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
             _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
             _benchmark?.ScheduleMoves(_sim, _spawned, _rig.Position / ChunkMesher.BlockSize);
@@ -614,7 +630,7 @@ public partial class Main : Node3D
         if (!_ended && _sim.Tick >= _nextAutosave)
         {
             _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
-            if (_sim.Recording != null && !(_args.TryGetValue("autosave", out var autosave) && autosave is "off" or "0" or "false"))
+            if (_session == null && _sim.Recording != null && !(_args.TryGetValue("autosave", out var autosave) && autosave is "off" or "0" or "false"))
                 SaveGame(autosave: true);
         }
         _fog.Update();
@@ -757,6 +773,7 @@ public partial class Main : Node3D
     /// <summary>Takes the match down, and everything that belongs to it.</summary>
     private void LeaveMatch()
     {
+        LeaveNet();
         _fog.Detach();
         _match?.QueueFree();
         _match = null;
@@ -1048,7 +1065,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "");
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + DescribeNet();
     }
 
     /// <summary>

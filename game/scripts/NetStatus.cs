@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Rts.Sim;
+using Rts.Sim.Net;
+
+namespace Rts.Game;
+
+/// <summary>
+/// A networked match's news at the top of the screen (issue #382): who the match is waiting for, who paused it and
+/// how many pauses you have left, a player who left, the host gone, or the PCs out of sync. Named net_status.
+/// </summary>
+public partial class NetStatus : CanvasLayer
+{
+    private LockstepSession _session = null!;
+    private Simulation _sim = null!;
+    private Label _label = null!;
+    private double _waited;
+    private readonly HashSet<int> _toldLeft = new();
+    private string _news = "";
+    private double _newsLeft;
+
+    public void Init(Simulation sim, LockstepSession session)
+    {
+        _sim = sim;
+        _session = session;
+        Layer = 4;
+        _label = Hud.MakeLabel("", 18);
+        _label.Name = "net_status";
+        _label.HorizontalAlignment = HorizontalAlignment.Center;
+        _label.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+        _label.GrowHorizontal = Control.GrowDirection.Both;
+        _label.Position = new Vector2(0, 186); // under the paused banner
+        _label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _label.AddThemeConstantOverride("outline_size", 6);
+        AddChild(_label);
+    }
+
+    /// <summary>For scripted tests: peer, turn, pauses left, and waiting, paused, desync and lost as 0 or 1.</summary>
+    public string Describe() =>
+        $"net_peer={_session.Peer} net_turn={_session.Turn} net_pauses={_session.PausesLeft(_session.Peer)} net_waiting={(_session.Waiting ? 1 : 0)} " +
+        $"net_paused={(_session.Paused ? 1 : 0)} net_desync={(_session.DesyncTurn >= 0 ? 1 : 0)} net_host_lost={(_session.HostLost ? 1 : 0)} net_hash={_sim.StateHash():X16}";
+
+    public override void _Process(double delta)
+    {
+        for (int k = 1; k < _session.Setup.Peers; k++)
+            if (_session.HasLeft(k) && _toldLeft.Add(k))
+            {
+                _news = $"{Players(new[] { k })} left the match, and surrendered.";
+                _newsLeft = 10;
+            }
+        _newsLeft -= delta;
+        double before = _waited;
+        _waited = _session.Waiting ? _waited + delta : 0;
+        if (System.Math.Floor(_waited / 5) > System.Math.Floor(before / 5))
+            GD.Print($"Networked match: waiting {_waited:F0} s for {Players(_session.WaitingFor)} at turn {_session.Turn} (tick {_sim.Tick})");
+        var lines = new List<string>();
+        if (_session.HostLost) lines.Add("The host has left: the match cannot go on.");
+        else if (_session.Paused)
+            lines.Add($"Paused by {(_session.PausedBy == _session.Peer ? "you" : Players(new[] { _session.PausedBy }))}: Space ends it for everyone. " +
+                      $"Your pauses left: {_session.PausesLeft(_session.Peer)}");
+        else if (_waited > 0.5) lines.Add($"Waiting for {Players(_session.WaitingFor)}…");
+        if (_session.DesyncTurn >= 0)
+            lines.Add($"Out of sync with {Players(_session.DesyncPeers)} since {_session.DesyncTurn * LockstepSession.TicksPerTurn / Simulation.TicksPerSecond} s in: " +
+                      "you no longer see the same match.");
+        if (_newsLeft > 0) lines.Add(_news);
+        _label.Text = string.Join("\n", lines);
+        _label.Visible = lines.Count > 0;
+    }
+
+    /// <summary>The players peers give orders for, as "player 1" or "players 1 and 3".</summary>
+    private string Players(IEnumerable<int> peers)
+    {
+        var players = peers.Where(k => k >= 0 && k < _session.Setup.Peers).SelectMany(k => _session.Setup.Controls[k].Take(1)).OrderBy(p => p).ToList();
+        return players.Count == 1 ? $"player {players[0]}" : $"players {string.Join(", ", players.Take(players.Count - 1))} and {players.LastOrDefault()}";
+    }
+}
