@@ -33,6 +33,7 @@ public class BandTests
     {
         var files = Files();
         files["bands.json"] = Woodcutters;
+        files["omens.json"] = "[]"; // the omens' band is not in this list
         var content = ContentLoader.Load(files);
         var map = new RegionMap(1, TestWorlds.Flat(96, 16, 96, Ground));
         var sim = new Simulation(map, content);
@@ -219,6 +220,7 @@ public class BandTests
     public void BadBandsAreReported()
     {
         var files = Files();
+        files["omens.json"] = "[]";
         files["bands.json"] = "[ { \"id\": \"none\", \"name\": \"Nobody\" }, { \"id\": \"none\", \"name\": \"Again\", \"workers\": 2, \"goods\": { \"mana\": 5 } } ]";
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.StartsWith("bands.json: band 'none'") && m.Contains("workers"));
