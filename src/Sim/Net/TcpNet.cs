@@ -1,0 +1,357 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+
+namespace Rts.Sim.Net;
+
+/// <summary>
+/// The host of a networked match over TCP: it listens for players joining (see <see cref="TcpJoin"/>), then starts
+/// the match for everyone and passes each one's messages on to the rest. Nothing here touches the simulation; the
+/// <see cref="LockstepSession"/> on each PC does.
+///
+/// Lines on a connection: a client first sends <c>hello rts-net VERSION CONTENTHASH NAME</c>; the host answers
+/// <c>welcome PEER</c> or <c>refuse REASON</c>. Once the match starts, the host sends each client its
+/// <see cref="NetSetup.StartMessage"/>. After that a client's lines are its own messages, and the host's lines to a
+/// client are <c>FROM MESSAGE</c>, its own and the other clients' messages.
+/// </summary>
+public sealed class TcpHost : INetLink
+{
+    /// <summary>The protocol's version: PCs only play together on the same one.</summary>
+    public const int ProtocolVersion = 1;
+
+    /// <summary>The port a host listens on unless told otherwise.</summary>
+    public const int DefaultPort = 27615;
+
+    private readonly TcpListener _listener;
+    private readonly ulong _contentHash;
+    private readonly int _maxClients;
+    private readonly object _lock = new();
+    private readonly List<Client> _clients = new();
+    private readonly ConcurrentQueue<NetEvent> _inbox = new();
+    private bool _started, _disposed;
+
+    /// <summary>
+    /// Starts listening on <paramref name="port"/> (0 picks a free one, see <see cref="Port"/>) for up to
+    /// <paramref name="maxClients"/> players playing with the same game data (<paramref name="contentHash"/>).
+    /// </summary>
+    public TcpHost(int port, ulong contentHash, int maxClients)
+    {
+        _contentHash = contentHash;
+        _maxClients = maxClients;
+        _listener = new TcpListener(IPAddress.Any, port);
+        _listener.Start();
+        Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        new Thread(AcceptLoop) { IsBackground = true, Name = "rts-net accept" }.Start();
+    }
+
+    public int Port { get; }
+
+    public int Peer => 0;
+
+    /// <summary>The players who have joined so far, by peer number (1 up), with the name each gave.</summary>
+    public IReadOnlyList<(int Peer, string Name)> Joined
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var list = new List<(int, string)>();
+                foreach (var c in _clients) if (!c.Gone) list.Add((c.Peer, c.Name));
+                return list;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts the match: no one else can join, and each client is sent its start message. The setup's peers must
+    /// be the host and the clients that joined, numbered as they are.
+    /// </summary>
+    public void Start(NetSetup setup)
+    {
+        lock (_lock)
+        {
+            if (_started) throw new InvalidOperationException("The match has already started");
+            if (setup.Peers != _clients.Count + 1) throw new ArgumentException("The setup must have a peer for the host and each client", nameof(setup));
+            _started = true;
+            foreach (var c in _clients) c.Write(setup.StartMessage(c.Peer));
+        }
+        _listener.Stop();
+    }
+
+    public void Send(string message)
+    {
+        lock (_lock)
+            foreach (var c in _clients) c.Write("0 " + message);
+    }
+
+    public bool TryReceive(out NetEvent e) => _inbox.TryDequeue(out e);
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _disposed = true;
+            foreach (var c in _clients) c.Close();
+        }
+        try { _listener.Stop(); } catch (SocketException) { }
+    }
+
+    private void AcceptLoop()
+    {
+        while (true)
+        {
+            TcpClient socket;
+            try { socket = _listener.AcceptTcpClient(); }
+            catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException) { return; }
+            new Thread(() => Serve(socket)) { IsBackground = true, Name = "rts-net client" }.Start();
+        }
+    }
+
+    private void Serve(TcpClient socket)
+    {
+        Client? client = null;
+        try
+        {
+            socket.NoDelay = true;
+            var stream = socket.GetStream();
+            var reader = new StreamReader(stream, new UTF8Encoding(false));
+            var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+            socket.ReceiveTimeout = 10_000;
+            var hello = reader.ReadLine()?.Split(' ', 5);
+            socket.ReceiveTimeout = 0;
+            string? refusal = hello is not { Length: >= 4 } || hello[0] != "hello" || hello[1] != "rts-net" ? "not an RTS game"
+                : hello[2] != ProtocolVersion.ToString(CultureInfo.InvariantCulture) ? "a different version of the game"
+                : !ulong.TryParse(hello[3], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hash) || hash != _contentHash ? "different game data"
+                : null;
+            lock (_lock)
+            {
+                if (refusal == null && (_started || _disposed)) refusal = "the match has already started";
+                if (refusal == null && _clients.Count >= _maxClients) refusal = "the match is full";
+                if (refusal != null)
+                {
+                    writer.WriteLine("refuse " + refusal);
+                    socket.Close();
+                    return;
+                }
+                string name = hello!.Length > 4 ? Clean(hello[4]) : $"Player {_clients.Count + 1}";
+                client = new Client(socket, writer, _clients.Count + 1, name);
+                _clients.Add(client);
+                client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer}"));
+            }
+            string? line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                // Pass it on first, so whatever the host hears of this client the others have been sent too.
+                lock (_lock)
+                {
+                    foreach (var other in _clients)
+                        if (other != client) other.Write(string.Create(CultureInfo.InvariantCulture, $"{client.Peer} {line}"));
+                    _inbox.Enqueue(new NetEvent(client.Peer, line));
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { }
+        if (client == null) return;
+        lock (_lock)
+        {
+            // Before the match starts a player who goes is just gone; after, the session hears of it.
+            client.Close();
+            if (!_started) _clients.Remove(client);
+            else _inbox.Enqueue(new NetEvent(client.Peer, null));
+            if (!_started)
+                for (int i = 0; i < _clients.Count; i++) _clients[i].Renumber(i + 1);
+        }
+    }
+
+    /// <summary>A player's name as shown to others: no spaces or separators, at most 24 letters.</summary>
+    internal static string Clean(string name)
+    {
+        var sb = new StringBuilder();
+        foreach (char ch in name)
+            if (!char.IsControl(ch) && ch != '|' && ch != ' ' && sb.Length < 24) sb.Append(ch);
+        return sb.Length > 0 ? sb.ToString() : "Player";
+    }
+
+    private sealed class Client
+    {
+        private readonly TcpClient _socket;
+        private readonly StreamWriter _writer;
+
+        public Client(TcpClient socket, StreamWriter writer, int peer, string name)
+        {
+            _socket = socket;
+            _writer = writer;
+            Peer = peer;
+            Name = name;
+        }
+
+        public int Peer { get; private set; }
+        public string Name { get; }
+        public bool Gone { get; private set; }
+
+        public void Renumber(int peer)
+        {
+            if (peer == Peer) return;
+            Peer = peer;
+            Write(string.Create(CultureInfo.InvariantCulture, $"welcome {peer}"));
+        }
+
+        public void Write(string line)
+        {
+            if (Gone) return;
+            try { _writer.WriteLine(line); }
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { Gone = true; }
+        }
+
+        public void Close()
+        {
+            Gone = true;
+            try { _socket.Close(); } catch (SocketException) { }
+        }
+    }
+}
+
+/// <summary>
+/// A player's connection to a host (see <see cref="TcpHost"/>): <see cref="Connect"/> joins, <see cref="TryStart"/>
+/// tells when the host started the match.
+/// </summary>
+public sealed class TcpJoin : INetLink
+{
+    private readonly TcpClient _socket;
+    private readonly StreamWriter _writer;
+    private readonly ConcurrentQueue<string?> _lines = new();
+    private readonly ConcurrentQueue<NetEvent> _inbox = new();
+    private readonly object _writeLock = new();
+    private volatile int _peer;
+    private NetSetup? _setup;
+
+    private TcpJoin(TcpClient socket, StreamReader reader, StreamWriter writer, int peer)
+    {
+        _socket = socket;
+        _writer = writer;
+        _peer = peer;
+        new Thread(() => ReadLoop(reader)) { IsBackground = true, Name = "rts-net host" }.Start();
+    }
+
+    /// <summary>
+    /// Joins the host at <paramref name="address"/> (a name or IP address). Throws <see cref="IOException"/> with the
+    /// reason when it cannot connect or the host turns the player away.
+    /// </summary>
+    public static TcpJoin Connect(string address, int port, ulong contentHash, string name, int timeoutMs = 10_000)
+    {
+        var socket = new TcpClient { NoDelay = true };
+        try
+        {
+            if (!socket.ConnectAsync(address, port).Wait(timeoutMs)) throw new IOException($"No answer from {address}:{port}");
+        }
+        catch (AggregateException e) when (e.InnerException is SocketException se)
+        {
+            socket.Dispose();
+            throw new IOException($"Could not connect to {address}:{port}: {se.Message}", se);
+        }
+        var stream = socket.GetStream();
+        var reader = new StreamReader(stream, new UTF8Encoding(false));
+        var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
+        writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"hello rts-net {TcpHost.ProtocolVersion} {contentHash:x16} {TcpHost.Clean(name)}"));
+        socket.ReceiveTimeout = timeoutMs;
+        string? answer;
+        try { answer = reader.ReadLine(); }
+        catch (IOException) { answer = null; }
+        socket.ReceiveTimeout = 0;
+        if (answer != null && answer.StartsWith("welcome ", StringComparison.Ordinal)
+            && int.TryParse(answer[8..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int peer))
+            return new TcpJoin(socket, reader, writer, peer);
+        socket.Dispose();
+        throw new IOException(answer != null && answer.StartsWith("refuse ", StringComparison.Ordinal)
+            ? $"The host turned you away: {answer[7..]}" : $"{address}:{port} is not hosting a match");
+    }
+
+    /// <summary>This PC's peer number; it can change while waiting, if a player before it leaves.</summary>
+    public int Peer => _peer;
+
+    /// <summary>True once the host's connection is lost.</summary>
+    public bool Lost { get; private set; }
+
+    /// <summary>
+    /// The match's setup once the host has started it, else null. Only after this may the link be given to a
+    /// <see cref="LockstepSession"/>.
+    /// </summary>
+    public NetSetup? TryStart()
+    {
+        if (_setup != null) return _setup;
+        while (_lines.TryDequeue(out var line))
+        {
+            if (line == null)
+            {
+                Lost = true;
+                return null;
+            }
+            if (line.StartsWith("welcome ", StringComparison.Ordinal)) _peer = int.Parse(line[8..], CultureInfo.InvariantCulture);
+            else if (line.StartsWith("start ", StringComparison.Ordinal))
+            {
+                var (peer, setup) = NetSetup.ParseStart(line);
+                _peer = peer;
+                _setup = setup;
+                return setup;
+            }
+        }
+        return null;
+    }
+
+    public void Send(string message)
+    {
+        lock (_writeLock)
+        {
+            try { _writer.WriteLine(message); }
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { }
+        }
+    }
+
+    public bool TryReceive(out NetEvent e)
+    {
+        if (_setup == null)
+        {
+            e = default;
+            return false;
+        }
+        // Lines read before the match started (but after its start message) wait in the first queue.
+        while (_lines.TryDequeue(out var line)) Take(line);
+        return _inbox.TryDequeue(out e);
+    }
+
+    private void Take(string? line)
+    {
+        if (line == null)
+        {
+            Lost = true;
+            _inbox.Enqueue(new NetEvent(0, null));
+            return;
+        }
+        int space = line.IndexOf(' ');
+        if (space > 0 && int.TryParse(line.AsSpan(0, space), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from))
+            _inbox.Enqueue(new NetEvent(from, line[(space + 1)..]));
+    }
+
+    private void ReadLoop(StreamReader reader)
+    {
+        try
+        {
+            string? line;
+            while ((line = reader.ReadLine()) != null) _lines.Enqueue(line);
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { }
+        _lines.Enqueue(null);
+    }
+
+    public void Dispose()
+    {
+        try { _socket.Close(); } catch (SocketException) { }
+    }
+}

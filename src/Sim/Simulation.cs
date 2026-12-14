@@ -421,8 +421,28 @@ public sealed class Simulation
             foreach (var c in list) yield return new Replay.LoggedCommand(tick, c);
     }
 
-    /// <summary>Queue a command to run at the start of a future tick.</summary>
+    /// <summary>
+    /// In a networked match (see <see cref="Net.LockstepSession"/>), where orders scheduled with
+    /// <see cref="Schedule"/> go instead: out to every PC, to be applied on all of them at the same tick.
+    /// </summary>
+    public Action<Command>? Outbox { get; set; }
+
+    /// <summary>
+    /// Queue a command to run at the start of a future tick; in a networked match it goes out through
+    /// <see cref="Outbox"/> instead, and the tick is the session's to choose.
+    /// </summary>
     public void Schedule(long tick, Command command)
+    {
+        if (Outbox is { } outbox)
+        {
+            outbox(command);
+            return;
+        }
+        Enqueue(tick, command);
+    }
+
+    /// <summary>Queue a command to run at the start of a future tick, past any <see cref="Outbox"/>.</summary>
+    internal void Enqueue(long tick, Command command)
     {
         if (tick < Tick) throw new ArgumentOutOfRangeException(nameof(tick), "Cannot schedule a command in the past");
         if (!_scheduled.TryGetValue(tick, out var list)) _scheduled[tick] = list = new List<Command>();

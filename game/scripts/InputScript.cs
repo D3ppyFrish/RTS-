@@ -43,6 +43,8 @@ namespace Rts.Game;
 ///   shot PATH            save a screenshot (after the frame has been drawn)
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
+///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
+///   waitfile PATH        wait (up to 3600 frames) until the file is there (another game window's screenshot, say)
 ///   quit                 exit (also happens after the last step)
 /// Screen coordinates are viewport pixels (1600x900 by default).
 /// </summary>
@@ -53,6 +55,10 @@ public sealed class InputScript
     private long _waitUntilTick = -1;
     private int _tickTimeout;
     private int _waitForMatch;
+    // A waitnet or waitfile step: what it waits for, and the frames left to wait.
+    private Func<bool>? _until;
+    private string _untilWhat = "";
+    private int _untilLeft;
     // An "untilstones" step: the stones dropped it waits for (-1 for none), and the frames left to wait.
     private long _untilStones = -1;
     private int _untilFrames;
@@ -98,6 +104,12 @@ public sealed class InputScript
             if (_untilFrames < 0) GD.PrintErr($"Input script: {_untilStones} stones never dropped");
             _untilStones = -1;
         }
+        if (_until != null)
+        {
+            if (!_until() && _untilLeft-- > 0) return;
+            if (_untilLeft < 0) GD.PrintErr($"Input script: gave up waiting for {_untilWhat}");
+            _until = null;
+        }
         if (_waitForMatch > 0)
         {
             if (main.Sim == null && --_waitForMatch > 0) return;
@@ -133,6 +145,22 @@ public sealed class InputScript
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
+            case "waitnet":
+            {
+                bool paused = parts.Length > 1 && parts[1] == "paused";
+                _until = () => main.NetPaused == paused;
+                _untilWhat = paused ? "a networked match's pause" : "a networked match to run";
+                _untilLeft = 3600;
+                return false;
+            }
+            case "waitfile":
+            {
+                string path = parts.Length > 1 ? parts[1] : "";
+                _until = () => System.IO.File.Exists(path);
+                _untilWhat = path;
+                _untilLeft = 3600;
+                return false;
+            }
             case "key":
                 PressKey(parts[1]);
                 return false;

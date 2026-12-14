@@ -4208,6 +4208,43 @@ different version of the game says so (it plays on, but not as it would have). T
 from there, so a later save and the replay at the end hold the whole match (`SaveGameTests`). The camera, the selection
 and the speed are not saved.
 
+## Multiplayer
+
+`src/Sim/Net/` (`LockstepSession`, `NetSetup`, `TcpHost`, `TcpJoin`; `NetTests`; issue #382): a match played over the
+network in lockstep, as the design doc planned from the start. Every PC runs the same simulation from the same setup,
+and only the players' orders travel, so a match of thousands of units sends a few lines a second.
+
+- **Hosting and joining**: the start screen's **Host match** opens a lobby with the choices made there (the map,
+  the sides, the rules; never test mode). It listens on port 27615 (`TcpHost.DefaultPort`; `--net-port=N` picks
+  another) and shows this PC's addresses. Each player who joins (the start screen's **Join**, with the host's address,
+  and `:port` if not the usual one) takes a rival's side, in order; computer players keep the rest, run on the host.
+  The host's **Start match** starts it for everyone. A PC with a different version of the game or different game data
+  (`ContentDb.Hash`) is turned away, and so is one that comes once the match has started or is full.
+- **Turns**: the match runs in turns of 4 ticks (`LockstepSession.TicksPerTurn`, a fifth of a second). The orders your
+  players give go out as your batch for the turn 2 ahead (`InputDelay`), so an order takes effect 0.4 to 0.6 seconds
+  after you give it, and a turn starts only once every PC's batch for it is in. Its orders are then carried out at the
+  turn's first tick, PC by PC (the host first) in the order each was given, on every PC alike. A slow connection makes
+  everyone wait ("Waiting for player 1…" at the top of the screen) rather than letting the PCs drift apart. The orders
+  travel as command log lines (`CommandWire`), and each PC records the match as a replay, the same on every PC.
+  A PC's batch carries orders only for its own players; any other is dropped, on every PC.
+- **Pauses**: each player has 3 pauses (`PausesPerPeer`, the design doc's "a limited number of pauses per player").
+  Space or the Pause button calls one: it goes out with your next batch and stops every PC at the end of that turn.
+  Anyone can end a pause, which costs nothing. Orders given while paused go out once it ends.
+- **Speed**: agreed at the start (1x from the start screen); the speed keys and buttons do nothing in a networked match.
+- **Leaving**: a player whose connection is lost surrenders at the turn after the last batch the host passed on
+  (the host tells everyone, `left PEER TURN`), and the match goes on for the rest. A player who is out (lost, or
+  surrendered) keeps running the match until they leave it, as the others need their turns. If the host goes, the
+  match cannot go on for the others ("The host has left").
+- **Desyncs**: every 5 seconds (`HashEveryTurns`) each PC sends its state hash with its batch; a mismatch says
+  "Out of sync with player N" at the top of the screen. That is a bug (the simulation should never let two PCs differ);
+  the match goes on.
+
+The host passes every message on: clients connect only to it (TCP, one line a message). There is no Steam or relay
+server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
+`scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
+PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
+game windows play each other, pause and play on.
+
 ## Test mode
 
 For building a scenario to try something out (issue #89). Tick **Test mode** on the start screen (or

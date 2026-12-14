@@ -9,6 +9,25 @@ namespace Rts.Game;
 /// </summary>
 public sealed class GameClock
 {
+    private bool _paused;
+    private Rts.Sim.Net.LockstepSession? _session;
+
+    /// <summary>
+    /// In a networked match the session holds pause and speed (issue #382): the speed is the one the host set,
+    /// and pausing asks the session for one of your pauses, which stops every PC at the same turn.
+    /// </summary>
+    public Rts.Sim.Net.LockstepSession? Session
+    {
+        get => _session;
+        set
+        {
+            _session = value;
+            if (value == null) return;
+            int at = Array.IndexOf(NormalSpeeds, value.Setup.SpeedPercent / 100.0);
+            SpeedIndex = at >= 0 ? at : 1;
+        }
+    }
+
     private static readonly double[] NormalSpeeds = { 0.5, 1, 2, 4 };
     private static readonly double[] TestSpeeds = { 0.5, 1, 2, 4, 8 };
 
@@ -21,21 +40,35 @@ public sealed class GameClock
     public bool StepPending { get; set; }
 
     public int SpeedIndex { get; private set; } = 1;
-    public bool Paused { get; private set; }
+    public bool Paused => _session?.Paused ?? _paused;
     public double Speed => Speeds[SpeedIndex];
 
     /// <summary>Game time that passes in <paramref name="realSeconds"/> of real time.</summary>
-    public double Scale(double realSeconds) => Paused ? 0 : realSeconds * Speed;
+    public double Scale(double realSeconds) => _session == null && _paused ? 0 : realSeconds * Speed;
 
-    public void TogglePause() => Paused = !Paused;
+    public void TogglePause()
+    {
+        if (_session == null) _paused = !_paused;
+        else if (_session.Paused) _session.Resume();
+        else _session.Pause();
+    }
 
-    public void Pause() => Paused = true;
+    /// <summary>Stops the clock; in a networked match it runs on, as the others' match does.</summary>
+    public void Pause()
+    {
+        if (_session == null) _paused = true;
+    }
 
     /// <summary>Sets the speed; <paramref name="resume"/> also unpauses (clicking a speed button does).</summary>
     public void SetSpeed(int index, bool resume)
     {
+        if (_session != null)
+        {
+            if (resume && _session.Paused) _session.Resume();
+            return;
+        }
         SpeedIndex = Math.Clamp(index, 0, Speeds.Length - 1);
-        if (resume) Paused = false;
+        if (resume) _paused = false;
     }
 
     public void Faster() => SetSpeed(SpeedIndex + 1, resume: false);
