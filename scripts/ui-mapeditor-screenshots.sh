@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the map editor (issue #389). From the start screen's Map editor button: a new
-# flat map 256 across, a hill raised in the middle (the mouse held down), a swamp painted, a lake dug and flooded, a
+# flat map 256 across, a hill raised in the middle (the mouse held down) and smoothed, a swamp painted, a lake dug and flooded, a
 # wood planted and two starts set; Undo takes the last stroke back and it is done again; the map is saved, picked on
 # the start screen and a match is played on it. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-mapeditor-screenshots.sh [OUT_DIR]
@@ -27,10 +27,10 @@ spin editor_brush 10
 spin editor_strength 3
 clickui editor_tool_raise
 down 800,420
-wait 12
+wait 3
 up 800,420
 wait 5
-clickui editor_tool_level
+clickui editor_tool_smooth
 click 800,420
 select editor_biome 3
 spin editor_brush 8
