@@ -409,6 +409,24 @@ public partial class TestPanel : CanvasLayer
             off.CustomMinimumSize = new Vector2(310, 0);
             page.AddChild(off);
         }
+        // The omens of the waking (OmenSystem): call one now, whatever the clock.
+        page.AddChild(Hud.MakeLabel("Omens", 13));
+        var omens = Grid(2);
+        page.AddChild(omens);
+        foreach (var omen in _sim.Content.Omens)
+        {
+            int index = omen.Index;
+            string label = omen.Kind switch
+            {
+                Rts.Sim.Content.OmenKind.Star => "Falling star",
+                Rts.Sim.Content.OmenKind.Flight => "Beasts flee",
+                Rts.Sim.Content.OmenKind.Refugees => "Folk flee",
+                _ => "Eclipse",
+            };
+            var b = Small(label, "test_omen_" + omen.Id, () => Issue(new SandboxOmenCommand(PlayerControl.LocalPlayer, index)));
+            b.TooltipText = omen.Name + (omen.Kind == Rts.Sim.Content.OmenKind.Eclipse ? " (by day, with day and night on)" : "");
+            omens.AddChild(b);
+        }
         page.AddChild(Hud.MakeLabel("Goods and techs", 13));
         var give = Grid(2);
         page.AddChild(give);

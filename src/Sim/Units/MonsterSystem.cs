@@ -983,6 +983,48 @@ public sealed class MonsterSystem
     }
 
     /// <summary>
+    /// An omen of the waking (see <see cref="World.OmenSystem"/>): a pack of <paramref name="pack"/> of the monster
+    /// rises at the spots given (in turn) and runs to a new den of its own at (x, y, z), a lair like any other of its
+    /// monster's (it roams and grows back as theirs do, but spreads no further). Null if none of it could rise.
+    /// </summary>
+    public Lair? Flee(UnitDef monster, int pack, IReadOnlyList<(int X, int Y, int Z)> rise, int x, int y, int z)
+    {
+        var def = monster.Lair;
+        if (def == null || rise.Count == 0 || pack <= 0) return null;
+        var lair = new Lair(_nextId++, monster, x, y, z);
+        for (int k = 0; k < pack; k++)
+        {
+            var (px, py, pz) = rise[k % rise.Count];
+            int id = _sim.SpawnUnit(Simulation.WildPlayer, monster.Id, px, pz, py);
+            if (id > 0) lair.PackIds.Add(id);
+        }
+        if (lair.PackIds.Count == 0) return null;
+        if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
+        if (def.Roam > 0) StartRoaming(lair);
+        _lairs.Add(lair);
+        _sim.Issue(new MoveCommand(Simulation.WildPlayer, lair.PackIds.ToArray(), x, z, y));
+        return lair;
+    }
+
+    /// <summary>
+    /// True if a fleeing pack (see <see cref="Flee"/>) can make its den at column (x, z): open dry ground away from the
+    /// map's edge and every building and town, <paramref name="startGap"/> from every start and half of
+    /// <see cref="WildGap"/> from every other lair.
+    /// </summary>
+    public bool FleeDenFits(int x, int z, int startGap)
+    {
+        if (!SiteFits(x, z)) return false;
+        int y = Walk.GroundLevel(World, x, z);
+        if (World.Get(x, y - 1, z) is BlockType.Water or BlockType.Lava or BlockType.Bog or BlockType.Crust or BlockType.Quicksand or BlockType.Scree or BlockType.LooseRock)
+            return false;
+        foreach (var s in _sim.Map.Starts)
+            if (IntMath.Distance(x, z, s.X, s.Z) < startGap) return false;
+        foreach (var lair in _lairs)
+            if (!lair.Cleared && IntMath.Distance(x, z, lair.X, lair.Z) < WildGap / 2) return false;
+        return true;
+    }
+
+    /// <summary>
     /// The herds of wild game: each forgets the animals it lost and is gone for good once none are left; the rest
     /// grow back (see <see cref="LairDef.GrowTicks"/>), wander on together and call home any that strayed past the
     /// leash. Game never fights and goes after no one.

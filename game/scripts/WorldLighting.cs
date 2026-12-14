@@ -163,6 +163,8 @@ public partial class WorldLighting : Node3D
         Hour = _cycle.Hour(_sim.Tick, alpha);
         Look = _cycle.SkyAt(_sim.Tick, alpha);
         var light = Overcast(DayCycle.LightAt(Hour), Look);
+        Eclipse = EclipseWeight(alpha);
+        if (Eclipse > 0f) light = Blend(light, EclipseLight, Eclipse);
         Light = light;
         var (pitch, yaw) = DayCycle.Direction(Hour);
         _sun.RotationDegrees = new Vector3(pitch, yaw, 0);
@@ -180,7 +182,7 @@ public partial class WorldLighting : Node3D
         _env.AdjustmentSaturation = Mathf.Lerp(1f, 0.6f, light.Lanterns) * (1f - 0.3f * Look.Cloud);
         _env.FogSunScatter = DayCycle.IsNight(Hour) ? 0f : 0.15f;
         // The sky only shows at a low camera; changing it re-renders it, so it follows in small steps.
-        float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f;
+        float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f + Eclipse * 10000f;
         if (Mathf.Abs(skyKey - _lastSkyHour) > 0.1f)
         {
             _lastSkyHour = skyKey;
@@ -192,6 +194,35 @@ public partial class WorldLighting : Node3D
         }
         UpdateLanterns(light.Lanterns);
     }
+
+    /// <summary>How far into an eclipse (an omen of the waking) the sky is: 0 not at all, 1 the sun wholly dark.</summary>
+    public float Eclipse { get; private set; }
+
+    /// <summary>Seconds the sky takes to darken at an eclipse's start and to brighten at its end.</summary>
+    private const float EclipseFadeSeconds = 4f;
+
+    /// <summary>
+    /// The light of an eclipse: the sun a black disc with a dim ring, the sky a deep violet over a dull red horizon,
+    /// the ground in a cold half-dark, lanterns lit.
+    /// </summary>
+    private static readonly DayCycle.Light EclipseLight = new(
+        new Color(0.70f, 0.58f, 0.92f), 0.9f, new Color(0.46f, 0.42f, 0.80f), 1.45f,
+        new Color(0.04f, 0.02f, 0.07f), new Color(0.42f, 0.16f, 0.10f), new Color(0.16f, 0.10f, 0.16f), 1f);
+
+    private float EclipseWeight(float alpha)
+    {
+        var c = _sim.Conditions;
+        if (!_sim.DayNight || c.EclipseUntil < 0) return 0f;
+        float t = _sim.Tick + alpha, fade = EclipseFadeSeconds * Simulation.TicksPerSecond;
+        if (t < c.EclipseFrom || t >= c.EclipseUntil) return 0f;
+        float w = Mathf.Min((t - c.EclipseFrom) / fade, (c.EclipseUntil - t) / fade);
+        return Mathf.SmoothStep(0f, 1f, Mathf.Clamp(w, 0f, 1f));
+    }
+
+    private static DayCycle.Light Blend(DayCycle.Light a, DayCycle.Light b, float t) => new(
+        a.Sun.Lerp(b.Sun, t), Mathf.Lerp(a.SunEnergy, b.SunEnergy, t), a.Ambient.Lerp(b.Ambient, t),
+        Mathf.Lerp(a.AmbientEnergy, b.AmbientEnergy, t), a.SkyTop.Lerp(b.SkyTop, t), a.SkyHorizon.Lerp(b.SkyHorizon, t),
+        a.Haze.Lerp(b.Haze, t), Mathf.Lerp(a.Lanterns, b.Lanterns, t));
 
     /// <summary>
     /// The light under cloud: the sun dims and loses its colour, shadows soften, the sky and the haze turn
@@ -229,8 +260,10 @@ public partial class WorldLighting : Node3D
         _discMaterial.AlbedoTexture = night ? _moonTexture : _sunTexture;
         // Brighter than white so it glows; tinted by the light, so the sun is redder as it sets.
         _discMaterial.AlbedoColor = night ? new Color(1.15f, 1.2f, 1.35f) : light.Sun.Lightened(0.35f) * 1.5f;
+        // In an eclipse the sun is a black disc.
+        if (!night && Eclipse > 0f) _discMaterial.AlbedoColor = _discMaterial.AlbedoColor.Lerp(new Color(0.05f, 0.02f, 0.06f), Eclipse);
         // Hidden in the moment the light swaps between the sun and the moon at the horizon, and behind thick cloud.
-        _disc.Visible = light.SunEnergy > 0.12f && Look.Cloud < 0.7f;
+        _disc.Visible = (light.SunEnergy > 0.12f || Eclipse > 0f) && Look.Cloud < 0.7f;
     }
 
     // The sun and moon, one character per pixel: Y the bright middle, y the face, o the rim and rays, . clear.

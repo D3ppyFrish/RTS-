@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
+using Rts.Sim.Content;
 
 namespace Rts.Game;
 
@@ -29,6 +30,8 @@ public partial class Alerts : VBoxContainer
     private static readonly Color AttackColour = new(0.62f, 0.16f, 0.14f);
     private static readonly Color GoodColour = new(0.18f, 0.45f, 0.24f);
     private static readonly Color ResearchColour = new(0.22f, 0.36f, 0.62f);
+    /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
+    private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
 
     private sealed class Alert
     {
@@ -287,6 +290,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.DealEnded => e.Def == e.Player
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
+            GameEventKind.OmenCame => (OmenText(e), OmenColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
@@ -332,9 +336,44 @@ public partial class Alerts : VBoxContainer
 
     private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>What to read on hovering the event's alert: the words found in a ruin, or a band's tale.</summary>
+    /// <summary>
+    /// What an omen did: "Omen: a star falls from the sky: 10 blocks of crystal lie in its crater", "Omen: beasts flee the
+    /// heart of the land: a pack of 5 wolves makes a new den".
+    /// </summary>
+    private string OmenText(GameEvent e)
+    {
+        var omens = _sim.Content.Omens;
+        if (e.Def < 0 || e.Def >= omens.Count) return "An omen: the land stirs";
+        var def = omens[e.Def];
+        string what = def.Kind switch
+        {
+            OmenKind.Star => $"{e.Detail} blocks of crystal lie in its crater",
+            OmenKind.Flight => $"a pack of {e.Detail} {Beasts(e)} makes a new den",
+            OmenKind.Refugees => $"{e.Detail} of them wait by their fire to be taken in",
+            _ => $"for {e.Detail} seconds it is night",
+        };
+        return $"Omen: {Lower(def.Name)}: {what}";
+    }
+
+    /// <summary>The beasts of a fleeing pack, as a plural ("wolves", "wild boars").</summary>
+    private string Beasts(GameEvent e)
+    {
+        var past = _sim.Omens.Past;
+        if (e.Subject < 0 || e.Subject >= past.Count) return "beasts";
+        foreach (var lair in _sim.Monsters.Lairs)
+            if (lair.Id == past[e.Subject].Subject)
+            {
+                string name = Lower(lair.Monster.Name);
+                return name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+            }
+        return "beasts";
+    }
+
+    /// <summary>What to read on hovering the event's alert: the words found in a ruin, a band's tale, an omen's line.</summary>
     private string? MoreOf(GameEvent e) =>
-        (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
+        e.Kind == GameEventKind.OmenCame && e.Def >= 0 && e.Def < _sim.Content.Omens.Count
+            ? (_sim.Content.Omens[e.Def].Lore is { Length: > 0 } omenLore ? omenLore : null)
+        : (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
             ? (_sim.Bands.Bands[e.Def].Def.Lore is { Length: > 0 } lore ? lore : null)
         : e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count
         && _sim.Ruins.Ruins[e.Def].Find is { Lore.Length: > 0 } find ? find.Lore : null;

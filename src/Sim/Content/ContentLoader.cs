@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -165,6 +165,7 @@ public static class ContentLoader
                 ReadFile("relics.json", "relic", ReadRelic);
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
+                ReadFile("omens.json", "omen", ReadOmen);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -1229,7 +1230,7 @@ public static class ContentLoader
         private void ReadBand(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "lore", "workers", "goods");
+            o.Keys("id", "name", "lore", "workers", "goods", "omen");
             if (id == null) return;
             foreach (var b in _db.Bands)
                 if (b.Id == id)
@@ -1244,6 +1245,67 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 Workers = o.Int("workers", 1, 20, 1, required: true),
                 Goods = o.Cost("goods"),
+                Omen = o.Bool("omen"),
+            });
+        }
+
+        private void ReadOmen(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "lore", "crystal", "grow", "radius", "damage", "beasts", "band", "seconds");
+            if (id == null) return;
+            foreach (var other in _db.Omens)
+                if (other.Id == id)
+                {
+                    o.Error("another omen already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", OmenKind.Star, required: true);
+            // Each kind takes its own numbers.
+            string[] own = kind switch
+            {
+                OmenKind.Star => new[] { "crystal", "grow", "radius", "damage" },
+                OmenKind.Flight => new[] { "beasts", "grow" },
+                OmenKind.Refugees => new[] { "band" },
+                _ => new[] { "seconds" },
+            };
+            foreach (var key in new[] { "crystal", "grow", "radius", "damage", "beasts", "band", "seconds" })
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} omen");
+            var def = new OmenDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Lore = o.Str("lore", false) ?? "",
+                Crystal = kind == OmenKind.Star ? o.Int("crystal", 1, 200, 12, required: true) : 0,
+                Grow = o.Int("grow", 0, 50, 0),
+                Radius = kind == OmenKind.Star ? o.Int("radius", 2, 8, 3) : 0,
+                Damage = kind == OmenKind.Star ? o.Int("damage", 0, 1000, 40) : 0,
+                Ticks = kind == OmenKind.Eclipse ? o.Int("seconds", 10, 600, 90, required: true) * Tps : 0,
+            };
+            _db.Add(def);
+            var beasts = kind == OmenKind.Flight ? o.Ids("beasts") : new List<string>();
+            if (kind == OmenKind.Flight && beasts.Count == 0) o.Error("needs \"beasts\": the monsters that flee, [ \"wolf\", ... ]");
+            var band = kind == OmenKind.Refugees ? o.Str("band", true) : null;
+            _resolve.Add(() =>
+            {
+                var list = new List<UnitDef>();
+                foreach (var b in beasts)
+                {
+                    if (!_db.TryGetUnit(b, out var u)) o.Error($"\"beasts\" names \"{b}\", which is not a unit");
+                    else if (u.Lair == null || u.Lair.Totem != null) o.Error($"\"beasts\" names \"{b}\", which has no lair of its own to make (a monster with a \"lair\" and no \"totem\")");
+                    else list.Add(u);
+                }
+                def.Beasts = list.ToArray();
+                if (band == null) return;
+                foreach (var b in _db.Bands)
+                    if (b.Id == band)
+                    {
+                        if (!b.Omen) o.Error($"\"band\" names \"{band}\", which should have \"omen\": true so no camp of theirs is out at the start");
+                        def.Band = b;
+                        return;
+                    }
+                o.Error($"\"band\" names \"{band}\", which is not in bands.json");
             });
         }
 
@@ -2953,6 +3015,17 @@ public static class ContentLoader
                 h.Add(b.Id);
                 h.Add(b.Workers);
                 h.Add(b.Goods);
+                h.Add(b.Omen ? 1 : 0);
+            }
+            h.Add(db.Omens.Count);
+            foreach (var m in db.Omens)
+            {
+                h.Add(m.Id);
+                h.Add((int)m.Kind);
+                h.Add(m.Crystal); h.Add(m.Grow); h.Add(m.Radius); h.Add(m.Damage); h.Add(m.Ticks);
+                h.Add(m.Band?.Index ?? -1);
+                h.Add(m.Beasts.Length);
+                foreach (var u in m.Beasts) h.Add(u.Index);
             }
             return h.Value;
         }

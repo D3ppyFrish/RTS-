@@ -149,7 +149,11 @@ public sealed class BandSystem
         var placed = new List<LostBand>();
         var world = _sim.World;
         if (_sim.Content.Bands.Count == 0 || world.SizeX < MinMapSize || world.SizeZ < MinMapSize) return placed;
-        var defs = new List<BandDef>(_sim.Content.Bands);
+        // Bands only an omen brings (see OmenSystem) are not put out at the start.
+        var defs = new List<BandDef>();
+        foreach (var d in _sim.Content.Bands)
+            if (!d.Omen) defs.Add(d);
+        if (defs.Count == 0) return placed;
         var rng = new DeterministicRandom(_sim.Map.Seed ^ 0xB4D5CA3F1EUL);
         for (int k = defs.Count - 1; k > 0; k--)
         {
@@ -166,6 +170,29 @@ public sealed class BandSystem
         return placed;
     }
 
+    /// <summary>
+    /// An omen's band (see <see cref="OmenSystem"/>): a camp for it on open ground that fits as a camp at match start
+    /// does, but on any map size and any biome the camp's ground allows (open, level and dry), at least
+    /// <paramref name="startGap"/> from every start and <paramref name="buildingGap"/> from every building, tried at
+    /// spots drawn from the salt. Null if none fits.
+    /// </summary>
+    public LostBand? PlaceOmen(BandDef def, int startGap, int buildingGap, ulong salt)
+    {
+        var world = _sim.World;
+        var rng = new DeterministicRandom(_sim.Seed ^ salt);
+        for (int t = 0; t < Tries; t++)
+        {
+            int x = rng.Range(CampHalf + 1, world.SizeX - CampHalf - 1), z = rng.Range(CampHalf + 1, world.SizeZ - CampHalf - 1);
+            if (!Fits(x, z, out int y, anyBiome: true, startGap: startGap)) continue;
+            bool near = false;
+            foreach (var b in _sim.Buildings.All)
+                if (b.ColumnDistance(x, z) < buildingGap) { near = true; break; }
+            if (near || (_sim.Awakening && _sim.DarkPower.Corrupt(x, z))) continue;
+            return Add(x, y, z, def);
+        }
+        return null;
+    }
+
     /// <summary>Puts a band's camp at (x, z), standing at level y (match setup and tests).</summary>
     public LostBand Add(int x, int y, int z, BandDef def)
     {
@@ -174,13 +201,13 @@ public sealed class BandSystem
         return band;
     }
 
-    private bool Fits(int x, int z, out int y)
+    private bool Fits(int x, int z, out int y, bool anyBiome = false, int startGap = StartGap)
     {
         y = -1;
         var map = _sim.Map;
-        if (map.BiomeAt(x, z) != Biome.Grassland) return false;
+        if (!anyBiome && map.BiomeAt(x, z) != Biome.Grassland) return false;
         foreach (var s in map.Starts)
-            if (IntMath.Distance(x, z, s.X, s.Z) < StartGap) return false;
+            if (IntMath.Distance(x, z, s.X, s.Z) < startGap) return false;
         foreach (var b in _bands)
             if (IntMath.Distance(x, z, b.X, b.Z) < BandGap) return false;
         foreach (var r in map.Ruins)

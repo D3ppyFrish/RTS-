@@ -87,6 +87,8 @@ namespace Rts.Game;
 ///                         match started from the command line has it only with --awakening; on the start screen it
 ///                         is ticked unless --awakening=off
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
+///   --omen=ID             the omen of the waking with that id in data/omens.json (falling_star, beasts_flee,
+///                         folk_flee, eclipse) comes 5 seconds into the match (see Rts.Sim.World.OmenSystem)
 ///   --great-work          your faction's great work stands finished in the deep caves' chamber nearest your
 ///                         start, in a hall dug out for it, its clock running (see Rts.Sim.World.AscendancySystem)
 ///   --lights=N            N torches around your town hall and a campfire south of it, all finished
@@ -132,7 +134,7 @@ public partial class Main : Node3D
     private const int MaxTicksPerFrame = 8;
 
     /// <summary>Options that set a match up other than the usual start, so that its log would not replay it.</summary>
-    private static readonly string[] TestSetups = { "map", "units", "battle", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken" };
+    private static readonly string[] TestSetups = { "map", "units", "battle", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
 
     private Dictionary<string, string> _args = new();
     private ContentDb _content = null!;
@@ -593,6 +595,11 @@ public partial class Main : Node3D
             _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
             _benchmark?.ScheduleMoves(_sim, _spawned, _rig.Position / ChunkMesher.BlockSize);
             foreach (var ai in _computer) ai.Think(_sim, _issue);
+            if (_pendingOmen != null && _sim.Tick >= OmenAtTick)
+            {
+                if (_sim.Omens.Call(_pendingOmen) == null) GD.PrintErr($"The omen {_pendingOmen.Id} cannot come now");
+                _pendingOmen = null;
+            }
             _sim.Step();
             _fallingRenderer.AfterTick();
             _accumulator -= step;
@@ -905,6 +912,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("dusk-party", out var ds) && int.TryParse(ds, out var party) && party > 0) SpawnDuskParty(party);
         if (_args.ContainsKey("great-work")) GiveGreatWork();
         if (_args.TryGetValue("awaken", out var aw) && int.TryParse(aw, out var stage) && stage > 0) _sim.DarkPower.WakeTo(stage);
+        _pendingOmen = _args.TryGetValue("omen", out var om) ? _sim.Omens.Find(om) : null;
         if (_args.TryGetValue("blood", out var bls) && int.TryParse(bls, out var stains) && stains > 0) SpillBlood(stains, fx, fz);
         // A match from the usual start is recorded as it is played, to be saved as a replay at its end.
         var odd = new List<string>();
@@ -1006,6 +1014,10 @@ public partial class Main : Node3D
     }
 
     /// <summary>Moves the camera focus to block column (x, z), optionally with a new view.</summary>
+    // --omen=ID: the omen to call once the match has run OmenAtTick ticks (so its alert and its look show).
+    private Rts.Sim.Content.OmenDef? _pendingOmen;
+    private const int OmenAtTick = 5 * Simulation.TicksPerSecond;
+
     public void FocusCamera(int x, int z, float? yaw, float pitch, float distance)
     {
         x = Math.Clamp(x, 0, WorldX - 1);
