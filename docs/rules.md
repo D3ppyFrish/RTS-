@@ -4307,10 +4307,20 @@ and only the players' orders travel, so a match of thousands of units sends a fe
   beside the turns: it is not an order, waits for no turn, goes through while the match is paused or waiting, and
   never touches the simulation or the replay.
 - **Speed**: agreed at the start (1x from the start screen); the speed keys and buttons do nothing in a networked match.
-- **Leaving**: a player whose connection is lost surrenders at the turn after the last batch the host passed on
-  (the host tells everyone, `left PEER TURN`), and the match goes on for the rest. A player who is out (lost, or
-  surrendered) keeps running the match until they leave it, as the others need their turns. If the host goes, the
-  match cannot go on for the others ("The host has left").
+- **Dropping out and rejoining** (issue #400): a player whose connection is lost is *away* from the turn after the
+  last batch the host passed on (the host tells everyone, `away PEER TURN`). The match goes on without waiting for
+  them; their side stays in it, its units standing to their automation, giving no orders. The others see "Player 1
+  lost their connection: 2:41 to rejoin, or they surrender" at the top of the screen. They have 3 minutes of play
+  (`UsualRejoinTurns`, 900 turns) to come back by pressing **Join** with the host's address again, under the same
+  name (the host keeps listening once the match has started; anyone else is still turned away). The host then sends
+  them the match's setup and every message of the match so far, theirs included, in the order it passed them on, and
+  their game plays the match through from its first tick as fast as it can ("Rejoining: catching up with the match…
+  64%", no orders or pauses meanwhile) until it is up with the others. The host names the turn they play again from
+  (`back PEER TURN N`, a turn nobody has reached yet, N counting their returns), and from then on their orders count
+  and everyone waits for them again ("Player 1 is back"). A player can drop and come back more than once. One who is
+  not back in time surrenders (`left PEER TURN`, the host naming the turn), and the match goes on for the rest. A
+  player who is out (lost, or surrendered) keeps running the match until they leave it, as the others need their
+  turns. If the host goes, the match cannot go on for the others ("Lost the connection to the host").
 - **Desyncs**: every 5 seconds (`HashEveryTurns`) each PC sends its state hash with its batch; a mismatch says
   "Out of sync with player N" at the top of the screen. That is a bug (the simulation should never let two PCs differ);
   the match goes on.
@@ -4319,7 +4329,8 @@ The host passes every message on: clients connect only to it (TCP, one line a me
 server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
 `scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
 PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
-game windows play each other, pause and play on.
+game windows play each other, pause and play on; `scripts/ui-rejoin-screenshots.sh` has the client quit, a new
+window rejoin under the same name and catch up, and both pause on the same state.
 
 ## Test mode
 

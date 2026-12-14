@@ -46,6 +46,8 @@ namespace Rts.Game;
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
+///   waitnet away|back|caughtup   in a networked match, wait (up to 3600 frames) until a player's connection is lost,
+///                        until no player is away, or until this PC, rejoining, has caught up with the match (issue #400)
 ///   waitfile PATH        wait (up to 3600 frames) until the file is there (another game window's screenshot, say)
 ///   quit                 exit (also happens after the last step)
 /// Screen coordinates are viewport pixels (1600x900 by default).
@@ -146,6 +148,16 @@ public sealed class InputScript
                 return false;
             case "waitmatch":
                 _waitForMatch = 3600;
+                return false;
+            case "waitnet" when parts.Length > 1 && parts[1] is "away" or "back" or "caughtup":
+                _until = parts[1] switch
+                {
+                    "away" => () => main.NetAway > 0,
+                    "back" => () => main.NetAway == 0,
+                    _ => () => main.NetCaughtUp,
+                };
+                _untilWhat = $"a networked match's '{parts[1]}'";
+                _untilLeft = 3600;
                 return false;
             case "waitnet":
             {
