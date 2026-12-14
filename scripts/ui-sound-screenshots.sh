@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Scripted-input test for sound (issue #386). Sound cannot be seen, so this checks what played (the sound
+# counters in the UI print line) and saves a screenshot of each scene:
+#  1. The town in the rain: every worker made automatic (Shift+J), so they chop, dig, quarry and build; the rain,
+#     wind and work strokes are heard; the Sound button and F12 step the volume on, quiet, off and on.
+#  2. A battle (as in ui-combat-screenshots.sh): blades, spears, clubs, bows, arrows and the fallen are heard, and
+#     the war horn sounds once for the attack.
+# With RECORD=1 the battle is also filmed with Godot's movie writer (slow: several minutes) and its sound track
+# is saved as OUT_DIR/ui-sound-battle.wav and checked: not silent, and never clipping.
+# Usage: [RECORD=1] scripts/ui-sound-screenshots.sh [OUT_DIR]
+set -euo pipefail
+OUT="$(realpath -m "${1:-screenshots/ui}")"
+mkdir -p "$OUT"
+cd "$(dirname "$0")/.."
+dotnet build game/Game.csproj -v q -nologo >/dev/null
+[ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
+
+fail() { echo "UI sound test failed: $1" >&2; exit 1; }
+field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
+# How many times one kind of sound played, from a sound_kinds list such as SwordClash:3,Death:1.
+kind() { local list; list="$(field "$1" sound_kinds)"; [[ ",$list," =~ ,$2:([0-9]+), ]] && echo "${BASH_REMATCH[1]}" || echo 0; }
+loop() { local list; list="$(field "$1" loops)"; [[ ",$list," =~ ,$2:([0-9.]+), ]] && echo "${BASH_REMATCH[1]}" || echo 0; }
+above() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
+
+# 1. Seed 1234, west start: town hall at 128..134 x 381..387 with the starting units south of it, in the rain.
+STEPS="
+wait 20
+camera 131,389 45 55 22
+wait 5
+key shift+j
+key plus*2
+ticks 700
+wait 60
+print
+shot $OUT/ui-sound-town.png
+clickui sound_button
+wait 2
+print
+key f12
+wait 2
+print
+key f12
+wait 2
+print
+"
+LOG="$OUT/ui-sound-town.log"
+xvfb-run -a -s "-screen 0 1600x900x24" \
+  godot --path game --rendering-driver opengl3 -- --sound=on --daynight --weather=rain --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Sound bank)" | tee "$LOG"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines in the town, got ${#UI[@]}"
+grep -q '^Sound bank made' "$LOG" || fail "the sound bank was not made"
+work=$(( $(kind "${UI[0]}" Chop) + $(kind "${UI[0]}" Pick) + $(kind "${UI[0]}" Dig) + $(kind "${UI[0]}" Hammer) ))
+[ "$work" -ge 5 ] || fail "workers were not heard at work: ${UI[0]}"
+above "$(loop "${UI[0]}" Rain)" 0.2 || fail "no rain heard: ${UI[0]}"
+above "$(loop "${UI[0]}" Wind)" 0.05 || fail "no wind heard: ${UI[0]}"
+above 0.05 "$(loop "${UI[0]}" Birds)" || fail "birds sing in the rain: ${UI[0]}"
+[ "$(field "${UI[0]}" sound)" = on ] || fail "sound not on: ${UI[0]}"
+[ "$(field "${UI[1]}" sound)" = quiet ] || fail "the Sound button did not make it quiet: ${UI[1]}"
+[ "$(field "${UI[2]}" sound)" = off ] || fail "F12 did not turn it off: ${UI[2]}"
+[ "$(field "${UI[3]}" sound)" = on ] || fail "F12 did not turn it back on: ${UI[3]}"
+
+# 2. The battle: with --battle=16 your army stands at x 253..254, z 409..423, the enemy's at x 266..267.
+STEPS="
+wait 20
+camera 260,416 0 55 22
+wait 5
+dragworld 248,g,406 257,g,427
+wait 2
+clickworld 274,g,420 right ctrl
+ticks 200
+print
+shot $OUT/ui-sound-battle.png
+"
+MOVIE=()
+if [ "${RECORD:-0}" = 1 ]; then MOVIE=(--write-movie "$OUT/ui-sound-battle.avi" --fixed-fps 30); fi
+LOG="$OUT/ui-sound-battle.log"
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  godot --path game --rendering-driver opengl3 "${MOVIE[@]}" -- --sound=on --trees=1 --focus=260,416 --battle=16 --input="$STEPS;quit" 2>&1 | grep -E "^(UI|Saved|Screenshot)" | tee "$LOG"
+mapfile -t UI < <(grep '^UI ' "$LOG")
+[ "${#UI[@]}" -eq 1 ] || fail "expected 1 UI line in the battle, got ${#UI[@]}"
+blows=$(( $(kind "${UI[0]}" SwordClash) + $(kind "${UI[0]}" SpearThrust) + $(kind "${UI[0]}" Crush) + $(kind "${UI[0]}" ShieldBlock) ))
+[ "$blows" -ge 10 ] || fail "too few blows heard: ${UI[0]}"
+[ "$(kind "${UI[0]}" BowRelease)" -ge 3 ] || fail "no bows heard: ${UI[0]}"
+[ "$(kind "${UI[0]}" Death)" -ge 3 ] || fail "nobody heard falling: ${UI[0]}"
+[ "$(kind "${UI[0]}" Alarm)" -ge 1 ] && [ "$(kind "${UI[0]}" Alarm)" -le 2 ] || fail "the war horn did not sound once: ${UI[0]}"
+
+if [ "${RECORD:-0}" = 1 ]; then
+  ffmpeg -y -loglevel error -i "$OUT/ui-sound-battle.avi" -vn -ac 1 "$OUT/ui-sound-battle.wav"
+  rm -f "$OUT/ui-sound-battle.avi"
+  python3 -I - "$OUT/ui-sound-battle.wav" <<'EOF' || fail "the battle's sound track is silent or clips"
+import array, math, sys, wave
+w = wave.open(sys.argv[1])
+a = array.array('h', w.readframes(w.getnframes()))
+rate = w.getframerate()
+loudest = 0
+for s in range(0, len(a), rate):
+    seg = a[s:s + rate]
+    rms = math.sqrt(sum(x * x for x in seg) / len(seg))
+    peak = max(abs(x) for x in seg)
+    clipped = sum(1 for x in seg if abs(x) >= 32700)
+    loudest = max(loudest, rms)
+    print(f"second {s // rate}: rms {rms:.0f} peak {peak} clipped {clipped}")
+    if clipped > 0: sys.exit(1)
+sys.exit(0 if loudest > 1500 else 1)
+EOF
+fi
+echo "UI sound test OK: $OUT"
