@@ -93,8 +93,30 @@ public sealed partial class AiPlayer
     /// <summary>Hard: the middle column of each gate in its wall.</summary>
     public IReadOnlyList<(int X, int Z, bool AlongX)> TownGates => _gates;
 
-    /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind, by how it plays its faction.</summary>
-    private int HomeGuardPercent(Simulation sim) => Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent;
+    /// <summary>
+    /// Hard, in a free-for-all (issue #324): while two or more rivals are still in the match, a wave leaves this
+    /// share (percent) of the soldiers at home behind on top of the usual guard. With one rival, the enemy that
+    /// could come is the one its wave is fighting; with several, a third side's wave can reach a town whose army is
+    /// away. Before this, every Hard player sent its army out at about 12 minutes, and in 16 four-player matches
+    /// 3 players were wiped out before 18 minutes by a wave that found their town empty.
+    /// </summary>
+    public const int FreeForAllGuardPercent = 20;
+
+    /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind, by how it plays its faction and how many rivals are left.</summary>
+    private int HomeGuardPercent(Simulation sim) =>
+        (Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent) + (RivalsInPlay(sim) >= 2 ? FreeForAllGuardPercent : 0);
+
+    /// <summary>How many rivals (players not at peace with it) are still in the match.</summary>
+    public int RivalsInPlay(Simulation sim)
+    {
+        int n = 0;
+        foreach (int p in sim.Match.Players)
+            if (Rival(p) && sim.Match.InPlay(p)) n++;
+        return n;
+    }
+
+    /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind now (for tests and the journal).</summary>
+    public int GuardPercentNow(Simulation sim) => HomeGuardPercent(sim);
 
     /// <summary>True if column (x, z) is more than <see cref="KeepReach"/> columns outside the line of its wall (never, without one).</summary>
     private bool Outpost(int x, int z) =>

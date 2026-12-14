@@ -1712,13 +1712,13 @@ have no magic and their units are weak one on one; they win by surprise and numb
   (`FactionDef.StartUnits`): 4 workers, 8 skitterlings, 8 spitters and 4 burrowers at the usual start. Workers,
   the town hall, houses, walls, siege workshops, docks and the rest are everyone's.
 - **Hatching in batches** (`"batch"` in `data/units.json`, `UnitDef.Batch`): one training at a brood chamber hatches
-  a batch, all for one cost and one training time: 4 skitterlings for 120 food (24 seconds), 3 spitters for 75 food and 45 wood (22 seconds),
+  a batch, all for one cost and one training time: 4 skitterlings for 140 food (24 seconds), 3 spitters for 75 food and 45 wood (22 seconds),
   or one burrower. A batch waits until there is housing for all of it, then steps out side by side at the door. A
-  brood chamber (70 wood and 10 stone) houses 12 itself, so the first batches need no houses and the swarm can
+  brood chamber (100 wood and 30 stone; 70 and 10 before issue #324) houses 12 itself, so the first batches need no houses and the swarm can
   outgrow a town of the same size.
 - **The units**: the **skitterling** (line infantry, 50 hit points, 6 damage every 0.9 seconds, speed 5) and the
-  **spitter** (ranged, 35 hit points, 5 damage at 8 blocks) are about half a spearman or archer each, for half
-  a spearman's price and two thirds of an archer's (20 and 30 a head before issue #324, when the swarm was never put out of a free-for-all): frail alone, deadly by the dozen. The **burrower** is
+  **spitter** (ranged, 35 hit points, 5 damage at 8 blocks) are about half a spearman or archer each, for 35 a head
+  (skitterlings, a spearman costs 60) and 40 (spitters, an archer 60; 20 and 30 a head before issue #324, when the swarm was never put out of a free-for-all): frail alone, deadly by the dozen. The **burrower** is
   their sapper: it digs tunnels twice as fast as a sapper (`"work": 200`), and like any unit with natural ground
   over its head it is unseen underground unless it is heard (see [Fog of war](#fog-of-war)), so a swarm can follow
   it under a wall. None of them bleed.
@@ -1783,9 +1783,9 @@ have no magic and their units are weak one on one; they win by surprise and numb
 
 - **Hive larder** (`deep_larder`, after Brood warrens, 60 food and 50 wood, 40 seconds; a `larder` tech effect with
   `percent`, `Units/CombatSystem.Larder.cs`, `LarderTests`): the hive wastes nothing. Once researched, a unit of theirs
-  that dies in a fight (a blow, a shot, or bleeding out) is dragged home and eaten: **half the food one of it cost**
-  (`percent`: 50; its training cost's food over its batch, rounded down) comes back at once into their storage nearest
-  where it fell. A skitterling (a batch of 4 for 120 food) gives back 15, a spitter 12, a burrower 20, a worker 15.
+  that dies in a fight (a blow, a shot, or bleeding out) is dragged home and eaten: **a quarter of the food one of it cost**
+  (`percent`: 25; its training cost's food over its batch, rounded down) comes back at once into their storage nearest
+  where it fell. A skitterling (a batch of 4 for 140 food) gives back 8, a spitter 6, a burrower 10, a worker 7 (half before issue #324).
   Machines, carts and ships have nothing in them to eat, illusions are not real, and with no storehouse or town hall
   standing the food has nowhere to go. So the swarm can be spent freely: every wave that breaks on a wall pays for part
   of the next. The numbers are first guesses for playtesting.
@@ -1793,10 +1793,10 @@ have no magic and their units are weak one on one; they win by surprise and numb
 - **Teeming brood** (`deep_teeming`, after Brood warrens, 90 food and 50 wood, 50 seconds; a `teeming` tech effect with
   `amount`, `EconomySystem.BatchOf`, `TeemingTests`): the Queen lays faster than the hive can count. Once researched,
   every batch of theirs that hatches several at once (a `"batch"` over 1) hatches **one more**, for the same cost and the
-  same training time: **5 skitterlings** for 120 food, **4 spitters** for 75 food and 45 wood. A burrower (or a worker)
+  same training time: **5 skitterlings** for 140 food, **4 spitters** for 75 food and 45 wood. A burrower (or a worker)
   still comes one at a time. The bigger batch waits for housing for all of it, as any batch does, so it goes with Brood
-  warrens' deeper nests. Each extra one is a full unit of its kind; Hive larder still gives back half of the batch's
-  usual share of the food for each that falls (a skitterling 15). The Hatch button shows the bigger number. A swarm
+  warrens' deeper nests. Each extra one is a full unit of its kind; Hive larder still gives back its share of the batch's
+  usual share of the food for each that falls (a skitterling 8). The Hatch button shows the bigger number. A swarm
   already cheap one for one gets a quarter more skitterlings and a third more spitters from the same food. The numbers
   are first guesses for playtesting.
 
@@ -3795,7 +3795,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   that is over half of them weighs half as much (`MixedArmyFrom`). It
   scouts the enemy town only when it means to attack (every look risks a rider, who comes home at 85%
   of its hit points): a wave of at least 12, leaving 15% at home (a quarter for a faction it plays
-  balanced), sets out when it is worth 150% of the
+  balanced; in a free-for-all, 20% more on top of that while two or more rivals are still in, so a third side's wave
+  does not find the town empty: `AiPlayer.FreeForAllGuardPercent`, issue #324), sets out when it is worth 150% of the
   enemy army and a scout has been for a look at their town in the last 3 minutes, or been chased off
   trying (with no one fast enough to scout, it goes without). Soldiers trained while the wave is out
   follow it in groups of 8. While a wave of its own is looking for the enemy (it set out for a guess, or

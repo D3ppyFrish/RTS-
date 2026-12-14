@@ -157,6 +157,33 @@ public class FreeForAllTests
         Assert.Equal(1, sim.Match.Winner);
     }
 
+    /// <summary>
+    /// Issue #324: in a free-for-all, while two or more rivals are still in, a Hard wave leaves a fifth more of its
+    /// soldiers at home on top of the usual guard, so a third side's wave does not find the town empty. Down to one
+    /// rival it goes back to the usual guard: a quarter for a faction it plays balanced, 15% for one played in waves.
+    /// </summary>
+    [Fact]
+    public void HardKeepsMoreAtHomeWhileSeveralRivalsAreIn()
+    {
+        var sim = new Simulation(1234, 256, 64, 256, players: 3);
+        sim.PlaceStartingBuildings();
+        Assert.Equal("settlers", sim.FactionOf(0).Id); // balanced
+        Assert.Equal("orcs", sim.FactionOf(1).Id); // waves
+        var settlers = new AiPlayer(0, 1, AiLevel.Hard);
+        var orcs = new AiPlayer(1, 1, AiLevel.Hard);
+        Assert.Equal(2, settlers.RivalsInPlay(sim));
+        Assert.Equal(AiPlayer.KeepGuardPercent + AiPlayer.FreeForAllGuardPercent, settlers.GuardPercentNow(sim));
+        Assert.Equal(AiPlayer.HardGuardPercent + AiPlayer.FreeForAllGuardPercent, orcs.GuardPercentNow(sim));
+
+        sim.Step();
+        sim.Schedule(sim.Tick, new SurrenderCommand(2));
+        sim.Step();
+        Assert.False(sim.Match.InPlay(2));
+        Assert.Equal(1, settlers.RivalsInPlay(sim));
+        Assert.Equal(AiPlayer.KeepGuardPercent, settlers.GuardPercentNow(sim));
+        Assert.Equal(AiPlayer.HardGuardPercent, orcs.GuardPercentNow(sim));
+    }
+
     [Fact]
     public void TrucesAndTradeDealsAreBetweenTwoSidesOnly()
     {

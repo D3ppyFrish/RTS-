@@ -532,7 +532,7 @@
     "description": "A dog-sized hive insect with sickle claws. Hatches four at a time for little food; weak alone, deadly in a swarm, and it strikes harder for a few seconds after it bursts up out of a tunnel.",
     "speed": 5, "hp": 50, "model": "skitterling", "damage": 6, "attackTime": 0.9, "range": 1.25, "sight": 7,
     "attack": "slash", "armor": { "body": 1 }, "batch": 4, "burst": 50,
-    "cost": { "food": 120 }, "trainTime": 24, "trainedAt": "brood_chamber" },
+    "cost": { "food": 140 }, "trainTime": 24, "trainedAt": "brood_chamber" },
   { "id": "spitter", "name": "Spitter", "faction": "deepfolk", "role": "ranged", "body": "beast", "bleeds": false,
     "description": "A bloated hive insect that spits gobs of acid. Hatches three at a time; it shoots shorter than an archer and dies quickly, and it strikes harder for a few seconds after it bursts up out of a tunnel.",
     "speed": 4, "hp": 35, "model": "spitter", "damage": 5, "attackTime": 1.2, "range": 8, "sight": 9,

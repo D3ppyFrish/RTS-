@@ -269,7 +269,7 @@
   // swarms hatch in batches (see "batch" in units.json), and where 12 of them nest.
   { "id": "brood_chamber", "name": "Brood chamber", "kind": "barracks", "size": [6, 5], "wallHeight": 2, "faction": "deepfolk",
     "wall": "hive", "mound": true,
-    "cost": { "wood": 70, "stone": 10 }, "buildTime": 25, "housing": 12, "light": 2 },
+    "cost": { "wood": 100, "stone": 30 }, "buildTime": 25, "housing": 12, "light": 2 },
   // The Elves' wall (see "replaces" in factions.json): saplings planted close in a line that grow into a hedge of living
   // wood as high as a wooden wall, with a walkway along its crown for their archers. It has no upgrade, but what is
   // knocked out of it grows back by itself, and with Thornwood it pricks whoever hacks at it.

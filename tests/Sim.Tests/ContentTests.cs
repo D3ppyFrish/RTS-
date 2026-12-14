@@ -85,8 +85,9 @@ public class ContentTests
     /// <summary>
     /// Issue #324, balancing the factions for free-for-alls (measured with <c>scripts/ai-ffa.sh</c>): town halls stand
     /// twice as long as other buildings (a castle keep three times), so a neighbour's first wave cannot wipe a player
-    /// out before the army gets home; and a Deepfolk skitterling costs half a spearman and a spitter two thirds of an
-    /// archer (20 and 30 a head before), with Brood warrens and Swarm frenzy trimmed, since before the swarm was never put out.
+    /// out before the army gets home; and a Deepfolk skitterling costs 35 and a spitter 40 (a spearman or archer 60; 20 and
+    /// 30 a head before), with brood chambers dearer and Brood warrens, Swarm frenzy and Hive larder trimmed, since before
+    /// the swarm was never put out.
     /// </summary>
     [Fact]
     public void TheFreeForAllBalanceNumbersHold()
@@ -97,13 +98,16 @@ public class ContentTests
         static int Total(UnitDef u) => u.Cost.Sum(c => c.Amount);
         var skitter = db.Unit("skitterling");
         var spitter = db.Unit("spitter");
-        Assert.Equal((4, 120), (skitter.Batch, Total(skitter)));
+        Assert.Equal((4, 140), (skitter.Batch, Total(skitter)));
         Assert.Equal((3, 120), (spitter.Batch, Total(spitter)));
-        Assert.Equal(Total(db.Unit("spearman")) / 2, Total(skitter) / skitter.Batch);
+        Assert.Equal(35, Total(skitter) / skitter.Batch); // a spearman costs 60
         Assert.Equal(Total(db.Unit("archer")) * 2 / 3, Total(spitter) / spitter.Batch);
+        Assert.Equal(new[] { (Good.Wood, 100), (Good.Stone, 30) },
+            db.Building("brood_chamber").Cost.Select(c => (c.Good, c.Amount))); // was 70 and 10: cheap housing
         var warrens = Assert.Single(db.Tech("deep_warrens").Effects);
         Assert.Equal(50, warrens.Percent);
         Assert.Equal(24, Assert.Single(db.Tech("deep_swarm").Effects).Most);
+        Assert.Equal(25, Assert.Single(db.Tech("deep_larder").Effects).Percent); // was half
     }
 
     /// <summary>Issue #10: the role table comes through, read from both sides (strongAgainst and weakAgainst).</summary>
