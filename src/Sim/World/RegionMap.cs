@@ -33,7 +33,7 @@ public readonly record struct StartArea(int Player, int X, int Y, int Z);
 /// </summary>
 public sealed class RegionMap
 {
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("RTSMAP");
 
     public ulong Seed { get; }
@@ -117,7 +117,8 @@ public sealed class RegionMap
     }
 
     /// <summary>
-    /// Binary format, little-endian: "RTSMAP", u16 version, u64 seed, i32 sizeX/Y/Z, i32 start count,
+    /// Binary format, little-endian: "RTSMAP", u16 version, u64 seed, i32 sizeX/Y/Z, u8 tree scale (see
+    /// <see cref="VoxelWorld.TreeScale"/>; before version 6 there was none, and such maps load with 1), i32 start count,
     /// then (i32 player, x, y, z) per start, i32 cavern count then (i32 x, y, z) per cavern, the same for ruins
     /// for the deep caves' chambers, the mountain passes, the hill caves and their mouths (version 1 had u8 hasCavern (+ i32 x, y, z) and no ruins,
     /// version 2 no deep caves, version 3 no passes, version 4 no hill caves; all still load), the biome map run-length
@@ -130,6 +131,7 @@ public sealed class RegionMap
         w.Write((ushort)FormatVersion);
         w.Write(Seed);
         w.Write(World.SizeX); w.Write(World.SizeY); w.Write(World.SizeZ);
+        w.Write((byte)World.TreeScale);
         w.Write(Starts.Count);
         foreach (var s in Starts) { w.Write(s.Player); w.Write(s.X); w.Write(s.Y); w.Write(s.Z); }
         foreach (var list in new[] { Caverns, Ruins, Deeps, Passes, HillCaves, HillCaveMouths })
@@ -159,6 +161,7 @@ public sealed class RegionMap
         int sx = r.ReadInt32(), sy = r.ReadInt32(), sz = r.ReadInt32();
         if (sx <= 0 || sy <= 0 || sz <= 0 || (long)sx * sy * sz > 1L << 28) throw new InvalidDataException("Bad map size");
         var map = new RegionMap(seed, new VoxelWorld(sx, sy, sz));
+        if (version >= 6) map.World.TreeScale = Math.Clamp((int)r.ReadByte(), 1, Trees.MaxScale);
         int starts = r.ReadInt32();
         if (starts < 0 || starts > 64) throw new InvalidDataException("Bad start count");
         for (int i = 0; i < starts; i++) map.Starts.Add(new StartArea(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32()));

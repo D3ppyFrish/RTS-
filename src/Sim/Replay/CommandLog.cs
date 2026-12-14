@@ -24,6 +24,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// seed 1234
 /// world 512 64 512
 /// content 3f2a9c0d81e4b7a6    (optional: hash of the game data it was played with)
+/// map river_fork 9a0c11e2d3f4a5b6 (optional: a handmade map from the maps folder and its hash, issue #389)
 /// ticks 12000
 /// start-units 100
 /// 40 dig 0 10 12 30
@@ -173,13 +174,47 @@ public sealed class CommandLog
     public List<LoggedCommand> Commands { get; } = new();
 
     /// <summary>
+    /// A handmade map the match is played on ("map NAME HASH" in the log, issue #389), by its name in the maps folder,
+    /// in place of the map generated from <see cref="Seed"/>; null on a generated map. <see cref="MapHash"/> is the
+    /// map's <see cref="Rts.Sim.World.RegionMap.ComputeHash"/> before the match, so a map changed since is noticed.
+    /// </summary>
+    public string? MapName { get; init; }
+    /// <summary>The handmade map's hash (see <see cref="MapName"/>).</summary>
+    public ulong MapHash { get; init; }
+
+    /// <summary>
+    /// Where handmade maps come from (see <see cref="MapName"/>): the map with a name, freshly loaded, or null if there is
+    /// none. The game sets it to its maps folder; with none set, a log on a handmade map cannot be played back.
+    /// </summary>
+    public static Func<string, Rts.Sim.World.RegionMap?>? MapLoader { get; set; }
+
+    /// <summary>True for a name a handmade map can have in a log: 1 to 64 letters, digits, '-' and '_'.</summary>
+    public static bool IsMapName(string? name) =>
+        !string.IsNullOrEmpty(name) && name.Length <= 64 && name.All(c => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-' or '_');
+
+    /// <summary>
+    /// The handmade map this log is played on, freshly loaded (see <see cref="MapLoader"/>), or null on a generated map.
+    /// Throws if it cannot be found or has changed since the match was played.
+    /// </summary>
+    public Rts.Sim.World.RegionMap? LoadMap()
+    {
+        if (MapName == null) return null;
+        var map = (MapLoader ?? throw new InvalidOperationException($"This match was played on the map {MapName}, and no maps can be loaded here"))(MapName)
+            ?? throw new InvalidOperationException($"This match was played on the map {MapName}, which is not in the maps folder");
+        if (map.ComputeHash() != MapHash)
+            throw new InvalidOperationException($"This match was played on the map {MapName}, which has been changed since");
+        return map;
+    }
+
+    /// <summary>
     /// The header for a match from the usual start (see <see cref="Simulation.SetUpUsualStart"/>) on a
     /// generated map, with the game's own data unless given other content. Add the commands as the match is
     /// played (see <see cref="Simulation.Recording"/>).
     /// </summary>
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
-        bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2)
+        bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
+        string? mapName = null, ulong mapHash = 0)
     {
         content ??= ContentDb.Default;
         return new CommandLog
@@ -188,6 +223,7 @@ public sealed class CommandLog
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
             TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
+            MapName = mapName, MapHash = mapHash,
         };
     }
 
@@ -201,8 +237,14 @@ public sealed class CommandLog
         if (ContentHash is { } hash && hash != content.Hash)
             throw new InvalidOperationException(
                 $"This match was played with different game data (content {hash:x16}, this game has {content.Hash:x16})");
-        var sim = new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale, Players) { Fog = Fog, DayNight = DayNight, DayStart = DayStart, TestMode = TestMode,
-            Dominion = Dominion, Awakening = Awakening };
+        var map = LoadMap();
+        var sim = map != null ? new Simulation(map, content) : new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale, Players);
+        sim.Fog = Fog;
+        sim.DayNight = DayNight;
+        sim.DayStart = DayStart;
+        sim.TestMode = TestMode;
+        sim.Dominion = Dominion;
+        sim.Awakening = Awakening;
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id)
@@ -232,6 +274,7 @@ public sealed class CommandLog
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
             DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
+            MapName = MapName, MapHash = MapHash,
         };
         copy.Computers.AddRange(Computers);
         foreach (var c in Commands)
@@ -266,6 +309,7 @@ public sealed class CommandLog
         if (Awakening) w.WriteLine("awakening 1");
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
+        if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
@@ -423,6 +467,8 @@ public sealed class CommandLog
     public static CommandLog Read(TextReader r)
     {
         ulong? seed = null;
+        string? mapName = null;
+        ulong mapHash = 0;
         int[]? world = null;
         long ticks = 0;
         int startUnits = 0;
@@ -471,6 +517,11 @@ public sealed class CommandLog
                     case "dominion": dominion = Flag(f); break;
                     case "awakening": awakening = Flag(f); break;
                     case "trees": treeScale = Int(f[1]); break;
+                    case "map":
+                        if (!IsMapName(f[1])) throw new FormatException($"map: bad map name {f[1]}");
+                        mapName = f[1];
+                        mapHash = ulong.Parse(f[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+                        break;
                     case "players":
                         players = Int(f[1]);
                         if (players < 2 || players > Rts.Sim.World.RegionGenerator.MaxStarts)
@@ -670,6 +721,8 @@ public sealed class CommandLog
             Awakening = awakening,
             TreeScale = treeScale,
             Players = players,
+            MapName = mapName,
+            MapHash = mapHash,
             Factions = factions.Count > 0 ? factions.ToArray() : null,
             You = you,
             StateHash = stateHash,
