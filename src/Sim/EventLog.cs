@@ -236,8 +236,11 @@ public sealed class EventLog
         Add(b.Owner, GameEventKind.BuildingAttacked, x, b.Y, z, b.Id, b.Def.Index);
     }
 
-    internal void BuildingFinished(Building b) =>
+    internal void BuildingFinished(Building b)
+    {
+        _sim.Stats.BuildingFinished(b);
         Add(b.Owner, GameEventKind.BuildingFinished, (b.X + b.MaxX) / 2, b.Y, (b.Z + b.MaxZ) / 2, b.Id, b.Def.Index);
+    }
 
     /// <summary>The player took the town; <paramref name="old"/> (-1 for nobody) lost it.</summary>
     internal void TownConquered(CityState town, int player, int old)
@@ -277,8 +280,11 @@ public sealed class EventLog
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);
 
-    internal void UnitTrained(int player, int unitId, int def, int x, int y, int z) =>
+    internal void UnitTrained(int player, int unitId, int def, int x, int y, int z)
+    {
+        _sim.Stats.UnitTrained(player);
         Add(player, GameEventKind.UnitTrained, x, y, z, unitId, def);
+    }
 
     /// <summary>The ground killed a unit of the player's at (x, y, z) (see <see cref="World.HazardSystem"/>).</summary>
     internal void UnitLostToHazard(int player, int unitId, int def, int x, int y, int z) =>

@@ -48,7 +48,8 @@ to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awake
 waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
 beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
 [Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
-over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
+over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
+match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
