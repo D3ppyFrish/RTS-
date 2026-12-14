@@ -13,6 +13,18 @@ namespace Rts.Sim.Economy;
 /// </summary>
 public sealed partial class EconomySystem
 {
+    /// <summary>
+    /// An automatic caravan (see <c>AutomationSystem.Caravans.cs</c>) takes no load that would leave its player with
+    /// less than this much of the good: it waits instead, so trade never empties the town.
+    /// </summary>
+    public const int CaravanReserve = 100;
+
+    /// <summary>True if the player can spare a load of the good for an automatic caravan: a whole load and <see cref="CaravanReserve"/> besides.</summary>
+    public bool CanSpare(int player, Good good, int load) => Stock(player, good) >= load + CaravanReserve;
+
+    /// <summary>True if unit i may take a load of the good: any caravan sent by hand, an automatic one only from what its player can spare.</summary>
+    private bool MayLoad(int i, Good good, int load) => !U.Auto[i] || CanSpare(U.Owner[i], good, load);
+
     /// <summary>Unit i takes what it carries to the storage building, then stops (a city-state's tribute caravan).</summary>
     internal void Deliver(int i, Building store)
     {
@@ -92,7 +104,7 @@ public sealed partial class EconomySystem
             GoToStorage(i);
             return;
         }
-        var store = StorageHolding(u.Owner[i], def.Buys, def.Load, town.X, town.Z);
+        var store = MayLoad(i, def.Buys, def.Load) ? StorageHolding(u.Owner[i], def.Buys, def.Load, town.X, town.Z) : null;
         if (store == null)
         {
             Wait(i);
@@ -108,7 +120,7 @@ public sealed partial class EconomySystem
         var u = U;
         var def = town.Def;
         var s = Buildings.Get(u.JobStore[i]);
-        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)def.Buys] < def.Load)
+        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)def.Buys] < def.Load || !MayLoad(i, def.Buys, def.Load))
         {
             DecideTrade(i, town);
             return;
@@ -250,7 +262,7 @@ public sealed partial class EconomySystem
             GoToStorage(i);
             return;
         }
-        var store = StorageHolding(u.Owner[i], Good.Food, TradeDealSystem.Load, hall.X, hall.Z);
+        var store = MayLoad(i, Good.Food, TradeDealSystem.Load) ? StorageHolding(u.Owner[i], Good.Food, TradeDealSystem.Load, hall.X, hall.Z) : null;
         if (store == null)
         {
             Wait(i);
@@ -264,7 +276,8 @@ public sealed partial class EconomySystem
     {
         var u = U;
         var s = Buildings.Get(u.JobStore[i]);
-        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)Good.Food] < TradeDealSystem.Load)
+        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)Good.Food] < TradeDealSystem.Load
+            || !MayLoad(i, Good.Food, TradeDealSystem.Load))
         {
             DecideMarket(i, hall);
             return;

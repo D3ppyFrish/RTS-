@@ -430,7 +430,7 @@ public partial class Hud : CanvasLayer
         row.AddChild(_techButton);
         _autoButton = MakeButton("Auto workers");
         _autoButton.Name = "auto_button";
-        _autoButton.TooltipText = "[Shift+J] All your workers, and those you train, find their own jobs; houses and farms go up when needed";
+        _autoButton.TooltipText = "[Shift+J] All your workers and caravans, and those you train, find their own jobs (caravans their own trade routes); houses and farms go up when needed";
         _autoButton.Pressed += () => _control.ToggleAutoAll();
         row.AddChild(_autoButton);
         _rebuildButton = MakeButton("Rebuild");
@@ -3786,7 +3786,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers and caravans (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3821,6 +3821,8 @@ public partial class Hud : CanvasLayer
             string morale = def.CanAttack && u.Rout[i] == 0 ? $"    morale {u.Morale[i]}" : "";
             string rule = def.Role == UnitRole.Worker
                 ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic") : "")
+                : def.IsTrader
+                ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic: picks its own trade route (J)") : "")
                 : u.ShieldWall[i] ? "    in a shield wall"
                 : _sim.Combat.IsDrumming(i) ? (u.DrumLeft[i] > 0 ? "    beating the charge" : "    drumming the rally")
                 : u.Penned[i] != 0 ? "    kept in the beast pen"

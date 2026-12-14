@@ -215,6 +215,9 @@ public sealed partial class AutomationSystem
     /// <summary>True for a cart (role <see cref="UnitRole.Hauler"/>, not a pack pony), whose only work is supply duty.</summary>
     private bool IsCart(int i) => _sim.Content.Units[U.Def[i]].IsCart;
 
+    /// <summary>True for a caravan (role <see cref="UnitRole.Trader"/>): automatic or not, held or not, like a worker.</summary>
+    private bool IsCaravan(int i) => _sim.Content.Units[U.Def[i]].IsTrader;
+
     /// <summary>True for a cart or a pack pony (role <see cref="UnitRole.Hauler"/>): automatic or not, held or not, like a worker.</summary>
     private bool IsHauler(int i) => _sim.Content.Units[U.Def[i]].IsHauler;
 
@@ -232,7 +235,7 @@ public sealed partial class AutomationSystem
     {
         foreach (int i in _sim.OwnedUnits(c))
         {
-            if (!IsWorker(i) && !IsHauler(i)) continue;
+            if (!IsWorker(i) && !IsHauler(i) && !IsCaravan(i)) continue;
             U.Auto[i] = c.On;
             if (c.On) LetGo(i);
         }
@@ -246,7 +249,7 @@ public sealed partial class AutomationSystem
         var u = U;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Owner[i] != c.PlayerId || !IsWorker(i)) continue;
+            if (u.Owner[i] != c.PlayerId || !IsWorker(i) && !IsCaravan(i)) continue;
             u.Auto[i] = c.On;
             if (c.On) LetGo(i);
         }
@@ -307,7 +310,8 @@ public sealed partial class AutomationSystem
                 or CaptureCommand or BurnCommand or SabotageCommand or ClimbCommand or CutRoadCommand or TunnelCommand or SearchRuinCommand:
                 held = true;
                 break;
-            case GatherCommand or WorkCommand or BuildCommand or DigAreaCommand or WallCommand or BridgeCommand or RepairCommand:
+            case GatherCommand or WorkCommand or BuildCommand or DigAreaCommand or WallCommand or BridgeCommand or RepairCommand
+                or TradeCommand or MarketCommand:
                 held = false;
                 break;
             default:
@@ -315,7 +319,7 @@ public sealed partial class AutomationSystem
         }
         foreach (int i in _sim.OwnedUnits(c))
         {
-            if (!IsWorker(i) && !IsHauler(i)) continue;
+            if (!IsWorker(i) && !IsHauler(i) && !IsCaravan(i)) continue;
             U.Held[i] = held;
             _assigned.Remove(U.Id[i]);
             // Moved out of where it was stuck, maybe: it no longer waits longer and longer.
@@ -339,6 +343,9 @@ public sealed partial class AutomationSystem
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         var me = new[] { u.Id[i] };
         long tick = _sim.Tick;
+
+        // A caravan's work is trade: the route takes care of anything it carries.
+        if (IsCaravan(i)) return CaravanJob(i, me);
 
         // What it carries goes to storage first.
         if (u.CarryAmount[i] > 0)
