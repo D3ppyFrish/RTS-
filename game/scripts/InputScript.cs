@@ -28,7 +28,7 @@ namespace Rts.Game;
 ///                        train_worker, build_house, techs_button, ...)
 ///   select NAME N|TEXT   pick item N (from 0) of the visible option list with that node name, or the first
 ///                        whose text starts with TEXT (any case; _ for a space), as a click on it does
-///   spin NAME V          set the visible number box with that node name to V
+///   spin NAME V          set the visible number box or slider with that node name to V
 ///   drag X1,Y1 X2,Y2     left-drag from one point to another and release
 ///   dragworld X1,Y1,Z1 X2,Y2,Z2   left-drag from the top of one block to the top of another
 ///   place X1,Y1,Z1 X2,Y2,Z2   place stone in every empty block of the box, as the terrain tool's right
@@ -253,7 +253,7 @@ public sealed class InputScript
                     o.Select(value);
                     o.EmitSignal(OptionButton.SignalName.ItemSelected, value);
                 }
-                else if (found is SpinBox sb) sb.Value = value;
+                else if (found is Godot.Range r) r.Value = value;
                 else GD.PrintErr($"Input script: cannot {parts[0]} {value} on '{parts[1]}'");
                 return false;
             }

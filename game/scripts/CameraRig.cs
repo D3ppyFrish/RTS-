@@ -7,6 +7,8 @@ namespace Rts.Game;
 ///   Pan:    WASD / arrow keys, or hold Shift + middle mouse and drag
 ///   Orbit:  hold middle mouse and drag (horizontal = rotate, vertical = tilt), or Q/E and R/F
 ///   Zoom:   mouse wheel (moves the camera toward or away from the focus point)
+///   Edge:   the mouse at the window's edge pans too, if edge scrolling is on (see <see cref="GameSettings"/>)
+/// Pan and turn speeds are scaled by the Options panel's (<see cref="GameSettings.PanSpeed"/>, <see cref="GameSettings.RotateSpeed"/>).
 /// Command-line overrides for screenshots: --cam-yaw, --cam-pitch, --cam-distance.
 /// </summary>
 public partial class CameraRig : Node3D
@@ -28,6 +30,8 @@ public partial class CameraRig : Node3D
     private Camera3D _camera = null!;
     private bool _orbiting;
     private bool _panning;
+    // Whether the mouse is in the window: set by moving it there, cleared when it leaves (edge scrolling).
+    private bool _mouseIn;
 
     public Camera3D Camera => _camera;
 
@@ -37,6 +41,12 @@ public partial class CameraRig : Node3D
         AddChild(_camera);
         _targetDistance = Distance;
         UpdateTransform();
+        GetWindow().MouseExited += () => _mouseIn = false;
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (e is InputEventMouseMotion) _mouseIn = true;
     }
 
     public override void _Process(double delta)
@@ -47,13 +57,15 @@ public partial class CameraRig : Node3D
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) input.Y += 1;
         if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) input.X -= 1;
         if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) input.X += 1;
+        input += EdgeInput();
         if (input != Vector2.Zero)
-            Pan(input.Normalized() * PanSpeed * dt * (Distance / 60f));
+            Pan(input.Normalized() * PanSpeed * PanScale * dt * (Distance / 60f));
 
-        if (Input.IsKeyPressed(Key.Q)) Yaw -= KeyRotateSpeed * dt;
-        if (Input.IsKeyPressed(Key.E)) Yaw += KeyRotateSpeed * dt;
-        if (Input.IsKeyPressed(Key.R)) Pitch += KeyRotateSpeed * 0.5f * dt;
-        if (Input.IsKeyPressed(Key.F)) Pitch -= KeyRotateSpeed * 0.5f * dt;
+        float turn = KeyRotateSpeed * TurnScale * dt;
+        if (Input.IsKeyPressed(Key.Q)) Yaw -= turn;
+        if (Input.IsKeyPressed(Key.E)) Yaw += turn;
+        if (Input.IsKeyPressed(Key.R)) Pitch += turn * 0.5f;
+        if (Input.IsKeyPressed(Key.F)) Pitch -= turn * 0.5f;
 
         Distance = Mathf.Lerp(Distance, _targetDistance, Mathf.Min(1f, dt * 10f));
         UpdateTransform();
@@ -74,13 +86,41 @@ public partial class CameraRig : Node3D
                 _targetDistance = Mathf.Min(MaxDistance, _targetDistance * 1.1f);
                 break;
             case InputEventMouseMotion motion when _orbiting:
-                Yaw -= motion.Relative.X * MouseRotateSpeed;
-                Pitch += motion.Relative.Y * MouseRotateSpeed;
+                Yaw -= motion.Relative.X * MouseRotateSpeed * TurnScale;
+                Pitch += motion.Relative.Y * MouseRotateSpeed * TurnScale;
                 break;
             case InputEventMouseMotion motion when _panning:
                 Pan(-motion.Relative * 0.002f * Distance);
                 break;
         }
+    }
+
+    private static float PanScale => GameSettings.PanSpeed / 100f;
+    private static float TurnScale => GameSettings.RotateSpeed / 100f;
+
+    /// <summary>How many pixels from the window's edge the mouse pans the camera.</summary>
+    public const float EdgeMargin = 6f;
+
+    /// <summary>
+    /// The pan from the mouse touching the window's edge: only with edge scrolling on, the window focused, the
+    /// mouse inside it and no mouse button held (so dragging a box or orbiting near the edge doesn't scroll), and
+    /// never with the Options panel open.
+    /// </summary>
+    private Vector2 EdgeInput()
+    {
+        if (!GameSettings.EdgeScrollActive || OptionsPanel.IsOpen || !_mouseIn || !(GameSettings.EdgeScrollTest || DisplayServer.WindowIsFocused())) return Vector2.Zero;
+        if (Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right) || _orbiting || _panning)
+            return Vector2.Zero;
+        var viewport = GetViewport();
+        var size = viewport.GetVisibleRect().Size;
+        var at = viewport.GetMousePosition();
+        if (at.X < 0 || at.Y < 0 || at.X > size.X || at.Y > size.Y) return Vector2.Zero;
+        var edge = Vector2.Zero;
+        if (at.X <= EdgeMargin) edge.X -= 1;
+        else if (at.X >= size.X - EdgeMargin) edge.X += 1;
+        if (at.Y <= EdgeMargin) edge.Y -= 1;
+        else if (at.Y >= size.Y - EdgeMargin) edge.Y += 1;
+        return edge;
     }
 
     /// <summary>Instantly sets the view (used by tests and screenshots).</summary>

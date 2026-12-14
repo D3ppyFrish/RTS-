@@ -107,7 +107,9 @@ namespace Rts.Game;
 ///   --load=PATH           carry on with a saved game (issue #379): played back to where it was saved, paused
 ///   --saves=DIR           save and list saved games in DIR instead of user://saves
 ///   --autosave=off        no autosave every five minutes of a match
-///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds)
+///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds;
+///                        the Options panel, F11, has a volume slider and the graphics and camera options: GameSettings)
+///   --edge-scroll        edge scrolling in a scripted run too (it is off there, so the mouse can't scroll the view)
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
 ///   --detail-distance=M   how near the camera (metres, default 40) units are drawn detailed
@@ -244,6 +246,10 @@ public partial class Main : Node3D
             _script = new InputScript(System.IO.File.ReadAllText(inputFile));
         else if (_args.TryGetValue("input", out var input))
             _script = new InputScript(input);
+        // The Options panel's choices (issue #398): scripted, screenshot and benchmark runs keep to the defaults
+        // and save nothing, so what they show doesn't depend on what a player picked.
+        GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
+        GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
 
         ulong? seed = _args.TryGetValue("seed", out var s) && ulong.TryParse(s, out var v) ? v : null;
         int player = _args.TryGetValue("player", out var ps) && int.TryParse(ps, out var p) && p >= 0 && p < Simulation.WildPlayer ? p : 0;
@@ -1139,11 +1145,14 @@ public partial class Main : Node3D
     public Vector2 BlockOnScreen(int x, int y, int z) =>
         _rig.Camera.UnprojectPosition(new Vector3(x + 0.5f, y + 1f + ChunkRenderer.GroundDrop(x + 0.5f, y + 1, z + 0.5f), z + 0.5f) * ChunkMesher.BlockSize);
 
+    /// <summary>The Options panel and what it has set (issue #398), for scripted tests.</summary>
+    private static string DescribeOptions() => $"options={(OptionsPanel.IsOpen ? 1 : 0)} {GameSettings.Describe()}";
+
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()
     {
         if (_editor != null) return $"screen=editor {_editor.Describe()}";
-        if (_match == null) return $"screen=start {_startScreen?.Describe()}";
+        if (_match == null) return $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
@@ -1151,7 +1160,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + DescribeNet();
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>
