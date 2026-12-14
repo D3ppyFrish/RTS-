@@ -3843,7 +3843,7 @@ public partial class Hud : CanvasLayer
                    DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
-        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0;
+        int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
         var stances = new int[3];
         foreach (int id in sel)
         {
@@ -3859,6 +3859,7 @@ public partial class Hud : CanvasLayer
             if (u.Combat[i] == CombatOrder.Explore) exploring++;
             if (u.Combat[i] == CombatOrder.PatrolArea) rounds++;
             if (u.ShieldWall[i]) walled++;
+            if (_sim.Queues.Of(id).Count > 0) queued++;
             if (u.Subdued[i]) beaten++;
             else if (u.Rout[i] > 0) routing++;
             else if (u.Job[i] != UnitJob.None) working++;
@@ -3873,6 +3874,7 @@ public partial class Hud : CanvasLayer
         if (exploring > 0) parts.Add($"{exploring} exploring");
         if (rounds > 0) parts.Add($"{rounds} patrolling an area");
         if (walled > 0) parts.Add($"{walled} in a shield wall");
+        if (queued > 0) parts.Add($"{queued} with orders queued (Shift+right click)");
         if (routing > 0) parts.Add($"{routing} running away");
         if (healing > 0) parts.Add($"{healing} healing");
         if (automatic > 0) parts.Add($"{automatic} automatic");

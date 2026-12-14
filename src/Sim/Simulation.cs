@@ -40,6 +40,8 @@ public sealed class Simulation
     public AutomationSystem Automation { get; }
     /// <summary>Armies with goals that fight on their own (issue #327).</summary>
     public ArmySystem Armies { get; }
+    /// <summary>Orders queued with Shift+right click, carried out one after another (issue #378).</summary>
+    public OrderQueueSystem Queues { get; }
     /// <summary>Experience and evolution into new forms (the Settlers').</summary>
     public EvolutionSystem Evolution { get; }
     /// <summary>Wild monsters and their lairs, and taming them (the Orcs').</summary>
@@ -140,6 +142,7 @@ public sealed class Simulation
         Deals = new TradeDealSystem(this);
         Automation = new AutomationSystem(this);
         Armies = new ArmySystem(this);
+        Queues = new OrderQueueSystem(this);
         Vision = new VisionSystem(this);
         Physics = new PhysicsSystem(this);
         Blood = new BloodSystem(this);
@@ -448,6 +451,7 @@ public sealed class Simulation
         Lap(2);
         Conditions.Step();
         Lap(3);
+        Queues.Step(); // units done with an order start the next one they were given with Shift (issue #378)
         Automation.Step();
         Armies.Step(); // armies give their orders as automation does (issue #327)
         Lap(4);
@@ -520,6 +524,7 @@ public sealed class Simulation
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
+        ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL
         ^ (_fog ? Vision.ComputeHash() * 0xBF58476D1CE4E5B9UL : 0)
         ^ (_testMode ? 0x7A3E1C5B9D2F4E61UL ^ Sandbox.ComputeHash() * 0xE7037ED1A0B428DBUL : 0)
@@ -528,6 +533,8 @@ public sealed class Simulation
     private void Apply(Command command)
     {
         if (Sandbox.Apply(command)) return;
+        // A new order clears the queued ones, unless it is the next of them being started (issue #378).
+        if (command is UnitsCommand queued && !_startingQueued) Queues.Note(queued);
         // Any other order stops units working on the dusk tree.
         if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
             DuskTree.Release(this, released);
@@ -551,6 +558,7 @@ public sealed class Simulation
             case PlaceCommand p when World.InBounds(p.X, p.Y, p.Z) && World.Get(p.X, p.Y, p.Z) == BlockType.Air:
                 World.Set(p.X, p.Y, p.Z, p.Block);
                 break;
+            case QueueOrderCommand qo: Queues.Apply(qo); break;
             case MoveCommand m:
                 ApplyMove(m, m.X, m.Z, m.Y, attack: false);
                 break;
@@ -676,6 +684,22 @@ public sealed class Simulation
     /// <summary>Applies a command at once, as if it had been scheduled for this tick (automation gives its orders this way).</summary>
     internal void Issue(Command command) => Apply(command);
 
+    private bool _startingQueued;
+    private int _crowd;
+
+    /// <summary>
+    /// Starts a queued order (see <see cref="OrderQueueSystem"/>) as the ordinary order it stands for, leaving the rest
+    /// of the units' queues as they are. <paramref name="crowd"/> is how many units it was queued for, so a move's
+    /// arrival room is that of the whole group even when they reach it one by one.
+    /// </summary>
+    internal void IssueQueued(UnitsCommand command, int crowd)
+    {
+        _startingQueued = true;
+        _crowd = crowd;
+        try { Apply(command); }
+        finally { _startingQueued = false; _crowd = 0; }
+    }
+
     /// <summary>Starts unit i walking alone to level y of column (x, z). Jobs move their units with this.</summary>
     internal void SendUnit(int i, int x, int z, int y)
     {
@@ -734,8 +758,9 @@ public sealed class Simulation
         var (gx, gz, gy) = StandingGoal(x, z, y);
         var field = Paths.Request(gx, gz, gy, m.PlayerId);
         int group = _nextGroup++;
-        // A crowd needs room: the arrival radius grows with the square root of the group size.
-        var radius = Fix64.FromRatio(3, 10) + (Fix64.Sqrt(Fix64.FromInt(indexes.Count)) - Fix64.One) * Fix64.FromRatio(55, 100);
+        // A crowd needs room: the arrival radius grows with the square root of the group size (a queued order's whole group).
+        int crowd = Math.Max(indexes.Count, _crowd);
+        var radius = Fix64.FromRatio(3, 10) + (Fix64.Sqrt(Fix64.FromInt(crowd)) - Fix64.One) * Fix64.FromRatio(55, 100);
         foreach (int i in indexes)
         {
             Units.ClearJob(i);

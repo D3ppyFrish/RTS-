@@ -43,6 +43,8 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 51 attack 0 57 1,2,3               (attack unit 57)
 /// 52 attack-building 0 4 1,2,3      (attack building 4)
 /// 53 attack-move 0 200 260 1,2,3    (optional last field: the level, as for move)
+/// 53 queue 0 move 200 260 1,2,3   (Shift: queued after their other orders; move or attack-move X Z, optional level;
+///                                   attack T or attack-building B)
 /// 54 tunnel 0 30 9 41 8,9           (sappers dig a tunnel to column (30, 41), feet at level 9)
 /// 55 automate 0 on 5,6              (workers 5 and 6 find their own jobs; off: they wait for orders)
 /// 56 automate-all 0 on              (all of player 0's workers, and those trained later)
@@ -264,6 +266,12 @@ public sealed class CommandLog
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
                 AttackCommand a => string.Create(ci, $"{tick} attack {a.PlayerId} {a.Target} {Ids(a.Units)}"),
                 AttackBuildingCommand ab => string.Create(ci, $"{tick} attack-building {ab.PlayerId} {ab.Building} {Ids(ab.Units)}"),
+                QueueOrderCommand qo => qo.Kind switch
+                {
+                    QueuedOrderKind.Attack => string.Create(ci, $"{tick} queue {qo.PlayerId} attack {qo.Target} {Ids(qo.Units)}"),
+                    QueuedOrderKind.AttackBuilding => string.Create(ci, $"{tick} queue {qo.PlayerId} attack-building {qo.Target} {Ids(qo.Units)}"),
+                    _ => string.Create(ci, $"{tick} queue {qo.PlayerId} {(qo.Kind == QueuedOrderKind.AttackMove ? "attack-move" : "move")} {qo.X} {qo.Z} {Ids(qo.Units)}{(qo.Y < 0 ? "" : " " + qo.Y.ToString(ci))}"),
+                },
                 AttackMoveCommand am => am.Y < 0
                     ? string.Create(ci, $"{tick} attack-move {am.PlayerId} {am.X} {am.Z} {Ids(am.Units)}")
                     : string.Create(ci, $"{tick} attack-move {am.PlayerId} {am.X} {am.Z} {Ids(am.Units)} {am.Y}"),
@@ -466,6 +474,14 @@ public sealed class CommandLog
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
                             "attack" => new AttackCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "attack-building" => new AttackBuildingCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "queue" => f[3] switch
+                            {
+                                "attack" => new QueueOrderCommand(Int(f[2]), ParseIds(f[5]), QueuedOrderKind.Attack, 0, 0, -1, Int(f[4])),
+                                "attack-building" => new QueueOrderCommand(Int(f[2]), ParseIds(f[5]), QueuedOrderKind.AttackBuilding, 0, 0, -1, Int(f[4])),
+                                "attack-move" => new QueueOrderCommand(Int(f[2]), ParseIds(f[6]), QueuedOrderKind.AttackMove, Int(f[4]), Int(f[5]), f.Length > 7 ? Int(f[7]) : -1),
+                                "move" => new QueueOrderCommand(Int(f[2]), ParseIds(f[6]), QueuedOrderKind.Move, Int(f[4]), Int(f[5]), f.Length > 7 ? Int(f[7]) : -1),
+                                _ => throw new FormatException($"line {lineNo}: unknown queued order '{f[3]}'"),
+                            },
                             "attack-move" => new AttackMoveCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4]),
                                 f.Length > 6 ? Int(f[6]) : -1),
                             "patrol" => new PatrolCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4]),

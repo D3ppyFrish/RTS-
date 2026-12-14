@@ -369,6 +369,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
 
 `src/Sim/Units/CombatSystem*.cs` runs the fighting each tick, after the economy.
 
+- **Queued orders** (`QueueOrderCommand`, Shift+right click, `Units/OrderQueueSystem.cs`, issue #378): a move, an
+  attack-move, or an attack on an enemy unit or building can go to the end of each unit's queue instead of
+  replacing what it does. Each unit works through its own queue: once it has finished what it is doing (it has
+  arrived, or what it attacked is gone), it starts the next queued order, before automation hands out jobs that
+  tick; units that start the same queued order on the same tick start it together, and a move keeps the arrival
+  room of the whole group it was queued for. A unit with nothing to do starts a queued order at once, and so does
+  one on an order that never ends (a patrol, a guard order, exploring, patrolling an area) or on a job. An attack
+  whose target is gone by its turn is skipped. A broken, penned or boarded unit keeps its queue until it can take
+  orders again. Any other order clears the unit's queue (a plain move, stop, a job, a patrol, joining an army),
+  but not one that only changes how it fights or what it is (stance, shield wall, a charge or forced march, a
+  spell of its own, evolving, automation). Ships take plain orders only. Queues are kept by unit id, in order,
+  and are part of the state hash.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an

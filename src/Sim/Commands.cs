@@ -244,6 +244,35 @@ public sealed record AttackMoveCommand(int PlayerId, int[] Units, int X, int Z, 
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), X, Z, Y);
 }
 
+/// <summary>What a queued order (<see cref="QueueOrderCommand"/>) does when its turn comes.</summary>
+public enum QueuedOrderKind : byte
+{
+    /// <summary>Walk to column (X, Z) at level Y, as a <see cref="MoveCommand"/>.</summary>
+    Move = 0,
+    /// <summary>Attack-move to column (X, Z) at level Y, as an <see cref="AttackMoveCommand"/>.</summary>
+    AttackMove,
+    /// <summary>Attack the enemy unit Target, as an <see cref="AttackCommand"/>.</summary>
+    Attack,
+    /// <summary>Attack the enemy building Target, as an <see cref="AttackBuildingCommand"/>.</summary>
+    AttackBuilding,
+}
+
+/// <summary>
+/// A queued order (Shift+right click, issue #378): added to the end of each unit's queue of orders instead of
+/// replacing what it does. A unit starts the next order in its queue once it has finished the one before (arrived,
+/// or its target is gone); a unit with nothing to do, or only an endless order (patrol, guard, explore, a job),
+/// starts it at once. Any other order clears the queue (see <see cref="Units.OrderQueueSystem"/>).
+/// X, Z and Y are the goal of a move or attack-move (Y -1 for the top of the column); Target the unit or building
+/// of an attack.
+/// </summary>
+public sealed record QueueOrderCommand(int PlayerId, int[] Units, QueuedOrderKind Kind, int X, int Z, int Y = -1, int Target = 0)
+    : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(QueueOrderCommand? other) =>
+        base.Equals(other) && Kind == other!.Kind && X == other.X && Z == other.Z && Y == other.Y && Target == other.Target;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Kind, X, Z, Y, Target);
+}
+
 /// <summary>
 /// The units patrol between where each of them stands and column (X, Z) at level Y (-1 for the top): they
 /// walk there, fighting the enemies they meet on the way as on an attack-move, then walk back to where they
