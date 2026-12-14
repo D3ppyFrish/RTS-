@@ -40,7 +40,7 @@ public class LarderTests
         Assert.Contains(tech.Requires, t => t.Id == "deep_warrens");
         var e = Assert.Single(tech.Effects);
         Assert.Equal(TechEffectType.Larder, e.Type);
-        Assert.Equal(50, e.Percent);
+        Assert.Equal(25, e.Percent); // a quarter (half before issue #324)
     }
 
     /// <summary>
@@ -67,22 +67,22 @@ public class LarderTests
     [Fact]
     public void AFallenSkitterlingGivesBackHalfItsShareOfTheBatchFood()
     {
-        // A batch of 4 skitterlings costs 80 food: 20 each, so 10 comes back, into the storehouse nearest the body.
+        // A batch of 4 skitterlings costs 140 food: 35 each, so a quarter, 8 (rounded down), comes back, into the storehouse nearest the body.
         var (none, _, noneEaten, _) = Fall(learn: false, "skitterling");
         Assert.Equal(0, none);
         Assert.Equal(0, noneEaten);
         var (near, far, eaten, food) = Fall(learn: true, "skitterling");
-        Assert.Equal(10, near);
+        Assert.Equal(8, near);
         Assert.Equal(0, far);
         Assert.Equal(1, eaten);
-        Assert.Equal(10, food);
+        Assert.Equal(8, food);
     }
 
     [Fact]
-    public void WorkersAndBurrowersGiveBackHalfTheirFood()
+    public void WorkersAndBurrowersGiveBackAQuarterOfTheirFood()
     {
-        Assert.Equal(15, Fall(learn: true, "worker").Near); // 30 food
-        Assert.Equal(20, Fall(learn: true, "burrower").Near); // 40 food, a batch of one
+        Assert.Equal(7, Fall(learn: true, "worker").Near); // 30 food
+        Assert.Equal(10, Fall(learn: true, "burrower").Near); // 40 food, a batch of one
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class LarderTests
         sim.Step();
         int r = sim.Units.IndexOf(ram), s = sim.Units.IndexOf(skitter), f = sim.Units.IndexOf(foe);
         Assert.Equal(0, sim.Combat.LarderOf(r)); // nothing in a ram to eat
-        Assert.Equal(10, sim.Combat.LarderOf(s));
+        Assert.Equal(8, sim.Combat.LarderOf(s));
         Assert.Equal(0, sim.Combat.LarderOf(f)); // the foe has no larder
         Assert.Equal(0, sim.Combat.LarderOf(-1));
 
@@ -122,7 +122,7 @@ public class LarderTests
     public void TheLarderNumbersAreChecked()
     {
         var files = ContentTests.Files();
-        files["techs.json"] = files["techs.json"].Replace("\"type\": \"larder\", \"percent\": 50", "\"type\": \"larder\", \"percent\": 0");
+        files["techs.json"] = files["techs.json"].Replace("\"type\": \"larder\", \"percent\": 25", "\"type\": \"larder\", \"percent\": 0");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains("tech 'deep_larder', effect 1:", e.Message);
     }

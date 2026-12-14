@@ -10,7 +10,7 @@ using Xunit;
 namespace Rts.Sim.Tests;
 
 /// <summary>
-/// Issue #153: the Deepfolk's Hardened chitin (hit points) becomes Molting, and Brood warrens doubles each brood
+/// Issue #153: the Deepfolk's Hardened chitin (hit points) becomes Molting, and Brood warrens adds half again to each brood
 /// chamber's housing.
 /// </summary>
 public class MoltTests
@@ -189,15 +189,15 @@ public class MoltTests
         Assert.Equal(base_, sim.Economy.HousingOf(chamber));
         sim.Economy.Grant(0, sim.Content.Tech("farming"));
         sim.Economy.Grant(0, sim.Content.Tech("deep_warrens"));
-        Assert.Equal(2 * base_, sim.Economy.HousingOf(chamber));
+        Assert.Equal(base_ * 3 / 2, sim.Economy.HousingOf(chamber)); // half as many again (issue #324; it was twice)
     }
 
     [Fact]
     public void AHousingEffectTakesAnAmountOrAPercentNotBoth()
     {
         var files = ContentLoader.Files.ToDictionary(f => f, f => ContentLoader.EmbeddedText(f)!);
-        files["techs.json"] = files["techs.json"].Replace("\"building\": \"brood_chamber\", \"percent\": 100",
-            "\"building\": \"brood_chamber\", \"percent\": 100, \"amount\": 3");
+        files["techs.json"] = files["techs.json"].Replace("\"building\": \"brood_chamber\", \"percent\": 50",
+            "\"building\": \"brood_chamber\", \"percent\": 50, \"amount\": 3");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains("techs.json: tech 'deep_warrens', effect 1: give an \"amount\" or a \"percent\", not both", e.Errors);
     }

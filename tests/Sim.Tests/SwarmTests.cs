@@ -38,7 +38,7 @@ public class SwarmTests
         Assert.Equal("deepfolk", tech.Faction?.Id);
         Assert.Contains("deep_chitin", tech.Requires.Select(r => r.Id));
         var e = Assert.Single(tech.Effects);
-        Assert.Equal((TechEffectType.Swarm, true, 8, 40, 3), (e.Type, e.Fighters, e.Percent, e.Most, e.Radius));
+        Assert.Equal((TechEffectType.Swarm, true, 8, 24, 3), (e.Type, e.Fighters, e.Percent, e.Most, e.Radius));
         Assert.Contains("deep_swarm", AiPlayer.TechOrder);
         Assert.Contains("deep_swarm", AiPlayer.HardTechOrder);
 
@@ -50,7 +50,7 @@ public class SwarmTests
         Assert.True(sim.Economy.Swarms(0, content.Unit("burrower")));
         Assert.False(sim.Economy.Swarms(0, content.Unit("worker"))); // workers do not fight
         Assert.False(sim.Economy.Swarms(1, content.Unit("skitterling"))); // nor do the rival's, without the tech
-        Assert.Equal((8, 40, 3), sim.Economy.SwarmRule(0));
+        Assert.Equal((8, 24, 3), sim.Economy.SwarmRule(0));
     }
 
     [Fact]
@@ -66,11 +66,11 @@ public class SwarmTests
         Assert.Equal(16, Frenzy(sim, a)); // two kin: 2 x 8
         Assert.Equal(16, Frenzy(sim, c));
 
-        // Seven more round them: the most is 40, however many there are.
+        // Seven more round them: the most is 24, however many there are.
         for (int k = 0; k < 7; k++) sim.SpawnUnit(0, "skitterling", 39 + k % 3, 39 + k / 3, Stand);
         sim.Run(1);
-        Assert.Equal(40, Frenzy(sim, a));
-        Assert.Equal(40, Frenzy(sim, b));
+        Assert.Equal(24, Frenzy(sim, a));
+        Assert.Equal(24, Frenzy(sim, b));
         Assert.True(sim.Combat.FrenzyOf(sim.Units.IndexOf(a)) <= sim.Economy.SwarmRule(0).Most);
     }
 
@@ -114,8 +114,8 @@ public class SwarmTests
         for (int k = 0; k < 5; k++) sim.SpawnUnit(0, "skitterling", 41 + k % 2, 39 + k / 2, Stand);
         sim.Run(1);
         int i = sim.Units.IndexOf(a);
-        Assert.Equal(40, sim.Combat.FrenzyOf(i));
-        Assert.Equal(def.Damage * 140 / 100, sim.Combat.AttackOf(i, def));
+        Assert.Equal(24, sim.Combat.FrenzyOf(i));
+        Assert.Equal(def.Damage * 124 / 100, sim.Combat.AttackOf(i, def));
     }
 
     /// <summary>Hit points six skitterlings take off a Dwarf ironshield in a few seconds, with Swarm frenzy or without.</summary>
@@ -147,7 +147,7 @@ public class SwarmTests
     public void TheSwarmNumbersAreChecked()
     {
         var files = ContentTests.Files();
-        files["techs.json"] = files["techs.json"].Replace("\"percent\": 8, \"most\": 40, \"radius\": 3", "\"percent\": 8, \"most\": 5");
+        files["techs.json"] = files["techs.json"].Replace("\"percent\": 8, \"most\": 24, \"radius\": 3", "\"percent\": 8, \"most\": 5");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains("tech 'deep_swarm', effect 1: \"most\" is 5, less than \"percent\" (8)", e.Message);
         Assert.Contains("tech 'deep_swarm', effect 1: needs \"radius\"", e.Message);

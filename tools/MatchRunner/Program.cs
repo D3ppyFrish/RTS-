@@ -27,6 +27,9 @@ using Rts.Sim.Replay;
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
 //                         it (its journal; Hard's says the most)
+//     --standings         with --ai: print at the end each player's faction, when it went out (or that it
+//                         is still in), and its workers, soldiers, their power and its buildings (for
+//                         balancing several factions in a free-for-all, issue #324)
 //     --trace             with --ai: print every minute what each player has (workers, soldiers and their
 //                         worth, goods, buildings, housing) and what its army is doing
 //     --seed=N            seed for a generated match (default 1234)
@@ -121,6 +124,37 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
 long[]? lastTimings = null;
 long profileWall = 0, profileStart = 0, lastExpansions = 0;
 Simulation? profiled = null;
+// --standings: the match as it last stood.
+Simulation? watched = null;
+(int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
+{
+    var u = sim.Units;
+    int workers = 0, soldiers = 0, buildings = 0;
+    long power = 0;
+    for (int i = 0; i < u.Count; i++)
+    {
+        if (u.Owner[i] != p || u.Subdued[i] || u.Town[i] != 0) continue;
+        var def = sim.Content.Units[u.Def[i]];
+        if (def.Role == Rts.Sim.Units.UnitRole.Worker) { workers++; continue; }
+        if (!def.CanAttack || def.Role == Rts.Sim.Units.UnitRole.Trader) continue;
+        soldiers++;
+        power += (long)u.Hp[i] * def.Damage * Simulation.TicksPerSecond / Math.Max(1, def.AttackTicks);
+    }
+    foreach (var b in sim.Buildings.All)
+        if (b.Owner == p && b.Active) buildings++;
+    return (workers, soldiers, power, buildings);
+}
+void Standings(Simulation sim)
+{
+    foreach (int p in sim.Match.Players)
+    {
+        long out_ = sim.Match.OutAt(p);
+        var (w, s, pw, b) = Strength(sim, p);
+        string when = out_ >= 0 ? string.Create(ci, $"out at {out_ / (60 * Simulation.TicksPerSecond)}:{out_ / Simulation.TicksPerSecond % 60:D2}") : "in";
+        Console.WriteLine(string.Create(ci,
+            $"standing p{p} {sim.FactionOf(p).Id,-10} {when,-12} workers {w,3} soldiers {s,3} power {pw / 1000,5}k buildings {b,3}"));
+    }
+}
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {
     long now = Stopwatch.GetTimestamp();
@@ -157,6 +191,7 @@ void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 }
 void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 {
+    watched = sim;
     if (opts.ContainsKey("profile")) Profile(sim, players);
     if (opts.ContainsKey("trace") || opts.ContainsKey("story")) Trace(sim, players);
 }
@@ -203,10 +238,11 @@ try
                     throw new ArgumentException($"--factions: unknown faction '{id}'");
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
-            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") ? Watch : null,
+            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players);
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
+        if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         log = result.Log;
         aiWinner = result.Winner;
         aiEnd = result.EndTick;
