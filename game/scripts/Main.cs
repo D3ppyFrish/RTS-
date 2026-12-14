@@ -89,6 +89,8 @@ namespace Rts.Game;
 ///                         and sending broods of corrupted beasts at everyone (see Rts.Sim.World.AwakeningSystem). A
 ///                         match started from the command line has it only with --awakening; on the start screen it
 ///                         is ticked unless --awakening=off
+///   --landfall[=off]      the Landfall start: every side but the natives comes ashore by ship and builds its first
+///                         town hall (see Rts.Sim.World.LandfallSystem). Off unless given, on the start screen too
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
 ///   --omen=ID             the omen of the waking with that id in data/omens.json (falling_star, beasts_flee,
 ///                         folk_flee, eclipse) comes 5 seconds into the match (see Rts.Sim.World.OmenSystem)
@@ -256,6 +258,7 @@ public partial class Main : Node3D
             : null;
         bool? dominion = _args.TryGetValue("dominion", out var dms) ? dms is not ("off" or "0" or "false") : null;
         bool? awakening = _args.TryGetValue("awakening", out var aws) ? aws is not ("off" or "0" or "false") : _args.ContainsKey("awaken") ? true : null;
+        bool landfall = _args.TryGetValue("landfall", out var lfs) && lfs is not ("off" or "0" or "false");
         // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
         // #325). On by default from the start screen; off by default for a match started from the command line.
         bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
@@ -299,16 +302,16 @@ public partial class Main : Node3D
             // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
             // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one.
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
-                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels);
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1);
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall));
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false, Players: players, Levels: levels), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels, Landfall: landfall), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -482,6 +485,7 @@ public partial class Main : Node3D
         _sim.TestMode = setup.TestMode;
         _sim.Dominion = setup.Dominion;
         _sim.Awakening = setup.Awakening;
+        _sim.Landfall = setup.Landfall;
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
         if (scenario == null && resumed == null && _netStart == null && setup.Factions != null)
             for (int p = 0; p < setup.Factions.Count; p++)
@@ -949,7 +953,7 @@ public partial class Main : Node3D
         foreach (var (player, level) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
-            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels);
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1013,7 +1017,7 @@ public partial class Main : Node3D
         bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
-            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0);
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>

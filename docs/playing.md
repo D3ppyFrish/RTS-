@@ -52,6 +52,11 @@ over for you, the clock stops, a panel says Victory or Defeat and how, and the m
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
+ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
+starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with
+their town hall up. See [Landfall](rules.md#landfall).
+
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the

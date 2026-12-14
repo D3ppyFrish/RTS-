@@ -179,7 +179,7 @@ public partial class NetLobby : CanvasLayer
                 int player = setup.Controls[_join.Peer].Length > 0 ? setup.Controls[_join.Peer][0] : 0;
                 var h = setup.Header;
                 var mine = new MatchSetup(h.Seed, player, Computer: false, h.Fog, DayNight: h.DayNight, Dominion: h.Dominion, Awakening: h.Awakening,
-                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players);
+                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Landfall: h.Landfall);
                 Started?.Invoke(setup, _join, mine);
                 return;
             }
@@ -208,7 +208,7 @@ public partial class NetLobby : CanvasLayer
         controls[0] = new[] { _setup.Player }.Concat(rivals.Skip(clients)).ToArray();
         int size = _setup.Size > 0 ? _setup.Size : Rts.Sim.World.RegionGenerator.DefaultSize;
         var header = CommandLog.UsualStart(_setup.Seed, size, _worldY, size, _content, _setup.Fog, _setup.DayNight,
-            dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions, players: _setup.Players);
+            dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions, players: _setup.Players, landfall: _setup.Landfall);
         var setup = new NetSetup(header, controls);
         try { _host.Start(setup); }
         catch (ArgumentException)

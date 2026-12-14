@@ -23,6 +23,9 @@
 // an ant hill, as tall as the usual one and as hard to bring down, and walls, gates and towers are ramparts of
 // hive earth). A building keeps the shape it was put up with when it is captured. Fields, bridges, lights and
 // totems look the same for everyone. See "The Deepfolk" in docs/rules.md.
+// native (optional): natives of the continent, who never land by ship: with the Landfall start on they start as
+// usual, town hall up and units on land, while everyone else comes ashore from ships and builds a first camp. See
+// "Landfall" in docs/rules.md.
 // replaces (optional): units and buildings the faction has its own in place of, as { "barracks": "brood_chamber" }.
 // Its players cannot train or build the one named first, nor train anything in a replaced building (or its upgrade)
 // they capture, and its matches start with the one named second instead; several may be replaced by the same one.
@@ -49,7 +52,7 @@
     "duskTree": "raze", "aiStyle": "waves" },
   { "id": "kage", "name": "Clan Kage", "uiLook": "crystal", "description": "Ratfolk ninja: scouts and assassins who vanish while they stand still, weaker in bright daylight.",
     "replaces": { "spearman": "kunoichi", "rider": "shinobi", "archer": "shuriken_thrower", "mage": "shadow_caster" },
-    "hiddenVillage": 5, "duskTree": "raze", "aiStyle": "waves",
+    "hiddenVillage": 5, "native": true, "duskTree": "raze", "aiStyle": "waves",
     "honour": { "assassination": 2, "heroSlain": 10, "sabotage": 10, "scouting": 15, "scoutRange": 12, "buildingLost": 5, "hallLost": 20, "heroLost": 20 } },
   { "id": "fey", "name": "Fey", "uiLook": "crystal", "description": "Tricksters of old magic: cheap, frail sprites and wisps, enchanters with strong spells, and mana drawn from the living woods instead of crystal.",
     "replaces": { "spearman": "sprite", "rider": "sprite", "archer": "wisp", "mage": "enchanter", "shrine": "fairy_ring" },

@@ -229,7 +229,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "honour");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -248,6 +248,7 @@ public static class ContentLoader
                 AiStyle = o.Enum("aiStyle", AiStyle.Waves, required: false),
                 Look = o.Enum("look", BuildingLook.Standard, required: false),
                 HiddenVillage = o.Int("hiddenVillage", 0, 40, 0),
+                Native = o.Bool("native"),
                 Honour = Honour(o),
             };
             _db.Add(faction);
@@ -2685,6 +2686,7 @@ public static class ContentLoader
                 h.Add((int)f.DuskTree);
                 h.Add((int)f.AiStyle);
                 h.Add((int)f.Look);
+                if (f.Native) h.Add(3300);
                 foreach (var (from, to) in f.UnitReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 foreach (var (from, to) in f.BuildingReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 if (f.Honour is { } hon)
