@@ -16,11 +16,13 @@ namespace Rts.Game;
 /// workers automatic and a Growth governor in your town hall (<see cref="Automation"/>, issue #325; see
 /// <see cref="Rts.Sim.Automation.AutomationSystem.AutomatedStart"/>). <see cref="Players"/> is how many sides the map has
 /// starts for (2, or more for a free-for-all against several computer rivals, issue #342), and <see cref="Levels"/> each
-/// computer player's level, by player (null, or a missing entry, for <see cref="Level"/>).
+/// computer player's level, by player (null, or a missing entry, for <see cref="Level"/>). <see cref="Map"/> is a handmade
+/// map's name in the maps folder (issue #389, see <see cref="Maps"/>), played in place of a generated one; null for a
+/// generated map.
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
-    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null)
+    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null)
 {
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
@@ -38,7 +40,9 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// again from the end of a match. Its controls are named for scripted input: start_ plus the faction id (start_settlers,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
-/// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer.
+/// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer;
+/// start_editor for the map editor (issue #389). The Map list (start_size) holds the generated sizes, then every saved
+/// handmade map (see <see cref="ShowMaps"/>): picking one gives the match as many sides as the map has starts.
 /// </summary>
 public partial class StartScreen : CanvasLayer
 {
@@ -63,6 +67,13 @@ public partial class StartScreen : CanvasLayer
     public event Action<string, MatchSetup>? JoinPressed;
 
     private LineEdit _joinAddress = null!;
+
+    /// <summary>Map editor was pressed, with the choices here (the map picked is opened, or one is generated from the seed).</summary>
+    public event Action<MatchSetup>? EditorPressed;
+
+    /// <summary>The saved handmade maps, after the generated sizes in the Map list, and the map the screen was set up with.</summary>
+    private readonly List<(string Name, int Starts)> _maps = new();
+    private string? _initialMap;
 
     /// <summary>A faction with another look was picked (see <see cref="UiStyle"/>): the screen is to be made again with these choices.</summary>
     public event Action<MatchSetup>? LookChanged;
@@ -130,12 +141,20 @@ public partial class StartScreen : CanvasLayer
     /// <summary>Which coast player <paramref name="p"/> starts on (see <see cref="Rts.Sim.World.RegionGenerator"/>).</summary>
     private static string Coast(int p) => p % 2 == 0 ? "west" : "east";
 
+    /// <summary>Where player <paramref name="p"/> starts: a coast on a generated map, a numbered start on a handmade one.</summary>
+    private string Where(int p) => SelectedMap != null ? $"start {p + 1}" : Coast(p);
+
+    /// <summary>The handmade map picked in the Map list (its name and starts), or null for a generated map.</summary>
+    private (string Name, int Starts)? SelectedMap =>
+        _size != null && _size.Selected >= Sizes.Length && _size.Selected - Sizes.Length < _maps.Count ? _maps[_size.Selected - Sizes.Length] : null;
+
     public void Init(ContentDb content, MatchSetup setup)
     {
         Layer = 10;
         int players = Math.Clamp(setup.Players, 2, MaxRivals + 1);
         _player = Math.Clamp(setup.Player, 0, Starts - 1);
         _content = content;
+        _initialMap = setup.Map;
         FactionDef Picked(int p) =>
             setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f) ? f : UsualFaction(p);
         _mine = Picked(_player);
@@ -251,7 +270,7 @@ public partial class StartScreen : CanvasLayer
 
         var sizeRow = new HBoxContainer();
         sizeRow.AddThemeConstantOverride("separation", 10);
-        sizeRow.AddChild(Hud.MakeLabel("Map size", 16));
+        sizeRow.AddChild(Hud.MakeLabel("Map", 16));
         _size = new OptionButton { Name = "start_size", FocusMode = Control.FocusModeEnum.None };
         _size.AddThemeFontSizeOverride("font_size", 16);
         for (int k = 0; k < Sizes.Length; k++)
@@ -260,7 +279,16 @@ public partial class StartScreen : CanvasLayer
             _size.SetItemTooltip(k, Sizes[k].Tip);
         }
         _size.Select(Math.Max(0, Array.FindIndex(Sizes, z => z.Size == setup.Size)));
+        _size.ItemSelected += _ => FitRivalsToMap();
         sizeRow.AddChild(_size);
+        var editor = Hud.MakeButton("Map editor");
+        editor.Name = "start_editor";
+        editor.ToggleMode = false;
+        editor.TooltipText = "Make or change a handmade map: shape the ground, paint biomes, flood lakes, plant woods and set " +
+                             "each side's start. Opens the map picked here, or one generated from the seed.";
+        Hud.Frame(editor, Hud.PlainColour);
+        editor.Pressed += () => EditorPressed?.Invoke(CurrentSetup());
+        sizeRow.AddChild(editor);
         options.AddChild(sizeRow);
 
         _computer = new CheckButton
@@ -379,7 +407,11 @@ public partial class StartScreen : CanvasLayer
         host.TooltipText = "Play this match with others over the network: each player who joins takes a rival's side, " +
                            "and computer players keep the rest. Your port is " + Rts.Sim.Net.TcpHost.DefaultPort + ".";
         Hud.Frame(host, Hud.PlainColour);
-        host.Pressed += () => HostPressed?.Invoke(CurrentSetup() with { TestMode = false });
+        host.Pressed += () =>
+        {
+            if (SelectedMap != null) Say("Networked matches are played on generated maps for now: pick Standard or Large.");
+            else HostPressed?.Invoke(CurrentSetup() with { TestMode = false });
+        };
         net.AddChild(host);
         _joinAddress = new LineEdit
         {
@@ -512,7 +544,7 @@ public partial class StartScreen : CanvasLayer
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
-        $"cards_fit={(CardsFit() ? 1 : 0)}";
+        $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()
@@ -537,12 +569,52 @@ public partial class StartScreen : CanvasLayer
         return string.Join(",", sides);
     }
 
-    private int SelectedSize => _size.Selected >= 0 ? Sizes[_size.Selected].Size : Rts.Sim.World.RegionGenerator.DefaultSize;
+    private int SelectedSize => _size.Selected >= 0 && _size.Selected < Sizes.Length ? Sizes[_size.Selected].Size : Rts.Sim.World.RegionGenerator.DefaultSize;
 
     /// <summary>A seed for a new match: short enough to read out and type in.</summary>
     public static ulong RandomSeed() => (ulong)Random.Shared.Next(1, 100000);
 
-    private void PressStart() => StartPressed?.Invoke(CurrentSetup());
+    private void PressStart()
+    {
+        if (SelectedMap is { } map && map.Starts != Players)
+        {
+            Say($"{map.Name} has {map.Starts} starts: the match needs {map.Starts - 1} rivals.");
+            return;
+        }
+        StartPressed?.Invoke(CurrentSetup());
+    }
+
+    /// <summary>
+    /// Adds the saved handmade maps to the Map list, after the generated sizes, as "name (N sides)"; the map the
+    /// screen was set up with is picked if it is among them.
+    /// </summary>
+    public void ShowMaps(IReadOnlyList<(string Name, int Starts)> maps)
+    {
+        _maps.Clear();
+        while (_size.ItemCount > Sizes.Length) _size.RemoveItem(_size.ItemCount - 1);
+        foreach (var m in maps)
+        {
+            if (m.Starts < 2) continue; // not playable yet
+            _maps.Add(m);
+            int k = _size.ItemCount;
+            _size.AddItem($"{m.Name} ({m.Starts} sides)", k);
+            _size.SetItemTooltip(k, $"The handmade map {m.Name}, with a start for each of {m.Starts} sides");
+            if (m.Name == _initialMap) _size.Select(k);
+        }
+        FitRivalsToMap();
+    }
+
+    /// <summary>On a handmade map, as many rivals as it has starts for (less you), keeping those picked; then shows them.</summary>
+    private void FitRivalsToMap()
+    {
+        if (SelectedMap is { } map)
+        {
+            _player = Math.Min(_player, map.Starts - 1);
+            while (_rivals.Count > map.Starts - 1) _rivals.RemoveAt(_rivals.Count - 1);
+            while (_rivals.Count < map.Starts - 1) _rivals.Add((UsualFaction(RivalPlayer(_rivals.Count)), _rivals[0].Level));
+        }
+        ShowRivals();
+    }
 
     /// <summary>The match the choices set up (a random seed if the seed box is empty).</summary>
     private MatchSetup CurrentSetup()
@@ -551,7 +623,7 @@ public partial class StartScreen : CanvasLayer
         var levels = new AiLevel[Players];
         for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels);
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name);
     }
 
     /// <summary>Each player's faction as picked, for the match; null when every side has its usual one.</summary>
@@ -634,7 +706,7 @@ public partial class StartScreen : CanvasLayer
     {
         foreach (var child in _rivalRows.GetChildren()) { _rivalRows.RemoveChild(child); child.QueueFree(); }
         for (int k = 0; k < _rivals.Count; k++) _rivalRows.AddChild(RivalRow(k));
-        _addRival.Disabled = _rivals.Count >= MaxRivals;
+        _addRival.Disabled = _rivals.Count >= MaxRivals || SelectedMap is { } map && _rivals.Count >= map.Starts - 1;
         ShowWhere();
     }
 
@@ -652,7 +724,13 @@ public partial class StartScreen : CanvasLayer
             b.AddThemeStyleboxOverride("hover_pressed", FactionStyle(team, chosen: true, hover: true));
             _factionNames[k].AddThemeColorOverride("font_color", team.Lightened(0.45f));
         }
-        if (_rivals.Count == 1)
+        if (SelectedMap is { } handmade)
+        {
+            _where.Text = $"On the handmade map {handmade.Name}: you start at start {_player + 1}, " +
+                          (_rivals.Count == 1 ? $"the {_rivals[0].Faction.Name} at start {RivalPlayer(0) + 1}" : $"a free-for-all of {Players}");
+            _hint.Text = _rivals.Count == 1 ? "Win by destroying the other side's town hall." : "Win by destroying every rival's town hall.";
+        }
+        else if (_rivals.Count == 1)
         {
             var theirs = _rivals[0].Faction;
             _where.Text = $"You start in the {Coast(_player)}, the {theirs.Name} in the {Coast(RivalPlayer(0))}" + (_mine == theirs ? ": a mirror match" : "");
@@ -678,7 +756,7 @@ public partial class StartScreen : CanvasLayer
         row.AddChild(swatch);
         var name = Hud.MakeLabel($"Rival {k + 1}", 16);
         name.CustomMinimumSize = new Vector2(64, 0);
-        name.TooltipText = $"Starts on the {Coast(p)} coast";
+        name.TooltipText = SelectedMap != null ? $"Starts at {Where(p)}" : $"Starts on the {Coast(p)} coast";
         name.MouseFilter = Control.MouseFilterEnum.Pass;
         name.AddThemeColorOverride("font_color", team.Lightened(0.45f));
         row.AddChild(name);
@@ -715,13 +793,13 @@ public partial class StartScreen : CanvasLayer
         };
         row.AddChild(level);
 
-        var where = Hud.MakeLabel(Coast(p), 14);
+        var where = Hud.MakeLabel(Where(p), 14);
         where.ThemeTypeVariation = UiStyle.Dim;
         where.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         where.CustomMinimumSize = new Vector2(36, 0);
         row.AddChild(where);
 
-        if (_rivals.Count > 1)
+        if (_rivals.Count > 1 && SelectedMap == null)
         {
             var remove = Hud.MakeButton("Remove");
             remove.Name = $"start_rival{k + 1}_remove";

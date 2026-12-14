@@ -44,6 +44,9 @@ namespace Rts.Game;
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
 ///                         reach (default 90,100,250)
 ///   --map=PATH            load a saved map (RegionMap format) instead of generating one
+///   --maps=DIR            keep handmade maps in DIR instead of user://maps (see Maps)
+///   --map-editor[=NAME]   open the map editor (issue #389) on the saved map NAME, or on a map generated from --seed
+///                         (--world sets its size)
 ///   --data=DIR            load the game data (factions.json, techs.json, buildings.json, units.json, roles.json,
 ///                         citystates.json) from DIR instead of the files built into the game; problems are
 ///                         printed and the game quits
@@ -142,6 +145,12 @@ public partial class Main : Node3D
     private Node3D? _match;
     private MatchSetup? _setup;
     private StartScreen? _startScreen;
+    /// <summary>The map editor while it is open (issue #389), and the start screen's choices to go back to.</summary>
+    private MapEditorScreen? _editor;
+    private MatchSetup? _editorFrom;
+    private int _editorFrames;
+    /// <summary>The hash of the handmade map the match is played on, as loaded (see <see cref="CommandLog.MapHash"/>).</summary>
+    private ulong _mapHash;
     // A match about to start, once the start screen has had a frame to say so.
     private MatchSetup? _starting;
     private int _startFrames;
@@ -210,6 +219,7 @@ public partial class Main : Node3D
         _args = ParseArgs();
         UiStyle.Override = _args.TryGetValue("ui-look", out var look) ? look : null;
         _args.TryGetValue("screenshot", out _screenshotPath);
+        Maps.Use(_args.TryGetValue("maps", out var mapsDir) ? mapsDir : null);
         if (_args.TryGetValue("world", out var size))
         {
             var parts = size.Split('x');
@@ -275,7 +285,13 @@ public partial class Main : Node3D
                 return;
             }
         }
-        if (_scenario != null)
+        if (_args.TryGetValue("map-editor", out var editorMap))
+        {
+            var from = new MatchSetup(seed ?? 1234UL, player, Computer: true, Fog: true, Size: WorldX == WorldZ ? WorldX : 0,
+                Map: editorMap.Length > 0 && editorMap != "true" ? editorMap : null);
+            OpenEditor(from);
+        }
+        else if (_scenario != null)
             StartMatch(new MatchSetup(_scenario.Seed, player, _args.ContainsKey("ai"), _scenario.Fog, level, _scenario.DayNight, TestMode: true,
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
         else if (_args.ContainsKey("net-host") || _args.ContainsKey("net-join"))
@@ -315,12 +331,16 @@ public partial class Main : Node3D
         {
             RunMatch(delta, workStart);
         }
+        else if (_editorFrom != null && _editor == null && --_editorFrames <= 0)
+        {
+            OpenEditor(_editorFrom);
+        }
 
         if (_script != null)
         {
             if (_script.Finished) GetTree().Quit(0);
         }
-        else if (_screenshotPath != null && _match != null && ++_frames == 10)
+        else if (_screenshotPath != null && (_match != null || _editor != null) && ++_frames == 10)
         {
             bool ok = SaveScreenshot(_screenshotPath);
             GetTree().Quit(ok ? 0 : 1);
@@ -334,6 +354,14 @@ public partial class Main : Node3D
         AddChild(screen);
         screen.Init(_content, setup);
         screen.ShowSaves(Replays.ListSaves(SavesDir));
+        screen.ShowMaps(Maps.List());
+        screen.EditorPressed += chosen =>
+        {
+            if (_starting != null || _editorFrom != null) return;
+            screen.ShowLoadingText(chosen.Map != null ? $"Opening {chosen.Map} in the map editor…" : $"Making world {chosen.Seed} for the map editor…");
+            _editorFrom = chosen;
+            _editorFrames = 2; // let the message be drawn before the world is made
+        };
         screen.ContinuePressed += path =>
         {
             if (_starting != null || _resume != null) return;
@@ -356,6 +384,44 @@ public partial class Main : Node3D
         screen.HostPressed += chosen => { if (_starting == null) ShowLobby(chosen, null); };
         screen.JoinPressed += (address, chosen) => { if (_starting == null) ShowLobby(chosen, address); };
         _startScreen = screen;
+    }
+
+    /// <summary>
+    /// Opens the map editor (issue #389, see <see cref="MapEditorScreen"/>) in place of the start screen: on the handmade
+    /// map <paramref name="origin"/> picks, or on a map generated from its seed and size. Back goes to the start screen
+    /// with the same choices (and the map last saved picked).
+    /// </summary>
+    private void OpenEditor(MatchSetup origin)
+    {
+        _startScreen?.QueueFree();
+        _startScreen = null;
+        _editorFrom = origin;
+        Rts.Sim.World.RegionMap? map = null;
+        string name = "new_map";
+        if (origin.Map != null)
+        {
+            map = Maps.Load(origin.Map, out var problem);
+            if (map == null) GD.PrintErr($"Could not open the map {origin.Map}: {problem}");
+            else name = origin.Map;
+        }
+        if (map == null)
+        {
+            int size = origin.Size > 0 ? origin.Size : WorldX;
+            map = Rts.Sim.World.RegionGenerator.Generate(origin.Seed, size, WorldY, size);
+            name = $"seed_{origin.Seed}";
+        }
+        var editor = new MapEditorScreen { Name = "MapEditor" };
+        AddChild(editor);
+        editor.Init(_content, map, name);
+        editor.BackPressed += () =>
+        {
+            var back = origin with { Map = Rts.Sim.Replay.CommandLog.IsMapName(editor.MapName) && Maps.Load(editor.MapName, out _) != null ? editor.MapName : origin.Map };
+            editor.QueueFree();
+            _editor = null;
+            _editorFrom = null;
+            ShowStartScreen(back);
+        };
+        _editor = editor;
     }
 
     /// <summary>
@@ -388,6 +454,14 @@ public partial class Main : Node3D
         {
             _sim = scenario.CreateSimulation(_content);
             (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
+        }
+        else if (setup.Map != null && Maps.Load(setup.Map, out var mapProblem) is { } handmade)
+        {
+            // A handmade map from the maps folder (issue #389): its hash, as loaded, goes in the replay.
+            _mapHash = handmade.ComputeHash();
+            _sim = new Simulation(handmade, _content);
+            (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
+            GD.Print($"Playing on the handmade map {setup.Map} ({WorldX}x{WorldY}x{WorldZ}, {handmade.Starts.Count} starts)");
         }
         else if (_args.TryGetValue("map", out var mapPath))
         {
@@ -936,8 +1010,10 @@ public partial class Main : Node3D
         foreach (var option in TestSetups)
             if (_args.ContainsKey(option)) odd.Add("--" + option);
         _noReplay = odd.Count > 0 ? $"the match was set up with {string.Join(", ", odd)}" : "";
+        bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
-            setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(), setup.Players);
+            setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1057,6 +1133,7 @@ public partial class Main : Node3D
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()
     {
+        if (_editor != null) return $"screen=editor {_editor.Describe()}";
         if (_match == null) return $"screen=start {_startScreen?.Describe()}";
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");

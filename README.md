@@ -82,7 +82,10 @@ outcrop mirrored around it. Each biome grows its own trees (`RegionGenerator.Kin
 trees and birches in the grassland, those and pines in the forest, pines in the hills (plus the one dusk tree, see
 `docs/rules.md`), and willows and giant mushrooms in the swamp; the start grove has two birches and a pine. Round the middle of a map at least `RegionGenerator.WildsMapSize` across lie the shadowed wilds (`Biome.Wilds`, `RegionGenerator.Wilds.cs`, `PlaceWilds`, laid out last from streams of their own): gloom moss (`BlockType.Gloom`) for grass, gloom pines (`TreeKind.Gloom`, `BlockType.GloomLeaves`) close together and outcrops of shadow crystal (see [The shadowed wilds](docs/rules.md#the-shadowed-wilds)).
 Every kind is its own trunk and leaf block (`BlockInfo.IsTrunk`, `BlockInfo.IsLeaves`). `RegionMap.Save`/`Load` read and write a run-length-encoded binary map,
-so handmade maps can be loaded with `--map=PATH` (format 3 lists every cavern, ruin and deep chamber; formats 1 and 2 still load).
+so handmade maps can be loaded with `--map=PATH` (format 3 lists every cavern, ruin and deep chamber, format 6 the tree size; older formats still load).
+The map editor (issue #389, `MapEditor`, `game/scripts/MapEditorScreen.cs`, `--map-editor[=NAME]`) makes them, saved in the maps
+folder (`user://maps`, `--maps=DIR`) and picked on the start screen; see [Map editor and handmade maps](docs/rules.md#map-editor-and-handmade-maps).
+`scripts/ui-mapeditor-screenshots.sh` shapes a map in the editor, saves it and plays a match on it.
 The `ui-*` screenshot scripts and CI's AI matches play the default map (issue #67); the ones CI skips
 (`ui-structure`, `ui-tree`, `ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-detail`) still pin
 `--world=512x64x512`, which their coordinates were written for. `--focus=start0|start1|cavern|dusk|X,Z` points the camera; `--dusk-party=N` puts a party of yours near the dusk tree.

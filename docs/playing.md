@@ -57,6 +57,12 @@ does every worker you train) and your town hall starts with a governor on Growth
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
 Governor's Off button in the hall's panel) turns the governor off (see [Automation](rules.md#automation)).
 
+The start screen's **Map editor** button opens the map editor, for making handmade maps: raise, lower, level and
+smooth the ground, paint biomes, flood lakes, plant or clear woods and set each side's start, then save the map by
+name. Saved maps are listed in the start screen's **Map** list, to play on. In the editor, left click (or drag) uses
+the tool picked, right click takes a start away while one is picked, Ctrl+Z undoes the last stroke, and the camera
+moves as in a match. See [Map editor and handmade maps](rules.md#map-editor-and-handmade-maps).
+
 Tick **Test mode** on the start screen to try things out: a test panel puts any unit, building, tree,
 block (water and lava too), monster lair or blood where you click, heals, kills or wounds the selected
 units, sets the weather and time of day, hands out goods and techs, turns on cheats (instant building,

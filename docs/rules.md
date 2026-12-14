@@ -4208,6 +4208,48 @@ different version of the game says so (it plays on, but not as it would have). T
 from there, so a later save and the replay at the end hold the whole match (`SaveGameTests`). The camera, the selection
 and the speed are not saved.
 
+## Map editor and handmade maps
+
+The design doc has "both generated maps from a seed and handmade maps" (issue #389). The **Map editor** button on the
+start screen (or `--map-editor[=NAME]`) opens the map picked in the Map list, or one generated from the seed, in the
+editor (`game/scripts/MapEditorScreen.cs`): the map as a match draws it, the match's camera, and a panel of tools.
+Left click, or drag, uses the tool picked with a round brush of 0 to 24 columns (`MapEditor.MaxBrush`); every rule is
+in `src/Sim/World/MapEditor.cs` (`MapEditorTests`), so the same strokes always make the same map.
+
+- **The ground** of a column is its highest natural block under any tree (`MapEditor.GroundHeight`). New ground is the
+  biome's top block (grass, sand by the water, mud in the swamp, gloom moss in the wilds; bare stone stays stone) over
+  two layers of what lies under it, then stone; the ground is kept between level 1 and 16 under the top of the world
+  (`MaxGround`), so trees and buildings fit over it.
+- **Raise** and **Lower** move the ground by the strength (1 to 20 blocks) out to half the brush, then less towards
+  its rim (`Falloff`), so holding the button builds a hill with sloping sides. Water that stood over a column fills
+  what is dug out of it. **Level** sets the brush's columns to the height where the stroke began; **Smooth** moves
+  each column halfway to the average of the 5 by 5 columns round it.
+- **Paint** sets the biome (grassland, forest, hills, swamp, beach, ocean, river or the shadowed wilds) and the
+  ground's top block to match. **Flood** fills open air over low ground with water up to the sea level
+  (`RegionGenerator.WaterLevel`); **Drain** takes the water away.
+- **Plant trees** grows the trees of each column's biome, as the generator would (`TreeFor`): about the strength in
+  every hundred columns, never within three trunks' widths of another, only on dry grass, soil, mud or gloom moss.
+  Which columns get one is a hash of the column and the map's seed. **Clear trees** takes every trunk and crown in
+  the brush, and the leaves round it that no trunk is left to hold. Raising, lowering, levelling and smoothing clear
+  the trees off the ground they move.
+- **Starts**: Player 1 to 7 puts that side's start where you click (right click takes it away): a flat grass clearing
+  9 columns round (`StartClearing`) for the town hall, on dry ground over the sea level, inside the map.
+- **Undo** (Ctrl+Z) takes the last stroke back: each dab keeps the blocks, biomes and starts it may change
+  (`MapEditor.Capture`, `Restore`), up to 256 MB of them.
+- **New** makes a flat grassland map 256, 512 or 768 across (`MapEditor.Flat`) or generates one from a seed;
+  **Open** opens a saved map; **Save** saves it by name (letters, digits, `-` and `_`) as `NAME.rtsmap` in
+  `user://maps` (on Windows `%APPDATA%\Godot\app_userdata\RTS\maps`; change with `--maps=DIR`).
+
+The editor says what stops a map being played (`MapEditor.Problems`): fewer than 2 starts, starts that do not run 1, 2,
+3 and so on, a start no longer on open dry ground, or two starts closer than 40 columns. Saved maps with two starts or
+more are listed in the start screen's **Map** list after Standard and Large, as "name (N sides)": picking one gives the
+match a side for each start (the rivals are added or taken away to fit), and the match is played on it with the usual
+start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
+loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the
+map and its hash (`map NAME HASH`, `CommandLog.MapName`/`MapHash`), and replays and saved games load it from the maps
+folder (`CommandLog.MapLoader`, set by `game/scripts/Maps.cs`), refusing it if it has been changed since. Networked
+matches are played on generated maps for now.
+
 ## Multiplayer
 
 `src/Sim/Net/` (`LockstepSession`, `NetSetup`, `TcpHost`, `TcpJoin`; `NetTests`; issue #382): a match played over the
