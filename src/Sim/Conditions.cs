@@ -122,6 +122,7 @@ public sealed class Conditions
     private Weather _weather = Weather.Clear, _next = Weather.Clear;
     private long _changesAt = FirstSpellHours * HourTicks;
     private int _wet; // tenths of a percent
+    private long _eclipseFrom = -1, _eclipseUntil = -1;
 
     public Conditions(Simulation sim)
     {
@@ -146,8 +147,28 @@ public sealed class Conditions
         : minute < DawnEnd || minute >= DuskStart ? DayPart.Twilight
         : DayPart.Day;
 
-    /// <summary>How light it is now.</summary>
-    public DayPart Part => PartAt(Minute);
+    /// <summary>How light it is now: night all through an eclipse (see <see cref="Eclipsed"/>).</summary>
+    public DayPart Part => Eclipsed ? DayPart.Night : PartAt(Minute);
+
+    /// <summary>
+    /// True while the sun is dark in an eclipse, an omen of the waking (see <see cref="World.OmenSystem"/>): every rule
+    /// counts it as night. Only with day and night on.
+    /// </summary>
+    public bool Eclipsed => On && _sim.Tick >= _eclipseFrom && _sim.Tick < _eclipseUntil;
+
+    /// <summary>The tick the eclipse began, or -1 if there has been none.</summary>
+    public long EclipseFrom => _eclipseFrom;
+
+    /// <summary>The tick the eclipse ends (or ended), or -1 if there has been none.</summary>
+    public long EclipseUntil => _eclipseUntil;
+
+    /// <summary>The sun goes dark from now for <paramref name="ticks"/> (nothing with day and night off).</summary>
+    public void Eclipse(long ticks)
+    {
+        if (!On || ticks <= 0) return;
+        _eclipseFrom = _sim.Tick;
+        _eclipseUntil = _sim.Tick + ticks;
+    }
 
     /// <summary>
     /// True if (x, y, z), where a unit stands with its feet at y, is in the daylight: it is day (not dawn, dusk or
@@ -231,6 +252,7 @@ public sealed class Conditions
     {
         if (!On) return 0;
         ulong h = (ulong)_weather * 31 + (ulong)_next * 7 + (ulong)_changesAt * 0x9E3779B97F4A7C15UL + (ulong)_wet * 0xC2B2AE3D27D4EB4FUL;
+        if (_eclipseUntil >= 0) h ^= (ulong)_eclipseFrom * 0x165667B19E3779F9UL ^ (ulong)_eclipseUntil * 0x27D4EB2F165667C5UL;
         return h ^ (_rng?.State ?? 0);
     }
 

@@ -78,6 +78,9 @@ public sealed class SandboxSystem
             case SandboxLightningCommand c:
                 if (On && _sim.World.InBounds(c.X, 0, c.Z)) _sim.Lightning.StrikeAt(c.X, c.Z);
                 return true;
+            case SandboxOmenCommand c:
+                if (On && c.Omen >= 0 && c.Omen < _sim.Content.Omens.Count) _sim.Omens.Call(_sim.Content.Omens[c.Omen]);
+                return true;
             case SandboxTechCommand c: if (On) Tech(c); return true;
             case SandboxCheatCommand c:
                 if (On && c.Owner >= 0 && c.Owner < _cheats.Length && Enum.IsDefined(c.Cheat))

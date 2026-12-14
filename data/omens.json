@@ -1,0 +1,32 @@
+// The omens of the waking: with the Awakening on, from 12 minutes into the match until the dark power stirs, an
+// omen comes every 7 minutes or so (up to 2 minutes later, by the map's seed), told to every player with a line of
+// the land's story. They are dealt in an order shuffled by the map's seed, round again once each has come; one that
+// cannot come now gives way to the next. See World/OmenSystem.cs.
+//   kind: what it does:
+//     star: a star falls on open ground away from the starts, blasts a crater and leaves crystal in its floor
+//       crystal: crystal blocks the first time; radius: the crater's reach (columns); damage: hit points lost by
+//       everyone in the crater
+//     flight: a pack of beasts bursts up from the Heartscar and runs out to make a new den, a lair to clear
+//       beasts: the monsters that flee, the first time the first, the next time the next (each with a lair and no totem)
+//     refugees: folk fleeing the heart make camp as a new lost band
+//       band: the band (in bands.json, with "omen": true)
+//     eclipse: by day the sun goes dark and every rule counts it as night
+//       seconds: how long
+//   name: what every player is told when it comes
+//   lore: a line of the land's story, read on hovering the alert
+//   grow: how much stronger it is for each omen that came before it (more crystal, more beasts)
+// All numbers are first guesses for playtesting.
+[
+  { "id": "falling_star", "kind": "star", "name": "A star falls from the sky",
+    "lore": "It came down burning, slow as a leaf, and the ground rang like a bell where it struck. The old wardens wrote that the sky weeps crystal when the sleeper turns over.",
+    "crystal": 12, "grow": 4, "radius": 4, "damage": 40 },
+  { "id": "beasts_flee", "kind": "flight", "name": "Beasts flee the heart of the land",
+    "lore": "Something under the Heartscar woke the dens around it. The beasts that lived there ran from it, and made new dens where they stopped running.",
+    "beasts": [ "wolf", "boar" ], "grow": 1 },
+  { "id": "folk_flee", "kind": "refugees", "name": "Folk flee the heart of the land and make camp",
+    "lore": "They lived nearest the middle of the land, and they are the first to leave it.",
+    "band": "heartland_folk" },
+  { "id": "eclipse", "kind": "eclipse", "name": "The sun goes dark",
+    "lore": "A black disc slides across the sun at noon, and for a while it is night. The birds go quiet. Something under the land drinks in the dark.",
+    "seconds": 90 }
+]

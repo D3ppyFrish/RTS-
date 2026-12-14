@@ -297,7 +297,7 @@ public sealed class AwakeningSystem
     }
 
     // Columns round the column over the heart where beasts can rise: dry ground, nearest first.
-    private List<(int X, int Y, int Z)> Spots(int count)
+    internal List<(int X, int Y, int Z)> Spots(int count)
     {
         var w = _sim.World;
         var spots = new List<(int X, int Y, int Z)>();

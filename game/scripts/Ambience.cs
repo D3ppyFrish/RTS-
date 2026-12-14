@@ -223,6 +223,7 @@ public partial class Ambience : Node3D
             }
         }
         UpdateBolt(delta);
+        UpdateFallingStar(delta);
         _flash = Mathf.MoveToward(_flash, 0f, delta * 6f);
         _lighting.Flash = _flash > 0.5f || (_flash > 0.2f && _flash < 0.3f) ? _flash : 0f;
 

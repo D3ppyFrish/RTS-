@@ -77,6 +77,12 @@ public enum GameEventKind : byte
     AwakeningNear,
     /// <summary>A stage of the dark power's waking came (<see cref="GameEvent.Def"/>, from 1); (x, y, z) is the ground over its heart.</summary>
     AwakeningStage,
+    /// <summary>
+    /// An omen of the waking came (see <see cref="World.OmenSystem"/>): <see cref="GameEvent.Def"/> is the omen's
+    /// index in the data, <see cref="GameEvent.Subject"/> its index in <see cref="World.OmenSystem.Past"/>,
+    /// <see cref="GameEvent.Detail"/> its strength; (x, y, z) is where it is, or -1 for an eclipse.
+    /// </summary>
+    OmenCame,
     /// <summary>A brood of corrupted beasts (<see cref="GameEvent.Def"/> of them) rose out of the Heartscar at (x, y, z) and is coming for the player.</summary>
     BroodRising,
     /// <summary>
@@ -316,6 +322,10 @@ public sealed class EventLog
     /// <summary>Tells the player about the dark power's waking (<see cref="GameEventKind.AwakeningNear"/> or <see cref="GameEventKind.AwakeningStage"/>).</summary>
     internal void Awakening(int player, GameEventKind kind, int x, int y, int z, int stage) =>
         Add(player, kind, x, y, z, 0, stage);
+
+    /// <summary>Tells the player an omen came.</summary>
+    internal void OmenCame(int player, World.Omen omen) =>
+        Add(player, GameEventKind.OmenCame, omen.X, omen.Y, omen.Z, omen.Index, omen.Def.Index, omen.Strength);
 
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>

@@ -38,6 +38,7 @@ scripts/ui-save-screenshots.sh        # scripted save and carry on: a match save
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
+scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-fog-screenshots.sh         # scripted fog of war: the start screen switch, enemies hidden until in sight
 scripts/ui-dig-screenshots.sh         # scripted dig tool: workers and sappers dig out a dragged area
 scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall drawn through it and built, upgraded twice, archers posted on it, a stone tower put onto it and a watchtower beside it
@@ -46,6 +47,7 @@ scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, 
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
+scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
 scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
@@ -71,7 +73,7 @@ shallow fords (about a quarter, half and three quarters of the way down), grassl
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
-each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round. A bigger map gets more features, not just bigger ones (issue #67,
+each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`). A bigger map gets more features, not just bigger ones (issue #67,
 `RegionGenerator.FeatureSets`): one more, smaller hill range (with its own cavern, crawler nests and lava) in
 the swamp's half and one more swamp in the hills' half for each further 512×512 blocks of land, so the 768
 map has two of each. `RegionMap.Caverns` and `RegionMap.Ruins` list where they are. Each
@@ -111,7 +113,8 @@ too), `--ai` has
 the computer play the other players (see [Winning and computer players](docs/rules.md#winning-and-computer-players)), at `--ai-level=easy`, `normal` (the default), `hard` or `classic`, and `--fog` turns fog of war on
 (see [Fog of war](docs/rules.md#fog-of-war)). `--dominion` plays with dominion, winning by holding most of the old
 ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion)); the match runner takes `--dominion` with `--ai` too. `--awakening` plays with the dark power waking (see
-[The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; the match
+[The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; `--omen=ID` calls the
+omen of the waking with that id in `data/omens.json` 5 seconds in (see [Omens of the waking](docs/rules.md#omens-of-the-waking)); the match
 runner takes `--awakening` with `--ai`. `--daynight` plays with day, night and weather, and
 `--time-of-day=H` does too, starting at hour H (8 morning, 13 noon, 19.3 dusk, 0 midnight);
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
@@ -263,6 +266,14 @@ They also send their raiders at the city-states' totems, send idle caravans to t
 mercenaries where they hold the town.
 CI runs `scripts/determinism.sh` on every PR and push: it replays the match twice in one process and
 again from the saved log in a second process, and uploads the log and hash traces.
+
+**Networked matches** (issue #382): `--net-host=PORT` (0 for any free port) hosts a match and waits for `--peers=N`
+(default 2) PCs in all; `--net-join=ADDR:PORT` joins it. Each PC's computer players play its own players through a
+`LockstepSession` (peer k plays player k, the host the players past the last peer of `--players`), and each prints
+its final state hash, which must match (`--seed`, `--world`, default 256x64x256, `--fog`, `--minutes`, default 5, and
+one `--levels`). `scripts/net-match.sh` runs them on localhost; CI plays three PCs and four players for 5 minutes.
+In the game, `--net-host` (with `--net-port=N` and `--net-peers=N`) opens the host's lobby and starts once that many are
+in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does.
 
 ### Scripted input
 

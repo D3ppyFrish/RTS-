@@ -31,6 +31,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Run a 10-minute match twice and compare hashes
         run: bash scripts/determinism.sh build/determinism
+      - name: Play a 5-minute networked match across three processes and compare hashes
+        run: bash scripts/net-match.sh build/determinism/net 3 --players=4 --minutes=5
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true # a full artifact store must not fail the check

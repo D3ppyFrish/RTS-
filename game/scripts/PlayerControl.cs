@@ -4299,6 +4299,8 @@ public partial class PlayerControl : Node
                $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker").Sum(l => l.Pack.Count)} " +
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
+               $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
+               $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"sites_left={_sim.Sites.TicksLeft} sites_claim={_sim.Ruins.Ruins.Max(r => (int?)r.Claim) ?? 0} " +
                $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} " +
                $"planks={stock[(int)Good.Planks]} sawmills={OwnWorkshops(Good.Planks)} sawyers={WorkshopWorkers(Good.Planks)} " +
@@ -4501,6 +4503,22 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Your buildings of a kind, built or going up (not plans).</summary>
+    /// <summary>For the scripted print: crystal blocks in the craters of the stars that landed.</summary>
+    private int OmenCrystal()
+    {
+        int n = 0;
+        foreach (var o in _sim.Omens.Past)
+        {
+            if (!o.Landed) continue;
+            int r = o.Def.Radius + 1;
+            for (int x = o.X - r; x <= o.X + r; x++)
+            for (int z = o.Z - r; z <= o.Z + r; z++)
+            for (int y = Math.Max(0, o.Y - 8); y <= o.Y; y++)
+                if (_sim.World.InBounds(x, y, z) && _sim.World.Get(x, y, z) == BlockType.Crystal) n++;
+        }
+        return n;
+    }
+
     private int OwnWorkshops(Good makes)
     {
         int n = 0;

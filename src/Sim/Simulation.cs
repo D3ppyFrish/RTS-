@@ -58,6 +58,8 @@ public sealed class Simulation
     public AscendancySystem Ascendancy { get; }
     /// <summary>The dark power under the Heartscar, waking late in the match, with <see cref="Awakening"/> on.</summary>
     public AwakeningSystem DarkPower { get; }
+    /// <summary>The omens of the waking through the middle of the match, with <see cref="Awakening"/> on (see <see cref="OmenSystem"/>).</summary>
+    public OmenSystem Omens { get; }
     /// <summary>Relics and the Dusk Staff lying where their bearers fell, until a unit picks them up.</summary>
     public DroppedItemSystem Items { get; }
     /// <summary>Terrain magic: earth walls (see <see cref="SpellSystem"/>).</summary>
@@ -133,6 +135,7 @@ public sealed class Simulation
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
         DarkPower = new AwakeningSystem(this);
+        Omens = new OmenSystem(this);
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
         Boats = new BoatSystem(this);
@@ -418,8 +421,28 @@ public sealed class Simulation
             foreach (var c in list) yield return new Replay.LoggedCommand(tick, c);
     }
 
-    /// <summary>Queue a command to run at the start of a future tick.</summary>
+    /// <summary>
+    /// In a networked match (see <see cref="Net.LockstepSession"/>), where orders scheduled with
+    /// <see cref="Schedule"/> go instead: out to every PC, to be applied on all of them at the same tick.
+    /// </summary>
+    public Action<Command>? Outbox { get; set; }
+
+    /// <summary>
+    /// Queue a command to run at the start of a future tick; in a networked match it goes out through
+    /// <see cref="Outbox"/> instead, and the tick is the session's to choose.
+    /// </summary>
     public void Schedule(long tick, Command command)
+    {
+        if (Outbox is { } outbox)
+        {
+            outbox(command);
+            return;
+        }
+        Enqueue(tick, command);
+    }
+
+    /// <summary>Queue a command to run at the start of a future tick, past any <see cref="Outbox"/>.</summary>
+    internal void Enqueue(long tick, Command command)
     {
         if (tick < Tick) throw new ArgumentOutOfRangeException(nameof(tick), "Cannot schedule a command in the past");
         if (!_scheduled.TryGetValue(tick, out var list)) _scheduled[tick] = list = new List<Command>();
@@ -475,6 +498,7 @@ public sealed class Simulation
         Hazards.Step();
         Lap(7);
         DarkPower.Step();
+        Omens.Step();
         Lap(8);
         Boats.Step();
         Lap(9);
@@ -536,6 +560,7 @@ public sealed class Simulation
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
+        ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL

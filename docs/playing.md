@@ -44,7 +44,10 @@ the top bar counts down (see [Ascendancy and great works](rules.md#ascendancy-an
 the start screen, the dark power under the Heartscar, at the heart of the land, wakes 45 minutes in (sooner if you dig
 near it): corrupted ground spreads from it and hurts your units on it, and broods of corrupted beasts come for your
 town hall every few minutes. The dark power button in the top bar counts down to it and to each next stage; click it
-to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
+to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). Before it wakes, omens of its
+waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
+beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
+[Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
@@ -152,7 +155,7 @@ Controls:
 | F8 | the selected soldiers form an army (also the Form an army button in the Army rows of the selection panel); with some of them in an army already and the rest in none, the rest join it. With one army selected, its rows give it a goal, each clicked on the map (Attack a town, Hold a place, Guard a road with a click on each end, Raid caravans, or Stand down), how it fights (Formation, Stance, Fall back at 25, 50 or 75% of its strength) and the battle calls (Charge!, Retreat, Abilities); Select all of it selects its stragglers and healing too, and Leave it takes the selected soldiers out. A red flag marks its goal. A building of yours that trains has a Reinforce button that steps through your armies: what it trains joins that army and walks out to it (see [Armies](rules.md#armies)) |
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
-| Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x |
+| Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
 | F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |

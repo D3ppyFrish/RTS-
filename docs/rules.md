@@ -2986,6 +2986,42 @@ in a replay's header); off, it sleeps all match. All numbers are first guesses f
   keep off the corrupted ground once it wakes and walk their units off it (see The Heartscar under the computer
   players).
 
+## Omens of the waking
+
+`src/Sim/World/OmenSystem.cs` (tests in `OmenTests`, issue #384): the design doc's "world events that escalate as the
+dark power wakes", filling the long middle of the match before it does. With the Awakening on, from **12 minutes** into
+the match (`FirstOmenTicks`) until the dark power's warning, an omen comes every **7 minutes** (`OmenGapTicks`) and up
+to 2 minutes later (`JitterTicks`, by the map's seed). Every player still in is told as an alert in the dark power's
+violet ("Omen: a star falls from the sky: 12 blocks of crystal lie in its crater"); hover it to read a line of the
+land's story, click it to look there. The omens are data (`data/omens.json`, `OmenDef`), dealt in an order shuffled by
+the map's seed and round again once each has come; one that cannot come now gives way to the next. Each comes stronger
+than the one before: `grow` more for each omen already come. Once the dark power stirs, no more come (its broods take
+over). All numbers are first guesses for playtesting.
+
+- **A falling star** (`star`): it is seen streaking down the sky for 3 seconds (`StarFallTicks`) onto open ground at
+  least 64 columns from every start (`StartGap`), 24 from every building and town (`BuildingGap`), well away from the
+  heart, the map's edge, water and trees. It blasts a crater 4 columns round (`radius`), a block deep at the edge and
+  deeper toward the middle, and everyone in it loses 40 hit points (`damage`, by no one). Crystal lies in the crater's
+  floor, the columns nearest the middle first: 12 blocks the first time, 4 more for each omen before it. Everyone is
+  told where it fell, so it is a race to dig it.
+- **Beasts flee the heart** (`flight`): a pack bursts up out of the Heartscar and runs out to make a new den in open
+  country, at least 64 columns from the heart and every start and away from buildings and other lairs
+  (`MonsterSystem.Flee`, `FleeDenFits`). The first flight sends wolves, the next wild boars, and round again
+  (`beasts`); the pack is its monster's usual pack and one more for each omen before it. The den is a lair like any
+  other of its monster's: it roams and grows back, and clearing it pays its reward and opens Beast lore, but it spreads
+  no further. It fights whatever it meets on its way out.
+- **Folk flee the heart** (`refugees`): a new lost band camps in the open country (`BandSystem.PlaceOmen`), 64 columns
+  from every start and 24 from every building, on open, level, dry ground: 4 folk fleeing the heart of the land with
+  60 food and 10 crystal (`heartland_folk` in `data/bands.json`, a band with `"omen": true`, which never camps out at
+  the start). Anyone can talk them round as any lost band (see [Lost bands](#lost-bands)).
+- **An eclipse** (`eclipse`): only with day and night on, and only by day: the sun goes dark for **90 seconds**
+  (`Conditions.Eclipse`, `Eclipsed`) and every rule counts it as night: units see as far as at night, shots miss as at
+  night, lanterns and fires light the ground, Clan Kage is out of the daylight, the Fey's moonlight heals and their
+  wisps strike harder, Elves' starsight counts. The sky darkens over 4 seconds to a black sun over a deep violet sky
+  and a dull red horizon, and brightens again at its end.
+- **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
+  buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
+
 ## The shadowed wilds
 
 `src/Sim/World/RegionGenerator.Wilds.cs` (`PlaceWilds`), `Conditions.InGloom`, `MonsterSystem.Grow` (tests in
@@ -4171,6 +4207,43 @@ deterministic, the match then stands exactly as it was saved: the state hash is 
 different version of the game says so (it plays on, but not as it would have). The match starts paused, and records on
 from there, so a later save and the replay at the end hold the whole match (`SaveGameTests`). The camera, the selection
 and the speed are not saved.
+
+## Multiplayer
+
+`src/Sim/Net/` (`LockstepSession`, `NetSetup`, `TcpHost`, `TcpJoin`; `NetTests`; issue #382): a match played over the
+network in lockstep, as the design doc planned from the start. Every PC runs the same simulation from the same setup,
+and only the players' orders travel, so a match of thousands of units sends a few lines a second.
+
+- **Hosting and joining**: the start screen's **Host match** opens a lobby with the choices made there (the map,
+  the sides, the rules; never test mode). It listens on port 27615 (`TcpHost.DefaultPort`; `--net-port=N` picks
+  another) and shows this PC's addresses. Each player who joins (the start screen's **Join**, with the host's address,
+  and `:port` if not the usual one) takes a rival's side, in order; computer players keep the rest, run on the host.
+  The host's **Start match** starts it for everyone. A PC with a different version of the game or different game data
+  (`ContentDb.Hash`) is turned away, and so is one that comes once the match has started or is full.
+- **Turns**: the match runs in turns of 4 ticks (`LockstepSession.TicksPerTurn`, a fifth of a second). The orders your
+  players give go out as your batch for the turn 2 ahead (`InputDelay`), so an order takes effect 0.4 to 0.6 seconds
+  after you give it, and a turn starts only once every PC's batch for it is in. Its orders are then carried out at the
+  turn's first tick, PC by PC (the host first) in the order each was given, on every PC alike. A slow connection makes
+  everyone wait ("Waiting for player 1…" at the top of the screen) rather than letting the PCs drift apart. The orders
+  travel as command log lines (`CommandWire`), and each PC records the match as a replay, the same on every PC.
+  A PC's batch carries orders only for its own players; any other is dropped, on every PC.
+- **Pauses**: each player has 3 pauses (`PausesPerPeer`, the design doc's "a limited number of pauses per player").
+  Space or the Pause button calls one: it goes out with your next batch and stops every PC at the end of that turn.
+  Anyone can end a pause, which costs nothing. Orders given while paused go out once it ends.
+- **Speed**: agreed at the start (1x from the start screen); the speed keys and buttons do nothing in a networked match.
+- **Leaving**: a player whose connection is lost surrenders at the turn after the last batch the host passed on
+  (the host tells everyone, `left PEER TURN`), and the match goes on for the rest. A player who is out (lost, or
+  surrendered) keeps running the match until they leave it, as the others need their turns. If the host goes, the
+  match cannot go on for the others ("The host has left").
+- **Desyncs**: every 5 seconds (`HashEveryTurns`) each PC sends its state hash with its batch; a mismatch says
+  "Out of sync with player N" at the top of the screen. That is a bug (the simulation should never let two PCs differ);
+  the match goes on.
+
+The host passes every message on: clients connect only to it (TCP, one line a message). There is no Steam or relay
+server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
+`scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
+PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
+game windows play each other, pause and play on.
 
 ## Test mode
 

@@ -87,6 +87,8 @@ namespace Rts.Game;
 ///                         match started from the command line has it only with --awakening; on the start screen it
 ///                         is ticked unless --awakening=off
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
+///   --omen=ID             the omen of the waking with that id in data/omens.json (falling_star, beasts_flee,
+///                         folk_flee, eclipse) comes 5 seconds into the match (see Rts.Sim.World.OmenSystem)
 ///   --great-work          your faction's great work stands finished in the deep caves' chamber nearest your
 ///                         start, in a hall dug out for it, its clock running (see Rts.Sim.World.AscendancySystem)
 ///   --lights=N            N torches around your town hall and a campfire south of it, all finished
@@ -133,7 +135,7 @@ public partial class Main : Node3D
     private const int MaxTicksPerFrame = 8;
 
     /// <summary>Options that set a match up other than the usual start, so that its log would not replay it.</summary>
-    private static readonly string[] TestSetups = { "map", "units", "battle", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken" };
+    private static readonly string[] TestSetups = { "map", "units", "battle", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
 
     private Dictionary<string, string> _args = new();
     private ContentDb _content = null!;
@@ -278,6 +280,15 @@ public partial class Main : Node3D
         if (_scenario != null)
             StartMatch(new MatchSetup(_scenario.Seed, player, _args.ContainsKey("ai"), _scenario.Fog, level, _scenario.DayNight, TestMode: true,
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
+        else if (_args.ContainsKey("net-host") || _args.ContainsKey("net-join"))
+        {
+            // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
+            // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one.
+            var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels);
+            int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
+            ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1);
+        }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
                 WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels));
@@ -343,6 +354,9 @@ public partial class Main : Node3D
             _starting = chosen;
             _startFrames = 2; // let the loading message be drawn before the world is made
         };
+        // Multiplayer (issue #382): host these choices, or join a match someone else hosts.
+        screen.HostPressed += chosen => { if (_starting == null) ShowLobby(chosen, null); };
+        screen.JoinPressed += (address, chosen) => { if (_starting == null) ShowLobby(chosen, address); };
         _startScreen = screen;
     }
 
@@ -366,7 +380,8 @@ public partial class Main : Node3D
         _scenario = null;
         var resumed = _resumed;
         _resumed = null;
-        if (resumed != null)
+        if (NetSimulation() is { } netSim) _sim = netSim; // a networked match: the host's setup (issue #382)
+        else if (resumed != null)
         {
             _sim = resumed.Sim;
             (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
@@ -396,11 +411,11 @@ public partial class Main : Node3D
         _sim.Dominion = setup.Dominion;
         _sim.Awakening = setup.Awakening;
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
-        if (scenario == null && resumed == null && setup.Factions != null)
+        if (scenario == null && resumed == null && _netStart == null && setup.Factions != null)
             for (int p = 0; p < setup.Factions.Count; p++)
                 if (setup.Factions[p] is { } factionId && _content.TryGetFaction(factionId, out var faction))
                     _sim.SetFaction(p, faction);
-        if (scenario == null && resumed == null && _args.ContainsKey("time-of-day"))
+        if (scenario == null && resumed == null && _netStart == null && _args.ContainsKey("time-of-day"))
             _sim.DayStart = (int)(Mathf.PosMod(ArgFloat(_args, "time-of-day", 8f), 24f) * 60f);
         _issue = c => _sim.Schedule(_sim.Tick, c);
         double generateMs = loadTimer.Elapsed.TotalMilliseconds;
@@ -419,7 +434,8 @@ public partial class Main : Node3D
         else if (resumed != null) _noReplay = ""; // played back already, and recording on
         else
         {
-            SetUpMatch(setup, fx, fz);
+            if (_netStart != null) StartSession();
+            else SetUpMatch(setup, fx, fz);
             // Your workers automatic and a Growth governor in your town hall (issue #325): your own orders on the
             // first tick, so they show in the replay and turn off as any order does.
             if (setup.Automation)
@@ -443,7 +459,7 @@ public partial class Main : Node3D
         if (resumed != null) _computer.AddRange(resumed.Computers); // caught up as the match played back
         else if (setup.Computer)
             foreach (int p in _sim.Match.Players)
-                if (p != PlayerControl.LocalPlayer)
+                if (p != PlayerControl.LocalPlayer && PlaysHere(p))
                 {
                     _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p)));
                     GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
@@ -540,7 +556,8 @@ public partial class Main : Node3D
         _match.AddChild(_hud);
         _hud.Init(_sim, _clock, _slice, _control, _lighting);
         _hud.ResultsPressed += () => ShowEndPanel(true);
-        _hud.CannotSave = _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
+        ShowNetStatus();
+        _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
         _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
         if (resumed != null)
@@ -595,11 +612,17 @@ public partial class Main : Node3D
             if (_clock.Paused && !_ended) _accumulator = step;
         }
         int ticks = 0;
-        while (_accumulator >= step && ticks < MaxTicksPerFrame)
+        if (_session != null) RunNetTicks(step);
+        else while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
             _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
             _benchmark?.ScheduleMoves(_sim, _spawned, _rig.Position / ChunkMesher.BlockSize);
             foreach (var ai in _computer) ai.Think(_sim, _issue);
+            if (_pendingOmen != null && _sim.Tick >= OmenAtTick)
+            {
+                if (_sim.Omens.Call(_pendingOmen) == null) GD.PrintErr($"The omen {_pendingOmen.Id} cannot come now");
+                _pendingOmen = null;
+            }
             _sim.Step();
             _fallingRenderer.AfterTick();
             _sounds.AfterTick();
@@ -615,7 +638,7 @@ public partial class Main : Node3D
         if (!_ended && _sim.Tick >= _nextAutosave)
         {
             _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
-            if (_sim.Recording != null && !(_args.TryGetValue("autosave", out var autosave) && autosave is "off" or "0" or "false"))
+            if (_session == null && _sim.Recording != null && !(_args.TryGetValue("autosave", out var autosave) && autosave is "off" or "0" or "false"))
                 SaveGame(autosave: true);
         }
         _fog.Update();
@@ -759,6 +782,7 @@ public partial class Main : Node3D
     /// <summary>Takes the match down, and everything that belongs to it.</summary>
     private void LeaveMatch()
     {
+        LeaveNet();
         _fog.Detach();
         _match?.QueueFree();
         _match = null;
@@ -914,6 +938,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("dusk-party", out var ds) && int.TryParse(ds, out var party) && party > 0) SpawnDuskParty(party);
         if (_args.ContainsKey("great-work")) GiveGreatWork();
         if (_args.TryGetValue("awaken", out var aw) && int.TryParse(aw, out var stage) && stage > 0) _sim.DarkPower.WakeTo(stage);
+        _pendingOmen = _args.TryGetValue("omen", out var om) ? _sim.Omens.Find(om) : null;
         if (_args.TryGetValue("blood", out var bls) && int.TryParse(bls, out var stains) && stains > 0) SpillBlood(stains, fx, fz);
         // A match from the usual start is recorded as it is played, to be saved as a replay at its end.
         var odd = new List<string>();
@@ -1015,6 +1040,10 @@ public partial class Main : Node3D
     }
 
     /// <summary>Moves the camera focus to block column (x, z), optionally with a new view.</summary>
+    // --omen=ID: the omen to call once the match has run OmenAtTick ticks (so its alert and its look show).
+    private Rts.Sim.Content.OmenDef? _pendingOmen;
+    private const int OmenAtTick = 5 * Simulation.TicksPerSecond;
+
     public void FocusCamera(int x, int z, float? yaw, float pitch, float distance)
     {
         x = Math.Clamp(x, 0, WorldX - 1);
@@ -1045,7 +1074,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "");
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + DescribeNet();
     }
 
     /// <summary>
