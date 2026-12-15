@@ -231,6 +231,8 @@ public partial class Main : Node3D
     public Simulation? Sim => _match != null ? _sim : null;
     /// <summary>The match being played is over for you (see <see cref="EndMatch"/>).</summary>
     public bool MatchEnded => _match != null && _ended;
+    /// <summary>A replay being watched has played to the end of its match.</summary>
+    public bool ReplayEnded => _match != null && _playback is { AtEnd: true };
     public string? ScreenshotPath => _screenshotPath;
 
     public override void _Ready()

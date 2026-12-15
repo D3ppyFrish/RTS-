@@ -45,7 +45,6 @@ print
 shot $OUT/ui-replay-skipped.png
 clickui replay_speed_4
 ticks 900
-ticks 900
 wait 30
 print
 shot $OUT/ui-replay-end.png
