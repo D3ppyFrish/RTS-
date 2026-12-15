@@ -179,6 +179,9 @@ public partial class Hud : CanvasLayer
     /// <summary>The match is over for you: the Surrender button reads Results and raises <see cref="ResultsPressed"/>.</summary>
     public bool MatchOver { get; set; }
 
+    /// <summary>A replay is being watched (see <see cref="ReplayBar"/>): nobody plays, so nothing can be given up or saved.</summary>
+    public bool Watching { get; set; }
+
     /// <summary>The Results button was pressed (once the match is over for you).</summary>
     public event Action? ResultsPressed;
 
@@ -2062,12 +2065,12 @@ public partial class Hud : CanvasLayer
         if (_control.EmpireOpen) _empirePanel.Refresh(delta);
         for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].SetPressedNoSignal(!_clock.Paused && i == _clock.SpeedIndex);
         _pausedBanner.Visible = _clock.Paused;
-        _pausedHint.Text = MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";
+        _pausedHint.Text = Watching ? "Watching a replay. Space to play." : MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";
         // Only a player still in a match of two or more can give up; once it is over for them, the button shows the results.
-        _surrenderButton.Visible = MatchOver || _sim.Match.Players.Count >= 2 && _sim.Match.InPlay(PlayerControl.LocalPlayer);
+        _surrenderButton.Visible = !Watching && (MatchOver || _sim.Match.Players.Count >= 2 && _sim.Match.InPlay(PlayerControl.LocalPlayer));
         _surrenderButton.Text = MatchOver ? "Results" : "Surrender";
         // Save: until the match is over, and only a match that can be played back (issue #379).
-        _saveButton.Visible = !MatchOver;
+        _saveButton.Visible = !MatchOver && !Watching;
         _saveButton.Disabled = CannotSave != null;
         _saveButton.TooltipText = CannotSave == null
             ? "[F10] Save the match, to carry on with it later from the start screen's Saved games"

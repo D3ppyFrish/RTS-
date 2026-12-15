@@ -10,7 +10,7 @@ namespace Rts.Game;
 /// Scripted mouse and keyboard input for automated screenshot tests (--input="..." or --input-file=PATH).
 /// Steps are separated by ';' or new lines and run one after another, a frame at a time:
 ///   wait N               let N frames pass
-///   ticks N              let the simulation run N ticks, or until the match is over for you (gives up
+///   ticks N              let the simulation run N ticks, or until the match is over for you or a replay ends (gives up
 ///                        after a few seconds if paused)
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
@@ -99,7 +99,7 @@ public sealed class InputScript
         }
         if (_waitUntilTick >= 0)
         {
-            if ((main.Sim?.Tick ?? 0) < _waitUntilTick && !main.MatchEnded && _tickTimeout-- > 0) return;
+            if ((main.Sim?.Tick ?? 0) < _waitUntilTick && !main.MatchEnded && !main.ReplayEnded && _tickTimeout-- > 0) return;
             _waitUntilTick = -1;
         }
         if (_untilStones >= 0)
