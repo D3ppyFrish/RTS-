@@ -4268,6 +4268,19 @@ prints who won (see [Headless matches and replays](../README.md#headless-matches
 `--goods`, `--houses` or `--xp` would not replay from such a log, so it is not saved, and the panel
 says why.
 
+### Watching a replay
+
+A saved replay can be watched in the game: **Watch replay** on the end of match panel, or **Watch** beside one of the
+newest replays in the start screen's **Replays** list. The match is set up again from the replay's header and its
+commands are played back on the ticks they were carried out (`Rts.Sim.Replay.ReplayPlayback`), so it goes through the
+same states and ends on the same tick in the same state (`ReplayPlaybackTests`). The whole map shows (no fog of war),
+seen from the side the player who saved it played; nobody plays, so orders given while watching are dropped
+(`Simulation.Outbox` swallows them), and Surrender and Save are gone. The replay bar at the bottom shows what the match
+was, how far the replay has played and how long the match lasted, with **Restart** (from the first tick, since the
+simulation only runs forward), **Play/Pause** (also Space), the speeds from 0.5x to 8x, **Skip 1 min** (a minute of
+the match played as fast as it goes) and **Leave** (back to the start screen). At the end of the match the replay
+stops, paused.
+
 ### Saving a match and carrying on with it later
 
 A match from the usual start can be saved and carried on with later (issue #379): **Save** beside Surrender under the

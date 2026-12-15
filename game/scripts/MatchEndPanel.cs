@@ -7,8 +7,8 @@ namespace Rts.Game;
 /// The end of a match: Victory, Defeat or a draw, how it came about, the match time and seed, each side's statistics
 /// with a graph of the match (<see cref="MatchStatsView"/>, issue #388), and where its
 /// replay was saved (or why it was not), with a button that opens the replays folder. New match goes back to
-/// the start screen, Look around closes the panel (the HUD's Results button opens it again) and Quit leaves
-/// the game. Its buttons are named end_new, end_look, end_quit and end_open_folder for scripted input.
+/// the start screen, Watch replay plays the match back from its start (see <see cref="ReplayBar"/>), Look around closes the panel (the HUD's Results button opens it again) and Quit leaves
+/// the game. Its buttons are named end_new, end_watch, end_look, end_quit and end_open_folder for scripted input.
 /// </summary>
 public partial class MatchEndPanel : CanvasLayer
 {
@@ -18,6 +18,8 @@ public partial class MatchEndPanel : CanvasLayer
 
     /// <summary>New match was pressed.</summary>
     public event Action? NewMatchPressed;
+    /// <summary>Watch replay was pressed: the match's saved replay is to be watched.</summary>
+    public event Action? WatchPressed;
     /// <summary>Look around was pressed: the panel is hidden.</summary>
     public event Action? Closed;
 
@@ -69,7 +71,7 @@ public partial class MatchEndPanel : CanvasLayer
             var saved = Centered(Hud.MakeLabel($"Replay saved as {System.IO.Path.GetFileName(replayPath)}", 14));
             saved.Name = "end_replay";
             saved.MouseFilter = Control.MouseFilterEnum.Pass;
-            saved.TooltipText = replayPath + "\nPlay it back with the match runner: dotnet run --project tools/MatchRunner -- --log=FILE";
+            saved.TooltipText = replayPath + "\nWatch it with Watch replay, or later from the start screen's Replays";
             column.AddChild(saved);
             var open = MakeButton("end_open_folder", "Open the replays folder", () =>
                 OS.ShellOpen(System.IO.Path.GetDirectoryName(replayPath) ?? replayPath), Hud.PlainColour);
@@ -89,6 +91,8 @@ public partial class MatchEndPanel : CanvasLayer
         buttons.AddThemeConstantOverride("separation", 14);
         column.AddChild(buttons);
         buttons.AddChild(MakeButton("end_new", "New match", () => NewMatchPressed?.Invoke(), Hud.AccentColour));
+        if (replayPath != null)
+            buttons.AddChild(MakeButton("end_watch", "Watch replay", () => WatchPressed?.Invoke(), Hud.PlainColour));
         buttons.AddChild(MakeButton("end_look", "Look around", () =>
         {
             Visible = false;
