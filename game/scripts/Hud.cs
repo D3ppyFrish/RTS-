@@ -361,9 +361,15 @@ public partial class Hud : CanvasLayer
         else if (key.Keycode == Key.F10 && !MatchOver && CannotSave == null) SaveRequested?.Invoke();
         else if (key.Keycode == Key.F12) StepSound();
         else if (key.Keycode == Key.F11) OptionsPanel.Toggle(this);
+        // F1 is the test panel's in test mode; the Encyclopedia button still opens it there.
+        else if (key.Keycode == Key.F1 && !_sim.TestMode) ToggleEncyclopedia();
         else return;
         GetViewport().SetInputAsHandled();
     }
+
+    /// <summary>Opens or shuts the Encyclopedia on the local player's faction.</summary>
+    public void ToggleEncyclopedia() =>
+        EncyclopediaPanel.Toggle(this, _sim.Content, _sim.Economy.Faction(PlayerControl.LocalPlayer));
 
     /// <summary>The tabs' state for scripted checks.</summary>
     public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)} " +
@@ -627,6 +633,14 @@ public partial class Hud : CanvasLayer
         options.AddThemeFontSizeOverride("font_size", 14);
         options.TooltipText = "[F11] Sound volume, graphics and camera";
         options.Pressed += () => OptionsPanel.Toggle(this);
+        // Encyclopedia (issue #412), also F1: every unit, building and tech, on your own faction's lists.
+        var codex = MakeButton("Encyclopedia");
+        codex.Name = "codex_button";
+        codex.ToggleMode = false;
+        codex.AddThemeFontSizeOverride("font_size", 14);
+        codex.TooltipText = "[F1] Look up every unit, building and tech";
+        codex.Pressed += ToggleEncyclopedia;
+        soundRow.AddChild(codex);
         soundRow.AddChild(options);
         soundRow.AddChild(_soundButton);
         _savedLabel = MakeLabel("", 14);

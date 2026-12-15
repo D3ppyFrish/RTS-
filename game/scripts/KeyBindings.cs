@@ -113,6 +113,7 @@ public static class KeyBindings
             new("sound", GameGroup, "Sound on, quiet, off", K(Key.F12)),
 
             new("options", Panels, "Options", K(Key.F11)),
+            new("encyclopedia", Panels, "Encyclopedia", K(Key.F1)),
             new("controls_tab", Panels, "Key hints", K(Key.F4)),
             new("build_tab", Panels, "Build panel", K(Key.F5)),
             new("minimap", Panels, "Minimap", K(Key.F3)),
