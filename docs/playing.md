@@ -53,6 +53,11 @@ match (army, workers, goods gathered or kills, picked by the buttons over it), a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+New to the game? The start screen's **Tutorial** button, beside Start match, starts a guided first match against one
+easy computer rival: a panel on the right shows one step at a time, from moving the camera and gathering wood to
+building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
+do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
+
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with

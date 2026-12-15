@@ -4239,6 +4239,37 @@ Victory, Defeat or Draw, how it came about, the match time and the seed, and the
 around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
 and Quit leaves.
 
+### Tutorial
+
+The start screen's **Tutorial** button, beside Start match (issue #402), starts a guided first match: your faction
+against the first rival's, played by an Easy computer, on a standard generated map from the seed in the box, with fog
+of war on and day and night, dominion, the dark power, automated start and test mode off, whatever is ticked. A panel
+on the right (`game/scripts/TutorialPanel.cs`) shows one step at a time, what to do and which keys or buttons do it,
+the step before it and the one after, and how many are done:
+
+1. Look around: move, turn or zoom the camera.
+2. Select your workers.
+3. Gather 20 wood.
+4. Build a house.
+5. Research Farming (any tech started counts: farms need Farming).
+6. Train a worker.
+7. Build a farm.
+8. Build a barracks (each faction's own: the Deepfolk's brood chamber).
+9. Train 3 soldiers.
+10. Find your rival: see a rival's town hall (without fog of war it is seen from the start).
+11. Win a fight: kill 3 enemies.
+12. Win the match.
+
+Each step is checked off from the match (`Rts.Sim.Tutorial.TutorialGuide`): it counts only what is more than the
+player had when the match started (the starting town hall and soldiers, wood gathered, kills), and the steps go by
+building kind and unit role, so they work for every faction. Steps are taken in order, but a later step already done
+is passed at once when its turn comes. The first two are about the screen, not the match: the panel tells the guide
+when the camera has moved and when one of your workers is selected. **Skip step** passes over a step, **Hide** folds
+the panel to its title bar (Show opens it again), and once every step is done it says so and **Close** shuts it. The
+guide only reads the match, so it changes nothing that happens: it is no part of the state hash, a replay of a tutorial
+match is an ordinary replay, and a saved tutorial match carries on without the panel. `--tutorial` shows the panel in a
+match started from the command line (`TutorialTests`, `ui-tutorial-screenshots.sh`).
+
 ### Match statistics
 
 `src/Sim/MatchStats.cs` (`Simulation.Stats`, issue #388, `MatchStatsTests`) keeps how each side's match went. Every 30

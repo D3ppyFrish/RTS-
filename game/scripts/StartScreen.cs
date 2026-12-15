@@ -18,11 +18,11 @@ namespace Rts.Game;
 /// starts for (2, or more for a free-for-all against several computer rivals, issue #342), and <see cref="Levels"/> each
 /// computer player's level, by player (null, or a missing entry, for <see cref="Level"/>). <see cref="Map"/> is a handmade
 /// map's name in the maps folder (issue #389, see <see cref="Maps"/>), played in place of a generated one; null for a
-/// generated map.
+/// generated map. <see cref="Tutorial"/> is a guided first match (issue #402, see <see cref="TutorialPanel"/>).
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
-    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Landfall = false)
+    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false)
 {
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
@@ -41,7 +41,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
 /// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer;
-/// start_editor for the map editor (issue #389). The Map list (start_size) holds the generated sizes, then every saved
+/// start_editor for the map editor (issue #389); start_tutorial for the tutorial (issue #402). The Map list (start_size) holds the generated sizes, then every saved
 /// handmade map (see <see cref="ShowMaps"/>): picking one gives the match as many sides as the map has starts.
 /// </summary>
 public partial class StartScreen : CanvasLayer
@@ -420,7 +420,21 @@ public partial class StartScreen : CanvasLayer
         start.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         Hud.Frame(start, Hud.AccentColour);
         start.Pressed += PressStart;
-        column.AddChild(start);
+        // The tutorial (issue #402) beside it: a guided first match against one easy rival, whatever else is ticked.
+        var startRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        startRow.AddThemeConstantOverride("separation", 16);
+        startRow.AddChild(start);
+        column.AddChild(startRow);
+        var tutorial = Hud.MakeButton("Tutorial");
+        tutorial.Name = "start_tutorial";
+        tutorial.ToggleMode = false;
+        tutorial.AddThemeFontSizeOverride("font_size", 18);
+        tutorial.CustomMinimumSize = new Vector2(150, 52);
+        tutorial.TooltipText = "New to the game? A guided match with your faction against one easy computer rival, fog of war on: " +
+                               "a panel shows one step at a time, from moving the camera to winning, and ticks each off as you do it.";
+        Hud.Frame(tutorial, Hud.PlainColour);
+        tutorial.Pressed += () => StartPressed?.Invoke(TutorialSetup());
+        startRow.AddChild(tutorial);
 
         // Multiplayer (issue #382): host these choices for others to join, or join someone else's match.
         var net = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -649,7 +663,21 @@ public partial class StartScreen : CanvasLayer
         var levels = new AiLevel[Players];
         for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, _landfall.ButtonPressed);
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed);
+    }
+
+    /// <summary>
+    /// The tutorial's match (issue #402): your faction against the first rival's, on Easy, on a standard generated map with
+    /// fog of war and nothing else ticked, from the seed in the box.
+    /// </summary>
+    private MatchSetup TutorialSetup()
+    {
+        var setup = CurrentSetup();
+        int me = Math.Min(_player, Starts - 1);
+        var factions = new string?[Starts];
+        factions[me] = _mine.Id;
+        factions[1 - me] = _rivals[0].Faction.Id;
+        return new MatchSetup(setup.Seed, me, Computer: true, Fog: true, AiLevel.Easy, Factions: factions, Tutorial: true);
     }
 
     /// <summary>Each player's faction as picked, for the match; null when every side has its usual one.</summary>

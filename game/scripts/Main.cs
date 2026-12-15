@@ -101,6 +101,8 @@ namespace Rts.Game;
 ///                         with day and night on
 ///   --weather=W           the weather is W (clear, cloudy, rain, storm or fog) for the first day of the match,
 ///                         or, with day and night off, the sky only looks it
+///   --tutorial            the tutorial's steps panel (issue #402; the start screen's Tutorial button also sets up
+///                         its match: one easy computer rival and fog of war)
 ///   --test-mode           test mode (see TestPanel): the test panel, cheats and saving scenarios; also a
 ///                         tickbox on the start screen
 ///   --scenario=PATH       start from a saved scenario (a test mode match's command log), played back to the
@@ -167,6 +169,8 @@ public partial class Main : Node3D
     // A saved scenario the next match starts from, played back to where it was saved.
     private CommandLog? _scenario;
     private TestPanel? _testPanel;
+    /// <summary>The tutorial's steps panel, in a match from the start screen's Tutorial button (issue #402).</summary>
+    private TutorialPanel? _tutorial;
     private const string ScenarioFolder = "user://scenarios";
     // A saved game being played back to where it was saved (issue #379), a few ticks a frame, and the screen saying so.
     private MatchResume? _resume;
@@ -319,7 +323,7 @@ public partial class Main : Node3D
                 WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall));
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false, Players: players, Levels: levels, Landfall: landfall), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -643,6 +647,14 @@ public partial class Main : Node3D
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
+        // The tutorial (issue #402): its steps panel, counting from the match as it starts. A saved game carries on
+        // without it, and a networked match never has it.
+        if (setup.Tutorial && resumed == null && scenario == null && _session == null)
+        {
+            _tutorial = new TutorialPanel { Name = "Tutorial" };
+            _match.AddChild(_tutorial);
+            _tutorial.Init(_sim, PlayerControl.LocalPlayer, _rig, _control);
+        }
         _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
         if (resumed != null)
         {
@@ -875,6 +887,7 @@ public partial class Main : Node3D
         _spawned.Clear();
         _endPanel = null;
         _testPanel = null;
+        _tutorial = null;
         _ended = false;
         _replayPath = null;
         _noReplay = "";
@@ -1164,7 +1177,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + " " + DescribeOptions() + DescribeNet();
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>
