@@ -72,6 +72,7 @@ public partial class ReplayBar : CanvasLayer
         column.AddChild(buttons);
         buttons.AddChild(Button("replay_restart", "Restart", "Watch the match again from the start", () => RestartPressed?.Invoke()));
         _pause = Button("replay_pause", "Pause", "[Space] Pause or play the replay", () => _clock.TogglePause());
+        KeyBindings.Tie(_pause, text: false); // the pause key may be another
         buttons.AddChild(_pause);
         for (int i = 0; i < GameClock.Speeds.Length; i++)
         {

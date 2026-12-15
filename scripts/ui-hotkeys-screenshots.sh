@@ -2,8 +2,9 @@
 # Scripted-input test for rebindable hotkeys (the Options panel's Hotkeys page).
 #  1. A match: the defaults share no key. F11, Hotkeys...: the page opens (screenshot). Pause is put on P, which
 #     Repeat training has too: both are warned of (screenshot). Pause is put on T instead: no warnings.
-#  2. Esc backs out of the page, then shuts the panel. Space no longer pauses, and T does.
-#  3. Defaults puts every key back, and Space pauses again.
+#  2. The tech tree is put on Ctrl+Shift+K. Esc backs out of the page, then shuts the panel. The Techs button says
+#     Ctrl+Shift+K and the key hints (F4, screenshot) start with T for pause. Space no longer pauses, and T does.
+#  3. Defaults puts every key back: Space pauses again and the Techs button says K.
 # Usage: scripts/ui-hotkeys-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -41,11 +42,21 @@ clickui hotkey_pause
 key t
 wait 3
 print
-key esc
+showui hotkey_tech_tree
+wait 2
+clickui hotkey_tech_tree
+key ctrl+shift+k
 wait 3
 key esc
 wait 3
+key esc
+wait 3
+key f4
+wait 5
 print
+shot $OUT/ui-hotkeys-hints.png
+key f4
+wait 3
 key space
 wait 5
 print
@@ -79,8 +90,12 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
   || fail "pause was not moved to T, clear of every other key: ${UI[3]}"
 [ "$(field "${UI[3]}" hotkeys_changed)" = 1 ] || fail "expected one key changed: ${UI[3]}"
 [ "$(field "${UI[4]}" options)" = 0 ] || fail "Esc twice did not shut the panel: ${UI[4]}"
+[ "$(field "${UI[4]}" techs_key)" = Ctrl+Shift+K ] || fail "the Techs button does not show its new key: ${UI[4]}"
+[ "$(field "${UI[4]}" controls_tab)" = 1 ] && [ "$(field "${UI[4]}" hints_pause_key)" = T ] \
+  || fail "the key hints do not show pause on T: ${UI[4]}"
 [ "$(field "${UI[5]}" paused)" = 0 ] || fail "Space still paused after pause was moved off it: ${UI[5]}"
 [ "$(field "${UI[6]}" paused)" = 1 ] || fail "T did not pause: ${UI[6]}"
 [ "$(field "${UI[7]}" hotkeys_changed)" = 0 ] || fail "Defaults did not put the keys back: ${UI[7]}"
 [ "$(field "${UI[7]}" paused)" = 1 ] || fail "Space did not pause after Defaults: ${UI[7]}"
+[ "$(field "${UI[7]}" techs_key)" = K ] || fail "the Techs button did not go back to K: ${UI[7]}"
 echo "UI hotkeys test OK: $OUT"

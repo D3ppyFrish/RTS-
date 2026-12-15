@@ -106,6 +106,9 @@ public partial class TutorialPanel : CanvasLayer
         _skip.Pressed += SkipOrClose;
         row.AddChild(_skip);
         Refresh();
+        // The steps name keys: they follow the player's own.
+        KeyBindings.Changed += Refresh;
+        TreeExiting += () => KeyBindings.Changed -= Refresh;
     }
 
     private static Label Wrapped(int size)
@@ -174,7 +177,7 @@ public partial class TutorialPanel : CanvasLayer
             _step.Text = "Tutorial complete";
             _text.Text = "You have played a whole match, from the first house to the rival's fall. There is much more to find: " +
                          "walls and towers, digging and tunnels, monsters and their lairs, city-states, magic and each faction's own techs. " +
-                         "The Controls tab under the minimap (F4) lists every key.";
+                         $"The Controls tab under the minimap ({K("controls_tab")}) lists every key.";
             _next.Text = "";
             _done.Visible = false;
             _skip.Text = "Close";
@@ -192,6 +195,9 @@ public partial class TutorialPanel : CanvasLayer
     /// <summary>The faction's own name for a shared building (the Deepfolk's brood chamber for the barracks).</summary>
     private string Building(string id) =>
         _sim.Economy.Faction(_guide.Player).Own(_sim.Content.Building(id)).Name.ToLowerInvariant();
+
+    /// <summary>The key an action is on now (the player may have put it on another).</summary>
+    private static string K(string id) => KeyBindings.Text(id);
 
     private string Title(TutorialStep step) => step switch
     {
@@ -213,40 +219,41 @@ public partial class TutorialPanel : CanvasLayer
     private string Text(TutorialStep step) => step switch
     {
         TutorialStep.LookAround =>
-            "WASD or the arrow keys pan the camera, Q and E turn it, R and F tilt it and the mouse wheel zooms. " +
+            $"{K("camera_up")}{K("camera_left")}{K("camera_down")}{K("camera_right")} or the arrow keys pan the camera, {K("camera_turn_left")} and {K("camera_turn_right")} turn it, " +
+            $"{K("camera_tilt_up")} and {K("camera_tilt_down")} tilt it and the mouse wheel zooms. " +
             "Middle-drag orbits. Your town hall is in front of you.",
         TutorialStep.SelectWorkers =>
             "Left-drag a box around some of your workers to select them, or click one. The panel at the bottom shows what is " +
-            "selected. The Idle workers button (or .) picks one with nothing to do.",
+            $"selected. The Idle workers button (or {K("idle_worker")}) picks one with nothing to do.",
         TutorialStep.GatherWood =>
             $"With workers selected, right-click a tree. They chop it and carry the wood to your town hall. Gather {TutorialGuide.WoodGoal} wood. " +
             "Your goods are counted along the top bar.",
         TutorialStep.BuildHouse =>
-            $"Houses make room for more people (the number beside your goods: people over room). Select workers, press H, " +
+            $"Houses make room for more people (the number beside your goods: people over room). Select workers, press {K("build_house")}, " +
             $"and click open ground to place a {Building("house")}. The selected workers build it.",
         TutorialStep.BuildFarm =>
-            $"Food feeds your people and pays for soldiers. Once Farming is researched, select workers, press C and place a " +
+            $"Food feeds your people and pays for soldiers. Once Farming is researched, select workers, press {K("build_farm")} and place a " +
             $"{Building("farm")} near your town hall; workers with nothing else to do farm it.",
         TutorialStep.TrainWorker =>
-            "Click your town hall and press U (or its Train button) to train a worker. More workers gather faster. " +
-            "J makes the selected workers automatic, so they find work on their own.",
+            $"Click your town hall and press {K("train")} (or its Train button) to train a worker. More workers gather faster. " +
+            $"{K("auto")} makes the selected workers automatic, so they find work on their own.",
         TutorialStep.BuildBarracks =>
-            $"Soldiers come from a {Building("barracks")}. Select workers, press B and place one.",
+            $"Soldiers come from a {Building("barracks")}. Select workers, press {K("build_barracks")} and place one.",
         TutorialStep.TrainSoldiers =>
-            $"Click the finished {Building("barracks")} and train {TutorialGuide.SoldierGoal} soldiers with its buttons (or U). " +
+            $"Click the finished {Building("barracks")} and train {TutorialGuide.SoldierGoal} soldiers with its buttons (or {K("train")}). " +
             "Right-click the ground with the barracks selected to set where they gather.",
         TutorialStep.Research =>
-            "Farms need Farming. Press K to open the tech tree and click Farming (or click the alert that suggests it). " +
+            $"Farms need Farming. Press {K("tech_tree")} to open the tech tree and click Farming (or click the alert that suggests it). " +
             "Techs open new buildings and make better tools, soldiers and walls; a build button that says needs names its tech.",
         TutorialStep.FindRival =>
-            "The dark is ground you have not seen. Select a soldier, press F9 to send it exploring, or right-click far " +
+            $"The dark is ground you have not seen. Select a soldier, press {K("explore")} to send it exploring, or right-click far " +
             "across the map, until you see the rival's town hall. The minimap (bottom right) shows what you have found.",
         TutorialStep.WinFight =>
-            $"F2 selects your whole army. Ctrl+right-click sends it on an attack-move: it fights whatever it meets. " +
+            $"{K("select_army")} selects your whole army. Ctrl+right-click sends it on an attack-move: it fights whatever it meets. " +
             $"Kill {TutorialGuide.KillGoal} enemies. Hurt units heal at home, and units that break run away.",
         TutorialStep.Win =>
             "Knock down the rival's town hall to win. Right-click it with your army selected. Build up first if you need to: " +
-            "more barracks, archers to shoot over your spearmen, and walls (Y) to hold your own town.",
+            $"more barracks, archers to shoot over your spearmen, and walls ({K("wall")}) to hold your own town.",
         _ => "",
     };
 

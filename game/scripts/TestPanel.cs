@@ -478,7 +478,7 @@ public partial class TestPanel : CanvasLayer
     private Control BuildSave()
     {
         var page = Page();
-        page.AddChild(Small("Step one tick  [F2]", "test_step", Step));
+        page.AddChild(KeyBindings.Tie(Small("Step one tick  [F2]", "test_step", Step))); // F2 is where Select army is
         var save = Small("Save scenario", "test_save", () => SaveRequested?.Invoke());
         Hud.Frame(save, Hud.AccentColour);
         page.AddChild(save);

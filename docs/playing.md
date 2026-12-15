@@ -266,7 +266,8 @@ user://). The match goes on behind the panel.
   work while held and take no modifiers, and the arrow keys always pan too. A control group takes one key: alone
   it picks the group, with Ctrl it sets it. When two actions share a key both are marked in red and the page says
   how many; the key then does the first of them in the list. A key an action left does nothing, unless another
-  action is on it. The build panel's buttons show the keys as set; other hints still name the starting keys.
+  action is on it. Every key named on screen follows the keys as set, at once: the buttons and their tooltips,
+  the key hints (F4), the tool hints, the height slice, the alerts' buttons and the tutorial.
   **Defaults** on that page puts every key back; Back or Esc returns to the other options. Kept in `hotkeys.cfg`.
 - **Defaults** puts every option back as the game starts (not the hotkeys, which have their own).
 
