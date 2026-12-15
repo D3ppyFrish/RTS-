@@ -53,6 +53,11 @@ match (army, workers, goods gathered or kills, picked by the buttons over it), a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
+New to the game? The start screen's **Tutorial** button, beside Start match, starts a guided first match against one
+easy computer rival: a panel on the right shows one step at a time, from moving the camera and gathering wood to
+building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
+do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
+
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the
