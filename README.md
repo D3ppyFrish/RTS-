@@ -278,7 +278,9 @@ again from the saved log in a second process, and uploads the log and hash trace
 its final state hash, which must match (`--seed`, `--world`, default 256x64x256, `--fog`, `--minutes`, default 5, and
 one `--levels`). `scripts/net-match.sh` runs them on localhost; CI plays three PCs and four players for 5 minutes.
 In the game, `--net-host` (with `--net-port=N` and `--net-peers=N`) opens the host's lobby and starts once that many are
-in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does.
+in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does. Joining a match that has started
+under the name of a player whose connection was lost rejoins it (issue #400), as `scripts/ui-rejoin-screenshots.sh`
+does.
 
 ### Scripted input
 
@@ -324,7 +326,7 @@ and the camera's outline, moves the camera by clicking it and hides it with F3, 
 with fog of war sends the army by right clicking it and attack-moves it with a Ctrl+right click. `scripts/ui-test-mode-screenshots.sh` starts with `--test-mode` and uses the test panel
 to put down trees, a pond, lava, wolves, the Orcs' spearmen and barracks, a wolf lair and blood, turns on
 invulnerability, sets dusk and rain, saves the scenario and loads it back (`select NAME ITEM` picks from an
-option list, `spin NAME V` sets a number box). Each checks the
+option list, `spin NAME V` sets a number box or slider). Each checks the
 printed UI state and saves screenshots. CI runs each of them as its own job, in parallel, on every PR
 and uploads the PNGs as the `ui-screenshots-...` artifact, one folder per script. A new `scripts/ui-*.sh`
 is picked up by CI automatically; put a `# CI: skip` line in its header to leave it out.

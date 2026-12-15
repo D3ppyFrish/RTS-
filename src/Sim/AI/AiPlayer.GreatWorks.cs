@@ -11,8 +11,8 @@ namespace Rts.Sim.AI;
 /// once nothing threatens home, the guard's share above <see cref="LeastGuard"/> too) goes to bring down the one
 /// finished first, at once and whatever it sees on the way, and those that strayed are sent at it again until it is
 /// down. Everyone is told where a finished great work stands, so it needs no sight of it. With Cave guides its delvers
-/// go on ahead (see <see cref="SendDelvers"/>). Computer players do not
-/// build great works of their own yet. The classic level leaves them be.
+/// go on ahead (see <see cref="SendDelvers"/>). From Normal up they build
+/// great works of their own too (see AiPlayer.Ascend.cs). The classic level leaves them be.
 /// </summary>
 public sealed partial class AiPlayer
 {

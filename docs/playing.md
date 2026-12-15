@@ -48,7 +48,8 @@ to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awake
 waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
 beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
 [Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
-over for you, the clock stops, a panel says Victory or Defeat and how, and the match is saved as a
+over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
+match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
@@ -79,6 +80,7 @@ Controls:
 | Input | What it does |
 | --- | --- |
 | WASD / arrows, Q/E, R/F | pan, rotate, tilt the camera |
+| Mouse at the window's edge | pans the camera that way (edge scrolling; turn it off in Options) |
 | Middle mouse drag (Shift to pan), wheel | orbit, zoom |
 | Left click, left drag | select a unit or building, box-select your units (Shift adds, double-click picks that type on screen) |
 | Right click | depends on what is under the cursor: units attack an enemy unit or building (an enemy storehouse they capture instead, or attack if any of its owner's units are within 8 blocks); workers gather a tree (or a felled tree's rubble), berry bush, stone or ore, build a site or start a plan, repair a damaged building, wall, gate or tower of yours (every faction, no tech needed; they go on along a wall; the building's panel says it is damaged or being repaired), take down a building of yours marked to take down (Craft guilds, Settlers only: the **Take down** button on its panel marks it), mend a damaged catapult or battering ram of yours where it stands (Craft guilds, Settlers only), or work a farm, smelter, quarry or mine, go on supply duty at a storehouse or town hall of yours that has supply rules (carts too, and they do nothing else), or clean up blood on the ground (the stains within 8 columns, nearest first); caravans trade with a city-state's town; on an old ruin nobody has searched yet, the selected units walk in and search it (see [Old ruins](rules.md#old-ruins-and-what-they-hold)); on a lost band's camp (two tents by a fire), they walk to the fire and talk the band round to join you (see [Lost bands](rules.md#lost-bands)); otherwise move there |
@@ -117,7 +119,7 @@ Controls:
 | P | repeat at the selected building: each unit it finishes is queued again once there are goods for it and a minute's food to spare |
 | Shift+P | rebuild orders on or off (also the top bar's Rebuild button): your destroyed buildings are cleared and put back where they stood by your automatic workers, once no enemy is near and you can pay; a pale ghost marks each one waiting (see [Automation](rules.md#automation)) |
 | Shift+U | with your town hall selected: its governor's mode steps off, zones, on (also the Off, Zones and On buttons in its panel); Ctrl+Shift+U steps its focus growth, army, defence (also the Growth, Army and Defence buttons; picking one with the governor off turns it on). The governor runs the town for you: idle workers there go automatic, houses, farms and the buildings of its focus go up, workers and soldiers are trained, and the techs its focus needs are recommended to you in an alert. In Zones mode it builds only inside the zones you paint: the hall's Paint zones buttons (Homes, Farms, Industry, Military, Wall, Keep clear, Rub out) start a tool that drags out a zone of that kind on the ground, up to 64 columns a side, and stays on for the next (right click or Esc to stop). Your zones show on the ground, in their kind's colour, while a town hall of yours is selected or the tool is on (see [Automation](rules.md#automation)) |
-| J, Shift+J | make the selected workers automatic, or stop; Shift+J does it for all your workers, and those trained later (see [Automation](rules.md#automation)) |
+| J, Shift+J | make the selected workers or caravans automatic, or stop (an automatic caravan picks its own trade route); Shift+J does it for all your workers and caravans, and those trained later (see [Automation](rules.md#automation)) |
 | Ctrl+J | work priorities menu (also the top bar's Priorities button, and Work priorities in a worker's panel): on the left pick the default list, the selected workers or any one worker; on the right move each kind of work up or down, take it off, or add one back. The default list is for new workers and every worker without a list of its own; "Use the default list" drops a worker's own list, "Put every worker on it" does that for all of them (see [Work priorities](rules.md#automation)) |
 | V | stance of the selected soldiers, in turn: aggressive, hold their ground, retreat when hurt |
 | Ctrl+M | the selected hive units that are badly hurt molt (also the Molt button; Deepfolk, needs Molting): each stands still and heals back to full over 15 seconds, then stays soft for 30 (no armour, hit half as hard again, slower) (see [Combat](rules.md#combat)) |
@@ -167,11 +169,14 @@ Controls:
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
+| Enter | in a networked match, talk: opens the chat line at the bottom left; Enter sends to everyone, Esc closes it. Messages show over the map in the sender's colour for 20 seconds (see [Multiplayer](rules.md#multiplayer)) |
+| F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
+| F11 | Options (also the Options button beside Sound): volume, graphics and camera; Esc or F11 shuts it |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
 | T | terrain tool, for trying things out (not in matches from the start screen): left click digs a block, right click places stone (T or Esc to leave) |
 | X | tunnel tool: the selected sappers dig to the block clicked, a level up or down each column; click a building to dig just under it so that part of it falls in (Shift+click digs another; right click or Esc stops) |
-| Z | dig tool (also the Dig an area button): drag out an area for the selected workers and sappers to dig out, [ and ] for how many levels deep (below the ground where the drag starts); Shift keeps the tool for another area; right click or Esc stops |
+| Z | dig tool (also the Dig an area button): drag out an area for the selected workers and sappers to dig out, [ and ] for how many levels deep (below the ground where the drag starts); started on a cave's floor with the height slice on, it digs a room out of the cave from that level down, leaving the rock over it; Shift keeps the tool for another area; right click or Esc stops |
 
 The HUD shows the goods in your storage (crystal, gold, planks and cut stone among them), your mana (the violet drop: what spells cost, channelled from crystal at a shrine, see [Economy](rules.md#economy)) and your population over housing (each beside its picture; hover for its name), food a minute beside the food (the food gathered in the last minute; units eat nothing once trained), the game clock, the tech
 being researched, the tech tree, automatic workers and speed buttons, the Idle workers and Army buttons (and the Town guard and Scouts buttons once you have any) and alerts under the top bar on the left, just right of the build menu while it is open so they never cover it (click an alert to look there, or a research recommendation to open the tech tree on that tech; right-click it to dismiss it), a button per city-state town under its middle (who holds it; click to look at it), a truce button per rival beside them (offer a truce, accept theirs, take an offer back or break a truce off; see [Truces](rules.md#truces)) and a trade button per rival (offer a trade deal, accept theirs, take an offer back or end the deal; with a deal on, right-click their town hall with caravans selected to trade there; see [Trade deals](rules.md#trade-deals)) (see [Alerts and idle workers](rules.md#alerts-and-idle-workers)), build buttons on the left (a building you lack the
@@ -223,6 +228,36 @@ and, in the hills about halfway between the starts, the one dusk tree: a huge ba
 cyan cracks and a skull at its foot, standing in purple mist and guarded by the Dusk Warden. Once the warden
 is gone, right-click the tree with battle priests to heal it (it grows a violet canopy and one priest gets
 the Dusk Staff), or, as the Orcs, with fighters to hack it down.
+
+**Sound** (`game/scripts/Sound/`, issue #386). Every sound is made by the game itself when the first match
+starts, so there are no sound files. You hear what you can see, from where it happens: sounds pan left and
+right with the camera and fade the further off they are and the higher you zoom out. Blades clash, spears
+stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
+fall from murder holes. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
+hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
+thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
+Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
+rain hisses, and fire crackles near the camera. Your alerts sound wherever the camera is: a war horn when your
+units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
+when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
+a town or a site is lost, and a rising horn when you take or bring down one of the enemy's. F12, or the Sound
+button at the top right, steps the sound on, quiet and off. Levels are first guesses for playtesting.
+
+**Options** (`game/scripts/OptionsPanel.cs`, `GameSettings.cs`, issue #398). The start screen's Options button
+(top right) and, in a match, the Options button beside Sound or F11 open the Options panel. Every choice takes
+effect at once and is kept for the next time you play (in `settings.cfg` and `sound.cfg` beside the replays,
+user://). The match goes on behind the panel.
+- **Sound:** a volume slider, under F12's on, quiet and off.
+- **Graphics:** full screen or a window; vertical sync; a frame cap (none, 30, 60, 120 or 144 a second); render
+  scale (the world drawn at 50% to 100% of the window's pixels and stretched to fit, faster on a weak graphics
+  card, while the HUD stays sharp); and shadows: high (the usual look), low (a smaller shadow map out to 90
+  metres) or off.
+- **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
+  the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
+- **Defaults** puts every option back as the game starts.
+
+Scripted, screenshot and benchmark runs use the defaults and save nothing, and never edge-scroll unless given
+`--edge-scroll`, so their pictures don't depend on what a player picked.
 
 Units in the woods stay in view: the leaves that would hide a unit you can see (yours, or another's in your
 sight) turn see-through over it, so you can see it and click it under the trees. The leaves still cast their shade.

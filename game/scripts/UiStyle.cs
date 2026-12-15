@@ -171,13 +171,16 @@ public static class UiStyle
         var groove = new StyleBoxFlat { BgColor = look.Fill.Darkened(0.55f), BorderColor = look.Frame.Darkened(0.3f) };
         groove.SetBorderWidthAll(Px);
         groove.SetContentMarginAll(3);
-        t.SetStylebox("slider", "VSlider", groove);
         var fill = new StyleBoxFlat { BgColor = look.Highlight with { A = 0.55f } };
         fill.SetContentMarginAll(3);
-        t.SetStylebox("grabber_area", "VSlider", fill);
-        t.SetStylebox("grabber_area_highlight", "VSlider", fill);
-        t.SetIcon("grabber", "VSlider", Knob(look, look.Highlight));
-        t.SetIcon("grabber_highlight", "VSlider", Knob(look, look.Highlight.Lightened(0.3f)));
+        foreach (var slider in new[] { "VSlider", "HSlider" })
+        {
+            t.SetStylebox("slider", slider, groove);
+            t.SetStylebox("grabber_area", slider, fill);
+            t.SetStylebox("grabber_area_highlight", slider, fill);
+            t.SetIcon("grabber", slider, Knob(look, look.Highlight));
+            t.SetIcon("grabber_highlight", slider, Knob(look, look.Highlight.Lightened(0.3f)));
+        }
         return t;
     }
 

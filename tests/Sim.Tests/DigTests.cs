@@ -217,8 +217,12 @@ public class DigTests
         var cmd = new DigAreaCommand(0, new[] { 3, 4 }, 22, 20, 27, 23, 6);
         log.Add(5, cmd);
         log.Ticks = 10;
+        var under = new DigAreaCommand(0, new[] { 3 }, 22, 20, 27, 23, 6, 12);
+        log.Add(6, under);
         var copy = CommandLog.Parse(log.ToString());
         Assert.Equal(cmd, copy.Commands[0].Command);
+        Assert.Equal(under, copy.Commands[1].Command);
+        Assert.Equal(12, ((DigAreaCommand)copy.Commands[1].Command).Top);
 
         ulong Play()
         {
@@ -231,5 +235,57 @@ public class DigTests
             return sim.StateHash();
         }
         Assert.Equal(Play(), Play());
+    }
+
+    /// <summary>
+    /// A world whose land (grass at 40) stands far over a cave: open from 21 to 30 over columns 20..40 by 20..40, its
+    /// floor at 20 (units stand at 21), with stone stumps two high on it and a crystal spike, and a worker in it.
+    /// </summary>
+    private static (Simulation Sim, int Worker) UnderTheLand()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(64, 48, 64, 40));
+        var w = sim.World;
+        TestWorlds.Box(w, 20, 21, 20, 40, 30, 40, BlockType.Air);
+        TestWorlds.Box(w, 26, 21, 26, 26, 22, 26, BlockType.Stone);
+        TestWorlds.Box(w, 29, 21, 27, 29, 23, 27, BlockType.Stone);
+        w.Set(28, 21, 29, BlockType.Crystal);
+        sim.Economy.PlaceFinished(0, sim.Content.Building("storehouse"), 34, 34, level: 21);
+        return (sim, sim.SpawnUnit(0, "worker", 22, 22, 21));
+    }
+
+    [Fact]
+    public void AnAreaWithATopIsDugOutUnderTheLandFromThatLevelDown()
+    {
+        var (sim, worker) = UnderTheLand();
+        // From the top of the land, a cave's floor is far too deep to dig to.
+        sim.Schedule(0, new DigAreaCommand(0, new[] { worker }, 25, 25, 30, 30, 21));
+        sim.Step();
+        Assert.Empty(sim.Economy.DigAreas);
+
+        // With a top 4 levels over the floor, the stumps, the spike and the rock under the cave's wall are dug out up to
+        // it, and nothing over it.
+        sim.Schedule(sim.Tick, new DigAreaCommand(0, new[] { worker }, 25, 25, 30, 30, 21, 24));
+        sim.Step();
+        var area = Assert.Single(sim.Economy.DigAreas);
+        Assert.Equal(24, area.TopY);
+        Assert.Equal(21, area.FloorY);
+        RunUntil(sim, () => sim.Economy.DigAreas.Count == 0 && AllIdle(sim, new[] { worker }), 3 * 60 * Tps, "the area dug out");
+        for (int z = 25; z <= 30; z++)
+        for (int x = 25; x <= 30; x++)
+        {
+            // The stair along the first row keeps whatever stood there; the rest stand at the floor.
+            if (z == 25) continue;
+            Assert.Equal(21, Walk.StandLevelAtOrBelow(sim.World, x, z, 30));
+        }
+        Assert.Equal(BlockType.Stone, sim.World.Get(29, 20, 27)); // the floor stays
+        Assert.Equal(BlockType.Stone, sim.World.Get(28, 31, 28)); // and the cave's roof
+        Assert.True(sim.Economy.Stock(0, Good.Crystal) >= 1);
+        Assert.True(sim.Economy.Stock(0, Good.Stone) >= 4);
+
+        // A top more than the most a dig area takes over its floor, or under it, is not dug.
+        sim.Schedule(sim.Tick, new DigAreaCommand(0, new[] { worker }, 25, 25, 30, 30, 21, 21 + DigArea.MaxDepth + 1));
+        sim.Schedule(sim.Tick, new DigAreaCommand(0, new[] { worker }, 25, 25, 30, 30, 21, 20));
+        sim.Step();
+        Assert.Empty(sim.Economy.DigAreas);
     }
 }

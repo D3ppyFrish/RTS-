@@ -15,6 +15,8 @@ namespace Rts.Game;
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
 ///   key SPEC[*N]         press and release a key N times: space, pagedown, t, 1, ctrl+1, minus, ...
+///   type TEXT            type TEXT into the focused text box (the chat line after "key enter")
+///   waitchat N           wait until a networked match's chat has N messages (gives up after a minute)
 ///   mouse X,Y            move the mouse (dragging if a button is held)
 ///   down X,Y [right]     press a mouse button (left by default); "here" for X,Y: where the mouse is
 ///   up X,Y [right]       release it
@@ -28,7 +30,7 @@ namespace Rts.Game;
 ///                        train_worker, build_house, techs_button, ...)
 ///   select NAME N|TEXT   pick item N (from 0) of the visible option list with that node name, or the first
 ///                        whose text starts with TEXT (any case; _ for a space), as a click on it does
-///   spin NAME V          set the visible number box with that node name to V
+///   spin NAME V          set the visible number box or slider with that node name to V
 ///   drag X1,Y1 X2,Y2     left-drag from one point to another and release
 ///   dragworld X1,Y1,Z1 X2,Y2,Z2   left-drag from the top of one block to the top of another
 ///   place X1,Y1,Z1 X2,Y2,Z2   place stone in every empty block of the box, as the terrain tool's right
@@ -44,6 +46,8 @@ namespace Rts.Game;
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
+///   waitnet away|back|caughtup   in a networked match, wait (up to 3600 frames) until a player's connection is lost,
+///                        until no player is away, or until this PC, rejoining, has caught up with the match (issue #400)
 ///   waitfile PATH        wait (up to 3600 frames) until the file is there (another game window's screenshot, say)
 ///   quit                 exit (also happens after the last step)
 /// Screen coordinates are viewport pixels (1600x900 by default).
@@ -145,11 +149,29 @@ public sealed class InputScript
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
+            case "waitnet" when parts.Length > 1 && parts[1] is "away" or "back" or "caughtup":
+                _until = parts[1] switch
+                {
+                    "away" => () => main.NetAway > 0,
+                    "back" => () => main.NetAway == 0,
+                    _ => () => main.NetCaughtUp,
+                };
+                _untilWhat = $"a networked match's '{parts[1]}'";
+                _untilLeft = 3600;
+                return false;
             case "waitnet":
             {
                 bool paused = parts.Length > 1 && parts[1] == "paused";
                 _until = () => main.NetPaused == paused;
                 _untilWhat = paused ? "a networked match's pause" : "a networked match to run";
+                _untilLeft = 3600;
+                return false;
+            }
+            case "waitchat":
+            {
+                int n = Int(parts, 1, 1);
+                _until = () => main.NetChatCount >= n;
+                _untilWhat = $"{n} chat messages";
                 _untilLeft = 3600;
                 return false;
             }
@@ -164,6 +186,15 @@ public sealed class InputScript
             case "key":
                 PressKey(parts[1]);
                 return false;
+            case "type":
+            {
+                // Types the rest of the step into the focused text box, letter by letter (the chat line).
+                string text = step.TrimStart()[4..].TrimStart();
+                foreach (char ch in text)
+                    foreach (bool pressed in new[] { true, false })
+                        Input.ParseInputEvent(new InputEventKey { Unicode = ch, Pressed = pressed });
+                return false;
+            }
             case "mouse":
                 MoveMouse(Point(parts[1]));
                 return false;
@@ -253,7 +284,7 @@ public sealed class InputScript
                     o.Select(value);
                     o.EmitSignal(OptionButton.SignalName.ItemSelected, value);
                 }
-                else if (found is SpinBox sb) sb.Value = value;
+                else if (found is Godot.Range r) r.Value = value;
                 else GD.PrintErr($"Input script: cannot {parts[0]} {value} on '{parts[1]}'");
                 return false;
             }
@@ -420,6 +451,7 @@ public sealed class InputScript
     private static Key KeyFromName(string n) => n switch
     {
         "space" => Key.Space,
+        "enter" or "return" => Key.Enter,
         "pagedown" or "pgdn" => Key.Pagedown,
         "pageup" or "pgup" => Key.Pageup,
         "home" => Key.Home,

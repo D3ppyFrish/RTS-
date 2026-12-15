@@ -93,6 +93,8 @@ public sealed class Simulation
     public Sandbox.SandboxSystem Sandbox { get; }
     /// <summary>What players should hear about: attacks, buildings finished, research, training, town halls lost.</summary>
     public EventLog Events { get; }
+    /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
+    public MatchStats Stats { get; }
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
@@ -157,6 +159,7 @@ public sealed class Simulation
         Fire = new FireSystem(this);
         Lightning = new LightningSystem(this);
         Events = new EventLog(this);
+        Stats = new MatchStats(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
         _movement = new UnitMovement(this);
@@ -576,6 +579,7 @@ public sealed class Simulation
         Vision.Step();
         Lap(24);
         Events.Step();
+        Stats.Step(); // reads only (issue #388)
         Lap(25);
         Tick++;
         if (_recording != null) _recording.Ticks = Tick;

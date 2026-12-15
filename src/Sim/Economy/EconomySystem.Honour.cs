@@ -92,6 +92,7 @@ public sealed partial class EconomySystem
     /// </summary>
     internal void BuildingLost(Building b)
     {
+        _sim.Stats.BuildingLost(b); // match statistics (issue #388)
         if (!b.Active || b.Def.IsRampart || b.Def.IsBridge || HonourOf(b.Owner) is not { } rules) return;
         LoseHonour(b.Owner, b.Def.Kind == BuildingKind.TownHall ? rules.HallLost : rules.BuildingLost);
     }

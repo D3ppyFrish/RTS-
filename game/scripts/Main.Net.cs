@@ -15,6 +15,7 @@ public partial class Main
     private LockstepSession? _session;
     private INetLink? _netLink;
     private NetStatus? _netStatus;
+    private ChatBox? _chat;
 
     /// <summary>
     /// Shows the lobby: hosting <paramref name="setup"/>'s match (on --net-port or the usual port), or with
@@ -70,7 +71,8 @@ public partial class Main
         _sim.Recording = CommandLog.Parse(net.Setup.Header.ToString());
         _noReplay = "";
         _netLink = net.Link;
-        _session = new LockstepSession(_sim, net.Link, net.Setup);
+        // A player coming back after a lost connection (issue #400) plays the match through from the start first.
+        _session = new LockstepSession(_sim, net.Link, net.Setup, net.Link is TcpJoin { Rejoin: > 0 } back ? back.Rejoin : 0);
         _clock.Session = _session;
         GD.Print($"Networked match: peer {_session.Peer} of {net.Setup.Peers}, playing {string.Join(", ", _session.Controlled)}");
     }
@@ -86,7 +88,13 @@ public partial class Main
         _netStatus = new NetStatus { Name = "NetStatus" };
         _match!.AddChild(_netStatus);
         _netStatus.Init(_sim, _session);
+        _chat = new ChatBox { Name = "ChatBox" };
+        _match.AddChild(_chat);
+        _chat.Init(_session, NetName);
     }
+
+    /// <summary>The name this PC goes by in a networked match: the lobby's and the chat's.</summary>
+    internal static string NetName => System.Environment.UserName;
 
     /// <summary>
     /// A frame of a networked match: the ticks the clock allows, as far as the other PCs' orders let the session
@@ -94,6 +102,11 @@ public partial class Main
     /// </summary>
     private void RunNetTicks(double step)
     {
+        if (_session!.CatchingUp)
+        {
+            CatchUp();
+            return;
+        }
         int ticks = 0;
         while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
@@ -114,11 +127,35 @@ public partial class Main
         if (ticks == MaxTicksPerFrame) _accumulator = System.Math.Min(_accumulator, step);
     }
 
+    /// <summary>Milliseconds of a frame a rejoining PC spends playing the match through to catch up.</summary>
+    private const int CatchUpMsPerFrame = 40;
+
+    /// <summary>
+    /// A frame of a match this PC rejoined (issue #400): as many ticks as fit in <see cref="CatchUpMsPerFrame"/>, as
+    /// far as the orders that came in allow, whatever the clock says, until it is up with the others.
+    /// </summary>
+    private void CatchUp()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (_session!.CatchingUp && watch.ElapsedMilliseconds < CatchUpMsPerFrame)
+        {
+            if (_session.Advance(LockstepSession.TicksPerTurn) == 0) break;
+            _fallingRenderer.AfterTick();
+            if (!_ended && Decided())
+            {
+                EndMatch();
+                break;
+            }
+        }
+        _accumulator = 0;
+    }
+
     /// <summary>Lets the networked match go: the others hear this PC has left.</summary>
     private void LeaveNet()
     {
         _session = null;
         _netStatus = null;
+        _chat = null;
         _netLink?.Dispose();
         _netLink = null;
     }
@@ -126,5 +163,14 @@ public partial class Main
     /// <summary>For scripted tests: true while a pause holds the networked match.</summary>
     public bool NetPaused => _session?.Paused ?? false;
 
-    private string DescribeNet() => _netStatus != null ? " " + _netStatus.Describe() : "";
+    /// <summary>For scripted tests: players whose connection to a networked match is lost, who may still rejoin.</summary>
+    public int NetAway => _session == null ? 0 : Enumerable.Range(0, _session.Setup.Peers).Count(_session.IsAway);
+
+    /// <summary>For scripted tests: true in a networked match this PC plays along with, not catching up after a rejoin.</summary>
+    public bool NetCaughtUp => _session is { CatchingUp: false };
+
+    /// <summary>For scripted tests: messages in a networked match's chat so far.</summary>
+    public int NetChatCount => _session?.Chat.Count ?? 0;
+
+    private string DescribeNet() => (_netStatus != null ? " " + _netStatus.Describe() : "") + (_chat != null ? " " + _chat.Describe() : "");
 }

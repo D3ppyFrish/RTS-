@@ -35,10 +35,13 @@ public sealed partial class EconomySystem
         int x1 = Math.Max(0, Math.Min(c.X1, c.X2)), x2 = Math.Min(World.SizeX - 1, Math.Max(c.X1, c.X2));
         int z1 = Math.Max(0, Math.Min(c.Z1, c.Z2)), z2 = Math.Min(World.SizeZ - 1, Math.Max(c.Z1, c.Z2));
         if (x1 > x2 || z1 > z2 || x2 - x1 >= DigArea.MaxSide || z2 - z1 >= DigArea.MaxSide) return;
+        // From the area's highest ground; or, under the land, from the level given (see DigAreaCommand.Top).
         int top = -1;
-        for (int z = z1; z <= z2; z++)
-        for (int x = x1; x <= x2; x++)
-            top = Math.Max(top, Walk.GroundLevel(World, x, z));
+        if (c.Top >= 0) top = Math.Min(c.Top, World.SizeY - 2);
+        else
+            for (int z = z1; z <= z2; z++)
+            for (int x = x1; x <= x2; x++)
+                top = Math.Max(top, Walk.GroundLevel(World, x, z));
         int floor = c.Y;
         if (top < 0 || floor < 1 || floor >= top + 1 || top - floor > DigArea.MaxDepth) return;
 

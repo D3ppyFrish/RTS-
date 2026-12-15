@@ -173,6 +173,16 @@ public partial class StartScreen : CanvasLayer
         var scroll = new ScrollContainer { Theme = UiStyle.Theme };
         scroll.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(scroll);
+        // Options (issue #398): volume, graphics and camera, in the top right corner over the scrolling page.
+        var optionsButton = Hud.MakeButton("Options");
+        optionsButton.Name = "start_options";
+        optionsButton.ToggleMode = false;
+        optionsButton.Theme = UiStyle.Theme;
+        optionsButton.TooltipText = "Sound volume, graphics and camera";
+        Hud.Frame(optionsButton, Hud.PlainColour);
+        optionsButton.Pressed += () => OptionsPanel.Toggle(this);
+        Hud.Place(optionsButton, Control.LayoutPreset.TopRight, -40, 28);
+        optionsButton.GrowHorizontal = Control.GrowDirection.Begin;
         var center = new CenterContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -465,6 +475,7 @@ public partial class StartScreen : CanvasLayer
         _loading = Hud.MakeLabel("", 26);
         _loading.Visible = false;
         center.AddChild(_loading);
+        AddChild(optionsButton);
 
         ShowRivals();
         Relayout();

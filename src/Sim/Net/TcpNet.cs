@@ -18,7 +18,13 @@ namespace Rts.Sim.Net;
 /// Lines on a connection: a client first sends <c>hello rts-net VERSION CONTENTHASH NAME</c>; the host answers
 /// <c>welcome PEER</c> or <c>refuse REASON</c>. Once the match starts, the host sends each client its
 /// <see cref="NetSetup.StartMessage"/>. After that a client's lines are its own messages, and the host's lines to a
-/// client are <c>FROM MESSAGE</c>, its own and the other clients' messages.
+/// client are <c>FROM MESSAGE</c>, its own and the other clients' messages. Messages are passed on before the match
+/// starts too, so the lobby can talk (<see cref="NetChat"/>).
+///
+/// Rejoining (issue #400): once the match has started, a player whose connection was lost can connect again with the
+/// same hello (same name). The host answers <c>welcome PEER rejoin N</c> (their Nth return), sends their start
+/// message, then every <c>FROM MESSAGE</c> line of the match so far (their own included), and the live ones after;
+/// the host's session hears a back event.
 /// </summary>
 public sealed class TcpHost : INetLink
 {
@@ -34,6 +40,8 @@ public sealed class TcpHost : INetLink
     private readonly object _lock = new();
     private readonly List<Client> _clients = new();
     private readonly ConcurrentQueue<NetEvent> _inbox = new();
+    private readonly List<string> _transcript = new(); // every FROM MESSAGE line passed on since the start
+    private NetSetup? _setup;
     private bool _started, _disposed;
 
     /// <summary>
@@ -79,15 +87,23 @@ public sealed class TcpHost : INetLink
             if (_started) throw new InvalidOperationException("The match has already started");
             if (setup.Peers != _clients.Count + 1) throw new ArgumentException("The setup must have a peer for the host and each client", nameof(setup));
             _started = true;
+            _setup = setup;
             foreach (var c in _clients) c.Write(setup.StartMessage(c.Peer));
         }
-        _listener.Stop();
+        // Still listening: a player whose connection drops can come back.
     }
 
     public void Send(string message)
     {
-        lock (_lock)
-            foreach (var c in _clients) c.Write("0 " + message);
+        lock (_lock) PassOn(null, "0 " + message);
+    }
+
+    /// <summary>Writes a line to every client but <paramref name="from"/>, and keeps it for any who rejoin. Under the lock.</summary>
+    private void PassOn(Client? from, string line)
+    {
+        foreach (var c in _clients)
+            if (c != from) c.Write(line);
+        if (_started) _transcript.Add(line);
     }
 
     public bool TryReceive(out NetEvent e) => _inbox.TryDequeue(out e);
@@ -131,18 +147,37 @@ public sealed class TcpHost : INetLink
                 : null;
             lock (_lock)
             {
-                if (refusal == null && (_started || _disposed)) refusal = "the match has already started";
-                if (refusal == null && _clients.Count >= _maxClients) refusal = "the match is full";
+                if (refusal == null && _started && !_disposed && hello!.Length > 4)
+                {
+                    // A player of this match whose connection was lost, coming back under the same name.
+                    string again = Clean(hello[4]);
+                    int at = _clients.FindIndex(c => c.Ended && c.Name == again);
+                    if (at >= 0)
+                    {
+                        var old = _clients[at];
+                        client = new Client(socket, writer, old.Peer, old.Name, old.Returns + 1);
+                        _clients[at] = client;
+                        client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer} rejoin {client.Returns}"));
+                        client.Write(_setup!.StartMessage(client.Peer));
+                        foreach (var past in _transcript) client.Write(past);
+                        _inbox.Enqueue(new NetEvent(client.Peer, null, Back: true));
+                    }
+                }
+                if (client == null && refusal == null && (_started || _disposed)) refusal = "the match has already started";
+                if (client == null && refusal == null && _clients.Count >= _maxClients) refusal = "the match is full";
                 if (refusal != null)
                 {
                     writer.WriteLine("refuse " + refusal);
                     socket.Close();
                     return;
                 }
-                string name = hello!.Length > 4 ? Clean(hello[4]) : $"Player {_clients.Count + 1}";
-                client = new Client(socket, writer, _clients.Count + 1, name);
-                _clients.Add(client);
-                client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer}"));
+                if (client == null)
+                {
+                    string name = hello!.Length > 4 ? Clean(hello[4]) : $"Player {_clients.Count + 1}";
+                    client = new Client(socket, writer, _clients.Count + 1, name);
+                    _clients.Add(client);
+                    client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer}"));
+                }
             }
             string? line;
             while ((line = reader.ReadLine()) != null)
@@ -150,8 +185,7 @@ public sealed class TcpHost : INetLink
                 // Pass it on first, so whatever the host hears of this client the others have been sent too.
                 lock (_lock)
                 {
-                    foreach (var other in _clients)
-                        if (other != client) other.Write(string.Create(CultureInfo.InvariantCulture, $"{client.Peer} {line}"));
+                    PassOn(client, string.Create(CultureInfo.InvariantCulture, $"{client.Peer} {line}"));
                     _inbox.Enqueue(new NetEvent(client.Peer, line));
                 }
             }
@@ -162,8 +196,9 @@ public sealed class TcpHost : INetLink
         {
             // Before the match starts a player who goes is just gone; after, the session hears of it.
             client.Close();
+            client.Ended = true;
             if (!_started) _clients.Remove(client);
-            else _inbox.Enqueue(new NetEvent(client.Peer, null));
+            else if (_clients.Contains(client)) _inbox.Enqueue(new NetEvent(client.Peer, null));
             if (!_started)
                 for (int i = 0; i < _clients.Count; i++) _clients[i].Renumber(i + 1);
         }
@@ -183,16 +218,23 @@ public sealed class TcpHost : INetLink
         private readonly TcpClient _socket;
         private readonly StreamWriter _writer;
 
-        public Client(TcpClient socket, StreamWriter writer, int peer, string name)
+        public Client(TcpClient socket, StreamWriter writer, int peer, string name, int returns = 0)
         {
             _socket = socket;
             _writer = writer;
             Peer = peer;
             Name = name;
+            Returns = returns;
         }
 
         public int Peer { get; private set; }
         public string Name { get; }
+
+        /// <summary>How many times this player has come back after a lost connection.</summary>
+        public int Returns { get; }
+
+        /// <summary>True once the host has stopped reading this connection (and told the session it was lost).</summary>
+        public bool Ended { get; set; }
         public bool Gone { get; private set; }
 
         public void Renumber(int peer)
@@ -265,9 +307,14 @@ public sealed class TcpJoin : INetLink
         try { answer = reader.ReadLine(); }
         catch (IOException) { answer = null; }
         socket.ReceiveTimeout = 0;
-        if (answer != null && answer.StartsWith("welcome ", StringComparison.Ordinal)
-            && int.TryParse(answer[8..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int peer))
-            return new TcpJoin(socket, reader, writer, peer);
+        var welcome = answer?.Split(' ');
+        if (welcome is { Length: >= 2 } && welcome[0] == "welcome"
+            && int.TryParse(welcome[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int peer))
+        {
+            int rejoin = welcome.Length >= 4 && welcome[2] == "rejoin"
+                && int.TryParse(welcome[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0;
+            return new TcpJoin(socket, reader, writer, peer) { Rejoin = rejoin };
+        }
         socket.Dispose();
         throw new IOException(answer != null && answer.StartsWith("refuse ", StringComparison.Ordinal)
             ? $"The host turned you away: {answer[7..]}" : $"{address}:{port} is not hosting a match");
@@ -278,6 +325,12 @@ public sealed class TcpJoin : INetLink
 
     /// <summary>True once the host's connection is lost.</summary>
     public bool Lost { get; private set; }
+
+    /// <summary>
+    /// Above 0 when this player is coming back to a match in progress after a lost connection (issue #400): which
+    /// time back it is (1 for the first), for <see cref="LockstepSession"/>'s constructor. 0 when joining a lobby.
+    /// </summary>
+    public int Rejoin { get; private init; }
 
     /// <summary>
     /// The match's setup once the host has started it, else null. Only after this may the link be given to a
@@ -301,6 +354,7 @@ public sealed class TcpJoin : INetLink
                 _setup = setup;
                 return setup;
             }
+            else Take(line); // the lobby's chat, read through TryReceive
         }
         return null;
     }
@@ -314,15 +368,14 @@ public sealed class TcpJoin : INetLink
         }
     }
 
+    /// <summary>
+    /// The next message that came in. Before the match starts only what <see cref="TryStart"/> has read comes out
+    /// (the lobby's chat), so call that first; the lines after the start message wait for the match.
+    /// </summary>
     public bool TryReceive(out NetEvent e)
     {
-        if (_setup == null)
-        {
-            e = default;
-            return false;
-        }
-        // Lines read before the match started (but after its start message) wait in the first queue.
-        while (_lines.TryDequeue(out var line)) Take(line);
+        if (_setup != null)
+            while (_lines.TryDequeue(out var line)) Take(line);
         return _inbox.TryDequeue(out e);
     }
 

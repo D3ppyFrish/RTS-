@@ -2,8 +2,9 @@
 # Two game windows play a networked match against each other on this PC (issue #382). The first hosts (--net-host)
 # on a 256 by 256 map, seed 7; once its lobby is up the second joins it (--net-join), and the match starts by itself.
 # The host pauses: both stop at the same tick with the same state hash, "Paused by player 0" on the client. The
-# client ends the pause (anyone can), and both play on. Saves PNGs to OUT_DIR and fails if the UI state is not as
-# expected.
+# client ends the pause (anyone can), and both play on. Then they talk (issue #396): the host says something, the
+# client answers, and both see both messages while the match runs on in sync. Saves PNGs to OUT_DIR and fails if the
+# UI state is not as expected.
 # Usage: scripts/ui-net-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
@@ -16,7 +17,8 @@ fail() { echo "UI net test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 PORT=$((20000 + RANDOM % 20000))
-rm -f "$OUT/ui-net-lobby.png" "$OUT/ui-net-paused-host.png" "$OUT/ui-net-paused-client.png"
+rm -f "$OUT/ui-net-lobby.png" "$OUT/ui-net-paused-host.png" "$OUT/ui-net-paused-client.png" \
+  "$OUT/ui-net-chat-typing.png" "$OUT/ui-net-chat-host.png" "$OUT/ui-net-chat-client.png"
 HOST_STEPS="
 wait 10
 shot $OUT/ui-net-lobby.png
@@ -30,6 +32,15 @@ shot $OUT/ui-net-paused-host.png
 waitnet running
 ticks 60
 print
+key enter
+type Truce for five minutes? I need my army in the north.
+key enter
+waitchat 2
+wait 10
+shot $OUT/ui-net-chat-host.png
+print
+waitfile $OUT/ui-net-chat-client.png
+wait 5
 "
 CLIENT_STEPS="
 waitmatch
@@ -41,6 +52,16 @@ waitfile $OUT/ui-net-paused-host.png
 wait 3
 key space
 ticks 60
+print
+waitchat 1
+key enter
+type Deal, if you stay off the river.
+wait 3
+shot $OUT/ui-net-chat-typing.png
+key enter
+waitchat 2
+wait 10
+shot $OUT/ui-net-chat-client.png
 print
 "
 ARGS=(--seed=7 --world=256x64x256 --automation=off)
@@ -59,8 +80,8 @@ mapfile -t H < <(grep '^UI ' "$OUT/net-host.log")
 mapfile -t C < <(grep '^UI ' "$OUT/net-client.log")
 printf 'host:   %s\n' "${H[@]}" | cut -c1-80
 printf 'client: %s\n' "${C[@]}" | cut -c1-80
-[ "${#H[@]}" = 2 ] || { tail -20 "$OUT/net-host.log" >&2; fail "the host printed ${#H[@]} UI lines, not 2"; }
-[ "${#C[@]}" = 2 ] || { tail -20 "$OUT/net-client.log" >&2; fail "the client printed ${#C[@]} UI lines, not 2"; }
+[ "${#H[@]}" = 3 ] || { tail -20 "$OUT/net-host.log" >&2; fail "the host printed ${#H[@]} UI lines, not 3"; }
+[ "${#C[@]}" = 3 ] || { tail -20 "$OUT/net-client.log" >&2; fail "the client printed ${#C[@]} UI lines, not 3"; }
 for line in "${H[0]}" "${C[0]}"; do
   echo "paused: tick=$(field "$line" tick) peer=$(field "$line" net_peer) paused=$(field "$line" net_paused) hash=$(field "$line" net_hash) desync=$(field "$line" net_desync)"
 done
@@ -77,4 +98,10 @@ for line in "${H[1]}" "${C[1]}"; do
   [ "$(field "$line" net_desync)" = 0 ] || fail "the PCs fell out of sync"
   (( $(field "$line" tick) > $(field "${H[0]}" tick) )) || fail "the match did not go on after the pause"
 done
-echo "UI net test OK: host and client paused at tick $(field "${H[0]}" tick) with hash $(field "${H[0]}" net_hash), then played on"
+for line in "${H[2]}" "${C[2]}"; do
+  [ "$(field "$line" chat_lines)" = 2 ] || fail "a PC does not show both chat messages"
+  [ "$(field "$line" chat_open)" = 0 ] || fail "the chat line stayed open after sending"
+  [ "$(field "$line" chat_last_peer)" = 1 ] || fail "the client's answer is not the last message"
+  [ "$(field "$line" net_desync)" = 0 ] || fail "the PCs fell out of sync while talking"
+done
+echo "UI net test OK: host and client paused at tick $(field "${H[0]}" tick) with hash $(field "${H[0]}" net_hash), then played on and talked"

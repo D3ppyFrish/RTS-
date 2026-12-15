@@ -109,6 +109,9 @@ namespace Rts.Game;
 ///   --load=PATH           carry on with a saved game (issue #379): played back to where it was saved, paused
 ///   --saves=DIR           save and list saved games in DIR instead of user://saves
 ///   --autosave=off        no autosave every five minutes of a match
+///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds;
+///                        the Options panel, F11, has a volume slider and the graphics and camera options: GameSettings)
+///   --edge-scroll        edge scrolling in a scripted run too (it is off there, so the mouse can't scroll the view)
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
 ///   --detail-distance=M   how near the camera (metres, default 40) units are drawn detailed
@@ -198,6 +201,7 @@ public partial class Main : Node3D
     private OreRenderer _oreRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
+    private Sound.Sounds _sounds = null!;
     private PlayerControl _control = null!;
     private Hud _hud = null!;
     private GameClock _clock = new();
@@ -244,6 +248,10 @@ public partial class Main : Node3D
             _script = new InputScript(System.IO.File.ReadAllText(inputFile));
         else if (_args.TryGetValue("input", out var input))
             _script = new InputScript(input);
+        // The Options panel's choices (issue #398): scripted, screenshot and benchmark runs keep to the defaults
+        // and save nothing, so what they show doesn't depend on what a player picked.
+        GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
+        GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
 
         ulong? seed = _args.TryGetValue("seed", out var s) && ulong.TryParse(s, out var v) ? v : null;
         int player = _args.TryGetValue("player", out var ps) && int.TryParse(ps, out var p) && p >= 0 && p < Simulation.WildPlayer ? p : 0;
@@ -556,6 +564,11 @@ public partial class Main : Node3D
         _ambience = new Ambience();
         _match.AddChild(_ambience);
         _ambience.Init(_sim, _fog, _rig, _lighting, _terrain);
+        // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
+        if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
+        _sounds = new Sound.Sounds();
+        _match.AddChild(_sounds);
+        _sounds.Init(_sim, _fog, _rig);
         _unitRenderer = new UnitRenderer();
         _match.AddChild(_unitRenderer);
         _unitRenderer.Init(_sim, _fog);
@@ -696,6 +709,7 @@ public partial class Main : Node3D
             }
             _sim.Step();
             _fallingRenderer.AfterTick();
+            _sounds.AfterTick();
             _accumulator -= step;
             ticks++;
             if (!_ended && Decided())
@@ -715,6 +729,7 @@ public partial class Main : Node3D
         float alpha = (float)Math.Clamp(_accumulator / step, 0, 1);
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
+        _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -824,7 +839,7 @@ public partial class Main : Node3D
 
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me);
         _endPanel.NewMatchPressed += NewMatch;
         _endPanel.Closed += () => ShowEndPanel(false);
         _hud.MatchOver = true;
@@ -1134,19 +1149,22 @@ public partial class Main : Node3D
     public Vector2 BlockOnScreen(int x, int y, int z) =>
         _rig.Camera.UnprojectPosition(new Vector3(x + 0.5f, y + 1f + ChunkRenderer.GroundDrop(x + 0.5f, y + 1, z + 0.5f), z + 0.5f) * ChunkMesher.BlockSize);
 
+    /// <summary>The Options panel and what it has set (issue #398), for scripted tests.</summary>
+    private static string DescribeOptions() => $"options={(OptionsPanel.IsOpen ? 1 : 0)} {GameSettings.Describe()}";
+
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()
     {
         if (_editor != null) return $"screen=editor {_editor.Describe()}";
-        if (_match == null) return $"screen=start {_startScreen?.Describe()}";
+        if (_match == null) return _lobby != null ? $"screen=lobby lobby_talk={_lobby.TalkCount}" : $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
         string screen = _endPanel is { Visible: true } ? "end" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + DescribeNet();
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>

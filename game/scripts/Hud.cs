@@ -45,6 +45,7 @@ public partial class Hud : CanvasLayer
     private bool _dayIsNight;
     private Button _pauseButton = null!;
     private readonly List<Button> _speedButtons = new();
+    private Button _soundButton = null!;
     private Control _pausedBanner = null!;
     private Label _pausedHint = null!;
     private VSlider _slider = null!;
@@ -301,6 +302,13 @@ public partial class Hud : CanvasLayer
         SetTabs(ControlsOpen, BuildOpen);
     }
 
+    /// <summary>Steps the sound on, quiet, off (see <see cref="Sound.SoundSettings"/>).</summary>
+    private void StepSound()
+    {
+        Sound.SoundSettings.Step();
+        _soundButton.Text = Sound.SoundSettings.Label;
+    }
+
     private void SetTabs(bool controls, bool build)
     {
         bool changed = controls != ControlsOpen || build != BuildOpen;
@@ -337,6 +345,8 @@ public partial class Hud : CanvasLayer
         if (key.Keycode == Key.F4) SetTabs(!ControlsOpen, BuildOpen);
         else if (key.Keycode == Key.F5) SetTabs(ControlsOpen, !BuildOpen);
         else if (key.Keycode == Key.F10 && !MatchOver && CannotSave == null) SaveRequested?.Invoke();
+        else if (key.Keycode == Key.F12) StepSound();
+        else if (key.Keycode == Key.F11) OptionsPanel.Toggle(this);
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -421,7 +431,7 @@ public partial class Hud : CanvasLayer
         row.AddChild(_techButton);
         _autoButton = MakeButton("Auto workers");
         _autoButton.Name = "auto_button";
-        _autoButton.TooltipText = "[Shift+J] All your workers, and those you train, find their own jobs; houses and farms go up when needed";
+        _autoButton.TooltipText = "[Shift+J] All your workers and caravans, and those you train, find their own jobs (caravans their own trade routes); houses and farms go up when needed";
         _autoButton.Pressed += () => _control.ToggleAutoAll();
         row.AddChild(_autoButton);
         _rebuildButton = MakeButton("Rebuild");
@@ -530,6 +540,7 @@ public partial class Hud : CanvasLayer
         {
             int index = i;
             var b = MakeButton(GameClock.Label(GameClock.Speeds[i]));
+            b.Name = $"speed_{i}"; // for scripted input: speed_3 is 4x
             b.Pressed += () => _clock.SetSpeed(index, resume: true);
             row.AddChild(b);
             _speedButtons.Add(b);
@@ -569,11 +580,31 @@ public partial class Hud : CanvasLayer
         _saveButton.CustomMinimumSize = new Vector2(_surrenderButton.GetCombinedMinimumSize().X, 0);
         corner.AddChild(_surrenderButton);
         corner.AddChild(_saveButton);
+        // Sound (issue #386): steps on, quiet and off (also F12), kept between matches.
+        Sound.SoundSettings.Load();
+        _soundButton = MakeButton(Sound.SoundSettings.Label);
+        _soundButton.Name = "sound_button";
+        _soundButton.ToggleMode = false;
+        _soundButton.AddThemeFontSizeOverride("font_size", 14);
+        _soundButton.TooltipText = "[F12] Sound on, quiet or off";
+        _soundButton.Pressed += StepSound;
+        // Options (issue #398): volume, graphics and camera, also F11; beside Sound, as the height slice is under them.
+        var soundRow = new HBoxContainer { Name = "sound_row", SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
+        soundRow.AddThemeConstantOverride("separation", 6);
+        corner.AddChild(soundRow);
+        var options = MakeButton("Options");
+        options.Name = "options_button";
+        options.ToggleMode = false;
+        options.AddThemeFontSizeOverride("font_size", 14);
+        options.TooltipText = "[F11] Sound volume, graphics and camera";
+        options.Pressed += () => OptionsPanel.Toggle(this);
+        soundRow.AddChild(options);
+        soundRow.AddChild(_soundButton);
         _savedLabel = MakeLabel("", 14);
         _savedLabel.Name = "saved_label";
         _savedLabel.HorizontalAlignment = HorizontalAlignment.Right;
         _savedLabel.Visible = false;
-        Place(_savedLabel, Control.LayoutPreset.TopRight, -14, 132);
+        Place(_savedLabel, Control.LayoutPreset.TopRight, -14, 172);
         _savedLabel.GrowHorizontal = Control.GrowDirection.Begin;
         root.AddChild(_savedLabel);
 
@@ -3766,7 +3797,7 @@ public partial class Hud : CanvasLayer
             default:
                 return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
                        $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                       "J: automatic workers and caravans (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
         }
     }
 
@@ -3801,6 +3832,8 @@ public partial class Hud : CanvasLayer
             string morale = def.CanAttack && u.Rout[i] == 0 ? $"    morale {u.Morale[i]}" : "";
             string rule = def.Role == UnitRole.Worker
                 ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic") : "")
+                : def.IsTrader
+                ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic: picks its own trade route (J)") : "")
                 : u.ShieldWall[i] ? "    in a shield wall"
                 : _sim.Combat.IsDrumming(i) ? (u.DrumLeft[i] > 0 ? "    beating the charge" : "    drumming the rally")
                 : u.Penned[i] != 0 ? "    kept in the beast pen"

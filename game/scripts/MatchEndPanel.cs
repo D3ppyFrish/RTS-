@@ -4,7 +4,8 @@ using Godot;
 namespace Rts.Game;
 
 /// <summary>
-/// The end of a match: Victory, Defeat or a draw, how it came about, the match time and seed, and where its
+/// The end of a match: Victory, Defeat or a draw, how it came about, the match time and seed, each side's statistics
+/// with a graph of the match (<see cref="MatchStatsView"/>, issue #388), and where its
 /// replay was saved (or why it was not), with a button that opens the replays folder. New match goes back to
 /// the start screen, Look around closes the panel (the HUD's Results button opens it again) and Quit leaves
 /// the game. Its buttons are named end_new, end_look, end_quit and end_open_folder for scripted input.
@@ -25,7 +26,10 @@ public partial class MatchEndPanel : CanvasLayer
     /// <param name="details">The match time and seed.</param>
     /// <param name="replayPath">Where the replay was saved, or null.</param>
     /// <param name="noReplay">Why there is no replay, when there is none.</param>
-    public void Init(string title, Color color, string summary, string details, string? replayPath, string noReplay)
+    /// <param name="sim">The match, for its statistics (see <see cref="MatchStatsView"/>), or null for none.</param>
+    /// <param name="me">The player at the keyboard, marked "(you)" in the statistics.</param>
+    public void Init(string title, Color color, string summary, string details, string? replayPath, string noReplay,
+        Rts.Sim.Simulation? sim = null, int me = -1)
     {
         Layer = 5;
         var backdrop = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
@@ -35,7 +39,7 @@ public partial class MatchEndPanel : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(560, 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(sim != null ? 780 : 560, 0) };
         panel.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Current.Fill, color.Darkened(0.2f), alpha: 0.96f, margin: 26));
         center.AddChild(panel);
         var column = new VBoxContainer();
@@ -52,6 +56,13 @@ public partial class MatchEndPanel : CanvasLayer
         var info = Centered(Hud.MakeLabel(details, 15));
         info.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(info);
+
+        if (sim != null && sim.Match.Players.Count > 0)
+        {
+            var stats = new MatchStatsView();
+            column.AddChild(stats);
+            stats.Init(sim, me);
+        }
 
         if (replayPath != null)
         {

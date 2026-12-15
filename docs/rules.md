@@ -106,8 +106,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     captured and burned like any good. **Stone towers** are built of it (60 cut stone and 20 wood) and so are the
     **great works** (150 of their 300 stone is cut stone), so a town that wants either needs a mason's yard first.
     Stone walls, facings and gates are still laid with plain stone.
-  - Computer players do not build great works; Hard builds a mason's yard for the stone towers it puts over its
-    watchtowers (see Computer players). From Easy up they build a sawmill for the planks of a
+  - Computer players build a mason's yard for their great work from Normal up (see Ascendancy and great works), and
+    Hard for the stone towers it puts over its watchtowers (see Computer players). From Easy up they build a sawmill for the planks of a
     siege workshop and its catapults, a dock, or a bridge over the water on the way to the enemy (see Computer players). All numbers are first guesses for playtesting.
 - **Crystal, shrines and mana** (`ManaTests`; the design doc's Resources table: crystal from the deep caverns,
   channelled into mana at a shrine): crystal grows on the cavern walls (`BlockType.Crystal`). Workers dig it like
@@ -619,6 +619,13 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   gathering; plain ground is just dug away. Sappers dig twice as fast and leave everything. Blocks under
   buildings and roads are left. Units following a path no longer drop more than a level into a column
   that is not on their way, so they don't slip into a pit when cutting a corner along its rim.
+  - **Under the land** (`DigAreaCommand.Top`): an area can be dug out of a cave's floor and walls as a room under
+    the rock, from a level given (its top, at most 16 over the floor) down to its floor, rather than from the top of
+    the land, which is usually far too high over a cave for a dig area. Nothing over the top is dug, so the cave's
+    roof stays. The dig tool does this when the drag starts under the land (on a cave's floor with the height slice
+    cutting the land away): the top is the level where the drag started, as on open ground, and the preview shows
+    the cave's floor. It is how a hall is dug out in the deep caves for a great work. Logged as a last number on the
+    `dig-area` line (older logs, without it, play as before).
 - **Walls and gates** (`WallCommand`, `EconomySystem.Walls.cs`): a wall is laid along a straight line, one
   building per column, paid for column by column until the goods run out. Workers build it a column at a
   time and move on to the next unfinished column nearby. A block of
@@ -959,6 +966,17 @@ its commands played back ends the same. An order of the player's always comes fi
   is most likely out of its reach as well. A worker that gives up again and again is most likely stuck,
   in a pit say: from its second failure in a row it waits 10 seconds before looking again, then 20, 40
   and at most 60, instead of switching between idle and working.
+- **Automatic caravans** (#393; `AutomationSystem.Caravans.cs`): J makes selected caravans automatic too, and Shift+J
+  covers caravans like workers (those you have, and those trained while it is on). Once a second an idle automatic
+  caravan looks at every place it may trade: each city-state town not held by an enemy of yours (a player you have
+  no truce with) and not at feud with you, and each trade deal partner's finished town hall far enough off to pay
+  (see [Trade deals](#trade-deals)), where your storage holds a whole load you can spare. It takes the one with the
+  fewest of your caravans already trading there, so caravans spread over the routes; ties go to the shortest route,
+  then to towns before halls, then the lowest id. It then trades there as if you had sent it. An automatic caravan
+  never takes a load that would leave you with less than 100 of that good (`EconomySystem.CaravanReserve`): it waits
+  on its route instead, so trade never empties the town. Moving or stopping it holds it until it is made automatic
+  again or sent to trade; one you send to a route by hand keeps that route. Computer players don't use automatic
+  caravans (they run their own, below).
 - **Work priorities** (`PriorityCommand`, `DefaultPriorityCommand`, Ctrl+J): each worker has a priority
   list, the kinds of work it takes on its own, top first: build, farm, smelt, supply storehouses (below), gather what's needed most
   (the rule above), or gather one good (food, wood, stone, iron ore or coal; iron ore and coal then even
@@ -2939,8 +2957,24 @@ entry is the tech, the goods and the trip into the deep caves.
 - **Computer players** (`AI/AiPlayer.GreatWorks.cs`), from Easy up: while a rival's great work stands finished,
   every soldier at home they can spare goes to bring it down (`AttackBuildingCommand`), keeping only the least guard
   (2) home unless enemy soldiers are near the town hall, and those that strayed are sent at it again every few
-  seconds; once it is down they come home. They do not build great works of their own yet. The classic level
-  leaves them be.
+  seconds; once it is down they come home. The classic level leaves them be.
+- **Computer players' own great works** (`AI/AiPlayer.Ascend.cs`, tests in `AiAscendTests`), from Normal up: from 25
+  minutes into the match (Hard 20; `AscendTicks`, `HardAscendTicks`) the final tech is the first thing they research,
+  and what it still needs before it, saving up for each. Once it is being researched they pick a hall: the chamber of
+  the deep caves' upper level nearest their town hall within 240 columns that they have seen, with no crawler nest
+  they have not cleared and no city-state's town within 40 columns, and away from the heart and the corrupted
+  ground; in it, the floor within 16 columns of its middle that takes the fewest blocks dug for the great work to
+  stand clear, with a column round it as high as a unit for its builders: solid ground under all of it, bumps,
+  stumps and spikes no more than 3 high (what diggers on the floor reach) and open cave over them (a giant
+  mushroom is felled by its foot), and no water or lava within 3 columns. Four workers (taken off automation) put up a storehouse in the
+  chamber by it, for what they dig, then dig it out (see Dig areas: under the land); a chamber whose hall cannot be dug clear in 10 minutes, or with two dig areas, is
+  left alone and the next tried. They lay out a mason's yard if they have none and keep a worker cutting stone there
+  until they have the great work's cut stone, and save up for the great work (once the hall is dug its cost is kept
+  back ahead of everything else they spend on): their market buys the crystal and
+  gold they lack, a mountain pass's gold seams are mined for it, and while they wait the diggers dig crystal, then
+  gold, from the chamber round the hall. With the tech and the goods they lay it out on the hall's floor and the
+  diggers build it; once it stands they go back to their usual work. From the moment the hall is dug until the great
+  work is gone, 6 soldiers (Hard 8) they can spare beyond the guard stand before its front. Easy does not build great works.
 - **In the game**: the top bar's crown button shows the great work nearest winning ("Orcs win in 4:12") or, before
   one is finished, who is building one ("Building the Hall of Legends"); clicking it, or a great work's alert, looks
   at it, with the height slice cutting the land over it away. The end of match panel says when a match was won by a
@@ -4201,9 +4235,25 @@ at once as they say (seed 1234 unless given, the computer only with `--ai`, fog 
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
 you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows
-Victory, Defeat or Draw, how it came about, the match time and the seed. Look around hides it (the
-button under the top bar, now Results, brings it back), New match goes back to the start screen and
-Quit leaves.
+Victory, Defeat or Draw, how it came about, the match time and the seed, and the match's statistics (below). Look
+around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
+and Quit leaves.
+
+### Match statistics
+
+`src/Sim/MatchStats.cs` (`Simulation.Stats`, issue #388, `MatchStatsTests`) keeps how each side's match went. Every 30
+seconds of match time (`MatchStats.SampleTicks`), from the first tick, and on the tick the match ends, it takes a sample
+of every player in the match: workers alive, soldiers alive (every fighting unit, tamed monsters included; caravans,
+carts and ships are neither), finished buildings, goods in storage, goods gathered and spent so far, units killed so far
+(rivals' and monsters), units lost so far and techs researched. Over the whole match it also counts the units each side
+trained, the buildings it finished and the finished buildings it lost (knocked down, burned, fallen in or captured).
+Once the match is over it takes no more samples. It only reads the game, so it is not in the state hash, and a replay or
+a saved game played back builds the same statistics again.
+
+The end of match panel shows a row per side, in their colour, with units trained, the biggest army (the most soldiers
+in any sample), kills, losses, goods gathered and spent, buildings built and lost, and techs, and under it a line graph
+of the match, one line per side, with buttons for Army, Workers, Goods gathered and Kills (`MatchStatsView`). The match
+runner prints the same table with `--stats`.
 
 Every match from the usual start is recorded as it is played: `Simulation.Recording` keeps each command
 on the tick it is carried out (automation's own orders are left out, since a replay gives them again),
@@ -4300,11 +4350,28 @@ and only the players' orders travel, so a match of thousands of units sends a fe
 - **Pauses**: each player has 3 pauses (`PausesPerPeer`, the design doc's "a limited number of pauses per player").
   Space or the Pause button calls one: it goes out with your next batch and stops every PC at the end of that turn.
   Anyone can end a pause, which costs nothing. Orders given while paused go out once it ends.
+- **Chat** (`NetChat`, `LockstepSession.Say`/`Chat`; game: `ChatBox.cs`, `NetLobby.cs`; issue #396): players talk,
+  in the lobby while waiting for the host and during the match, to strike a trade deal or a truce. In a match, Enter
+  opens a line at the bottom left and Enter sends it to everyone (Esc closes it); messages show over the map with the
+  sender's name in their colour and fade after 20 seconds, and the last 8 show again while the line is open. In the
+  lobby the line sits under the sides. A message is one line of at most 160 letters, sent at once as `chat NAME TEXT`
+  beside the turns: it is not an order, waits for no turn, goes through while the match is paused or waiting, and
+  never touches the simulation or the replay.
 - **Speed**: agreed at the start (1x from the start screen); the speed keys and buttons do nothing in a networked match.
-- **Leaving**: a player whose connection is lost surrenders at the turn after the last batch the host passed on
-  (the host tells everyone, `left PEER TURN`), and the match goes on for the rest. A player who is out (lost, or
-  surrendered) keeps running the match until they leave it, as the others need their turns. If the host goes, the
-  match cannot go on for the others ("The host has left").
+- **Dropping out and rejoining** (issue #400): a player whose connection is lost is *away* from the turn after the
+  last batch the host passed on (the host tells everyone, `away PEER TURN`). The match goes on without waiting for
+  them; their side stays in it, its units standing to their automation, giving no orders. The others see "Player 1
+  lost their connection: 2:41 to rejoin, or they surrender" at the top of the screen. They have 3 minutes of play
+  (`UsualRejoinTurns`, 900 turns) to come back by pressing **Join** with the host's address again, under the same
+  name (the host keeps listening once the match has started; anyone else is still turned away). The host then sends
+  them the match's setup and every message of the match so far, theirs included, in the order it passed them on, and
+  their game plays the match through from its first tick as fast as it can ("Rejoining: catching up with the match…
+  64%", no orders or pauses meanwhile) until it is up with the others. The host names the turn they play again from
+  (`back PEER TURN N`, a turn nobody has reached yet, N counting their returns), and from then on their orders count
+  and everyone waits for them again ("Player 1 is back"). A player can drop and come back more than once. One who is
+  not back in time surrenders (`left PEER TURN`, the host naming the turn), and the match goes on for the rest. A
+  player who is out (lost, or surrendered) keeps running the match until they leave it, as the others need their
+  turns. If the host goes, the match cannot go on for the others ("Lost the connection to the host").
 - **Desyncs**: every 5 seconds (`HashEveryTurns`) each PC sends its state hash with its batch; a mismatch says
   "Out of sync with player N" at the top of the screen. That is a bug (the simulation should never let two PCs differ);
   the match goes on.
@@ -4313,7 +4380,8 @@ The host passes every message on: clients connect only to it (TCP, one line a me
 server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
 `scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
 PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
-game windows play each other, pause and play on.
+game windows play each other, pause and play on; `scripts/ui-rejoin-screenshots.sh` has the client quit, a new
+window rejoin under the same name and catch up, and both pause on the same state.
 
 ## Test mode
 

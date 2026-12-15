@@ -1049,7 +1049,7 @@ public sealed partial class EconomySystem
                 && !SpotBeside(b, b.X + b.Def.SizeX / 2 + along, b.MaxZ + 1, out ux, out uz, out uy))
                 (ux, uz, uy) = (x, z, y);
             int id = U.Spawn(owner, def.Index, Fix64.FromInt(ux) + Fix64.Half, uy, Fix64.FromInt(uz) + Fix64.Half, MaxHp(owner, def));
-            if (def.Role == UnitRole.Worker) U.Auto[U.IndexOf(id)] = Player(owner).AutoWorkers;
+            if (def.Role == UnitRole.Worker || def.IsTrader) U.Auto[U.IndexOf(id)] = Player(owner).AutoWorkers;
             else if (def.IsHauler) U.Auto[U.IndexOf(id)] = true; // a cart looks for supply work on its own
             if (_sim.Evolution.TrainedXp(owner, def) is > 0 and int xp) U.Xp[U.IndexOf(id)] = xp; // the Settlers' Veterans' school
             if (b.RallyArmy != 0 && _sim.Armies.Reinforce(b, id))

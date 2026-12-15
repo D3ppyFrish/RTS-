@@ -1400,10 +1400,12 @@ public partial class PlayerControl : Node
 
     // ---- Automation ----
 
-    /// <summary>The selected workers of yours find their own jobs; if they all do already, they stop.</summary>
+    /// <summary>The selected workers and caravans of yours find their own jobs (caravans their own trade routes); if they all do already, they stop.</summary>
     public void ToggleAutoSelected()
     {
-        var workers = OwnWorkers(OwnSelected());
+        var own = OwnSelected();
+        var workers = OwnWorkers(own);
+        workers.AddRange(OwnWithRole(own, UnitRole.Trader));
         if (workers.Count == 0) return;
         bool on = false;
         foreach (int id in workers)
@@ -3395,7 +3397,8 @@ public partial class PlayerControl : Node
             var diggers = OwnDiggers();
             if (diggers.Count > 0)
             {
-                _sim.Schedule(_sim.Tick, new DigAreaCommand(LocalPlayer, diggers.ToArray(), _digX, _digZ, x2, z2, _digLevel - DigDepth));
+                _sim.Schedule(_sim.Tick, new DigAreaCommand(LocalPlayer, diggers.ToArray(), _digX, _digZ, x2, z2, _digLevel - DigDepth,
+                    DigUnderLand ? _digLevel : -1));
                 _rings.ShowMarker(new Vector3((_digX + x2) / 2f + 0.5f, _digLevel, (_digZ + z2) / 2f + 0.5f) * ChunkMesher.BlockSize,
                     SelectionRenderer.Work);
             }
@@ -3416,15 +3419,22 @@ public partial class PlayerControl : Node
         return true;
     }
 
+    /// <summary>
+    /// True while the drag started under the land (on a cave's floor, with the height slice cutting the land away): the
+    /// area is then dug out from the level where it started, as a room under the rock (see <see cref="DigAreaCommand.Top"/>).
+    /// </summary>
+    private bool DigUnderLand => Walk.GroundLevel(World, _digX, _digZ) > _digLevel;
+
     private void UpdateDigPreview()
     {
         _digPreview.Clear();
         if (Tool != ToolMode.Dig || !_digDragging || !DigCorner(out int x2, out int z2)) return;
         var w = World;
+        bool under = DigUnderLand;
         for (int z = Math.Min(_digZ, z2); z <= Math.Max(_digZ, z2); z++)
         for (int x = Math.Min(_digX, x2); x <= Math.Max(_digX, x2); x++)
         {
-            int y = Walk.GroundLevel(w, x, z);
+            int y = under ? Walk.StandLevelAtOrBelow(w, x, z, _digLevel) : Walk.GroundLevel(w, x, z);
             if (y >= 1) _digPreview.Add((x, y, z));
         }
     }
@@ -4173,7 +4183,7 @@ public partial class PlayerControl : Node
         }
         foreach (var b in _sim.Buildings.All)
             if (b.Owner == LocalPlayer && b.Def.FromDen && b.Active) lodges++;
-        int caravans = 0, trading = 0, markets = 0, mercs = 0;
+        int caravans = 0, trading = 0, markets = 0, mercs = 0, autoCaravans = 0;
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != LocalPlayer || u.Town[i] != 0) continue; // a city-state's own are counted apart
@@ -4181,6 +4191,7 @@ public partial class PlayerControl : Node
             if (def.IsTrader)
             {
                 caravans++;
+                if (u.Auto[i]) autoCaravans++;
                 if (u.Job[i] == UnitJob.Trade) trading++;
                 if (u.Job[i] == UnitJob.Market) markets++;
             }
@@ -4329,7 +4340,7 @@ public partial class PlayerControl : Node
                $"city={(_sim.Cities.Get(SelectedCity)?.Def.Id ?? "none")} holder={town?.Holder ?? -1} " +
                $"totem_owner={(town != null ? _sim.Cities.Totem(town)?.Owner ?? -1 : -1)} guards={town?.Guards.Count() ?? 0} " +
                $"guards_owner={(town != null && town.Guards.Any() ? u.Owner[u.IndexOf(town.Guards.First())] : -1)} tribute={town?.Caravans.Count ?? 0} " +
-               $"pool={town?.Ready ?? 0} caravans={caravans} trading={trading} markets={markets} mercs={mercs} " +
+               $"pool={town?.Ready ?? 0} caravans={caravans} auto_caravans={autoCaravans} trading={trading} markets={markets} mercs={mercs} " +
                $"bridge={(town?.HasBridge == true ? 1 : 0)} tolls={town?.Tolls ?? 0} feud={town?.FeudWith(LocalPlayer) ?? 0} " +
                $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
                $"scouts={_sim.Combat.Scouts(LocalPlayer).Count} exploring={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.Explore)} " +
