@@ -53,19 +53,19 @@ public partial class CameraRig : Node3D
     {
         float dt = (float)delta;
         var input = Vector2.Zero;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) input.Y -= 1;
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) input.Y += 1;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) input.X -= 1;
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) input.X += 1;
+        if (KeyBindings.Held("camera_up") || Input.IsKeyPressed(Key.Up)) input.Y -= 1;
+        if (KeyBindings.Held("camera_down") || Input.IsKeyPressed(Key.Down)) input.Y += 1;
+        if (KeyBindings.Held("camera_left") || Input.IsKeyPressed(Key.Left)) input.X -= 1;
+        if (KeyBindings.Held("camera_right") || Input.IsKeyPressed(Key.Right)) input.X += 1;
         input += EdgeInput();
         if (input != Vector2.Zero)
             Pan(input.Normalized() * PanSpeed * PanScale * dt * (Distance / 60f));
 
         float turn = KeyRotateSpeed * TurnScale * dt;
-        if (Input.IsKeyPressed(Key.Q)) Yaw -= turn;
-        if (Input.IsKeyPressed(Key.E)) Yaw += turn;
-        if (Input.IsKeyPressed(Key.R)) Pitch += turn * 0.5f;
-        if (Input.IsKeyPressed(Key.F)) Pitch -= turn * 0.5f;
+        if (KeyBindings.Held("camera_turn_left")) Yaw -= turn;
+        if (KeyBindings.Held("camera_turn_right")) Yaw += turn;
+        if (KeyBindings.Held("camera_tilt_up")) Pitch += turn * 0.5f;
+        if (KeyBindings.Held("camera_tilt_down")) Pitch -= turn * 0.5f;
 
         Distance = Mathf.Lerp(Distance, _targetDistance, Mathf.Min(1f, dt * 10f));
         UpdateTransform();

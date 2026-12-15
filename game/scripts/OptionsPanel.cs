@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using Godot;
 
 namespace Rts.Game;
@@ -19,9 +20,18 @@ public partial class OptionsPanel : CanvasLayer
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
     private bool _filling;
+    private VBoxContainer _main = null!, _keys = null!;
+    private Label _keysNote = null!;
+    /// <summary>Each action's key button and the warning under it, by action id.</summary>
+    private readonly System.Collections.Generic.Dictionary<string, (Button Key, Label Warn)> _keyRows = new();
+    /// <summary>The action waiting for a key on the Hotkeys page, or null.</summary>
+    private string? _capturing;
 
     /// <summary>Whether the panel is showing.</summary>
     public static bool IsOpen => _open is { Visible: true } && IsInstanceValid(_open);
+
+    /// <summary>Whether the panel is showing its Hotkeys page.</summary>
+    public static bool HotkeysShown => IsOpen && _open!._keys.Visible;
 
     /// <summary>Opens the panel, or shuts it if it is open.</summary>
     public static void Toggle(Node from)
@@ -33,6 +43,7 @@ public partial class OptionsPanel : CanvasLayer
             (tree.CurrentScene ?? tree.Root).AddChild(_open);
         }
         _open.Visible = !_open.Visible;
+        _open.ShowHotkeys(false);
         if (_open.Visible) _open.Fill();
     }
 
@@ -53,9 +64,11 @@ public partial class OptionsPanel : CanvasLayer
         panel.GrowHorizontal = Control.GrowDirection.Both;
         panel.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(panel);
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0) };
+        var pages = new VBoxContainer();
+        panel.AddChild(pages);
+        var column = _main = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0) };
         column.AddThemeConstantOverride("separation", 8);
-        panel.AddChild(column);
+        pages.AddChild(column);
 
         var title = Hud.MakeLabel("Options", 26);
         title.ThemeTypeVariation = UiStyle.Heading;
@@ -86,6 +99,18 @@ public partial class OptionsPanel : CanvasLayer
         _edge = Check("options_edge", "Edge scrolling", "Move the camera when the mouse touches the edge of the window.", GameSettings.SetEdgeScroll);
         column.AddChild(_edge);
 
+        Heading(column, "Keys");
+        var hotkeys = Hud.MakeButton("Hotkeys...");
+        hotkeys.Name = "options_hotkeys";
+        hotkeys.ToggleMode = false;
+        hotkeys.TooltipText = "Put the game's commands, control groups, camera and panels on keys of your own";
+        hotkeys.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        Hud.Frame(hotkeys, Hud.PlainColour);
+        hotkeys.Pressed += () => ShowHotkeys(true);
+        column.AddChild(hotkeys);
+
+        BuildHotkeys(pages);
+
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         buttons.AddThemeConstantOverride("separation", 12);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
@@ -113,12 +138,166 @@ public partial class OptionsPanel : CanvasLayer
 
     public override void _Input(InputEvent e)
     {
-        if (!Visible || e is not InputEventKey { Pressed: true, Echo: false } key) return;
-        if (key.Keycode is Key.Escape or Key.F11)
+        if (!Visible || e is not InputEventKey { Pressed: true } key) return;
+        if (_capturing != null)
         {
-            Visible = false;
+            // The Hotkeys page is waiting for a key: this one, unless it is a modifier on its own; Esc backs out.
             GetViewport().SetInputAsHandled();
+            if (key.Echo || key.Keycode is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta) return;
+            string id = _capturing;
+            StopCapture();
+            var chord = KeyBindings.ChordOf(key);
+            if (chord.Key != Key.Escape && KeyBindings.CanBind(chord.Key)) KeyBindings.Set(id, chord);
+            FillKeys();
+            return;
         }
+        if (key.Echo) return;
+        bool options = KeyBindings.ChordOf(key) == KeyBindings.Get("options");
+        if (key.Keycode == Key.Escape && _keys.Visible) ShowHotkeys(false);
+        else if (key.Keycode == Key.Escape || options) Visible = false;
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The Hotkeys page: every rebindable action by kind, its key, and a warning where two share a key.</summary>
+    private void BuildHotkeys(Control pages)
+    {
+        _keys = new VBoxContainer { Name = "hotkeys_page", Visible = false, CustomMinimumSize = new Vector2(560, 0) };
+        _keys.AddThemeConstantOverride("separation", 8);
+        pages.AddChild(_keys);
+        var title = Hud.MakeLabel("Hotkeys", 26);
+        title.ThemeTypeVariation = UiStyle.Heading;
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        _keys.AddChild(title);
+        _keysNote = Hud.MakeLabel("", 14);
+        _keysNote.HorizontalAlignment = HorizontalAlignment.Center;
+        _keysNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _keys.AddChild(_keysNote);
+
+        var scroll = new ScrollContainer
+        {
+            CustomMinimumSize = new Vector2(0, 520),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _keys.AddChild(scroll);
+        var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(list);
+        string? group = null;
+        foreach (var action in KeyBindings.Actions)
+        {
+            if (action.Group != group)
+            {
+                group = action.Group;
+                Heading(list, group);
+            }
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            var name = Hud.MakeLabel(action.Name, 15);
+            name.CustomMinimumSize = new Vector2(220, 0);
+            name.TooltipText = action.Kind switch
+            {
+                HotkeyKind.Held => "Works while held. The arrow keys pan too.",
+                HotkeyKind.Group => "The key alone picks the group; Ctrl with it sets the group.",
+                _ => "",
+            };
+            name.MouseFilter = Control.MouseFilterEnum.Pass;
+            row.AddChild(name);
+            var key = Hud.MakeButton("");
+            key.Name = "hotkey_" + action.Id;
+            key.ToggleMode = false;
+            key.FocusMode = Control.FocusModeEnum.None;
+            key.CustomMinimumSize = new Vector2(130, 0);
+            key.AddThemeFontSizeOverride("font_size", 15);
+            key.TooltipText = $"Click, then press the key for {action.Name.ToLowerInvariant()} (Esc to keep it as it is). Right click: back to {action.Default.Text}";
+            Hud.Frame(key, Hud.PlainColour);
+            string id = action.Id;
+            key.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                {
+                    StopCapture();
+                    KeyBindings.Reset(id);
+                    FillKeys();
+                }
+            };
+            key.Pressed += () => StartCapture(id);
+            row.AddChild(key);
+            var warn = Hud.MakeLabel("", 14);
+            warn.Name = "hotkey_warn_" + action.Id;
+            warn.AddThemeColorOverride("font_color", new Color(1f, 0.55f, 0.4f));
+            warn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            warn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            row.AddChild(warn);
+            list.AddChild(row);
+            _keyRows[action.Id] = (key, warn);
+        }
+
+        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        buttons.AddThemeConstantOverride("separation", 12);
+        _keys.AddChild(buttons);
+        var reset = Hud.MakeButton("Defaults");
+        reset.Name = "hotkeys_reset";
+        reset.ToggleMode = false;
+        reset.TooltipText = "Put every hotkey back on the key it starts on";
+        Hud.Frame(reset, Hud.PlainColour);
+        reset.Pressed += () =>
+        {
+            StopCapture();
+            KeyBindings.ResetDefaults();
+            FillKeys();
+        };
+        buttons.AddChild(reset);
+        var back = Hud.MakeButton("Back");
+        back.Name = "hotkeys_back";
+        back.ToggleMode = false;
+        back.TooltipText = "[Esc] Back to the other options";
+        Hud.Frame(back, Hud.AccentColour);
+        back.Pressed += () => ShowHotkeys(false);
+        buttons.AddChild(back);
+    }
+
+    private void ShowHotkeys(bool on)
+    {
+        StopCapture();
+        _main.Visible = !on;
+        _keys.Visible = on;
+        if (on) FillKeys();
+    }
+
+    private void StartCapture(string id)
+    {
+        StopCapture();
+        _capturing = id;
+        KeyBindings.Capturing = true;
+        _keyRows[id].Key.Text = "press a key...";
+    }
+
+    private void StopCapture()
+    {
+        if (_capturing == null) return;
+        _capturing = null;
+        KeyBindings.Capturing = false;
+        FillKeys();
+    }
+
+    /// <summary>Shows each action's key, and which share one.</summary>
+    private void FillKeys()
+    {
+        foreach (var action in KeyBindings.Actions)
+        {
+            var (key, warn) = _keyRows[action.Id];
+            if (action.Id == _capturing) continue;
+            var chord = KeyBindings.Get(action.Id);
+            key.Text = chord.Text;
+            var clash = KeyBindings.Conflicts(action.Id);
+            warn.Text = clash.Count == 0 ? "" : "also " + string.Join(", ", clash.Select(c => c.Name));
+            Hud.Frame(key, clash.Count > 0 ? new Color(0.85f, 0.35f, 0.25f) : chord != action.Default ? Hud.AccentColour : Hud.PlainColour);
+        }
+        int clashes = KeyBindings.ConflictCount;
+        _keysNote.Text = clashes > 0
+            ? $"{clashes} actions share a key with another: pressing it does only the first in this list."
+            : "Click a key to change it. Right click puts one back. Saved as you go.";
     }
 
     /// <summary>Shows what is set now.</summary>
