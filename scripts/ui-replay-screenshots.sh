@@ -40,7 +40,7 @@ wait 10
 print
 shot $OUT/ui-replay-start.png
 clickui replay_skip
-wait 60
+wait 150
 print
 shot $OUT/ui-replay-skipped.png
 clickui replay_speed_4
