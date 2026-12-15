@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "achievements.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -166,6 +166,7 @@ public static class ContentLoader
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
                 ReadFile("omens.json", "omen", ReadOmen);
+                ReadFile("achievements.json", "achievement", ReadAchievement);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -1248,6 +1249,47 @@ public static class ContentLoader
                 Goods = o.Cost("goods"),
                 Omen = o.Bool("omen"),
             });
+        }
+
+        private void ReadAchievement(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "description", "icon", "win", "way", "faction", "level", "rivals", "minutes", "kills",
+                "peakArmy", "built", "gathered", "techs", "trained", "maxLost");
+            if (id == null) return;
+            foreach (var other in _db.Achievements)
+                if (other.Id == id)
+                {
+                    o.Error("another achievement already has this id");
+                    return;
+                }
+            bool win = o.Bool("win");
+            if (o.Has("way") && !win) o.Error("\"way\" is for an achievement that needs a win (\"win\": true)");
+            FactionDef? faction = null;
+            if (o.Str("faction", false) is { } fid && !_db.TryGetFaction(fid, out faction))
+                o.Error($"\"faction\" is \"{fid}\", which is not a faction");
+            AI.AiLevel? level = o.Has("level") ? o.Enum("level", AI.AiLevel.Normal, true) : null;
+            var def = new AchievementDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", true) ?? "",
+                Icon = o.Str("icon", false) ?? "star",
+                Win = win,
+                Way = o.Enum("way", WinWay.Any, false),
+                Faction = faction,
+                Level = level,
+                Rivals = o.Int("rivals", 0, Simulation.WildPlayer - 1, 0),
+                Minutes = o.Int("minutes", 0, 600, 0),
+                Kills = o.Int("kills", 0, 1000000, 0),
+                PeakArmy = o.Int("peakArmy", 0, 100000, 0),
+                Built = o.Int("built", 0, 100000, 0),
+                Gathered = o.Int("gathered", 0, 100000000, 0),
+                Techs = o.Int("techs", 0, 1000, 0),
+                Trained = o.Int("trained", 0, 1000000, 0),
+                MaxLost = o.Int("maxLost", 0, 100000, -1),
+            };
+            _db.Add(def);
         }
 
         private void ReadOmen(Obj o)

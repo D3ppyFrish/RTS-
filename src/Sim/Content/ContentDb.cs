@@ -29,6 +29,7 @@ public sealed class ContentDb
     private readonly List<RuinFindDef> _ruinFinds = new();
     private readonly List<BandDef> _bands = new();
     private readonly List<OmenDef> _omens = new();
+    private readonly List<AchievementDef> _achievements = new();
 
     internal ContentDb() { }
 
@@ -70,6 +71,8 @@ public sealed class ContentDb
     public IReadOnlyList<BandDef> Bands => _bands;
     /// <summary>The omens of the waking, in the data's order (see <see cref="OmenDef"/>, <see cref="World.OmenSystem"/>).</summary>
     public IReadOnlyList<OmenDef> Omens => _omens;
+    /// <summary>The achievements, in the data's order (see <see cref="AchievementDef"/>, <see cref="Achievements"/>).</summary>
+    public IReadOnlyList<AchievementDef> Achievements => _achievements;
 
     /// <summary>
     /// The side of the wild monsters (<see cref="Simulation.WildPlayer"/>): not a playable faction and not in
@@ -199,6 +202,12 @@ public sealed class ContentDb
     {
         def.Index = _omens.Count;
         _omens.Add(def);
+    }
+
+    internal void Add(AchievementDef def)
+    {
+        def.Index = _achievements.Count;
+        _achievements.Add(def);
     }
 
     internal void Add(RuinFindDef def)

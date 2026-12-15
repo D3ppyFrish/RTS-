@@ -1,0 +1,60 @@
+// Achievements (issue #407): goals earned across matches, checked for the player at the keyboard when a match ends
+// (they win, the match ends in a draw, or they are out). Test mode, the tutorial and watched replays earn none. The
+// game keeps what was earned on the player's PC (user://achievements.cfg). See Achievements.cs.
+// Everything an achievement asks for must hold at once; a field left out asks for nothing.
+//   name, description: as the list shows them (the description says how to earn it)
+//   icon: the picture shown for it (a UiIcons name; star if left out)
+//   win: true if the player must win the match
+//     way: with win, how: conquest (every rival out), dominion (the ancient sites) or ascendancy (a great work)
+//   faction: the faction the player must play (an id in factions.json)
+//   level: every computer rival plays at this level or harder: classic, easy, normal or hard (people count as any)
+//   rivals: at least this many rivals in the match
+//   minutes: the match ends (for the player) within this many minutes of match time
+//   kills, peakArmy, built, gathered, techs, trained: at least this many units killed, soldiers at once,
+//     buildings finished, goods gathered (all goods together), techs researched and units trained
+//   maxLost: at most this many finished buildings lost
+// The numbers are first guesses for playtesting.
+[
+  { "id": "first_victory", "name": "First victory", "icon": "crown", "win": true,
+    "description": "Win a match." },
+  { "id": "hard_victory", "name": "Master tactician", "icon": "shield", "win": true, "level": "hard",
+    "description": "Win a match where every computer rival plays at Hard." },
+  { "id": "last_standing", "name": "Last one standing", "icon": "horde", "win": true, "way": "conquest", "rivals": 3,
+    "description": "Win a free-for-all against three or more rivals by conquest." },
+  { "id": "dominion", "name": "Keeper of the sites", "icon": "ruin", "win": true, "way": "dominion",
+    "description": "Win by holding most of the ancient sites." },
+  { "id": "ascendancy", "name": "The great work", "icon": "dark_heart", "win": true, "way": "ascendancy",
+    "description": "Win with a great work standing in the deep caves." },
+  { "id": "swift_victory", "name": "Swift as the tide", "icon": "time", "win": true, "minutes": 25,
+    "description": "Win a match within 25 minutes." },
+  { "id": "not_one_stone", "name": "Not one stone", "icon": "wall", "win": true, "maxLost": 0,
+    "description": "Win without losing a single finished building." },
+
+  { "id": "win_settlers", "name": "Founders", "icon": "town_hall", "win": true, "faction": "settlers",
+    "description": "Win a match as the Settlers." },
+  { "id": "win_orcs", "name": "Warlord", "icon": "drum", "win": true, "faction": "orcs",
+    "description": "Win a match as the Orcs." },
+  { "id": "win_deepfolk", "name": "One mind", "icon": "swarm", "win": true, "faction": "deepfolk",
+    "description": "Win a match as the Deepfolk." },
+  { "id": "win_elves", "name": "Warden of the wood", "icon": "treant", "win": true, "faction": "elves",
+    "description": "Win a match as the Elves." },
+  { "id": "win_dwarves", "name": "Lord under the mountain", "icon": "hammer", "win": true, "faction": "dwarves",
+    "description": "Win a match as the Dwarves." },
+  { "id": "win_reptilians", "name": "Brood of the swamp", "icon": "raptor", "win": true, "faction": "reptilians",
+    "description": "Win a match as the Reptilians." },
+  { "id": "win_kage", "name": "Shadow master", "icon": "shadow_step", "win": true, "faction": "kage",
+    "description": "Win a match as Clan Kage." },
+  { "id": "win_fey", "name": "Old magic", "icon": "fairy_ring", "win": true, "faction": "fey",
+    "description": "Win a match as the Fey." },
+
+  { "id": "two_hundred_fallen", "name": "Two hundred fallen", "icon": "bow", "kills": 200,
+    "description": "Kill 200 units in one match." },
+  { "id": "great_host", "name": "A great host", "icon": "people", "peakArmy": 150,
+    "description": "Have 150 soldiers at once." },
+  { "id": "master_builder", "name": "Master builder", "icon": "bricks", "built": 100,
+    "description": "Finish 100 buildings in one match." },
+  { "id": "wealth_of_the_land", "name": "Wealth of the land", "icon": "gold", "gathered": 20000,
+    "description": "Gather 20,000 goods in one match." },
+  { "id": "scholar", "name": "Scholar", "icon": "star", "techs": 15,
+    "description": "Research 15 techs in one match." }
+]

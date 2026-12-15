@@ -34,6 +34,7 @@ scripts/ui-stampede-screenshots.sh    # scripted beast pen: Orc wolves penned, t
 scripts/ui-citystate-screenshots.sh   # scripted city-state: break the goblins' totem, hire goblins, a caravan trades, the ogres' hold, the kobolds' warren, the troll bridge, the centaur camp, the merfolk cove
 scripts/ui-keg-screenshots.sh         # scripted goblin keg bombers: an Orc stone wall, bombers sent at it blow up and topple a gap
 scripts/ui-match-screenshots.sh       # scripted match flow: start screen, surrender, defeat and its replay, victory
+scripts/ui-achievements-screenshots.sh # scripted achievements: a win against a Hard computer earns five, the end panel and the start screen's list show them
 scripts/ui-save-screenshots.sh        # scripted save and carry on: a match saved, Continue on the start screen plays it back to the same state, --load
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
@@ -149,6 +150,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
+(with relics, ruin finds, lost bands, omens and achievements in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and

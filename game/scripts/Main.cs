@@ -940,9 +940,11 @@ public partial class Main : Node3D
         GD.Print($"Match over at {time}: {title}, {outcome}; tick {_sim.Tick}, state hash {_sim.StateHash():X16}");
         if (_replayPath != null) GD.Print($"Replay saved to {_replayPath}");
 
+        var achievements = EarnAchievements(me);
+
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements);
         _endPanel.NewMatchPressed += NewMatch;
         _endPanel.WatchPressed += () =>
         {
@@ -955,6 +957,25 @@ public partial class Main : Node3D
         _endPanel.Closed += () => ShowEndPanel(false);
         _hud.MatchOver = true;
         ShowEndPanel(true);
+    }
+
+    /// <summary>
+    /// The achievements the match earned for the player at the keyboard (issue #407; see <see cref="Achievements"/>),
+    /// noted in <see cref="AchievementBook"/>, each with the day it was first earned or "New!". None for a watched
+    /// replay, the tutorial, or a match where a rival is played by nobody (no computer player and no person).
+    /// </summary>
+    private List<(Rts.Sim.Content.AchievementDef, string)> EarnAchievements(int me)
+    {
+        var shown = new List<(Rts.Sim.Content.AchievementDef, string)>();
+        if (_hud.Watching || _tutorial != null) return shown;
+        foreach (int p in _sim.Match.Players)
+            if (p != me && _session == null && _computer.Find(ai => ai.Player == p) == null) return shown;
+        var earned = Achievements.Earned(_sim, me, p => _computer.Find(ai => ai.Player == p)?.Level);
+        var fresh = AchievementBook.Record(earned);
+        foreach (var a in earned) shown.Add((a, fresh.Contains(a) ? "New!" : AchievementBook.EarnedOn(a) ?? ""));
+        if (earned.Count > 0)
+            GD.Print($"Achievements earned: {string.Join(", ", earned.ConvertAll(a => a.Id + (fresh.Contains(a) ? " (new)" : "")))}");
+        return shown;
     }
 
     /// <summary>Shows or hides the end of match panel; the HUD and the mouse and keyboard controls are off while it shows.</summary>
