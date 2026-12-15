@@ -825,6 +825,7 @@ public sealed class CommandLog
         ArmyGoal.Hold => "hold",
         ArmyGoal.GuardRoad => "guard-road",
         ArmyGoal.RaidCaravans => "raid-caravans",
+        ArmyGoal.DefendTowns => "defend-towns",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -835,6 +836,7 @@ public sealed class CommandLog
         "hold" => ArmyGoal.Hold,
         "guard-road" => ArmyGoal.GuardRoad,
         "raid-caravans" => ArmyGoal.RaidCaravans,
+        "defend-towns" => ArmyGoal.DefendTowns,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
 

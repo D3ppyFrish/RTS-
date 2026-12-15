@@ -1120,6 +1120,15 @@ give, right after automation each tick, so a replay gives the same orders again.
     fighting what it meets.
   - *Raid caravans*: it lies in wait at a spot, and falls on the enemy caravans and carts it sees within 24
     columns of it.
+  - *Defend the towns* (issue #415): it waits at a spot (its post). Once a second it looks at the player's towns: a
+    town is raided while an enemy unit the player can see (any unit or building of theirs seeing it will do) is
+    within 24 columns of one of their finished town halls, leaving out beaten monsters, a neutral city-state's guards
+    and wild game, as the town guard does. The army marches on the raider in that town nearest its main body (in
+    formation if it marches in one), fighting what it meets, and keeps marching on the next one until the town is
+    clear. It sees one raid off before it answers another: it keeps to the town it is defending while that town is
+    raided, and otherwise takes the raided town nearest its main body. A raid on a new town, or the last one over,
+    sends the whole main body at once, even those still marching. With every town clear it walks back to its post
+    and holds it, as an army holding a place does. The selection panel shows which town it is defending.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.

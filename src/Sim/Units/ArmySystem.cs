@@ -17,6 +17,11 @@ public enum ArmyGoal : byte
     GuardRoad,
     /// <summary>Raid caravans: wait at a spot and fall on the enemy caravans and carts that pass near it.</summary>
     RaidCaravans,
+    /// <summary>
+    /// Defend the towns (issue #415): wait at a spot, and march to whichever of the player's towns an enemy they can see
+    /// comes into; back to the spot once every town is clear.
+    /// </summary>
+    DefendTowns,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -47,7 +52,7 @@ public sealed class Army
     public int Id { get; internal set; }
     public int Owner { get; internal set; }
     public ArmyGoal Goal { get; internal set; }
-    /// <summary>The goal's spot (column X, Z): the town to attack, the place to hold, the road's first end, where to lie in wait.</summary>
+    /// <summary>The goal's spot (column X, Z): the town to attack, the place to hold, the road's first end, where to lie in wait or to wait for a raid.</summary>
     public int X { get; internal set; }
     public int Z { get; internal set; }
     /// <summary>The road's other end (<see cref="ArmyGoal.GuardRoad"/> only).</summary>
@@ -66,7 +71,10 @@ public sealed class Army
     /// <summary>Where the army's main body stands (column), as of its last step.</summary>
     public int PosX { get; internal set; }
     public int PosZ { get; internal set; }
-    /// <summary>The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or 0.</summary>
+    /// <summary>
+    /// The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or the town hall of the town it is
+    /// defending now (<see cref="ArmyGoal.DefendTowns"/>), or 0.
+    /// </summary>
     public int Target { get; internal set; }
     /// <summary>The most hit points the army has had since its goal was set or it last fell back (its full strength).</summary>
     public int Peak { get; internal set; }
@@ -121,7 +129,7 @@ internal struct ArmyMember
 
 /// <summary>
 /// Armies (issue #327): the player groups soldiers into an army and gives it a goal (attack a town, hold a place, guard
-/// a road, raid caravans) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
+/// a road, raid caravans, defend the towns) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
 /// toward its goal on its own. Once a second each army looks at its soldiers: those far from its main body walk out to
 /// it (reinforcements from a building rallied to the army, and the healed coming back); those badly hurt go home to the
 /// nearest town hall to heal and come back once they are fit; and the rest get the orders their goal needs whenever
@@ -148,6 +156,8 @@ public sealed class ArmySystem
     public const int HealedPercent = 90;
     /// <summary>An army that fell back goes out again once it has this many percent of its full strength.</summary>
     public const int ResumePercent = 90;
+    /// <summary>How far from one of the player's town halls (columns) an enemy counts as in the town, for an army defending the towns.</summary>
+    public const int DefendRadius = 24;
     /// <summary>The highest <see cref="Army.FallBack"/> a player can set.</summary>
     public const int MaxFallBack = 90;
 
@@ -373,6 +383,15 @@ public sealed class ArmySystem
             }
         }
 
+        if (a.Goal == ArmyGoal.DefendTowns)
+        {
+            // A raid on another town (or the last one over) sends the whole main body off at once, not only the idle.
+            var threat = Threat(a);
+            int hall = threat?.Hall.Id ?? 0;
+            if (hall != a.Target) a.Fresh = true;
+            a.Target = hall;
+            _raider = threat?.Raider ?? -1;
+        }
         bool fresh = a.Fresh;
         a.Fresh = false;
         // Reinforcements and the healed walk out to the main body.
@@ -521,6 +540,21 @@ public sealed class ArmySystem
                 if (go.Count > 0) March(a, go, a.X, a.Z, a.X2, a.Z2);
                 break;
             }
+            case ArmyGoal.DefendTowns:
+            {
+                if (_raider >= 0)
+                {
+                    int rx = u.X[_raider].FloorToInt(), rz = u.Z[_raider].FloorToInt();
+                    March(a, body, rx, rz, rx + rx - a.PosX, rz + rz - a.PosZ);
+                    break;
+                }
+                // Every town is clear: back to the post, as an army holding a place.
+                var go = new List<int>();
+                foreach (int i in body)
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
+                if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                break;
+            }
             case ArmyGoal.RaidCaravans:
             {
                 var go = new List<int>();
@@ -614,6 +648,56 @@ public sealed class ArmySystem
             bestD = d;
         }
         return best;
+    }
+
+    /// <summary>The raider (index) the army defending the towns marches at this step, or -1 (set by <see cref="StepArmy"/>).</summary>
+    private int _raider = -1;
+
+    /// <summary>
+    /// For an army defending the towns: the player's town under attack and the raider in it to march at, or null if
+    /// every town is clear. A town is under attack while an enemy unit the player can see (not a beaten monster, a
+    /// neutral city-state's guard or wild game, which everyone leaves alone) is within <see cref="DefendRadius"/>
+    /// columns of one of their finished town halls. The army keeps to the town it is defending while that town is
+    /// under attack; otherwise it takes the town nearest its main body (ties to the lower id). The raider is the one in
+    /// that town nearest the main body (ties to the lower id).
+    /// </summary>
+    private (Building Hall, int Raider)? Threat(Army a)
+    {
+        var u = U;
+        Building? hall = null;
+        int raider = -1;
+        long hallD = long.MaxValue, raiderD = long.MaxValue;
+        foreach (var b in _sim.Buildings.All)
+        {
+            if (b.Owner != a.Owner || !b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
+            bool kept = b.Id == a.Target;
+            long hd = kept ? -1 : b.CentreDistance2(a.PosX, a.PosZ);
+            if (hd >= hallD) continue;
+            int best = -1;
+            long bestD = long.MaxValue;
+            for (int t = 0; t < u.Count; t++)
+            {
+                if (!Raider(a.Owner, t)) continue;
+                int tx = u.X[t].FloorToInt(), tz = u.Z[t].FloorToInt();
+                if (b.ColumnDistance(tx, tz) > DefendRadius || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+                long d = Dist2(tx, tz, a.PosX, a.PosZ);
+                if (d > bestD || d == bestD && u.Id[t] > u.Id[best]) continue;
+                best = t;
+                bestD = d;
+            }
+            if (best < 0) continue;
+            (hall, hallD, raider, raiderD) = (b, hd, best, bestD);
+        }
+        return hall == null ? null : (hall, raider);
+    }
+
+    /// <summary>True if unit t is an enemy of the player's worth defending a town against.</summary>
+    private bool Raider(int player, int t)
+    {
+        var u = U;
+        if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || !_sim.Truces.Hostile(player, u.Owner[t])) return false;
+        if (u.Town[t] != 0 && u.Owner[t] == Simulation.WildPlayer) return false; // a neutral city-state's guard
+        return !_sim.Content.Units[u.Def[t]].IsGame;
     }
 
     // --- Calls -------------------------------------------------------------------------------------

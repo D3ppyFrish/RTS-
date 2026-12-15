@@ -172,6 +172,68 @@ public class ArmyTests
     }
 
     [Fact]
+    public void AnArmyDefendingTheTownsMarchesToARaidedTownAndGoesBackToItsPost()
+    {
+        var (sim, _, men) = Home(6);
+        var far = Place(sim, 0, "town_hall", 96, 96);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.DefendTowns, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+        Assert.Equal(0, army.Target);
+
+        int raider = sim.SpawnUnit(1, "spearman", 104, 90);
+        sim.Schedule(sim.Tick, new AttackBuildingCommand(1, new[] { raider }, far.Id));
+        RunUntil(sim, () => army.Target == far.Id, 2 * Tps, "the army answers the raid on the far town");
+        RunUntil(sim, () => men.Any(id => Within(sim, id, 104, 90, 12)), 120 * Tps, "the army reaches the far town");
+        RunUntil(sim, () => !sim.Units.Exists(raider), 120 * Tps, "the raider is killed");
+        Assert.NotNull(sim.Buildings.Get(far.Id));
+        RunUntil(sim, () => army.Target == 0, 2 * Tps, "the town is clear");
+        RunUntil(sim, () => army.Members.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 120 * Tps,
+            "the army is back at its post");
+        Assert.Equal(ArmyGoal.DefendTowns, army.Goal);
+    }
+
+    [Fact]
+    public void AnArmyDefendingTheTownsLeavesEnemiesOutsideThemAlone()
+    {
+        var (sim, hall, men) = Home(6);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.DefendTowns, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+
+        // Out in the open, well clear of the town: not a raid, so the army stays put.
+        int wanderer = sim.SpawnUnit(1, "spearman", 70, 70);
+        Assert.True(hall.ColumnDistance(70, 70) > ArmySystem.DefendRadius);
+        sim.Run(15 * Tps);
+        Assert.Equal(0, army.Target);
+        Assert.True(sim.Units.Exists(wanderer));
+        Assert.All(men, id => Assert.True(Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)));
+    }
+
+    [Fact]
+    public void AnArmyDefendingTheTownsKeepsToTheTownItDefendsUntilItIsClear()
+    {
+        var (sim, home, men) = Home(6);
+        var far = Place(sim, 0, "town_hall", 96, 96);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.DefendTowns, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+
+        int first = sim.SpawnUnit(1, "spearman", 104, 90);
+        RunUntil(sim, () => army.Target == far.Id, 2 * Tps, "the army answers the raid on the far town");
+        sim.Run(3 * Tps);
+
+        // A second raid on the home town, nearer the army: it still sees the first one off before turning back.
+        int second = sim.SpawnUnit(1, "spearman", 6, 30);
+        Assert.True(home.ColumnDistance(6, 30) <= ArmySystem.DefendRadius);
+        sim.Run(3 * Tps);
+        Assert.Equal(far.Id, army.Target);
+        RunUntil(sim, () => !sim.Units.Exists(first), 120 * Tps, "the first raider is killed");
+        RunUntil(sim, () => army.Target == home.Id, 2 * Tps, "then it turns to the home town");
+        RunUntil(sim, () => !sim.Units.Exists(second), 120 * Tps, "the second raider is killed");
+    }
+
+    [Fact]
     public void ABuildingRalliedToTheArmySendsItsRecruitsOutToIt()
     {
         var (sim, hall, men) = Home(4);
@@ -275,6 +337,7 @@ public class ArmyTests
         log.Add(1, new ArmyCommand(0, new[] { 1, 2 }, 0));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.GuardRoad, 10, 10, 40, 10));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.AttackTown, 90, 40));
+        log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.DefendTowns, 30, 30));
         log.Add(3, new ArmySetupCommand(0, 1, false, UnitStance.Retreat, 30));
         log.Add(4, new ArmyCallCommand(0, 1, ArmyCall.Abilities));
         log.Add(5, new ArmyRallyCommand(0, 4, 1));
