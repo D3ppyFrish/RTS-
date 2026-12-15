@@ -4,6 +4,8 @@
 # as a crashed game or a lost connection would: the host plays on without waiting and shows the time the player has
 # to rejoin. A third window joins the same host under the same name: it gets the match so far, plays it through to
 # catch up, and plays on. The host then pauses, and both must stop at the same tick with the same state hash.
+# The rejoined window stays until the host has printed its paused state: leaving sooner would make the host see the
+# player as away again in that print.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-rejoin-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -57,6 +59,7 @@ waitnet paused
 wait 5
 print
 shot $OUT/ui-rejoin-back-client.png
+waitfile $OUT/ui-rejoin-back-host.png
 "
 ARGS=(--seed=7 --world=256x64x256 --automation=off)
 run() { xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-driver opengl3 -- "$@"; }
