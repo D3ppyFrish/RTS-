@@ -328,13 +328,15 @@ public sealed record TunnelCommand(int PlayerId, int[] Units, int X, int Y, int 
 /// The workers and sappers among the units dig out the area of columns (X1, Z1) to (X2, Z2) down to level Y:
 /// once it is done, units there stand at level Y. It is dug a layer at a time from the top, leaving a stair
 /// along one edge (see <see cref="Economy.DigArea"/>). Workers carry what they dig to storage; sappers dig
-/// faster and leave it. Other units ignore it.
+/// faster and leave it. Other units ignore it. The top is the area's highest ground; with <paramref name="Top"/>
+/// (0 or more) it is that level instead, so that a room can be dug out under the land (in a cave), from level Top down
+/// to level Y, leaving the rock over it.
 /// </summary>
-public sealed record DigAreaCommand(int PlayerId, int[] Units, int X1, int Z1, int X2, int Z2, int Y) : UnitsCommand(PlayerId, Units)
+public sealed record DigAreaCommand(int PlayerId, int[] Units, int X1, int Z1, int X2, int Z2, int Y, int Top = -1) : UnitsCommand(PlayerId, Units)
 {
     public bool Equals(DigAreaCommand? other) =>
-        base.Equals(other) && X1 == other!.X1 && Z1 == other.Z1 && X2 == other.X2 && Z2 == other.Z2 && Y == other.Y;
-    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), X1, Z1, X2, Z2, Y);
+        base.Equals(other) && X1 == other!.X1 && Z1 == other.Z1 && X2 == other.X2 && Z2 == other.Z2 && Y == other.Y && Top == other.Top;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), X1, Z1, X2, Z2, Y, Top);
 }
 
 /// <summary>

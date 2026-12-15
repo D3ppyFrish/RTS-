@@ -442,8 +442,9 @@ public sealed partial class AiPlayer
         }
         if (Smart) SaveForBarracks(sim, barracks, site);
 
-        // Research, one tech at a time, in order (the smart levels: with the discovery techs it has opened, see InLine).
-        if (econ.Researching(Player) == null)
+        // Research, one tech at a time, in order (the smart levels: with the discovery techs it has opened, see InLine),
+        // its great work's first once it goes for one (AiPlayer.Ascend.cs).
+        if (!AscendResearch(sim, hall, true, issue) && econ.Researching(Player) == null)
         {
             foreach (string id in InLine(sim, TechOrder))
             {
@@ -492,6 +493,7 @@ public sealed partial class AiPlayer
         if (Smart) Foresting(sim, hall, issue);
         if (Smart) PassMines(sim, hall, issue);
         if (Smart) SmartEconomy(sim, hall, issue);
+        if (Skilled) Ascend(sim, hall, NearestEnemy(sim, Middle(hall).X, Middle(hall).Z, DefendRadius, soldiersOnly: true) < 0, issue); // its own great work (AiPlayer.Ascend.cs)
         Market(sim, hall, true, issue); // a market by its town hall, selling its surplus and buying what it is short on (AiPlayer.Market.cs)
     }
 
@@ -535,7 +537,7 @@ public sealed partial class AiPlayer
         {
             if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Role != UnitRole.Worker) continue;
             workers++;
-            if (_passMiners.Contains(u.Id[i])) continue; // kept digging the pass's seams
+            if (_passMiners.Contains(u.Id[i]) || AtHall(u.Id[i])) continue; // kept digging the pass's seams, or at its hall
             if (u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Wood)
             {
                 onWood++;
@@ -682,6 +684,7 @@ public sealed partial class AiPlayer
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Role != UnitRole.Worker) continue;
+            if (pass > 0 && AtHall(u.Id[i])) continue;
             bool food = OnFood(u, i);
             if (pass == 0)
             {
@@ -759,6 +762,7 @@ public sealed partial class AiPlayer
     private void Keep(Simulation sim)
     {
         Array.Clear(_keep);
+        KeepForHall(sim);
         var econ = sim.Economy;
         var farm = FirstBuilding(sim, BuildingKind.Farm);
         if (farm == null || econ.Stock(Player, Good.Food) >= 100) return;

@@ -132,7 +132,7 @@ public sealed partial class AiPlayer
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Role != UnitRole.Worker) continue;
-            if (_masons.Contains(u.Id[i])) continue;
+            if (_masons.Contains(u.Id[i]) || AtHall(u.Id[i])) continue;
             long dx = u.X[i].FloorToInt() - x, dz = u.Z[i].FloorToInt() - z, d2 = dx * dx + dz * dz;
             int at = n < BreachParty ? n++ : BreachParty;
             if (at == BreachParty && d2 >= best[BreachParty - 1]) continue;

@@ -3397,7 +3397,8 @@ public partial class PlayerControl : Node
             var diggers = OwnDiggers();
             if (diggers.Count > 0)
             {
-                _sim.Schedule(_sim.Tick, new DigAreaCommand(LocalPlayer, diggers.ToArray(), _digX, _digZ, x2, z2, _digLevel - DigDepth));
+                _sim.Schedule(_sim.Tick, new DigAreaCommand(LocalPlayer, diggers.ToArray(), _digX, _digZ, x2, z2, _digLevel - DigDepth,
+                    DigUnderLand ? _digLevel : -1));
                 _rings.ShowMarker(new Vector3((_digX + x2) / 2f + 0.5f, _digLevel, (_digZ + z2) / 2f + 0.5f) * ChunkMesher.BlockSize,
                     SelectionRenderer.Work);
             }
@@ -3418,15 +3419,22 @@ public partial class PlayerControl : Node
         return true;
     }
 
+    /// <summary>
+    /// True while the drag started under the land (on a cave's floor, with the height slice cutting the land away): the
+    /// area is then dug out from the level where it started, as a room under the rock (see <see cref="DigAreaCommand.Top"/>).
+    /// </summary>
+    private bool DigUnderLand => Walk.GroundLevel(World, _digX, _digZ) > _digLevel;
+
     private void UpdateDigPreview()
     {
         _digPreview.Clear();
         if (Tool != ToolMode.Dig || !_digDragging || !DigCorner(out int x2, out int z2)) return;
         var w = World;
+        bool under = DigUnderLand;
         for (int z = Math.Min(_digZ, z2); z <= Math.Max(_digZ, z2); z++)
         for (int x = Math.Min(_digX, x2); x <= Math.Max(_digX, x2); x++)
         {
-            int y = Walk.GroundLevel(w, x, z);
+            int y = under ? Walk.StandLevelAtOrBelow(w, x, z, _digLevel) : Walk.GroundLevel(w, x, z);
             if (y >= 1) _digPreview.Add((x, y, z));
         }
     }

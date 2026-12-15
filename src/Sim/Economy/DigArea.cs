@@ -25,7 +25,10 @@ public sealed class DigArea
     public int Z2 { get; }
     /// <summary>The level units stand at once the area is dug out; blocks below it stay.</summary>
     public int FloorY { get; }
-    /// <summary>The highest ground level (where a unit stands) in the area when it was marked out.</summary>
+    /// <summary>
+    /// The highest ground level (where a unit stands) in the area when it was marked out; or, for a room dug out under
+    /// the land, the level it was marked out from (see <see cref="DigAreaCommand.Top"/>): nothing over it is dug.
+    /// </summary>
     public int TopY { get; }
     /// <summary>The stair runs along X (in row Z1), or along Z (in column X1) when the area is deeper in Z.</summary>
     public bool StairAlongX { get; }

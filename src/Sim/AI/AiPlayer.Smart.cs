@@ -646,6 +646,7 @@ public sealed partial class AiPlayer
         DuskTreeStep(sim, hall, home, GuardPercent, issue);
         Groves(sim, hall, home, issue);
         SiteStep(sim, hall, home, GuardPercent, issue);
+        HallGuardStep(sim, hall, home, GuardPercent, issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, GuardPercent, issue);
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);

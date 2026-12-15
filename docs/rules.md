@@ -106,8 +106,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     captured and burned like any good. **Stone towers** are built of it (60 cut stone and 20 wood) and so are the
     **great works** (150 of their 300 stone is cut stone), so a town that wants either needs a mason's yard first.
     Stone walls, facings and gates are still laid with plain stone.
-  - Computer players do not build great works; Hard builds a mason's yard for the stone towers it puts over its
-    watchtowers (see Computer players). From Easy up they build a sawmill for the planks of a
+  - Computer players build a mason's yard for their great work from Normal up (see Ascendancy and great works), and
+    Hard for the stone towers it puts over its watchtowers (see Computer players). From Easy up they build a sawmill for the planks of a
     siege workshop and its catapults, a dock, or a bridge over the water on the way to the enemy (see Computer players). All numbers are first guesses for playtesting.
 - **Crystal, shrines and mana** (`ManaTests`; the design doc's Resources table: crystal from the deep caverns,
   channelled into mana at a shrine): crystal grows on the cavern walls (`BlockType.Crystal`). Workers dig it like
@@ -619,6 +619,13 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   gathering; plain ground is just dug away. Sappers dig twice as fast and leave everything. Blocks under
   buildings and roads are left. Units following a path no longer drop more than a level into a column
   that is not on their way, so they don't slip into a pit when cutting a corner along its rim.
+  - **Under the land** (`DigAreaCommand.Top`): an area can be dug out of a cave's floor and walls as a room under
+    the rock, from a level given (its top, at most 16 over the floor) down to its floor, rather than from the top of
+    the land, which is usually far too high over a cave for a dig area. Nothing over the top is dug, so the cave's
+    roof stays. The dig tool does this when the drag starts under the land (on a cave's floor with the height slice
+    cutting the land away): the top is the level where the drag started, as on open ground, and the preview shows
+    the cave's floor. It is how a hall is dug out in the deep caves for a great work. Logged as a last number on the
+    `dig-area` line (older logs, without it, play as before).
 - **Walls and gates** (`WallCommand`, `EconomySystem.Walls.cs`): a wall is laid along a straight line, one
   building per column, paid for column by column until the goods run out. Workers build it a column at a
   time and move on to the next unfinished column nearby. A block of
@@ -2950,8 +2957,24 @@ entry is the tech, the goods and the trip into the deep caves.
 - **Computer players** (`AI/AiPlayer.GreatWorks.cs`), from Easy up: while a rival's great work stands finished,
   every soldier at home they can spare goes to bring it down (`AttackBuildingCommand`), keeping only the least guard
   (2) home unless enemy soldiers are near the town hall, and those that strayed are sent at it again every few
-  seconds; once it is down they come home. They do not build great works of their own yet. The classic level
-  leaves them be.
+  seconds; once it is down they come home. The classic level leaves them be.
+- **Computer players' own great works** (`AI/AiPlayer.Ascend.cs`, tests in `AiAscendTests`), from Normal up: from 25
+  minutes into the match (Hard 20; `AscendTicks`, `HardAscendTicks`) the final tech is the first thing they research,
+  and what it still needs before it, saving up for each. Once it is being researched they pick a hall: the chamber of
+  the deep caves' upper level nearest their town hall within 240 columns that they have seen, with no crawler nest
+  they have not cleared and no city-state's town within 40 columns, and away from the heart and the corrupted
+  ground; in it, the floor within 16 columns of its middle that takes the fewest blocks dug for the great work to
+  stand clear, with a column round it as high as a unit for its builders: solid ground under all of it, bumps,
+  stumps and spikes no more than 3 high (what diggers on the floor reach) and open cave over them (a giant
+  mushroom is felled by its foot), and no water or lava within 3 columns. Four workers (taken off automation) put up a storehouse in the
+  chamber by it, for what they dig, then dig it out (see Dig areas: under the land); a chamber whose hall cannot be dug clear in 10 minutes, or with two dig areas, is
+  left alone and the next tried. They lay out a mason's yard if they have none and keep a worker cutting stone there
+  until they have the great work's cut stone, and save up for the great work (once the hall is dug its cost is kept
+  back ahead of everything else they spend on): their market buys the crystal and
+  gold they lack, a mountain pass's gold seams are mined for it, and while they wait the diggers dig crystal, then
+  gold, from the chamber round the hall. With the tech and the goods they lay it out on the hall's floor and the
+  diggers build it; once it stands they go back to their usual work. From the moment the hall is dug until the great
+  work is gone, 6 soldiers (Hard 8) they can spare beyond the guard stand before its front. Easy does not build great works.
 - **In the game**: the top bar's crown button shows the great work nearest winning ("Orcs win in 4:12") or, before
   one is finished, who is building one ("Building the Hall of Legends"); clicking it, or a great work's alert, looks
   at it, with the height slice cutting the land over it away. The end of match panel says when a match was won by a
