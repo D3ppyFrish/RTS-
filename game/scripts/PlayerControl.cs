@@ -4318,7 +4318,7 @@ public partial class PlayerControl : Node
                $"sites_left={_sim.Sites.TicksLeft} sites_claim={_sim.Ruins.Ruins.Max(r => (int?)r.Claim) ?? 0} " +
                $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} " +
                $"planks={stock[(int)Good.Planks]} sawmills={OwnWorkshops(Good.Planks)} sawyers={WorkshopWorkers(Good.Planks)} " +
-               $"cut_stone={stock[(int)Good.CutStone]} mason_yards={OwnWorkshops(Good.CutStone)} masons={WorkshopWorkers(Good.CutStone)} " +
+               $"cut_stone={stock[(int)Good.CutStone]} herbs={stock[(int)Good.Herbs]} picking_herbs={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Herb)} herbal_heals={(_sim.Combat.HealsWithHerbs(LocalPlayer) ? 1 : 0)} mason_yards={OwnWorkshops(Good.CutStone)} masons={WorkshopWorkers(Good.CutStone)} " +
                $"shrines={OwnKind(BuildingKind.Shrine)} keepers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Haul && _sim.Buildings.Get(u.JobTarget[i])?.Def.Kind == BuildingKind.Shrine)} " +
                $"farms={OwnKind(BuildingKind.Farm)} barracks={OwnKind(BuildingKind.Barracks)} storehouses={OwnKind(BuildingKind.Storehouse)} " +
                $"catapults={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].Id == "catapult")} " +

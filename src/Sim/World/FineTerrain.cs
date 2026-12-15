@@ -27,7 +27,7 @@ public static class FineTerrain
 
     /// <summary>Blocks that make up the ground's height: solid, and neither a plant nor drawn as fine voxels.</summary>
     public static bool IsTerrain(BlockType t) =>
-        BlockInfo.IsSolid(t) && t != BlockType.BerryBush && !StructureDetail.IsDetailed(t);
+        BlockInfo.IsSolid(t) && !BlockInfo.IsBush(t) && !StructureDetail.IsDetailed(t);
 
     /// <summary>The finer world of <paramref name="coarse"/>, as it is now.</summary>
     public static VoxelWorld Build(VoxelWorld coarse)

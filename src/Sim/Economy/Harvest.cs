@@ -22,6 +22,8 @@ public static class Harvest
     public const int PlantSearchHeight = 4;
     /// <summary>Food from picking one berry bush.</summary>
     public const int FoodPerBush = 5;
+    /// <summary>Herbs from picking one herb plant (<see cref="BlockType.Herb"/>).</summary>
+    public const int HerbsPerPlant = 5;
     /// <summary>
     /// Wood from clearing one block of tree rubble. A felled tree lands as one block of rubble for each
     /// block of its trunk, so a tree gives twice what its trunk alone would (one wood a block).
@@ -31,7 +33,7 @@ public static class Harvest
     /// <summary>True if a worker can dig, chop or pick this block. Buildings and roads are not dug this way.</summary>
     public static bool CanGather(BlockType b) => b is BlockType.Grass or BlockType.Gloom or BlockType.Soil or BlockType.Sand
         or BlockType.Mud or BlockType.Bog or BlockType.Crust or BlockType.Quicksand or BlockType.Scree or BlockType.LooseRock or BlockType.Stone or BlockType.IronOre or BlockType.Coal or BlockType.Crystal
-        or BlockType.GoldOre or BlockType.BerryBush or BlockType.CharredWood || BlockInfo.IsTrunk(b) || BlockInfo.IsLeaves(b) || BlockInfo.IsRubble(b);
+        or BlockType.GoldOre or BlockType.BerryBush or BlockType.Herb or BlockType.CharredWood || BlockInfo.IsTrunk(b) || BlockInfo.IsLeaves(b) || BlockInfo.IsRubble(b);
 
     /// <summary>The good a block gives, if any. Plain ground is only dug away.</summary>
     public static bool Yields(BlockType b, out Good good)
@@ -46,6 +48,7 @@ public static class Harvest
             case BlockType.Crystal: good = Good.Crystal; return true;
             case BlockType.GoldOre: good = Good.Gold; return true;
             case BlockType.BerryBush: good = Good.Food; return true;
+            case BlockType.Herb: good = Good.Herbs; return true;
             // Rubble gives back what it was made of.
             case BlockType.StoneRubble: good = Good.Stone; return true;
             case BlockType.OreRubble: good = Good.IronOre; return true;
@@ -62,6 +65,7 @@ public static class Harvest
     public static int Amount(BlockType b) => b switch
     {
         BlockType.BerryBush => FoodPerBush,
+        BlockType.Herb => HerbsPerPlant,
         BlockType.TreeRubble => WoodPerTreeRubble,
         BlockType.CharredWood => World.FireSystem.CharcoalPerStump,
         _ => 1,
@@ -91,7 +95,7 @@ public static class Harvest
         BlockType.Coal => 25,
         BlockType.Crystal => 50,
         BlockType.GoldOre => 50,
-        BlockType.BerryBush => 33,
+        BlockType.BerryBush or BlockType.Herb => 33,
         _ when BlockInfo.IsTrunk(b) => 17,
         _ when BlockInfo.IsRubble(b) => 8,
         _ => 12,
@@ -108,7 +112,7 @@ public static class Harvest
         BlockType.Coal => 30,
         BlockType.Crystal => 60,
         BlockType.GoldOre => 60,
-        BlockType.BerryBush => 40,
+        BlockType.BerryBush or BlockType.Herb => 40,
         _ when BlockInfo.IsTrunk(b) => 20,
         _ when BlockInfo.IsRubble(b) => 10,
         _ => 15,
@@ -120,10 +124,10 @@ public static class Harvest
     /// Digging plain ground is a one-off.
     /// </summary>
     public static bool Repeats(BlockType b) => b is BlockType.Stone or BlockType.IronOre or BlockType.Coal or BlockType.Crystal or BlockType.GoldOre
-        or BlockType.BerryBush or BlockType.CharredWood || BlockInfo.IsTrunk(b) || BlockInfo.IsRubble(b);
+        or BlockType.BerryBush or BlockType.Herb or BlockType.CharredWood || BlockInfo.IsTrunk(b) || BlockInfo.IsRubble(b);
 
-    /// <summary>Taken whole and carried away in one load (a bush), rather than a block at a time.</summary>
-    public static bool Bulk(BlockType b) => b is BlockType.BerryBush;
+    /// <summary>Taken whole and carried away in one load (a bush or a herb plant), rather than a block at a time.</summary>
+    public static bool Bulk(BlockType b) => BlockInfo.IsBush(b);
 
     /// <summary>
     /// The levels a target spans in its column: a tree trunk from base to top, otherwise just the block.
@@ -467,7 +471,7 @@ public static class Harvest
     private static bool FindNext(VoxelWorld w, BlockType kind, int x, int y, int z, HashSet<long> claimed,
         bool openOnly, out int nx, out int ny, out int nz)
     {
-        bool plant = kind is BlockType.Wood or BlockType.BerryBush;
+        bool plant = kind == BlockType.Wood || BlockInfo.IsBush(kind);
         int radius = plant ? PlantSearchRadius : SearchRadius, height = plant ? PlantSearchHeight : SearchRadius;
         var shell = new List<(int D2, int X, int Y, int Z)>();
         for (int r = 0; r <= radius; r++)

@@ -45,7 +45,7 @@ public partial class TestPanel : CanvasLayer
     public static readonly BlockType[] BrushBlocks =
     {
         BlockType.Stone, BlockType.Soil, BlockType.Grass, BlockType.Sand, BlockType.Mud, BlockType.IronOre, BlockType.Coal, BlockType.GoldOre,
-        BlockType.Crystal, BlockType.BerryBush, BlockType.Water, BlockType.Lava, BlockType.Air,
+        BlockType.Crystal, BlockType.BerryBush, BlockType.Herb, BlockType.Water, BlockType.Lava, BlockType.Air,
     };
 
     /// <summary>Raised by Save: the match is to be saved as a scenario.</summary>

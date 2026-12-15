@@ -252,6 +252,7 @@ public sealed partial class CombatSystem
         HashScent(Mix);
         HashTrails(Mix);
         HashScouting(Mix);
+        HashHerbs(Mix);
         return h;
     }
 
@@ -1533,7 +1534,7 @@ public sealed partial class CombatSystem
             u.StopBleeding(best); // a healer stems every bleeding wound at once
             u.Poisoned[best] = u.PoisonRate[best] = u.NumbPace[best] = 0; // and draws out the poison
             Cure(best); // and the plague (CombatSystem.Plague.cs)
-            u.Hp[best] = Math.Min(bestMax, u.Hp[best] + _sim.DuskTree.HealOf(i));
+            u.Hp[best] = Math.Min(bestMax, u.Hp[best] + HealGiven(i)); // twice as much with herbs in storage (CombatSystem.Herbs.cs)
             Mend(best, u.Hp[best] - was, u.Hp[best] >= bestMax);
         }
     }

@@ -383,6 +383,7 @@ public static class ChunkMesher
         BlockType.Scree => new Color(0.69f, 0.66f, 0.6f), // scree: pale, dusty broken stones at a cliff's foot, warmer and lighter than the rock face
         BlockType.LooseRock => new Color(0.48f, 0.36f, 0.27f), // loose rock: dark, weathered boulders perched on the brink
         BlockType.BerryBush => new Color(0.75f, 0.15f, 0.3f),
+        BlockType.Herb => new Color(0.56f, 0.8f, 0.42f), // a herb plant: fresh, pale green, brighter than any leaves or the swamp's mud
         BlockType.Planks => new Color(0.72f, 0.54f, 0.32f),
         BlockType.Thatch => new Color(0.8f, 0.69f, 0.38f),
         BlockType.RoofTile => new Color(0.64f, 0.29f, 0.21f),

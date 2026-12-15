@@ -424,7 +424,9 @@ public partial class Hud : CanvasLayer
 
         foreach (var good in Goods.All)
         {
-            _stockLabels[(int)good] = Stat(row, UiIcons.For(good), Goods.Name(good));
+            _stockLabels[(int)good] = Stat(row, UiIcons.For(good), good == Good.Herbs
+                ? $"Herbs: picked from herb plants in the swamps. While you have some, your healers heal twice as much, using up a herb every {Rts.Sim.Units.CombatSystem.HealsPerHerb} heals"
+                : Goods.Name(good));
             if (good != Good.Food) continue;
             // Beside the food stock: food gained or lost a minute.
             _foodRateLabel = MakeLabel("", 16);
@@ -4404,6 +4406,7 @@ public partial class Hud : CanvasLayer
         {
             BlockType.Wood => "chopping wood",
             BlockType.BerryBush => "picking berries",
+            BlockType.Herb => "picking herbs",
             BlockType.Stone or BlockType.LooseRock => "quarrying stone",
             BlockType.IronOre => "mining iron ore",
             BlockType.Coal => "mining coal",
