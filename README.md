@@ -283,7 +283,10 @@ one `--levels`). `scripts/net-match.sh` runs them on localhost; CI plays three P
 In the game, `--net-host` (with `--net-port=N` and `--net-peers=N`) opens the host's lobby and starts once that many are
 in, and `--net-join=ADDR[:PORT]` joins, as `scripts/ui-net-screenshots.sh` does. Joining a match that has started
 under the name of a player whose connection was lost rejoins it (issue #400), as `scripts/ui-rejoin-screenshots.sh`
-does.
+does. Spectators (issue #409): `--net-watch=ADDR:PORT` watches the match there, in the match runner (with
+`--watch-after=SECONDS` to come late) and in the game; `NET_WATCHERS=N scripts/net-match.sh` adds N late spectators,
+who must end on the players' hash (CI adds one), and `scripts/ui-watch-screenshots.sh` has a spectator come late,
+catch up, and pause with the players.
 
 ### Scripted input
 

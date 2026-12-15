@@ -20,15 +20,17 @@ public partial class Main
     /// <summary>
     /// Shows the lobby: hosting <paramref name="setup"/>'s match (on --net-port or the usual port), or with
     /// <paramref name="joinAddress"/> joining someone else's. With <paramref name="autoStart"/> (scripted tests), the
-    /// host starts the match by itself once that many have joined.
+    /// host starts the match by itself once that many have joined. With <paramref name="watch"/> this PC comes to
+    /// watch the match at <paramref name="joinAddress"/> as a spectator (issue #409).
     /// </summary>
-    private void ShowLobby(MatchSetup setup, string? joinAddress, int autoStart = 0)
+    private void ShowLobby(MatchSetup setup, string? joinAddress, int autoStart = 0, bool watch = false)
     {
         _startScreen?.QueueFree();
         _startScreen = null;
         var lobby = new NetLobby { Name = "NetLobby", AutoStart = autoStart };
         AddChild(lobby);
-        if (joinAddress != null) lobby.InitJoin(_content, setup, joinAddress);
+        if (watch) joinAddress ??= _args.TryGetValue("net-watch", out var at) && at != "true" ? at : "127.0.0.1";
+        if (joinAddress != null) lobby.InitJoin(_content, setup, joinAddress, watch);
         else
         {
             int port = _args.TryGetValue("net-port", out var ps) && int.TryParse(ps, out var p) ? p : TcpHost.DefaultPort;
@@ -74,8 +76,13 @@ public partial class Main
         // A player coming back after a lost connection (issue #400) plays the match through from the start first.
         _session = new LockstepSession(_sim, net.Link, net.Setup, net.Link is TcpJoin { Rejoin: > 0 } back ? back.Rejoin : 0);
         _clock.Session = _session;
-        GD.Print($"Networked match: peer {_session.Peer} of {net.Setup.Peers}, playing {string.Join(", ", _session.Controlled)}");
+        GD.Print(_session.Watching
+            ? $"Networked match: watching as peer {_session.Peer}, {net.Setup.Peers} PCs playing"
+            : $"Networked match: peer {_session.Peer} of {net.Setup.Peers}, playing {string.Join(", ", _session.Controlled)}");
     }
+
+    /// <summary>True when this PC watches a networked match as a spectator (issue #409), playing no side.</summary>
+    private bool Spectating => _session is { Watching: true };
 
     /// <summary>In a networked match, only this PC's own players are played by its computer players.</summary>
     private bool PlaysHere(int player) => _session == null || _session.Controlled.Contains(player);
@@ -168,6 +175,9 @@ public partial class Main
 
     /// <summary>For scripted tests: true in a networked match this PC plays along with, not catching up after a rejoin.</summary>
     public bool NetCaughtUp => _session is { CatchingUp: false };
+
+    /// <summary>For scripted tests: true while this PC watches a networked match as a spectator, caught up with it.</summary>
+    public bool NetWatching => _session is { Watching: true, CatchingUp: false };
 
     /// <summary>For scripted tests: messages in a networked match's chat so far.</summary>
     public int NetChatCount => _session?.Chat.Count ?? 0;

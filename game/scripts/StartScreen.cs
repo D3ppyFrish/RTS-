@@ -40,7 +40,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// again from the end of a match. Its controls are named for scripted input: start_ plus the faction id (start_settlers,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
-/// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer;
+/// start_automation, start_test, start_button and start_quit; start_host, start_join_address, start_join and start_watch (issue #409) for multiplayer;
 /// start_editor for the map editor (issue #389); save_continue_N for a saved game and replay_watch_N for a replay; start_tutorial for the tutorial (issue #402); start_achievements for the Achievements list (issue #407). The Map list (start_size) holds the generated sizes, then every saved
 /// handmade map (see <see cref="ShowMaps"/>): picking one gives the match as many sides as the map has starts.
 /// </summary>
@@ -71,6 +71,9 @@ public partial class StartScreen : CanvasLayer
 
     /// <summary>Join was pressed, with the host's address as typed (an address or name, and :port if not the usual one) and the choices here.</summary>
     public event Action<string, MatchSetup>? JoinPressed;
+
+    /// <summary>Watch was pressed (issue #409): watch the match hosted at the address as typed, as a spectator.</summary>
+    public event Action<string, MatchSetup>? WatchNetPressed;
 
     private LineEdit _joinAddress = null!;
 
@@ -494,6 +497,14 @@ public partial class StartScreen : CanvasLayer
         Hud.Frame(join, Hud.PlainColour);
         join.Pressed += () => JoinPressed?.Invoke(_joinAddress.Text.Trim(), CurrentSetup());
         net.AddChild(join);
+        var watchNet = Hud.MakeButton("Watch");
+        watchNet.Name = "start_watch";
+        watchNet.ToggleMode = false;
+        watchNet.TooltipText = "Watch the match hosted at that address without playing: the whole map, every side, " +
+                               "in the lobby or once it has started.";
+        Hud.Frame(watchNet, Hud.PlainColour);
+        watchNet.Pressed += () => WatchNetPressed?.Invoke(_joinAddress.Text.Trim(), CurrentSetup());
+        net.AddChild(watchNet);
         column.AddChild(net);
 
         _hint = Hud.MakeLabel("", 14);

@@ -32,6 +32,11 @@ namespace Rts.Sim.Net;
 /// the live ones (see <see cref="TcpHost"/>), and plays the match through from its first tick (as fast as it can,
 /// <see cref="CatchingUp"/>) to where the others are. It sends no batches until the host's <c>back</c> names the turn
 /// from which it plays again.
+///
+/// Watching (issue #409): a spectator's session (its peer number is <see cref="NetSetup.FirstWatcher"/> or above) plays
+/// the match from the batches that come in, like everyone else, but sends none: it gives no orders, calls and ends no
+/// pauses, and nobody waits for it. One that comes in late is sent the match so far and plays it through
+/// (<see cref="CatchingUp"/>). Its only messages are chat. It still checks its state against the players' hashes.
 /// </summary>
 public sealed class LockstepSession
 {
@@ -49,6 +54,12 @@ public sealed class LockstepSession
 
     /// <summary>Turns a dropped player has to rejoin before their side surrenders: 900, three minutes of play.</summary>
     public const long UsualRejoinTurns = 900;
+
+    /// <summary>
+    /// How far behind the newest batch a spectator may fall before it plays as fast as it can to catch up: 15 turns,
+    /// three seconds (issue #409).
+    /// </summary>
+    public const long WatchBehindTurns = 15;
 
     private readonly Simulation _sim;
     private readonly INetLink _link;
@@ -80,7 +91,7 @@ public sealed class LockstepSession
     public LockstepSession(Simulation sim, INetLink link, NetSetup setup, int rejoin = 0)
     {
         if (sim.Tick != 0) throw new InvalidOperationException("A networked match starts before the first tick");
-        if (link.Peer < 0 || link.Peer >= setup.Peers) throw new ArgumentException($"No peer {link.Peer} in this match", nameof(link));
+        if (link.Peer < 0 || (link.Peer >= setup.Peers && !NetSetup.IsWatcher(link.Peer))) throw new ArgumentException($"No peer {link.Peer} in this match", nameof(link));
         _sim = sim;
         _link = link;
         Setup = setup;
@@ -94,10 +105,11 @@ public sealed class LockstepSession
         _rejoin = rejoin;
         Rejoining = rejoin > 0;
         _pausesLeft = Enumerable.Repeat(PausesPerPeer, setup.Peers).ToArray();
-        // Orders the game schedules go out with this PC's batches; those for players it does not play are dropped.
+        // Orders the game schedules go out with this PC's batches; those for players it does not play are dropped
+        // (all of a spectator's).
         sim.Outbox = c =>
         {
-            if (Array.IndexOf(_controls[Peer], c.PlayerId) >= 0) Issue(c);
+            if (Array.IndexOf(Mine, c.PlayerId) >= 0) Issue(c);
         };
     }
 
@@ -106,8 +118,13 @@ public sealed class LockstepSession
     /// <summary>This PC's peer number (0 for the host).</summary>
     public int Peer => _link.Peer;
 
-    /// <summary>The players this PC gives orders for.</summary>
-    public IReadOnlyList<int> Controlled => _controls[Peer];
+    /// <summary>The players this PC gives orders for: none for a spectator.</summary>
+    public IReadOnlyList<int> Controlled => Mine;
+
+    private int[] Mine => Watching ? Array.Empty<int>() : _controls[Peer];
+
+    /// <summary>True when this PC is a spectator (issue #409): it watches the match, playing no side.</summary>
+    public bool Watching => NetSetup.IsWatcher(Peer);
 
     /// <summary>The turn being played, or waited for.</summary>
     public long Turn { get; private set; }
@@ -124,8 +141,8 @@ public sealed class LockstepSession
     /// <summary>The peer whose pause holds the match, or -1.</summary>
     public int PausedBy { get; private set; } = -1;
 
-    /// <summary>Pauses <paramref name="peer"/> may still call.</summary>
-    public int PausesLeft(int peer) => _pausesLeft[peer];
+    /// <summary>Pauses <paramref name="peer"/> may still call: none for a spectator.</summary>
+    public int PausesLeft(int peer) => peer >= 0 && peer < _pausesLeft.Length ? _pausesLeft[peer] : 0;
 
     /// <summary>True once <paramref name="peer"/> is gone for good (its players surrendered).</summary>
     public bool HasLeft(int peer) => _leftAt[peer] != long.MaxValue;
@@ -152,7 +169,8 @@ public sealed class LockstepSession
     /// True while this PC is playing through a match it rejoined to catch up with the others: the game runs it as fast
     /// as it can rather than at the match's speed.
     /// </summary>
-    public bool CatchingUp => Rejoining || (_backAt[Peer] != long.MaxValue && Turn < _backAt[Peer]);
+    public bool CatchingUp => Watching ? Newest - Turn > WatchBehindTurns
+        : Rejoining || (_backAt[Peer] != long.MaxValue && Turn < _backAt[Peer]);
 
     /// <summary>The newest turn any peer's batch has come in for: how far the match has got, for a PC catching up.</summary>
     public long Newest { get; private set; }
@@ -175,7 +193,10 @@ public sealed class LockstepSession
     /// </summary>
     public long DesyncTurn { get; private set; } = -1;
 
-    /// <summary>The peers whose hash at <see cref="DesyncTurn"/> differed from the lowest-numbered peer's that came in.</summary>
+    /// <summary>
+    /// The peers whose hash at <see cref="DesyncTurn"/> differed from the lowest-numbered peer's that came in; on a
+    /// spectator's PC its own state counts as peer <c>Setup.Peers</c>.
+    /// </summary>
     public IReadOnlyList<int> DesyncPeers { get; private set; } = Array.Empty<int>();
 
     /// <summary>
@@ -209,27 +230,27 @@ public sealed class LockstepSession
     /// </summary>
     public void Issue(Command command)
     {
-        if (Array.IndexOf(_controls[Peer], command.PlayerId) < 0)
+        if (Array.IndexOf(Mine, command.PlayerId) < 0)
             throw new ArgumentException($"Peer {Peer} does not give orders for player {command.PlayerId}", nameof(command));
         _outgoing.Add(CommandWire.Format(command));
     }
 
     /// <summary>
     /// Asks for a pause: it starts at the same turn on every PC once this PC's next batch is in. False when this
-    /// peer has no pauses left or the match is already paused.
+    /// peer has no pauses left or the match is already paused, and always for a spectator.
     /// </summary>
     public bool Pause()
     {
-        if (Paused || _pausesLeft[Peer] == 0 || _pauseAsked || CatchingUp) return false;
+        if (Watching || Paused || _pausesLeft[Peer] == 0 || _pauseAsked || CatchingUp) return false;
         _outgoing.Add("pause");
         _pauseAsked = true;
         return true;
     }
 
-    /// <summary>Ends the pause holding the match, for every PC; any peer may.</summary>
+    /// <summary>Ends the pause holding the match, for every PC; any player may (a spectator may not).</summary>
     public void Resume()
     {
-        if (!Paused) return;
+        if (!Paused || Watching) return;
         _link.Send(string.Create(CultureInfo.InvariantCulture, $"resume {_pauseAt}"));
         _resumed.Add(_pauseAt);
     }
@@ -242,7 +263,8 @@ public sealed class LockstepSession
     {
         Receive();
         int ran = 0;
-        while (ran < maxTicks && !HostLost)
+        // A spectator that lost the host still plays the turns that came in before it went.
+        while (ran < maxTicks && (!HostLost || Watching))
         {
             if (!_turnStarted && !StartTurn()) break;
             BeforeTick?.Invoke();
@@ -294,6 +316,13 @@ public sealed class LockstepSession
     /// </summary>
     private void SendBatches()
     {
+        if (Watching)
+        {
+            // A spectator sends nothing, but checks its own state against the players' at the turns they do.
+            _outgoing.Clear();
+            if (Turn % HashEveryTurns == 0) RecordHash(Turn, Setup.Peers, _sim.StateHash());
+            return;
+        }
         if (Rejoining)
         {
             _outgoing.Clear(); // orders given while catching up are of a moment long gone
@@ -364,7 +393,12 @@ public sealed class LockstepSession
     {
         while (_link.TryReceive(out var e))
         {
-            if (e.From < 0 || e.From >= Setup.Peers) continue;
+            if (e.From < 0 || e.From >= Setup.Peers)
+            {
+                // A spectator's only messages are chat (issue #409); anything else from one is not part of the match.
+                if (NetSetup.IsWatcher(e.From) && e.Message != null && NetChat.TryRead(e.From, e.Message, out var said)) _chat.Add(said);
+                continue;
+            }
             if (e.Back)
             {
                 Rejoined(e.From);
@@ -506,7 +540,8 @@ public sealed class LockstepSession
 
     private void RecordHash(long turn, int peer, ulong hash)
     {
-        if (!_hashes.TryGetValue(turn, out var hashes)) _hashes[turn] = hashes = new ulong?[Setup.Peers];
+        // One slot a peer, and one more for this PC's own state when it is a spectator.
+        if (!_hashes.TryGetValue(turn, out var hashes)) _hashes[turn] = hashes = new ulong?[Setup.Peers + 1];
         hashes[peer] = hash;
         // Compare what is in against the first peer's hash that is in; once a desync is found, it stays.
         if (DesyncTurn >= 0) return;

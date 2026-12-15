@@ -134,10 +134,12 @@ public partial class ChatBox : CanvasLayer
         label.AddThemeConstantOverride("outline_size", 6);
         var players = line.Peer >= 0 && line.Peer < _session.Setup.Peers ? _session.Setup.Controls[line.Peer] : System.Array.Empty<int>();
         int player = players.Length > 0 ? players[0] : 0;
-        string who = line.Peer == _session.Peer ? "You" : $"{line.Name} (player {player})";
+        bool watcher = NetSetup.IsWatcher(line.Peer);
+        string who = line.Peer == _session.Peer ? "You" : watcher ? $"{line.Name} (watching)" : $"{line.Name} (player {player})";
         label.Text = $"{who}: {line.Text}";
-        // The name's colour would need rich text; the whole line takes the player's colour, lightened to read.
-        label.AddThemeColorOverride("font_color", UnitRenderer.TeamColors[player & 7].Lightened(0.45f));
+        // The name's colour would need rich text; the whole line takes the player's colour, lightened to read, and a
+        // spectator's (issue #409) is grey.
+        label.AddThemeColorOverride("font_color", watcher ? new Color(0.78f, 0.78f, 0.78f) : UnitRenderer.TeamColors[player & 7].Lightened(0.45f));
         _log.AddChild(label);
         _lines.Add((label, 0));
     }

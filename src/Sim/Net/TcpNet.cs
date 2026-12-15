@@ -25,20 +25,30 @@ namespace Rts.Sim.Net;
 /// same hello (same name). The host answers <c>welcome PEER rejoin N</c> (their Nth return), sends their start
 /// message, then every <c>FROM MESSAGE</c> line of the match so far (their own included), and the live ones after;
 /// the host's session hears a back event.
+///
+/// Spectators (issue #409) say <c>hello rts-net VERSION CONTENTHASH NAME watch</c>, in the lobby or once the match has
+/// started, and are answered <c>welcome PEER watch</c> with a number from <see cref="NetSetup.FirstWatcher"/> up. They
+/// get the start message (once the match has started, then every line of the match so far) and every line after, but
+/// of their own lines only chat is passed on: they never take part in the turns, and their leaving is no one's news.
 /// </summary>
 public sealed class TcpHost : INetLink
 {
     /// <summary>The protocol's version: PCs only play together on the same one.</summary>
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
 
     /// <summary>The port a host listens on unless told otherwise.</summary>
     public const int DefaultPort = 27615;
+
+    /// <summary>The most spectators a match takes at once (issue #409), on top of its players.</summary>
+    public const int MaxWatchers = 8;
 
     private readonly TcpListener _listener;
     private readonly ulong _contentHash;
     private readonly int _maxClients;
     private readonly object _lock = new();
     private readonly List<Client> _clients = new();
+    private readonly List<Client> _watchers = new();
+    private int _nextWatcher = NetSetup.FirstWatcher;
     private readonly ConcurrentQueue<NetEvent> _inbox = new();
     private readonly List<string> _transcript = new(); // every FROM MESSAGE line passed on since the start
     private NetSetup? _setup;
@@ -76,6 +86,20 @@ public sealed class TcpHost : INetLink
         }
     }
 
+    /// <summary>The spectators watching now (issue #409), by peer number, with the name each gave.</summary>
+    public IReadOnlyList<(int Peer, string Name)> Watchers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var list = new List<(int, string)>();
+                foreach (var c in _watchers) if (!c.Gone) list.Add((c.Peer, c.Name));
+                return list;
+            }
+        }
+    }
+
     /// <summary>
     /// Starts the match: no one else can join, and each client is sent its start message. The setup's peers must
     /// be the host and the clients that joined, numbered as they are.
@@ -89,6 +113,7 @@ public sealed class TcpHost : INetLink
             _started = true;
             _setup = setup;
             foreach (var c in _clients) c.Write(setup.StartMessage(c.Peer));
+            foreach (var c in _watchers) c.Write(setup.StartMessage(c.Peer));
         }
         // Still listening: a player whose connection drops can come back.
     }
@@ -103,6 +128,8 @@ public sealed class TcpHost : INetLink
     {
         foreach (var c in _clients)
             if (c != from) c.Write(line);
+        foreach (var c in _watchers)
+            if (c != from) c.Write(line);
         if (_started) _transcript.Add(line);
     }
 
@@ -114,6 +141,7 @@ public sealed class TcpHost : INetLink
         {
             _disposed = true;
             foreach (var c in _clients) c.Close();
+            foreach (var c in _watchers) c.Close();
         }
         try { _listener.Stop(); } catch (SocketException) { }
     }
@@ -139,15 +167,33 @@ public sealed class TcpHost : INetLink
             var reader = new StreamReader(stream, new UTF8Encoding(false));
             var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
             socket.ReceiveTimeout = 10_000;
-            var hello = reader.ReadLine()?.Split(' ', 5);
+            var hello = reader.ReadLine()?.Split(' ', 6);
             socket.ReceiveTimeout = 0;
             string? refusal = hello is not { Length: >= 4 } || hello[0] != "hello" || hello[1] != "rts-net" ? "not an RTS game"
                 : hello[2] != ProtocolVersion.ToString(CultureInfo.InvariantCulture) ? "a different version of the game"
                 : !ulong.TryParse(hello[3], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var hash) || hash != _contentHash ? "different game data"
                 : null;
+            bool watch = hello is { Length: 6 } && hello[5] == "watch";
             lock (_lock)
             {
-                if (refusal == null && _started && !_disposed && hello!.Length > 4)
+                if (refusal == null && watch)
+                {
+                    // A spectator (issue #409): any time, while there is room.
+                    _watchers.RemoveAll(c => c.Ended);
+                    refusal = _disposed ? "the match has ended" : _watchers.Count >= MaxWatchers ? "too many are watching" : null;
+                    if (refusal == null)
+                    {
+                        client = new Client(socket, writer, _nextWatcher++, Clean(hello![4])) { Watching = true };
+                        _watchers.Add(client);
+                        client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer} watch"));
+                        if (_started)
+                        {
+                            client.Write(_setup!.StartMessage(client.Peer));
+                            foreach (var past in _transcript) client.Write(past);
+                        }
+                    }
+                }
+                if (client == null && refusal == null && _started && !_disposed && hello!.Length > 4)
                 {
                     // A player of this match whose connection was lost, coming back under the same name.
                     string again = Clean(hello[4]);
@@ -185,6 +231,7 @@ public sealed class TcpHost : INetLink
                 // Pass it on first, so whatever the host hears of this client the others have been sent too.
                 lock (_lock)
                 {
+                    if (client.Watching && !line.StartsWith("chat ", StringComparison.Ordinal)) continue; // a spectator only talks
                     PassOn(client, string.Create(CultureInfo.InvariantCulture, $"{client.Peer} {line}"));
                     _inbox.Enqueue(new NetEvent(client.Peer, line));
                 }
@@ -197,6 +244,11 @@ public sealed class TcpHost : INetLink
             // Before the match starts a player who goes is just gone; after, the session hears of it.
             client.Close();
             client.Ended = true;
+            if (client.Watching)
+            {
+                _watchers.Remove(client);
+                return;
+            }
             if (!_started) _clients.Remove(client);
             else if (_clients.Contains(client)) _inbox.Enqueue(new NetEvent(client.Peer, null));
             if (!_started)
@@ -229,6 +281,9 @@ public sealed class TcpHost : INetLink
 
         public int Peer { get; private set; }
         public string Name { get; }
+
+        /// <summary>True for a spectator (issue #409).</summary>
+        public bool Watching { get; init; }
 
         /// <summary>How many times this player has come back after a lost connection.</summary>
         public int Returns { get; }
@@ -282,10 +337,11 @@ public sealed class TcpJoin : INetLink
     }
 
     /// <summary>
-    /// Joins the host at <paramref name="address"/> (a name or IP address). Throws <see cref="IOException"/> with the
-    /// reason when it cannot connect or the host turns the player away.
+    /// Joins the host at <paramref name="address"/> (a name or IP address), or with <paramref name="watch"/> comes to
+    /// watch its match (issue #409). Throws <see cref="IOException"/> with the reason when it cannot connect or the
+    /// host turns the player away.
     /// </summary>
-    public static TcpJoin Connect(string address, int port, ulong contentHash, string name, int timeoutMs = 10_000)
+    public static TcpJoin Connect(string address, int port, ulong contentHash, string name, int timeoutMs = 10_000, bool watch = false)
     {
         var socket = new TcpClient { NoDelay = true };
         try
@@ -301,7 +357,7 @@ public sealed class TcpJoin : INetLink
         var reader = new StreamReader(stream, new UTF8Encoding(false));
         var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n", AutoFlush = true };
         writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"hello rts-net {TcpHost.ProtocolVersion} {contentHash:x16} {TcpHost.Clean(name)}"));
+            $"hello rts-net {TcpHost.ProtocolVersion} {contentHash:x16} {TcpHost.Clean(name)}{(watch ? " watch" : "")}"));
         socket.ReceiveTimeout = timeoutMs;
         string? answer;
         try { answer = reader.ReadLine(); }
@@ -313,7 +369,8 @@ public sealed class TcpJoin : INetLink
         {
             int rejoin = welcome.Length >= 4 && welcome[2] == "rejoin"
                 && int.TryParse(welcome[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : 0;
-            return new TcpJoin(socket, reader, writer, peer) { Rejoin = rejoin };
+            bool watching = welcome.Length >= 3 && welcome[2] == "watch";
+            return new TcpJoin(socket, reader, writer, peer) { Rejoin = rejoin, Watching = watching && NetSetup.IsWatcher(peer) };
         }
         socket.Dispose();
         throw new IOException(answer != null && answer.StartsWith("refuse ", StringComparison.Ordinal)
@@ -332,6 +389,9 @@ public sealed class TcpJoin : INetLink
     /// </summary>
     public int Rejoin { get; private init; }
 
+    /// <summary>True when this PC came to watch the match as a spectator (issue #409), not to play.</summary>
+    public bool Watching { get; private init; }
+
     /// <summary>
     /// The match's setup once the host has started it, else null. Only after this may the link be given to a
     /// <see cref="LockstepSession"/>.
@@ -346,7 +406,7 @@ public sealed class TcpJoin : INetLink
                 Lost = true;
                 return null;
             }
-            if (line.StartsWith("welcome ", StringComparison.Ordinal)) _peer = int.Parse(line[8..], CultureInfo.InvariantCulture);
+            if (line.StartsWith("welcome ", StringComparison.Ordinal)) _peer = int.Parse(line[8..].Split(' ')[0], CultureInfo.InvariantCulture);
             else if (line.StartsWith("start ", StringComparison.Ordinal))
             {
                 var (peer, setup) = NetSetup.ParseStart(line);

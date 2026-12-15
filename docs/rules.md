@@ -4440,6 +4440,18 @@ and only the players' orders travel, so a match of thousands of units sends a fe
   not back in time surrenders (`left PEER TURN`, the host naming the turn), and the match goes on for the rest. A
   player who is out (lost, or surrendered) keeps running the match until they leave it, as the others need their
   turns. If the host goes, the match cannot go on for the others ("Lost the connection to the host").
+- **Spectators** (issue #409; `NetSetup.FirstWatcher`, `LockstepSession.Watching`, `TcpHost.Watchers`; `WatchTests`):
+  the start screen's **Watch**, beside Join, comes to watch the match at that address without playing, in the lobby
+  or once it has started (the host's lobby lists who is watching). Up to 8 can watch (`TcpHost.MaxWatchers`), on top
+  of the players. A spectator plays no side: it gives no orders (a click is dropped, as in a replay), calls and ends no
+  pauses, sends no turns and is never waited for, so a slow one never holds the match up. It sees the whole map with
+  no fog of war, from the host's side, with no Surrender or Save, and watches to the end of the match ("Match over",
+  never a victory or defeat, and no achievements). One who comes late is sent the match so far and plays it through
+  as fast as it can ("Catching up with the match… 64%"), as does one who falls more than 3 seconds behind
+  (`WatchBehindTurns`). It still checks its state against the players' every 5 seconds and says if it falls out of
+  sync. Spectators talk with everyone: their lines show in grey as "Name (watching)". Of a spectator's lines the host
+  passes on only chat, and leaving is nobody's news. If the host goes, a spectator plays on through what had come in,
+  then says there is no more to watch.
 - **Desyncs**: every 5 seconds (`HashEveryTurns`) each PC sends its state hash with its batch; a mismatch says
   "Out of sync with player N" at the top of the screen. That is a bug (the simulation should never let two PCs differ);
   the match goes on.
