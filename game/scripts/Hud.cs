@@ -1607,7 +1607,7 @@ public partial class Hud : CanvasLayer
         title.CustomMinimumSize = new Vector2(360, 0);
         title.ThemeTypeVariation = UiStyle.Dim;
         _supplyBox.AddChild(title);
-        var grid = new GridContainer { Columns = 3 };
+        var grid = new GridContainer { Columns = 4 };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
         _supplyBox.AddChild(grid);
@@ -4157,7 +4157,10 @@ public partial class Hud : CanvasLayer
                 foreach (var g in Goods.All)
                     if (b.Stock[(int)g] > 0) goods.Add($"{b.Stock[(int)g]} {Goods.Name(g).ToLowerInvariant()}");
                 if (parts.Count > 0) text.Append('\n');
-                text.Append(goods.Count > 0 ? "Holds " + string.Join(", ", goods) : "Empty");
+                // six goods a line, so a well-stocked hall's panel stays narrow
+                for (int i = 0; i < goods.Count; i++)
+                    text.Append(i == 0 ? "Holds " : i % 6 == 0 ? ",\n" : ", ").Append(goods[i]);
+                if (goods.Count == 0) text.Append("Empty");
                 if (b.Def.Storage && b.HasSupply) text.Append(DescribeSupply(b));
             }
             if (b.Queue.Count > 0)
