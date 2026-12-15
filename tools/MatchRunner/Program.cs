@@ -23,6 +23,7 @@ using Rts.Sim.Replay;
 //     --fog               with --ai: play with fog of war
 //     --dominion          with --ai: play with dominion (holding most of the ancient sites for 3 minutes wins)
 //     --awakening         with --ai: play with the Awakening (the dark power wakes from 45 minutes and sends broods)
+//     --landfall          with --ai: play with the Landfall start (every side but the natives comes ashore by ship)
 //     --daynight          with --ai: play with day, night and weather
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
@@ -251,7 +252,8 @@ try
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
             watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
-            awakening: opts.ContainsKey("awakening"), factions: factions, players: players);
+            awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
+            landfall: opts.ContainsKey("landfall"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         log = result.Log;

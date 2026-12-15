@@ -39,6 +39,11 @@ public sealed class FactionDef
     /// </summary>
     public int HiddenVillage { get; init; }
     /// <summary>
+    /// Natives of the continent (<c>"native": true</c> in the data; Clan Kage): with <see cref="Simulation.Landfall"/> on
+    /// they do not land by ship but start as usual, town hall up (see <see cref="LandfallSystem"/>).
+    /// </summary>
+    public bool Native { get; init; }
+    /// <summary>
     /// Clan Kage's clan honour (<c>"honour"</c> in the data; null for none): its players earn honour by contracts carried
     /// out (assassinations, sabotage, scouting), lose it by dishonourable defeats, and spend it on what costs honour (see
     /// <see cref="Economy.EconomySystem.Honour"/>).

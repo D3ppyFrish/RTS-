@@ -58,6 +58,11 @@ easy computer rival: a panel on the right shows one step at a time, from moving 
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
 do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
 
+Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
+ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
+starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with
+their town hall up. See [Landfall](rules.md#landfall).
+
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the

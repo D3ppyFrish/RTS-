@@ -66,6 +66,8 @@ public sealed class Simulation
     public SpellSystem Spells { get; }
     /// <summary>Boats: sailing on water, units boarding them and being put ashore (see <see cref="BoatSystem"/>).</summary>
     public BoatSystem Boats { get; }
+    /// <summary>The Landfall start: ships bringing the starting units ashore, and each side's camp, with <see cref="Landfall"/> on.</summary>
+    public LandfallSystem Landings { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -106,6 +108,7 @@ public sealed class Simulation
     private bool _testMode;
     private bool _dominion;
     private bool _awakening;
+    private bool _landfall;
     private readonly List<FactionDef?> _factions = new();
 
     /// <summary>
@@ -141,6 +144,7 @@ public sealed class Simulation
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
         Boats = new BoatSystem(this);
+        Landings = new LandfallSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -236,6 +240,21 @@ public sealed class Simulation
     }
 
     /// <summary>
+    /// The Landfall start (see <see cref="LandfallSystem"/>, issue #392): every side but the natives comes ashore from ships
+    /// and builds its first town hall, its camp. Off unless set, before the match is set up (the first tick); off, every
+    /// side starts with its town hall up and its units beside it.
+    /// </summary>
+    public bool Landfall
+    {
+        get => _landfall;
+        set
+        {
+            if (value != _landfall && Tick != 0) throw new InvalidOperationException("Landfall is set before the first tick");
+            _landfall = value;
+        }
+    }
+
+    /// <summary>
     /// The faction <paramref name="player"/> plays: the one set with <see cref="SetFaction"/>, else the factions in data
     /// order (player 0 the first, player 1 the second, and so on round). Wild monsters are the wild side
     /// (<see cref="ContentDb.Wild"/>).
@@ -311,6 +330,22 @@ public sealed class Simulation
         foreach (var start in Map.Starts)
         {
             var defs = FactionOf(start.Player).StartUnits;
+            if (Landings.Lands(start.Player))
+            {
+                // Landfall: they come in by ship, each to walk to the spot it would have stood on (see LandfallSystem).
+                var spots = new List<(int X, int Z)>();
+                for (int k = 0; spots.Count < perPlayer && k < perPlayer * 4; k++)
+                {
+                    int x = Math.Clamp(start.X - 5 + k % 10, 0, World.SizeX - 1);
+                    int z = Math.Clamp(start.Z + 4 + k / 10, 0, World.SizeZ - 1);
+                    if (Walk.GroundLevel(World, x, z) >= 0) spots.Add((x, z));
+                }
+                if (Landings.Arrive(start, defs, perPlayer, spots) is { } landed)
+                {
+                    ids.AddRange(landed);
+                    continue;
+                }
+            }
             int placed = 0;
             for (int k = 0; placed < perPlayer && k < perPlayer * 4; k++)
             {
@@ -335,6 +370,12 @@ public sealed class Simulation
         var hall = Content.Building("town_hall");
         foreach (var start in Map.Starts)
         {
+            if (Landings.Lands(start.Player))
+            {
+                // Landfall: the town hall is a free site, the camp, that holds the starting goods until it is finished.
+                if (Landings.PlaceCamp(start, hall) != null) Match.Join(start.Player);
+                continue;
+            }
             var b = Economy.PlaceFinished(start.Player, hall, start.X - hall.SizeX / 2, start.Z - hall.SizeZ / 2);
             if (b == null) continue;
             foreach (var g in EconomySystem.StartingGoods) b.Stock[(int)g.Good] += g.Amount;
@@ -504,6 +545,7 @@ public sealed class Simulation
         Omens.Step();
         Lap(8);
         Boats.Step();
+        Landings.Step();
         Lap(9);
         Combat.Step();
         Lap(10);
@@ -565,6 +607,7 @@ public sealed class Simulation
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
+        ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL

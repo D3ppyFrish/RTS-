@@ -6,7 +6,7 @@ namespace Rts.Sim;
 /// <summary>
 /// Who is still in the match, and who won. Every player given a town hall at match start
 /// (<see cref="Simulation.PlaceStartingBuildings"/>) is in the match. A player with no finished town hall
-/// left standing is out, and so is a player who surrenders (<see cref="SurrenderCommand"/>). When one
+/// left standing is out (with <see cref="Simulation.Landfall"/>, one whose camp is still being built is in), and so is a player who surrenders (<see cref="SurrenderCommand"/>). When one
 /// player is left in, they win. If the last players go out on the same tick, the match ends in a draw. A
 /// match with fewer than two players (a sandbox, most tests) never ends. Checked at the end of every tick. With
 /// <see cref="Simulation.Dominion"/> on, a player holding most of the ancient sites long enough wins at once
@@ -105,7 +105,8 @@ public sealed class MatchSystem
         for (int k = 0; k < _players.Count; k++)
         {
             if (_outAt[k] >= 0) continue;
-            if (_halls[_players[k]] == 0)
+            // A Landfall camp still being built keeps its side in (see World.LandfallSystem).
+            if (_halls[_players[k]] == 0 && (!_sim.Landfall || _sim.Landings.Camp(_players[k]) == null))
             {
                 _outAt[k] = _sim.Tick;
                 continue;

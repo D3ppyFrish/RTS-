@@ -82,7 +82,8 @@ public sealed partial class AutomationSystem
         var orders = new List<Command> { new AutomateAllCommand(player, true) };
         Building? first = null;
         foreach (var b in sim.Buildings.All)
-            if (b.Owner == player && b.Def.Kind == BuildingKind.TownHall && b.Active && (first == null || b.Id < first.Id))
+            if (b.Owner == player && b.Def.Kind == BuildingKind.TownHall && (b.Active || sim.Landings.Camp(player) == b)
+                && (first == null || b.Id < first.Id))
                 first = b;
         if (first != null) orders.Add(new GovernCommand(player, first.Id, GovernorFocus.Growth));
         return orders;

@@ -4178,6 +4178,34 @@ day), so a replay plays back with them. With them off it is always a clear day a
 In the game (`game/scripts/DayCycle.cs`, `WorldLighting.cs`, `Ambience.cs`) the light, the sky and the
 weather follow the rules' clock and weather; see [Controls and HUD](playing.md) for how it looks.
 
+## Landfall
+
+`src/Sim/World/LandfallSystem.cs` (`LandfallTests`; issue #392): the design doc's first phase, Landfall ("factions land
+on separate coasts, build a first camp, scout inland"), as a start rule. Off unless the start screen's **Landfall:
+arrive by ship** box is ticked (or `--landfall`); off, every side starts as it always has, town hall up and its people
+beside it. It is set before the match starts (`Simulation.Landfall`), counts in the state hash and is kept in replays and
+saved games ("landfall 1" in the log), and the host's choice holds for every PC of a network match.
+
+- **Ships**: every side that comes by sea starts with its starting units aboard its own ships (10 to a ship, so 3 ships
+  for the usual 24), out on open water off its coast: the water nearest its start that ships can reach at least 300
+  columns of (`LandfallSystem.OpenWater`; no pond), within 96 columns (`SeaSearch`), and of that the water within 40
+  columns' sail (`SailIn`) furthest from the start, a few columns apart. The ships sail in on their own, beach at the
+  shore nearest the start and put everyone ashore, on the default map about 8 seconds in. The ships stay the side's
+  own afterwards. Nobody aboard can be given orders until they are ashore.
+- **The camp**: the side's first town hall is a building site at its start, free (nothing to pay or carry out to
+  it), holding the starting goods, which can be spent once it is finished. The workers who come ashore set to building
+  it as they land; the soldiers walk up to the spots they would have stood on at the usual start. Four workers put it up
+  in about 30 seconds of work after the walk up from the beach. An automated start (see
+  [Automation](#automation)) puts the governor in the camp, which takes over once it is up.
+- **Staying in**: until the camp is finished, a side whose camp site still stands is in the match; destroy it before it
+  is finished, and with no other town hall the side is out, as for a lost town hall (see `MatchSystem`).
+- **Natives**: Clan Kage are natives of the continent (`"native": true` in `data/factions.json`, `FactionDef.Native`)
+  and start as usual, town hall up and their people on land: the head start the design doc gives the one faction that
+  does not land by ship.
+- **No sea**: a start with no such water near it (a handmade map with its starts inland, say) has its people stand by the
+  camp as at the usual start; the camp still has to be built.
+- **Computer players** play it at every level: their workers come ashore, build the camp and the town grows from it.
+
 ## Start screen, match end and replays
 
 Started without command-line options (or with `--menu`), the game opens on the start screen

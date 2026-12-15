@@ -769,6 +769,19 @@ public sealed partial class EconomySystem
     }
 
     /// <summary>
+    /// Lays out a building site without cost (a Landfall camp, see <see cref="LandfallSystem"/>): the ground is levelled and
+    /// workers build it as any site, with nothing to carry out to it. Null if it does not fit.
+    /// </summary>
+    internal Building? PlaceFreeSite(int owner, BuildingDef def, int x, int z)
+    {
+        if (CanPlace(owner, def, x, z, out int baseY, checkPlayer: false) != PlaceResult.Ok) return null;
+        return Prepare(owner, def, x, z, baseY);
+    }
+
+    /// <summary>Sends worker i to build site b (as a build order does).</summary>
+    internal void SendToBuild(int i, Building b) => StartJob(i, UnitJob.Build, b.Id);
+
+    /// <summary>
     /// Test mode: the building is gone at once, with its blocks (turned to air) and goods; nothing falls as
     /// rubble (see <see cref="Sandbox.SandboxSystem"/>).
     /// </summary>
