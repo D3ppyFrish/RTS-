@@ -264,7 +264,23 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false);
                 return false;
             }
-            case "select" or "spin":
+            case "showui":
+            {
+                // Scrolls a list until the named control is in view, for a clickui on a later frame.
+                if (main.FindChild(parts[1], recursive: true, owned: false) is not Control { } control)
+                {
+                    GD.PrintErr($"Input script: no control named '{parts[1]}'");
+                    return true;
+                }
+                for (Node? up = control.GetParent(); up != null; up = up.GetParent())
+                    if (up is ScrollContainer scroll)
+                    {
+                        scroll.EnsureControlVisible(control);
+                        break;
+                    }
+                return false;
+            }
+                        case "select" or "spin":
             {
                 var found = main.FindChild(parts[1], recursive: true, owned: false) as Control;
                 int value = -1;

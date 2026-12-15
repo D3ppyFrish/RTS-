@@ -277,6 +277,11 @@ public partial class Hud : CanvasLayer
         _minimap.GrowVertical = Control.GrowDirection.Begin;
         root.AddChild(_minimap);
         BuildTabs(root);
+        // Every key named on a button or in a tooltip shows the player's own key, and follows it when it changes
+        // (text set as the game goes is written with KeyBindings.Keys where it is set).
+        KeyBindings.TieAll(root);
+        KeyBindings.Changed += OnKeysChanged;
+        TreeExiting += () => KeyBindings.Changed -= OnKeysChanged;
 
         _slice.Changed += SyncSlider;
         _control.Changed += () => _textDirty = true;
@@ -363,7 +368,22 @@ public partial class Hud : CanvasLayer
     /// <summary>The tabs' state for scripted checks.</summary>
     public string DescribeTabs() => $"controls_tab={(ControlsOpen ? 1 : 0)} build_tab={(BuildOpen ? 1 : 0)} " +
                                     $"alerts_left={(int)_alerts.OffsetLeft} alerts_over_build={(AlertsOverBuild() ? 1 : 0)} " +
-                                    $"alerts_over_bar={(AlertsOverBar() ? 1 : 0)}";
+                                    $"alerts_over_bar={(AlertsOverBar() ? 1 : 0)} controls_tab_key={Bracketed(_controlsTab.Text)} " +
+                                    $"techs_key={Bracketed(_techButton.Text)} hints_pause_key={HintsPauseKey()}";
+
+    /// <summary>The key written in brackets on a button ("Controls [F4]": F4), for scripted checks.</summary>
+    private static string Bracketed(string text)
+    {
+        int open = text.LastIndexOf('['), close = text.LastIndexOf(']');
+        return open >= 0 && close > open ? text[(open + 1)..close].Replace(' ', '_') : "none";
+    }
+
+    /// <summary>The key the shown key hints give for pausing (the first on their second line), for scripted checks.</summary>
+    private string HintsPauseKey()
+    {
+        var lines = _toolLabel.Text.Split('\n');
+        return _control.Tool == PlayerControl.ToolMode.Select && lines.Length > 1 ? lines[1].Split(':')[0] : "none";
+    }
 
     /// <summary>Where the alerts column starts, under the top bar on the left.</summary>
     private const float AlertsLeft = 12, AlertsTop = 54;
@@ -706,10 +726,15 @@ public partial class Hud : CanvasLayer
         _sliceLabel = MakeLabel("", 14);
         _sliceLabel.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(_sliceLabel);
-        var keys = MakeLabel("PgUp / PgDn\nHome: off", 12);
+        var keys = MakeLabel("", 12);
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         keys.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(keys);
+        // The slice keys, as the player has them.
+        void ShowSliceKeys() => keys.Text = $"{KeyOf("slice_raise")} / {KeyOf("slice_lower")}\n{KeyOf("slice_off")}: off";
+        ShowSliceKeys();
+        KeyBindings.Changed += ShowSliceKeys;
+        keys.TreeExiting += () => KeyBindings.Changed -= ShowSliceKeys;
     }
 
     /// <summary>
@@ -1830,10 +1855,10 @@ public partial class Hud : CanvasLayer
         bool patrolling = _control.AllScouting(CombatOrder.PatrolArea);
         _scoutRow.Visible = any || marking;
         _exploreButton.SetPressedNoSignal(exploring);
-        _exploreButton.Text = exploring ? "Exploring: stop  [F9]" : "Explore  [F9]";
+        _exploreButton.Text = KeyBindings.Keys(exploring ? "Exploring: stop  [F9]" : "Explore  [F9]");
         _patrolAreaButton.SetPressedNoSignal(marking || patrolling);
-        _patrolAreaButton.Text = marking ? "Patrol: drag the area  [Shift+F9]"
-            : patrolling ? "Patrolling: stop  [Shift+F9]" : "Patrol an area  [Shift+F9]";
+        _patrolAreaButton.Text = KeyBindings.Keys(marking ? "Patrol: drag the area  [Shift+F9]"
+            : patrolling ? "Patrolling: stop  [Shift+F9]" : "Patrol an area  [Shift+F9]");
     }
 
     private void RefreshArmy()
@@ -1847,7 +1872,7 @@ public partial class Hud : CanvasLayer
         if (!_armyBox.Visible) return;
         var army = _control.SelectedArmy();
         var join = _control.ArmyToJoin();
-        _armyFormButton.Text = join != null ? $"Join army {join.Id}  [F8]" : army != null ? "Form a new army  [F8]" : "Form an army  [F8]";
+        _armyFormButton.Text = KeyBindings.Keys(join != null ? $"Join army {join.Id}  [F8]" : army != null ? "Form a new army  [F8]" : "Form an army  [F8]");
         _armySelectButton.Visible = any;
         _armyLeaveButton.Visible = any;
         _armyOrders.Visible = army != null;
@@ -2009,7 +2034,7 @@ public partial class Hud : CanvasLayer
         _townGuardLabel.Text = b.Governor == GovernorFocus.None
             ? $"{guard} soldiers guard this hall; with a governor they defend the whole town"
             : guard == 0
-                ? "Town guard: none. Select soldiers and press Shift+V (or Alt+right-click this hall) to hand them to the governor"
+                ? KeyBindings.Keys("Town guard: none. Select soldiers and press Shift+V (or Alt+right-click this hall) to hand them to the governor")
                 : $"Town guard: {guard} soldier{(guard == 1 ? "" : "s")}, sent after enemies you see within {CombatSystem.TownReach} columns";
         RefreshBell(b!);
     }
@@ -2023,7 +2048,7 @@ public partial class Hud : CanvasLayer
         int called = _sim.Combat.CalledCount(b);
         int rest = (b.BellWait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
         _bellButton.Text = called > 0 ? $"Called to arms: {called} worker{(called == 1 ? "" : "s")} (bell rests {rest}s)"
-            : rest > 0 ? $"The bell rests {rest}s" : "Ring the bell (Ctrl+E)";
+            : rest > 0 ? $"The bell rests {rest}s" : KeyBindings.Keys("Ring the bell (Ctrl+E)");
         _bellButton.Disabled = !_sim.Combat.CanRing(PlayerControl.LocalPlayer, b);
         _bellButton.TooltipText = $"Your workers within {bell.Radius} columns of this hall drop their work and defend the town for " +
                                   $"{bell.Ticks / Simulation.TicksPerSecond} seconds: they gather here and go after the enemies you see in the town, " +
@@ -2047,6 +2072,8 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Updates the HUD: buttons, banner and selection box every frame, texts ten times a second.</summary>
+    private void OnKeysChanged() => _textDirty = true;
+
     public void Refresh(double delta)
     {
         _pauseButton.SetPressedNoSignal(_clock.Paused);
@@ -2071,16 +2098,17 @@ public partial class Hud : CanvasLayer
         if (_control.EmpireOpen) _empirePanel.Refresh(delta);
         for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].SetPressedNoSignal(!_clock.Paused && i == _clock.SpeedIndex);
         _pausedBanner.Visible = _clock.Paused;
-        _pausedHint.Text = WatchingLive ? "Watching the match: a player has paused it." : Watching ? "Watching a replay. Space to play." : MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";
+        string space = KeyBindings.Text("pause");
+        _pausedHint.Text = WatchingLive ? "Watching the match: a player has paused it." : Watching ? $"Watching a replay. {space} to play." : MatchOver ? $"The match is over. {space} lets it run on." : $"Orders can still be given. {space} to resume.";
         // Only a player still in a match of two or more can give up; once it is over for them, the button shows the results.
         _surrenderButton.Visible = !Watching && (MatchOver || _sim.Match.Players.Count >= 2 && _sim.Match.InPlay(PlayerControl.LocalPlayer));
         _surrenderButton.Text = MatchOver ? "Results" : "Surrender";
         // Save: until the match is over, and only a match that can be played back (issue #379).
         _saveButton.Visible = !MatchOver && !Watching;
         _saveButton.Disabled = CannotSave != null;
-        _saveButton.TooltipText = CannotSave == null
+        _saveButton.TooltipText = KeyBindings.Keys(CannotSave == null
             ? "[F10] Save the match, to carry on with it later from the start screen's Saved games"
-            : $"This match cannot be saved: {CannotSave}";
+            : $"This match cannot be saved: {CannotSave}");
         if (_savedLabel.Visible && (_savedShown += delta) > 4) _savedLabel.Visible = false;
         if (MatchOver) _surrenderPanel.Visible = false;
         _box.Active = _control.Dragging;
@@ -2212,8 +2240,8 @@ public partial class Hud : CanvasLayer
             wait = Math.Min(wait, _sim.Combat.CanCharge(i) ? 0 : Math.Max(1, u.DrumWait[i]));
         }
         _chargeButton.Disabled = wait > 0;
-        _chargeButton.Text = wait == 0 ? "Beat the charge  [Ctrl+C]"
-            : $"Drum ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+        _chargeButton.Text = KeyBindings.Keys(wait == 0 ? "Beat the charge  [Ctrl+C]"
+            : $"Drum ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
     }
 
     /// <summary>
@@ -2234,8 +2262,8 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.MarchWait[i]));
         }
         _marchButton.Disabled = ready == 0;
-        _marchButton.Text = ready > 0 ? (ready == marchers.Count ? "Forced march  [Ctrl+W]" : $"Forced march ({ready})  [Ctrl+W]")
-            : $"March ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+        _marchButton.Text = KeyBindings.Keys(ready > 0 ? (ready == marchers.Count ? "Forced march  [Ctrl+W]" : $"Forced march ({ready})  [Ctrl+W]")
+            : $"March ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
     }
 
     /// <summary>
@@ -2256,8 +2284,8 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.SmokeWait[i]));
         }
         _smokeButton.Disabled = ready == 0;
-        _smokeButton.Text = ready > 0 ? "Smoke bomb  [Ctrl+B]"
-            : $"Smoke ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+        _smokeButton.Text = KeyBindings.Keys(ready > 0 ? "Smoke bomb  [Ctrl+B]"
+            : $"Smoke ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
     }
 
     /// <summary>
@@ -2278,8 +2306,8 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.CaltropWait[i]));
         }
         _caltropsButton.Disabled = ready == 0;
-        _caltropsButton.Text = ready > 0 ? "Caltrops  [Ctrl+F]"
-            : $"Caltrops ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s";
+        _caltropsButton.Text = KeyBindings.Keys(ready > 0 ? "Caltrops  [Ctrl+F]"
+            : $"Caltrops ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s");
     }
 
     /// <summary>
@@ -2300,9 +2328,9 @@ public partial class Hud : CanvasLayer
             else if (u.GlamourWait[i] > 0) wait = Math.Min(wait, u.GlamourWait[i]);
         }
         _glamourButton.Disabled = ready == 0;
-        _glamourButton.Text = ready > 0 ? "Glamour  [Ctrl+L]"
+        _glamourButton.Text = KeyBindings.Keys(ready > 0 ? "Glamour  [Ctrl+L]"
             : wait != int.MaxValue ? $"Glamour ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
-            : $"Glamour (needs {_sim.Content.Combat.Glamour.Mana} mana)";
+            : $"Glamour (needs {_sim.Content.Combat.Glamour.Mana} mana)");
     }
 
     /// <summary>
@@ -2323,7 +2351,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Molting(i)) molting++;
         }
         _moltButton.Disabled = ready == 0;
-        _moltButton.Text = ready > 0 ? $"Molt {ready}  [Ctrl+M]" : molting > 0 ? $"{molting} molting" : "Molt  [Ctrl+M]";
+        _moltButton.Text = KeyBindings.Keys(ready > 0 ? $"Molt {ready}  [Ctrl+M]" : molting > 0 ? $"{molting} molting" : "Molt  [Ctrl+M]");
     }
 
     /// <summary>The Stampede and Let out buttons: shown with your finished beast pen selected, greyed out while it keeps no beasts.</summary>
@@ -2370,9 +2398,9 @@ public partial class Hud : CanvasLayer
         int mana = _sim.Content.Combat.Darkness.Mana;
         bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
         _darkButton.Disabled = (ready == 0 || poor) && !tool;
-        _darkButton.Text = ready == 0 && wait != int.MaxValue ? $"Dark ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+        _darkButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Dark ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
             : poor ? $"Blinding dark: needs {mana} mana"
-            : "Blinding dark  [Ctrl+T]";
+            : "Blinding dark  [Ctrl+T]");
     }
 
     /// <summary>
@@ -2397,9 +2425,9 @@ public partial class Hud : CanvasLayer
         int mana = _sim.Content.Combat.Slumber.Mana;
         bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
         _sleepButton.Disabled = (ready == 0 || poor) && !tool;
-        _sleepButton.Text = ready == 0 && wait != int.MaxValue ? $"Sleep ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+        _sleepButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Sleep ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
             : poor ? $"Enchanted sleep: needs {mana} mana"
-            : "Enchanted sleep  [Ctrl+Q]";
+            : "Enchanted sleep  [Ctrl+Q]");
     }
 
     /// <summary>
@@ -2424,9 +2452,9 @@ public partial class Hud : CanvasLayer
         int mana = _sim.Content.Combat.Curse.Mana;
         bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
         _curseButton.Disabled = (ready == 0 || poor) && !tool;
-        _curseButton.Text = ready == 0 && wait != int.MaxValue ? $"Curse ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+        _curseButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Curse ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
             : poor ? $"Curse of ruin: needs {mana} mana"
-            : "Curse of ruin  [Ctrl+R]";
+            : "Curse of ruin  [Ctrl+R]");
     }
 
     /// <summary>
@@ -2451,9 +2479,9 @@ public partial class Hud : CanvasLayer
         int mana = _sim.Content.Combat.Ward.Mana;
         bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
         _wardButton.Disabled = (ready == 0 || poor) && !tool;
-        _wardButton.Text = ready == 0 && wait != int.MaxValue ? $"Rune ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+        _wardButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Rune ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
             : poor ? $"Rune of warding: needs {mana} mana"
-            : "Rune of warding  [Ctrl+O]";
+            : "Rune of warding  [Ctrl+O]");
     }
 
     /// <summary>
@@ -2476,8 +2504,8 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.CaveWait[i]));
         }
         _caveInButton.Disabled = ready == 0 && !tool;
-        _caveInButton.Text = ready == 0 && wait != int.MaxValue ? $"Roof ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
-            : "Bring down the roof  [Shift+N]";
+        _caveInButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Roof ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+            : "Bring down the roof  [Shift+N]");
     }
 
     /// <summary>
@@ -2502,9 +2530,9 @@ public partial class Hud : CanvasLayer
         int mana = _sim.Content.Combat.ShadowStep.Mana;
         bool poor = _sim.Economy.Player(PlayerControl.LocalPlayer).Mana < mana;
         _stepButton.Disabled = (ready == 0 || poor) && !tool;
-        _stepButton.Text = ready == 0 && wait != int.MaxValue ? $"Step ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
+        _stepButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue ? $"Step ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
             : poor ? $"Shadow step: needs {mana} mana"
-            : "Shadow step  [Ctrl+H]";
+            : "Shadow step  [Ctrl+H]");
     }
 
     /// <summary>
@@ -2526,9 +2554,9 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.SabotageWait[i]));
         }
         _sabotageButton.Disabled = ready == 0 && !tool;
-        _sabotageButton.Text = ready == 0 && wait != int.MaxValue
+        _sabotageButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue
             ? $"Sabotage ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
-            : "Sabotage  [Ctrl+N]";
+            : "Sabotage  [Ctrl+N]");
     }
 
     /// <summary>The Cut road button: shown with cutters selected, greyed out with the seconds left until the first is ready.</summary>
@@ -2548,9 +2576,9 @@ public partial class Hud : CanvasLayer
             else wait = Math.Min(wait, Math.Max(1, u.CutWait[i]));
         }
         _cutRoadButton.Disabled = ready == 0 && !tool;
-        _cutRoadButton.Text = ready == 0 && wait != int.MaxValue
+        _cutRoadButton.Text = KeyBindings.Keys(ready == 0 && wait != int.MaxValue
             ? $"Cut road ready in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
-            : "Cut road  [Ctrl+D]";
+            : "Cut road  [Ctrl+D]");
     }
 
     /// <summary>The Climb button: shown with climbers selected, greyed out while none of them is free to climb.</summary>
@@ -2575,12 +2603,12 @@ public partial class Hud : CanvasLayer
         var why = _sim.Economy.CanGaze(PlayerControl.LocalPlayer, lens);
         long wait = _sim.Economy.LensWait(lens);
         _gazeButton.Disabled = why != GazeResult.Ok && _control.Tool != PlayerControl.ToolMode.Gaze;
-        _gazeButton.Text = why switch
+        _gazeButton.Text = KeyBindings.Keys(why switch
         {
             GazeResult.NotReady => $"Gaze in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s",
             GazeResult.NoMana => $"Gaze: needs {def.Mana} mana",
             _ => "Gaze  [Ctrl+G]",
-        };
+        });
         _gazeButton.TooltipText = $"Click anywhere on the map: for {def.Mana} mana you see {def.Radius} columns round that spot, through the " +
                                   $"fog of war, for {def.Ticks / Simulation.TicksPerSecond} seconds. Then the lens needs " +
                                   $"{def.EveryTicks / Simulation.TicksPerSecond / 60} minutes before it can gaze again.";
@@ -2618,17 +2646,17 @@ public partial class Hud : CanvasLayer
             }
             button.SetPressedNoSignal(def != null ? _control.BuildDef == def : _control.Tool == PlayerControl.ToolMode.Road);
         }
-        _rampButton.Text = $"Ramp  [Shift+X]\n{EconomySystem.StonePerRamp} stone a block";
+        _rampButton.Text = KeyBindings.Keys($"Ramp  [Shift+X]\n{EconomySystem.StonePerRamp} stone a block");
         _rampButton.Disabled = econ.Stock(player, Good.Stone) < EconomySystem.StonePerRamp;
         _rampButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Ramp);
-        _ladderButton.Text = $"Ladder  [Shift+K]\n{EconomySystem.WoodPerRung} wood a rung";
+        _ladderButton.Text = KeyBindings.Keys($"Ladder  [Shift+K]\n{EconomySystem.WoodPerRung} wood a rung");
         _ladderButton.Disabled = econ.Stock(player, Good.Wood) < EconomySystem.WoodPerRung;
         _ladderButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Ladder);
-        _damButton.Text = $"Dam  [Shift+O]\n{EconomySystem.StonePerRamp} stone a block";
+        _damButton.Text = KeyBindings.Keys($"Dam  [Shift+O]\n{EconomySystem.StonePerRamp} stone a block");
         _damButton.Disabled = econ.Stock(player, Good.Stone) < EconomySystem.StonePerRamp;
         _damButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Dam);
         _planModeButton.SetPressedNoSignal(_control.PlanMode);
-        _planModeButton.Text = _control.PlanMode ? "Plan mode: on  [Tab]" : "Plan mode: off  [Tab]";
+        _planModeButton.Text = KeyBindings.Keys(_control.PlanMode ? "Plan mode: on  [Tab]" : "Plan mode: off  [Tab]");
         var b = _sim.Buildings.Get(_control.SelectedBuilding);
         bool plan = b is { Planned: true } && b.Owner == player;
         _planRow.Visible = plan;
@@ -2645,7 +2673,7 @@ public partial class Hud : CanvasLayer
         {
             bool on = b?.Repeat == true;
             _repeatButton.SetPressedNoSignal(on);
-            _repeatButton.Text = on ? "Repeat training: on  [P]" : "Repeat training: off  [P]";
+            _repeatButton.Text = KeyBindings.Keys(on ? "Repeat training: on  [P]" : "Repeat training: off  [P]");
         }
         for (int k = 0; k < _trainButtons.Count; k++)
         {
@@ -2654,7 +2682,7 @@ public partial class Hud : CanvasLayer
             // A unit or building the faction has its own in place of (the Deepfolk's, in a captured barracks).
             if (needs == null && (econ.Faction(player).Replaces(unit) || econ.Faction(player).Replaces(b!.Def)))
                 needs = $"not for the {econ.Faction(player).Name}";
-            string key = k == 0 ? "  [U]" : "";
+            string key = k == 0 ? $"  [{KeyBindings.Text("train")}]" : "";
             // A batch hatches several at once for the one cost (the Deepfolk's swarms).
             int batch = econ.BatchOf(player, unit); // one more with the Deepfolk's Teeming brood
             string what = batch > 1 ? $"Hatch {batch} {unit.Name.ToLowerInvariant()}s" : $"Train {unit.Name.ToLowerInvariant()}";
@@ -2733,7 +2761,7 @@ public partial class Hud : CanvasLayer
             int missing = _sim.Economy.MissingFacings(b).Count;
             _upgradeRow.Visible = missing > 0;
             if (missing == 0) return;
-            _upgradeButton.Text = $"Put the facing back  [U]   {CostText(facing.Cost)} a column";
+            _upgradeButton.Text = KeyBindings.Keys($"Put the facing back  [U]   {CostText(facing.Cost)} a column");
             _upgradeButton.TooltipText =
                 $"This stretch of {Plural(b.Def.Name).ToLowerInvariant()} has lost some of the facing that makes it three columns thick " +
                 $"({missing} column{(missing == 1 ? "" : "s")} beside this one). Workers put it up again, as far as your goods go.";
@@ -2752,9 +2780,9 @@ public partial class Hud : CanvasLayer
         var result = _sim.Economy.CanUpgrade(b!);
         string? needs = Needs(to.Requires, to.Faction);
         int stretch = b!.Upgrade != null ? 0 : _sim.Economy.Stretch(b).Count;
-        _upgradeButton.Text = b.Upgrade != null ? $"Becoming a {to.Name.ToLowerInvariant()}: {100L * b.UpgradeWork / Math.Max(1, to.BuildTicks)}%"
+        _upgradeButton.Text = KeyBindings.Keys(b.Upgrade != null ? $"Becoming a {to.Name.ToLowerInvariant()}: {100L * b.UpgradeWork / Math.Max(1, to.BuildTicks)}%"
             : needs != null ? $"{to.Name}: {needs}"
-            : $"Upgrade to {to.Name.ToLowerInvariant()}  [U]   {CostText(to.Cost)} a column";
+            : $"Upgrade to {to.Name.ToLowerInvariant()}  [U]   {CostText(to.Cost)} a column");
         _upgradeButton.TooltipText =
             $"Turns this stretch of {Plural(b.Def.Name).ToLowerInvariant()} ({stretch} joined up here) into {Plural(to.Name).ToLowerInvariant()}, " +
             "nearest first, as far as your goods go. Workers do the work (automatic ones by themselves; or right click the wall with workers), " +
@@ -2773,7 +2801,7 @@ public partial class Hud : CanvasLayer
     {
         var result = _sim.Economy.CanUpgrade(b);
         string? needs = Needs(to.Requires, to.Faction);
-        string key = b.Def.Trains.Length > 0 ? "Ctrl+U" : "U";
+        string key = KeyBindings.Text(b.Def.Trains.Length > 0 ? "upgrade" : "train");
         _upgradeButton.Text = b.Upgrade != null
             ? $"Becoming a {to.Name.ToLowerInvariant()}: {100L * Math.Min(b.UpgradeWork, to.BuildTicks) / Math.Max(1, to.BuildTicks)}%"
             : needs != null ? $"{to.Name}: {needs}"
@@ -3111,7 +3139,7 @@ public partial class Hud : CanvasLayer
         var tree = _sim.DuskTree;
         bool ready = tree.CanBloom(_sim.Units.IndexOf(id));
         long wait = Math.Max(0, tree.BloomReady - _sim.Tick);
-        _bloomButton.Text = ready ? "Dusk Bloom [,]" : $"Dusk Bloom in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _bloomButton.Text = KeyBindings.Keys(ready ? "Dusk Bloom [,]" : $"Dusk Bloom in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _bloomButton.TooltipText = $"The Dusk Staff's bearer heals every ally within {DuskTreeSystem.BloomRange} blocks, itself too, " +
                                    $"by {DuskTreeSystem.BloomHeal}. Then it waits {DuskTreeSystem.BloomCooldownTicks / Simulation.TicksPerSecond} s.";
         _bloomButton.Disabled = !ready;
@@ -3127,8 +3155,8 @@ public partial class Hud : CanvasLayer
         int ready = _control.ReadyCaster();
         int next = ready != 0 ? ready : _control.ReadyCaster(soonest: true);
         long wait = next == 0 ? 0 : Math.Max(0, _sim.Spells.ReadyAt(_sim.Units.IndexOf(next)) - _sim.Tick);
-        _earthWallButton.Text = ready != 0 || next == 0 ? "Earth Wall  [Shift+Y]"
-            : $"Earth Wall in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _earthWallButton.Text = KeyBindings.Keys(ready != 0 || next == 0 ? "Earth Wall  [Shift+Y]"
+            : $"Earth Wall in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _earthWallButton.TooltipText = $"A mage raises a wall of earth {SpellSystem.Height} blocks high along a line of up to " +
                                        $"{SpellSystem.MaxLength} columns, within {SpellSystem.CastRange} blocks of it. " +
                                        $"It crumbles after {SpellSystem.LastsTicks / Simulation.TicksPerSecond} s; workers can dig through it before then. " +
@@ -3149,8 +3177,8 @@ public partial class Hud : CanvasLayer
         int ready = _control.ReadyCaster(spell: Spell.IceBridge);
         int next = ready != 0 ? ready : _control.ReadyCaster(soonest: true, spell: Spell.IceBridge);
         long wait = next == 0 ? 0 : Math.Max(0, _sim.Spells.ReadyAt(_sim.Units.IndexOf(next)) - _sim.Tick);
-        _iceBridgeButton.Text = ready != 0 || next == 0 ? "Ice Bridge  [Shift+']"
-            : $"Ice Bridge in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _iceBridgeButton.Text = KeyBindings.Keys(ready != 0 || next == 0 ? "Ice Bridge  [Shift+']"
+            : $"Ice Bridge in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _iceBridgeButton.TooltipText = $"A mage freezes the water into a level way of ice from bank to bank, up to {SpellSystem.IceLength} columns long " +
                                        $"and {SpellSystem.IceWidth} wide, within {SpellSystem.CastRange} blocks of it, that anyone can walk on, slipping and sliding. " +
                                        $"It cracks, then melts after {SpellSystem.IceLastsTicks / Simulation.TicksPerSecond} s: " +
@@ -3172,8 +3200,8 @@ public partial class Hud : CanvasLayer
         int ready = _control.ReadyCaster(spell: Spell.Chasm);
         int next = ready != 0 ? ready : _control.ReadyCaster(soonest: true, spell: Spell.Chasm);
         long wait = next == 0 ? 0 : Math.Max(0, _sim.Spells.ReadyAt(_sim.Units.IndexOf(next)) - _sim.Tick);
-        _chasmButton.Text = ready != 0 || next == 0 ? "Chasm  [Shift+Z]"
-            : $"Chasm in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _chasmButton.Text = KeyBindings.Keys(ready != 0 || next == 0 ? "Chasm  [Shift+Z]"
+            : $"Chasm in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _chasmButton.TooltipText = $"A mage opens the ground {SpellSystem.ChasmDepth} blocks deep along a line of up to " +
                                    $"{SpellSystem.MaxLength} columns, within {SpellSystem.CastRange} blocks of it: too deep to climb out of. " +
                                    $"Whoever stands there falls in and takes {SpellSystem.FallDamage} damage. " +
@@ -3196,8 +3224,8 @@ public partial class Hud : CanvasLayer
         int ready = _control.ReadyCaster(spell: Spell.Flood);
         int next = ready != 0 ? ready : _control.ReadyCaster(soonest: true, spell: Spell.Flood);
         long wait = next == 0 ? 0 : Math.Max(0, _sim.Spells.ReadyAt(_sim.Units.IndexOf(next)) - _sim.Tick);
-        _floodButton.Text = ready != 0 || next == 0 ? "Flood  [Ctrl+Y]"
-            : $"Flood in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _floodButton.Text = KeyBindings.Keys(ready != 0 || next == 0 ? "Flood  [Ctrl+Y]"
+            : $"Flood in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _floodButton.TooltipText = $"A marsh shaman calls the water up out of the ground along a line of up to {SpellSystem.MaxLength} columns, " +
                                    $"within {SpellSystem.CastRange} blocks of it: soft ground (grass, soil, sand, mud) turns to a pool a block deep. " +
                                    $"Everyone else wades through it at {UnitMovement.WadePercent}% of their pace; your brood swims it at full pace, " +
@@ -3220,8 +3248,8 @@ public partial class Hud : CanvasLayer
         int ready = _control.ReadyCaster(spell: Spell.GrowForest);
         int next = ready != 0 ? ready : _control.ReadyCaster(soonest: true, spell: Spell.GrowForest);
         long wait = next == 0 ? 0 : Math.Max(0, _sim.Spells.ReadyAt(_sim.Units.IndexOf(next)) - _sim.Tick);
-        _growForestButton.Text = ready != 0 || next == 0 ? "Grow Forest  [Shift+L]"
-            : $"Grow Forest in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s";
+        _growForestButton.Text = KeyBindings.Keys(ready != 0 || next == 0 ? "Grow Forest  [Shift+L]"
+            : $"Grow Forest in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond} s");
         _growForestButton.TooltipText = $"A mage grows full-grown trees along a line of up to {SpellSystem.MaxLength} columns, " +
                                         $"within {SpellSystem.CastRange} blocks of it: a tree on every other spot, with a gap between each two. " +
                                         "Trunks stop arrows and block the way, so the grove is cover for archers and a screen an army must file through. " +
@@ -3460,9 +3488,9 @@ public partial class Hud : CanvasLayer
                 if (_control.Planning && ghost.Result is PlaceResult.Ok or PlaceResult.CannotAfford)
                     return $"Planning a {_control.BuildDef?.Name.ToLowerInvariant()}: left click marks it out, to start later by right clicking it" +
                            (ghost.Result == PlaceResult.CannotAfford ? "   (not enough goods yet)" : "") +
-                           "\nShift+click to plan more, Tab for plan mode, right click or Esc to stop";
+                           $"\nShift+click to plan more, {KeyOf("plan_mode")} for plan mode, right click or Esc to stop";
                 return $"Placing a {_control.BuildDef?.Name.ToLowerInvariant()}: left click builds it with the selected workers{why}\n" +
-                       "Shift+click to place more, Tab to plan instead, right click or Esc to stop";
+                       $"Shift+click to place more, {KeyOf("plan_mode")} to plan instead, right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Tunnel:
                 return "Tunnel: left click where the selected sappers dig to (on a building: under it, to bring it down)" +
@@ -3503,7 +3531,7 @@ public partial class Hud : CanvasLayer
                            ? $"Dig: let go to mark out {_control.DigPreview.Count} columns, dug {_control.DigDepth} deep"
                            : $"Dig: drag out an area for the selected workers and sappers to dig, {_control.DigDepth} deep") +
                        (_control.OwnDiggers().Count == 0 ? "   (select workers or sappers first)" : "") +
-                       "\n[ and ]: shallower or deeper   Shift: mark out another   Right click or Esc to stop";
+                       $"\n{KeyOf("dig_shallower")} and {KeyOf("dig_deeper")}: shallower or deeper   Shift: mark out another   Right click or Esc to stop";
             case PlayerControl.ToolMode.Wall:
             {
                 var preview = _control.WallPreview;
@@ -3514,7 +3542,7 @@ public partial class Hud : CanvasLayer
                            ? $"Wall: let go to wall off {ok} columns" + (ok < preview.Count ? $" ({preview.Count - ok} have no room or goods)" : "")
                            : "Wall: drag a line for the selected workers to wall off") +
                        (_control.OwnWorkers().Count == 0 ? "   (select workers first)" : "") +
-                       "\nShift: draw another   Right click or Esc to stop   (O: a gate, which only your units walk through)";
+                       $"\nShift: draw another   Right click or Esc to stop   ({KeyOf("build_barrier_gate")}: a gate, which only your units walk through)";
             }
             case PlayerControl.ToolMode.EarthWall:
             {
@@ -3795,10 +3823,29 @@ public partial class Hud : CanvasLayer
                     ? $"Road: click where it ends ({_control.RoadPreview.Count} blocks, {_control.RoadPreview.Count * EconomySystem.StonePerRoad} stone; Shift carries on)\nRight click or Esc to stop"
                     : "Road: click where it starts\nRight click or Esc to stop";
             default:
-                return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   Ctrl+1-9: groups\n" +
-                       $"Space: pause   -/+: speed   PgUp/PgDn: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}X: tunnel   Z: dig   Shift+Z: chasm   Ctrl+Y: flood   H G C B M N O I ;: build   / \\: towers   Tab: plan   Y: wall   Shift+Y: earth wall   ': bridge   Shift+': ice bridge   Shift+X: ramp   Shift+K: ladder   Shift+O: dam   L: road   U: train   K: techs\n" +
-                       "J: automatic workers and caravans (Shift+J: all)   P: repeat training (Shift+P: rebuild)   V: stance   Ctrl+V: shield wall   Ctrl+C: beat the charge   Ctrl+E: watch bell   Ctrl+W: forced march   Ctrl+B: smoke bomb   Ctrl+F: caltrops   Ctrl+H: shadow step   Ctrl+T: blinding dark   Ctrl+R: curse   Ctrl+Q: enchanted sleep   Ctrl+N: sabotage   Ctrl+D: cut road   Ctrl+K: climb   Ctrl+X: fell tree   Ctrl+Z: sound for ore   Shift+L: grow forest";
+                return KeyHints();
         }
+    }
+
+    private static string KeyOf(string id) => KeyBindings.Text(id);
+
+    /// <summary>The key hints along the bottom with the Controls tab open, with the player's own keys.</summary>
+    private static string KeyHints()
+    {
+        string Keys(params string[] ids) => string.Join(" ", ids.Select(KeyOf));
+        string groups = KeyOf("group_1") == "1" && KeyOf("group_9") == "9" ? "1-9" : $"{KeyOf("group_1")}-{KeyOf("group_9")}";
+        return "Left: select   Right: move, attack, gather, build, work, clean blood, capture, trade   Right-drag: line up   Ctrl+Right: attack-move, burn   Alt+Right: patrol, guard   " +
+               $"Ctrl+{groups}: groups\n" +
+               $"{KeyOf("pause")}: pause   {KeyOf("slower")}/{KeyOf("faster")}: speed   {KeyOf("slice_raise")}/{KeyOf("slice_lower")}: slice   {(PlayerControl.TerrainTool ? "T: terrain   " : "")}" +
+               $"{KeyOf("tunnel")}: tunnel   {KeyOf("dig")}: dig   {KeyOf("chasm")}: chasm   {KeyOf("flood")}: flood   " +
+               $"{Keys("build_house", "build_storehouse", "build_farm", "build_barracks", "build_smelter", "build_town_hall", "build_barrier_gate", "build_torch", "build_campfire")}: build   " +
+               $"{Keys("build_watchtower", "build_stone_tower")}: towers   {KeyOf("plan_mode")}: plan   {KeyOf("wall")}: wall   {KeyOf("earth_wall")}: earth wall   {KeyOf("bridge")}: bridge   " +
+               $"{KeyOf("ice_bridge")}: ice bridge   {KeyOf("ramp")}: ramp   {KeyOf("ladder")}: ladder   {KeyOf("dam")}: dam   {KeyOf("road")}: road   {KeyOf("train")}: train   {KeyOf("tech_tree")}: techs\n" +
+               $"{KeyOf("auto")}: automatic workers and caravans ({KeyOf("auto_all")}: all)   {KeyOf("repeat")}: repeat training ({KeyOf("rebuild")}: rebuild)   {KeyOf("stance")}: stance   " +
+               $"{KeyOf("shield_wall")}: shield wall   {KeyOf("beat_charge")}: beat the charge   {KeyOf("ring_bell")}: watch bell   {KeyOf("forced_march")}: forced march   " +
+               $"{KeyOf("smoke")}: smoke bomb   {KeyOf("caltrops")}: caltrops   {KeyOf("shadow_step")}: shadow step   {KeyOf("darkness")}: blinding dark   {KeyOf("curse")}: curse   " +
+               $"{KeyOf("slumber")}: enchanted sleep   {KeyOf("sabotage")}: sabotage   {KeyOf("cut_road")}: cut road   {KeyOf("climb")}: climb   {KeyOf("fell")}: fell tree   " +
+               $"{KeyOf("prospect")}: sound for ore   {KeyOf("grow_forest")}: grow forest";
     }
 
     public static string CostText(GoodAmount[] cost)
@@ -3833,7 +3880,7 @@ public partial class Hud : CanvasLayer
             string rule = def.Role == UnitRole.Worker
                 ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic") : "")
                 : def.IsTrader
-                ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : "    automatic: picks its own trade route (J)") : "")
+                ? (u.Auto[i] ? (u.Held[i] ? "    automatic, waiting for orders" : KeyBindings.Keys("    automatic: picks its own trade route (J)")) : "")
                 : u.ShieldWall[i] ? "    in a shield wall"
                 : _sim.Combat.IsDrumming(i) ? (u.DrumLeft[i] > 0 ? "    beating the charge" : "    drumming the rally")
                 : u.Penned[i] != 0 ? "    kept in the beast pen"
@@ -4080,13 +4127,13 @@ public partial class Hud : CanvasLayer
                         : $"no {Goods.Name(b.Def.Takes).ToLowerInvariant()} to work");
             if (b.Def.Pen is { } penDef && b.Active)
                 parts.Add($"keeps {_sim.Combat.PenCount(b.Id)} of {penDef.Keeps} beasts" +
-                          (b.Owner == PlayerControl.LocalPlayer ? " (right-click it with tamed wolves or boars selected to pen them; Ctrl+S: stampede)" : ""));
+                          (b.Owner == PlayerControl.LocalPlayer ? KeyBindings.Keys(" (right-click it with tamed wolves or boars selected to pen them; Ctrl+S: stampede)") : ""));
             if (b.Def.Lens is { } lensDef && b.Active)
             {
                 long wait = _sim.Economy.LensWait(b);
                 bool gazing = _sim.Economy.Gazes.Any(g => g.Building == b.Id);
                 parts.Add(gazing ? "gazing" : wait > 0 ? $"ready to gaze in {(wait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s"
-                    : $"ready to gaze ({lensDef.Mana} mana)" + (b.Owner == PlayerControl.LocalPlayer ? ": Ctrl+G" : ""));
+                    : $"ready to gaze ({lensDef.Mana} mana)" + (b.Owner == PlayerControl.LocalPlayer ? ": " + KeyBindings.Text("gaze") : ""));
             }
             if (b.Def.Nature is { } ring)
             {
@@ -4095,7 +4142,7 @@ public partial class Hud : CanvasLayer
                     : $"channels {trees * b.Def.Mana} mana every {b.Def.ChannelTicks / Simulation.TicksPerSecond}s from {trees} trees" +
                       (trees >= _sim.Economy.MostTrees(b.Def, b.Owner) ? " (the most it counts)" : $" (up to {_sim.Economy.MostTrees(b.Def, b.Owner)})"));
                 if (b.Owner == PlayerControl.LocalPlayer && _sim.Economy.HasFairyPaths(b.Owner) && b.State == BuildingState.Active)
-                    parts.Add(b.PathWait > 0 ? $"its path rests {(b.PathWait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s" : "its path is open (Ctrl+P)");
+                    parts.Add(b.PathWait > 0 ? $"its path rests {(b.PathWait + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s" : KeyBindings.Keys("its path is open (Ctrl+P)"));
             }
             else if (b.Def.Kind == BuildingKind.Shrine)
                 parts.Add(b.SmeltTicks > 0

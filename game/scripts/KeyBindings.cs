@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Godot;
 
 namespace Rts.Game;
@@ -386,7 +387,119 @@ public static class KeyBindings
     {
         Rebuild();
         Save();
+        Relabelled.Clear();
+        Retie();
         Changed?.Invoke();
+    }
+
+    /// <summary>The key an action is on now, as it is written on a button: "Ctrl+V".</summary>
+    public static string Text(string id) => Get(id).Text;
+
+    private const string KeyPattern = @"(?:F\d{1,2}|Tab|Space|Delete|Del|PageUp|PageDown|PgUp|PgDn|Home|[A-Z0-9]|[;'/\\,.=\[\]-])";
+    private const string ModPattern = @"(?:(?:Ctrl|Shift|Alt)\+)";
+
+    /// <summary>
+    /// A key named in a hint: in brackets or parentheses ("[U]", "(F4)"), after "press" ("press H"), or, anywhere,
+    /// a key with Ctrl, Shift or Alt ("Ctrl+V") or a function key ("F9"). A bare letter elsewhere is a word, not a key.
+    /// </summary>
+    private static readonly Regex KeyName = new(
+        $@"(?<=[\[(]|\b[Pp]ress ){ModPattern}*{KeyPattern}(?=[\])\s,.;:]|$)|(?<![\w+]){ModPattern}+{KeyPattern}(?![\w+])|(?<![\w+])F\d{{1,2}}(?![\w+])",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// How hints write each key's starting chord, to its action: only keys pressed once (a letter or digit alone
+    /// in a hint is more likely a count or a camera key's word than a group), with the short names hints use.
+    /// </summary>
+    private static readonly Dictionary<string, string> ByDefaultText = BuildByDefaultText();
+
+    private static Dictionary<string, string> BuildByDefaultText()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var a in Actions)
+            if (a.Kind == HotkeyKind.Press) map.TryAdd(a.Default.Text, a.Id);
+        map.TryAdd("Delete", "cancel_plan");
+        map.TryAdd("PageUp", "slice_raise");
+        map.TryAdd("PageDown", "slice_lower");
+        return map;
+    }
+
+    private static readonly Dictionary<string, string> Relabelled = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A hint written with the keys actions start on ("Shield wall  [Ctrl+V]", "press H"), with each key named in it
+    /// turned into the key its action is on now. Unchanged while every key is where it started.
+    /// </summary>
+    public static string Keys(string text)
+    {
+        if (Bound.Count == 0 || string.IsNullOrEmpty(text)) return text;
+        if (Relabelled.TryGetValue(text, out var done)) return done;
+        string result = KeyName.Replace(text, m =>
+            ByDefaultText.TryGetValue(m.Value, out var id) && Bound.TryGetValue(id, out var now) ? now.Text : m.Value);
+        if (Relabelled.Count > 2048) Relabelled.Clear(); // hints with counts in them change often
+        Relabelled[text] = result;
+        return result;
+    }
+
+    private sealed record TiedLabel(Control Control, string? Text, string? Tooltip);
+    private static readonly List<TiedLabel> TiedLabels = new();
+
+    /// <summary>
+    /// Writes a control's text and tooltip, as set now with the starting keys, with the player's keys, and again
+    /// whenever a key changes. For text that is set once; text set as the game goes goes through <see cref="Keys"/>.
+    /// </summary>
+    public static T Tie<T>(T control, bool text = true) where T : Control
+    {
+        var tied = new TiedLabel(control, !text ? null : control switch
+        {
+            Button b => b.Text,
+            Label l => l.Text,
+            _ => null,
+        }, string.IsNullOrEmpty(control.TooltipText) ? null : control.TooltipText);
+        TiedLabels.Add(tied);
+        Apply(tied);
+        return control;
+    }
+
+    /// <summary>Whether a hint names a key that an action starts on.</summary>
+    public static bool NamesKey(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        foreach (Match m in KeyName.Matches(text))
+            if (ByDefaultText.ContainsKey(m.Value)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Ties (<see cref="Tie"/>) every button and label under <paramref name="root"/> whose text or tooltip names a key,
+    /// as they are when it is built. Text the game changes as it goes must still go through <see cref="Keys"/> where it is set.
+    /// </summary>
+    public static void TieAll(Node root)
+    {
+        foreach (var child in root.GetChildren())
+        {
+            if (child is Control c)
+            {
+                string? text = c switch { Button b => b.Text, Label l => l.Text, _ => null };
+                if (NamesKey(text) || NamesKey(c.TooltipText)) Tie(c);
+            }
+            TieAll(child);
+        }
+    }
+
+    private static void Apply(TiedLabel tied)
+    {
+        if (tied.Text != null)
+        {
+            if (tied.Control is Button b) b.Text = Keys(tied.Text);
+            else if (tied.Control is Label l) l.Text = Keys(tied.Text);
+        }
+        if (tied.Tooltip != null) tied.Control.TooltipText = Keys(tied.Tooltip);
+    }
+
+    private static void Retie()
+    {
+        TiedLabels.RemoveAll(t => !GodotObject.IsInstanceValid(t.Control));
+        foreach (var t in TiedLabels) Apply(t);
     }
 
     private static void Save()
@@ -412,6 +525,9 @@ public static class KeyBindings
         Key.Bracketleft => "[",
         Key.Bracketright => "]",
         Key.Quoteleft => "`",
+        Key.Pageup => "PgUp",
+        Key.Pagedown => "PgDn",
+        Key.Delete => "Del",
         >= Key.Key0 and <= Key.Key9 => ((int)(key - Key.Key0)).ToString(CultureInfo.InvariantCulture),
         _ => OS.GetKeycodeString(key),
     };

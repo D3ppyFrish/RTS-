@@ -161,16 +161,16 @@ public partial class Alerts : VBoxContainer
     public void Refresh(double delta, bool paused)
     {
         int idle = _sim.Economy.IdleWorkers(PlayerControl.LocalPlayer).Count;
-        _idleButton.Text = $"Idle workers: {idle}  [.]";
+        _idleButton.Text = $"Idle workers: {idle}  [{KeyBindings.Text("idle_worker")}]";
         _idleButton.Disabled = idle == 0;
         int army = _sim.Combat.ArmyUnits(PlayerControl.LocalPlayer).Count;
-        _armyButton.Text = $"Army: {army}  [F2]";
+        _armyButton.Text = $"Army: {army}  [{KeyBindings.Text("select_army")}]";
         _armyButton.Disabled = army == 0;
         int guard = _sim.Combat.TownDefenders(PlayerControl.LocalPlayer).Count;
-        _townGuardButton.Text = $"Town guard: {guard}  [Shift+F2]";
+        _townGuardButton.Text = $"Town guard: {guard}  [{KeyBindings.Text("select_guard")}]";
         _townGuardButton.Visible = guard > 0; // only once you have handed soldiers to a town, so the column stays short
         int scouts = _sim.Combat.Scouts(PlayerControl.LocalPlayer).Count;
-        _scoutsButton.Text = $"Scouts: {scouts}  [Ctrl+F2]";
+        _scoutsButton.Text = $"Scouts: {scouts}  [{KeyBindings.Text("select_scouts")}]";
         _scoutsButton.Visible = scouts > 0; // only once you have sent soldiers scouting
 
         foreach (var e in _sim.Events.After(_lastSeq, PlayerControl.LocalPlayer)) Add(e);
