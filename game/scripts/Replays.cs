@@ -8,7 +8,8 @@ namespace Rts.Game;
 
 /// <summary>
 /// Saves a finished match's command log as a replay: by default in user://replays (on Windows,
-/// %APPDATA%\Godot\app_userdata\RTS\replays), or in the folder given with --replays. A replay plays back
+/// %APPDATA%\Godot\app_userdata\RTS\replays), or in the folder given with --replays. A replay is watched in the game
+/// (the start screen's Replays, or the end of match panel's Watch replay; see <see cref="ReplayBar"/>) and plays back
 /// with the match runner: <c>dotnet run --project tools/MatchRunner -- --log=FILE</c>.
 /// </summary>
 public static class Replays
@@ -80,6 +81,9 @@ public static class Replays
     {
         public bool Autosave => System.IO.Path.GetFileName(Path) == AutosaveName;
     }
+
+    /// <summary>The replays of finished matches in <paramref name="folder"/> (by default user://replays), newest first.</summary>
+    public static List<SavedGame> ListReplays(string? folder) => ListSaves(folder ?? DefaultFolder);
 
     /// <summary>The saved games in <paramref name="folder"/>, newest first (none if it does not exist).</summary>
     public static List<SavedGame> ListSaves(string? folder)

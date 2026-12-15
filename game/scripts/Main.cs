@@ -180,6 +180,17 @@ public partial class Main : Node3D
     /// <summary>A match autosaves every this many ticks of match time (five minutes).</summary>
     private const long AutosaveTicks = 5 * 60 * Simulation.TicksPerSecond;
     private long _nextAutosave;
+    // A replay being watched: the log playing back, its file and comment line, the bar with its controls, and the tick
+    // Skip is heading for. The start screen's choices to go back to, and a replay about to start once the screen says so.
+    private ReplayPlayback? _playback;
+    private ReplayPlayback? _watching;
+    private string? _watchPath;
+    private string _watchComment = "";
+    private ReplayBar? _replayBar;
+    private long _skipTo;
+    private MatchSetup? _menuSetup;
+    private string? _watchNext;
+    private int _watchFrames;
 
     private Simulation _sim = null!;
     private CameraRig _rig = null!;
@@ -331,6 +342,12 @@ public partial class Main : Node3D
         {
             ContinueResume();
         }
+        else if (_watchNext != null && --_watchFrames <= 0)
+        {
+            string path = _watchNext;
+            _watchNext = null;
+            if (!BeginWatch(path)) _startScreen?.ShowFailed($"Could not watch {System.IO.Path.GetFileName(path)}: see the log.");
+        }
         else if (_starting != null && --_startFrames <= 0)
         {
             var setup = _starting;
@@ -365,7 +382,14 @@ public partial class Main : Node3D
         var screen = new StartScreen { Name = "StartScreen" };
         AddChild(screen);
         screen.Init(_content, setup);
+        _menuSetup = setup;
         screen.ShowSaves(Replays.ListSaves(SavesDir));
+        screen.ShowReplays(Replays.ListReplays(ReplaysDir));
+        screen.WatchPressed += path =>
+        {
+            if (_starting != null || _resume != null || _watchNext != null) return;
+            QueueWatch(path);
+        };
         screen.ShowMaps(Maps.List());
         screen.EditorPressed += chosen =>
         {
@@ -456,7 +480,20 @@ public partial class Main : Node3D
         _scenario = null;
         var resumed = _resumed;
         _resumed = null;
-        if (NetSimulation() is { } netSim) _sim = netSim; // a networked match: the host's setup (issue #382)
+        var watching = _watching;
+        _watching = null;
+        _playback = watching;
+        if (watching != null)
+        {
+            // A replay: the match as its log sets it up, played back by the replay (see ReplayPlayback).
+            _sim = watching.Sim;
+            (WorldX, WorldY, WorldZ) = (_sim.World.SizeX, _sim.World.SizeY, _sim.World.SizeZ);
+            PlayerControl.TerrainTool = false;
+            GameClock.Fast = true; // 8x too
+            _clock = new GameClock();
+            _skipTo = 0;
+        }
+        else if (NetSimulation() is { } netSim) _sim = netSim; // a networked match: the host's setup (issue #382)
         else if (resumed != null)
         {
             _sim = resumed.Sim;
@@ -489,17 +526,20 @@ public partial class Main : Node3D
             int treeScale = _args.TryGetValue("trees", out var ts) && int.TryParse(ts, out var tv) ? tv : Rts.Sim.World.RegionGenerator.DefaultTreeScale;
             _sim = new Simulation(setup.Seed, WorldX, WorldY, WorldZ, _content, treeScale, setup.Players);
         }
-        _sim.Fog = setup.Fog;
-        _sim.DayNight = setup.DayNight;
-        _sim.TestMode = setup.TestMode;
-        _sim.Dominion = setup.Dominion;
-        _sim.Awakening = setup.Awakening;
+        if (watching == null)
+        {
+            _sim.Fog = setup.Fog;
+            _sim.DayNight = setup.DayNight;
+            _sim.TestMode = setup.TestMode;
+            _sim.Dominion = setup.Dominion;
+            _sim.Awakening = setup.Awakening;
+        }
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
-        if (scenario == null && resumed == null && _netStart == null && setup.Factions != null)
+        if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Factions != null)
             for (int p = 0; p < setup.Factions.Count; p++)
                 if (setup.Factions[p] is { } factionId && _content.TryGetFaction(factionId, out var faction))
                     _sim.SetFaction(p, faction);
-        if (scenario == null && resumed == null && _netStart == null && _args.ContainsKey("time-of-day"))
+        if (scenario == null && resumed == null && watching == null && _netStart == null && _args.ContainsKey("time-of-day"))
             _sim.DayStart = (int)(Mathf.PosMod(ArgFloat(_args, "time-of-day", 8f), 24f) * 60f);
         _issue = c => _sim.Schedule(_sim.Tick, c);
         double generateMs = loadTimer.Elapsed.TotalMilliseconds;
@@ -515,6 +555,7 @@ public partial class Main : Node3D
         _rig.SetView(ArgFloat(_args, "cam-yaw", 45f), ArgFloat(_args, "cam-pitch", 50f), ArgFloat(_args, "cam-distance", 60f));
 
         if (scenario != null) PlayScenario(scenario);
+        else if (watching != null) _noReplay = "it is a replay";
         else if (resumed != null) _noReplay = ""; // played back already, and recording on
         else
         {
@@ -540,6 +581,12 @@ public partial class Main : Node3D
         }
         _chunks.Init(_fog.World, _terrain, () => _rig.Camera.GlobalPosition);
         _terrain.SetFog(_fog.Texture, new Vector2(WorldX, WorldZ) * ChunkMesher.BlockSize);
+        if (watching != null)
+        {
+            // A replay shows the whole match, every side's doings.
+            _fog.Reveal();
+            _terrain.SetFog(null, default);
+        }
         if (resumed != null) _computer.AddRange(resumed.Computers); // caught up as the match played back
         else if (setup.Computer)
             foreach (int p in _sim.Match.Players)
@@ -643,6 +690,16 @@ public partial class Main : Node3D
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
+        if (watching != null)
+        {
+            _hud.Watching = true;
+            _replayBar = new ReplayBar { Name = "ReplayBar" };
+            _match.AddChild(_replayBar);
+            _replayBar.Init(_clock, _watchComment);
+            _replayBar.RestartPressed += RestartWatch;
+            _replayBar.SkipPressed += () => _skipTo = Math.Min(watching.End, Math.Max(_skipTo, _sim.Tick) + ReplayBar.SkipTicks);
+            _replayBar.LeavePressed += LeaveWatch;
+        }
         // The tutorial (issue #402): its steps panel, counting from the match as it starts. A saved game carries on
         // without it, and a networked match never has it.
         if (setup.Tutorial && resumed == null && scenario == null && _session == null)
@@ -704,7 +761,26 @@ public partial class Main : Node3D
             if (_clock.Paused && !_ended) _accumulator = step;
         }
         int ticks = 0;
-        if (_session != null) RunNetTicks(step);
+        bool skipping = false;
+        if (_playback != null && _skipTo > _sim.Tick && !_playback.AtEnd)
+        {
+            // Skip: as many of the replay's ticks as fit in a few milliseconds a frame, until there.
+            var watch = Stopwatch.StartNew();
+            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < 30 && _playback.Step()) _fallingRenderer.AfterTick();
+            skipping = _sim.Tick < _skipTo && !_playback.AtEnd;
+            _accumulator = 0;
+        }
+        else if (_playback != null)
+        {
+            while (_accumulator >= step && ticks < MaxTicksPerFrame && _playback.Step())
+            {
+                _fallingRenderer.AfterTick();
+                _sounds.AfterTick();
+                _accumulator -= step;
+                ticks++;
+            }
+        }
+        else if (_session != null) RunNetTicks(step);
         else while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
             _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
@@ -727,6 +803,16 @@ public partial class Main : Node3D
             }
         }
         if (ticks == MaxTicksPerFrame) _accumulator = Math.Min(_accumulator, step);
+        if (_playback != null)
+        {
+            // At the end of the match the replay stops, paused.
+            if (_playback.AtEnd && !_clock.Paused)
+            {
+                _clock.Pause();
+                _accumulator = 0;
+            }
+            _replayBar?.Refresh(_sim.Tick, _playback.End, _playback.Permille, skipping);
+        }
         if (!_ended && _sim.Tick >= _nextAutosave)
         {
             _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
@@ -849,6 +935,14 @@ public partial class Main : Node3D
         _match!.AddChild(_endPanel);
         _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me);
         _endPanel.NewMatchPressed += NewMatch;
+        _endPanel.WatchPressed += () =>
+        {
+            if (_replayPath is not { } path) return;
+            var last = _setup!;
+            LeaveMatch();
+            ShowStartScreen(last with { Seed = StartScreen.RandomSeed() });
+            QueueWatch(path);
+        };
         _endPanel.Closed += () => ShowEndPanel(false);
         _hud.MatchOver = true;
         ShowEndPanel(true);
@@ -887,6 +981,8 @@ public partial class Main : Node3D
         _ended = false;
         _replayPath = null;
         _noReplay = "";
+        _playback = null;
+        _replayBar = null;
     }
 
     /// <summary>Who plays whom, for a replay's or a saved game's first line.</summary>
@@ -903,6 +999,66 @@ public partial class Main : Node3D
     }
 
     private string? SavesDir => _args.TryGetValue("saves", out var dir) ? dir : null;
+    private string? ReplaysDir => _args.TryGetValue("replays", out var dir) ? dir : null;
+
+    /// <summary>Starts watching the replay in <paramref name="path"/> once the start screen has had a frame to say so.</summary>
+    private void QueueWatch(string path)
+    {
+        _startScreen?.ShowLoadingText($"Loading the replay {System.IO.Path.GetFileName(path)}…");
+        _watchNext = path;
+        _watchFrames = 2;
+    }
+
+    /// <summary>
+    /// Starts watching the replay of a finished match in <paramref name="path"/>: its log played back on a fresh
+    /// simulation (see <see cref="ReplayPlayback"/>), with the whole map shown and <see cref="ReplayBar"/>'s controls.
+    /// The view is the side the player who saved it played. False if it cannot be (the problem is printed).
+    /// </summary>
+    private bool BeginWatch(string path)
+    {
+        CommandLog log;
+        string comment;
+        try
+        {
+            string text = System.IO.File.ReadAllText(path);
+            log = CommandLog.Parse(text);
+            string first = text.Split('\n', 2)[0];
+            comment = first.StartsWith('#') ? first[1..].Trim() : System.IO.Path.GetFileName(path);
+            _watching = new ReplayPlayback(log, _content);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            GD.PrintErr($"Could not watch {path}: {e.Message}");
+            return false;
+        }
+        _watchPath = path;
+        _watchComment = comment;
+        var you = System.Text.RegularExpressions.Regex.Match(comment, @"\(player (\d+), you\)");
+        int viewer = log.You ?? (you.Success ? int.Parse(you.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : 0);
+        GD.Print($"Watching {path}: {log.Ticks} ticks, from player {viewer}'s side");
+        _startScreen?.QueueFree();
+        _startScreen = null;
+        StartMatch(new MatchSetup(log.Seed, viewer, Computer: false, log.Fog, DayNight: log.DayNight, Dominion: log.Dominion,
+            Awakening: log.Awakening, Factions: log.Factions, Size: log.SizeX == log.SizeZ ? log.SizeX : 0, Players: log.Players), fromMenu: true);
+        return true;
+    }
+
+    /// <summary>Watches the replay again from the start: a fresh simulation, since the match only plays forward.</summary>
+    private void RestartWatch()
+    {
+        if (_watchPath is not { } path) return;
+        LeaveMatch();
+        ShowStartScreen(_menuSetup ?? new MatchSetup(StartScreen.RandomSeed(), 0, Computer: true, Fog: true));
+        QueueWatch(path);
+    }
+
+    /// <summary>Stops watching, back to the start screen as it was.</summary>
+    private void LeaveWatch()
+    {
+        LeaveMatch();
+        _watchPath = null;
+        ShowStartScreen((_menuSetup ?? new MatchSetup(0, 0, Computer: true, Fog: true)) with { Seed = StartScreen.RandomSeed() });
+    }
 
     /// <summary>
     /// Saves the match to carry on with later (issue #379): its log so far, with who plays, the computer players and
@@ -1166,11 +1322,11 @@ public partial class Main : Node3D
     {
         if (_editor != null) return $"screen=editor {_editor.Describe()}";
         if (_match == null) return _lobby != null ? $"screen=lobby lobby_talk={_lobby.TalkCount}" : $"screen=start {_startScreen?.Describe()} {DescribeOptions()}";
-        string screen = _endPanel is { Visible: true } ? "end" : "match";
+        string screen = _endPanel is { Visible: true } ? "end" : _playback != null ? "replay" : "match";
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();

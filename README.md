@@ -237,7 +237,8 @@ dotnet run -c Release --project tools/MatchRunner -- --log=match.log --runs=3   
 ```
 
 The replays the game saves are command logs too: `--log=FILE` plays one back, checks it replays the
-same, and prints who won and when. A saved game (issue #379) is a command log too, cut where it was saved, with
+same, and prints who won and when. In the game, the end of match panel and the start screen's Replays list play one
+back to watch (`ReplayPlayback`, `game/scripts/ReplayBar.cs`; `scripts/ui-replay-screenshots.sh`). A saved game (issue #379) is a command log too, cut where it was saved, with
 `you`, `computer` and `hash` lines the match runner ignores; the game carries on with one with `--load=FILE`.
 
 `--profile` with `--ai` prints, every five game minutes and at the end, where the time went: the

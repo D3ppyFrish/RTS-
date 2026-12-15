@@ -51,7 +51,7 @@ beasts and folk fleeing the heart, the sun going dark at noon. Click one to look
 over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
 match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
-New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
+Watch replay plays the match back from its start, the whole map showing, with a bar of controls at the bottom (Restart, Play/Pause, speeds up to 8x, Skip 1 min, Leave); the start screen lists the newest replays to watch too. New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
 New to the game? The start screen's **Tutorial** button, beside Start match, starts a guided first match against one
 easy computer rival: a panel on the right shows one step at a time, from moving the camera and gathering wood to

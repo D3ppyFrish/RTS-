@@ -41,7 +41,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
 /// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer;
-/// start_editor for the map editor (issue #389); start_tutorial for the tutorial (issue #402). The Map list (start_size) holds the generated sizes, then every saved
+/// start_editor for the map editor (issue #389); save_continue_N for a saved game and replay_watch_N for a replay; start_tutorial for the tutorial (issue #402). The Map list (start_size) holds the generated sizes, then every saved
 /// handmade map (see <see cref="ShowMaps"/>): picking one gives the match as many sides as the map has starts.
 /// </summary>
 public partial class StartScreen : CanvasLayer
@@ -59,6 +59,12 @@ public partial class StartScreen : CanvasLayer
     public event Action<string>? ContinuePressed;
 
     private VBoxContainer _saves = null!;
+
+    /// <summary>Raised when a replay's Watch is pressed, with its file.</summary>
+    public event Action<string>? WatchPressed;
+
+    private VBoxContainer _replays = null!;
+    private VBoxContainer _third = null!;
 
     /// <summary>Host match was pressed: play these choices with others over the network, each joining player taking a rival's side (issue #382).</summary>
     public event Action<MatchSetup>? HostPressed;
@@ -249,9 +255,16 @@ public partial class StartScreen : CanvasLayer
         rules.AddThemeConstantOverride("separation", 12);
         optionColumns.AddChild(rules);
         // Saved games (issue #379) in a third column beside them, filled in by ShowSaves; hidden while there are none.
+        // Under them the replays of finished matches, filled in by ShowReplays; the column shows while either has any.
+        _third = new VBoxContainer { Name = "saves_and_replays", Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _third.AddThemeConstantOverride("separation", 20);
+        optionColumns.AddChild(_third);
         _saves = new VBoxContainer { Name = "saved_games", Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         _saves.AddThemeConstantOverride("separation", 8);
-        optionColumns.AddChild(_saves);
+        _third.AddChild(_saves);
+        _replays = new VBoxContainer { Name = "replays", Visible = false, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _replays.AddThemeConstantOverride("separation", 8);
+        _third.AddChild(_replays);
 
         var seedRow = new HBoxContainer();
         seedRow.AddThemeConstantOverride("separation", 10);
@@ -527,6 +540,7 @@ public partial class StartScreen : CanvasLayer
     {
         foreach (var child in _saves.GetChildren()) child.QueueFree();
         _saves.Visible = saves.Count > 0;
+        _third.Visible = _saves.Visible || _replays.Visible;
         if (saves.Count == 0) return;
         var heading = Hud.MakeLabel("Saved games", 16);
         _saves.AddChild(heading);
@@ -554,8 +568,54 @@ public partial class StartScreen : CanvasLayer
         }
     }
 
+    /// <summary>Most replays listed, newest first.</summary>
+    public const int MaxReplaysShown = 4;
+
+    /// <summary>
+    /// Lists the replays of finished matches (newest first), each with a Watch button that raises <see cref="WatchPressed"/>;
+    /// the list is hidden when there are none.
+    /// </summary>
+    public void ShowReplays(IReadOnlyList<Replays.SavedGame> replays)
+    {
+        foreach (var child in _replays.GetChildren()) child.QueueFree();
+        _replays.Visible = replays.Count > 0;
+        _third.Visible = _saves.Visible || _replays.Visible;
+        if (replays.Count == 0) return;
+        _replays.AddChild(Hud.MakeLabel("Replays", 16));
+        for (int i = 0; i < replays.Count && i < MaxReplaysShown; i++)
+        {
+            var replay = replays[i];
+            var row = new HBoxContainer { Name = $"replay_{i}" };
+            row.AddThemeConstantOverride("separation", 12);
+            var go = Hud.MakeButton("Watch");
+            go.Name = $"replay_watch_{i}";
+            go.ToggleMode = false;
+            go.CustomMinimumSize = new Vector2(120, 0);
+            Hud.Frame(go, Hud.PlainColour);
+            go.TooltipText = replay.Path;
+            go.Pressed += () => WatchPressed?.Invoke(replay.Path);
+            row.AddChild(go);
+            string when = replay.Written.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+            var text = Hud.MakeLabel($"{replay.Comment}   ·   {when}", 14);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            text.CustomMinimumSize = new Vector2(360, 0);
+            row.AddChild(text);
+            _replays.AddChild(row);
+        }
+    }
+
     /// <summary>Says <paramref name="text"/> under Start match (a saved game that could not be read, say).</summary>
     public void Say(string text) => _hint.Text = text;
+
+    /// <summary>Shows the choices again after a loading message, saying <paramref name="text"/> (a replay that could not be watched, say).</summary>
+    public void ShowFailed(string text)
+    {
+        _loading.Visible = false;
+        _panel.Visible = true;
+        Say(text);
+    }
 
     /// <summary>Hides the choices and shows <paramref name="text"/> instead (a saved game being played back, say).</summary>
     public void ShowLoadingText(string text)
