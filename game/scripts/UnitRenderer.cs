@@ -22,19 +22,56 @@ namespace Rts.Game;
 /// </summary>
 public partial class UnitRenderer : Node3D
 {
-    /// <summary>
-    /// How much lower (blocks, negative) unit i is drawn than it stands: on the deck of a wall, gate or tower,
-    /// which is drawn sunk between its battlements (see <see cref="StructureDetail.DeckSink"/>), its feet are
-    /// on the deck. 0 anywhere else.
-    /// </summary>
     /// <summary>How far (blocks) a lurking monster lying in the water sinks below where it stands: to its shoulders, feet already in the water.</summary>
     private const float SubmergedSink = 0.7f;
     /// <summary>How far a unit hiding as it stands still (Clan Kage) crouches.</summary>
     private const float HidingCrouch = 0.2f;
     private float[] _sinkById = new float[256];
 
-    public static float DeckOffset(Simulation sim, int i) =>
-        sim.Economy.WallUnder(i) is { Def.Walkway: true } ? -StructureDetail.DeckSink / (float)StructureDetail.Size : 0f;
+    /// <summary>
+    /// How much higher (blocks; negative is lower) unit i is drawn than it stands. On the deck of a wall, gate or
+    /// tower, which is drawn sunk between its battlements (see <see cref="StructureDetail.DeckSink"/>), its feet are
+    /// on the deck. Aboard a boat it stands on the boat's deck, which rides well above the water (see
+    /// <see cref="UnitModels.DeckHeight"/>). A boat, and those aboard with it, bobs gently on the water. 0 anywhere else.
+    /// </summary>
+    public static float DeckOffset(Simulation sim, int i)
+    {
+        var u = sim.Units;
+        if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is int b and >= 0)
+            return UnitModels.DeckHeight(sim.Content.Units[u.Def[b]].Model) + Bob(u.Id[b]);
+        if (sim.Content.Units[u.Def[i]].IsBoat) return Bob(u.Id[i]);
+        return sim.Economy.WallUnder(i) is { Def.Walkway: true } ? -StructureDetail.DeckSink / (float)StructureDetail.Size : 0f;
+    }
+
+    /// <summary>A boat's gentle rise and fall on the water (blocks), each boat on its own swell.</summary>
+    private static float Bob(int id) => 0.06f * Mathf.Sin(Time.GetTicksMsec() * 0.0013f + id * 1.7f);
+
+    /// <summary>
+    /// Where unit i is drawn on the ground (blocks), from where it stands at (x, z): aboard a boat, its seat is spread
+    /// out from the boat's middle as the boat is scaled up (<see cref="UnitModels.BoatScale"/>), so those aboard stand
+    /// along the big deck in their rows instead of bunched in the middle of it. Elsewhere where it stands.
+    /// </summary>
+    public static (float X, float Z) DrawnAt(Simulation sim, int i, float x, float z, float alpha)
+    {
+        var u = sim.Units;
+        if (u.Aboard[i] == 0 || u.IndexOf(u.Aboard[i]) is not (int b and >= 0)) return (x, z);
+        float bx = Mathf.Lerp(u.PrevX[b].ToFloat(), u.X[b].ToFloat(), alpha);
+        float bz = Mathf.Lerp(u.PrevZ[b].ToFloat(), u.Z[b].ToFloat(), alpha);
+        // The seat along and across the boat as the simulation lays it out (BoatSystem.SeatOffset: on the way the boat
+        // faces, or +X before it has moved), turned to the way the boat is drawn facing and spread out with its size.
+        float fx = u.FaceX[b].ToFloat(), fz = u.FaceZ[b].ToFloat();
+        float f = Mathf.Sqrt(fx * fx + fz * fz);
+        if (f < 1e-6f) (fx, fz, f) = (1f, 0f, 1f);
+        fx /= f;
+        fz /= f;
+        float ox = x - bx, oz = z - bz;
+        float along = ox * fx + oz * fz, across = -ox * fz + oz * fx;
+        int id = u.Id[b];
+        float yaw = id < _yawById.Length ? _yawById[id] : 0f;
+        float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
+        float k = UnitModels.BoatScale;
+        return (bx + (s * along - c * across) * k, bz + (c * along + s * across) * k);
+    }
 
     // 12 transform + 4 colour (always white) + 4 custom data (team colour). The colour slot is unused but
     // switched on: the Compatibility renderer reads custom data wrongly when instance colours are off.
@@ -83,7 +120,8 @@ public partial class UnitRenderer : Node3D
     private readonly Dictionary<string, (Batch Bands, Batch Head)> _totems = new();
     /// <summary>A totem's paint while nobody holds its town.</summary>
     private static readonly Color Neutral = new(0.86f, 0.84f, 0.78f);
-    private float[] _yawById = new float[1024];
+    // Static so a boat's drawn heading can lay out its passengers' seats (DrawnAt, also used by SelectionRenderer).
+    private static float[] _yawById = new float[1024];
     // Detailed units near the camera (see DetailedUnits): the model each player's units of each type use, and
     // per unit id the walk cycle's phase and how much of a stride it is taking.
     private DetailedUnits _detail = null!;
@@ -287,6 +325,7 @@ void fragment() {
     public void Init(Simulation sim, FogOfWar fog)
     {
         _sim = sim;
+        _yawById = new float[1024];
         _fog = fog;
         _material = new ShaderMaterial { Shader = new Shader { Code = ShaderCode } };
         var defs = sim.Content.Units;
@@ -457,6 +496,7 @@ void fragment() {
             float px = u.PrevX[i].ToFloat(), pz = u.PrevZ[i].ToFloat();
             float cx = u.X[i].ToFloat(), cz = u.Z[i].ToFloat();
             float x = Mathf.Lerp(px, cx, alpha), z = Mathf.Lerp(pz, cz, alpha);
+            (x, z) = DrawnAt(_sim, i, x, z, alpha);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
 
             int id = u.Id[i];

@@ -564,7 +564,38 @@ public static partial class UnitModels
 
     public static bool Has(string model) => Make(model) != null;
 
-    public static ArrayMesh Build(string model) => Mesh(Make(model) ?? new Builder().Humanoid());
+    public static ArrayMesh Build(string model)
+    {
+        var b = Make(model) ?? new Builder().Humanoid();
+        return IsBoat(model) ? Mesh(b, BoatScale, BoatLift) : Mesh(b);
+    }
+
+    /// <summary>
+    /// Boats are drawn this many times the size of their voxels, so a ship dwarfs the units it carries and reads as a
+    /// ship from far out. Only the look is scaled: the boat is still one unit in the simulation, at its middle.
+    /// </summary>
+    public const float BoatScale = 2.5f;
+
+    /// <summary>
+    /// How far (voxels, before <see cref="BoatScale"/>) a boat's hull is raised: a boat floats with its feet on the
+    /// water's surface, and its deck was built at the feet, so without this the water was drawn over the deck.
+    /// </summary>
+    private const int BoatLift = 2;
+
+    /// <summary>The top of the deck those aboard stand on, in voxels before lifting and scaling, by boat model.</summary>
+    private static int? BoatDeck(string model) => (model.Contains('/') ? model[(model.LastIndexOf('/') + 1)..] : model) switch
+    {
+        "ship" or "bombard_ship" => 0,
+        "fishing_boat" => -1,
+        _ => null,
+    };
+
+    /// <summary>Whether a model is a boat's (drawn scaled up and riding high, see <see cref="BoatScale"/>).</summary>
+    public static bool IsBoat(string model) => BoatDeck(model) != null;
+
+    /// <summary>How high (blocks) over the water the deck of a boat drawn with this model is: where those aboard stand.</summary>
+    public static float DeckHeight(string model) =>
+        BoatDeck(model) is { } deck ? (deck + BoatLift) * BoatScale * VoxelSize / ChunkMesher.BlockSize : 0f;
 
     private static Builder? Make(string model) => model switch
     {
@@ -1273,7 +1304,7 @@ public static partial class UnitModels
             .Box(-1, 5, -9, 0, 6, 6, Wood)                                               // the log
             .Box(-2, 4, 7, 1, 7, 9, Iron),                                               // and its iron head
 
-        // A ship (the harbor concept art's): a planked hull sitting low in the water with a pointed bow (+Z) and a square
+        // A ship (the harbor concept art's; drawn BoatScale times larger and raised by BoatLift, see Build): a planked hull sitting low in the water with a pointed bow (+Z) and a square
         // stern, a deck those aboard stand on, and two masts with square sails banded in its owner's colour, high
         // enough to clear the heads of those on deck; a pennant at each masthead.
         "ship" => new Builder()
@@ -1583,7 +1614,7 @@ public static partial class UnitModels
 
     private static readonly float[] Shade = { 0.85f, 0.85f, 1f, 0.55f, 0.75f, 0.7f };
 
-    private static ArrayMesh Mesh(Builder b)
+    private static ArrayMesh Mesh(Builder b, float scale = 1f, int lift = 0)
     {
         var verts = new List<Vector3>();
         var normals = new List<Vector3>();
@@ -1599,7 +1630,8 @@ public static partial class UnitModels
                 foreach (var q in Quads[f])
                 {
                     // Voxel coordinates are already centred on x/z, with the feet at y = 0.
-                    verts.Add((new Vector3(p.X, p.Y, p.Z) + q) * VoxelSize);
+                    // A boat is scaled about its middle at the waterline, raised first so its deck clears the water.
+                    verts.Add((new Vector3(p.X, p.Y + lift, p.Z) + q) * VoxelSize * scale);
                     normals.Add(new Vector3(Dirs[f].X, Dirs[f].Y, Dirs[f].Z));
                     colors.Add(shaded);
                 }
