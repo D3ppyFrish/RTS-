@@ -171,7 +171,7 @@ Controls:
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
 | Enter | in a networked match, talk: opens the chat line at the bottom left; Enter sends to everyone, Esc closes it. Messages show over the map in the sender's colour for 20 seconds (see [Multiplayer](rules.md#multiplayer)) |
 | F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
-| F11 | Options (also the Options button beside Sound): volume, graphics and camera; Esc or F11 shuts it |
+| F11 | Options (also the Options button beside Sound): volume, graphics, camera and hotkeys; Esc or F11 shuts it |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
 | T | terrain tool, for trying things out (not in matches from the start screen): left click digs a block, right click places stone (T or Esc to leave) |
@@ -254,7 +254,16 @@ user://). The match goes on behind the panel.
   metres) or off.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
-- **Defaults** puts every option back as the game starts.
+- **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every
+  rebindable action by kind (camera, game, panels and menus, selection and orders, control groups, building,
+  tools, faction powers) with the key it is on. Click a key, then press the new one, with Ctrl, Shift or Alt if
+  you like (Esc keeps it as it was; Esc itself can't be taken). Right click a key to put it back. The camera keys
+  work while held and take no modifiers, and the arrow keys always pan too. A control group takes one key: alone
+  it picks the group, with Ctrl it sets it. When two actions share a key both are marked in red and the page says
+  how many; the key then does the first of them in the list. A key an action left does nothing, unless another
+  action is on it. The build panel's buttons show the keys as set; other hints still name the starting keys.
+  **Defaults** on that page puts every key back; Back or Esc returns to the other options. Kept in `hotkeys.cfg`.
+- **Defaults** puts every option back as the game starts (not the hotkeys, which have their own).
 
 Scripted, screenshot and benchmark runs use the defaults and save nothing, and never edge-scroll unless given
 `--edge-scroll`, so their pictures don't depend on what a player picked.

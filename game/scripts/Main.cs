@@ -267,6 +267,9 @@ public partial class Main : Node3D
         // and save nothing, so what they show doesn't depend on what a player picked.
         GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
         GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
+        // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.
+        KeyBindings.Init(GameSettings.UseSaved);
+        AddChild(new KeyRemap { Name = "KeyRemap" });
 
         ulong? seed = _args.TryGetValue("seed", out var s) && ulong.TryParse(s, out var v) ? v : null;
         int player = _args.TryGetValue("player", out var ps) && int.TryParse(ps, out var p) && p >= 0 && p < Simulation.WildPlayer ? p : 0;
@@ -1317,7 +1320,8 @@ public partial class Main : Node3D
         _rig.Camera.UnprojectPosition(new Vector3(x + 0.5f, y + 1f + ChunkRenderer.GroundDrop(x + 0.5f, y + 1, z + 0.5f), z + 0.5f) * ChunkMesher.BlockSize);
 
     /// <summary>The Options panel and what it has set (issue #398), for scripted tests.</summary>
-    private static string DescribeOptions() => $"options={(OptionsPanel.IsOpen ? 1 : 0)} {GameSettings.Describe()}";
+    private static string DescribeOptions() =>
+        $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()}";
 
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()

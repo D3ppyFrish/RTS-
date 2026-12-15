@@ -2590,7 +2590,7 @@ public partial class Hud : CanvasLayer
             if (def is { Kind: BuildingKind.Wall or BuildingKind.Bridge })
             {
                 needs = Needs(def.Requires, def.Faction);
-                button.Text = $"{def.Name}  [{KeyText(key)}]\n{needs ?? CostText(def.Cost) + " a column"}";
+                button.Text = $"{def.Name}  [{KeyBindings.TextFor(key)}]\n{needs ?? CostText(def.Cost) + " a column"}";
                 button.Disabled = needs != null || !econ.CanAfford(player, def.Cost);
                 button.SetPressedNoSignal(_control.Tool == (def.IsBridge ? PlayerControl.ToolMode.Bridge : PlayerControl.ToolMode.Wall));
                 continue;
@@ -2600,14 +2600,14 @@ public partial class Hud : CanvasLayer
                 // Another faction's own building (the Reptilians' basking stones) is no button of yours.
                 button.Visible = def.Faction == null || def.Faction == econ.Faction(player);
                 needs = Needs(def.Requires, def.Faction);
-                button.Text = $"{def.Name}{(key == Key.None ? "" : $"  [{KeyText(key)}]")}\n{needs ?? CostText(def.Cost)}";
+                button.Text = $"{def.Name}{(key == Key.None ? "" : $"  [{KeyBindings.TextFor(key)}]")}\n{needs ?? CostText(def.Cost)}";
                 // What you cannot afford yet can still be placed, as a plan.
                 button.Disabled = needs != null;
             }
             else
             {
                 needs = econ.CanLayRoads(player) ? null : $"needs {RoadTech()?.Name}";
-                button.Text = $"Road  [{key}]\n{needs ?? $"{EconomySystem.StonePerRoad} stone a block"}";
+                button.Text = $"Road  [{KeyBindings.TextFor(key)}]\n{needs ?? $"{EconomySystem.StonePerRoad} stone a block"}";
                 button.Disabled = needs != null || econ.Stock(player, Good.Stone) < EconomySystem.StonePerRoad;
             }
             button.SetPressedNoSignal(def != null ? _control.BuildDef == def : _control.Tool == PlayerControl.ToolMode.Road);
@@ -2711,15 +2711,6 @@ public partial class Hud : CanvasLayer
         RefreshDarkPower();
     }
 
-    /// <summary>A build key as it is written on its button.</summary>
-    private static string KeyText(Key key) => key switch
-    {
-        Key.Semicolon => ";",
-        Key.Apostrophe => "'",
-        Key.Slash => "/",
-        Key.Backslash => "\\",
-        _ => key.ToString(),
-    };
 
     /// <summary>
     /// The upgrade buttons while a wall or gate of yours that has a tier above it is selected: the whole
