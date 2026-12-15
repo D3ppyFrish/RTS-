@@ -176,6 +176,7 @@ Controls:
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
 | Enter | in a networked match, talk: opens the chat line at the bottom left; Enter sends to everyone, Esc closes it. Messages show over the map in the sender's colour for 20 seconds (see [Multiplayer](rules.md#multiplayer)) |
 | F12 | sound on, quiet or off (also the Sound button under Surrender and Save at the top right); kept for the next match and the next time you play |
+| F1 | Encyclopedia: every unit, building and tech, opened on your faction (also the Encyclopedia button beside Options; in test mode F1 hides the test panel instead); Esc shuts it |
 | F11 | Options (also the Options button beside Sound): volume, graphics, camera and hotkeys; Esc or F11 shuts it |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
@@ -253,6 +254,19 @@ as each faction, by dominion or ascendancy, quickly or without losing a building
 soldiers at once and so on). The end of match panel shows the ones a match earned (New! the first time), and the
 start screen's Achievements button, beside Options, lists them all with the day each was earned. Test mode, the
 tutorial and replays earn none. See [Achievements](rules.md#achievements).
+
+**Encyclopedia** (`game/scripts/EncyclopediaPanel.cs`, built from the data by `src/Sim/Content/Codex.cs`, issue #412).
+The start screen's Encyclopedia button, beside Achievements, and in a match the Encyclopedia button beside Options or F1
+(in test mode F1 stays the test panel's) open a page for every unit, building and tech in the game, and the monsters and
+game of the wilds. Tabs along the top pick Units, Buildings, Techs or Wilds; the faction box shows what one faction can
+have (its own units and buildings in place of those it replaces) or every faction's; the search box keeps the entries
+whose name, role, kind, description or linked entries hold every word typed ("cavalry", "barracks", "Deepfolk"). A
+unit's page has its role and job, cost and training time, where it is trained and the tech it needs, what it evolves
+from and into, hit points, damage, range, speed and sight, the roles it is strong and weak against (from the role
+table) and what sets it apart; a building's its cost, size, housing, what it trains, works or makes and its upgrades; a
+tech's its cost, what it needs, what it unlocks and what it leads to. Every named unit, building or tech on a page is a
+button that opens its page, and Back returns. It opens on your own faction in a match, does not pause it and changes
+nothing in it; Esc or Close shuts it. Everything on it is read from `data/*.json`, so new content shows up by itself.
 
 **Options** (`game/scripts/OptionsPanel.cs`, `GameSettings.cs`, issue #398). The start screen's Options button
 (top right) and, in a match, the Options button beside Sound or F11 open the Options panel. Every choice takes

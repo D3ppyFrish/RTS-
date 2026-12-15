@@ -53,19 +53,21 @@ public partial class CameraRig : Node3D
     {
         float dt = (float)delta;
         var input = Vector2.Zero;
-        if (KeyBindings.Held("camera_up") || Input.IsKeyPressed(Key.Up)) input.Y -= 1;
-        if (KeyBindings.Held("camera_down") || Input.IsKeyPressed(Key.Down)) input.Y += 1;
-        if (KeyBindings.Held("camera_left") || Input.IsKeyPressed(Key.Left)) input.X -= 1;
-        if (KeyBindings.Held("camera_right") || Input.IsKeyPressed(Key.Right)) input.X += 1;
-        input += EdgeInput();
+        // Keys typed into a text box (the chat line, a search) do not move the camera.
+        bool keys = !EncyclopediaPanel.IsOpen && GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit);
+        if (keys && (KeyBindings.Held("camera_up") || Input.IsKeyPressed(Key.Up))) input.Y -= 1;
+        if (keys && (KeyBindings.Held("camera_down") || Input.IsKeyPressed(Key.Down))) input.Y += 1;
+        if (keys && (KeyBindings.Held("camera_left") || Input.IsKeyPressed(Key.Left))) input.X -= 1;
+        if (keys && (KeyBindings.Held("camera_right") || Input.IsKeyPressed(Key.Right))) input.X += 1;
+        if (!EncyclopediaPanel.IsOpen) input += EdgeInput();
         if (input != Vector2.Zero)
             Pan(input.Normalized() * PanSpeed * PanScale * dt * (Distance / 60f));
 
         float turn = KeyRotateSpeed * TurnScale * dt;
-        if (KeyBindings.Held("camera_turn_left")) Yaw -= turn;
-        if (KeyBindings.Held("camera_turn_right")) Yaw += turn;
-        if (KeyBindings.Held("camera_tilt_up")) Pitch += turn * 0.5f;
-        if (KeyBindings.Held("camera_tilt_down")) Pitch -= turn * 0.5f;
+        if (keys && KeyBindings.Held("camera_turn_left")) Yaw -= turn;
+        if (keys && KeyBindings.Held("camera_turn_right")) Yaw += turn;
+        if (keys && KeyBindings.Held("camera_tilt_up")) Pitch += turn * 0.5f;
+        if (keys && KeyBindings.Held("camera_tilt_down")) Pitch -= turn * 0.5f;
 
         Distance = Mathf.Lerp(Distance, _targetDistance, Mathf.Min(1f, dt * 10f));
         UpdateTransform();

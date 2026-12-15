@@ -194,8 +194,16 @@ public partial class StartScreen : CanvasLayer
         achievementsButton.TooltipText = $"Goals to earn across matches: {AchievementBook.Count(content.Achievements)} of {content.Achievements.Count} earned";
         Hud.Frame(achievementsButton, Hud.PlainColour);
         achievementsButton.Pressed += () => AchievementsPanel.Toggle(this, content.Achievements);
+        // Encyclopedia (issue #412): every unit, building and tech, opened on the faction picked.
+        var codexButton = Hud.MakeButton("Encyclopedia");
+        codexButton.Name = "start_codex";
+        codexButton.ToggleMode = false;
+        codexButton.TooltipText = "Look up every unit, building and tech: what it costs, what it does and what it is good against";
+        Hud.Frame(codexButton, Hud.PlainColour);
+        codexButton.Pressed += () => EncyclopediaPanel.Toggle(this, content, _mine);
         var corner = new HBoxContainer { Theme = UiStyle.Theme };
         corner.AddThemeConstantOverride("separation", 10);
+        corner.AddChild(codexButton);
         corner.AddChild(achievementsButton);
         corner.AddChild(optionsButton);
         Hud.Place(corner, Control.LayoutPreset.TopRight, -40, 28);
@@ -656,7 +664,7 @@ public partial class StartScreen : CanvasLayer
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
-        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)}";
+        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {EncyclopediaPanel.Describe()}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()
