@@ -33,23 +33,24 @@ public interface INetLink : IDisposable
 /// <summary>
 /// Peers in one process that pass messages to each other through a host, as the network would: for tests and for
 /// trying a networked match without a network. Messages can be held back (<see cref="Hold"/>) to play a slow
-/// connection, and a client can drop out (<see cref="Drop"/>) and come back (<see cref="Rejoin"/>).
+/// connection, and a client can drop out (<see cref="Drop"/>) and come back (<see cref="Rejoin"/>). Spectators
+/// (issue #409) come with <see cref="Watch"/>, at any time, and leave with <see cref="StopWatching"/>.
 /// </summary>
 public sealed class LoopbackHub
 {
-    private readonly Queue<NetEvent>[] _inbox;
-    private readonly bool[] _held, _dropped;
+    // Slots: the players' peers first, then one for each spectator who has come (peer FirstWatcher + n in slot peers + n).
+    private readonly List<Queue<NetEvent>> _inbox = new();
+    private readonly List<bool> _held = new(), _dropped = new();
     private readonly int[] _returns;
+    private readonly int _peers;
     private readonly List<(int To, NetEvent E)> _pending = new();
     private readonly List<NetEvent> _transcript = new(); // every message sent, in order
 
     public LoopbackHub(int peers)
     {
         if (peers < 1) throw new ArgumentOutOfRangeException(nameof(peers));
-        _inbox = new Queue<NetEvent>[peers];
-        for (int i = 0; i < peers; i++) _inbox[i] = new Queue<NetEvent>();
-        _held = new bool[peers];
-        _dropped = new bool[peers];
+        _peers = peers;
+        for (int i = 0; i < peers; i++) AddSlot();
         _returns = new int[peers];
         Links = new INetLink[peers];
         for (int i = 0; i < peers; i++) Links[i] = new Link(this, i);
@@ -57,15 +58,44 @@ public sealed class LoopbackHub
 
     public INetLink[] Links { get; }
 
+    // Each spectator's link, by slot past the players'.
+    private readonly List<Link> _watchers = new();
+
+    private void AddSlot()
+    {
+        _inbox.Add(new Queue<NetEvent>());
+        _held.Add(false);
+        _dropped.Add(false);
+    }
+
+    private int Slot(int peer) => peer < _peers ? peer : _peers + peer - NetSetup.FirstWatcher;
+
+    /// <summary>
+    /// A spectator comes to watch (issue #409): it gets every message so far, then the live ones, as the host would
+    /// send them. Of its own messages only chat reaches the others.
+    /// </summary>
+    public INetLink Watch()
+    {
+        var link = new Link(this, NetSetup.FirstWatcher + _watchers.Count);
+        _watchers.Add(link);
+        AddSlot();
+        foreach (var e in _transcript) Deliver(Slot(link.Peer), e);
+        return link;
+    }
+
+    /// <summary>A spectator goes: nobody hears of it, and it hears nothing more.</summary>
+    public void StopWatching(INetLink watcher) => _dropped[Slot(watcher.Peer)] = true;
+
     /// <summary>Hold everything on its way to <paramref name="peer"/> until it is released, like a slow connection.</summary>
     public void Hold(int peer, bool held = true)
     {
-        _held[peer] = held;
+        int slot = Slot(peer);
+        _held[slot] = held;
         if (held) return;
         for (int i = 0; i < _pending.Count; i++)
-            if (_pending[i].To == peer)
+            if (_pending[i].To == slot)
             {
-                _inbox[peer].Enqueue(_pending[i].E);
+                _inbox[slot].Enqueue(_pending[i].E);
                 _pending.RemoveAt(i--);
             }
     }
@@ -99,6 +129,7 @@ public sealed class LoopbackHub
         return ++_returns[peer];
     }
 
+    // to is a slot (see Slot).
     private void Deliver(int to, NetEvent e)
     {
         if (_dropped[to]) return;
@@ -118,20 +149,24 @@ public sealed class LoopbackHub
 
         public int Peer { get; }
 
+        private int Slot => _hub.Slot(Peer);
+
         // Dropped, or replaced by the link a rejoin made.
-        private bool Gone => _hub._dropped[Peer] || _hub.Links[Peer] != this;
+        private bool Gone => _hub._dropped[Slot] || (Peer < _hub._peers && _hub.Links[Peer] != this);
 
         public void Send(string message)
         {
             if (Gone) return;
+            // A spectator only talks (issue #409); the host passes on nothing else from one.
+            if (NetSetup.IsWatcher(Peer) && !message.StartsWith("chat ", StringComparison.Ordinal)) return;
             _hub._transcript.Add(new NetEvent(Peer, message));
-            for (int to = 0; to < _hub._inbox.Length; to++)
-                if (to != Peer) _hub.Deliver(to, new NetEvent(Peer, message));
+            for (int to = 0; to < _hub._inbox.Count; to++)
+                if (to != Slot) _hub.Deliver(to, new NetEvent(Peer, message));
         }
 
         public bool TryReceive(out NetEvent e)
         {
-            if (Gone || !_hub._inbox[Peer].TryDequeue(out e))
+            if (Gone || !_hub._inbox[Slot].TryDequeue(out e))
             {
                 e = default;
                 return false;

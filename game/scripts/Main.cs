@@ -325,14 +325,16 @@ public partial class Main : Node3D
         else if (_scenario != null)
             StartMatch(new MatchSetup(_scenario.Seed, player, _args.ContainsKey("ai"), _scenario.Fog, level, _scenario.DayNight, TestMode: true,
                 Dominion: _scenario.Dominion, Awakening: _scenario.Awakening), fromMenu: false);
-        else if (_args.ContainsKey("net-host") || _args.ContainsKey("net-join"))
+        else if (_args.ContainsKey("net-host") || _args.ContainsKey("net-join") || _args.ContainsKey("net-watch"))
         {
             // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
-            // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one.
+            // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one; --net-watch=ADDRESS[:PORT]
+            // watches one as a spectator (issue #409).
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
                 dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
-            ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1);
+            ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
+                watch: _args.ContainsKey("net-watch"));
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
@@ -427,6 +429,7 @@ public partial class Main : Node3D
         // Multiplayer (issue #382): host these choices, or join a match someone else hosts.
         screen.HostPressed += chosen => { if (_starting == null) ShowLobby(chosen, null); };
         screen.JoinPressed += (address, chosen) => { if (_starting == null) ShowLobby(chosen, address); };
+        screen.WatchNetPressed += (address, chosen) => { if (_starting == null) ShowLobby(chosen, address, watch: true); };
         _startScreen = screen;
     }
 
@@ -590,9 +593,9 @@ public partial class Main : Node3D
         }
         _chunks.Init(_fog.World, _terrain, () => _rig.Camera.GlobalPosition);
         _terrain.SetFog(_fog.Texture, new Vector2(WorldX, WorldZ) * ChunkMesher.BlockSize);
-        if (watching != null)
+        if (watching != null || Spectating)
         {
-            // A replay shows the whole match, every side's doings.
+            // A replay shows the whole match, every side's doings, and so does a networked match to a spectator (issue #409).
             _fog.Reveal();
             _terrain.SetFog(null, default);
         }
@@ -699,6 +702,12 @@ public partial class Main : Node3D
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
+        if (Spectating)
+        {
+            // A spectator (issue #409): nobody to surrender or save for; the players pause and set the pace.
+            _hud.Watching = true;
+            _hud.WatchingLive = true;
+        }
         if (watching != null)
         {
             _hud.Watching = true;
@@ -868,6 +877,7 @@ public partial class Main : Node3D
     {
         var match = _sim.Match;
         int me = PlayerControl.LocalPlayer;
+        if (Spectating) return match.Over; // a spectator watches to the end
         return match.Over || match.Players.Count >= 2 && match.Players.Contains(me) && !match.InPlay(me);
     }
 
@@ -885,7 +895,7 @@ public partial class Main : Node3D
         _terrain.SetFog(null, default);
         var match = _sim.Match;
         int me = PlayerControl.LocalPlayer;
-        bool playing = match.Players.Contains(me);
+        bool playing = match.Players.Contains(me) && !Spectating;
         long at = playing && !match.InPlay(me) ? match.OutAt(me) : match.EndTick;
         string time = Clock(at);
         string Name(int p) => _sim.Economy.Player(p).Faction.Name;
@@ -967,7 +977,7 @@ public partial class Main : Node3D
     private List<(Rts.Sim.Content.AchievementDef, string)> EarnAchievements(int me)
     {
         var shown = new List<(Rts.Sim.Content.AchievementDef, string)>();
-        if (_hud.Watching || _tutorial != null) return shown;
+        if (_hud.Watching || _tutorial != null) return shown; // a replay, a spectator (issue #409) or the tutorial
         foreach (int p in _sim.Match.Players)
             if (p != me && _session == null && _computer.Find(ai => ai.Player == p) == null) return shown;
         var earned = Achievements.Earned(_sim, me, p => _computer.Find(ai => ai.Player == p)?.Level);

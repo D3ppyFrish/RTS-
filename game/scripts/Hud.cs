@@ -182,6 +182,12 @@ public partial class Hud : CanvasLayer
     /// <summary>A replay is being watched (see <see cref="ReplayBar"/>): nobody plays, so nothing can be given up or saved.</summary>
     public bool Watching { get; set; }
 
+    /// <summary>
+    /// With <see cref="Watching"/>: what is watched is a networked match as it is played (issue #409), not a replay,
+    /// so the match runs at the players' pace and only they pause it.
+    /// </summary>
+    public bool WatchingLive { get; set; }
+
     /// <summary>The Results button was pressed (once the match is over for you).</summary>
     public event Action? ResultsPressed;
 
@@ -2065,7 +2071,7 @@ public partial class Hud : CanvasLayer
         if (_control.EmpireOpen) _empirePanel.Refresh(delta);
         for (int i = 0; i < _speedButtons.Count; i++) _speedButtons[i].SetPressedNoSignal(!_clock.Paused && i == _clock.SpeedIndex);
         _pausedBanner.Visible = _clock.Paused;
-        _pausedHint.Text = Watching ? "Watching a replay. Space to play." : MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";
+        _pausedHint.Text = WatchingLive ? "Watching the match: a player has paused it." : Watching ? "Watching a replay. Space to play." : MatchOver ? "The match is over. Space lets it run on." : "Orders can still be given. Space to resume.";
         // Only a player still in a match of two or more can give up; once it is over for them, the button shows the results.
         _surrenderButton.Visible = !Watching && (MatchOver || _sim.Match.Players.Count >= 2 && _sim.Match.InPlay(PlayerControl.LocalPlayer));
         _surrenderButton.Text = MatchOver ? "Results" : "Surrender";

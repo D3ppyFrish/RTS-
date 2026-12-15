@@ -16,7 +16,8 @@ namespace Rts.Game;
 /// side each takes (the rivals', in order; computer players keep the rest), and Start match starts it for everyone.
 /// Joining: it connects to the host and waits for the host to start. Either way <see cref="Started"/> hands over the
 /// match's setup and the connection. Everyone in the lobby can talk (issue #396): the chat line under the sides sends
-/// on Enter. Controls for scripted input: lobby_start, lobby_cancel, lobby_chat_input; lobby_status is the text and
+/// on Enter. Watching (issue #409): it connects as a spectator, and once the host starts (or at once, when the match is
+/// already under way) hands over the match to watch; the host's list says who is watching. Controls for scripted input: lobby_start, lobby_cancel, lobby_chat_input; lobby_status is the text and
 /// lobby_chat the talk.
 /// </summary>
 public partial class NetLobby : CanvasLayer
@@ -34,6 +35,7 @@ public partial class NetLobby : CanvasLayer
     private TcpJoin? _join;
     private Task<TcpJoin>? _connecting;
     private string _address = "";
+    private bool _watch;
     private Label _status = null!;
     private Label _sides = null!;
     private Button? _start;
@@ -64,10 +66,14 @@ public partial class NetLobby : CanvasLayer
         }
     }
 
-    /// <summary>Joins the match hosted at <paramref name="address"/> (with :port, or the usual port).</summary>
-    public void InitJoin(ContentDb content, MatchSetup mine, string address)
+    /// <summary>
+    /// Joins the match hosted at <paramref name="address"/> (with :port, or the usual port), or with
+    /// <paramref name="watch"/> comes to watch it as a spectator (issue #409).
+    /// </summary>
+    public void InitJoin(ContentDb content, MatchSetup mine, string address, bool watch = false)
     {
-        Build(content, mine, "Joining a match");
+        _watch = watch;
+        Build(content, mine, watch ? "Watching a match" : "Joining a match");
         int port = TcpHost.DefaultPort;
         int colon = address.LastIndexOf(':');
         if (colon > 0 && int.TryParse(address[(colon + 1)..], out var p))
@@ -80,7 +86,7 @@ public partial class NetLobby : CanvasLayer
         _status.Text = $"Connecting to {_address}…";
         string name = Main.NetName;
         ulong hash = content.Hash;
-        _connecting = Task.Run(() => TcpJoin.Connect(address, port, hash, name));
+        _connecting = Task.Run(() => TcpJoin.Connect(address, port, hash, name, watch: watch));
     }
 
     private void Build(ContentDb content, MatchSetup setup, string heading)
@@ -115,7 +121,9 @@ public partial class NetLobby : CanvasLayer
         _sides.Name = "lobby_sides";
         _sides.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(_sides);
-        var rules = Hud.MakeLabel($"Each player has {LockstepSession.PausesPerPeer} pauses; anyone can end a pause. The speed is 1×.", 14);
+        var rules = Hud.MakeLabel(_watch
+            ? "You watch the whole map from the host's side and give no orders; you can talk with everyone."
+            : $"Each player has {LockstepSession.PausesPerPeer} pauses; anyone can end a pause. The speed is 1×.", 14);
         rules.ThemeTypeVariation = UiStyle.Dim;
         rules.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(rules);
@@ -182,6 +190,8 @@ public partial class NetLobby : CanvasLayer
                 string who = k < joined.Count ? joined[k].Name : _setup.Computer ? $"computer ({_setup.LevelOf(rivals[k]).ToString().ToLowerInvariant()})" : "nobody";
                 lines.Add($"Player {rivals[k]} ({Faction(rivals[k])}): {who}");
             }
+            var watchers = _host.Watchers;
+            if (watchers.Count > 0) lines.Add($"Watching: {string.Join(", ", watchers.Select(w => w.Name))}");
             _sides.Text = string.Join("\n", lines);
         }
         else if (_connecting != null)
@@ -203,7 +213,9 @@ public partial class NetLobby : CanvasLayer
             if (setup != null)
             {
                 _done = true;
-                int player = setup.Controls[_join.Peer].Length > 0 ? setup.Controls[_join.Peer][0] : 0;
+                // A spectator (issue #409) sees the match from the host's side.
+                int player = _join.Watching || _join.Peer >= setup.Peers ? setup.Controls[0][0]
+                    : setup.Controls[_join.Peer].Length > 0 ? setup.Controls[_join.Peer][0] : 0;
                 var h = setup.Header;
                 var mine = new MatchSetup(h.Seed, player, Computer: false, h.Fog, DayNight: h.DayNight, Dominion: h.Dominion, Awakening: h.Awakening,
                     Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Landfall: h.Landfall);
@@ -211,7 +223,9 @@ public partial class NetLobby : CanvasLayer
                 return;
             }
             Hear(_join);
-            _status.Text = _join.Lost ? "The host closed the match." : $"Joined {_address}. Waiting for the host to start the match…";
+            _status.Text = _join.Lost ? "The host closed the match."
+                : _join.Watching ? $"Watching {_address}. Waiting for the host to start the match…"
+                : $"Joined {_address}. Waiting for the host to start the match…";
         }
     }
 

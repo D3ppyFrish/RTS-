@@ -11,6 +11,8 @@ namespace Rts.Sim.Net;
 /// <summary>
 /// What every PC in a networked match agrees on before the first tick, as the host sent it: the match (a command
 /// log's header: seed, map, factions and the rest), which players each peer gives orders for, and the speed.
+/// Spectators (issue #409) are peers numbered from <see cref="FirstWatcher"/> up: they are not in <see cref="Controls"/>,
+/// give no orders and are never waited for.
 /// </summary>
 public sealed class NetSetup
 {
@@ -18,6 +20,7 @@ public sealed class NetSetup
     {
         if (header.Commands.Count > 0) throw new ArgumentException("A networked match starts from a header with no commands", nameof(header));
         if (controls.Count < 1) throw new ArgumentException("A networked match needs at least the host", nameof(controls));
+        if (controls.Count > FirstWatcher) throw new ArgumentException($"At most {FirstWatcher} peers play", nameof(controls));
         if (!SpeedsPercent.Contains(speedPercent)) throw new ArgumentOutOfRangeException(nameof(speedPercent), "0.5x, 1x, 2x or 4x");
         var seen = new HashSet<int>();
         foreach (var players in controls)
@@ -28,6 +31,15 @@ public sealed class NetSetup
         Controls = controls.Select(c => c.OrderBy(p => p).ToArray()).ToArray();
         SpeedPercent = speedPercent;
     }
+
+    /// <summary>
+    /// The first spectator's peer number (issue #409): peers from here up watch the match, playing no side. Far above
+    /// any player peer, so a spectator's number never changes when a player leaves the lobby.
+    /// </summary>
+    public const int FirstWatcher = 64;
+
+    /// <summary>True when <paramref name="peer"/> is a spectator's number (see <see cref="FirstWatcher"/>).</summary>
+    public static bool IsWatcher(int peer) => peer >= FirstWatcher;
 
     /// <summary>The speeds a host can set, in percent: the single-player speeds (0.5x, 1x, 2x, 4x).</summary>
     public static readonly int[] SpeedsPercent = { 50, 100, 200, 400 };
@@ -76,7 +88,10 @@ public sealed class NetSetup
         return string.Create(ci, $"start {peer} {SpeedPercent} {controls} {header}");
     }
 
-    /// <summary>Reads a start message (see <see cref="StartMessage"/>): this PC's peer number and the setup.</summary>
+    /// <summary>
+    /// Reads a start message (see <see cref="StartMessage"/>): this PC's peer number and the setup. A spectator's
+    /// message carries its own number (from <see cref="FirstWatcher"/> up), which is in no peer's controls.
+    /// </summary>
     public static (int Peer, NetSetup Setup) ParseStart(string message)
     {
         var f = message.Split(' ', 5);
@@ -86,7 +101,7 @@ public sealed class NetSetup
         int speed = int.Parse(f[2], ci);
         var controls = f[3].Split(';').Select(c => c.Length == 0 ? Array.Empty<int>() : c.Split(',').Select(p => int.Parse(p, ci)).ToArray()).ToArray();
         var header = CommandLog.Parse(f[4].Replace('|', '\n'));
-        if (peer < 1 || peer >= controls.Length) throw new FormatException($"start: no peer {peer}");
+        if (peer < 1 || (peer >= controls.Length && !IsWatcher(peer))) throw new FormatException($"start: no peer {peer}");
         return (peer, new NetSetup(header, controls, speed));
     }
 }

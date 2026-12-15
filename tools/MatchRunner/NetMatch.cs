@@ -13,7 +13,8 @@ namespace Rts.Tools.MatchRunner;
 /// <summary>
 /// Computer players in a networked match across processes (issue #382): one runner hosts (--net-host), others
 /// join (--net-join), each plays its own players' computer players through a <see cref="LockstepSession"/>, and
-/// each prints its state hash at the end, which must match.
+/// each prints its state hash at the end, which must match. With --net-watch a runner watches as a spectator (issue
+/// #409), after --watch-after seconds if given: it plays no side, catches up and must end on the same hash.
 /// </summary>
 internal static class NetMatch
 {
@@ -52,7 +53,10 @@ internal static class NetMatch
         }
         else
         {
-            var address = Opt("net-join", "127.0.0.1");
+            bool watch = opts.ContainsKey("net-watch");
+            var address = watch ? Opt("net-watch", "127.0.0.1") : Opt("net-join", "127.0.0.1");
+            // A late spectator comes once the match is under way.
+            if (watch && opts.TryGetValue("watch-after", out var after)) Thread.Sleep(TimeSpan.FromSeconds(double.Parse(after, ci)));
             int port = TcpHost.DefaultPort;
             int colon = address.LastIndexOf(':');
             if (colon > 0)
@@ -64,10 +68,10 @@ internal static class NetMatch
             // The host may not be listening yet.
             while (join == null)
             {
-                try { join = TcpJoin.Connect(address, port, content.Hash, Opt("name", "runner")); }
+                try { join = TcpJoin.Connect(address, port, content.Hash, Opt("name", "runner"), watch: watch); }
                 catch (System.IO.IOException) when (wait.Elapsed.TotalSeconds < 30) { Thread.Sleep(200); }
             }
-            Console.WriteLine($"Joined {address}:{port} as peer {join.Peer}");
+            Console.WriteLine($"{(join.Watching ? "Watching" : "Joined")} {address}:{port} as peer {join.Peer}");
             NetSetup? got;
             while ((got = join.TryStart()) == null)
             {
@@ -85,18 +89,23 @@ internal static class NetMatch
             var ais = new List<AiPlayer>();
             foreach (int p in session.Controlled) ais.Add(new AiPlayer(p, setup.Header.Seed, level));
             session.BeforeTick = () => { foreach (var ai in ais) ai.Think(sim, session.Issue); };
-            Console.WriteLine($"Peer {session.Peer} plays {string.Join(", ", session.Controlled)} ({level}) on a {setup.Header.SizeX}x{setup.Header.SizeZ} map");
+            Console.WriteLine(session.Watching
+                ? $"Peer {session.Peer} watches on a {setup.Header.SizeX}x{setup.Header.SizeZ} map"
+                : $"Peer {session.Peer} plays {string.Join(", ", session.Controlled)} ({level}) on a {setup.Header.SizeX}x{setup.Header.SizeZ} map");
             var sw = Stopwatch.StartNew();
             long waitedTicks = 0;
-            while (sim.Tick < goal && !session.HostLost)
+            while (sim.Tick < goal)
             {
-                if (session.Advance((int)Math.Min(20, goal - sim.Tick)) == 0)
+                // A spectator plays on through what came in before the host went; a player cannot.
+                int ran = session.Advance((int)Math.Min(session.CatchingUp ? 400 : 20, goal - sim.Tick));
+                if (session.HostLost && (ran == 0 || !session.Watching)) break;
+                if (ran == 0)
                 {
                     waitedTicks++;
                     Thread.Sleep(1);
                 }
             }
-            if (session.HostLost)
+            if (sim.Tick < goal)
             {
                 Console.Error.WriteLine($"LOST: the host went at tick {sim.Tick}");
                 return 1;
