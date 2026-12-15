@@ -573,7 +573,9 @@ public class ContentTests
         // And the beast mounts.
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'tusker': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'giant_rider': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(34, e.Errors.Count);
+        // And the achievement for winning as the Orcs.
+        Assert.Contains(e.Errors, m => m.StartsWith("achievements.json: achievement 'win_orcs': \"faction\" is \"orcs\", which is not a faction"));
+        Assert.Equal(35, e.Errors.Count);
     }
 
     [Fact]

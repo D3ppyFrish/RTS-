@@ -41,7 +41,7 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 /// start_orcs) for yours; start_rivalN_faction, start_rivalN_level and start_rivalN_remove for rival N (from 1), and
 /// start_add_rival; start_seed, start_new_seed, start_size, start_computer, start_fog, start_daynight, start_dominion,
 /// start_automation, start_test, start_button and start_quit; start_host, start_join_address and start_join for multiplayer;
-/// start_editor for the map editor (issue #389); save_continue_N for a saved game and replay_watch_N for a replay; start_tutorial for the tutorial (issue #402). The Map list (start_size) holds the generated sizes, then every saved
+/// start_editor for the map editor (issue #389); save_continue_N for a saved game and replay_watch_N for a replay; start_tutorial for the tutorial (issue #402); start_achievements for the Achievements list (issue #407). The Map list (start_size) holds the generated sizes, then every saved
 /// handmade map (see <see cref="ShowMaps"/>): picking one gives the match as many sides as the map has starts.
 /// </summary>
 public partial class StartScreen : CanvasLayer
@@ -187,8 +187,19 @@ public partial class StartScreen : CanvasLayer
         optionsButton.TooltipText = "Sound volume, graphics and camera";
         Hud.Frame(optionsButton, Hud.PlainColour);
         optionsButton.Pressed += () => OptionsPanel.Toggle(this);
-        Hud.Place(optionsButton, Control.LayoutPreset.TopRight, -40, 28);
-        optionsButton.GrowHorizontal = Control.GrowDirection.Begin;
+        // Achievements (issue #407) beside it: the list of every achievement, earned or still to earn.
+        var achievementsButton = Hud.MakeButton("Achievements");
+        achievementsButton.Name = "start_achievements";
+        achievementsButton.ToggleMode = false;
+        achievementsButton.TooltipText = $"Goals to earn across matches: {AchievementBook.Count(content.Achievements)} of {content.Achievements.Count} earned";
+        Hud.Frame(achievementsButton, Hud.PlainColour);
+        achievementsButton.Pressed += () => AchievementsPanel.Toggle(this, content.Achievements);
+        var corner = new HBoxContainer { Theme = UiStyle.Theme };
+        corner.AddThemeConstantOverride("separation", 10);
+        corner.AddChild(achievementsButton);
+        corner.AddChild(optionsButton);
+        Hud.Place(corner, Control.LayoutPreset.TopRight, -40, 28);
+        corner.GrowHorizontal = Control.GrowDirection.Begin;
         var center = new CenterContainer
         {
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -502,7 +513,7 @@ public partial class StartScreen : CanvasLayer
         _loading = Hud.MakeLabel("", 26);
         _loading.Visible = false;
         center.AddChild(_loading);
-        AddChild(optionsButton);
+        AddChild(corner);
 
         ShowRivals();
         Relayout();
@@ -644,7 +655,8 @@ public partial class StartScreen : CanvasLayer
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
-        $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"}";
+        $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
+        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()

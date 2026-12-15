@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Rts.Game;
@@ -6,6 +7,7 @@ namespace Rts.Game;
 /// <summary>
 /// The end of a match: Victory, Defeat or a draw, how it came about, the match time and seed, each side's statistics
 /// with a graph of the match (<see cref="MatchStatsView"/>, issue #388), and where its
+/// achievements the match earned (issue #407, new ones marked New!), where its
 /// replay was saved (or why it was not), with a button that opens the replays folder. New match goes back to
 /// the start screen, Watch replay plays the match back from its start (see <see cref="ReplayBar"/>), Look around closes the panel (the HUD's Results button opens it again) and Quit leaves
 /// the game. Its buttons are named end_new, end_watch, end_look, end_quit and end_open_folder for scripted input.
@@ -30,8 +32,9 @@ public partial class MatchEndPanel : CanvasLayer
     /// <param name="noReplay">Why there is no replay, when there is none.</param>
     /// <param name="sim">The match, for its statistics (see <see cref="MatchStatsView"/>), or null for none.</param>
     /// <param name="me">The player at the keyboard, marked "(you)" in the statistics.</param>
+    /// <param name="achievements">The achievements the match earned (issue #407), each with the day it was first earned, or "New!".</param>
     public void Init(string title, Color color, string summary, string details, string? replayPath, string noReplay,
-        Rts.Sim.Simulation? sim = null, int me = -1)
+        Rts.Sim.Simulation? sim = null, int me = -1, IReadOnlyList<(Rts.Sim.Content.AchievementDef Def, string When)>? achievements = null)
     {
         Layer = 5;
         var backdrop = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
@@ -64,6 +67,18 @@ public partial class MatchEndPanel : CanvasLayer
             var stats = new MatchStatsView();
             column.AddChild(stats);
             stats.Init(sim, me);
+        }
+
+        if (achievements is { Count: > 0 })
+        {
+            var heading2 = Centered(Hud.MakeLabel(achievements.Count == 1 ? "Achievement earned" : "Achievements earned", 17));
+            heading2.ThemeTypeVariation = UiStyle.Heading;
+            column.AddChild(heading2);
+            var flow = new HFlowContainer { Name = "end_achievements", Alignment = FlowContainer.AlignmentMode.Center };
+            flow.AddThemeConstantOverride("h_separation", 10);
+            flow.AddThemeConstantOverride("v_separation", 6);
+            column.AddChild(flow);
+            foreach (var (def, when) in achievements) flow.AddChild(AchievementsPanel.Chip(def, when));
         }
 
         if (replayPath != null)

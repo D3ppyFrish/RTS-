@@ -248,6 +248,12 @@ when research is done or a discovery made, a pluck when a unit is trained, a low
 a town or a site is lost, and a rising horn when you take or bring down one of the enemy's. F12, or the Sound
 button at the top right, steps the sound on, quiet and off. Levels are first guesses for playtesting.
 
+**Achievements** (issue #407). Winning in new ways earns achievements: a first victory, beating Hard rivals, winning
+as each faction, by dominion or ascendancy, quickly or without losing a building, and big matches (200 kills, 150
+soldiers at once and so on). The end of match panel shows the ones a match earned (New! the first time), and the
+start screen's Achievements button, beside Options, lists them all with the day each was earned. Test mode, the
+tutorial and replays earn none. See [Achievements](rules.md#achievements).
+
 **Options** (`game/scripts/OptionsPanel.cs`, `GameSettings.cs`, issue #398). The start screen's Options button
 (top right) and, in a match, the Options button beside Sound or F11 open the Options panel. Every choice takes
 effect at once and is kept for the next time you play (in `settings.cfg` and `sound.cfg` beside the replays,

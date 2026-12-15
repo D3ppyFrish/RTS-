@@ -4286,6 +4286,30 @@ in any sample), kills, losses, goods gathered and spent, buildings built and los
 of the match, one line per side, with buttons for Army, Workers, Goods gathered and Kills (`MatchStatsView`). The match
 runner prints the same table with `--stats`.
 
+### Achievements
+
+Achievements (`src/Sim/Achievements.cs`, `Content/AchievementDef.cs`, `data/achievements.json`, issue #407,
+`AchievementTests`; game: `AchievementBook.cs`, `AchievementsPanel.cs`) are goals earned across matches, a reason to
+try other factions, other ways to win and harder rivals; the design doc's Steam release will pass them on to Steam.
+They are data: each has a name, a line saying how to earn it, a picture, and what it asks for, all of which must hold
+at once: a win (and how: conquest, dominion or ascendancy), the faction played, the level every computer rival plays at
+(people count as any level), how many rivals, the match ending within so many minutes, and the match statistics (units
+killed, the most soldiers at once, buildings finished, goods gathered, techs researched, units trained, and at most so
+many finished buildings lost). The game has 20: a first victory, a win against Hard rivals only, a free-for-all won by
+conquest against three or more, a win by dominion and one by ascendancy, a win within 25 minutes, a win without losing a
+building, a win as each of the eight factions, and 200 kills, 150 soldiers at once, 100 buildings, 20,000 goods and
+15 techs in one match. The numbers are first guesses.
+
+They are checked once, when the match is over for the player at the keyboard (they won, it ended in a draw, or they
+are out), so a lost match can still earn the ones that need no win. Test mode, the tutorial, watched replays and a match
+where a rival is played by nobody (computer players off, not networked) earn none. They only read the finished match,
+so they are not in the state hash or the game data's hash. The end of match panel lists the ones the match earned, those
+earned for the first time marked New!, and the start screen's **Achievements** button (top right, beside Options) lists
+every one, earned (lit, with the day it was first earned) or still to earn (dimmed), with how many are earned. What has
+been earned is kept on the PC in `achievements.cfg` beside the replays (user://); a scripted or screenshot run starts
+with none and saves nothing. `scripts/ui-achievements-screenshots.sh` wins a match against a Hard computer player and
+checks both.
+
 Every match from the usual start is recorded as it is played: `Simulation.Recording` keeps each command
 on the tick it is carried out (automation's own orders are left out, since a replay gives them again),
 under the header `CommandLog.UsualStart` writes for the start the game sets up
