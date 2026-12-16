@@ -301,7 +301,8 @@ void fragment() {
     vec3 col = base * shade;
     if (pop > 0.0) {
         float grey = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(vec3(grey), col, 1.0 + 0.8 * pop);                  // richer colour
+        float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+        col = mix(vec3(grey), col, 1.0 + 0.8 * pop * smoothstep(0.12, 0.35, sat)); // richer colour; steel and bone stay grey
         col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
         // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
