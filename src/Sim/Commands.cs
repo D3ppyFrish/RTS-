@@ -476,7 +476,8 @@ public sealed record ArmyCommand(int PlayerId, int[] Units, int Army) : UnitsCom
 
 /// <summary>
 /// Gives the player's army its goal (see <see cref="Units.ArmyGoal"/>): attack the town at column (X1, Z1), hold the place
-/// there, guard the road from there to (X2, Z2), or raid the caravans passing near it; <see cref="Units.ArmyGoal.None"/>
+/// there, guard the road from there to (X2, Z2), raid the caravans passing near it, or wait there to defend the player's
+/// towns; <see cref="Units.ArmyGoal.None"/>
 /// stands it down. A new goal also sends a retreated army out again.
 /// </summary>
 public sealed record ArmyGoalCommand(int PlayerId, int Army, Units.ArmyGoal Goal, int X1, int Z1, int X2 = 0, int Z2 = 0) : Command(PlayerId);
