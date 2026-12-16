@@ -13,6 +13,8 @@ namespace Rts.Sim.AI;
 // top stays there and holds it, so an enemy up there cannot throw it down unopposed, and the
 // rest go on over at the target. A ladder thrown down is raised again after LadderAgainTicks, up to LaddersPerWave a
 // wave. Its sappers, climbers and holder are left be by the rest of the wave's orders while they are at it.
+// A wave with a siege tower pushes the tower to the ladder's foot instead (no sappers needed): once its bridge is
+// down, the climbers go up it the same way. A tower still on its way, alive, is waited for up to TowerTravelTicks.
 public sealed partial class AiPlayer
 {
     /// <summary>Sappers of a wave sent to raise a ladder.</summary>
@@ -27,11 +29,13 @@ public sealed partial class AiPlayer
     public const int LadderStallTicks = 15 * Tps;
     /// <summary>A climber not up on the top after this long is let go back to the wave.</summary>
     public const int ClimbTicks = 45 * Tps;
+    /// <summary>How long a wave waits for its siege tower to reach the foot and lower its bridge before giving it up.</summary>
+    public const int TowerTravelTicks = 60 * Tps;
 
     // The ladder the wave is raising or has up: its foot, and when it was ordered (or when the next may be).
     private (int X, int Z)? _ladderFoot;
     private long _ladderAt;
-    private int _laddersRaised, _ladderHolder;
+    private int _laddersRaised, _ladderHolder, _ladderTower;
     private bool _ladderClimbed;
     private long _climbSent;
     // The wave's units at a ladder (builders, climbers on their way, the holder): the wave's other orders leave them be.
@@ -74,6 +78,8 @@ public sealed partial class AiPlayer
             var ladder = WaveLadder(sim);
             if (ladder == null)
             {
+                // A siege tower on its way, or lowering its bridge: waited for a while.
+                if (_ladderTower != 0 && u.Exists(_ladderTower) && sim.Tick - _ladderAt <= TowerTravelTicks) return;
                 // Thrown down, fallen, or never raised: another may go up in a while.
                 if (sim.Tick - _ladderAt > 2 * ArmyTicks) LoseLadder(sim.Tick + LadderAgainTicks);
                 return;
@@ -90,6 +96,18 @@ public sealed partial class AiPlayer
 
         if (_laddersRaised >= LaddersPerWave || sim.Tick < _ladderAt) return;
         if (!LadderSpot(sim, foe, cx, cz, out int x1, out int z1, out int x2, out int z2)) return;
+        if (WaveTower(sim) is int tower and > 0)
+        {
+            issue(new MoveCommand(Player, new[] { tower }, x1, z1));
+            _ladderCrew.Add(tower);
+            _ladderTower = tower;
+            _ladderFoot = (x1, z1);
+            _ladderAt = sim.Tick;
+            _ladderClimbed = false;
+            _laddersRaised++;
+            Note(sim, $"pushes its siege tower up to {x1},{z1}");
+            return;
+        }
         var builders = new List<(long D, int Id)>();
         foreach (int id in _wave)
         {
@@ -109,6 +127,18 @@ public sealed partial class AiPlayer
         _ladderClimbed = false;
         _laddersRaised++;
         Note(sim, $"has its sappers raise a ladder at {x1},{z1}");
+    }
+
+    /// <summary>The wave's siege tower: the first of its units that is one and alive, or 0.</summary>
+    private int WaveTower(Simulation sim)
+    {
+        var u = sim.Units;
+        foreach (int id in _wave)
+        {
+            int i = u.IndexOf(id);
+            if (i >= 0 && u.Hp[i] > 0 && sim.Content.Units[u.Def[i]].SiegeTower) return id;
+        }
+        return 0;
     }
 
     /// <summary>Its builders and up to <see cref="LadderClimbers"/> of the wave's soldiers nearest the ladder's foot are sent up it, onto the top.</summary>
@@ -184,6 +214,7 @@ public sealed partial class AiPlayer
         _ladderFoot = null;
         _ladderAt = again;
         _ladderHolder = 0;
+        _ladderTower = 0;
         _ladderClimbed = false;
         _ladderCrew.Clear();
         _ladderBuilders.Clear();

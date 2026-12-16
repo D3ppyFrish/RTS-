@@ -47,6 +47,7 @@ scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall dr
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
+scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an enemy wall, its bridge let down, soldiers climbing over through it
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
@@ -197,7 +198,7 @@ replay made with different data says so instead of drifting apart.
   heal (see [Combat](docs/rules.md#combat)).
 - **Buildings and units** name the techs they need; the barracks trains spearmen at once, and archers,
   riders, sappers, mages and healers after their techs, and the Orcs' war drummer after War drums (`drums`: rallies
-  broken units in earshot and beats the charge, see [Combat](docs/rules.md#combat)); the siege workshop trains catapults and battering rams after Smelting (`minRange`,
+  broken units in earshot and beats the charge, see [Combat](docs/rules.md#combat)); the siege workshop trains catapults, battering rams and siege towers (`siegeTower`: a bridge let down onto a wall it stands against) after Smelting (`minRange`,
   `lobs`, `machine`, `ram` and `gates`, see [Combat](docs/rules.md#combat)). `units.json` also holds the forms units evolve into and the
   monsters, with each monster's `prizes` per faction for clearing its lair (`relics.json` has the relics units
   take up as prizes, see [Monsters](docs/rules.md#monsters-and-taming)), and `factions.json` how a faction's units earn experience (see [Evolution](docs/rules.md#evolution)), whether it

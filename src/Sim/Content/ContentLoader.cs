@@ -975,7 +975,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1008,6 +1008,7 @@ public static class ContentLoader
                 Lobs = o.Bool("lobs"),
                 Machine = o.Bool("machine"),
                 Ram = o.Bool("ram"),
+                SiegeTower = o.Bool("siegeTower"),
                 Gates = o.Int("gates", 10, 1000, 100),
                 Cover = o.Int("cover", 0, 100, 0),
                 Crater = o.Int("crater", 0, 4, 0),
@@ -1097,6 +1098,8 @@ public static class ContentLoader
                 o.Error("only a ranged unit with \"blast\" can leave a \"crater\"");
             if (def.Ram && (def.IsRanged || !def.CanAttack))
                 o.Error("a ram (\"ram\") strikes close up: it needs \"damage\" and no \"range\" over 2");
+            if (def.SiegeTower && (!def.Machine || def.CanAttack || def.Ram || def.Sails || def.Role == UnitRole.Boat))
+                o.Error("a siege tower (\"siegeTower\") is pushed, not fought with: it needs \"machine\", no \"damage\", and no \"ram\" or \"sails\"");
             if (def.Keg != null && (def.IsRanged || !def.CanAttack || def.Ram || def.Machine))
                 o.Error("a keg (\"keg\") is carried up close by someone: it needs \"damage\", no \"range\" over 2, and no \"ram\" or \"machine\"");
             if (def.Heal == 0 && (o.Has("healTime") || o.Has("healRange")))

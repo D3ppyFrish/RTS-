@@ -99,6 +99,36 @@ public class AiLadderTests
     }
 
     [Fact]
+    public void AWaveWithASiegeTowerPushesItToTheWallAndGoesOverThroughIt()
+    {
+        var (sim, ai, soldiers, sappers) = Setup(AiLevel.Normal, cliff: false);
+        foreach (int id in sappers) sim.Units.Remove(id); // no sappers: the tower is its only way up
+        int tower = sim.SpawnUnit(0, "siege_tower", 44, 64);
+        Assert.True(Play(sim, ai, () => ai.Waves > 0, AiPlayer.SmartFirstWaveTicks + 3 * 60 * Tps), "a wave to set out");
+        Assert.True(Play(sim, ai, () => ai.WaveLadder(sim) is { Done: true }, 4 * 60 * Tps), "the tower to lower its bridge");
+        var ladder = ai.WaveLadder(sim)!;
+        Assert.Equal(tower, ladder.Tower);
+        Assert.Equal(WallX, ladder.FaceX);
+        Assert.True(ladder.X < WallX, "pushed up on the wave's side");
+        Assert.True(Play(sim, ai, () => Past(sim, soldiers) >= 2, 2 * 60 * Tps), $"soldiers to go over: past {Past(sim, soldiers)}");
+        Assert.All(sim.Economy.Ladders, l => Assert.Equal(tower, l.Tower)); // no ladder raised by hand
+    }
+
+    [Fact]
+    public void SmartLevelsTrainASiegeTowerOnceTheyKnowOfAWall()
+    {
+        var (sim, ai, _, _) = Setup(AiLevel.Normal, cliff: false);
+        var shop = sim.Economy.PlaceFinished(0, sim.Content.Building("siege_workshop"), 30, 40)!;
+        sim.Economy.Grant(0, sim.Content.Tech("smelting"));
+        var hall = sim.Economy.TownHall(0)!;
+        hall.Stock[(int)Good.Planks] = 500;
+        hall.Stock[(int)Good.Iron] = 100;
+        bool Trained() => shop.Queue.Contains(sim.Content.Unit("siege_tower").Index)
+            || Enumerable.Range(0, sim.Units.Count).Any(i => sim.Units.Owner[i] == 0 && sim.Content.Units[sim.Units.Def[i]].SiegeTower);
+        Assert.True(Play(sim, ai, () => ai.KnowsWalls(sim) && Trained(), AiPlayer.SmartFirstWaveTicks + 4 * 60 * Tps), "a siege tower to be trained");
+    }
+
+    [Fact]
     public void WithNoWallOrCliffInTheWayNoLadderGoesUp()
     {
         var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, Ground));
