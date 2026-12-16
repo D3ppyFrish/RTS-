@@ -889,6 +889,34 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - A ladder nobody is raising any more, not yet up, is taken down. A thrown-down ladder is gone: its wood is lost.
   - Anyone can use one, the enemy too: defenders on the wall can climb down it.
 
+- **Siege towers** (`siege_tower` in `data/units.json`, `"siegeTower"`, `UnitDef.SiegeTower`,
+  `EconomySystem.SiegeTowers.cs`, `Ladder.Tower`): a tall timber tower on wheels faced with hides, built at a siege
+  workshop (Smelting; 30 food, 60 wood, 60 planks, 10 iron, 40 seconds), every faction. It is a machine (it never
+  breaks, runs or bleeds), 400 hit points, armour 4 all over, arrows and other ranged piercing shots hurt it 75% less
+  (`cover`), it walks at 1.5 and it does not fight. Pushed up into a column beside a wall, a tower or a cliff whose top is
+  2 to 10 levels over the ground there (as for a ladder: `PlanLadder` from the tower's column, its foot level with the
+  tower; of the four columns beside it, never a diagonal, the face with the highest top, east, west, south, north on a
+  tie: `TowerFace`) and left standing there with no order, it lets its bridge down onto the top after 3 seconds
+  (`TowerDeployTicks`, `TowerDeploying`): a ladder whose rungs fill the tower's own column (`TowerLadder`), so units at its
+  foot climb through it onto the top and anyone up there climbs down it, the enemy too, exactly as on a ladder. Left
+  standing a column short of such a spot (beside it or on a corner, level with it: `TowerStepTo`), it rolls the last step
+  up by itself, so a tower sent at the wall itself gets there. Unlike a ladder:
+  - it needs no builders and no wood, and goes up in one piece;
+  - nobody throws its bridge down: an enemy holding the top beside it does nothing to it;
+  - the bridge comes up the moment the tower is given an order to go, moves out of its column, boards a ship or is
+    destroyed (and, as for any ladder, when the top it rests on or the ground under it is gone), so the way to cut it
+    is to break the tower (or knock the wall down under the bridge);
+  - with its bridge down it stands fast: it neither shoves the crowd round it nor is shoved (`UnitMovement._braced`).
+  In the game a right click on a wall, a gate or a tower with siege towers selected rolls them up to its foot. Its unit
+  panel says whether it is rolling, letting its bridge down (with the seconds left) or has it down, and how many
+  blocks up; it is drawn with its drawbridge up on chains while it rolls and let down forward onto the top once it is
+  down, stretched as tall as the wall it reaches (`UnitModels` `siege_tower`, `siege_tower_down`).
+  Computer players: from Easy up a player that knows of an enemy wall keeps one (`SiegeTowersWanted`; Classic trains
+  none), it marches with the waves (it counts among the soldiers though it fights nothing), and a wave held up by a wall
+  or a cliff that has one pushes it to the ladder spot instead of having its sappers raise a ladder; once its bridge is
+  down the wave's soldiers climb through it as up a ladder, and a tower still on its way, alive, is waited for up to 60
+  seconds (`AiPlayer.Ladders.cs`: `WaveTower`, `TowerTravelTicks`).
+
 - **Dams** (`DamCommand`, `SluiceCommand`, `EconomySystem.Dams.cs`, `Dam`; the design doc's "Place: ... dams" and
   "Flood: breaching a dam or bank sends water into lower dug areas"): workers and sappers build a wall of rammed earth
   (`BlockType.Soil`) across water or a dug channel. It is drawn from bank to bank like a bridge: both ends must be

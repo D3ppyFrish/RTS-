@@ -1040,6 +1040,19 @@ public partial class PlayerControl : Node
     {
         float bs = ChunkMesher.BlockSize;
         var centre = new Vector3(b.X + b.Def.SizeX / 2f, b.Y, b.Z + b.Def.SizeZ / 2f) * bs;
+        // Siege towers clicked onto a wall, a gate or a tower (anyone's) roll up to its foot, where they let their bridge
+        // down onto it (see EconomySystem.SiegeTowers.cs).
+        var towers = own.FindAll(id => _sim.Content.Units[_sim.Units.Def[_sim.Units.IndexOf(id)]].SiegeTower);
+        if (towers.Count > 0)
+        {
+            _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, towers.ToArray(), b.X, b.Z));
+            own.RemoveAll(towers.Contains);
+            if (own.Count == 0)
+            {
+                _rings.ShowMarker(centre, SelectionRenderer.Work);
+                return;
+            }
+        }
         if (b.Owner == LocalPlayer && b.Active)
         {
             // Your own dock: the fishing boats selected go fishing from it.
@@ -3831,6 +3844,57 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Your ladders being raised, and those up.</summary>
+    /// <summary>Your siege towers, and how many have their bridge let down onto a wall (for <c>print</c>).</summary>
+    /// <summary>
+    /// Your units (not the towers) up on the top a tower of yours has its bridge down onto, or gone on over it to the far
+    /// side, within 8 columns of it (for <c>print</c>).
+    /// </summary>
+    private int OverTowers()
+    {
+        int n = 0;
+        var u = _sim.Units;
+        foreach (var l in _sim.Economy.Ladders)
+        {
+            if (l.Tower == 0 || l.Owner != LocalPlayer) continue;
+            int dx = l.FaceX - l.X, dz = l.FaceZ - l.Z;
+            for (int i = 0; i < u.Count; i++)
+            {
+                if (u.Owner[i] != LocalPlayer || _sim.Content.Units[u.Def[i]].SiegeTower) continue;
+                int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+                if (Math.Abs(x - l.FaceX) > 8 || Math.Abs(z - l.FaceZ) > 8) continue;
+                if (u.Y[i] == l.Top || (x - l.FaceX) * dx + (z - l.FaceZ) * dz > 0) n++;
+            }
+        }
+        return n;
+    }
+
+    /// <summary>Where your first siege tower stands, its order and the face it would lower its bridge onto (for <c>print</c>).</summary>
+    private string TowerAt()
+    {
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != LocalPlayer || !_sim.Content.Units[u.Def[i]].SiegeTower) continue;
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            bool face = _sim.Economy.TowerFace(x, u.Y[i], z, out int fx, out int fz, out _);
+            return $"{x},{u.Y[i]},{z},{u.Order[i]},{(face ? $"{fx}:{fz}" : "noface")},{_sim.Economy.TowerDeploying(u.Id[i])}";
+        }
+        return "none";
+    }
+
+    private (int All, int Down) OwnTowers()
+    {
+        int all = 0, down = 0;
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != LocalPlayer || !_sim.Content.Units[u.Def[i]].SiegeTower) continue;
+            all++;
+            if (_sim.Economy.TowerLadder(u.Id[i]) != null) down++;
+        }
+        return (all, down);
+    }
+
     private (int Raising, int Up) OwnLadders()
     {
         int raising = 0, up = 0;
@@ -4276,7 +4340,7 @@ public partial class PlayerControl : Node
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
                $"walls={OwnWalls(BuildingKind.Wall)} gates={OwnWalls(BuildingKind.Gate)} bridges={OwnWalls(BuildingKind.Bridge)} wall_preview={_wallPreview.Count} " +
                $"ramps={OwnRamps()} ramp_top={RampTop} ramp_blocks={RampBlocks} ramp_builders={RampBuilders()} " +
-               $"ladders={OwnLadders().Raising} ladders_up={OwnLadders().Up} ladder_top={LadderTop} ladder_rungs={LadderRungs} drag_from={_wallX},{_wallZ} " +
+               $"ladders={OwnLadders().Raising} ladders_up={OwnLadders().Up} siege_towers={OwnTowers().All} siege_towers_down={OwnTowers().Down} over_siege_tower={OverTowers()} siege_tower_at={TowerAt()} ladder_top={LadderTop} ladder_rungs={LadderRungs} drag_from={_wallX},{_wallZ} " +
                $"dams={OwnDams().Building} dams_done={OwnDams().Done} dam_top={DamTop} dam_blocks={DamBlocks} dam_builders={DamBuilders()} " +
                $"near_dam={NearDam()?.Id ?? 0} sluice_open={(NearDam()?.Open == true ? 1 : 0)} sluice_water={SluiceWater()} " +
                $"tier1={OwnTier(1)} tier2={OwnTier(2)} upgrading={OwnUpgrading()} posted={OwnPosted()} " +

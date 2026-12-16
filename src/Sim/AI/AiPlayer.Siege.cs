@@ -30,6 +30,8 @@ public sealed partial class AiPlayer
     public const int BackOff = 8;
     /// <summary>Rams it keeps (with those queued) while it knows of an enemy wall or gate.</summary>
     public const int RamsWanted = 2;
+    /// <summary>Siege towers the smart levels keep once they know of an enemy wall (see AiPlayer.Ladders.cs).</summary>
+    public const int SiegeTowersWanted = 1;
     /// <summary>A ram in a wave goes for a gate or wall this close (columns): it walks up to them.</summary>
     public const int RamLook = SiegeReach + 4;
 
@@ -41,12 +43,12 @@ public sealed partial class AiPlayer
     {
         if (def.Kind != BuildingKind.Barracks || def.Trains.Length == 0) return false;
         foreach (string id in def.Trains)
-            if (!sim.Content.TryGetUnit(id, out var d) || !Engine(d)) return false;
+            if (!sim.Content.TryGetUnit(id, out var d) || !(Engine(d) || d.SiegeTower)) return false;
         return true;
     }
 
-    /// <summary>A siege engine: a machine of the siege role (a catapult), as against a siege soldier.</summary>
-    private static bool Engine(UnitDef def) => def.Role == UnitRole.Siege && def.Machine;
+    /// <summary>A siege engine: a machine of the siege role (a catapult), as against a siege soldier; not a siege tower, which goes with the wave's ladders (see AiPlayer.Ladders.cs).</summary>
+    private static bool Engine(UnitDef def) => def.Role == UnitRole.Siege && def.Machine && !def.SiegeTower;
 
     /// <summary>True if unit i is a siege engine, or a keg bomber, which is kept and sent the same way (see AiPlayer.Kegs.cs).</summary>
     private static bool EngineAt(Simulation sim, int i) => i >= 0 && sim.Content.Units[sim.Units.Def[i]] is var d && (Engine(d) || Bomber(d));
@@ -217,16 +219,22 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>Its rams, with those queued at its siege workshops.</summary>
-    private int Rams(Simulation sim)
+    private int Rams(Simulation sim) => Machines(sim, d => d.Ram);
+
+    /// <summary>Its siege towers, with those queued at its siege workshops.</summary>
+    private int SiegeTowers(Simulation sim) => Machines(sim, d => d.SiegeTower);
+
+    /// <summary>Its units of the kind, with those queued at its barracks of any sort.</summary>
+    private int Machines(Simulation sim, Func<UnitDef, bool> kind)
     {
         int n = 0;
         var u = sim.Units;
         for (int i = 0; i < u.Count; i++)
-            if (u.Owner[i] == Player && sim.Content.Units[u.Def[i]].Ram) n++;
+            if (u.Owner[i] == Player && kind(sim.Content.Units[u.Def[i]])) n++;
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || b.Def.Kind != BuildingKind.Barracks) continue;
-            foreach (int q in b.Queue) if (sim.Content.Units[q].Ram) n++;
+            foreach (int q in b.Queue) if (kind(sim.Content.Units[q])) n++;
         }
         return n;
     }

@@ -40,6 +40,9 @@ public sealed partial class UnitMovement
     private Fix64[] _pushX = Array.Empty<Fix64>();
     private Fix64[] _pushZ = Array.Empty<Fix64>();
     private bool[] _settledNeighbour = Array.Empty<bool>();
+    // Siege towers with their bridge down (see EconomySystem.TowerLadder): they neither shove nor are shoved.
+    private bool[] _braced = Array.Empty<bool>();
+    private bool _anyBraced;
     private byte[] _neighbours = Array.Empty<byte>();
     // The column (z * SizeX + x) of the flow-field node a unit is heading for this tick, or -1.
     private int[] _waypoint = Array.Empty<int>();
@@ -67,6 +70,7 @@ public sealed partial class UnitMovement
             _pushX = new Fix64[u.Capacity];
             _pushZ = new Fix64[u.Capacity];
             _settledNeighbour = new bool[u.Capacity];
+            _braced = new bool[u.Capacity];
             _neighbours = new byte[u.Capacity];
             _waypoint = new int[u.Capacity];
             _keepingPlace = new bool[u.Capacity];
@@ -666,6 +670,16 @@ public sealed partial class UnitMovement
         Array.Clear(_pushZ, 0, u.Count);
         Array.Clear(_settledNeighbour, 0, u.Count);
         Array.Clear(_neighbours, 0, u.Count);
+        Array.Clear(_braced, 0, u.Count);
+        _anyBraced = false;
+        foreach (var l in _sim.Economy.Ladders)
+        {
+            if (l.Tower == 0) continue;
+            int t = u.IndexOf(l.Tower);
+            if (t < 0) continue;
+            _braced[t] = true;
+            _anyBraced = true;
+        }
         for (int i = 0; i < u.Count; i++)
         {
             // Units later in the same column, then every unit in the four forward columns. A unit that
@@ -686,6 +700,7 @@ public sealed partial class UnitMovement
     private void Separate(UnitStore u, int i, int j)
     {
         if (Math.Abs(u.Y[j] - u.Y[i]) > 1) return;
+        if (_anyBraced && (_braced[i] || _braced[j])) return; // a siege tower with its bridge down stands fast
         Fix64 r = SeparationRadius;
         Fix64 dx = u.X[i] - u.X[j], dz = u.Z[i] - u.Z[j];
         if (Fix64.Abs(dx) >= r || Fix64.Abs(dz) >= r) return;

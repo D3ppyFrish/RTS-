@@ -205,6 +205,8 @@ public partial class UnitRenderer : Node3D
     private (float X, float Z) FaceTowards(UnitStore u, int i, float x, float z, float dx, float dz)
     {
         if (u.ShieldWall[i]) return (u.WallX[i].ToFloat(), u.WallZ[i].ToFloat());
+        // A siege tower faces the wall its bridge is let down onto.
+        if (BridgeDown(i) is { } bridge) return (bridge.FaceX + 0.5f - x, bridge.FaceZ + 0.5f - z);
         bool moving = dx * dx + dz * dz > 1e-5f;
         if (!moving || u.Cooldown[i] > 0)
         {
@@ -387,6 +389,7 @@ void fragment() {
             return batch;
         }
         _staff = Totem("dusk_staff_bearer");
+        _towerDown = Totem("siege_tower_down");
         foreach (var city in sim.Content.CityStates)
             if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
         // The wild lairs' totems (the giant spiders' at the bottom of their hill caves).
@@ -594,7 +597,9 @@ void fragment() {
                         _strikeOfDef[u.Def[i]], _guardById[id], jolt))
                     continue;
             }
-            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep);
+            // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
+            float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
+            Write(b, c, s, x * bs, y * bs, z * bs, team, pale, sick, asleep, tall);
         }
         foreach (var town in _sim.Cities.Towns)
             if (_fog.HasSeen(town.X, town.Z)) WriteTotem(town, bs);
@@ -632,13 +637,22 @@ void fragment() {
     }
 
     private Batch BatchOf(int i) =>
-        _sim.DuskTree.HasStaff(i) ? _staff : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
+        _sim.DuskTree.HasStaff(i) ? _staff
+        : BridgeDown(i) != null ? _towerDown
+        : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
+
+    /// <summary>The bridge a siege tower has let down onto a wall, or null (not a tower, or its bridge is up).</summary>
+    private Rts.Sim.Economy.Ladder? BridgeDown(int i) =>
+        _sim.Content.Units[_sim.Units.Def[i]].SiegeTower ? _sim.Economy.TowerLadder(_sim.Units.Id[i]) : null;
+
+    /// <summary>A siege tower with its bridge let down (see "siege_tower_down" in <see cref="UnitModels"/>).</summary>
+    private Batch _towerDown = null!;
 
     /// <summary>
     /// Adds an instance turned by yaw (sine s, cosine c) at (x, y, z) metres, tinted <paramref name="tint"/>; a negative
     /// <paramref name="sick"/> is the swarm frenzy's red instead of the plague's green.
     /// </summary>
-    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f, bool lying = false)
+    private static void Write(Batch b, float c, float s, float x, float y, float z, Color tint, float pale = 0f, float sick = 0f, bool lying = false, float tall = 1f)
     {
         int o = b.Count++ * FloatsPerInstance;
         var buf = b.Buffer;
@@ -652,7 +666,7 @@ void fragment() {
         else
         {
             buf[o + 0] = c; buf[o + 1] = 0; buf[o + 2] = s; buf[o + 3] = x;
-            buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = y;
+            buf[o + 4] = 0; buf[o + 5] = tall; buf[o + 6] = 0; buf[o + 7] = y;
             buf[o + 8] = -s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = z;
         }
         buf[o + 12] = 1; buf[o + 13] = 1; buf[o + 14] = 1; buf[o + 15] = 1;

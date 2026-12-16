@@ -104,6 +104,9 @@
 // never units (not even when ordered to), striking a column's bottom block so the rest falls, as a sapper does;
 // gates (optional, percent, default 100) is what its blows on a gate deal next to any other building. cover
 // (optional, percent) is how much less arrows and other ranged piercing shots hurt it (a roof over it).
+// siegeTower (optional, needs machine and no damage) makes it a siege tower: left standing beside a wall, a tower or a
+// cliff 2 to 10 levels high, it lets its bridge down onto the top and units climb through it as up a ladder that
+// nobody throws down; the bridge comes up when it moves (see "Siege towers" in docs/rules.md).
 // catch (optional, boats only, instead of seats) makes a boat a fishing boat: out on open water it fishes for fishTime
 // seconds (default 20) and brings catch food home to its dock, again and again (see "Fishing boats" in docs/rules.md).
 // sails (optional) makes a unit of a role other than boat a ship: it sails on open water as a boat does (built at a
@@ -150,6 +153,12 @@
     "damage": 15, "attackTime": 3, "range": 1.5, "sight": 6, "ram": true, "gates": 200, "cover": 75, "machine": true, "attack": "crush",
     "armor": { "head": 5, "torso": 5, "arms": 5, "legs": 5 },
     "cost": { "food": 30, "wood": 40, "planks": 40, "iron": 10 }, "trainTime": 30, "trainedAt": "siege_workshop", "requires": "smelting",
+    "start": false },
+  { "id": "siege_tower", "name": "Siege tower", "role": "siege", "speed": 1.5, "hp": 400, "model": "siege_tower",
+    "description": "A tall timber tower on wheels, faced with hides and pushed by its crew. Leave it standing against a wall, a tower or a cliff 2 to 10 blocks high and it lowers its bridge onto the top: soldiers climb through it onto the wall, and unlike a ladder nobody up there can throw it down. It does not fight, it is slow, and the bridge comes up as soon as it moves. Arrows hardly hurt it; break it to cut the way in, but anyone can use the bridge while it stands, the defenders too.",
+    "sight": 8, "siegeTower": true, "cover": 75, "machine": true,
+    "armor": { "head": 4, "torso": 4, "arms": 4, "legs": 4 },
+    "cost": { "food": 30, "wood": 60, "planks": 60, "iron": 10 }, "trainTime": 40, "trainedAt": "siege_workshop", "requires": "smelting",
     "start": false },
   { "id": "healer", "name": "Healer", "role": "caster", "speed": 4, "hp": 45, "model": "healer",
     "description": "Tends the most hurt ally nearby and stems its bleeding; a poor fighter, best kept behind the line.",

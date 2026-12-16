@@ -1098,12 +1098,12 @@ public sealed partial class AiPlayer
             }
             int total = 0;
             foreach (string id in b.Def.Trains)
-                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && d.Drums == null && d.Honour == 0 && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
+                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && !d.SiegeTower && d.Drums == null && d.Honour == 0 && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
             if (total == 0) continue;
             int roll = _rng.Range(0, total);
             foreach (string id in b.Def.Trains)
             {
-                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.Drums != null || d.Honour > 0 || d.Mana > sim.Economy.Player(Player).Mana) continue;
+                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.SiegeTower || d.Drums != null || d.Honour > 0 || d.Mana > sim.Economy.Player(Player).Mana) continue;
                 roll -= RoleWeight(d.Role);
                 if (roll >= 0) continue;
                 if (Affordable(sim, d.Cost)) issue(new TrainCommand(Player, b.Id, d.Id));
@@ -1160,7 +1160,8 @@ public sealed partial class AiPlayer
             if (u.Owner[i] != player || u.Subdued[i] || u.Town[i] != 0 || u.Penned[i] != 0 || u.RunStage[i] != 0) continue;
             if (u.Illusion[i] > 0) continue; // the Fey's illusions are no army (AiPlayer.Glamour.cs)
             var def = sim.Content.Units[u.Def[i]];
-            if (def.CanAttack && !def.IsBoat && def.Role is not (UnitRole.Worker or UnitRole.Trader)) list.Add(u.Id[i]);
+            // A siege tower fights nothing but marches with the waves, for their ladders (AiPlayer.Ladders.cs).
+            if ((def.CanAttack || def.SiegeTower) && !def.IsBoat && def.Role is not (UnitRole.Worker or UnitRole.Trader)) list.Add(u.Id[i]);
         }
         return list;
     }
