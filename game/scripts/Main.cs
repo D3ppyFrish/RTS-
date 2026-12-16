@@ -1684,7 +1684,7 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// --mesh-test=PATH.glb@x,z[;...]: a low-poly model (vertex colours, flat shaded) stood on the ground at each
+    /// --mesh-test=PATH.glb@x,z[;...]: a low-poly model (linear vertex colours as glTF has them, flat shaded) stood on the ground at each
     /// column, two blocks tall, facing the camera's default view; a look trial for units drawn as meshes, not voxels.
     /// </summary>
     private void MeshTest(string spec)
@@ -1698,7 +1698,7 @@ public partial class Main : Node3D
             if (doc.AppendFromFile(parts[0], state) != Error.Ok) { GD.Print($"Mesh test: cannot read {parts[0]}"); continue; }
             var root = doc.GenerateScene(state) as Node3D;
             if (root == null) continue;
-            var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
+            var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.85f };
             Aabb box = default; bool first = true;
             foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false))
             {
