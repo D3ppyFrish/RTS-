@@ -158,13 +158,15 @@ public static partial class Sculpted
     };
 
     /// <summary>
-    /// An imported machine on wheels (the siege engines): it rolls without bobbing, and keeps its owner's colour in
-    /// the voxels painted magenta (see <see cref="Imported"/>).
+    /// An imported model that keeps its owner's colour in the voxels painted magenta (see <see cref="Imported"/>): a
+    /// machine on wheels (the siege engines) rolls without bobbing; a beast of burden walks with a <paramref name="bob"/>
+    /// and lights its <paramref name="lit"/> palette colours.
     /// </summary>
-    private static RigDef TeamImportedRig(string path, float stride = 1.2f) => new()
+    private static RigDef TeamImportedRig(string path, float stride = 1.2f, float bob = 0f, params Color[] lit) => new()
     {
-        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, null, team: true),
-        StrideBlocks = stride, Bob = 0f, Far = true,
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero },
+        Build = step => Imported(path, step, null, lit.Length > 0 ? lit : null, team: true),
+        StrideBlocks = stride, Bob = bob, Far = true,
     };
 
     /// <summary>An imported flier (the giant hornet): drawn off the ground as high as the file has it, bobbing as it buzzes.</summary>

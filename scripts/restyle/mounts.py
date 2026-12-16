@@ -61,6 +61,7 @@ class Painter:
 
     def put(self, x, y, z, base, dark=None, light=None, only_empty=False):
         X, Y, Z = self.m.shape
+        x, y, z = int(x), int(y), int(z)
         if not (0 <= x < X and 0 <= y < Y and 0 <= z < Z): return
         if only_empty and self.m.c[x, y, z]: return
         self.m.c[x, y, z] = self.m.colour(self.tone(x, y, z, base, dark, light))
