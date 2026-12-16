@@ -1078,7 +1078,16 @@ its commands played back ends the same. An order of the player's always comes fi
   threat goes up first: the side facing the nearest enemy building you have seen, then the sides facing the
   most dry land (16 columns beyond). A side that is mostly water, or off the map, is left open. It lays a side
   only when it can pay for all of it, and the next once no wall site on the ring is still going up; a column
-  that loses its wall is laid again the same way. Upgrading the wall to wood and stone is left to you.
+  that loses its wall is laid again the same way.
+  **Strengthening the wall** (issue #423, `AutomationSystem.GovernorStrengthen.cs`): a governor that walls its
+  town also upgrades that wall, the ring of a Defence governor, the side toward the enemy of another governor in
+  On mode, or the wall zones in Zones mode; walls you laid anywhere else are left as they are. Once nothing else is
+  wanted, you have 12 workers and every column of its lines is laid, it upgrades a tier at a time: every column to
+  wooden wall (and gates to wooden gates) before any to stone, in the order the sides were laid (toward the enemy
+  first), with at most 6 sites of upgrade waiting at once (a column going to stone counts as 3, for its two
+  facings). It pays only out of what you can spare: 100 wood, and for stone 60 stone, stay in hand after each
+  column, so it never saves up for the wall and what the town needs comes first. Stone needs masonry, which stays
+  your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
@@ -1184,6 +1193,16 @@ give, right after automation each tick, so a replay gives the same orders again.
     raided, and otherwise takes the raided town nearest its main body. A raid on a new town, or the last one over,
     sends the whole main body at once, even those still marching. With every town clear it walks back to its post
     and holds it, as an army holding a place does. The selection panel shows which town it is defending.
+  - *Guard the caravans* (issue #421), the answer to Raid caravans: it waits at a spot (its post), usually by a trade
+    road. Once a second it looks at the player's caravans and carts (not aboard a ship) within 40 columns of the post
+    (`GuardReach`): one is under attack while an enemy unit the player can see is within 10 columns of it
+    (`EscortRadius`), leaving out the same beaten monsters, city-state guards and wild game as Defend the towns (wild
+    monsters count). The army marches on the attacker nearest that caravan (in formation if it marches in one), fighting
+    what it meets. It sees one attack off before it answers another: it keeps to the caravan it is guarding while that
+    one is under attack, even if it has run past the 40 columns, and otherwise takes the one under attack nearest its
+    main body. A new caravan under attack, or the last attack over, sends the whole main body at once. With every
+    caravan in reach clear it walks back to its post and holds it. The selection panel shows which caravan it is
+    guarding. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
@@ -4575,7 +4594,8 @@ last one it saw. Nothing in the simulation reads it, so it is not part of the st
 a player with a town hall and nothing being researched hears of the tech worth getting next
 (`AutomationSystem.Recommend`), read from the data. With a governor (in the main town hall, else the first
 governed hall) it follows the governor's focus: whatever farms need, then what smelters need (Growth), what the
-barracks' fighting units need (Army) or what its ranged units need (Defence). Without one: what farms need,
+barracks' fighting units need (Army) or what its ranged units need (Defence), and then for Defence what the
+next tier of its walls waits on (masonry, for stone; issue #423). Without one: what farms need,
 then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
