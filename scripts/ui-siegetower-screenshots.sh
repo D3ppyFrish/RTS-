@@ -67,9 +67,9 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
-[ "$(field "${UI[0]}" towers)" -eq 1 ] && [ "$(field "${UI[0]}" towers_down)" -eq 0 ] || fail "no siege tower to send: ${UI[0]}"
-[ "$(field "${UI[1]}" towers_down)" -eq 1 ] && [ "$(field "${UI[1]}" ladders)" -eq 0 ] || fail "the tower did not let its bridge down: ${UI[1]}"
-[ "$(field "${UI[2]}" towers_down)" -eq 1 ] || fail "the tower's bridge came up: ${UI[2]}"
-[ "$(field "${UI[2]}" over_tower)" -ge 2 ] || fail "nobody climbed over through the tower: ${UI[2]}"
+[ "$(field "${UI[0]}" siege_towers)" -eq 1 ] && [ "$(field "${UI[0]}" siege_towers_down)" -eq 0 ] || fail "no siege tower to send: ${UI[0]}"
+[ "$(field "${UI[1]}" siege_towers_down)" -eq 1 ] && [ "$(field "${UI[1]}" ladders)" -eq 0 ] || fail "the tower did not let its bridge down: ${UI[1]}"
+[ "$(field "${UI[2]}" siege_towers_down)" -eq 1 ] || fail "the tower's bridge came up: ${UI[2]}"
+[ "$(field "${UI[2]}" over_siege_tower)" -ge 2 ] || fail "nobody climbed over through the tower: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
 echo "UI siege tower screenshot test OK: $OUT"

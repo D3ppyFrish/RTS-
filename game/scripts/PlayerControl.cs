@@ -4340,7 +4340,7 @@ public partial class PlayerControl : Node
                $"grove_casters={OwnCasters(Spell.GrowForest).Count} grove_trees={_sim.Spells.GroveTrees} " +
                $"walls={OwnWalls(BuildingKind.Wall)} gates={OwnWalls(BuildingKind.Gate)} bridges={OwnWalls(BuildingKind.Bridge)} wall_preview={_wallPreview.Count} " +
                $"ramps={OwnRamps()} ramp_top={RampTop} ramp_blocks={RampBlocks} ramp_builders={RampBuilders()} " +
-               $"ladders={OwnLadders().Raising} ladders_up={OwnLadders().Up} towers={OwnTowers().All} towers_down={OwnTowers().Down} over_tower={OverTowers()} tower_at={TowerAt()} ladder_top={LadderTop} ladder_rungs={LadderRungs} drag_from={_wallX},{_wallZ} " +
+               $"ladders={OwnLadders().Raising} ladders_up={OwnLadders().Up} siege_towers={OwnTowers().All} siege_towers_down={OwnTowers().Down} over_siege_tower={OverTowers()} siege_tower_at={TowerAt()} ladder_top={LadderTop} ladder_rungs={LadderRungs} drag_from={_wallX},{_wallZ} " +
                $"dams={OwnDams().Building} dams_done={OwnDams().Done} dam_top={DamTop} dam_blocks={DamBlocks} dam_builders={DamBuilders()} " +
                $"near_dam={NearDam()?.Id ?? 0} sluice_open={(NearDam()?.Open == true ? 1 : 0)} sluice_water={SluiceWater()} " +
                $"tier1={OwnTier(1)} tier2={OwnTier(2)} upgrading={OwnUpgrading()} posted={OwnPosted()} " +
