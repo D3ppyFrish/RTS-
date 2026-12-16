@@ -659,7 +659,8 @@ public partial class PlayerControl : Node
             var p = Centre(i);
             if (cam.IsPositionBehind(p)) continue;
             float depth = cam.GlobalPosition.DistanceTo(p);
-            float size = _sim.Content.Units[u.Def[i]].IsBoat ? 1.5f : 0.5f;
+            // A boat is drawn many times a unit's size (UnitModels.BoatScale): click anywhere on its hull.
+            float size = _sim.Content.Units[u.Def[i]].IsBoat ? 4f : 0.5f;
             float radius = Mathf.Max(8f, size * pixelsPerMetre / depth);
             float d2 = cam.UnprojectPosition(p).DistanceSquaredTo(screen);
             if (d2 <= radius * radius && d2 < best)

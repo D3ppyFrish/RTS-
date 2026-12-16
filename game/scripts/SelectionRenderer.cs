@@ -44,6 +44,8 @@ public partial class SelectionRenderer : Node3D
 
     /// <summary>How far (metres) a selection ring, a formation spot and the order marker reach from their middles.</summary>
     private const float RingRadius = 0.4f, SpotRadius = 0.34f, MarkerRadius = 0.7f;
+    /// <summary>How many times wider a boat's selection ring is than a unit's: round its scaled-up hull's middle.</summary>
+    private const float BoatRing = 7f;
 
     private const string ShaderCode = @"
 shader_type spatial;
@@ -482,12 +484,15 @@ void fragment() {
         float bs = ChunkMesher.BlockSize;
         float x = Mathf.Lerp(u.PrevX[i].ToFloat(), u.X[i].ToFloat(), alpha);
         float z = Mathf.Lerp(u.PrevZ[i].ToFloat(), u.Z[i].ToFloat(), alpha);
-        float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + UnitRenderer.DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z, RingRadius / bs);
+        (x, z) = UnitRenderer.DrawnAt(_sim, i, x, z, alpha);
+        // A boat is drawn many times a unit's size (UnitModels.BoatScale): its ring goes round its hull.
+        float r = _sim.Content.Units[u.Def[i]].IsBoat ? BoatRing : 1f;
+        float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + UnitRenderer.DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z, r * RingRadius / bs);
         int o = count * FloatsPerInstance;
         var b = _buffer;
-        b[o + 0] = 1; b[o + 1] = 0; b[o + 2] = 0; b[o + 3] = x * bs;
-        b[o + 4] = 0; b[o + 5] = 1; b[o + 6] = 0; b[o + 7] = y * bs + 0.03f;
-        b[o + 8] = 0; b[o + 9] = 0; b[o + 10] = 1; b[o + 11] = z * bs;
+        b[o + 0] = r; b[o + 1] = 0; b[o + 2] = 0; b[o + 3] = x * bs;
+        b[o + 4] = 0; b[o + 5] = 1; b[o + 6] = 0; b[o + 7] = y * bs + (r > 1f ? 0.08f : 0.03f);
+        b[o + 8] = 0; b[o + 9] = 0; b[o + 10] = r; b[o + 11] = z * bs;
         b[o + 12] = color.R; b[o + 13] = color.G; b[o + 14] = color.B; b[o + 15] = 1;
         return count + 1;
     }

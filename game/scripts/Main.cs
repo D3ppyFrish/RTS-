@@ -208,6 +208,7 @@ public partial class Main : Node3D
     private GhostRenderer _ghostRenderer = null!;
     private CombatRenderer _combatRenderer = null!;
     private BloodRenderer _bloodRenderer = null!;
+    private WakeRenderer _wakeRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
@@ -662,6 +663,9 @@ public partial class Main : Node3D
         _bloodRenderer = new BloodRenderer();
         _match.AddChild(_bloodRenderer);
         _bloodRenderer.Init(_sim, _fog);
+        _wakeRenderer = new WakeRenderer();
+        _match.AddChild(_wakeRenderer);
+        _wakeRenderer.Init(_sim, _fog);
         _corruptionRenderer = new CorruptionRenderer();
         _match.AddChild(_corruptionRenderer);
         _corruptionRenderer.Init(_sim, _fog);
@@ -854,6 +858,7 @@ public partial class Main : Node3D
         _ghostRenderer.UpdateGhosts(_control);
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
+        _wakeRenderer.UpdateFrame(alpha, (float)delta);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();
@@ -1424,6 +1429,7 @@ public partial class Main : Node3D
         _ghostRenderer.SetSlice(y);
         _combatRenderer.Material.SetShaderParameter("slice_y", y);
         _bloodRenderer.Material.SetShaderParameter("slice_y", y);
+        _wakeRenderer.Material.SetShaderParameter("slice_y", y);
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
