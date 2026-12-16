@@ -1168,6 +1168,16 @@ give, right after automation each tick, so a replay gives the same orders again.
     raided, and otherwise takes the raided town nearest its main body. A raid on a new town, or the last one over,
     sends the whole main body at once, even those still marching. With every town clear it walks back to its post
     and holds it, as an army holding a place does. The selection panel shows which town it is defending.
+  - *Guard the caravans* (issue #421), the answer to Raid caravans: it waits at a spot (its post), usually by a trade
+    road. Once a second it looks at the player's caravans and carts (not aboard a ship) within 40 columns of the post
+    (`GuardReach`): one is under attack while an enemy unit the player can see is within 10 columns of it
+    (`EscortRadius`), leaving out the same beaten monsters, city-state guards and wild game as Defend the towns (wild
+    monsters count). The army marches on the attacker nearest that caravan (in formation if it marches in one), fighting
+    what it meets. It sees one attack off before it answers another: it keeps to the caravan it is guarding while that
+    one is under attack, even if it has run past the 40 columns, and otherwise takes the one under attack nearest its
+    main body. A new caravan under attack, or the last attack over, sends the whole main body at once. With every
+    caravan in reach clear it walks back to its post and holds it. The selection panel shows which caravan it is
+    guarding. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
