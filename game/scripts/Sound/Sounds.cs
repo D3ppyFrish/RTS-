@@ -233,7 +233,7 @@ public partial class Sounds : Node3D
     private static Sfx KindOf(BlockType b)
     {
         string name = b.ToString();
-        if (name.Contains("Wood") || name.Contains("Leaves") || name.Contains("Needles") || name.Contains("Stem") || b == BlockType.BerryBush) return Sfx.Chop;
+        if (name.Contains("Wood") || name.Contains("Leaves") || name.Contains("Needles") || name.Contains("Stem") || BlockInfo.IsBush(b)) return Sfx.Chop;
         if (name.Contains("Stone") || name.Contains("Ore") || name.Contains("Coal") || name.Contains("Crystal") || name.Contains("Gold") || b == BlockType.Bedrock) return Sfx.Pick;
         return Sfx.Dig;
     }

@@ -40,6 +40,7 @@ public static class UiIcons
         Good.Gold => "gold",
         Good.Planks => "planks",
         Good.CutStone => "cut_stone",
+        Good.Herbs => "herbs",
         _ => "iron",
     });
 
@@ -533,6 +534,12 @@ public static class UiIcons
         {
             "............", ".....kk.....", "....kbbk....", "...kbBbbk...", "..kbbBbbBk..", "..kBbkkbbk..",
             ".kbbkcckbbk.", ".kbBkcckBbk.", "kbbkyccykbbk", "kBbkyyyykbBk", "kbbBbbbbBbbk", "kkkkkkkkkkkk",
+        },
+        // Herbs: a bunch of green sprigs from the swamp tied with a band, one in flower.
+        ["herbs"] = new[]
+        {
+            "....k...kk..", "...kgk.kwyk.", "..kgGgkkwk..", ".kgGkgkgk.k.", ".kgkkgGgkkgk", "..k.kgGgkgGk",
+            "...kgkGgGgk.", "....kkGGkk..", ".....kbbk...", ".....kGGk...", ".....kGGk...", "......kk....",
         },
         ["cut_stone"] = new[]
         {

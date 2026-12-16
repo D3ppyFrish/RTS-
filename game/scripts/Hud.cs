@@ -430,7 +430,9 @@ public partial class Hud : CanvasLayer
 
         foreach (var good in Goods.All)
         {
-            _stockLabels[(int)good] = Stat(row, UiIcons.For(good), Goods.Name(good));
+            _stockLabels[(int)good] = Stat(row, UiIcons.For(good), good == Good.Herbs
+                ? $"Herbs: picked from herb plants in the swamps. While you have some, your healers heal twice as much, using up a herb every {Rts.Sim.Units.CombatSystem.HealsPerHerb} heals"
+                : Goods.Name(good));
             if (good != Good.Food) continue;
             // Beside the food stock: food gained or lost a minute.
             _foodRateLabel = MakeLabel("", 16);
@@ -1619,7 +1621,7 @@ public partial class Hud : CanvasLayer
         title.CustomMinimumSize = new Vector2(360, 0);
         title.ThemeTypeVariation = UiStyle.Dim;
         _supplyBox.AddChild(title);
-        var grid = new GridContainer { Columns = 3 };
+        var grid = new GridContainer { Columns = 4 };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
         _supplyBox.AddChild(grid);
@@ -4176,7 +4178,10 @@ public partial class Hud : CanvasLayer
                 foreach (var g in Goods.All)
                     if (b.Stock[(int)g] > 0) goods.Add($"{b.Stock[(int)g]} {Goods.Name(g).ToLowerInvariant()}");
                 if (parts.Count > 0) text.Append('\n');
-                text.Append(goods.Count > 0 ? "Holds " + string.Join(", ", goods) : "Empty");
+                // six goods a line, so a well-stocked hall's panel stays narrow
+                for (int i = 0; i < goods.Count; i++)
+                    text.Append(i == 0 ? "Holds " : i % 6 == 0 ? ",\n" : ", ").Append(goods[i]);
+                if (goods.Count == 0) text.Append("Empty");
                 if (b.Def.Storage && b.HasSupply) text.Append(DescribeSupply(b));
             }
             if (b.Queue.Count > 0)
@@ -4425,6 +4430,7 @@ public partial class Hud : CanvasLayer
         {
             BlockType.Wood => "chopping wood",
             BlockType.BerryBush => "picking berries",
+            BlockType.Herb => "picking herbs",
             BlockType.Stone or BlockType.LooseRock => "quarrying stone",
             BlockType.IronOre => "mining iron ore",
             BlockType.Coal => "mining coal",
@@ -4506,6 +4512,8 @@ public partial class Hud : CanvasLayer
         int player = PlayerControl.LocalPlayer;
         var stock = econ.Stockpile(player);
         foreach (var good in Goods.All) _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
+        // Herbs only once you have some: the top bar is full, and most sides never pick any.
+        _stockLabels[(int)Good.Herbs].GetParent<Control>().Visible = stock[(int)Good.Herbs] > 0;
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
         // Clan honour, for a faction that keeps it (Clan Kage).

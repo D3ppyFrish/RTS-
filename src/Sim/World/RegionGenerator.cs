@@ -23,6 +23,8 @@ public static partial class RegionGenerator
 {
     /// <summary>Distance (blocks, horizontal) within which each start is guaranteed its basic resources.</summary>
     public const int StartResourceRadius = 40;
+    /// <summary>Columns from a herb clump's middle its plants grow within (issue #414).</summary>
+    public const int HerbClumpRadius = 3;
     /// <summary>Sinkholes (see <see cref="HazardSystem.MakeSinkhole"/>) per 512 by 512 blocks of map.</summary>
     public const int SinkholesPer512 = 12;
     /// <summary>Patches of quicksand (see <see cref="HazardSystem.MakeQuicksand"/>) per 512 by 512 blocks of map.</summary>
@@ -305,6 +307,7 @@ public static partial class RegionGenerator
             PlaceGold();
             PlaceWilds();
             CarveHillCaves();
+            PlaceHerbs();
             return _map;
         }
 
@@ -595,6 +598,43 @@ public static partial class RegionGenerator
 
         /// <summary>The bog noise (0 to 255) above which swamp mud is poison bog.</summary>
         private const int BogNoise = 160;
+
+        // --- Herbs ----------------------------------------------------------------------------------
+
+        /// <summary>Columns on a side of the grid herb clumps are placed on (one clump at most in each cell), on a 512-wide map.</summary>
+        private const int HerbCell = 20;
+        /// <summary>Chance (in 100) that a grid cell whose middle is swamp grows a clump of herbs.</summary>
+        private const int HerbChance = 60;
+
+        /// <summary>
+        /// Clumps of herb plants (<see cref="BlockType.Herb"/>, issue #414): the swamp's own reward, the design doc's "herbs".
+        /// On a grid, a cell whose middle is swamp grows a clump of 4 to 7 plants on the dry mud round it (never on poison bog,
+        /// under a tree or near a start). Placed last, from hashes of their own, so nothing else on existing seeds moves.
+        /// </summary>
+        private void PlaceHerbs()
+        {
+            int cell = Math.Max(8, Sx(HerbCell)), keepOff = StartResourceRadius + Sx(16), r = HerbClumpRadius;
+            for (int gz = 0; gz * cell < _sz; gz++)
+            for (int gx = 0; gx * cell < _sx; gx++)
+            {
+                uint h = DeterministicRandom.Hash(gx, gz, _seed + 414);
+                int cx = gx * cell + cell / 4 + (int)(h % (uint)(cell / 2)), cz = gz * cell + cell / 4 + (int)(h / 7 % (uint)(cell / 2));
+                if (cx < r + 1 || cz < r + 1 || cx >= _sx - r - 1 || cz >= _sz - r - 1) continue;
+                if (_map.BiomeAt(cx, cz) != Biome.Swamp || (int)(h >> 16) % 100 >= HerbChance || NearStart(cx, cz, keepOff)) continue;
+                int want = 4 + (int)(h >> 24) % 4;
+                var grown = new List<(int X, int Y, int Z)>();
+                for (int k = 0; k < 4 * want && grown.Count < want; k++)
+                {
+                    uint hk = DeterministicRandom.Hash(cx * 31 + k, cz, _seed + 415);
+                    int x = cx + (int)(hk % (uint)(2 * r + 1)) - r, z = cz + (int)(hk / 13 % (uint)(2 * r + 1)) - r;
+                    int g = _height[Idx(x, z)];
+                    if (g < _water || _w.Get(x, g, z) != BlockType.Mud || _w.Get(x, g + 1, z) != BlockType.Air) continue;
+                    if (!grown.Contains((x, g + 1, z))) grown.Add((x, g + 1, z));
+                }
+                if (grown.Count < 3) continue; // too little dry mud here for a clump: none at all
+                foreach (var (x, y, z) in grown) _w.Set(x, y, z, BlockType.Herb);
+            }
+        }
 
         // --- Sinkholes ------------------------------------------------------------------------------
 

@@ -80,7 +80,7 @@ public static class MapEditor
         for (int y = w.SizeY - 1; y > 0; y--)
         {
             var b = w.Get(x, y, z);
-            if (b == BlockType.Lava || BlockInfo.IsSolid(b) && !IsTree(b) && b != BlockType.BerryBush) return y;
+            if (b == BlockType.Lava || BlockInfo.IsSolid(b) && !IsTree(b) && !BlockInfo.IsBush(b)) return y;
         }
         return 0;
     }
@@ -435,7 +435,7 @@ public static class MapEditor
         {
             map.SetBiome(cx, cz, Biome.Grassland);
             for (int y = 1; y < w.SizeY; y++)
-                if (w.Get(cx, y, cz) is BlockType.Water or BlockType.BerryBush) w.Set(cx, y, cz, BlockType.Air);
+                if (w.Get(cx, y, cz) is BlockType.Water or BlockType.BerryBush or BlockType.Herb) w.Set(cx, y, cz, BlockType.Air);
             SetGround(map, cx, cz, g);
             for (int y = g; y >= g - 2 && y > 0; y--) w.Set(cx, y, cz, y == g ? BlockType.Grass : BlockType.Soil);
         }

@@ -181,12 +181,17 @@ public enum BlockType : byte
     /// Black and cracked; workers dig it for charcoal (<see cref="Economy.Good.Coal"/>).
     /// </summary>
     CharredWood,
+    /// <summary>
+    /// A herb plant: low, leafy clumps on the swamp's dry mud (see <see cref="World.RegionGenerator"/>). Workers pick it
+    /// whole, as a berry bush, for <see cref="Economy.Harvest.HerbsPerPlant"/> herbs (<see cref="Economy.Good.Herbs"/>).
+    /// </summary>
+    Herb,
 }
 
 public static class BlockInfo
 {
     /// <summary>The highest block type value; saved maps may contain any value up to it.</summary>
-    public const BlockType Last = BlockType.CharredWood;
+    public const BlockType Last = BlockType.Herb;
 
     /// <summary>Anything but air, water, a ladder's rungs and an orchard's trees (which units stand in).</summary>
     public static bool IsSolid(BlockType t) => t != BlockType.Air && t != BlockType.Water && t != BlockType.Ladder && t != BlockType.Orchard;
@@ -260,6 +265,9 @@ public static class BlockInfo
         _ when IsRubble(t) => t,
         _ => BlockType.Rubble,
     };
+
+    /// <summary>A plant picked whole in one load (a berry bush or a herb plant): it stands on the ground and goes when the ground under it does.</summary>
+    public static bool IsBush(BlockType t) => t is BlockType.BerryBush or BlockType.Herb;
 
     /// <summary>Natural ground a building site can be levelled through or a road laid on.</summary>
     public static bool IsGround(BlockType t) =>

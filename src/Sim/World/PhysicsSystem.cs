@@ -706,7 +706,7 @@ public sealed class PhysicsSystem
                 var (baseY, topY) = Harvest.Span(_w, x, y, z);
                 Harvest.FellTree(_w, x, baseY, topY, z);
             }
-            else if (above == BlockType.BerryBush) _w.Set(x, y, z, BlockType.Air);
+            else if (BlockInfo.IsBush(above)) _w.Set(x, y, z, BlockType.Air);
         }
         Start(0);
     }

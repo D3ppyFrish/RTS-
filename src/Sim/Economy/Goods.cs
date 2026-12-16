@@ -26,6 +26,11 @@ public enum Good : byte
     Planks,
     /// <summary>Cut stone, dressed from stone at a mason's yard (see <see cref="BuildingKind.Workshop"/>); stone towers and great works are built of it.</summary>
     CutStone,
+    /// <summary>
+    /// Herbs picked from the herb plants of the swamps (<see cref="BlockType.Herb"/>): while a side has some in storage,
+    /// its healers heal twice as much (see <see cref="Units.CombatSystem.HerbHealPercent"/>).
+    /// </summary>
+    Herbs,
 }
 
 /// <summary>An amount of one good, as in a cost.</summary>
@@ -33,9 +38,9 @@ public readonly record struct GoodAmount(Good Good, int Amount);
 
 public static class Goods
 {
-    public const int Count = 10;
+    public const int Count = 11;
 
-    public static readonly Good[] All = { Good.Food, Good.Wood, Good.Stone, Good.IronOre, Good.Coal, Good.Iron, Good.Crystal, Good.Gold, Good.Planks, Good.CutStone };
+    public static readonly Good[] All = { Good.Food, Good.Wood, Good.Stone, Good.IronOre, Good.Coal, Good.Iron, Good.Crystal, Good.Gold, Good.Planks, Good.CutStone, Good.Herbs };
 
     public static string Name(Good g) => g switch
     {
@@ -49,6 +54,7 @@ public static class Goods
         Good.Gold => "Gold",
         Good.Planks => "Planks",
         Good.CutStone => "Cut stone",
+        Good.Herbs => "Herbs",
         _ => throw new ArgumentOutOfRangeException(nameof(g)),
     };
 

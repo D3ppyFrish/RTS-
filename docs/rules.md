@@ -5,13 +5,13 @@ How each game system works, for players and for anyone changing the rules. Contr
 
 ## Economy
 
-`src/Sim/Economy` holds the slice economy: food, wood, stone, iron ore, coal, iron ingots, crystal, gold, planks and cut stone, every
+`src/Sim/Economy` holds the slice economy: food, wood, stone, iron ore, coal, iron ingots, crystal, gold, planks, cut stone and herbs, every
 unit of it carried by a worker or held in a building. Mana, which spells cost, is the one exception: a
 player's own pool, channelled from crystal at a shrine (see Crystal, shrines and mana below). A player's stock is what their storage buildings
 (town hall and storehouses) hold, and costs are taken from the storage nearest the work.
 
 - **Gathering** (`GatherCommand`): workers dig stone, ore and coal a block at a time, fell trees and
-  pick berry bushes (5 food each). A felled tree topples over away from the worker (0.8 seconds) and
+  pick berry bushes (5 food each) and herb plants (5 herbs each; see Herbs below). A felled tree topples over away from the worker (0.8 seconds) and
   lands as a line of tree rubble along the ground, one block for each block of its trunk (following
   steps of one up or drops of up to three down; logs with no room heap up over the stump). Its crown
   goes with it, and so do any leaves round it left resting on nothing but leaves (a neighbour's crown that
@@ -581,6 +581,17 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   within 6 blocks (a bleeding one first, and it stems the bleeding), never to itself or an enemy. It has
   45 hit points and hits for only 3, so keep it behind the line. The Settlers' battle priest, a spearman's
   form, heals the same way while it fights in the line.
+- **Herbs** (issue #414; `Good.Herbs`, `BlockType.Herb`, `CombatSystem.Herbs.cs`, `RegionGenerator.PlaceHerbs`,
+  `HerbTests`): the swamp's own reward, the design doc's "herbs". Clumps of 3 to 7 herb plants, pale green, grow on the
+  swamp's dry mud (never on poison bog, under a tree or within 64 columns of a start on a default map), at most one clump in each 30 by 30
+  columns of a default map. Workers pick a plant whole, as a berry bush, for 5 herbs, carry them to storage and move on
+  to the next plant nearby; plants do not grow back. Herbs are kept in storage like any good (captured or burned with a
+  storehouse). While a side has any herbs in storage, each heal its healers give (the healer, the battle priest, the
+  druid and any other unit that heals) gives twice the hit points (`HerbHealPercent`: 10 for a healer), and every 4 such
+  heals (`HealsPerHerb`) use up a herb from the storage nearest the healer. A side with no herbs heals as before, so a map
+  without a swamp loses nothing. The resource bar shows herbs beside cut stone. Computer players from Normal up that have
+  a unit that heals and fewer than 30 herbs send a worker to pick the herb plants they have seen within 64 columns of
+  one of their storage buildings, away from rival soldiers (`AI/AiPlayer.Herbs.cs`). All numbers are first guesses for playtesting.
 - **Buildings** are made of real blocks. Damage knocks out the top block of the column nearest the
   attacker (a sapper knocks out the bottom one, so the whole column falls), and a building that has lost
   half of itself (by block toughness) collapses. Sappers and siege deal full damage to buildings, everyone

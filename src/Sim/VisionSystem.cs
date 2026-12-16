@@ -156,7 +156,7 @@ public sealed partial class VisionSystem
 
     internal static bool Cover(BlockType t) =>
         BlockInfo.IsSolid(t) && !BlockInfo.IsBuilt(t) && !BlockInfo.IsLeaves(t) && !BlockInfo.IsTrunk(t)
-        && t is not (BlockType.Ice or BlockType.Lava or BlockType.BerryBush);
+        && t is not (BlockType.Ice or BlockType.Lava) && !BlockInfo.IsBush(t);
 
     /// <summary>Columns the player has seen or sees now.</summary>
     public long SeenColumns(int player) => (uint)player < (uint)_seen.Length ? _seen[player] : 0;

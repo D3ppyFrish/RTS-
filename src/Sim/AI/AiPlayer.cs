@@ -257,6 +257,7 @@ public sealed partial class AiPlayer
         if ((tick + Player * 7) % EconomyTicks == 0) Economy(sim, hall, issue);
         if (Smart && (tick + Player * 7) % EconomyTicks == 0) Prospect(sim, issue);
         if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Charcoal(sim, issue); // burnt stumps dug for charcoal (AiPlayer.Charcoal.cs)
+        if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Herbs(sim, issue); // herbs for its healers (AiPlayer.Herbs.cs)
         if ((tick + Player * 3) % ArmyTicks == 0)
         {
             if (Smart) Fell(sim, issue);
