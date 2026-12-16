@@ -4580,6 +4580,31 @@ cannot change a normal match, a computer players' match or the determinism check
   it was. A scenario is a plain text command log, so it can be written or edited by hand (see
   `Replay/CommandLog.cs` for the `sandbox-*` lines).
 
+## Research queue
+
+`src/Sim/Economy/EconomySystem.Research.cs` (`QueueResearchCommand`, `ResearchQueue`, `QueuePath`, `QueueWait`;
+`ResearchQueueTests`, issue #431): research is one tech at a time, and the queue lets a player plan a path through the
+tree once instead of coming back after every tech (the player decides what, the town hall decides when).
+
+- **Queueing**: a tech is added to the end of the queue with the techs it needs that the player neither has, is
+  researching nor has queued, those first (depth first, in data order). Clicking Smelting with nothing researched
+  queues Better tools, Masonry and Smelting. A tech of another faction, or one needing a discovery not made, is not
+  queued, and nor is a tech already queued. The queue holds at most 12 techs (`MaxResearchQueue`); a tech whose path
+  would not fit is refused whole.
+- **Working through it**: whenever nothing is being researched, the first queued tech starts as soon as it can (the
+  tick the last one ends), paid for then as a tech started by hand. While goods are short it waits, in its order, so
+  the town saves up for it; it waits while the player has no finished town hall too. A tech the player gets another
+  way (researched by hand, granted) leaves the queue when it comes up.
+- **Taking it out**: taking a tech out of the queue takes out every queued tech that needs it, directly or through
+  others.
+- Research recommendations stay quiet while the queue holds a tech. The queue is in the state hash, and its orders
+  are in the command log (`queue-research 0 add smelting`, `queue-research 0 remove masonry`), so saved games, replays
+  and networked matches keep it. Computer players research as before, without a queue.
+- **In the game** (`TechTreePanel.cs`): a click on a tech that can start now starts it; Shift+click, or a click on one
+  that cannot start yet (another is being researched, goods are short or it needs other techs), queues it. Queued
+  techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
+  what it waits for ("Next: Masonry, waiting for 20 stone").
+
 ## Alerts and idle workers
 
 `src/Sim/EventLog.cs`: the simulation keeps a log of what each player should hear about, filled as it
@@ -4591,7 +4616,7 @@ events are kept to one per place (within 16 columns) every 5 seconds per player.
 newest 256 events, each with a sequence number that only grows, so the game asks for those after the
 last one it saw. Nothing in the simulation reads it, so it is not part of the state hash.
 **Research recommendations** (`src/Sim/Automation/AutomationSystem.Advice.cs`, issue #329): every 5 seconds,
-a player with a town hall and nothing being researched hears of the tech worth getting next
+a player with a town hall, nothing being researched and nothing in their research queue (see Research queue below) hears of the tech worth getting next
 (`AutomationSystem.Recommend`), read from the data. With a governor (in the main town hall, else the first
 governed hall) it follows the governor's focus: whatever farms need, then what smelters need (Growth), what the
 barracks' fighting units need (Army) or what its ranged units need (Defence), and then for Defence what the

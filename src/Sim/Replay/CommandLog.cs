@@ -353,6 +353,7 @@ public sealed class CommandLog
                 RoadCommand r => string.Create(ci, $"{tick} road {r.PlayerId} {r.X1} {r.Z1} {r.X2} {r.Z2}"),
                 TrainCommand t => string.Create(ci, $"{tick} train {t.PlayerId} {t.Building} {Name(t.Unit)}"),
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
+                QueueResearchCommand qr => string.Create(ci, $"{tick} queue-research {qr.PlayerId} {(qr.Remove ? "remove" : "add")} {Name(qr.Tech)}"),
                 AttackCommand a => string.Create(ci, $"{tick} attack {a.PlayerId} {a.Target} {Ids(a.Units)}"),
                 AttackBuildingCommand ab => string.Create(ci, $"{tick} attack-building {ab.PlayerId} {ab.Building} {Ids(ab.Units)}"),
                 QueueOrderCommand qo => qo.Kind switch
@@ -585,6 +586,7 @@ public sealed class CommandLog
                             "road" => new RoadCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "train" => new TrainCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
+                            "queue-research" => new QueueResearchCommand(Int(f[2]), Name(f[4]), f[3] == "remove"),
                             "attack" => new AttackCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "attack-building" => new AttackBuildingCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "queue" => f[3] switch

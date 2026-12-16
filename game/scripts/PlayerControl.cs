@@ -3155,8 +3155,20 @@ public partial class PlayerControl : Node
         if (top > y + 12) _slice.Set(y + 10);
     }
 
-    /// <summary>Starts researching a tech at your town hall.</summary>
-    public void Research(TechDef tech) => _sim.Schedule(_sim.Tick, new ResearchCommand(LocalPlayer, tech.Id));
+    /// <summary>
+    /// Starts researching a tech at your town hall, or (with <paramref name="queue"/>, or when it cannot start now) adds it
+    /// to the end of your research queue with the techs it needs first (issue #431).
+    /// </summary>
+    public void Research(TechDef tech, bool queue = false)
+    {
+        if (!queue && _sim.Economy.CanResearch(LocalPlayer, tech) == ResearchResult.Ok)
+            _sim.Schedule(_sim.Tick, new ResearchCommand(LocalPlayer, tech.Id));
+        else
+            _sim.Schedule(_sim.Tick, new QueueResearchCommand(LocalPlayer, tech.Id));
+    }
+
+    /// <summary>Takes a tech out of your research queue, with the queued techs that need it (issue #431).</summary>
+    public void Unqueue(TechDef tech) => _sim.Schedule(_sim.Tick, new QueueResearchCommand(LocalPlayer, tech.Id, Remove: true));
 
     public void ToggleTechTree()
     {
@@ -4367,7 +4379,7 @@ public partial class PlayerControl : Node
                $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
-               $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} " +
+               $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} research_queue={(_sim.Economy.ResearchQueue(LocalPlayer).Count > 0 ? string.Join(',', _sim.Economy.ResearchQueue(LocalPlayer).Select(t => t.Id)) : "none")} " +
                $"units={units} enemies={enemies} enemies_shown={enemiesShown} fog={(Fog.Enabled ? "on" : "off")} gazes={_sim.Economy.Gazes.Count(g => g.Player == LocalPlayer)} lens_selected={(SelectedLens() != null ? 1 : 0)} " +
                $"faction={_sim.FactionOf(LocalPlayer).Id} batches={Batches()} bursting={Bursting()} fairy_rings={FairyRings(out int ringTrees)} ring_trees={ringTrees} " +
                $"seen={_sim.Vision.SeenColumns(LocalPlayer)} fighting={fighting} patrolling={patrolling} queued={Selected.Count(id => _sim.Queues.Of(id).Count > 0)} guarding={guarding} routing={routing} drumming={drumming} drums_heard={drumsHeard} molting={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Molting[i] > 0)} soft={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Soft[i] > 0)} penned={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Penned[i] != 0)} stampeding={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.RunStage[i] != 0)} trampled={_sim.Combat.Trampled} pens={OwnKind(BuildingKind.Pen)} tunnelling={tunnelling} " +

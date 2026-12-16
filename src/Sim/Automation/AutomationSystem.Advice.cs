@@ -31,7 +31,8 @@ public sealed partial class AutomationSystem
     private readonly SortedDictionary<long, long> _advised = new();
 
     /// <summary>
-    /// The tech the player should research next, or null: none while they research one or have no town hall.
+    /// The tech the player should research next, or null: none while they research one, have one queued (issue #431)
+    /// or have no town hall.
     /// With a governor (in their main town hall, else their first governed hall) it follows the governor's
     /// focus: what farms need, then for Growth what smelters need, for Army what the barracks' soldiers need,
     /// for Defence what its ranged soldiers need. Without one: what farms need, then what the soldiers of the
@@ -41,7 +42,7 @@ public sealed partial class AutomationSystem
     /// </summary>
     public TechAdvice? Recommend(int p)
     {
-        if (Economy.Researching(p) != null || Economy.TownHall(p) == null) return null;
+        if (Economy.Researching(p) != null || Economy.ResearchQueue(p).Count > 0 || Economy.TownHall(p) == null) return null;
         var focus = GovernedFocus(p);
         foreach (var (want, building, unit) in focus != GovernorFocus.None ? TechWants(p, focus) : PlayerWants(p))
         {
