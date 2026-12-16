@@ -58,6 +58,10 @@ using Rts.Sim.Replay;
 //     --net-join=ADDR:PORT  a networked match: join the host there (waiting up to 30 s for it to listen)
 //     --net-watch=ADDR:PORT a networked match: watch the host's match there as a spectator (issue #409), after
 //                         --watch-after=SECONDS if given (a late spectator, who catches up); exit code 1 on a desync
+//     --net-map=FILE      with --net-host: play on this handmade map file (NAME.rtsmap) instead of a generated
+//                         map, a side for each of its starts; it is sent to every PC that joins (issue #429)
+//     --make-map=FILE     write a small playable handmade map (two starts on a field with a lake and a wood
+//                         between them) to FILE and stop, for the --net-map checks
 // Exit code 0 when every run matches, 1 on a mismatch, 2 on bad arguments, 3 when an --ai match ends
 // with no winner.
 
@@ -211,6 +215,19 @@ void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 
 try
 {
+    if (opts.TryGetValue("make-map", out var makeMap))
+    {
+        var made = Rts.Sim.World.MapEditor.Flat(29, 192, 64, 192, treeScale: 1);
+        Rts.Sim.World.MapEditor.Level(made, 96, 96, 14, Rts.Sim.World.MapEditor.WaterLevel(made) - 3);
+        Rts.Sim.World.MapEditor.Flood(made, 96, 96, 14);
+        Rts.Sim.World.MapEditor.Plant(made, 96, 50, 16, 12);
+        Rts.Sim.World.MapEditor.PlaceStart(made, 0, 32, 96);
+        Rts.Sim.World.MapEditor.PlaceStart(made, 1, 160, 96);
+        if (Path.GetDirectoryName(Path.GetFullPath(makeMap)) is { } dir) Directory.CreateDirectory(dir);
+        using (var file = File.Create(makeMap)) made.Save(file);
+        Console.WriteLine($"Made the map {makeMap} ({made.Starts.Count} starts, hash {made.ComputeHash():x16})");
+        return 0;
+    }
     if (opts.ContainsKey("net-host") || opts.ContainsKey("net-join") || opts.ContainsKey("net-watch")) return Rts.Tools.MatchRunner.NetMatch.Run(opts);
     int runs = int.Parse(Opt("runs", "2"), ci);
     int hashEvery = int.Parse(Opt("hash-every", "1200"), ci);

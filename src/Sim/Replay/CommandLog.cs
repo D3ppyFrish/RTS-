@@ -233,13 +233,22 @@ public sealed class CommandLog
     /// A fresh simulation set up for this match, with the game's own data unless given other content.
     /// Throws if the log was recorded with different data, which would not replay the same.
     /// </summary>
-    public Simulation CreateSimulation(ContentDb? content = null)
+    public Simulation CreateSimulation(ContentDb? content = null) => CreateSimulation(content, null);
+
+    /// <summary>
+    /// As <see cref="CreateSimulation(ContentDb?)"/>, on <paramref name="map"/> in place of the maps folder's when the log
+    /// is played on a handmade map (a networked match's, sent by its host: issue #429). The map must be the one the
+    /// header names by its hash.
+    /// </summary>
+    public Simulation CreateSimulation(ContentDb? content, Rts.Sim.World.RegionMap? map)
     {
         content ??= ContentDb.Default;
         if (ContentHash is { } hash && hash != content.Hash)
             throw new InvalidOperationException(
                 $"This match was played with different game data (content {hash:x16}, this game has {content.Hash:x16})");
-        var map = LoadMap();
+        if (map != null && (MapName == null || map.ComputeHash() != MapHash))
+            throw new InvalidOperationException(MapName == null ? "This match is played on a generated map" : $"The map given is not the map {MapName} this match is played on");
+        map ??= LoadMap();
         var sim = map != null ? new Simulation(map, content) : new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale, Players);
         sim.Fog = Fog;
         sim.DayNight = DayNight;

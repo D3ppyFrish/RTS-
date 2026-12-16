@@ -59,6 +59,7 @@ public partial class NetLobby : CanvasLayer
         {
             _host = new TcpHost(port, content.Hash, setup.Players - 1);
             _status.Text = $"Others join with your address and port {_host.Port}:\n{string.Join("   ", Addresses().Select(a => $"{a}:{_host.Port}"))}";
+            if (setup.Map != null) _status.Text += $"\nOn the handmade map {setup.Map}: it is sent to everyone who joins.";
         }
         catch (SocketException e)
         {
@@ -217,16 +218,35 @@ public partial class NetLobby : CanvasLayer
                 int player = _join.Watching || _join.Peer >= setup.Peers ? setup.Controls[0][0]
                     : setup.Controls[_join.Peer].Length > 0 ? setup.Controls[_join.Peer][0] : 0;
                 var h = setup.Header;
+                if (setup.Map != null) KeepMap(h.MapName!, setup.Map);
                 var mine = new MatchSetup(h.Seed, player, Computer: false, h.Fog, DayNight: h.DayNight, Dominion: h.Dominion, Awakening: h.Awakening,
-                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Landfall: h.Landfall);
+                    Size: h.SizeX, Automation: _setup.Automation, Players: h.Players, Map: h.MapName, Landfall: h.Landfall);
                 Started?.Invoke(setup, _join, mine);
                 return;
             }
             Hear(_join);
-            _status.Text = _join.Lost ? "The host closed the match."
+            _status.Text = _join.Problem != null ? $"Could not play the host's match: {_join.Problem}"
+                : _join.Lost ? "The host closed the match."
                 : _join.Watching ? $"Watching {_address}. Waiting for the host to start the match…"
                 : $"Joined {_address}. Waiting for the host to start the match…";
         }
+    }
+
+    /// <summary>
+    /// Keeps the handmade map the host sent (issue #429) in this PC's maps folder, so its replay can be watched and the
+    /// map played again. A map of that name already there is the same one, or this PC's own, which is left as it is.
+    /// </summary>
+    private static void KeepMap(string name, Rts.Sim.World.RegionMap map)
+    {
+        var mine = Maps.Load(name, out _);
+        if (mine != null)
+        {
+            if (mine.ComputeHash() != map.ComputeHash())
+                GD.Print($"Playing on the host's map {name}; your own map of that name is kept, so this match's replay needs the host's");
+            return;
+        }
+        if (Maps.Save(map, name) is { } problem) GD.PrintErr($"Could not keep the host's map {name}: {problem}");
+        else GD.Print($"Kept the host's map {name} in the maps folder");
     }
 
     /// <summary>Sends a line of talk to everyone in the lobby.</summary>
@@ -279,9 +299,26 @@ public partial class NetLobby : CanvasLayer
         for (int k = 1; k <= clients; k++) controls[k] = new[] { rivals[k - 1] };
         controls[0] = new[] { _setup.Player }.Concat(rivals.Skip(clients)).ToArray();
         int size = _setup.Size > 0 ? _setup.Size : Rts.Sim.World.RegionGenerator.DefaultSize;
-        var header = CommandLog.UsualStart(_setup.Seed, size, _worldY, size, _content, _setup.Fog, _setup.DayNight,
+        CommandLog header;
+        Rts.Sim.World.RegionMap? map = null;
+        if (_setup.Map != null)
+        {
+            // A handmade map (issue #429): loaded fresh from the maps folder and sent to everyone with the start.
+            map = Maps.Load(_setup.Map, out var problem);
+            if (map == null)
+            {
+                _status.Text = $"Could not load the map {_setup.Map}: {problem}";
+                return;
+            }
+            var w = map.World;
+            header = CommandLog.UsualStart(_setup.Seed, w.SizeX, w.SizeY, w.SizeZ, _content, _setup.Fog, _setup.DayNight,
+                treeScale: w.TreeScale, dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions,
+                players: map.Starts.Count, mapName: _setup.Map, mapHash: map.ComputeHash(), landfall: _setup.Landfall);
+            size = w.SizeX;
+        }
+        else header = CommandLog.UsualStart(_setup.Seed, size, _worldY, size, _content, _setup.Fog, _setup.DayNight,
             dominion: _setup.Dominion, awakening: _setup.Awakening, factions: _setup.Factions, players: _setup.Players, landfall: _setup.Landfall);
-        var setup = new NetSetup(header, controls);
+        var setup = new NetSetup(header, controls, map: map);
         try { _host.Start(setup); }
         catch (ArgumentException)
         {
