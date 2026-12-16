@@ -53,23 +53,23 @@ public static partial class Sculpted
         ["knight"] = ImportedRig("res://models/sauce/knight.vox.gz"), // made with Meshy AI (Sculpted.Imported)
         // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
         // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
-        ["worker"] = ImportedRig("res://models/worker.vox.gz"),
-        ["foreman"] = ImportedRig("res://models/foreman.vox.gz"),
+        ["worker"] = ImportedRig("res://models/sauce/worker.vox.gz"),
+        ["foreman"] = ImportedRig("res://models/sauce/foreman.vox.gz"),
         ["militia"] = ImportedRig("res://models/sauce/militia.vox.gz"),
         ["spearman"] = ImportedRig("res://models/sauce/spearman.vox.gz"),
-        ["pathfinder"] = ImportedRig("res://models/pathfinder.vox.gz"),
-        ["archer"] = ImportedRig("res://models/archer.vox.gz"),
+        ["pathfinder"] = ImportedRig("res://models/sauce/pathfinder.vox.gz"),
+        ["archer"] = ImportedRig("res://models/sauce/archer.vox.gz"),
         ["rider"] = ImportedRig("res://models/rider.vox.gz", stride: 1.6f, bob: 1.5f),
-        ["mage"] = ImportedRig("res://models/mage.vox.gz"),
+        ["mage"] = ImportedRig("res://models/sauce/mage.vox.gz"),
         ["battle_mage"] = ImportedRig("res://models/battle_mage.vox.gz"),
-        ["longbowman"] = ImportedRig("res://models/longbowman.vox.gz"),
+        ["longbowman"] = ImportedRig("res://models/sauce/longbowman.vox.gz"),
         ["ranger"] = ImportedRig("res://models/ranger.vox.gz"),
         ["lancer"] = ImportedRig("res://models/lancer.vox.gz", stride: 1.6f, bob: 1.5f),
         ["outrider"] = ImportedRig("res://models/outrider.vox.gz", stride: 1.8f, bob: 1.5f),
         ["tunneller"] = ImportedRig("res://models/tunneller.vox.gz"),
         ["demolisher"] = ImportedRig("res://models/demolisher.vox.gz"),
         ["battle_priest"] = ImportedRig("res://models/battle_priest.vox.gz"),
-        ["healer"] = ImportedRig("res://models/healer.vox.gz"),
+        ["healer"] = ImportedRig("res://models/sauce/healer.vox.gz"),
         // The seer came untextured; its colours were painted after Sawyer's reference picture, the crystal lit.
         ["seer"] = LitImportedRig("res://models/seer.vox.gz", Color.Color8(238, 246, 250)),
         // The rest of the Settlers restyled by hand to match Sawyer's models (issue #303): each is kitbashed from the

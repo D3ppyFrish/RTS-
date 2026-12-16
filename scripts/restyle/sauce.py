@@ -56,7 +56,73 @@ def knight():
     return m
 
 
-MODELS = {'militia': militia, 'spearman': spearman, 'knight': knight}
+orange = lambda h, s, v: 0.03 < h < 0.11 and s > 0.55 and v > 0.55
+amber = lambda h, s, v: 0.06 < h < 0.16 and s > 0.45 and v > 0.45
+purple = lambda h, s, v: 0.70 < h < 0.85 and s > 0.35
+green = lambda h, s, v: 0.2 < h < 0.45 and s > 0.3
+
+
+def scarf(m, y0, y1, xr, zr):
+    """A neckerchief in the owner's colour wrapped round the neck (xr, zr: the neck's span)."""
+    kb.ring(m, y0, y1, TEAM, xr=xr, zr=zr, shade=0.08)
+
+
+def pennant(m, x, ytop, z, length=7, rgb=TEAM):
+    """A swallow-tailed pennant flying back from the tip of a pole."""
+    for k in range(length):
+        h = 3 if k < length - 2 else (1 if k % 2 else 2)
+        m.box(x, ytop - h, z - 1 - k, x, ytop, z - 1 - k, rgb, only_empty=True, shade=0.05)
+
+
+def worker():
+    m = kb.Model(M + 'worker.vox.gz')
+    scarf(m, 38, 39, (8, 20), (18, 32))
+    return m
+
+
+def foreman():
+    m = kb.Model(M + 'foreman.vox.gz')
+    team(m, orange)                                             # the work shirt
+    return m
+
+
+def pathfinder():
+    m = kb.Model(M + 'pathfinder.vox.gz').grow(nz0=4)
+    kb.cape(m, 44, 16, 9, 19, TEAM, TEAM_D, flare=3)            # a travelling cloak
+    return m
+
+
+def archer():
+    m = kb.Model(M + 'archer.vox.gz')
+    team(m, amber, box=(5, 14, 0, 40, 42, 40))                  # the jerkin
+    return m
+
+
+def longbowman():
+    m = kb.Model(M + 'longbowman.vox.gz')
+    team(m, red)                                                # the quartered surcoat
+    return m
+
+
+def mage():
+    m = kb.Model(M + 'mage.vox.gz')
+    team(m, purple)                                             # robe and hat
+    return m
+
+
+def healer():
+    m = kb.Model(M + 'healer.vox.gz')
+    team(m, green, box=(0, 0, 0, 40, 34, 40))                   # the sash and apron
+    return m
+
+
+def rider():
+    m = kb.Model(M + 'rider.vox.gz').grow(nz0=8)
+    return m
+
+
+MODELS = {'militia': militia, 'spearman': spearman, 'knight': knight, 'worker': worker, 'foreman': foreman,
+          'pathfinder': pathfinder, 'archer': archer, 'longbowman': longbowman, 'mage': mage, 'healer': healer}
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
