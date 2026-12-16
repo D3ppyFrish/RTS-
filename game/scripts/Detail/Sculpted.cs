@@ -50,7 +50,7 @@ public static partial class Sculpted
     // Built on first use: static fields are set in the order they are written, and these use ones further down.
     private static Dictionary<string, RigDef> MakeRigs() => new()
     {
-        ["knight"] = ImportedRig("res://models/sauce/knight.vox.gz"), // made with Meshy AI (Sculpted.Imported)
+        ["knight"] = ImportedRig("res://models/sauce/knight_redesign.vox.gz"), // made with Meshy AI (Sculpted.Imported)
         // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
         // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
         ["worker"] = ImportedRig("res://models/sauce/worker.vox.gz"),
