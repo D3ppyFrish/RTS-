@@ -216,6 +216,7 @@ public partial class Main : Node3D
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
     private OreRenderer _oreRenderer = null!;
+    private TownSiteRenderer _townSiteRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
     private Sound.Sounds _sounds = null!;
@@ -696,6 +697,9 @@ public partial class Main : Node3D
         _oreRenderer = new OreRenderer();
         _match.AddChild(_oreRenderer);
         _oreRenderer.Init(_sim);
+        _townSiteRenderer = new TownSiteRenderer();
+        _match.AddChild(_townSiteRenderer);
+        _townSiteRenderer.Init(_sim);
         _unitIcons = new UnitIcons();
         _match.AddChild(_unitIcons);
         _unitIcons.Init(_sim, _rig, _fog);
@@ -877,6 +881,7 @@ public partial class Main : Node3D
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
         _oreRenderer.UpdateFrame((float)delta);
+        _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _unitIcons.UpdateFrame(alpha);
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
         _hud.Refresh(delta);

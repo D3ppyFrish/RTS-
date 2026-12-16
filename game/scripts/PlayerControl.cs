@@ -3225,6 +3225,50 @@ public partial class PlayerControl : Node
         SelectBuilding(b.Id);
     }
 
+    // ---- Town sites (issue #424) ----
+
+    private List<TownSite> _townSites = new();
+    private ulong _townSitesAt;
+    private bool _townSitesFresh;
+
+    /// <summary>
+    /// The town sites are shown (see <see cref="TownSiteRenderer"/>): while the build tool places a town hall, and
+    /// while the empire panel is open.
+    /// </summary>
+    public bool ShowsTownSites => EmpireOpen || Tool == ToolMode.Build && BuildDef is { Kind: BuildingKind.TownHall };
+
+    /// <summary>
+    /// The best sites you know of for a new town, the best first (see <see cref="TownSites.Best"/>). Worked out
+    /// again at most every 5 seconds, and at once when they are next wanted after they were not shown.
+    /// </summary>
+    public IReadOnlyList<TownSite> TownSitesNow()
+    {
+        ulong now = Time.GetTicksMsec();
+        if (!_townSitesFresh || now - _townSitesAt > 5000)
+        {
+            _townSites = TownSites.Best(_sim, LocalPlayer);
+            _townSitesAt = now;
+            _townSitesFresh = true;
+        }
+        return _townSites;
+    }
+
+    /// <summary>Not shown now: worked out afresh when next wanted.</summary>
+    public void TownSitesHidden() => _townSitesFresh = false;
+
+    /// <summary>Moves the camera to the town site (counted from 1, the best first); the empire panel closes.</summary>
+    public void GoToTownSite(int n)
+    {
+        var sites = TownSitesNow();
+        if (n < 1 || n > sites.Count) return;
+        var site = sites[n - 1];
+        var hall = _sim.Content.Building("town_hall");
+        int x = site.X + hall.SizeX / 2, z = site.Z + hall.SizeZ / 2;
+        if (EmpireOpen) EmpireOpen = false;
+        LookAt(x, Math.Max(0, Walk.GroundLevel(_sim.World, x, z)), z);
+        Changed?.Invoke();
+    }
+
     /// <summary>Gives the workers (yours, by id) a priority list; <see cref="WorkPriorities.UseDefault"/> puts them back on your default.</summary>
     public void SetPriorities(int[] workers, ulong list)
     {
@@ -4320,7 +4364,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
+               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} " +
