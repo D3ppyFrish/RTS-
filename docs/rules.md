@@ -1129,6 +1129,22 @@ its commands played back ends the same. An order of the player's always comes fi
   lists each town with its governor's focus and mode, its people and housing, the food in its stores and what it
   is building and training; its buttons change a town's focus (keeping its mode) or look at the town and select
   its hall.
+  **Town sites** (issue #424, `Automation/TownSites.cs`, `TownSiteTests`): the game reads the ground for you and
+  marks the best places it knows of for a new town; where to found one stays your choice. While the build tool
+  places a town hall, or the empire panel is open, up to 3 sites are marked on the map (a pale gold beacon, the
+  hall's footprint on the ground and a label naming its best goods, farmland last: "Town site 1: iron, wood and
+  stone"), and the empire panel lists them
+  with a button that looks at each (`TownSiteRenderer.cs`, `PlayerControl.TownSitesNow`). A site is scored by the
+  goods within 20 columns of its middle, as far as you know the ground (with fog of war on, only the columns you
+  have explored): tree columns (3 points each, up to 150 of them), bare stone on top (3, up to 100), iron ore (8, up
+  to 60 blocks), coal (6, up to 60), gold (10, up to 40) and crystal (10, up to 40) in the top 3 blocks of the
+  ground, berry bushes (20, up to 15), herb plants (20, up to 10), open water to fish (2, up to 100 columns) and open
+  grass or soil (1, up to 300). The goods within 8 columns count once more at half those caps, so a site sits by its
+  goods. A site needs 600 points (bare open ground gives 450), and is worth less the further it lies from your town
+  halls: half 200 columns beyond 48. A town hall must fit there on ground you have explored, at least 48 columns from
+  each of your town halls (finished, a site or a plan), 40 from any building you know of a side you are not at peace
+  with, and 24 from a lair you have found and not cleared; sites keep 32 columns apart. It only advises: it gives no
+  orders and changes nothing, so it is not part of the match's state. The numbers are first guesses for playtesting.
 - **Stances** (`StanceCommand`, V): soldiers are aggressive (they chase what they see), hold their
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home

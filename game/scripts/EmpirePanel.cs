@@ -29,6 +29,8 @@ public partial class EmpirePanel : PanelContainer
     private string _shownKey = "";
     private double _sinceRefresh;
     private readonly Dictionary<int, Row> _rows = new();
+    private HBoxContainer _sites = null!;
+    private string _sitesKey = "";
 
     private sealed class Row
     {
@@ -73,6 +75,14 @@ public partial class EmpirePanel : PanelContainer
         _grid.AddThemeConstantOverride("v_separation", 8);
         scroll.AddChild(_grid);
 
+        // The best places you know of for a new town (issue #424), with a Look button each.
+        var sitesTitle = MakeLabel("Sites for a new town (marked on the map while this panel is open or you place a town hall)", 14);
+        sitesTitle.ThemeTypeVariation = UiStyle.Dim;
+        column.AddChild(sitesTitle);
+        _sites = new HBoxContainer();
+        _sites.AddThemeConstantOverride("separation", 18);
+        column.AddChild(_sites);
+
         var hint = MakeLabel("You choose where new towns go: a town hall you finish gets a Growth governor of its own once another of " +
                              "your towns has one. A town is everything of yours within " + AutomationSystem.GovernFar +
                              " columns of its hall (the nearer hall, where two reach).", 13);
@@ -86,6 +96,7 @@ public partial class EmpirePanel : PanelContainer
     public void Opened()
     {
         _shownKey = "";
+        _sitesKey = "";
         _sinceRefresh = 1;
         Refresh(0);
     }
@@ -103,6 +114,7 @@ public partial class EmpirePanel : PanelContainer
             _shownKey = key;
             BuildRows(towns);
         }
+        RefreshSites();
         int governed = towns.Count(t => t.Focus != GovernorFocus.None);
         _summary.Text = towns.Count == 0
             ? "You have no town hall."
@@ -120,6 +132,36 @@ public partial class EmpirePanel : PanelContainer
             row.Food.Text = $"{t.Food} food";
             row.Work.Text = WorkText(t);
             foreach (var (button, focus) in row.Buttons) button.SetPressedNoSignal(t.Focus == focus);
+        }
+    }
+
+    // The site rows: rebuilt when the sites change. Buttons are named empire_site_N (N from 1, the best first).
+    private void RefreshSites()
+    {
+        var sites = _control.TownSitesNow();
+        string key = string.Join(";", sites.Select(t => $"{t.X},{t.Z},{string.Join(',', t.Goods)}"));
+        if (key == _sitesKey) return;
+        _sitesKey = key;
+        foreach (var child in _sites.GetChildren()) child.QueueFree();
+        if (sites.Count == 0)
+        {
+            var none = MakeLabel("None you know of yet: explore further, or the land you know is taken or bare.", 13);
+            _sites.AddChild(none);
+            return;
+        }
+        for (int n = 1; n <= sites.Count; n++)
+        {
+            int k = n;
+            var b = new Button
+            {
+                Text = $"{n}. {TownSites.Describe(sites[n - 1])}",
+                FocusMode = FocusModeEnum.None,
+                Name = $"empire_site_{n}",
+                TooltipText = "Look at this site for a new town. You choose where towns go: place a town hall there, or anywhere else.",
+            };
+            b.AddThemeFontSizeOverride("font_size", 13);
+            b.Pressed += () => _control.GoToTownSite(k);
+            _sites.AddChild(b);
         }
     }
 
