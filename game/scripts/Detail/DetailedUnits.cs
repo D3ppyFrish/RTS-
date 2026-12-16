@@ -175,13 +175,16 @@ public partial class DetailedUnits : Node3D
     /// <summary>How long building the detailed models took.</summary>
     public static double BuildMs { get; private set; }
 
+    /// <summary>How much punch units get: richer colours and a rim of light in the owner's colour (0 for none; --unit-pop).</summary>
+    public static float Pop { get; set; } = 1f;
+
     // One material per voxel size: the shader shades each voxel a little on its own, so it has to know their size.
     private readonly Dictionary<float, ShaderMaterial> _materials = new();
 
     private ShaderMaterial MaterialFor(float voxelSize)
     {
         if (!_materials.TryGetValue(voxelSize, out var m))
-            _materials[voxelSize] = m = DetailShader.Make(1f / voxelSize);
+            _materials[voxelSize] = m = DetailShader.Make(1f / voxelSize, pop: Pop);
         return m;
     }
 

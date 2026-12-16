@@ -630,6 +630,7 @@ public partial class Main : Node3D
         _sounds = new Sound.Sounds();
         _match.AddChild(_sounds);
         _sounds.Init(_sim, _fog, _rig);
+        Detail.DetailedUnits.Pop = ArgFloat(_args, "unit-pop", 1f); // before the unit renderer makes its materials
         _unitRenderer = new UnitRenderer();
         _match.AddChild(_unitRenderer);
         _unitRenderer.Init(_sim, _fog);
