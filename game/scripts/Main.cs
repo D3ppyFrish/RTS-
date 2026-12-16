@@ -1230,6 +1230,7 @@ public partial class Main : Node3D
         SpawnUnits(unitCount, fx, fz);
         if (battle > 0) SpawnBattle(battle, fx, fz);
         if (_args.ContainsKey("lineup")) SpawnLineup(fx, fz);
+        if (_args.TryGetValue("mesh-test", out var mt)) MeshTest(mt);
         if (_args.TryGetValue("goods", out var gs) && int.TryParse(gs, out var goods) && goods > 0) GiveGoods(goods);
         if (_args.TryGetValue("houses", out var hs) && int.TryParse(hs, out var houses) && houses > 0) GiveHouses(houses);
         if (_args.TryGetValue("raid", out var rs) && int.TryParse(rs, out var raiders) && raiders > 0) SpawnRaid(raiders);
@@ -1679,6 +1680,39 @@ public partial class Main : Node3D
                 else GD.Print($"Lineup: no room for {faction.Id} {types[k].Id} at {x},{z}");
             }
             GD.Print($"Lineup: {types.Count} {faction.Name} unit types in a row at z={z}");
+        }
+    }
+
+    /// <summary>
+    /// --mesh-test=PATH.glb@x,z[;...]: a low-poly model (vertex colours, flat shaded) stood on the ground at each
+    /// column, two blocks tall, facing the camera's default view; a look trial for units drawn as meshes, not voxels.
+    /// </summary>
+    private void MeshTest(string spec)
+    {
+        float bs = ChunkMesher.BlockSize;
+        foreach (var one in spec.Split(';'))
+        {
+            var parts = one.Split('@'); var xz = parts[1].Split(',');
+            int x = int.Parse(xz[0]), z = int.Parse(xz[1]);
+            var doc = new GltfDocument(); var state = new GltfState();
+            if (doc.AppendFromFile(parts[0], state) != Error.Ok) { GD.Print($"Mesh test: cannot read {parts[0]}"); continue; }
+            var root = doc.GenerateScene(state) as Node3D;
+            if (root == null) continue;
+            var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.85f };
+            Aabb box = default; bool first = true;
+            foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var m = (MeshInstance3D)mi; m.MaterialOverride = mat;
+                var b = m.GetAabb(); box = first ? b : box.Merge(b); first = false;
+            }
+            float scale = 2f * bs / box.Size.Y;
+            // stood level with the first unit put down (the lineup's ground)
+            int y = _spawned.Count > 0 ? _sim.Units.Y[_sim.Units.IndexOf(_spawned[0].Item2)] : 0;
+            root.Scale = Vector3.One * scale;
+            root.Position = new Vector3((x + 0.5f) * bs - (box.Position.X + box.Size.X / 2) * scale, y * bs - box.Position.Y * scale,
+                (z + 0.5f) * bs - (box.Position.Z + box.Size.Z / 2) * scale);
+            AddChild(root);
+            GD.Print($"Mesh test: {parts[0]} at {x},{y},{z}");
         }
     }
 
