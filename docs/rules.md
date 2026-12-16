@@ -1078,7 +1078,16 @@ its commands played back ends the same. An order of the player's always comes fi
   threat goes up first: the side facing the nearest enemy building you have seen, then the sides facing the
   most dry land (16 columns beyond). A side that is mostly water, or off the map, is left open. It lays a side
   only when it can pay for all of it, and the next once no wall site on the ring is still going up; a column
-  that loses its wall is laid again the same way. Upgrading the wall to wood and stone is left to you.
+  that loses its wall is laid again the same way.
+  **Strengthening the wall** (issue #423, `AutomationSystem.GovernorStrengthen.cs`): a governor that walls its
+  town also upgrades that wall, the ring of a Defence governor, the side toward the enemy of another governor in
+  On mode, or the wall zones in Zones mode; walls you laid anywhere else are left as they are. Once nothing else is
+  wanted, you have 12 workers and every column of its lines is laid, it upgrades a tier at a time: every column to
+  wooden wall (and gates to wooden gates) before any to stone, in the order the sides were laid (toward the enemy
+  first), with at most 6 sites of upgrade waiting at once (a column going to stone counts as 3, for its two
+  facings). It pays only out of what you can spare: 100 wood, and for stone 60 stone, stay in hand after each
+  column, so it never saves up for the wall and what the town needs comes first. Stone needs masonry, which stays
+  your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
@@ -1129,6 +1138,22 @@ its commands played back ends the same. An order of the player's always comes fi
   lists each town with its governor's focus and mode, its people and housing, the food in its stores and what it
   is building and training; its buttons change a town's focus (keeping its mode) or look at the town and select
   its hall.
+  **Town sites** (issue #424, `Automation/TownSites.cs`, `TownSiteTests`): the game reads the ground for you and
+  marks the best places it knows of for a new town; where to found one stays your choice. While the build tool
+  places a town hall, or the empire panel is open, up to 3 sites are marked on the map (a pale gold beacon, the
+  hall's footprint on the ground and a label naming its best goods, farmland last: "Town site 1: iron, wood and
+  stone"), and the empire panel lists them
+  with a button that looks at each (`TownSiteRenderer.cs`, `PlayerControl.TownSitesNow`). A site is scored by the
+  goods within 20 columns of its middle, as far as you know the ground (with fog of war on, only the columns you
+  have explored): tree columns (3 points each, up to 150 of them), bare stone on top (3, up to 100), iron ore (8, up
+  to 60 blocks), coal (6, up to 60), gold (10, up to 40) and crystal (10, up to 40) in the top 3 blocks of the
+  ground, berry bushes (20, up to 15), herb plants (20, up to 10), open water to fish (2, up to 100 columns) and open
+  grass or soil (1, up to 300). The goods within 8 columns count once more at half those caps, so a site sits by its
+  goods. A site needs 600 points (bare open ground gives 450), and is worth less the further it lies from your town
+  halls: half 200 columns beyond 48. A town hall must fit there on ground you have explored, at least 48 columns from
+  each of your town halls (finished, a site or a plan), 40 from any building you know of a side you are not at peace
+  with, and 24 from a lair you have found and not cleared; sites keep 32 columns apart. It only advises: it gives no
+  orders and changes nothing, so it is not part of the match's state. The numbers are first guesses for playtesting.
 - **Stances** (`StanceCommand`, V): soldiers are aggressive (they chase what they see), hold their
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home
@@ -4582,7 +4607,8 @@ last one it saw. Nothing in the simulation reads it, so it is not part of the st
 a player with a town hall and nothing being researched hears of the tech worth getting next
 (`AutomationSystem.Recommend`), read from the data. With a governor (in the main town hall, else the first
 governed hall) it follows the governor's focus: whatever farms need, then what smelters need (Growth), what the
-barracks' fighting units need (Army) or what its ranged units need (Defence). Without one: what farms need,
+barracks' fighting units need (Army) or what its ranged units need (Defence), and then for Defence what the
+next tier of its walls waits on (masonry, for stone; issue #423). Without one: what farms need,
 then what the fighting units of each kind of barracks the player has built need, in the barracks' order. A
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
