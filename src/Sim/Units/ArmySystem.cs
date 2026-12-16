@@ -22,6 +22,11 @@ public enum ArmyGoal : byte
     /// comes into; back to the spot once every town is clear.
     /// </summary>
     DefendTowns,
+    /// <summary>
+    /// Guard the caravans (issue #421): wait at a spot, and march on whoever attacks one of the player's caravans or carts
+    /// within reach of it; back to the spot once every caravan in reach is clear.
+    /// </summary>
+    GuardCaravans,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -73,7 +78,8 @@ public sealed class Army
     public int PosZ { get; internal set; }
     /// <summary>
     /// The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or the town hall of the town it is
-    /// defending now (<see cref="ArmyGoal.DefendTowns"/>), or 0.
+    /// defending now (<see cref="ArmyGoal.DefendTowns"/>), or the caravan or cart (unit id) it is guarding now
+    /// (<see cref="ArmyGoal.GuardCaravans"/>), or 0.
     /// </summary>
     public int Target { get; internal set; }
     /// <summary>The most hit points the army has had since its goal was set or it last fell back (its full strength).</summary>
@@ -129,7 +135,7 @@ internal struct ArmyMember
 
 /// <summary>
 /// Armies (issue #327): the player groups soldiers into an army and gives it a goal (attack a town, hold a place, guard
-/// a road, raid caravans, defend the towns) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
+/// a road, raid caravans, defend the towns, guard the caravans) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
 /// toward its goal on its own. Once a second each army looks at its soldiers: those far from its main body walk out to
 /// it (reinforcements from a building rallied to the army, and the healed coming back); those badly hurt go home to the
 /// nearest town hall to heal and come back once they are fit; and the rest get the orders their goal needs whenever
@@ -158,6 +164,10 @@ public sealed class ArmySystem
     public const int ResumePercent = 90;
     /// <summary>How far from one of the player's town halls (columns) an enemy counts as in the town, for an army defending the towns.</summary>
     public const int DefendRadius = 24;
+    /// <summary>How far from its post (columns) an army guarding the caravans looks after the player's caravans and carts.</summary>
+    public const int GuardReach = 40;
+    /// <summary>How near a caravan or cart (columns) an enemy counts as attacking it, for an army guarding the caravans.</summary>
+    public const int EscortRadius = 10;
     /// <summary>The highest <see cref="Army.FallBack"/> a player can set.</summary>
     public const int MaxFallBack = 90;
 
@@ -392,6 +402,15 @@ public sealed class ArmySystem
             a.Target = hall;
             _raider = threat?.Raider ?? -1;
         }
+        else if (a.Goal == ArmyGoal.GuardCaravans)
+        {
+            // The same for an attack on another caravan, or the last one over.
+            var threat = CaravanThreat(a);
+            int caravan = threat?.Caravan ?? 0;
+            if (caravan != a.Target) a.Fresh = true;
+            a.Target = caravan;
+            _raider = threat?.Raider ?? -1;
+        }
         bool fresh = a.Fresh;
         a.Fresh = false;
         // Reinforcements and the healed walk out to the main body.
@@ -541,6 +560,7 @@ public sealed class ArmySystem
                 break;
             }
             case ArmyGoal.DefendTowns:
+            case ArmyGoal.GuardCaravans:
             {
                 if (_raider >= 0)
                 {
@@ -548,7 +568,7 @@ public sealed class ArmySystem
                     March(a, body, rx, rz, rx + rx - a.PosX, rz + rz - a.PosZ);
                     break;
                 }
-                // Every town is clear: back to the post, as an army holding a place.
+                // Every town (or caravan in reach) is clear: back to the post, as an army holding a place.
                 var go = new List<int>();
                 foreach (int i in body)
                     if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
@@ -691,7 +711,48 @@ public sealed class ArmySystem
         return hall == null ? null : (hall, raider);
     }
 
-    /// <summary>True if unit t is an enemy of the player's worth defending a town against.</summary>
+    /// <summary>
+    /// For an army guarding the caravans: the player's caravan or cart under attack (unit id) and the attacker to march
+    /// at (index), or null if every one in reach is clear. A caravan or cart of theirs (not aboard a ship) within
+    /// <see cref="GuardReach"/> columns of the army's post is under attack while an enemy the player can see (as for
+    /// <see cref="Raider"/>) is within <see cref="EscortRadius"/> columns of it. The army keeps to the one it is guarding
+    /// while that one is under attack, even out of reach; otherwise it takes the one nearest its main body (ties to the
+    /// lower id). The attacker is the one nearest that caravan (ties to the lower id).
+    /// </summary>
+    private (int Caravan, int Raider)? CaravanThreat(Army a)
+    {
+        var u = U;
+        int caravan = -1, raider = -1;
+        long caravanD = long.MaxValue;
+        for (int c = 0; c < u.Count; c++)
+        {
+            if (u.Owner[c] != a.Owner || u.Hp[c] <= 0 || u.Aboard[c] != 0) continue;
+            var def = _sim.Content.Units[u.Def[c]];
+            if (!(def.IsTrader || def.IsHauler)) continue;
+            int cx = u.X[c].FloorToInt(), cz = u.Z[c].FloorToInt();
+            bool kept = u.Id[c] == a.Target;
+            if (!kept && Far(cx, cz, a.X, a.Z, GuardReach)) continue;
+            long cd = kept ? -1 : Dist2(cx, cz, a.PosX, a.PosZ);
+            if (cd > caravanD || cd == caravanD && u.Id[c] > u.Id[caravan]) continue;
+            int best = -1;
+            long bestD = long.MaxValue;
+            for (int t = 0; t < u.Count; t++)
+            {
+                if (!Raider(a.Owner, t)) continue;
+                int tx = u.X[t].FloorToInt(), tz = u.Z[t].FloorToInt();
+                if (Far(tx, tz, cx, cz, EscortRadius) || !_sim.Vision.SeesUnit(a.Owner, t)) continue;
+                long d = Dist2(tx, tz, cx, cz);
+                if (d > bestD || d == bestD && u.Id[t] > u.Id[best]) continue;
+                best = t;
+                bestD = d;
+            }
+            if (best < 0) continue;
+            (caravan, caravanD, raider) = (c, cd, best);
+        }
+        return caravan < 0 ? null : (u.Id[caravan], raider);
+    }
+
+    /// <summary>True if unit t is an enemy of the player's worth defending a town (or a caravan) against.</summary>
     private bool Raider(int player, int t)
     {
         var u = U;

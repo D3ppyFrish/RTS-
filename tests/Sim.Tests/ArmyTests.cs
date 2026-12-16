@@ -233,6 +233,82 @@ public class ArmyTests
         RunUntil(sim, () => !sim.Units.Exists(second), 120 * Tps, "the second raider is killed");
     }
 
+    /// <summary>Spawns player 0's caravan at (x, z), sturdy enough to last until the army comes.</summary>
+    private static int Caravan(Simulation sim, int x, int z, string def = "caravan")
+    {
+        int id = sim.SpawnUnit(0, def, x, z);
+        sim.Units.Hp[I(sim, id)] = 2000;
+        return id;
+    }
+
+    [Fact]
+    public void AnArmyGuardingTheCaravansAnswersAnAttackOnOneAndGoesBackToItsPost()
+    {
+        var (sim, _, men) = Home(6);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.GuardCaravans, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+        Assert.Equal(0, army.Target);
+
+        int cart = Caravan(sim, 62, 44, "cart");
+        int raider = sim.SpawnUnit(1, "spearman", 70, 48);
+        sim.Schedule(sim.Tick, new AttackCommand(1, new[] { raider }, cart));
+        RunUntil(sim, () => army.Target == cart, 3 * Tps, "the army answers the attack on the cart");
+        RunUntil(sim, () => !sim.Units.Exists(raider), 120 * Tps, "the raider is killed");
+        Assert.True(sim.Units.Exists(cart));
+        RunUntil(sim, () => army.Target == 0, 2 * Tps, "the cart is clear");
+        RunUntil(sim, () => army.Members.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 120 * Tps,
+            "the army is back at its post");
+        Assert.Equal(ArmyGoal.GuardCaravans, army.Goal);
+    }
+
+    [Fact]
+    public void AnArmyGuardingTheCaravansLeavesThoseOutOfReachAndEnemiesAwayFromThemAlone()
+    {
+        var (sim, _, men) = Home(6);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.GuardCaravans, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+
+        // A caravan far beyond the post's reach under attack, and an enemy in reach that is near no caravan.
+        int far = Caravan(sim, 110, 110);
+        int raider = sim.SpawnUnit(1, "spearman", 114, 110);
+        sim.Schedule(sim.Tick, new AttackCommand(1, new[] { raider }, far));
+        int near = Caravan(sim, 40, 64);
+        int wanderer = sim.SpawnUnit(1, "spearman", 64, 40);
+        Assert.True((64 - 40) * (64 - 40) + (40 - 64) * (40 - 64) > ArmySystem.EscortRadius * ArmySystem.EscortRadius);
+        sim.Run(10 * Tps);
+        Assert.Equal(0, army.Target);
+        Assert.True(sim.Units.Exists(wanderer));
+        Assert.True(sim.Units.Exists(near));
+        Assert.All(men, id => Assert.True(Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)));
+    }
+
+    [Fact]
+    public void AnArmyGuardingTheCaravansKeepsToTheOneItGuardsUntilItIsClear()
+    {
+        var (sim, _, men) = Home(6);
+        var army = Form(sim, men);
+        Goal(sim, army, ArmyGoal.GuardCaravans, 50, 50);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 50, 50, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+
+        int first = Caravan(sim, 84, 60);
+        int firstRaider = sim.SpawnUnit(1, "spearman", 90, 60);
+        RunUntil(sim, () => army.Target == first, 3 * Tps, "the army answers the attack on the first caravan");
+        sim.Run(3 * Tps);
+
+        // An attack on a second caravan, nearer the army: it still sees the first one off before turning to it.
+        var (px, pz) = (army.PosX, army.PosZ);
+        int second = Caravan(sim, px - 14, pz);
+        int secondRaider = sim.SpawnUnit(1, "spearman", px - 20, pz);
+        sim.Run(3 * Tps);
+        Assert.Equal(first, army.Target);
+        RunUntil(sim, () => !sim.Units.Exists(firstRaider), 120 * Tps, "the first raider is killed");
+        RunUntil(sim, () => army.Target == second, 2 * Tps, "then it turns to the second caravan");
+        RunUntil(sim, () => !sim.Units.Exists(secondRaider), 120 * Tps, "the second raider is killed");
+        Assert.True(sim.Units.Exists(first) && sim.Units.Exists(second));
+    }
+
     [Fact]
     public void ABuildingRalliedToTheArmySendsItsRecruitsOutToIt()
     {
@@ -338,6 +414,7 @@ public class ArmyTests
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.GuardRoad, 10, 10, 40, 10));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.AttackTown, 90, 40));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.DefendTowns, 30, 30));
+        log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.GuardCaravans, 50, 40));
         log.Add(3, new ArmySetupCommand(0, 1, false, UnitStance.Retreat, 30));
         log.Add(4, new ArmyCallCommand(0, 1, ArmyCall.Abilities));
         log.Add(5, new ArmyRallyCommand(0, 4, 1));

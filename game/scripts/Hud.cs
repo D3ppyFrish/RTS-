@@ -1781,6 +1781,9 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.RaidCaravans, "Raid caravans", $"Click a spot by a trade road: the army lies in wait there and falls on the enemy caravans and carts it sees within {ArmySystem.RaidRadius} columns."),
             (ArmyGoal.DefendTowns, "Defend the towns", $"Click where the army waits: when an enemy you can see comes within {ArmySystem.DefendRadius} columns of one of your town halls, " +
                 "the army marches to that town and fights, seeing one raid off before the next. Once every town is clear it walks back to wait."),
+            (ArmyGoal.GuardCaravans, "Guard caravans", $"Click where the army waits, by a trade road: when an enemy you can see comes within {ArmySystem.EscortRadius} columns of one of your " +
+                $"caravans or carts within {ArmySystem.GuardReach} columns of that spot, the army marches on it and fights, seeing one attack off before the next. " +
+                "Once every caravan is clear it walks back to wait."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -1793,6 +1796,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.Hold => "hold",
                 ArmyGoal.GuardRoad => "road",
                 ArmyGoal.DefendTowns => "defend",
+                ArmyGoal.GuardCaravans => "escort",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(118, 0);
@@ -1865,6 +1869,9 @@ public partial class Hud : CanvasLayer
         ArmyGoal.DefendTowns => a.Target != 0 && _sim.Buildings.Get(a.Target) is { } hall
             ? $"defending the town at {(hall.X + hall.MaxX) / 2},{(hall.Z + hall.MaxZ) / 2}"
             : $"waiting at {a.X},{a.Z} to defend the towns",
+        ArmyGoal.GuardCaravans => a.Target != 0 && _sim.Units.IndexOf(a.Target) is >= 0 and var c
+            ? $"guarding the {_sim.Content.Units[_sim.Units.Def[c]].Name.ToLowerInvariant()} at {_sim.Units.X[c].FloorToInt()},{_sim.Units.Z[c].FloorToInt()}"
+            : $"waiting at {a.X},{a.Z} to guard the caravans",
         _ => "no goal, waiting",
     };
 
@@ -3526,6 +3533,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.Hold => "Hold a place: click where the army stands its ground",
                     ArmyGoal.GuardRoad => _control.RoadEndSet ? "Guard a road: click the road's other end" : "Guard a road: click one end of the road",
                     ArmyGoal.DefendTowns => "Defend the towns: click where the army waits for a raid",
+                    ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
