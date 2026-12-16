@@ -4491,6 +4491,8 @@ public partial class Hud : CanvasLayer
         int player = PlayerControl.LocalPlayer;
         var stock = econ.Stockpile(player);
         foreach (var good in Goods.All) _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
+        // Herbs only once you have some: the top bar is full, and most sides never pick any.
+        _stockLabels[(int)Good.Herbs].GetParent<Control>().Visible = stock[(int)Good.Herbs] > 0;
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
         // Clan honour, for a faction that keeps it (Clan Kage).
