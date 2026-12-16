@@ -65,7 +65,7 @@ run --net-join="127.0.0.1:$PORT" "${ARGS[@]}" --input="$PLAYER_STEPS" >"$OUT/wat
 player=$!
 # The spectator comes once the match is under way.
 for _ in $(seq 1 180); do [ -f "$OUT/ui-watch-started.png" ] && break; sleep 1; done
-[ -f "$OUT/ui-watch-started.png" ] || { kill $host $player 2>/dev/null; tail -20 "$OUT/watch-host.log" >&2; fail "the match never started"; }
+[ -f "$OUT/ui-watch-started.png" ] || { kill $host $player 2>/dev/null; for who in host player; do echo "--- $who" >&2; grep -v ALSA "$OUT/watch-$who.log" | tail -20 >&2; done; fail "the match never started"; }
 run --net-watch="127.0.0.1:$PORT" "${ARGS[@]}" --input="$WATCH_STEPS" >"$OUT/watch-spectator.log" 2>&1 &
 spectator=$!
 wait $spectator || true

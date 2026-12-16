@@ -202,7 +202,7 @@ public sealed partial class EconomySystem
                 TakeDown(l);
                 continue;
             }
-            if (l.Built == 0) continue;
+            if (l.Built == 0 || l.Tower != 0) continue; // a siege tower's bridge is not thrown down
             if (Contested(l, out bool held) && !held)
             {
                 if (++l.Push >= LadderPushTicks) TakeDown(l);

@@ -52,6 +52,7 @@ public static partial class UnitModels
     private static readonly Color Bone = new(0.92f, 0.88f, 0.74f);
     private static readonly Color Silk = new(0.88f, 0.88f, 0.84f);
     private static readonly Color Hide = new(0.36f, 0.27f, 0.2f);
+    private static readonly Color TowerHide = new(0.6f, 0.47f, 0.33f); // the siege tower's facing of hides, sun-bleached
     private static readonly Color Boar = new(0.3f, 0.22f, 0.17f);
     private static readonly Color DeerCoat = new(0.62f, 0.42f, 0.29f);
     private static readonly Color DeerMane = new(0.45f, 0.32f, 0.23f);
@@ -563,6 +564,39 @@ public static partial class UnitModels
         Has($"{faction}/{model}") ? $"{faction}/{model}" : model;
 
     public static bool Has(string model) => Make(model) != null;
+
+    /// <summary>How high (voxels) the siege tower's bridge lies when let down: the renderer stretches the tower to the wall it reaches.</summary>
+    public const float TowerBridgeVoxels = 32f;
+
+    /// <summary>The siege tower, its drawbridge up or let down forward (+Z) at the platform's height (see "siege_tower").</summary>
+    private static Builder SiegeTower(bool down)
+    {
+        var b = new Builder()
+            .Box(-6, 1, -6, -5, 2, 5, Wood).Box(4, 1, -6, 5, 2, 5, Wood)                 // the bed it stands on
+            .Box(-4, 1, -6, 3, 2, -5, Wood).Box(-4, 1, 4, 3, 2, 5, Wood)
+            .Box(-7, 0, -5, -7, 3, -2, Dark).Box(6, 0, -5, 6, 3, -2, Dark)               // hind wheels
+            .Box(-7, 0, 1, -7, 3, 4, Dark).Box(6, 0, 1, 6, 3, 4, Dark)                   // front wheels
+            .Box(-7, 1, -4, -7, 2, -3, Iron).Box(6, 1, -4, 6, 2, -3, Iron)               // hubs
+            .Box(-7, 1, 2, -7, 2, 3, Iron).Box(6, 1, 2, 6, 2, 3, Iron)
+            .Box(-6, 3, -6, -5, 34, -5, Wood).Box(4, 3, -6, 5, 34, -5, Wood)             // corner posts
+            .Box(-6, 3, 4, -5, 34, 5, Wood).Box(4, 3, 4, 5, 34, 5, Wood)
+            .Box(-6, 4, -4, -6, 31, 3, TowerHide).Box(5, 4, -4, 5, 31, 3, TowerHide)               // hides on its sides
+            .Box(-4, 4, -6, 3, 31, -6, TowerHide)                                             // and back
+            .Box(-6, 11, -4, -6, 11, 3, Wood).Box(5, 11, -4, 5, 11, 3, Wood)             // cross battens
+            .Box(-6, 21, -4, -6, 21, 3, Wood).Box(5, 21, -4, 5, 21, 3, Wood)
+            .Box(-2, 3, 4, -2, 31, 4, Wood).Box(1, 3, 4, 1, 31, 4, Wood)                 // the ladder up its open front
+            .Box(-1, 6, 4, 0, 6, 4, Wood).Box(-1, 12, 4, 0, 12, 4, Wood).Box(-1, 18, 4, 0, 18, 4, Wood).Box(-1, 24, 4, 0, 24, 4, Wood)
+            .Box(-6, 31, -6, 5, 31, 5, Wood)                                             // the platform
+            .Box(-6, 32, -6, 5, 34, -6, Wood).Box(-6, 32, -5, -6, 34, 5, Wood).Box(5, 32, -5, 5, 34, 5, Wood) // its parapet
+            .Box(-6, 35, -6, 5, 35, -6, Team).Box(-6, 35, -5, -6, 35, 5, Team).Box(5, 35, -5, 5, 35, 5, Team)
+            .Box(-6, 35, -6, -6, 41, -6, Wood).Box(-5, 38, -6, -3, 41, -6, Team)         // a banner on a pole
+            .Box(-5, 14, -7, 4, 18, -7, TeamDark);                                       // and its colour on the back
+        return down
+            ? b.Box(-4, 31, 6, 3, 31, 13, Wood).Box(-4, 32, 6, -4, 32, 13, Dark).Box(3, 32, 6, 3, 32, 13, Dark) // the bridge let down
+                .Box(-4, 32, 5, -4, 35, 5, Iron).Box(3, 32, 5, 3, 35, 5, Iron)          // and its chains
+            : b.Box(-4, 31, 6, 3, 39, 6, Wood).Box(-4, 34, 7, 3, 34, 7, Dark).Box(-4, 37, 7, 3, 37, 7, Dark) // the bridge drawn up
+                .Box(-4, 39, 5, -4, 40, 5, Iron).Box(3, 39, 5, 3, 40, 5, Iron);         // on its chains
+    }
 
     public static ArrayMesh Build(string model)
     {
@@ -1303,6 +1337,13 @@ public static partial class UnitModels
             .Box(-1, 7, -4, 0, 10, -4, Iron).Box(-1, 7, 3, 0, 10, 3, Iron)               // the chains
             .Box(-1, 5, -9, 0, 6, 6, Wood)                                               // the log
             .Box(-2, 4, 7, 1, 7, 9, Iron),                                               // and its iron head
+
+        // Siege: a siege tower, a tall timber frame on four wheels faced with hides on its sides and back, a ladder up its
+        // open front to a fighting platform four blocks up behind a parapet, and a drawbridge hinged at the platform's
+        // front edge: drawn up while it rolls ("siege_tower"), let down forward onto the wall once it stands against one
+        // ("siege_tower_down", see UnitRenderer). Banners and the parapet's rail in its owner's colour.
+        "siege_tower" => SiegeTower(down: false),
+        "siege_tower_down" => SiegeTower(down: true),
 
         // A ship (the harbor concept art's; drawn BoatScale times larger and raised by BoatLift, see Build): a planked hull sitting low in the water with a pointed bow (+Z) and a square
         // stern, a deck those aboard stand on, and two masts with square sails banded in its owner's colour, high

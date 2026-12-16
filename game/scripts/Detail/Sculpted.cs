@@ -195,6 +195,14 @@ public static partial class Sculpted
         // hand-painted way, every faction's; they roll without bobbing and keep their owner's colour.
         ["catapult"] = TeamImportedRig("res://models/catapult.vox.gz", 1.6f),
         ["battering_ram"] = TeamImportedRig("res://models/battering_ram.vox.gz", 1.6f),
+        // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
+        // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
+        // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.
+        ["delver"] = LitImportedRig("res://models/delver.vox.gz",
+            Color.Color8(255, 236, 150), Color.Color8(176, 120, 255), Color.Color8(222, 196, 255)),
+        ["caravan"] = TeamImportedRig("res://models/caravan.vox.gz", 1.3f, 1f),
+        ["pack_pony"] = TeamImportedRig("res://models/pack_pony.vox.gz", 1.2f, 1f),
+        ["cart"] = TeamImportedRig("res://models/cart.vox.gz", 1.6f, 0.4f),
         ["golem"] = new RigDef
         {
             Roles = new[] { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB, Role.Fixed },

@@ -26,6 +26,9 @@ public sealed class Ladder
     public int Built { get; internal set; }
     /// <summary>Ticks an enemy has held the top beside it, unopposed; it is thrown down at <see cref="EconomySystem.LadderPushTicks"/>.</summary>
     public int Push { get; internal set; }
+    /// <summary>The siege tower whose bridge this is (unit id), or 0 for a ladder raised by hand: nobody throws it down,
+    /// and it goes when the tower moves or dies (see <see cref="EconomySystem.TowerLadder"/>).</summary>
+    public int Tower { get; internal set; }
 
     internal Ladder(int id, int owner, int x, int z, int faceX, int faceZ, int foot, int top)
     {
@@ -58,5 +61,6 @@ public sealed class Ladder
         M(ref h, Top);
         M(ref h, Built);
         M(ref h, Push);
+        M(ref h, Tower);
     }
 }

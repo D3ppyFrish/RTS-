@@ -47,6 +47,7 @@ scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall dr
 scripts/ui-bridge-screenshots.sh      # scripted bridge: a deck drawn across a river and laid by the workers
 scripts/ui-ramp-screenshots.sh        # scripted ramp: a ramp drawn up a cliff, heaped by the workers and walked up
 scripts/ui-ladder-screenshots.sh      # scripted siege ladder: a ladder placed against a cliff, raised by the workers and climbed
+scripts/ui-siegetower-screenshots.sh  # scripted siege tower: rolled up to an enemy wall, its bridge let down, soldiers climbing over through it
 scripts/ui-dam-screenshots.sh         # scripted dam: a dam drawn across a channel, built, holding the water back, then its sluice opened
 scripts/determinism.sh              # 10-minute headless match, replayed twice, hashes compared
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
@@ -197,7 +198,7 @@ replay made with different data says so instead of drifting apart.
   heal (see [Combat](docs/rules.md#combat)).
 - **Buildings and units** name the techs they need; the barracks trains spearmen at once, and archers,
   riders, sappers, mages and healers after their techs, and the Orcs' war drummer after War drums (`drums`: rallies
-  broken units in earshot and beats the charge, see [Combat](docs/rules.md#combat)); the siege workshop trains catapults and battering rams after Smelting (`minRange`,
+  broken units in earshot and beats the charge, see [Combat](docs/rules.md#combat)); the siege workshop trains catapults, battering rams and siege towers (`siegeTower`: a bridge let down onto a wall it stands against) after Smelting (`minRange`,
   `lobs`, `machine`, `ram` and `gates`, see [Combat](docs/rules.md#combat)). `units.json` also holds the forms units evolve into and the
   monsters, with each monster's `prizes` per faction for clearing its lair (`relics.json` has the relics units
   take up as prizes, see [Monsters](docs/rules.md#monsters-and-taming)), and `factions.json` how a faction's units earn experience (see [Evolution](docs/rules.md#evolution)), whether it
@@ -515,6 +516,13 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   log on chains under a gabled roof of stitched hides. Unlike the people they keep their owner's colour: voxels painted
   magenta (green 0, red equal to blue) are drawn in it (`TeamImportedRig`, which also drops the bob so they roll);
   `scripts/ui-restyle-siege-screenshots.sh` stands them between the worker and spearman.
+  The last units in the old block look come from `scripts/restyle/haulers.py`: the delver is Sawyer's pathfinder in a
+  dark slate cloak with a lamp on its brow, a crystal-tipped staff for the spear (both lit) and a coil of rope with a
+  grapnel on its back; the caravan's grey-brown pack mule, the bay pack pony with its panniers of planks and stone, and
+  the cream ox pulling a planked cart on two spoked wheels are sculpted with the Painter like the deer. The beasts keep
+  their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
+  they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
+  them between the worker and spearman.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

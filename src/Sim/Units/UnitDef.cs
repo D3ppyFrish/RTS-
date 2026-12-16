@@ -97,6 +97,14 @@ public sealed class UnitDef
     /// </summary>
     public int Cover { get; init; }
     /// <summary>
+    /// A siege tower (<c>"siegeTower"</c> in the data; needs <c>"machine"</c> and no attack): pushed up beside a wall, a
+    /// tower or a cliff 2 to <see cref="Walk.MaxLadder"/> levels high and left standing, it lowers its bridge onto the top
+    /// after <see cref="Economy.EconomySystem.TowerDeployTicks"/>, and units climb through it onto the top as they would up
+    /// a ladder, but nobody up there can throw it down: it stays until it moves, dies or the top goes (see
+    /// <see cref="Economy.EconomySystem.TowerLadder"/>).
+    /// </summary>
+    public bool SiegeTower { get; init; }
+    /// <summary>
     /// How far (blocks) the crater its shots blow in the ground reaches round where they land (<c>"crater"</c> in the
     /// data; 0 for none): the ground there is thrown out onto the rim (see <see cref="CombatSystem.Crater"/>).
     /// </summary>

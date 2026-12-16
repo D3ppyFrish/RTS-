@@ -3894,6 +3894,17 @@ public partial class Hud : CanvasLayer
     public static string CostText(GoodAmount[] cost, int honour) =>
         honour <= 0 ? CostText(cost) : cost.Length == 0 ? $"{honour} honour" : $"{CostText(cost)}, {honour} honour";
 
+    /// <summary>What a siege tower is doing: its bridge down onto a wall, being let down, or what it needs.</summary>
+    private string TowerState(int i)
+    {
+        var u = _sim.Units;
+        if (_sim.Economy.TowerLadder(u.Id[i]) is { } bridge) return $"    bridge down onto the top, {bridge.Rungs} blocks up: soldiers climb through it";
+        int deploying = _sim.Economy.TowerDeploying(u.Id[i]);
+        if (deploying > 0)
+            return $"    letting its bridge down ({(EconomySystem.TowerDeployTicks - deploying + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+        return u.Order[i] != UnitOrder.Idle ? "    rolling: stop it beside a wall 2 to 10 blocks high" : "    stand it beside a wall or cliff 2 to 10 blocks high";
+    }
+
     private string DescribeSelection()
     {
         if (_sim.Buildings.Get(_control.SelectedBuilding) is { } building) return DescribeBuilding(building);
@@ -3923,6 +3934,7 @@ public partial class Hud : CanvasLayer
                 : u.Hobbled[i] > 0 ? $"    hobbled ({(u.Hobbled[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : u.Bewitched[i] > 0 ? $"    bewitched by the Wild Hunt, {u.BewitchCut[i]}% weaker ({(u.Bewitched[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"
                 : _sim.Combat.Charging(i) ? "    charging: its next blow gores"
+                : def.SiegeTower ? TowerState(i)
                 : def.CanAttack ? $"    {StanceName(u.Stance[i])}" : "";
             string heals = _sim.Economy.YardFor(i) is { } yard ? $" (being mended at the {yard.Def.Name.ToLowerInvariant()})"
                 : !_sim.Combat.Healing(i, out bool home) ? "" : !home ? " (healing)"

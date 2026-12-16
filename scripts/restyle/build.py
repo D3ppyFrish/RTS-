@@ -399,6 +399,8 @@ from monsters import MONSTERS
 BUILD.update(MONSTERS)
 from siege import SIEGE
 BUILD.update(SIEGE)
+from haulers import HAULERS
+BUILD.update(HAULERS)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)
