@@ -63,8 +63,9 @@ host=$!
 sleep 8
 run --net-join="127.0.0.1:$PORT" "${ARGS[@]}" --input="$PLAYER_STEPS" >"$OUT/watch-player.log" 2>&1 &
 player=$!
-# The spectator comes once the match is under way.
-for _ in $(seq 1 180); do [ -f "$OUT/ui-watch-started.png" ] && break; sleep 1; done
+# The spectator comes once the match is under way. Two game windows on llvmpipe take 3 to 4 minutes to load and
+# play 200 ticks, so the host gets 7.
+for _ in $(seq 1 420); do [ -f "$OUT/ui-watch-started.png" ] && break; sleep 1; done
 [ -f "$OUT/ui-watch-started.png" ] || { kill $host $player 2>/dev/null; for who in host player; do echo "--- $who" >&2; grep -v ALSA "$OUT/watch-$who.log" | tail -20 >&2; done; fail "the match never started"; }
 run --net-watch="127.0.0.1:$PORT" "${ARGS[@]}" --input="$WATCH_STEPS" >"$OUT/watch-spectator.log" 2>&1 &
 spectator=$!
