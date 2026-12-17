@@ -17,7 +17,8 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 # Seed 1234: north of the shadowed wilds the deep river runs between low banks; at z = 270 it is open water from
 # x = 403 to 421, with land on the far bank at z = 266..269 (x = 420..428) north of where the east coast channel comes in. The dock goes up on the west bank (its
-# footprint's corner at 398,270); the ship is launched onto the river beside it.
+# footprint's corner at 398,270); the ship is launched onto the river beside it. The goblins' wolf den on the bank at
+# 399,268 is erased first, so its wolves neither get under the clicks nor go for the spearmen.
 STEPS="
 wait 20
 camera 408,272 24 50 30
@@ -28,6 +29,11 @@ clickui test_goods_0
 clickui test_tab_cheats
 clickui test_cheat_instanttrain_0
 clickui test_tab_place
+clickui test_cat_erase
+spin test_size 8
+clickui test_place
+clickworld 399,g,268
+key escape
 clickui test_cat_building
 select test_item dock
 clickui test_place
