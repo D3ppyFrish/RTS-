@@ -158,6 +158,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   and lies idle. It never sells a good it is short on, and never trades a good back the other way within 90 seconds,
   so it does not buy and sell the same goods at a loss. Hard lays the market out like the rest of its town and trades
   only while its town is calm. Classic never does.
+- **Market orders** (issue #433; `MarketOrderCommand`, `AutomationSystem.Market.cs`, `MarketOrderTests`): instead of
+  clicking lot by lot, set standing orders on the market's panel: per good it trades, **buy below** a level and **sell
+  above** one (0 is off for each; a sell level under the buy level is raised to it, so an order never buys back what it
+  sold), and one **gold to keep** that buy orders never spend below. Orders are per player, shared by all their markets.
+  Every 6 seconds, if you have a finished market not stalled by saboteurs (the one with the lowest id), automation trades
+  there through the same command a click gives, at most one sale and then one purchase: it **sells** a lot of the good
+  furthest over its sell level, while you would still keep at least that level after it and its price level is 80% or
+  more; it **buys** a lot of the good furthest under its buy level, while its price level is 150% or less and the gold left
+  after paying stays at or above the gold to keep. So orders lean on the market only gently: once a price nears its cap
+  they trade about a lot a settling time (15 seconds). The panel's levels step through 50, 100, 200, 400 and 800 to buy,
+  200, 400, 800, 1,500 and 3,000 to sell, and 50, 100, 200, 500 and 1,000 gold to keep. Computer players keep their own
+  market play. All numbers are first guesses for playtesting.
 - **Quarries and mines** (`WorkCommand`, kind `quarry` in `data/buildings.json`, #50): buildings workers work, like
   a farm, for goods that never run out, wherever they stand. A quarry (5 by 5, 60 wood) takes three workers, each
   bringing 5 stone every 10 seconds of work; a mine (5 by 5, 60 wood and 40 stone, needs Smelting) takes two, each

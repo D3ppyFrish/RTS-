@@ -432,6 +432,19 @@ public sealed record ExchangeCommand(int PlayerId, int Building, Economy.Good Go
 }
 
 /// <summary>
+/// Standing market orders (issue #433): the player's market keeps their stock of a good between two levels on its own.
+/// Below <paramref name="BuyBelow"/> it buys lots, above <paramref name="SellAbove"/> it sells them (0 turns either off;
+/// each is 0 to <see cref="Most"/>; a sell level under the buy level is raised to it). For <see cref="Economy.Good.Gold"/>,
+/// <paramref name="BuyBelow"/> is the gold to keep: buy orders never spend gold below it. Orders are per player, shared by
+/// all their markets (see <c>AutomationSystem.Market.cs</c>).
+/// </summary>
+public sealed record MarketOrderCommand(int PlayerId, Economy.Good Good, int BuyBelow, int SellAbove) : Command(PlayerId)
+{
+    /// <summary>The highest level an order may name.</summary>
+    public const int Most = 5000;
+}
+
+/// <summary>
 /// Supply rules: sets how much of a good the player's storage building <paramref name="Building"/> should keep
 /// (0 to <see cref="Economy.EconomySystem.MaxSupply"/>; 0 clears it). Workers on supply duty there carry the
 /// good to it from the player's other storage, where it is not wanted as badly (see <see cref="Units.UnitJob.Supply"/>).
