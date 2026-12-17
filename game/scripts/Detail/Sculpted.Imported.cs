@@ -70,7 +70,7 @@ public static partial class Sculpted
     /// like the model's texture can only give as a colour; <paramref name="lit"/> palette colours glow wherever they are.
     /// </summary>
     internal static ImportedGrid? Prepared(string path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
-        Color[]? lit = null, bool hover = false, bool team = false)
+        Color[]? lit = null, bool hover = false, bool team = true)
     {
         var g = ReadImported(path);
         if (g == null) return null;
