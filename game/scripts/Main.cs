@@ -36,9 +36,11 @@ namespace Rts.Game;
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
 ///   --benchmark-out=PATH  file the benchmark result line is appended to (default user://benchmark.txt)
 ///   --world=NxHxN         world size in blocks (default 768x128x768; the start screen picks 768 or 1024 across)
-///   --terrain=blocks      draw the ground in whole blocks (0.5 m) everywhere. Otherwise the ground near the
-///                         camera is drawn in blocks half the size (0.25 m), its steps split in two (see
-///                         Rts.Sim.World.FineTerrain); the rules always run on whole blocks
+///   --terrain=LOOK        how the ground and water are drawn: lowpoly (the default; smoothed, flat-shaded land
+///                         and water with soft waves, see LowPolyMesher), voxel (the old block look, the ground
+///                         near the camera in blocks half the size, 0.25 m, its steps split in two: see
+///                         Rts.Sim.World.FineTerrain) or blocks (whole blocks, 0.5 m, everywhere); the rules
+///                         always run on whole blocks
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -584,7 +586,11 @@ public partial class Main : Node3D
         // What is drawn is the world as you know it: with fog of war, the land as the match was set up, and
         // after that what you have seen of it.
         _fog = new FogOfWar(_sim, PlayerControl.LocalPlayer);
-        ChunkRenderer.UseFineTerrain = !(_args.TryGetValue("terrain", out var terrainArg) && terrainArg == "blocks");
+        // The ground's look: low-poly (the default), voxel (half-size blocks near the camera) or plain blocks.
+        string terrainLook = _args.TryGetValue("terrain", out var terrainArg) ? terrainArg : "lowpoly";
+        ChunkRenderer.LowPoly = terrainLook is not ("voxel" or "blocks");
+        ChunkRenderer.UseFineTerrain = terrainLook == "voxel";
+        _terrain.SetLowPoly(ChunkRenderer.LowPoly);
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {

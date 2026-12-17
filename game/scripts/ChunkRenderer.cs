@@ -23,8 +23,14 @@ public partial class ChunkRenderer : Node3D
     /// <summary>Draw far chunks more simply. Off: every chunk as finely as the nearest.</summary>
     public static bool Lod = true;
 
+    /// <summary>
+    /// Draw the ground as smoothed, flat-shaded low-poly land and the water with soft waves (see
+    /// <see cref="LowPolyMesher"/>). Off: the voxel look, blocks and all.
+    /// </summary>
+    public static bool LowPoly = true;
+
     /// <summary>Draw the nearest ground in half-size blocks (see <see cref="FineTerrain"/>). Off: whole blocks everywhere.</summary>
-    public static bool UseFineTerrain = true;
+    public static bool UseFineTerrain = false;
 
     /// <summary>
     /// How far from the camera (metres, to the nearest point of the chunk) each level of detail reaches:
@@ -410,7 +416,7 @@ public partial class ChunkRenderer : Node3D
             triangles[chunk.Shown] += chunk.Triangles[chunk.Shown];
             shownBytes += chunk.Bytes[chunk.Shown];
         }
-        return $"lod={(Lod ? "on" : "off")} terrain={(_fine != null ? "fine" : "blocks")} lod_chunks={string.Join("/", chunks)} " +
+        return $"lod={(Lod ? "on" : "off")} terrain={(LowPoly ? "lowpoly" : _fine != null ? "fine" : "blocks")} lod_chunks={string.Join("/", chunks)} " +
                $"lod_tris={string.Join("/", triangles)} mesh_mb={shownBytes / 1e6:F0} mesh_kept_mb={keptBytes / 1e6:F0} " +
                $"fine_world_mb={FineBytes / 1e6:F0} fine_build_ms={FineBuildMs:F0} fine_upkeep_columns={_upkeepColumns} fine_upkeep_ms={_upkeepMs:F0}";
     }

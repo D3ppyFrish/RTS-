@@ -374,7 +374,21 @@ and onto the screen, so what was dug or fell shows at once however fast the came
 
 `--lod=off` draws everything as finely as the nearest; `--lod-reach=A,B,C` sets the three distances.
 
-The ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
+The ground and water are drawn **low-poly** by default (`LowPolyMesher`, `ChunkRenderer.LowPoly`): the
+ground is one smoothed surface over the blocks (surface nets: a vertex in each cell between eight block
+centres where ground meets open space), flat-shaded, a colour to each triangle. Flat ground stays exactly at
+the height the rules have it and steps become slopes; each vertex is nudged by a gentle swell a few blocks
+across (fixed by its world position, so chunks meet without seams, and never where ground meets a building,
+tree or bush), so flat land breaks into broad facets. Steep grass turns to bare earth. Natural ground,
+ores, lava, crystal, ice, farmland and roads are smoothed; buildings, trees, rubble, bushes and stumps keep
+their voxel look. Water is a triangle pair to a block, its surface lowered a tenth of a block and rolled by
+soft waves in the water shader (vertices on the surface marked in UV.x), each triangle lit as one facet.
+It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
+a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The half-size
+ground below is not built in this look. `--terrain=voxel` brings back the old look (half-size blocks
+near the camera), `--terrain=blocks` whole blocks everywhere.
+
+With `--terrain=voxel` the ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
 natural ground split in two (`Rts.Sim.World.FineTerrain`): the top half of a ground block goes wherever
 the ground is nearer to lower ground than to higher ground, so a hillside climbs in quarter-metre steps
 and the edge of a plateau gets a shoulder. It is a look only. The rules still run on whole blocks: units,
