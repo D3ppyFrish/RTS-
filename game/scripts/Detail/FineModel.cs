@@ -237,6 +237,7 @@ varying float v_world_y;
 varying vec3 v_local;
 varying vec3 v_nrm;
 varying float v_mat;
+varying float v_smooth;
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -249,6 +250,7 @@ void vertex() {
     v_local = VERTEX;
     v_nrm = NORMAL;
     v_mat = UV.x;
+    v_smooth = UV.y;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
@@ -257,7 +259,8 @@ void fragment() {
     vec3 q = v_local * voxels_per_m;
     // The voxel this pixel is on: half a voxel inside the face.
     vec3 cell = floor(q - v_nrm * 0.5);
-    float shade = 0.93 + 0.14 * hash(cell);
+    // Low-poly faces (UV.y 1) are smooth: no shade of their own per voxel.
+    float shade = v_smooth > 0.5 ? 1.0 : 0.93 + 0.14 * hash(cell);
     int mat = int(v_mat + 0.5);
     // Coordinates across the face, in voxels.
     vec2 uv = abs(v_nrm.x) > 0.5 ? q.zy : (abs(v_nrm.z) > 0.5 ? q.xy : q.xz);
