@@ -60,7 +60,13 @@ for _ in range(25):
     lab = ((sample[:, None] - cent[None]) ** 2).sum(-1).argmin(1)
     cent = np.array([sample[lab == k].mean(0) if (lab == k).any() else cent[k] for k in range(K)])
 PAL = {1: None}
-for k in range(K): PAL[k + 2] = tuple(int(round(min(1, max(0, x)) * 255)) for x in cent[k])
+def tame(c):
+    """Browns toned down: the game's unit shader makes strong colours richer still, and leather and chestnut
+    horses would come out red."""
+    h, s, v = colorsys.rgb_to_hsv(*(min(1, max(0, x)) for x in c))
+    if h < 0.11 and s > 0.45 and v < 0.75: s *= 0.72
+    return colorsys.hsv_to_rgb(h, s, v)
+for k in range(K): PAL[k + 2] = tuple(int(round(x * 255)) for x in tame(cent[k]))
 def cls(rgb):
     if team(rgb): return 1
     return int(((cent - np.asarray(rgb, np.float32)) ** 2).sum(-1).argmin()) + 2
