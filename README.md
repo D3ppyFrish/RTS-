@@ -388,6 +388,19 @@ a unit on a smoothed step can stand up to about a sixth of a metre off the drawn
 ground below is not built in this look. `--terrain=voxel` brings back the old look (half-size blocks
 near the camera), `--terrain=blocks` whole blocks everywhere.
 
+Trees, bushes and what grows on the ground go **low-poly** with it (`LowPolyFoliage`; `--plants=off` for voxel
+trees and bare ground). Each tree's trunks and crown are drawn as one smoothed surface over their blocks (surface
+nets, as the ground), flat-shaded a facet at a time: crowns lighter on top, their vertices pushed about a little so
+they read as clumps of leaves; trunks pulled in toward their middle, birch with dark marks, pale heartwood where
+cut. However a tree is cut, felled or grown its shape follows the blocks. Berry bushes are a leafy mound with red
+berries, herbs a pale clump with white flowers. Near the camera (`ChunkLod.Near` and closer) the ground gets cover
+fixed by world position: tufts of grass thick in meadows and thin between (`Meadow`), patches of flowers, reeds on
+shores and mud, pebbles and boulders on rock, scree and sand, sitting on the smoothed surface
+(`LowPolyMesher.TopAt`). None of it is in the rules: nothing blocks a unit. Grass, flowers, reeds and bushes sway at
+their tips (`GrassMark`, sway in UV.x) with normals tipped skyward so they are lit like the ground; crowns sway and
+turn see-through over units like leaves (`SmoothLeafMark`). The dusk tree, orchards and falling trees keep their
+voxel look.
+
 With `--terrain=voxel` the ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
 natural ground split in two (`Rts.Sim.World.FineTerrain`): the top half of a ground block goes wherever
 the ground is nearer to lower ground than to higher ground, so a hillside climbs in quarter-metre steps

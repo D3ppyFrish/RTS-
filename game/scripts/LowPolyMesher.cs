@@ -160,6 +160,19 @@ public static class LowPolyMesher
         }
     }
 
+    /// <summary>
+    /// The drawn height (blocks, chunk-local) of the top of ground block (x, y, z) at (fx, fz) across it (0 to 1):
+    /// the four smoothed corners of its top face, blended. Only right after <see cref="BuildGround"/> for the
+    /// same chunk, on the same thread, and only for a smoothed block with open space above it.
+    /// </summary>
+    public static float TopAt(int x, int y, int z, float fx, float fz)
+    {
+        var cell = _cell!;
+        float a = cell[Cell(x - 1, y, z - 1)].Y, b = cell[Cell(x, y, z - 1)].Y;
+        float c = cell[Cell(x - 1, y, z)].Y, d = cell[Cell(x, y, z)].Y;
+        return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fz);
+    }
+
     // Cell corners: bit 0 is x, bit 1 is z, bit 2 is y.
     private static Vector3 Corner(int k) => new(k & 1, k >> 2 & 1, k >> 1 & 1);
     private static readonly int[] EdgeA = { 0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3 };
