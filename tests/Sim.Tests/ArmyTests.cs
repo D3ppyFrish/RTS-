@@ -309,6 +309,108 @@ public class ArmyTests
         Assert.True(sim.Units.Exists(first) && sim.Units.Exists(second));
     }
 
+    /// <summary>Makes the soldiers sturdy enough to see a pack off without going home to heal.</summary>
+    private static void Tough(Simulation sim, int[] ids)
+    {
+        foreach (int id in ids) sim.Units.Hp[I(sim, id)] = 100000;
+    }
+
+    private static Lair Den(Simulation sim, string monster, int x, int z) =>
+        sim.Monsters.Place(sim.Content.Unit(monster), x, z) ?? throw new InvalidOperationException($"no ground for the {monster}'s den");
+
+    [Fact]
+    public void AnArmyClearingTheLairsClearsOneNearItsPostAndGoesBackToIt()
+    {
+        var (sim, _, men) = Home(6);
+        Tough(sim, men);
+        var army = Form(sim, men);
+        var lair = Den(sim, "wolf", 60, 50);
+        Assert.True((60 - 30) * (60 - 30) + (50 - 30) * (50 - 30) <= ArmySystem.HuntReach * ArmySystem.HuntReach);
+        Goal(sim, army, ArmyGoal.ClearLairs, 30, 30);
+        RunUntil(sim, () => army.Target == lair.Id, 3 * Tps, "the army goes after the lair");
+        RunUntil(sim, () => lair.Cleared, 180 * Tps, "the army clears the lair");
+        Assert.Equal(0, lair.Pack.Count);
+        Assert.Equal(0, lair.ClearedBy);
+        RunUntil(sim, () => army.Target == 0, 2 * Tps, "nothing is left to clear");
+        RunUntil(sim, () => army.Members.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 120 * Tps,
+            "the army is back at its post");
+        Assert.Equal(ArmyGoal.ClearLairs, army.Goal);
+    }
+
+    [Fact]
+    public void AnArmyClearingTheLairsLeavesThoseOutOfReachAndThoseNotYetFoundAlone()
+    {
+        // Out of reach of the post.
+        var (sim, _, men) = Home(6);
+        var army = Form(sim, men);
+        var far = Den(sim, "wolf", 110, 110);
+        Goal(sim, army, ArmyGoal.ClearLairs, 30, 30);
+        RunUntil(sim, () => men.All(id => Within(sim, id, 30, 30, ArmySystem.HoldRadius + 3)), 60 * Tps, "the army gets to its post");
+        sim.Run(10 * Tps);
+        Assert.Equal(0, army.Target);
+        Assert.False(far.Cleared);
+        Assert.Equal(4, far.Pack.Count);
+
+        // In reach, but in fog the player has never seen: left alone until found.
+        var fogged = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, 3));
+        fogged.Fog = true;
+        Place(fogged, 0, "town_hall", 10, 10);
+        var ids = new int[6];
+        for (int k = 0; k < ids.Length; k++) ids[k] = fogged.SpawnUnit(0, "spearman", 26 + k % 3 * 2, 26 + k / 3 * 2);
+        Tough(fogged, ids);
+        var hidden = Den(fogged, "wolf", 64, 56);
+        var fogArmy = Form(fogged, ids);
+        Goal(fogged, fogArmy, ArmyGoal.ClearLairs, 30, 30);
+        fogged.Run(10 * Tps);
+        Assert.Equal(Sight.Unseen, fogged.Vision.At(0, hidden.X, hidden.Z));
+        Assert.Equal(0, fogArmy.Target);
+        Assert.False(hidden.Cleared);
+
+        // A scout that sees the den finds it: then the army goes after it.
+        int scout = fogged.SpawnUnit(0, "spearman", 60, 52);
+        fogged.Units.Hp[I(fogged, scout)] = 100000;
+        RunUntil(fogged, () => fogArmy.Target == hidden.Id, 5 * Tps, "the army goes after the lair once it is found");
+    }
+
+    [Fact]
+    public void AnArmyClearingTheLairsKeepsToTheLairItClearsUntilItIsClear()
+    {
+        var (sim, _, men) = Home(6);
+        Tough(sim, men);
+        var army = Form(sim, men);
+        var first = Den(sim, "wolf", 70, 30);
+        Goal(sim, army, ArmyGoal.ClearLairs, 30, 30);
+        RunUntil(sim, () => army.Target == first.Id, 3 * Tps, "the army goes after the first lair");
+        RunUntil(sim, () => army.PosX >= 44, 60 * Tps, "the army is on its way");
+
+        // A second lair turns up nearer the army than the first: it still clears the first before turning to it.
+        var second = Den(sim, "boar", army.PosX - 2, army.PosZ + 18);
+        Assert.True(Dist(army.PosX, army.PosZ, second.X, second.Z) < Dist(army.PosX, army.PosZ, first.X, first.Z));
+        sim.Run(3 * Tps);
+        Assert.Equal(first.Id, army.Target);
+        RunUntil(sim, () => first.Cleared, 180 * Tps, "the first lair is cleared");
+        RunUntil(sim, () => army.Target == second.Id || second.Cleared, 2 * Tps, "then it turns to the second lair");
+        RunUntil(sim, () => second.Cleared, 180 * Tps, "the second lair is cleared");
+    }
+
+    private static long Dist(int x0, int z0, int x1, int z1) => (long)(x1 - x0) * (x1 - x0) + (long)(z1 - z0) * (z1 - z0);
+
+    [Fact]
+    public void AnArmyClearingTheLairsKnocksANestsTotemDown()
+    {
+        var (sim, _, men) = Home(8);
+        Tough(sim, men);
+        var army = Form(sim, men);
+        var nest = Den(sim, "giant_hornet", 60, 48);
+        var totem = sim.Monsters.TotemOf(nest);
+        Assert.NotNull(totem);
+        Goal(sim, army, ArmyGoal.ClearLairs, 30, 30);
+        RunUntil(sim, () => army.Target == nest.Id, 3 * Tps, "the army goes after the nest");
+        RunUntil(sim, () => nest.Cleared, 240 * Tps, "the army knocks the hive down");
+        Assert.True(sim.Monsters.TotemDown(nest));
+        Assert.Null(sim.Buildings.Get(totem!.Id));
+    }
+
     [Fact]
     public void ABuildingRalliedToTheArmySendsItsRecruitsOutToIt()
     {
@@ -415,6 +517,7 @@ public class ArmyTests
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.AttackTown, 90, 40));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.DefendTowns, 30, 30));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.GuardCaravans, 50, 40));
+        log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.ClearLairs, 60, 20));
         log.Add(3, new ArmySetupCommand(0, 1, false, UnitStance.Retreat, 30));
         log.Add(4, new ArmyCallCommand(0, 1, ArmyCall.Abilities));
         log.Add(5, new ArmyRallyCommand(0, 4, 1));
@@ -431,5 +534,16 @@ public class ArmyTests
             return sim.StateHash();
         }
         Assert.Equal(Play(), Play());
+
+        ulong PlayLairs()
+        {
+            var (sim, _, men) = Home(6);
+            Den(sim, "wolf", 60, 50);
+            sim.Schedule(0, new ArmyCommand(0, men, 0));
+            sim.Schedule(1, new ArmyGoalCommand(0, 1, ArmyGoal.ClearLairs, 30, 30));
+            sim.Run(60 * Tps);
+            return sim.StateHash();
+        }
+        Assert.Equal(PlayLairs(), PlayLairs());
     }
 }

@@ -1203,6 +1203,19 @@ give, right after automation each tick, so a replay gives the same orders again.
     main body. A new caravan under attack, or the last attack over, sends the whole main body at once. With every
     caravan in reach clear it walks back to its post and holds it. The selection panel shows which caravan it is
     guarding. All numbers are first guesses.
+  - *Clear the lairs* (issue #427): it waits at a spot (its post). Once a second it looks at the monster lairs whose den
+    is within 48 columns of the post (`HuntReach`), leaving out those down in a cavern or the deep caves, and herds of
+    deer, which are game and not lairs. A lair is still to clear while it is not cleared and some of its pack is left
+    (not beaten), or while its totem stands (the giant hornets' hive, the giant spiders' totem), and the player knows
+    of it while they have seen its den or see one of its pack now. The army marches on the beast of that lair's pack
+    nearest its main body that the player sees (in formation if it marches in one), fighting what it meets; with none in
+    sight it marches to where the pack is at home; at a nest whose totem stands it goes for the totem, fighting the
+    swarm as it comes, since the nest hatches again until the totem is down. It keeps to the lair it is clearing until
+    that lair is clear, and otherwise takes the lair whose den is nearest its main body. A lair cleared, or a new one
+    taken on, sends the whole main body at once. Clearing pays the lair's reward and opens its discoveries as ever, and
+    Orcs beat the beasts and keep them. With every lair in reach clear it walks back to its post and holds it, so a lair
+    founded there later (packs spread, beasts flee the heart) is cleared in turn. The selection panel shows which lair it
+    is clearing. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.

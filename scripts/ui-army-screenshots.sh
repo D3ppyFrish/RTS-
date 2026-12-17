@@ -4,7 +4,7 @@
 # its goal, setup and battle calls. Fall back steps to 25% and the stance to hold and back. Guard a road takes two
 # clicks, one for each end. Then Attack a town on the enemy house to the north: the army marches on it by itself
 # (red goal flag). Retreat sends it home and Charge! out again. Defend the towns (#415) posts it by the soldiers' start,
-# and Guard caravans (#421) posts it a little west of there. Leave it takes them out (the army is gone); F8
+# Guard caravans (#421) posts it a little west of there, and Clear the lairs (#427) a little west again. Leave it takes them out (the army is gone); F8
 # forms it again, and your town hall's Reinforce button sends what it trains to the army. Saves PNGs to OUT_DIR
 # and fails if the UI state is not as expected.
 # Usage: scripts/ui-army-screenshots.sh [OUT_DIR]
@@ -80,6 +80,13 @@ ticks 2
 wait 2
 print
 shot $OUT/ui-army-escort.png
+clickui army_goal_lairs
+wait 2
+clickworld 238,g,416
+ticks 2
+wait 2
+print
+shot $OUT/ui-army-lairs.png
 clickui army_leave
 ticks 2
 wait 2
@@ -102,7 +109,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 13 ] || fail "expected 13 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 14 ] || fail "expected 14 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" own)" -eq 8 ] && [ "$(field "${UI[0]}" army_id)" -eq 0 ] || fail "the soldiers were not selected, or are in an army: ${UI[0]}"
 [ "$(field "${UI[1]}" army_id)" -ge 1 ] && [ "$(field "${UI[1]}" army_size)" -eq 8 ] || fail "F8 did not form an army of the eight: ${UI[1]}"
 [ "$(field "${UI[1]}" army_formation)" -eq 1 ] && [ "$(field "${UI[1]}" army_goal)" = none ] || fail "a new army is not in formation with no goal: ${UI[1]}"
@@ -123,7 +130,9 @@ IFS=, read -r ax az <<<"$(field "${UI[6]}" army_at)"
   || fail "the army was not posted to defend the towns where clicked: ${UI[9]}"
 [ "$(field "${UI[10]}" army_goal)" = guardcaravans ] && [ "$(field "${UI[10]}" army_goal_at)" = 244,416 ] \
   || fail "the army was not posted to guard the caravans where clicked: ${UI[10]}"
-[ "$(field "${UI[11]}" army_id)" -eq 0 ] && [ "$(field "${UI[11]}" armies)" -eq 0 ] || fail "Leave it did not take the soldiers out: ${UI[11]}"
-[ "$(field "${UI[12]}" building)" = town_hall ] && [ "$(field "${UI[12]}" rally_army)" -ge 1 ] || fail "the town hall does not reinforce the army: ${UI[12]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
+[ "$(field "${UI[11]}" army_goal)" = clearlairs ] && [ "$(field "${UI[11]}" army_goal_at)" = 238,416 ] \
+  || fail "the army was not posted to clear the lairs where clicked: ${UI[11]}"
+[ "$(field "${UI[12]}" army_id)" -eq 0 ] && [ "$(field "${UI[12]}" armies)" -eq 0 ] || fail "Leave it did not take the soldiers out: ${UI[12]}"
+[ "$(field "${UI[13]}" building)" = town_hall ] && [ "$(field "${UI[13]}" rally_army)" -ge 1 ] || fail "the town hall does not reinforce the army: ${UI[13]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 5 ] || fail "missing screenshots"
 echo "UI army screenshot test OK: $OUT"

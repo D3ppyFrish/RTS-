@@ -1784,6 +1784,8 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.GuardCaravans, "Guard caravans", $"Click where the army waits, by a trade road: when an enemy you can see comes within {ArmySystem.EscortRadius} columns of one of your " +
                 $"caravans or carts within {ArmySystem.GuardReach} columns of that spot, the army marches on it and fights, seeing one attack off before the next. " +
                 "Once every caravan is clear it walks back to wait."),
+            (ArmyGoal.ClearLairs, "Clear the lairs", $"Click where the army waits: it clears the monster lairs you know of within {ArmySystem.HuntReach} columns of that spot, " +
+                "one at a time, nearest first, and walks back to wait once every one is clear, ready for any new lair there."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -1797,6 +1799,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.GuardRoad => "road",
                 ArmyGoal.DefendTowns => "defend",
                 ArmyGoal.GuardCaravans => "escort",
+                ArmyGoal.ClearLairs => "lairs",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(118, 0);
@@ -1872,6 +1875,9 @@ public partial class Hud : CanvasLayer
         ArmyGoal.GuardCaravans => a.Target != 0 && _sim.Units.IndexOf(a.Target) is >= 0 and var c
             ? $"guarding the {_sim.Content.Units[_sim.Units.Def[c]].Name.ToLowerInvariant()} at {_sim.Units.X[c].FloorToInt()},{_sim.Units.Z[c].FloorToInt()}"
             : $"waiting at {a.X},{a.Z} to guard the caravans",
+        ArmyGoal.ClearLairs => a.Target != 0 && _sim.Monsters.GetLair(a.Target) is { } lair
+            ? $"clearing the {lair.Monster.Name.ToLowerInvariant()} lair at {lair.X},{lair.Z}"
+            : $"waiting at {a.X},{a.Z} to clear the lairs",
         _ => "no goal, waiting",
     };
 
@@ -3534,6 +3540,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.GuardRoad => _control.RoadEndSet ? "Guard a road: click the road's other end" : "Guard a road: click one end of the road",
                     ArmyGoal.DefendTowns => "Defend the towns: click where the army waits for a raid",
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
+                    ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
