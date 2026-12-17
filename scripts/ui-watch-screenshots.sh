@@ -16,9 +16,11 @@ fail() { echo "UI watch test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 PORT=$((20000 + RANDOM % 20000))
-rm -f "$OUT/ui-watch-started.png" "$OUT/ui-watch-catching-up.png" "$OUT/ui-watch-live.png" \
+rm -f "$OUT/ui-watch-lobby.png" "$OUT/ui-watch-started.png" "$OUT/ui-watch-catching-up.png" "$OUT/ui-watch-live.png" \
   "$OUT/ui-watch-paused-host.png" "$OUT/ui-watch-paused-spectator.png"
 HOST_STEPS="
+wait 10
+shot $OUT/ui-watch-lobby.png
 waitmatch
 ticks 200
 shot $OUT/ui-watch-started.png
@@ -60,12 +62,13 @@ ARGS=(--seed=7 --world=256x64x256 --automation=off)
 run() { xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-driver opengl3 -- "$@"; }
 run --net-host --net-port="$PORT" "${ARGS[@]}" --input="$HOST_STEPS" >"$OUT/watch-host.log" 2>&1 &
 host=$!
-sleep 8
+# The player joins once the host is listening (its lobby is up): a join that finds nobody there gives up at once.
+for _ in $(seq 1 120); do [ -f "$OUT/ui-watch-lobby.png" ] && break; sleep 1; done
+[ -f "$OUT/ui-watch-lobby.png" ] || { kill $host 2>/dev/null; grep -v ALSA "$OUT/watch-host.log" | tail -20 >&2; fail "the host's lobby never showed"; }
 run --net-join="127.0.0.1:$PORT" "${ARGS[@]}" --input="$PLAYER_STEPS" >"$OUT/watch-player.log" 2>&1 &
 player=$!
-# The spectator comes once the match is under way. Two game windows on llvmpipe take 3 to 4 minutes to load and
-# play 200 ticks, so the host gets 7.
-for _ in $(seq 1 420); do [ -f "$OUT/ui-watch-started.png" ] && break; sleep 1; done
+# The spectator comes once the match is under way.
+for _ in $(seq 1 300); do [ -f "$OUT/ui-watch-started.png" ] && break; sleep 1; done
 [ -f "$OUT/ui-watch-started.png" ] || { kill $host $player 2>/dev/null; for who in host player; do echo "--- $who" >&2; grep -v ALSA "$OUT/watch-$who.log" | tail -20 >&2; done; fail "the match never started"; }
 run --net-watch="127.0.0.1:$PORT" "${ARGS[@]}" --input="$WATCH_STEPS" >"$OUT/watch-spectator.log" 2>&1 &
 spectator=$!

@@ -702,6 +702,7 @@ public sealed class Simulation
             case BridgeCommand bc: Economy.Apply(bc); break;
             case TrainCommand t: Economy.Apply(t); break;
             case ResearchCommand r: Economy.Apply(r); break;
+            case QueueResearchCommand q: Economy.Apply(q); break;
             case RepeatCommand r: Economy.Apply(r); break;
             case SupplyCommand sp: Economy.Apply(sp); break;
             case ExchangeCommand ex: Economy.Apply(ex); break;

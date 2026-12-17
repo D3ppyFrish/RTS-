@@ -1203,6 +1203,19 @@ give, right after automation each tick, so a replay gives the same orders again.
     main body. A new caravan under attack, or the last attack over, sends the whole main body at once. With every
     caravan in reach clear it walks back to its post and holds it. The selection panel shows which caravan it is
     guarding. All numbers are first guesses.
+  - *Clear the lairs* (issue #427): it waits at a spot (its post). Once a second it looks at the monster lairs whose den
+    is within 48 columns of the post (`HuntReach`), leaving out those down in a cavern or the deep caves, and herds of
+    deer, which are game and not lairs. A lair is still to clear while it is not cleared and some of its pack is left
+    (not beaten), or while its totem stands (the giant hornets' hive, the giant spiders' totem), and the player knows
+    of it while they have seen its den or see one of its pack now. The army marches on the beast of that lair's pack
+    nearest its main body that the player sees (in formation if it marches in one), fighting what it meets; with none in
+    sight it marches to where the pack is at home; at a nest whose totem stands it goes for the totem, fighting the
+    swarm as it comes, since the nest hatches again until the totem is down. It keeps to the lair it is clearing until
+    that lair is clear, and otherwise takes the lair whose den is nearest its main body. A lair cleared, or a new one
+    taken on, sends the whole main body at once. Clearing pays the lair's reward and opens its discoveries as ever, and
+    Orcs beat the beasts and keep them. With every lair in reach clear it walks back to its post and holds it, so a lair
+    founded there later (packs spread, beasts flee the heart) is cleared in turn. The selection panel shows which lair it
+    is clearing. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
@@ -4591,6 +4604,31 @@ cannot change a normal match, a computer players' match or the determinism check
   it was. A scenario is a plain text command log, so it can be written or edited by hand (see
   `Replay/CommandLog.cs` for the `sandbox-*` lines).
 
+## Research queue
+
+`src/Sim/Economy/EconomySystem.Research.cs` (`QueueResearchCommand`, `ResearchQueue`, `QueuePath`, `QueueWait`;
+`ResearchQueueTests`, issue #431): research is one tech at a time, and the queue lets a player plan a path through the
+tree once instead of coming back after every tech (the player decides what, the town hall decides when).
+
+- **Queueing**: a tech is added to the end of the queue with the techs it needs that the player neither has, is
+  researching nor has queued, those first (depth first, in data order). Clicking Smelting with nothing researched
+  queues Better tools, Masonry and Smelting. A tech of another faction, or one needing a discovery not made, is not
+  queued, and nor is a tech already queued. The queue holds at most 12 techs (`MaxResearchQueue`); a tech whose path
+  would not fit is refused whole.
+- **Working through it**: whenever nothing is being researched, the first queued tech starts as soon as it can (the
+  tick the last one ends), paid for then as a tech started by hand. While goods are short it waits, in its order, so
+  the town saves up for it; it waits while the player has no finished town hall too. A tech the player gets another
+  way (researched by hand, granted) leaves the queue when it comes up.
+- **Taking it out**: taking a tech out of the queue takes out every queued tech that needs it, directly or through
+  others.
+- Research recommendations stay quiet while the queue holds a tech. The queue is in the state hash, and its orders
+  are in the command log (`queue-research 0 add smelting`, `queue-research 0 remove masonry`), so saved games, replays
+  and networked matches keep it. Computer players research as before, without a queue.
+- **In the game** (`TechTreePanel.cs`): a click on a tech that can start now starts it; Shift+click, or a click on one
+  that cannot start yet (another is being researched, goods are short or it needs other techs), queues it. Queued
+  techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
+  what it waits for ("Next: Masonry, waiting for 20 stone").
+
 ## Alerts and idle workers
 
 `src/Sim/EventLog.cs`: the simulation keeps a log of what each player should hear about, filled as it
@@ -4602,7 +4640,7 @@ events are kept to one per place (within 16 columns) every 5 seconds per player.
 newest 256 events, each with a sequence number that only grows, so the game asks for those after the
 last one it saw. Nothing in the simulation reads it, so it is not part of the state hash.
 **Research recommendations** (`src/Sim/Automation/AutomationSystem.Advice.cs`, issue #329): every 5 seconds,
-a player with a town hall and nothing being researched hears of the tech worth getting next
+a player with a town hall, nothing being researched and nothing in their research queue (see Research queue below) hears of the tech worth getting next
 (`AutomationSystem.Recommend`), read from the data. With a governor (in the main town hall, else the first
 governed hall) it follows the governor's focus: whatever farms need, then what smelters need (Growth), what the
 barracks' fighting units need (Army) or what its ranged units need (Defence), and then for Defence what the

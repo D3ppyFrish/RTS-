@@ -27,6 +27,11 @@ public enum ArmyGoal : byte
     /// within reach of it; back to the spot once every caravan in reach is clear.
     /// </summary>
     GuardCaravans,
+    /// <summary>
+    /// Clear the lairs (issue #427): wait at a spot, and march on the monster lairs the player knows of within reach of
+    /// it, one at a time, until each is cleared; back to the spot once every lair in reach is clear.
+    /// </summary>
+    ClearLairs,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -79,7 +84,8 @@ public sealed class Army
     /// <summary>
     /// The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or the town hall of the town it is
     /// defending now (<see cref="ArmyGoal.DefendTowns"/>), or the caravan or cart (unit id) it is guarding now
-    /// (<see cref="ArmyGoal.GuardCaravans"/>), or 0.
+    /// (<see cref="ArmyGoal.GuardCaravans"/>), or the lair (its <see cref="Lair.Id"/>) it is clearing now
+    /// (<see cref="ArmyGoal.ClearLairs"/>), or 0.
     /// </summary>
     public int Target { get; internal set; }
     /// <summary>The most hit points the army has had since its goal was set or it last fell back (its full strength).</summary>
@@ -135,7 +141,7 @@ internal struct ArmyMember
 
 /// <summary>
 /// Armies (issue #327): the player groups soldiers into an army and gives it a goal (attack a town, hold a place, guard
-/// a road, raid caravans, defend the towns, guard the caravans) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
+/// a road, raid caravans, defend the towns, guard the caravans, clear the lairs) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
 /// toward its goal on its own. Once a second each army looks at its soldiers: those far from its main body walk out to
 /// it (reinforcements from a building rallied to the army, and the healed coming back); those badly hurt go home to the
 /// nearest town hall to heal and come back once they are fit; and the rest get the orders their goal needs whenever
@@ -168,6 +174,8 @@ public sealed class ArmySystem
     public const int GuardReach = 40;
     /// <summary>How near a caravan or cart (columns) an enemy counts as attacking it, for an army guarding the caravans.</summary>
     public const int EscortRadius = 10;
+    /// <summary>How far from its post (columns) an army clearing the lairs goes after the monster lairs round it.</summary>
+    public const int HuntReach = 48;
     /// <summary>The highest <see cref="Army.FallBack"/> a player can set.</summary>
     public const int MaxFallBack = 90;
 
@@ -411,6 +419,16 @@ public sealed class ArmySystem
             a.Target = caravan;
             _raider = threat?.Raider ?? -1;
         }
+        else if (a.Goal == ArmyGoal.ClearLairs)
+        {
+            // The same for a lair cleared or a new one taken on.
+            var hunt = LairToClear(a);
+            int lair = hunt?.Lair.Id ?? 0;
+            if (lair != a.Target) a.Fresh = true;
+            a.Target = lair;
+            _raider = hunt?.Beast ?? -1;
+            _hunt = hunt;
+        }
         bool fresh = a.Fresh;
         a.Fresh = false;
         // Reinforcements and the healed walk out to the main body.
@@ -573,6 +591,43 @@ public sealed class ArmySystem
                 foreach (int i in body)
                     if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
                 if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                break;
+            }
+            case ArmyGoal.ClearLairs:
+            {
+                if (_hunt is var (lair, beast, totem))
+                {
+                    if (beast >= 0)
+                    {
+                        int bx = u.X[beast].FloorToInt(), bz = u.Z[beast].FloorToInt();
+                        March(a, body, bx, bz, bx + bx - a.PosX, bz + bz - a.PosZ);
+                    }
+                    else if (totem != null)
+                    {
+                        // A nest whose totem stands: knock the totem down, fighting the pack as it comes.
+                        int tx = (totem.X + totem.MaxX) / 2, tz = (totem.Z + totem.MaxZ) / 2;
+                        var hit = new List<int>();
+                        var march = new List<int>();
+                        foreach (int i in body)
+                            (totem.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius ? hit : march).Add(i);
+                        if (hit.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(hit), totem.Id));
+                        if (march.Count > 0) March(a, march, tx, tz, tx + tx - a.PosX, tz + tz - a.PosZ);
+                    }
+                    else
+                    {
+                        // None of the pack in sight: to where it is at home.
+                        var go = new List<int>();
+                        foreach (int i in body)
+                            if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), lair.HomeX, lair.HomeZ, HoldRadius)) go.Add(i);
+                        if (go.Count > 0) March(a, go, lair.HomeX, lair.HomeZ, lair.HomeX + lair.HomeX - a.PosX, lair.HomeZ + lair.HomeZ - a.PosZ);
+                    }
+                    break;
+                }
+                // Every lair in reach is clear: back to the post, as an army holding a place.
+                var back = new List<int>();
+                foreach (int i in body)
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) back.Add(i);
+                if (back.Count > 0) March(a, back, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
                 break;
             }
             case ArmyGoal.RaidCaravans:
@@ -750,6 +805,57 @@ public sealed class ArmySystem
             (caravan, caravanD, raider) = (c, cd, best);
         }
         return caravan < 0 ? null : (u.Id[caravan], raider);
+    }
+
+    /// <summary>The lair the army clearing the lairs goes after at this step, with what it marches at (set by <see cref="StepArmy"/>).</summary>
+    private (Lair Lair, int Beast, Building? Totem)? _hunt;
+
+    /// <summary>
+    /// For an army clearing the lairs: the monster lair it goes after, the beast of its pack to march at (index, or -1)
+    /// or, for a nest whose totem stands, the totem to knock down instead (the pack comes at the army anyway, and a nest
+    /// hatches again until its totem is down); null if every lair in reach is clear.
+    /// A lair is in reach while its den is within <see cref="HuntReach"/> columns of the army's post, and not down in a
+    /// cavern or the deep caves (<see cref="LairDef.Cavern"/>); it is still to clear while it is not cleared and some of its
+    /// pack is left (not beaten), or its totem stands; and the player knows of it while they have seen its den or see
+    /// one of its pack now. The army keeps to the lair it is clearing until it is clear, even out of reach; otherwise it
+    /// takes the lair whose den is nearest its main body (ties to the lower id). The beast is the one of the pack the
+    /// player sees nearest the main body (ties to the lower id).
+    /// </summary>
+    private (Lair Lair, int Beast, Building? Totem)? LairToClear(Army a)
+    {
+        var u = U;
+        Lair? best = null;
+        int beast = -1;
+        Building? totem = null;
+        long bestD = long.MaxValue;
+        foreach (var lair in _sim.Monsters.Lairs)
+        {
+            bool kept = lair.Id == a.Target;
+            if (!kept && Far(lair.X, lair.Z, a.X, a.Z, HuntReach)) continue;
+            if (lair.Monster.Lair is not { Cavern: CavernSpot.None }) continue; // down in a cavern or the deep caves
+            var standing = _sim.Monsters.TotemOf(lair);
+            bool left = false, seen = false;
+            int near = -1;
+            long nearD = long.MaxValue;
+            foreach (int id in lair.Pack)
+            {
+                int i = u.IndexOf(id);
+                if (i < 0 || u.Hp[i] <= 0 || u.Subdued[i] || u.Aboard[i] != 0) continue;
+                left = true;
+                if (!_sim.Vision.SeesUnit(a.Owner, i)) continue;
+                seen = true;
+                long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.PosX, a.PosZ);
+                if (d > nearD || d == nearD && id > u.Id[near]) continue;
+                near = i;
+                nearD = d;
+            }
+            if (!(left && !lair.Cleared) && standing == null) continue;
+            if (!kept && !seen && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
+            if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
+            (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
+        }
+        return best == null ? null : (best, beast, totem);
     }
 
     /// <summary>True if unit t is an enemy of the player's worth defending a town (or a caravan) against.</summary>

@@ -174,7 +174,8 @@ replay made with different data says so instead of drifting apart.
   Player 0 plays the first
   faction, player 1 the second, and so on; picking a faction on the start screen picks the player who
   has it.
-- **Techs** (`ResearchCommand`): researched at your town hall, one at a time, paid for when started. 33
+- **Techs** (`ResearchCommand`): researched at your town hall, one at a time, paid for when started; a research
+  queue (`QueueResearchCommand`, issue #431, see [Research queue](docs/rules.md#research-queue)) plans several ahead. 33
   in all: a shared core (farming, better tools, roads, archery, basic magic, masonry, crop rotation,
   horse breeding, handcarts, smelting, sapping, silk knives, and field medicine: field dressings and the field hospital), two per faction plus each faction's final tech (its great work,
   see [Ascendancy](docs/rules.md#ascendancy-and-great-works)), and six discovery techs (`"discovery"`) opened only by exploring:

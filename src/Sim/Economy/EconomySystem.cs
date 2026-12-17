@@ -118,6 +118,8 @@ public sealed class PlayerEconomy
     internal readonly bool[] Researched;
     internal int Researching = -1;
     internal int ResearchTicks;
+    // The research queue (issue #431): techs (by index) to research next, in order.
+    internal readonly List<int> ResearchQueue = new();
     // Bonuses from the techs had, recomputed when one is added (see EconomySystem.UpdateBonuses).
     internal bool Roads, SpareWorkers, MurderHoles, Salvage, FieldRepairs, CutWebs, Thorns, FairyPaths, ForcedMarch, ReturnToWood, Starsight;
     /// <summary>Ticks out of the fight after which the player's units bind their own wounds, 0 if they cannot (<see cref="TechEffectType.BindWounds"/>).</summary>
@@ -475,6 +477,8 @@ public sealed partial class EconomySystem
             Mix((long)p.DefaultPriorities);
             Mix(p.Researching);
             Mix(p.ResearchTicks);
+            Mix(p.ResearchQueue.Count);
+            foreach (int t in p.ResearchQueue) Mix(t);
             Mix(p.Mana);
             Mix(p.Honour);
             Mix(p.Discoveries);
