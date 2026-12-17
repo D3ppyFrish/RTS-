@@ -288,7 +288,10 @@ under the name of a player whose connection was lost rejoins it (issue #400), as
 does. Spectators (issue #409): `--net-watch=ADDR:PORT` watches the match there, in the match runner (with
 `--watch-after=SECONDS` to come late) and in the game; `NET_WATCHERS=N scripts/net-match.sh` adds N late spectators,
 who must end on the players' hash (CI adds one), and `scripts/ui-watch-screenshots.sh` has a spectator come late,
-catch up, and pause with the players.
+catch up, and pause with the players. Handmade maps (issue #429): the match runner's `--make-map=FILE` writes a small
+playable map, and `--net-host` with `--net-map=FILE` hosts a match on it, sending it to every PC (CI plays one with a
+late spectator); in the game, `--net-host --net-map=NAME` hosts the map NAME from the maps folder, as
+`scripts/ui-netmap-screenshots.sh` does.
 
 ### Scripted input
 

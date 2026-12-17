@@ -479,13 +479,10 @@ public partial class StartScreen : CanvasLayer
         host.Name = "start_host";
         host.ToggleMode = false;
         host.TooltipText = "Play this match with others over the network: each player who joins takes a rival's side, " +
-                           "and computer players keep the rest. Your port is " + Rts.Sim.Net.TcpHost.DefaultPort + ".";
+                           "and computer players keep the rest. On a handmade map, your map is sent to each of them. Your port is " + Rts.Sim.Net.TcpHost.DefaultPort + ".";
         Hud.Frame(host, Hud.PlainColour);
-        host.Pressed += () =>
-        {
-            if (SelectedMap != null) Say("Networked matches are played on generated maps for now: pick Standard or Large.");
-            else HostPressed?.Invoke(CurrentSetup() with { TestMode = false });
-        };
+        // On a handmade map too (issue #429): the host sends the map to everyone who joins.
+        host.Pressed += () => HostPressed?.Invoke(CurrentSetup() with { TestMode = false });
         net.AddChild(host);
         _joinAddress = new LineEdit
         {

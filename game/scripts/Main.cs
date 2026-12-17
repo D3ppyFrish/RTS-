@@ -45,6 +45,7 @@ namespace Rts.Game;
 ///                         reach (default 90,100,250)
 ///   --map=PATH            load a saved map (RegionMap format) instead of generating one
 ///   --maps=DIR            keep handmade maps in DIR instead of user://maps (see Maps)
+///   --net-map=NAME        with --net-host: host the match on the handmade map NAME from the maps folder (issue #429)
 ///   --map-editor[=NAME]   open the map editor (issue #389) on the saved map NAME, or on a map generated from --seed
 ///                         (--world sets its size)
 ///   --data=DIR            load the game data (factions.json, techs.json, buildings.json, units.json, roles.json,
@@ -332,8 +333,19 @@ public partial class Main : Node3D
             // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
             // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one; --net-watch=ADDRESS[:PORT]
             // watches one as a spectator (issue #409).
+            // --net-map=NAME hosts it on the handmade map NAME from the maps folder, a side for each start (issue #429).
+            string? netMap = _args.TryGetValue("net-map", out var nm) && nm != "true" ? nm : null;
+            if (netMap != null)
+            {
+                if (Maps.Load(netMap, out var netMapProblem) is { } hostedMap) players = hostedMap.Starts.Count;
+                else
+                {
+                    GD.PrintErr($"Could not load the map {netMap}: {netMapProblem}");
+                    netMap = null;
+                }
+            }
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
-                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall);
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
                 watch: _args.ContainsKey("net-watch"));

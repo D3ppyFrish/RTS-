@@ -4489,8 +4489,8 @@ match a side for each start (the rivals are added or taken away to fit), and the
 start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
 loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the
 map and its hash (`map NAME HASH`, `CommandLog.MapName`/`MapHash`), and replays and saved games load it from the maps
-folder (`CommandLog.MapLoader`, set by `game/scripts/Maps.cs`), refusing it if it has been changed since. Networked
-matches are played on generated maps for now.
+folder (`CommandLog.MapLoader`, set by `game/scripts/Maps.cs`), refusing it if it has been changed since. A
+networked match can be played on one too: the host sends the map to everyone who joins (see Multiplayer).
 
 ## Multiplayer
 
@@ -4504,6 +4504,15 @@ and only the players' orders travel, so a match of thousands of units sends a fe
   and `:port` if not the usual one) takes a rival's side, in order; computer players keep the rest, run on the host.
   The host's **Start match** starts it for everyone. A PC with a different version of the game or different game data
   (`ContentDb.Hash`) is turned away, and so is one that comes once the match has started or is full.
+- **Handmade maps** (issue #429; `NetMap`, `NetSetup.Map`/`MapMessage`): Host match works with a handmade map picked in
+  the start screen's Map list, as alone: a side for each of its starts. Others need not have the map. When the match
+  starts, the host sends each PC the map itself, just before its start message, as one line (`map NAME HASH DATA`: the
+  map file deflated and in base64), and again to a player who rejoins or a spectator who comes late. Every PC plays on
+  the map it was sent, checked against the hash in the match's header; one whose map came damaged, or is not the map
+  the header names, cannot play and says so ("Could not play the host's match: …"). A joining PC keeps the map in its
+  maps folder, so it can watch the replay and play the map again; if it already has a different map of that name, it
+  keeps its own and plays on the host's for this match (its replay then needs the host's map). The protocol's version
+  went up to 3 with this, so an older game is turned away.
 - **Turns**: the match runs in turns of 4 ticks (`LockstepSession.TicksPerTurn`, a fifth of a second). The orders your
   players give go out as your batch for the turn 2 ahead (`InputDelay`), so an order takes effect 0.4 to 0.6 seconds
   after you give it, and a turn starts only once every PC's batch for it is in. Its orders are then carried out at the
@@ -4555,7 +4564,9 @@ and only the players' orders travel, so a match of thousands of units sends a fe
 The host passes every message on: clients connect only to it (TCP, one line a message). There is no Steam or relay
 server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
 `scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
-PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
+PC ends on the same state hash (CI runs it with three PCs and four players, and again on a handmade map the host
+sends, `--net-map=FILE`, made by `--make-map=FILE`); `scripts/ui-netmap-screenshots.sh` has two game windows play a
+handmade map only the host has (`--net-map=NAME`) and checks the client kept it; `scripts/ui-net-screenshots.sh` has two
 game windows play each other, pause and play on; `scripts/ui-rejoin-screenshots.sh` has the client quit, a new
 window rejoin under the same name and catch up, and both pause on the same state.
 

@@ -45,9 +45,23 @@ internal static class NetMatch
                 if (wait.Elapsed.TotalSeconds > 60) throw new System.IO.IOException("Nobody joined within a minute");
                 Thread.Sleep(10);
             }
-            var header = CommandLog.UsualStart(ulong.Parse(Opt("seed", "1234"), ci), int.Parse(size[0], ci), int.Parse(size[1], ci),
+            CommandLog header;
+            Rts.Sim.World.RegionMap? map = null;
+            if (opts.TryGetValue("net-map", out var mapFile))
+            {
+                // A handmade map (issue #429): the host sends it to every PC with the start.
+                using (var file = System.IO.File.OpenRead(mapFile)) map = Rts.Sim.World.RegionMap.Load(file);
+                if (map.Starts.Count < peers) throw new ArgumentException($"--net-map: {mapFile} has {map.Starts.Count} starts, fewer than --peers");
+                string name = System.IO.Path.GetFileNameWithoutExtension(mapFile);
+                if (!CommandLog.IsMapName(name)) throw new ArgumentException($"--net-map: {name} is not a map's name (letters, digits, - and _)");
+                var w = map.World;
+                players = map.Starts.Count;
+                header = CommandLog.UsualStart(map.Seed, w.SizeX, w.SizeY, w.SizeZ, content, fog: opts.ContainsKey("fog"), treeScale: w.TreeScale,
+                    players: players, mapName: name, mapHash: map.ComputeHash());
+            }
+            else header = CommandLog.UsualStart(ulong.Parse(Opt("seed", "1234"), ci), int.Parse(size[0], ci), int.Parse(size[1], ci),
                 int.Parse(size[2], ci), content, fog: opts.ContainsKey("fog"), players: players);
-            setup = new NetSetup(header, NetSetup.OnePlayerEach(peers, players));
+            setup = new NetSetup(header, NetSetup.OnePlayerEach(peers, players), map: map);
             host.Start(setup);
             link = host;
         }
@@ -84,14 +98,15 @@ internal static class NetMatch
 
         using (link)
         {
-            var sim = setup.Header.CreateSimulation(content);
+            var sim = setup.CreateSimulation(content);
             var session = new LockstepSession(sim, link, setup);
             var ais = new List<AiPlayer>();
             foreach (int p in session.Controlled) ais.Add(new AiPlayer(p, setup.Header.Seed, level));
             session.BeforeTick = () => { foreach (var ai in ais) ai.Think(sim, session.Issue); };
             Console.WriteLine(session.Watching
                 ? $"Peer {session.Peer} watches on a {setup.Header.SizeX}x{setup.Header.SizeZ} map"
-                : $"Peer {session.Peer} plays {string.Join(", ", session.Controlled)} ({level}) on a {setup.Header.SizeX}x{setup.Header.SizeZ} map");
+                : $"Peer {session.Peer} plays {string.Join(", ", session.Controlled)} ({level}) on a {setup.Header.SizeX}x{setup.Header.SizeZ} map" +
+                  (setup.Header.MapName is { } handmade ? $", the handmade map {handmade}" : ""));
             var sw = Stopwatch.StartNew();
             long waitedTicks = 0;
             while (sim.Tick < goal)
