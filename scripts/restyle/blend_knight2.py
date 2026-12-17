@@ -79,48 +79,48 @@ for s in (-1, 1):
     rod((x, 0, 30.3), (x, 0, 31.7), 6.3, 'gold')
     ball(x + s*0.6, 0, 29.2, 5.4, 5.2, 3.0, 'steel_d'); rod((x + s*0.6, 0, 27.0), (x + s*0.6, 0, 28.2), 5.2, 'gold')
     for a in (-4, 0, 4): ball(x + a * 0.9, -6.0, 33.0, 0.8, 0.7, 0.8, 'gold')            # rivets along the front
-# ---------- arms hang at the sides, forearms a little forward (the game raises the shield arm and swings the sword arm)
+# ---------- arms at the sides, forearms forward to the fists (the game raises the shield arm and swings the sword arm)
 for s_ in (-1, 1):
     x = s_ * 11.8
     rod((x, 0, 30), (x, -0.3, 22), 2.6, 'steel_d', sq=True)
     ball(x, -0.3, 22, 2.8, 2.8, 2.8, 'steel')                                          # elbow cop
-    rod((x, -0.3, 22), (x, -3.2, 15.5), 2.5, 'steel', sq=True)                         # forearm
-    rod((x, -1.6, 19.2), (x, -2.4, 17.6), 3.0, 'gold')                                 # gauntlet cuff
-    ball(x, -3.6, 14.2, 2.4, 2.4, 2.6, 'steel_d')                                      # fist
-# ---------- sword in the right fist (viewer's left)
-hx, hy, hz = -11.8, -3.6, 14.2
-point = Vector((-0.15, -0.72, 0.68)).normalized()   # held ready, point forward and up
-def along(k): return Vector((hx, hy, hz)) + point * k
-rod(along(-3.6), along(2.0), 0.85, 'leather')                                          # grip
-ball(*along(-4.4), 1.4, 1.4, 1.4, 'gold')                                              # pommel
-side = Vector((1, 0, 0)).cross(point).normalized().cross(point).normalized()
-side = Vector((1, 0, 0)) - point * point.x; side.normalize()
-rod(along(2.4) - side * 4.0, along(2.4) + side * 4.0, 0.95, 'gold', sq=True)           # crossguard
-ball(*along(2.4), 1.25, 1.25, 1.25, 'gold')
-blade = rod(along(3.0), along(15.5), 1.5, 'steel_l', sq=True)                          # blade
-rod(along(15.5), along(18.0), 1.5, 'steel_l', r1=0.2)                                  # point
-rod(along(3.5), along(13.5), 0.5, 'steel_d')                                           # fuller
-# ---------- kite shield strapped on the left forearm (viewer's right), face forward, turned a little out
-sh = [(-5.6, 11), (5.6, 11), (6.1, 3), (0, -10.5), (-6.1, 3)]
-inset = [(x * 0.82, z * 0.84 + 0.3) for x, z in sh]
-at = (16.2, -5.4, 17.0)   # clear of the body, so the game's limb cut keeps it with the arm
-prism(sh, 0.0, 1.8, 'gold', at, -22)
-prism(inset, -0.6, 1.0, 'team', at, -22)
-prism([(-0.9, 8.6), (0.9, 8.6), (0.9, -7.5), (-0.9, -7.5)], -1.1, 0.0, 'cream', at, -22)
-prism([(-4.6, 4.6), (4.6, 4.6), (4.6, 2.8), (-4.6, 2.8)], -1.1, 0.0, 'cream', at, -22)
-b_ = Vector(at) + Vector((0.6, -1.5, 3.7)); ball(b_.x, b_.y, b_.z, 1.6, 1.0, 1.6, 'gold')   # boss
-rod((11.8, -3.0, 16.0), (15.0, -3.6, 16.6), 1.4, 'leather')                            # strap
-# ---------- head: bucket helm with visor, breaths, cross, crown band, rivets, cheek plates, a plume
-box(-5.9, -5.9, 35, 5.9, 5.9, 47.5, 'steel', 1.3)
-box(-6.3, -6.3, 46.4, 6.3, 6.3, 48.6, 'gold', 0.4)
-box(-6.3, -6.3, 35, 6.3, 6.3, 36.4, 'gold', 0.3)
-box(-4.9, -6.7, 40.4, 4.9, -5.3, 42.0, 'dark')
-for x in (-3.0, -1.5, 1.5, 3.0): box(x-0.45, -6.7, 37.0, x+0.45, -5.3, 39.0, 'dark')
-box(-0.8, -7.0, 36.4, 0.8, -6.0, 46.4, 'gold')
-box(-5.1, -7.0, 42.6, 5.1, -6.0, 43.8, 'gold')
-for x in (-4.6, 4.6): ball(x, -6.4, 44.9, 0.7, 0.6, 0.7, 'gold')
-for s in (-1, 1): ball(s * 6.2, 0, 41, 0.9, 1.0, 0.9, 'gold')                           # side rivets
-rod((0, 0, 48.6), (0, 0.6, 51.5), 1.3, 'gold')
+    rod((x, -0.3, 22), (x, -5.0, 17.0), 2.5, 'steel', sq=True)                         # forearm
+    rod((x, -2.6, 19.6), (x, -3.6, 18.6), 3.0, 'gold')                                 # gauntlet cuff
+    box(x - 2.3, -7.6, 14.4, x + 2.3, -4.4, 18.4, 'steel_d', 0.5)                      # fist
+# ---------- sword upright in the right fist (viewer's left), square to the grid so it stays crisp
+sx, sy = -11.8, -6.0
+box(sx - 0.9, sy - 0.9, 10.6, sx + 0.9, sy + 0.9, 12.4, 'gold')                         # pommel
+box(sx - 0.7, sy - 0.7, 12.4, sx + 0.7, sy + 0.7, 19.0, 'leather')                      # grip (through the fist)
+box(sx - 4.6, sy - 1.0, 19.0, sx + 4.6, sy + 1.0, 20.8, 'gold')                         # crossguard
+box(sx - 1.0, sy - 1.1, 18.6, sx + 1.0, sy + 1.1, 21.2, 'gold')
+box(sx - 1.4, sy - 0.6, 20.8, sx + 1.4, sy + 0.6, 37.0, 'steel_l')                      # blade
+box(sx - 0.8, sy - 0.6, 37.0, sx + 0.8, sy + 0.6, 39.0, 'steel_l')                      # point
+box(sx - 0.4, sy - 0.6, 39.0, sx + 0.4, sy + 0.6, 40.2, 'steel_l')
+box(sx - 0.4, sy - 0.8, 22.0, sx + 0.4, sy + 0.8, 35.0, 'paint:steel')                  # fuller
+# ---------- kite shield on the left fist (viewer's right), square to the front, clear of the body
+at = (16.6, -10.4, 18.5)   # its inner edge past the body's width, so the game's limb cut keeps it whole with the arm
+sh = [(-5.6, 11), (5.6, 11), (6.0, 3), (0, -10.5), (-6.0, 3)]
+inset = [(x * 0.80, z * 0.82 + 0.4) for x, z in sh]
+prism(sh, 0.0, 2.2, 'gold', at)
+prism(inset, -0.9, 1.6, 'team', at)
+prism([(-1.0, 8.6), (1.0, 8.6), (1.0, -7.2), (-1.0, -7.2)], -1.8, -0.6, 'cream', at)
+prism([(-4.4, 4.8), (4.4, 4.8), (4.4, 2.8), (-4.4, 2.8)], -1.8, -0.6, 'cream', at)
+ball(at[0], at[1] - 1.9, at[2] + 3.8, 1.5, 1.1, 1.5, 'gold')                            # boss
+box(11.8, -8.6, 15.4, 14.6, -7.4, 17.4, 'leather')                                      # grip to the shield
+# ---------- head: a round great helm, the visor and breaths cut into it, cross and brow painted flush
+rod((0, 0, 35.0), (0, 0, 46.0), 6.1, 'steel')
+ball(0, 0, 46.0, 6.1, 6.1, 3.0, 'steel')                                                 # rounded crown
+rod((0, 0, 35.0), (0, 0, 36.6), 6.5, 'gold')                                             # neck rim
+rod((0, 0, 45.2), (0, 0, 46.6), 6.4, 'gold')                                             # crown band
+box(-4.6, -7.0, 40.4, 4.6, -4.8, 42.0, 'cut')                                            # visor slit, cut in
+box(-4.6, -5.0, 40.4, 4.6, -4.0, 42.0, 'dark')                                           # and dark behind it
+for x in (-3.0, -1.5, 1.5, 3.0):                                                         # breaths
+    box(x - 0.5, -7.0, 37.2, x + 0.5, -5.0, 39.2, 'cut'); box(x - 0.5, -5.2, 37.2, x + 0.5, -4.2, 39.2, 'dark')
+box(-0.8, -7.0, 36.6, 0.8, -4.0, 40.4, 'paint:gold')                                      # cross, upright (under the slit)
+box(-0.8, -7.0, 42.0, 0.8, -4.0, 45.2, 'paint:gold')                                      # (over it)
+box(-5.4, -7.0, 42.4, 5.4, -4.6, 43.4, 'paint:gold')                                      # brow
+for s_ in (-1, 1): ball(s_ * 6.0, 0, 41, 0.8, 0.9, 0.8, 'gold')                          # side rivets
+rod((0, 0, 48.4), (0, 0.6, 51.5), 1.3, 'gold')
 for k in range(11):
     t = k / 10; ball(0, 1.2 + t * 11, 52.5 + 5.5 * math.sin(t * 2.6) - t * 5.5, 3.5 - t * 1.4, 3.2 - t * 0.6, 3.1 - t * 1.0, 'team')
 
@@ -140,13 +140,14 @@ for order, (o, mat) in enumerate(parts, 1):
     bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
     i0 = [max(0, int((min(p[k] for p in bb) - lo[k]) / v) - 1) for k in range(3)]
     i1 = [min((NX, NY, NZ)[k] - 1, int((max(p[k] for p in bb) - lo[k]) / v) + 1) for k in range(3)]
-    mi = NAMES.index(mat) + 1
+    mode = 'cut' if mat == 'cut' else 'paint' if mat.startswith('paint:') else 'add'
+    mi = 0 if mode == 'cut' else NAMES.index(mat.split(':')[-1]) + 1
     for i in range(i0[0], i1[0] + 1):
         for j in range(i0[1], i1[1] + 1):
             for k in range(i0[2], i1[2] + 1):
                 p = lo + Vector(((i + 0.5) * v, (j + 0.5) * v, (k + 0.5) * v))
                 loc, nrm, _, d = tree.find_nearest(p)
-                if loc is not None and (p - loc).dot(nrm) < 0:
+                if loc is not None and (p - loc).dot(nrm) < 0 and (mode != 'paint' or M[i, j, k] > 0):
                     M[i, j, k] = mi; P[i, j, k] = order
     bm.free()
 # to the model's axes: x as is, y up (blender z), z to the front (blender -y)
