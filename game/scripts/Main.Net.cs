@@ -57,7 +57,7 @@ public partial class Main
     private Simulation? NetSimulation()
     {
         if (_netStart is not { } net) return null;
-        var sim = net.Setup.Header.CreateSimulation(_content);
+        var sim = net.Setup.CreateSimulation(_content);
         (WorldX, WorldY, WorldZ) = (sim.World.SizeX, sim.World.SizeY, sim.World.SizeZ);
         return sim;
     }

@@ -706,6 +706,7 @@ public sealed class Simulation
             case RepeatCommand r: Economy.Apply(r); break;
             case SupplyCommand sp: Economy.Apply(sp); break;
             case ExchangeCommand ex: Economy.Apply(ex); break;
+            case MarketOrderCommand mo: Economy.Apply(mo); break;
             case StanceCommand st: Combat.Apply(st); break;
             case ShieldWallCommand sw: Combat.Apply(sw); break;
             case MoltCommand mo: Combat.Apply(mo); break;

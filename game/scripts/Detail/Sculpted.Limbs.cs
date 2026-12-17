@@ -83,8 +83,19 @@ public static partial class Sculpted
             {
                 Roles = cut.Roles, Pivots = cut.Pivots, Build = step => Fill(g, step, cut.Part, cut.Roles.Length),
                 Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
-                LegSwing = 0.5f, ArmSwing = 0.3f,
+                LegSwing = 0.5f, ArmSwing = 0.3f, Mesh = def.Mesh,
             };
+            // A low-poly unit: its triangles cut along the same lines as its voxels, close up and further out.
+            if (def.Mesh is { } files)
+            {
+                int body = Math.Max(0, Array.IndexOf(cut.Roles, Role.Body));
+                rigs[name].Meshes = step => step switch
+                {
+                    1 => MeshParts(files.Near, g, cut.Part, cut.Roles.Length, body),
+                    2 => MeshParts(files.Middle, g, cut.Part, cut.Roles.Length, body),
+                    _ => null,
+                };
+            }
             LimbedCount++;
         }
         return rigs;

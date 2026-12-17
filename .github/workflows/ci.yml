@@ -33,6 +33,10 @@ jobs:
         run: bash scripts/determinism.sh build/determinism
       - name: Play a 5-minute networked match across three processes and a late spectator, and compare hashes
         run: NET_WATCHERS=1 bash scripts/net-match.sh build/determinism/net 3 --players=4 --minutes=5
+      - name: Play a networked match on a handmade map the host sends, with a late spectator, and compare hashes
+        run: |
+          dotnet run -c Release --project tools/MatchRunner -- --make-map=build/determinism/maps/lake_field.rtsmap
+          NET_WATCHERS=1 bash scripts/net-match.sh build/determinism/net-map 2 --net-map=build/determinism/maps/lake_field.rtsmap --minutes=6
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true # a full artifact store must not fail the check

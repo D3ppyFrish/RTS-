@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Rts.Sim.Replay;
+using Rts.Sim.World;
 
 namespace Rts.Sim.Net;
 
@@ -16,8 +17,12 @@ namespace Rts.Sim.Net;
 /// </summary>
 public sealed class NetSetup
 {
-    public NetSetup(CommandLog header, IReadOnlyList<int[]> controls, int speedPercent = 100)
+    public NetSetup(CommandLog header, IReadOnlyList<int[]> controls, int speedPercent = 100, RegionMap? map = null)
     {
+        if (header.MapName == null && map != null) throw new ArgumentException("A match on a generated map takes no handmade map", nameof(map));
+        if (header.MapName != null && map == null) throw new ArgumentException($"The match is played on the map {header.MapName}, which was not given", nameof(map));
+        if (map != null && map.ComputeHash() != header.MapHash)
+            throw new ArgumentException($"The map given is not the map {header.MapName} the match is played on", nameof(map));
         if (header.Commands.Count > 0) throw new ArgumentException("A networked match starts from a header with no commands", nameof(header));
         if (controls.Count < 1) throw new ArgumentException("A networked match needs at least the host", nameof(controls));
         if (controls.Count > FirstWatcher) throw new ArgumentException($"At most {FirstWatcher} peers play", nameof(controls));
@@ -30,7 +35,29 @@ public sealed class NetSetup
         Header = header;
         Controls = controls.Select(c => c.OrderBy(p => p).ToArray()).ToArray();
         SpeedPercent = speedPercent;
+        Map = map;
+        // Packed at once, before any simulation can be set up on the map and change it.
+        MapMessage = map == null ? null : NetMap.Format(header.MapName!, map);
     }
+
+    /// <summary>
+    /// The handmade map the match is played on (issue #429), as the host loaded it and sent it to every PC; null on a
+    /// generated map. Its hash is the header's <see cref="CommandLog.MapHash"/>. Play on a copy (see <see cref="CreateSimulation"/>).
+    /// </summary>
+    public RegionMap? Map { get; }
+
+    /// <summary>
+    /// The line the host sends each PC before its start message when the match is on a handmade map (see
+    /// <see cref="NetMap"/>), or null on a generated map. Made once, when the setup is: a big map takes a moment to pack.
+    /// </summary>
+    public string? MapMessage { get; }
+
+    /// <summary>
+    /// The match's simulation, set up from <see cref="Header"/>, on a fresh copy of <see cref="Map"/> when it is on a
+    /// handmade one (a simulation changes the map it plays on, and <see cref="Map"/> stays as it was sent).
+    /// </summary>
+    public Simulation CreateSimulation(Rts.Sim.Content.ContentDb? content = null) =>
+        Header.CreateSimulation(content, MapMessage is { } line ? NetMap.Read(line).Map : null);
 
     /// <summary>
     /// The first spectator's peer number (issue #409): peers from here up watch the match, playing no side. Far above
@@ -90,9 +117,11 @@ public sealed class NetSetup
 
     /// <summary>
     /// Reads a start message (see <see cref="StartMessage"/>): this PC's peer number and the setup. A spectator's
-    /// message carries its own number (from <see cref="FirstWatcher"/> up), which is in no peer's controls.
+    /// message carries its own number (from <see cref="FirstWatcher"/> up), which is in no peer's controls. A match on a
+    /// handmade map needs the <paramref name="map"/> that came before it (see <see cref="NetMap"/>), which must be the one
+    /// the header names.
     /// </summary>
-    public static (int Peer, NetSetup Setup) ParseStart(string message)
+    public static (int Peer, NetSetup Setup) ParseStart(string message, RegionMap? map = null)
     {
         var f = message.Split(' ', 5);
         if (f.Length < 5 || f[0] != "start") throw new FormatException("Not a start message");
@@ -102,7 +131,9 @@ public sealed class NetSetup
         var controls = f[3].Split(';').Select(c => c.Length == 0 ? Array.Empty<int>() : c.Split(',').Select(p => int.Parse(p, ci)).ToArray()).ToArray();
         var header = CommandLog.Parse(f[4].Replace('|', '\n'));
         if (peer < 1 || (peer >= controls.Length && !IsWatcher(peer))) throw new FormatException($"start: no peer {peer}");
-        return (peer, new NetSetup(header, controls, speed));
+        if (header.MapName != null && map == null) throw new FormatException($"start: the map {header.MapName} did not come");
+        if (header.MapName != null && map!.ComputeHash() != header.MapHash) throw new FormatException($"start: the map that came is not {header.MapName}");
+        return (peer, new NetSetup(header, controls, speed, header.MapName != null ? map : null));
     }
 }
 

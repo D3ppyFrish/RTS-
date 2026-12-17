@@ -17,7 +17,8 @@ namespace Rts.Sim.Net;
 ///
 /// Lines on a connection: a client first sends <c>hello rts-net VERSION CONTENTHASH NAME</c>; the host answers
 /// <c>welcome PEER</c> or <c>refuse REASON</c>. Once the match starts, the host sends each client its
-/// <see cref="NetSetup.StartMessage"/>. After that a client's lines are its own messages, and the host's lines to a
+/// <see cref="NetSetup.StartMessage"/>, after the map's line (<see cref="NetMap"/>) when the match is played on a
+/// handmade map (issue #429). After that a client's lines are its own messages, and the host's lines to a
 /// client are <c>FROM MESSAGE</c>, its own and the other clients' messages. Messages are passed on before the match
 /// starts too, so the lobby can talk (<see cref="NetChat"/>).
 ///
@@ -34,7 +35,7 @@ namespace Rts.Sim.Net;
 public sealed class TcpHost : INetLink
 {
     /// <summary>The protocol's version: PCs only play together on the same one.</summary>
-    public const int ProtocolVersion = 2;
+    public const int ProtocolVersion = 3; // 3: handmade maps sent before the start (issue #429)
 
     /// <summary>The port a host listens on unless told otherwise.</summary>
     public const int DefaultPort = 27615;
@@ -112,10 +113,20 @@ public sealed class TcpHost : INetLink
             if (setup.Peers != _clients.Count + 1) throw new ArgumentException("The setup must have a peer for the host and each client", nameof(setup));
             _started = true;
             _setup = setup;
-            foreach (var c in _clients) c.Write(setup.StartMessage(c.Peer));
-            foreach (var c in _watchers) c.Write(setup.StartMessage(c.Peer));
+            foreach (var c in _clients) WriteStart(c);
+            foreach (var c in _watchers) WriteStart(c);
         }
         // Still listening: a player whose connection drops can come back.
+    }
+
+    /// <summary>
+    /// Sends a client the match's start: the handmade map first when it is played on one (issue #429), then its start
+    /// message. Under the lock.
+    /// </summary>
+    private void WriteStart(Client c)
+    {
+        if (_setup!.MapMessage is { } map) c.Write(map);
+        c.Write(_setup.StartMessage(c.Peer));
     }
 
     public void Send(string message)
@@ -188,7 +199,7 @@ public sealed class TcpHost : INetLink
                         client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer} watch"));
                         if (_started)
                         {
-                            client.Write(_setup!.StartMessage(client.Peer));
+                            WriteStart(client);
                             foreach (var past in _transcript) client.Write(past);
                         }
                     }
@@ -204,7 +215,7 @@ public sealed class TcpHost : INetLink
                         client = new Client(socket, writer, old.Peer, old.Name, old.Returns + 1);
                         _clients[at] = client;
                         client.Write(string.Create(CultureInfo.InvariantCulture, $"welcome {client.Peer} rejoin {client.Returns}"));
-                        client.Write(_setup!.StartMessage(client.Peer));
+                        WriteStart(client);
                         foreach (var past in _transcript) client.Write(past);
                         _inbox.Enqueue(new NetEvent(client.Peer, null, Back: true));
                     }
@@ -327,6 +338,7 @@ public sealed class TcpJoin : INetLink
     private readonly object _writeLock = new();
     private volatile int _peer;
     private NetSetup? _setup;
+    private Rts.Sim.World.RegionMap? _map;
 
     private TcpJoin(TcpClient socket, StreamReader reader, StreamWriter writer, int peer)
     {
@@ -384,6 +396,12 @@ public sealed class TcpJoin : INetLink
     public bool Lost { get; private set; }
 
     /// <summary>
+    /// Why this PC cannot play the match the host started (issue #429: the handmade map did not come whole, or is not
+    /// the one the match names), or null. Set with <see cref="Lost"/>.
+    /// </summary>
+    public string? Problem { get; private set; }
+
+    /// <summary>
     /// Above 0 when this player is coming back to a match in progress after a lost connection (issue #400): which
     /// time back it is (1 for the first), for <see cref="LockstepSession"/>'s constructor. 0 when joining a lobby.
     /// </summary>
@@ -399,6 +417,7 @@ public sealed class TcpJoin : INetLink
     public NetSetup? TryStart()
     {
         if (_setup != null) return _setup;
+        if (Problem != null) return null; // this PC cannot play the match (see Problem)
         while (_lines.TryDequeue(out var line))
         {
             if (line == null)
@@ -407,9 +426,26 @@ public sealed class TcpJoin : INetLink
                 return null;
             }
             if (line.StartsWith("welcome ", StringComparison.Ordinal)) _peer = int.Parse(line[8..].Split(' ')[0], CultureInfo.InvariantCulture);
+            else if (NetMap.IsMapLine(line))
+            {
+                // The handmade map the match is played on (issue #429), just before the start message.
+                try { _map = NetMap.Read(line).Map; }
+                catch (FormatException e) { Problem = e.Message; }
+            }
             else if (line.StartsWith("start ", StringComparison.Ordinal))
             {
-                var (peer, setup) = NetSetup.ParseStart(line);
+                NetSetup setup;
+                int peer;
+                try { (peer, setup) = NetSetup.ParseStart(line, _map); }
+                catch (FormatException e)
+                {
+                    // A map that never came or is not the one the match names: this PC cannot play it.
+                    Problem ??= e.Message;
+                    Lost = true;
+                    Dispose();
+                    return null;
+                }
+                _map = null; // kept by the setup now
                 _peer = peer;
                 _setup = setup;
                 return setup;

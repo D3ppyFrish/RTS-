@@ -158,6 +158,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   and lies idle. It never sells a good it is short on, and never trades a good back the other way within 90 seconds,
   so it does not buy and sell the same goods at a loss. Hard lays the market out like the rest of its town and trades
   only while its town is calm. Classic never does.
+- **Market orders** (issue #433; `MarketOrderCommand`, `AutomationSystem.Market.cs`, `MarketOrderTests`): instead of
+  clicking lot by lot, set standing orders on the market's panel: per good it trades, **buy below** a level and **sell
+  above** one (0 is off for each; a sell level under the buy level is raised to it, so an order never buys back what it
+  sold), and one **gold to keep** that buy orders never spend below. Orders are per player, shared by all their markets.
+  Every 6 seconds, if you have a finished market not stalled by saboteurs (the one with the lowest id), automation trades
+  there through the same command a click gives, at most one sale and then one purchase: it **sells** a lot of the good
+  furthest over its sell level, while you would still keep at least that level after it and its price level is 80% or
+  more; it **buys** a lot of the good furthest under its buy level, while its price level is 150% or less and the gold left
+  after paying stays at or above the gold to keep. So orders lean on the market only gently: once a price nears its cap
+  they trade about a lot a settling time (15 seconds). The panel's levels step through 50, 100, 200, 400 and 800 to buy,
+  200, 400, 800, 1,500 and 3,000 to sell, and 50, 100, 200, 500 and 1,000 gold to keep. Computer players keep their own
+  market play. All numbers are first guesses for playtesting.
 - **Quarries and mines** (`WorkCommand`, kind `quarry` in `data/buildings.json`, #50): buildings workers work, like
   a farm, for goods that never run out, wherever they stand. A quarry (5 by 5, 60 wood) takes three workers, each
   bringing 5 stone every 10 seconds of work; a mine (5 by 5, 60 wood and 40 stone, needs Smelting) takes two, each
@@ -4489,8 +4501,8 @@ match a side for each start (the rivals are added or taken away to fit), and the
 start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
 loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the
 map and its hash (`map NAME HASH`, `CommandLog.MapName`/`MapHash`), and replays and saved games load it from the maps
-folder (`CommandLog.MapLoader`, set by `game/scripts/Maps.cs`), refusing it if it has been changed since. Networked
-matches are played on generated maps for now.
+folder (`CommandLog.MapLoader`, set by `game/scripts/Maps.cs`), refusing it if it has been changed since. A
+networked match can be played on one too: the host sends the map to everyone who joins (see Multiplayer).
 
 ## Multiplayer
 
@@ -4504,6 +4516,15 @@ and only the players' orders travel, so a match of thousands of units sends a fe
   and `:port` if not the usual one) takes a rival's side, in order; computer players keep the rest, run on the host.
   The host's **Start match** starts it for everyone. A PC with a different version of the game or different game data
   (`ContentDb.Hash`) is turned away, and so is one that comes once the match has started or is full.
+- **Handmade maps** (issue #429; `NetMap`, `NetSetup.Map`/`MapMessage`): Host match works with a handmade map picked in
+  the start screen's Map list, as alone: a side for each of its starts. Others need not have the map. When the match
+  starts, the host sends each PC the map itself, just before its start message, as one line (`map NAME HASH DATA`: the
+  map file deflated and in base64), and again to a player who rejoins or a spectator who comes late. Every PC plays on
+  the map it was sent, checked against the hash in the match's header; one whose map came damaged, or is not the map
+  the header names, cannot play and says so ("Could not play the host's match: …"). A joining PC keeps the map in its
+  maps folder, so it can watch the replay and play the map again; if it already has a different map of that name, it
+  keeps its own and plays on the host's for this match (its replay then needs the host's map). The protocol's version
+  went up to 3 with this, so an older game is turned away.
 - **Turns**: the match runs in turns of 4 ticks (`LockstepSession.TicksPerTurn`, a fifth of a second). The orders your
   players give go out as your batch for the turn 2 ahead (`InputDelay`), so an order takes effect 0.4 to 0.6 seconds
   after you give it, and a turn starts only once every PC's batch for it is in. Its orders are then carried out at the
@@ -4555,7 +4576,9 @@ and only the players' orders travel, so a match of thousands of units sends a fe
 The host passes every message on: clients connect only to it (TCP, one line a message). There is no Steam or relay
 server yet, so the host's port must be reachable (on a home network, the same network or a forwarded port).
 `scripts/net-match.sh` plays computer players across processes over localhost with the match runner and checks every
-PC ends on the same state hash (CI runs it with three PCs and four players); `scripts/ui-net-screenshots.sh` has two
+PC ends on the same state hash (CI runs it with three PCs and four players, and again on a handmade map the host
+sends, `--net-map=FILE`, made by `--make-map=FILE`); `scripts/ui-netmap-screenshots.sh` has two game windows play a
+handmade map only the host has (`--net-map=NAME`) and checks the client kept it; `scripts/ui-net-screenshots.sh` has two
 game windows play each other, pause and play on; `scripts/ui-rejoin-screenshots.sh` has the client quit, a new
 window rejoin under the same name and catch up, and both pause on the same state.
 
