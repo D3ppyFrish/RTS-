@@ -39,7 +39,7 @@ public static class LowPolyMesher
         BlockInfo.IsSolid(t) && !StructureDetail.IsDetailed(t) && !BlockInfo.IsBush(t) && t != BlockType.CharredWood;
 
     /// <summary>How far a vertex may be nudged (blocks), across and up.</summary>
-    private const float JitterXz = 0.1f, JitterY = 0.17f;
+    private const float JitterXz = 0.28f, JitterY = 0.17f;
 
     /// <summary>Blocks across a swell of the ground, and a patch of its colour.</summary>
     private const int SwellSize = 5, PatchSize = 7;
@@ -50,6 +50,9 @@ public static class LowPolyMesher
     [ThreadStatic] private static bool[]? _solid;
     [ThreadStatic] private static bool[]? _pinned;
     [ThreadStatic] private static Vector3[]? _cell;
+    [ThreadStatic] private static Vector3[]? _smooth;
+    /// <summary>Per cell: 0 no vertex, 1 a vertex free to move, 2 a vertex held (beside a building, tree or bush).</summary>
+    [ThreadStatic] private static byte[]? _state;
 
     private static int Pad(int x, int y, int z) => ((y + 1) * P + (z + 1)) * P + (x + 1);
     private static int Cell(int x, int y, int z) => ((y + 1) * C + (z + 1)) * C + (x + 1);
@@ -63,6 +66,9 @@ public static class LowPolyMesher
         var solid = _solid ??= new bool[P * P * P];
         var pinned = _pinned ??= new bool[P * P * P];
         var cell = _cell ??= new Vector3[C * C * C];
+        var smooth = _smooth ??= new Vector3[C * C * C];
+        var state = _state ??= new byte[C * C * C];
+        Array.Clear(state);
         bool any = false;
         for (int i = 0; i < P * P * P; i++)
         {
@@ -103,17 +109,62 @@ public static class LowPolyMesher
                 n++;
             }
             var p = sum / n;
-            if (!pin)
+            int ci = Cell(x, y, z);
+            state[ci] = (byte)(pin ? 2 : 1);
+            cell[ci] = new Vector3(x + 0.5f + p.X, y + 0.5f + p.Y, z + 0.5f + p.Z);
+        }
+
+        // Straighten the zigzag of steps that run across the block grid: each vertex drawn toward the middle of
+        // the vertices round it (across, not up), twice. Vertices on the chunk's edge are left as they are, as the
+        // chunk beside it leaves them, so the two meet.
+        for (int pass = 0; pass < 3; pass++)
+        {
+            for (int y = 0; y < S - 1; y++)
+            for (int z = 0; z < S - 1; z++)
+            for (int x = 0; x < S - 1; x++)
             {
-                int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
-                uint h = Hash(wx, wy, wz);
-                p.X += ((h & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
-                p.Z += ((h >> 8 & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
-                // Gentle swells a few blocks across, so flat land breaks into broad facets, not grit.
-                p.Y += (Noise(wx, wz, SwellSize, 0x1234u) - 0.5f) * 2f * JitterY + ((h >> 16 & 0xFF) / 255f - 0.5f) * 0.04f;
-                p = p.Clamp(new Vector3(0.05f, 0.05f, 0.05f), new Vector3(0.95f, 0.95f, 0.95f));
+                int ci = Cell(x, y, z);
+                if (state[ci] != 1) continue;
+                float sx = 0, sz = 0;
+                int m = 0;
+                for (int d = 0; d < 6; d++)
+                {
+                    int j = Cell(x + (d == 0 ? 1 : d == 1 ? -1 : 0), y + (d == 2 ? 1 : d == 3 ? -1 : 0), z + (d == 4 ? 1 : d == 5 ? -1 : 0));
+                    if (state[j] == 0) continue;
+                    sx += cell[j].X;
+                    sz += cell[j].Z;
+                    m++;
+                }
+                if (m == 0) continue;
+                var c = cell[ci];
+                float nx = Mathf.Lerp(c.X, sx / m, 0.5f), nz = Mathf.Lerp(c.Z, sz / m, 0.5f);
+                smooth[ci] = new Vector3(Mathf.Clamp(nx, x + 0.55f, x + 1.45f), c.Y, Mathf.Clamp(nz, z + 0.55f, z + 1.45f));
             }
-            cell[Cell(x, y, z)] = new Vector3(x + 0.5f + p.X, y + 0.5f + p.Y, z + 0.5f + p.Z);
+            for (int y = 0; y < S - 1; y++)
+            for (int z = 0; z < S - 1; z++)
+            for (int x = 0; x < S - 1; x++)
+            {
+                int ci = Cell(x, y, z);
+                if (state[ci] == 1) cell[ci] = smooth[ci];
+            }
+        }
+
+        // Then the small, fixed nudges by place in the world.
+        for (int y = -1; y < S; y++)
+        for (int z = -1; z < S; z++)
+        for (int x = -1; x < S; x++)
+        {
+            int ci = Cell(x, y, z);
+            if (state[ci] != 1) continue;
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            uint h = Hash(wx, wy, wz);
+            var p = cell[ci] - new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
+            p.X += ((h & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
+            p.Z += ((h >> 8 & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
+            // Gentle swells a few blocks across, so flat land breaks into broad facets, not grit.
+            p.Y += (Noise(wx, wz, SwellSize, 0x1234u) - 0.5f) * 2f * JitterY + ((h >> 16 & 0xFF) / 255f - 0.5f) * 0.04f;
+            p = p.Clamp(new Vector3(0.05f, 0.05f, 0.05f), new Vector3(0.95f, 0.95f, 0.95f));
+            cell[ci] = new Vector3(x + 0.5f + p.X, y + 0.5f + p.Y, z + 0.5f + p.Z);
         }
 
         // A quad round each face between ground and open space that belongs to this chunk.
@@ -201,7 +252,12 @@ public static class LowPolyMesher
         var c = ChunkMesher.ColorOf(block);
         float steep = Mathf.Clamp((0.72f - up) / 0.32f, 0f, 1f);
         if (block is BlockType.Grass or BlockType.Farmland)
-            c = c.Lerp(new Color(0.5f, 0.38f, 0.24f), steep * 0.85f);
+        {
+            // A step of a block or so stays grassy, a shade darker; only real banks and cliffs show bare earth.
+            float bare = Mathf.Clamp((0.3f - up) / 0.3f, 0f, 1f);
+            c = c * (1f - 0.12f * steep);
+            c = c.Lerp(new Color(0.5f, 0.38f, 0.24f), bare * 0.85f);
+        }
         else if (block is BlockType.Sand)
             c = c.Lerp(new Color(0.72f, 0.62f, 0.42f), steep * 0.6f);
         else if (block is BlockType.Gloom)
