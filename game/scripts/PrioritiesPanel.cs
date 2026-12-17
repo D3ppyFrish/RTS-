@@ -54,9 +54,9 @@ public partial class PrioritiesPanel : PanelContainer
         header.AddChild(title);
         header.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         _cover = new Button { Text = "Take cover", ToggleMode = true, FocusMode = FocusModeEnum.None, Name = "prio_take_cover" };
-        _cover.TooltipText = "Take cover: an automatic worker that sees an enemy fighter near it drops its work and waits at your " +
-                             "nearest safe town hall or storehouse, then goes back once it has been safe for 10 seconds; " +
-                             "nobody is sent to work by an enemy. Workers you send to work yourself stay at it.";
+        _cover.TooltipText = "Take cover: an automatic worker that sees an enemy fighter near it drops its work and waits\n" +
+                             "at your nearest safe town hall or storehouse, then goes back once it has been safe for 10 seconds.\n" +
+                             "Nobody is sent to work by an enemy. Workers you send to work yourself stay at it.";
         _cover.Pressed += _control.ToggleTakeCover;
         header.AddChild(_cover);
         var close = new Button { Text = "Close  [Ctrl+J]", FocusMode = FocusModeEnum.None, Name = "prio_close" };
