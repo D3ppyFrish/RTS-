@@ -87,7 +87,7 @@ wait 5
 clickworld 395,g,303 right
 ticks 4
 print
-ticks 2400
+ticks 4000
 print
 camera 393,300 20 50 30
 wait 5
