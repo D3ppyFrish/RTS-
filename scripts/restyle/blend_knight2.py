@@ -1,6 +1,5 @@
 """The knight, modelled from scratch in Blender (bpy) and voxelised there into the game's VOXC format
-(game/scripts/Detail/Sculpted.Imported.cs), shaded like pixel art: four tones per material, light on top,
-shade below, a dark line where a detail meets what it sits on, mail in a checker. Magenta tones are drawn in
+(game/scripts/Detail/Sculpted.Imported.cs), in flat colours (the game's lighting shades them), mail in a checker. Magenta tones are drawn in
 the owner's colour. Faces -Y in Blender (+z in the model).
 Usage: python3 blend_knight2.py OUT.vox.gz [HEIGHT=64] [preview.png]"""
 import sys, math, gzip, struct, bpy, bmesh, numpy as np
@@ -159,19 +158,10 @@ def nb(a, dx, dy, dz, fill=0):
     r = np.full_like(a, fill); xs = slice(max(dx, 0), X + min(dx, 0)); ys = slice(max(dy, 0), Y + min(dy, 0)); zs = slice(max(dz, 0), Z + min(dz, 0))
     xd = slice(max(-dx, 0), X + min(-dx, 0)); yd = slice(max(-dy, 0), Y + min(-dy, 0)); zd = slice(max(-dz, 0), Z + min(-dz, 0))
     r[xd, yd, zd] = a[xs, ys, zs]; return r
-T = np.ones(M.shape, np.int8)                                  # 0 light, 1 base, 2 shade, 3 deep
-T[filled & (nb(M, 0, 1, 0) == 0)] = 0                          # open above: catches the light
-T[filled & (nb(M, 0, -1, 0) == 0) & (nb(M, 0, 1, 0) > 0)] = 2  # open below: in shade
-edge = np.zeros(M.shape, bool)                                 # a detail's outline on what it sits on
-for d in ((1,0,0), (-1,0,0), (0,1,0), (0,-1,0), (0,0,1), (0,0,-1)):
-    nm, npo = nb(M, *d), nb(P, *d)
-    edge |= filled & (nm > 0) & (nm != M) & (npo > P)
-T[edge] = 3
+# Flat colours: the game's own lighting gives the light and shade. Only mail keeps a pattern, its rings in a checker.
+T = np.ones(M.shape, np.int8)
 mail = M == NAMES.index('mail') + 1
-T[mail & ~edge & ((np.indices(M.shape).sum(0) % 2) == 1)] = 2  # mail: rings in a checker
-# a little grain on big plain areas
-g = (np.indices(M.shape) * np.array([7, 3, 5])[:, None, None, None]).sum(0) % 17
-T[filled & (T == 1) & (g == 0)] = 2
+T[mail & ((np.indices(M.shape).sum(0) % 2) == 1)] = 2
 def ramp(rgb):
     return [tuple(min(255, int(c * f)) for c in rgb) for f in (1.22, 1.0, 0.78, 0.58)]
 TEAM = [(255, 0, 255), (214, 0, 214), (168, 0, 168), (124, 0, 124)]
