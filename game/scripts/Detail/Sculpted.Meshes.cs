@@ -28,6 +28,10 @@ public static partial class Sculpted
         Mesh = new MeshFiles(nearMesh, middleMesh),
     };
 
+    /// <summary>The low-poly unit <paramref name="name"/> from <c>game/models/lowpoly</c>.</summary>
+    private static RigDef Low(string name, float stride = 1.2f, float bob = 1f) =>
+        MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob);
+
     /// <summary>
     /// The triangles at <paramref name="path"/> as one mesh per part: each triangle in the part
     /// <paramref name="part"/> gives the voxel of <paramref name="g"/> at its middle (all in one without it), placed as

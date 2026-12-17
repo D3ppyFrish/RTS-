@@ -8,9 +8,9 @@ Writes, in the same coordinates (the file's voxels: x across, y up, z to the fro
   OUT.msh.gz       the low-poly mesh, about TRIS triangles, one flat colour per triangle;
   OUT_lite.msh.gz  a lighter one, about TRIS * 0.4 triangles, for the middle distance.
 MSHC: "MSHC", int32 triangle count, then per corner 3 float32 (position) and 4 bytes (R, G, B, A); A = 0 is the
-owner's colour, R its shade. Colours are sorted into a small palette (magenta is the team's).
+owner's colour, R its shade. Colours are grouped into a small palette (magenta is the team's).
 
-Usage: meshy-lowpoly.py MODEL.glb OUT [HEIGHT=64] [TRIS=3000]"""
+Usage: meshy-lowpoly.py MODEL.glb OUT [HEIGHT=64] [TRIS=3000] [COLOURS=12]"""
 import sys, gzip, struct, colorsys, math
 import numpy as np, bpy, bmesh, fast_simplification
 from mathutils import Vector
@@ -19,6 +19,7 @@ from mathutils.bvhtree import BVHTree
 src, out = sys.argv[1], sys.argv[2]
 HEIGHT = int(sys.argv[3]) if len(sys.argv) > 3 else 64
 TRIS = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
+COLOURS = int(sys.argv[5]) if len(sys.argv) > 5 else 12
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
@@ -30,17 +31,6 @@ W, H = img.size; px = np.array(img.pixels[:], np.float32).reshape(H, W, 4)[..., 
 bm0 = bmesh.new(); bm0.from_mesh(obj.data); bmesh.ops.triangulate(bm0, faces=bm0.faces[:]); bm0.faces.ensure_lookup_table()
 uvl = bm0.loops.layers.uv.active; tree = BVHTree.FromBMesh(bm0)
 
-# The palette: what each texture colour is, and how it is drawn (None: the owner's colour).
-PAL = {1: None, 2: (222, 164, 38), 3: (110, 70, 40), 4: (150, 158, 176), 5: (96, 104, 122), 6: (226, 210, 176), 7: (30, 28, 36)}
-def cls(rgb):
-    h, s, v = colorsys.rgb_to_hsv(*rgb)
-    if h > 0.85 and s > 0.4: return 1            # magenta: the owner's colour
-    if 0.07 < h < 0.16 and s > 0.4 and v > 0.80: return 2   # gold
-    if 0.07 < h < 0.16 and s > 0.4: return 3     # leather
-    if 0.07 < h < 0.16: return 6                 # cream
-    if v >= 0.62: return 4                       # steel
-    if v >= 0.33: return 5                       # dark steel
-    return 7                                     # black
 def colour_at(p):
     """The texture's colour on the original model nearest point p."""
     loc, nrm, idx, d = tree.find_nearest(p)
@@ -51,6 +41,29 @@ def colour_at(p):
     w1 = (d11 * d20 - d01 * d21) / den; w2 = (d00 * d21 - d01 * d20) / den; w0 = 1 - w1 - w2
     uv = f.loops[0][uvl].uv * w0 + f.loops[1][uvl].uv * w1 + f.loops[2][uvl].uv * w2
     return px[min(H - 1, max(0, int(uv.y * H))), min(W - 1, max(0, int(uv.x * W)))]
+
+# The palette: the owner's colour (1: magenta, the crimson Meshy sometimes paints for it) and the model's own
+# colours, grouped into a few (k-means over the texture where the surface uses it).
+def team(rgb):
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    return s > 0.45 and v > 0.25 and (h > 0.86 or h < 0.012)
+rng = np.random.default_rng(1)
+sample = []
+for idx in rng.integers(0, len(bm0.faces), 6000):
+    f = bm0.faces[int(idx)]; w = rng.dirichlet((1, 1, 1))
+    c = colour_at(sum((l.vert.co * float(w[k]) for k, l in enumerate(f.loops)), Vector()))
+    if not team(c): sample.append(c)
+sample = np.array(sample, np.float32)
+K = min(COLOURS, len(sample))
+cent = sample[rng.choice(len(sample), K, replace=False)]
+for _ in range(25):
+    lab = ((sample[:, None] - cent[None]) ** 2).sum(-1).argmin(1)
+    cent = np.array([sample[lab == k].mean(0) if (lab == k).any() else cent[k] for k in range(K)])
+PAL = {1: None}
+for k in range(K): PAL[k + 2] = tuple(int(round(min(1, max(0, x)) * 255)) for x in cent[k])
+def cls(rgb):
+    if team(rgb): return 1
+    return int(((cent - np.asarray(rgb, np.float32)) ** 2).sum(-1).argmin()) + 2
 
 V = np.array([v.co[:] for v in bm0.verts]); F = np.array([[l.vert.index for l in f.loops] for f in bm0.faces])
 lo, hi = V.min(0), V.max(0)
@@ -71,8 +84,8 @@ for i in range(N[0]):
             loc, nrm, idx, d = tree.find_nearest(p)
             if loc is not None and (p - loc).dot(nrm) < 0 and d < 3 * vs:
                 cells[i, k, N[1] - 1 - j] = cls(colour_at(p))
-VOXPAL = [(255, 0, 255) if PAL[c] is None else PAL[c] for c in range(1, 8)]
-data = b'VOXC' + struct.pack('<4i', X, Y, Z, 7) + b''.join(bytes(c) for c in VOXPAL) + cells.transpose(2, 1, 0).tobytes()
+VOXPAL = [(255, 0, 255) if PAL[c] is None else PAL[c] for c in range(1, len(PAL) + 1)]
+data = b'VOXC' + struct.pack('<4i', X, Y, Z, len(VOXPAL)) + b''.join(bytes(c) for c in VOXPAL) + cells.transpose(2, 1, 0).tobytes()
 with open(out + '.vox.gz', 'wb') as fh, gzip.GzipFile(fileobj=fh, mode='wb', mtime=0) as g: g.write(data)
 print('voxels', int((cells > 0).sum()), (X, Y, Z))
 
@@ -102,6 +115,6 @@ def write(target, path):
         rgba = bytes((215, 0, 0, 0)) if c is None else bytes((*c, 255))
         for k in range(3): body += pos[t, k].tobytes() + rgba
     with open(path, 'wb') as fh, gzip.GzipFile(fileobj=fh, mode='wb', mtime=0) as g: g.write(bytes(body))
-    print(path, len(tri), 'triangles', np.bincount(cl, minlength=8)[1:])
+    print(path, len(tri), 'triangles', np.bincount(cl, minlength=len(PAL) + 1)[1:])
 write(TRIS, out + '.msh.gz')
 write(int(TRIS * 0.4), out + '_lite.msh.gz')

@@ -50,18 +50,18 @@ public static partial class Sculpted
     // Built on first use: static fields are set in the order they are written, and these use ones further down.
     private static Dictionary<string, RigDef> MakeRigs() => new()
     {
-        ["knight"] = MeshRig("res://models/lowpoly/knight.vox.gz", "res://models/lowpoly/knight.msh.gz",
-            "res://models/lowpoly/knight_lite.msh.gz"), // designed with Meshy AI, low-poly (Sculpted.Meshes)
-        // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
-        // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
-        ["worker"] = ImportedRig("res://models/sauce/worker.vox.gz"),
-        ["foreman"] = ImportedRig("res://models/sauce/foreman.vox.gz"),
-        ["militia"] = ImportedRig("res://models/sauce/militia.vox.gz"),
-        ["spearman"] = ImportedRig("res://models/sauce/spearman.vox.gz"),
-        ["pathfinder"] = ImportedRig("res://models/sauce/pathfinder.vox.gz"),
-        ["archer"] = ImportedRig("res://models/sauce/archer.vox.gz"),
+        // The low-poly Settlers (Sculpted.Meshes): designed with Meshy AI, cut down and painted flat. The shared base
+        // units' models are the Settlers' look: other factions have their own ("orcs/spearman" and the rest, see
+        // UnitModels.ForFaction).
+        ["knight"] = Low("knight"),
+        ["worker"] = Low("worker"),
+        ["foreman"] = Low("foreman"),
+        ["militia"] = Low("militia"),
+        ["spearman"] = Low("spearman"),
+        ["pathfinder"] = Low("pathfinder"),
+        ["archer"] = Low("archer"),
         ["rider"] = ImportedRig("res://models/rider.vox.gz", stride: 1.6f, bob: 1.5f),
-        ["mage"] = ImportedRig("res://models/sauce/mage.vox.gz"),
+        ["mage"] = Low("mage"),
         ["battle_mage"] = ImportedRig("res://models/battle_mage.vox.gz"),
         ["longbowman"] = ImportedRig("res://models/sauce/longbowman.vox.gz"),
         ["ranger"] = ImportedRig("res://models/ranger.vox.gz"),
@@ -70,7 +70,7 @@ public static partial class Sculpted
         ["tunneller"] = ImportedRig("res://models/tunneller.vox.gz"),
         ["demolisher"] = ImportedRig("res://models/demolisher.vox.gz"),
         ["battle_priest"] = ImportedRig("res://models/battle_priest.vox.gz"),
-        ["healer"] = ImportedRig("res://models/sauce/healer.vox.gz"),
+        ["healer"] = Low("healer"),
         // The seer came untextured; its colours were painted after Sawyer's reference picture, the crystal lit.
         ["seer"] = LitImportedRig("res://models/seer.vox.gz", Color.Color8(238, 246, 250)),
         // The rest of the Settlers restyled by hand to match Sawyer's models (issue #303): each is kitbashed from the
