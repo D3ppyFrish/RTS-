@@ -190,6 +190,32 @@ public class CoverTests
     }
 
     [Fact]
+    public void AfterAMinuteAWorkerGoesBackToOtherWorkWhileTheDangerStays()
+    {
+        var (sim, hall, farm, worker) = Town();
+        var second = Place(sim, 0, "farm", 8, 24);
+        RunUntil(sim, () => Farming(sim, worker), 30 * Tps, "the worker to farm");
+        Assert.Equal(farm.Id, sim.Units.JobTarget[At(sim, worker)]);
+        Raider(sim, sim.Tick, farm.X + 3, farm.MaxZ + 4);
+        RunUntil(sim, () => Covering(sim, worker), 2 * Tps, "the worker to take cover");
+        RunUntil(sim, () => !Covering(sim, worker), AutomationSystem.MaxCoverTicks + 5 * Tps, "the worker to give up waiting");
+        RunUntil(sim, () => Farming(sim, worker), 30 * Tps, "the worker to farm the other farm");
+        Assert.Equal(second.Id, sim.Units.JobTarget[At(sim, worker)]);
+        _ = hall;
+    }
+
+    [Fact]
+    public void AWolfGoingAfterTheWorkerSendsItToCover()
+    {
+        var (sim, _, farm, worker) = Town();
+        RunUntil(sim, () => Farming(sim, worker), 30 * Tps, "the worker to farm");
+        int i = At(sim, worker);
+        sim.SpawnUnit(Simulation.WildPlayer, "wolf", sim.Units.X[i].FloorToInt() + 3, sim.Units.Z[i].FloorToInt());
+        RunUntil(sim, () => Covering(sim, worker), 5 * Tps, "the worker to run from the wolf");
+        _ = farm;
+    }
+
+    [Fact]
     public void TakeCoverRoundTripsThroughTheLog()
     {
         var log = new CommandLog { Seed = 5, SizeX = 64, SizeY = 32, SizeZ = 64, Ticks = 100 };

@@ -1047,11 +1047,13 @@ its commands played back ends the same. An order of the player's always comes fi
   `AutomationSystem.Cover.cs`): on from the start for every player, computer players too. Once a second an automatic
   worker (not one the player holds, not aboard a ship, not running away, not called to arms by a bell) looks for
   danger: an enemy fighter the player can see within 10 columns and 6 levels of it (`DangerRadius`, `DangerHeight`;
-  not workers, caravans, carts, wild game, beaten monsters or a neutral city-state's guards; wild monsters count).
+  not workers, caravans, carts, wild game, beaten monsters or a neutral city-state's guards; a wild monster counts only
+  while it is going after something, so a pack at home by its den is left be).
   Finding one, it drops its job, keeps what it carries, and walks to the player's nearest finished storage building
   (a town hall or a storehouse) with no danger within 10 columns of it, and waits there, **taking cover**. Once no
   danger has been near it, nor near the place it ran from, for 10 seconds (`AllClearTicks`), it goes back to work by
-  itself. A shelter that comes under attack sends it on to the next safe one (at most every 3 seconds); with nowhere
+  itself; after a minute under cover (`MaxCoverTicks`) it goes back once none has been near it alone, and keeps away
+  from the place it ran from for a minute. A shelter that comes under attack sends it on to the next safe one (at most every 3 seconds); with nowhere
   safe it carries on as it would have. While take cover is on, automation sends no worker to a site, farm, smelter,
   workshop, storehouse or quarry with a danger within 10 columns of it, nor to gather within 10 columns of one. Any
   order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever

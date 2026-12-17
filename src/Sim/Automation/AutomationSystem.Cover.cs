@@ -13,7 +13,8 @@ namespace Rts.Sim.Automation;
 /// <see cref="IsDanger"/>). Finding one, it drops its job (keeping what it carries) and walks to the nearest finished
 /// storage building of theirs (a town hall, a storehouse) with no danger within <see cref="DangerRadius"/> columns of
 /// it, and waits there: it is <em>taking cover</em>. Once no danger has been near it, nor near the place it ran from,
-/// for <see cref="AllClearTicks"/>, it goes back to work on its own. If its shelter comes under attack it moves on to
+/// for <see cref="AllClearTicks"/>, it goes back to work on its own; after <see cref="MaxCoverTicks"/> it goes back once
+/// none has been near it alone, and keeps away from the place it ran from for a while. If its shelter comes under attack it moves on to
 /// the next safe one (at most once every <see cref="ReshelterTicks"/>); with nowhere safe to go it stays and does as
 /// it would have done anyway. Any order of the player's to it ends its cover, and a worker the player sends to work
 /// keeps at that work whatever danger comes, until it is done and looks for work of its own again.
@@ -32,6 +33,12 @@ public sealed partial class AutomationSystem
     public const int DangerHeight = 6;
     /// <summary>Ticks without a danger near a worker taking cover (and near where it ran from) before it goes back to work.</summary>
     public const int AllClearTicks = 10 * Tps;
+    /// <summary>
+    /// Longest a worker waits under cover for the place it ran from to be clear (a den whose beasts went home there,
+    /// say): after this it goes back to work once no danger is near it, keeping away from that place for
+    /// <see cref="AvoidTicks"/>.
+    /// </summary>
+    public const int MaxCoverTicks = 60 * Tps;
     /// <summary>Least ticks between a worker's moves from one shelter to another.</summary>
     public const int ReshelterTicks = 3 * Tps;
 
@@ -39,7 +46,7 @@ public sealed partial class AutomationSystem
     private sealed class Cover
     {
         public int FromX, FromZ, Shelter;
-        public long Moved, LastDanger;
+        public long Since, Moved, LastDanger, LastNear;
     }
 
     // By worker id.
@@ -78,13 +85,15 @@ public sealed partial class AutomationSystem
     /// <summary>
     /// True if unit t is a danger to the player's workers: an enemy of theirs (no truce) that is up, not aboard a ship and
     /// not beaten, that can fight (it deals damage and is no worker, caravan, cart or wild game), and is not a neutral
-    /// city-state's guard, who leaves workers alone. Wild monsters count. Whether the player sees it is apart.
+    /// city-state's guard, who leaves workers alone. A wild monster counts only while it is going after something (a
+    /// pack at home by its den is left be, or nobody would work near a den). Whether the player sees it is apart.
     /// </summary>
     private bool IsDanger(int player, int t)
     {
         var u = U;
         if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || u.Owner[t] == player || !_sim.Truces.Hostile(player, u.Owner[t])) return false;
-        if (u.Town[t] != 0 && u.Owner[t] == Simulation.WildPlayer) return false; // a neutral city-state's guard
+        if (u.Owner[t] == Simulation.WildPlayer && (u.Town[t] != 0 || u.Target[t] == 0 && u.TargetBuilding[t] == 0))
+            return false; // a neutral city-state's guard, or a beast going after nothing
         var def = _sim.Content.Units[u.Def[t]];
         return def.Damage > 0 && !def.IsGame && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler);
     }
@@ -151,11 +160,16 @@ public sealed partial class AutomationSystem
         bool near = DangerNear(owner, x, y, z);
         if (covering)
         {
+            if (near) cover!.LastNear = tick;
             if (near || DangerNear(owner, cover!.FromX, y, cover.FromZ)) cover!.LastDanger = tick;
             var shelter = Buildings.Get(cover!.Shelter);
             bool lost = shelter == null || shelter.Owner != owner || !shelter.Active;
-            if (!lost && tick - cover.LastDanger >= AllClearTicks)
+            bool clear = tick - cover.LastDanger >= AllClearTicks
+                         || tick - cover.Since >= MaxCoverTicks && tick - cover.LastNear >= AllClearTicks;
+            if (!lost && clear)
             {
+                // Waited out, with danger still where it ran from: it keeps away from there for a while.
+                if (tick - cover.LastDanger < AllClearTicks) KeepAway(id, cover.FromX, cover.FromZ, tick);
                 EndCover(i);
                 return false;
             }
@@ -169,7 +183,7 @@ public sealed partial class AutomationSystem
         if (!near) return false;
         var refuge = Shelter(owner, x, z, 0);
         if (refuge == null || refuge.ColumnDistance(x, z) <= 1) return false; // nowhere safe, or already there
-        cover = new Cover { FromX = x, FromZ = z, LastDanger = tick };
+        cover = new Cover { FromX = x, FromZ = z, Since = tick, LastDanger = tick, LastNear = tick };
         if (!Send(i, refuge, cover)) return false;
         _cover[id] = cover;
         return true;
@@ -185,6 +199,14 @@ public sealed partial class AutomationSystem
         try { Issue(new MoveCommand(U.Owner[i], new[] { U.Id[i] }, sx, sz, sy)); }
         finally { _sheltering = false; }
         return true;
+    }
+
+    /// <summary>The worker (by id) keeps away from the ground round (x, z) for <see cref="AvoidTicks"/>, as after a failed job.</summary>
+    private void KeepAway(int id, int x, int z, long tick)
+    {
+        if (!_misses.TryGetValue(id, out var m)) _misses[id] = m = new Misses();
+        if (m.Areas.Count >= MaxAvoidedAreas) m.Areas.RemoveAt(0);
+        m.Areas.Add((x, z, tick + AvoidTicks));
     }
 
     /// <summary>Worker i's cover is over: automation takes it over again at its next turn.</summary>
