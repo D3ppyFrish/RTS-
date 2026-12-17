@@ -233,13 +233,22 @@ public sealed class CommandLog
     /// A fresh simulation set up for this match, with the game's own data unless given other content.
     /// Throws if the log was recorded with different data, which would not replay the same.
     /// </summary>
-    public Simulation CreateSimulation(ContentDb? content = null)
+    public Simulation CreateSimulation(ContentDb? content = null) => CreateSimulation(content, null);
+
+    /// <summary>
+    /// As <see cref="CreateSimulation(ContentDb?)"/>, on <paramref name="map"/> in place of the maps folder's when the log
+    /// is played on a handmade map (a networked match's, sent by its host: issue #429). The map must be the one the
+    /// header names by its hash.
+    /// </summary>
+    public Simulation CreateSimulation(ContentDb? content, Rts.Sim.World.RegionMap? map)
     {
         content ??= ContentDb.Default;
         if (ContentHash is { } hash && hash != content.Hash)
             throw new InvalidOperationException(
                 $"This match was played with different game data (content {hash:x16}, this game has {content.Hash:x16})");
-        var map = LoadMap();
+        if (map != null && (MapName == null || map.ComputeHash() != MapHash))
+            throw new InvalidOperationException(MapName == null ? "This match is played on a generated map" : $"The map given is not the map {MapName} this match is played on");
+        map ??= LoadMap();
         var sim = map != null ? new Simulation(map, content) : new Simulation(Seed, SizeX, SizeY, SizeZ, content, TreeScale, Players);
         sim.Fog = Fog;
         sim.DayNight = DayNight;
@@ -413,6 +422,7 @@ public sealed class CommandLog
                 RepeatCommand rp => string.Create(ci, $"{tick} repeat {rp.PlayerId} {rp.Building} {OnOff(rp.On)}"),
                 SupplyCommand sp => string.Create(ci, $"{tick} supply {sp.PlayerId} {sp.Building} {sp.Good} {sp.Amount}"),
                 ExchangeCommand ex => string.Create(ci, $"{tick} exchange {ex.PlayerId} {ex.Building} {ex.Good} {(ex.Buy ? "buy" : "sell")} {ex.Lots}"),
+                MarketOrderCommand mo => string.Create(ci, $"{tick} market-order {mo.PlayerId} {mo.Good} {mo.BuyBelow} {mo.SellAbove}"),
                 StanceCommand st => string.Create(ci, $"{tick} stance {st.PlayerId} {StanceName(st.Stance)} {Ids(st.Units)}"),
                 ArmyCommand am => string.Create(ci, $"{tick} army {am.PlayerId} {am.Army} {Ids(am.Units)}"),
                 ArmyGoalCommand ag => string.Create(ci, $"{tick} army-goal {ag.PlayerId} {ag.Army} {GoalName(ag.Goal)} {ag.X1} {ag.Z1}{(ag.Goal == ArmyGoal.GuardRoad ? $" {ag.X2} {ag.Z2}" : "")}"),
@@ -649,6 +659,7 @@ public sealed class CommandLog
                                 "sell" => false,
                                 _ => throw new FormatException($"exchange: \"{f[5]}\" should be buy or sell"),
                             }, Int(f[6])),
+                            "market-order" => new MarketOrderCommand(Int(f[2]), Goods.Parse(f[3]), Int(f[4]), Int(f[5])),
                             "guard" => new GuardCommand(Int(f[2]), ParseIds(f[5]), Int(f[3]), Int(f[4])),
                             "rally" => new RallyCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "stance" => new StanceCommand(Int(f[2]), ParseIds(f[4]), ParseStance(f[3])),

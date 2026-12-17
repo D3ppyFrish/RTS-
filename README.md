@@ -288,7 +288,10 @@ under the name of a player whose connection was lost rejoins it (issue #400), as
 does. Spectators (issue #409): `--net-watch=ADDR:PORT` watches the match there, in the match runner (with
 `--watch-after=SECONDS` to come late) and in the game; `NET_WATCHERS=N scripts/net-match.sh` adds N late spectators,
 who must end on the players' hash (CI adds one), and `scripts/ui-watch-screenshots.sh` has a spectator come late,
-catch up, and pause with the players.
+catch up, and pause with the players. Handmade maps (issue #429): the match runner's `--make-map=FILE` writes a small
+playable map, and `--net-host` with `--net-map=FILE` hosts a match on it, sending it to every PC (CI plays one with a
+late spectator); in the game, `--net-host --net-map=NAME` hosts the map NAME from the maps folder, as
+`scripts/ui-netmap-screenshots.sh` does.
 
 ### Scripted input
 
@@ -384,7 +387,10 @@ ores, lava, crystal, ice, farmland and roads are smoothed; buildings, trees, rub
 their voxel look. Water is a triangle pair to a block, its surface lowered a tenth of a block and rolled by
 soft waves in the water shader (vertices on the surface marked in UV.x), each triangle lit as one facet.
 It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
-a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The half-size
+a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
+about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's
+shoulder given up and its foot counted as the ground under it), so a click at the foot of a slope or over
+a pit's rim lands where it looks to. The half-size
 ground below is not built in this look. `--terrain=voxel` brings back the old look (half-size blocks
 near the camera), `--terrain=blocks` whole blocks everywhere.
 

@@ -228,12 +228,16 @@ uniform float voxels_per_m = 32.0;
 uniform float foot_shadow_m = 0.0;
 // A model drawn on its own (not in a MultiMesh) takes its team colour from here; alpha 0 means use the instance's.
 uniform vec4 team_tint = vec4(0.0);
+// Units get some punch (0 for scenery): colours pushed richer, and a rim of light in the owner's colour round the
+// edges, so a unit stands out against the ground and its side reads at a glance.
+uniform float pop = 0.0;
 varying vec3 v_team;
 varying vec4 v_col;
 varying float v_world_y;
 varying vec3 v_local;
 varying vec3 v_nrm;
 varying float v_mat;
+varying float v_smooth;
 vec3 linear_of(vec3 c) { return mix(c, c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878), 0.85); }
 float hash(vec3 p) {
     p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -246,6 +250,7 @@ void vertex() {
     v_local = VERTEX;
     v_nrm = NORMAL;
     v_mat = UV.x;
+    v_smooth = UV.y;
     v_world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 }
 void fragment() {
@@ -254,7 +259,8 @@ void fragment() {
     vec3 q = v_local * voxels_per_m;
     // The voxel this pixel is on: half a voxel inside the face.
     vec3 cell = floor(q - v_nrm * 0.5);
-    float shade = 0.93 + 0.14 * hash(cell);
+    // Low-poly faces (UV.y 1) are smooth: no shade of their own per voxel.
+    float shade = v_smooth > 0.5 ? 1.0 : 0.93 + 0.14 * hash(cell);
     int mat = int(v_mat + 0.5);
     // Coordinates across the face, in voxels.
     vec2 uv = abs(v_nrm.x) > 0.5 ? q.zy : (abs(v_nrm.z) > 0.5 ? q.xy : q.xz);
@@ -295,16 +301,29 @@ void fragment() {
         rough = 0.35;
     }
     if (foot_shadow_m > 0.0) shade *= mix(0.6, 1.0, smoothstep(0.0, foot_shadow_m, v_local.y));
-    ALBEDO = linear_of(base * shade);
+    vec3 col = base * shade;
+    if (pop > 0.0) {
+        float grey = dot(col, vec3(0.299, 0.587, 0.114));
+        float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+        col = mix(vec3(grey), col, 1.0 + 0.5 * pop * smoothstep(0.12, 0.35, sat)); // richer colour; steel and bone stay grey
+        col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
+        // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
+        col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
+        // A rim of light in the owner's colour on the faces turned away from the camera.
+        float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
+        emit += (v_team * 0.9 + vec3(0.1)) * rim * 0.9 * pop;
+    }
+    ALBEDO = linear_of(col);
     ROUGHNESS = rough;
     METALLIC = metal;
     EMISSION = linear_of(emit);
 }
 ";
 
-    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f)
+    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f, float pop = 0f)
     {
         var m = new ShaderMaterial { Shader = new Shader { Code = Code } };
+        m.SetShaderParameter("pop", pop);
         m.SetShaderParameter("voxels_per_m", voxelsPerMetre);
         m.SetShaderParameter("foot_shadow_m", footShadow);
         return m;

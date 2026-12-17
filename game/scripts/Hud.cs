@@ -76,6 +76,8 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _marketBox = null!;
     private Label _marketTitle = null!;
     private readonly (Label Price, Button Buy, Button Sell)?[] _marketRows = new (Label, Button, Button)?[Goods.Count];
+    private readonly (Button Buy, Button Sell)?[] _orderRows = new (Button, Button)?[Goods.Count];
+    private Button _keepGold = null!;
     private Button _upgradeButton = null!;
     private Button _upgradeOneButton = null!;
     private VBoxContainer _evolveBox = null!;
@@ -1689,6 +1691,66 @@ public partial class Hud : CanvasLayer
                 grid.AddChild(sell);
                 _marketRows[(int)g] = (price, buy, sell);
             }
+
+        // Standing orders (issue #433): per good a buy level and a sell level, and the gold buy orders keep.
+        var ordersTitle = MakeLabel($"Orders: every {AutomationSystem.MarketOrderTicks / Simulation.TicksPerSecond} seconds the market " +
+                                    "buys a lot of a good below its buy level and sells one above its sell level. Click for more, " +
+                                    "right click for less.", 13);
+        ordersTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        ordersTitle.CustomMinimumSize = new Vector2(360, 0);
+        ordersTitle.ThemeTypeVariation = UiStyle.Dim;
+        _marketBox.AddChild(ordersTitle);
+        _keepGold = MakeToolButton("");
+        _keepGold.Name = "market_keep_gold";
+        _keepGold.ToggleMode = false;
+        _keepGold.Icon = UiIcons.For(Good.Gold);
+        _keepGold.CustomMinimumSize = new Vector2(160, 0);
+        _keepGold.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        _keepGold.TooltipText = "Gold to keep: buy orders never spend your gold below this. Click for more, right click for less.";
+        _keepGold.Pressed += () => _control.CycleMarketOrder(Good.Gold, buy: true);
+        _keepGold.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                _control.CycleMarketOrder(Good.Gold, buy: true, back: true);
+        };
+        _marketBox.AddChild(_keepGold);
+        var orders = new GridContainer { Columns = 6 }; // two goods a row
+        orders.AddThemeConstantOverride("h_separation", 4);
+        orders.AddThemeConstantOverride("v_separation", 2);
+        _marketBox.AddChild(orders);
+        if (market != null)
+            foreach (var good in Goods.All)
+            {
+                if (market.Prices[(int)good] == 0) continue;
+                var g = good;
+                var name = MakeLabel(Goods.Name(g), 13);
+                name.CustomMinimumSize = new Vector2(72, 0);
+                orders.AddChild(name);
+                Button OrderButton(bool buySide)
+                {
+                    var button = MakeToolButton("");
+                    button.Name = $"market_order_{(buySide ? "buy" : "sell")}_" + g.ToString().ToLowerInvariant();
+                    button.ToggleMode = false;
+                    button.CustomMinimumSize = new Vector2(88, 0);
+                    string what = Goods.Name(g).ToLowerInvariant();
+                    button.TooltipText = buySide
+                        ? $"Buy {what} while you have less than this: a lot every few seconds while its price is at most " +
+                          $"{AutomationSystem.OrderBuyCap}% of the usual and your gold to keep allows. Click for more, right click for less."
+                        : $"Sell {what} while you have more than this: a lot every few seconds, never going below it, while its " +
+                          $"price is at least {AutomationSystem.OrderSellFloor}% of the usual. Click for more, right click for less.";
+                    button.Pressed += () => _control.CycleMarketOrder(g, buySide);
+                    button.GuiInput += e =>
+                    {
+                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                            _control.CycleMarketOrder(g, buySide, back: true);
+                    };
+                    orders.AddChild(button);
+                    return button;
+                }
+                var buyOrder = OrderButton(true);
+                var sellOrder = OrderButton(false);
+                _orderRows[(int)g] = (buyOrder, sellOrder);
+            }
         column.AddChild(_marketBox);
     }
 
@@ -1716,6 +1778,17 @@ public partial class Hud : CanvasLayer
                               $"Each lot you buy raises its price by {m.Step}% of the usual, up to {m.Most}%.";
             sell.TooltipText = $"Sell {m.Lot} {Goods.Name(g).ToLowerInvariant()} for {econ.SellPrice(player, m, g)} gold. " +
                                $"Each lot you sell lowers its price by {m.Step}% of the usual, down to {m.Least}%.";
+        }
+        int keep = econ.BuyOrder(player, Good.Gold);
+        _keepGold.Text = keep > 0 ? $"Keep {keep} gold" : "Keep gold: none";
+        foreach (var g in Goods.All)
+        {
+            if (_orderRows[(int)g] is not { } order) continue;
+            int below = econ.BuyOrder(player, g), above = econ.SellOrder(player, g);
+            order.Buy.Text = below > 0 ? $"Buy < {below}" : "Buy: off";
+            order.Sell.Text = above > 0 ? $"Sell > {above}" : "Sell: off";
+            order.Buy.Modulate = below > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
+            order.Sell.Modulate = above > 0 ? Colors.White : new Color(1, 1, 1, 0.6f);
         }
     }
 

@@ -95,6 +95,42 @@ public sealed partial class EconomySystem
         }
     }
 
+    /// <summary>
+    /// Sets the player's standing market order for a good (issue #433): levels clamped to 0 to
+    /// <see cref="MarketOrderCommand.Most"/>, and a sell level under the buy level raised to it, so an order never buys
+    /// a good back that it sold. Gold takes only the gold to keep, and a good the market does not trade takes no order.
+    /// </summary>
+    internal void Apply(MarketOrderCommand c)
+    {
+        if (!HasPlayer(c.PlayerId) || (uint)c.Good >= Goods.Count) return;
+        var p = Player(c.PlayerId);
+        int buy = Math.Clamp(c.BuyBelow, 0, MarketOrderCommand.Most);
+        int sell = Math.Clamp(c.SellAbove, 0, MarketOrderCommand.Most);
+        if (c.Good == Good.Gold) sell = 0;
+        else if (MarketRules is not { } m || m.Prices[(int)c.Good] == 0) buy = sell = 0;
+        if (sell > 0 && sell < buy) sell = buy;
+        p.BuyBelow[(int)c.Good] = buy;
+        p.SellAbove[(int)c.Good] = sell;
+    }
+
+    /// <summary>True if the player has any standing market order to buy or sell (the gold to keep alone is none).</summary>
+    public bool HasMarketOrders(int player)
+    {
+        var p = Player(player);
+        for (int g = 0; g < Goods.Count; g++)
+            if (g != (int)Good.Gold && (p.BuyBelow[g] > 0 || p.SellAbove[g] > 0)) return true;
+        return false;
+    }
+
+    /// <summary>The player's buy level for a good (for gold, the gold buy orders keep); 0 for no order.</summary>
+    public int BuyOrder(int player, Good good) => Player(player).BuyBelow[(int)good];
+
+    /// <summary>The player's sell level for a good; 0 for no order.</summary>
+    public int SellOrder(int player, Good good) => Player(player).SellAbove[(int)good];
+
+    /// <summary>Lots traded by standing market orders, all players (for tests and the screenshot scripts).</summary>
+    public int OrderLots { get; internal set; }
+
     /// <summary>Every settling time, each player's price levels move a step back toward 100.</summary>
     private void SettlePrices()
     {
@@ -116,6 +152,18 @@ public sealed partial class EconomySystem
             foreach (int level in p.PriceLevels)
                 h = (h ^ (ulong)level) * 1099511628211UL;
         h = (h ^ (ulong)LotsTraded) * 1099511628211UL;
+        // Standing orders (issue #433), mixed only where set so games without them hash as before.
+        for (int pl = 0; pl < _players.Count; pl++)
+        {
+            var p = _players[pl];
+            for (int g = 0; g < Goods.Count; g++)
+            {
+                if (p.BuyBelow[g] == 0 && p.SellAbove[g] == 0) continue;
+                h = (h ^ (ulong)(pl * 64 + g)) * 1099511628211UL;
+                h = (h ^ (ulong)p.BuyBelow[g]) * 1099511628211UL;
+                h = (h ^ (ulong)p.SellAbove[g]) * 1099511628211UL;
+            }
+        }
     }
 }
 
