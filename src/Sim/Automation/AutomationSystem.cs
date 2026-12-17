@@ -195,6 +195,7 @@ public sealed partial class AutomationSystem
             if ((tick + p * 7) % PlanTicks == 0 && Economy.AutoWorkers(p) && !Governed(p)) Plan(p);
         StepGovernors();
         StepAdvice();
+        StepMarketOrders();
 
         StepEvolution();
         StepRebuild();
