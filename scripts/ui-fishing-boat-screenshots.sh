@@ -32,7 +32,7 @@ clickui test_tab_place
 clickui test_cat_building
 select test_item house
 clickui test_place
-clickworld 392,g,281
+clickworld 386,g,276
 key escape
 ticks 5
 select test_item dock

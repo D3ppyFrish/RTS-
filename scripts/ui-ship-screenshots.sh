@@ -16,7 +16,7 @@ fail() { echo "UI ship test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 # Seed 1234: north of the shadowed wilds the deep river runs between low banks; at z = 270 it is open water from
-# x = 403 to 421 with land beyond it (421..425) before a side channel. The dock goes up on the west bank (its
+# x = 403 to 421, with land on the far bank at z = 266..269 (x = 420..428) north of where the east coast channel comes in. The dock goes up on the west bank (its
 # footprint's corner at 398,270); the ship is launched onto the river beside it.
 STEPS="
 wait 20
@@ -60,14 +60,14 @@ shot $OUT/ui-ship-boarded.png
 clickworld 403,g,271
 wait 2
 print
-clickworld 423,g,272 right
+clickworld 423,g,267 right
 ticks 80
 camera 412,272 16 50 25
 wait 3
 shot $OUT/ui-ship-sailing.png
 ticks 400
 print
-camera 418,272 16 50 25
+camera 418,269 16 50 25
 wait 3
 shot $OUT/ui-ship-ashore.png
 "
