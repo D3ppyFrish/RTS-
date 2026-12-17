@@ -49,6 +49,7 @@ public static partial class Sculpted
         ["ogre_brute"] = new Limbs { Width = 0.2f },
         ["ogre_hurler"] = new Limbs { Width = 0.17f },
         ["troll"] = new Limbs { Width = 0.16f },
+        ["knight"] = new Limbs { Width = 0.15f },   // the Blender knight: broad plate, shield held out front
     };
 
     /// <summary>Where an imported model comes from, kept so it can be cut into limbs once the rigs are made.</summary>
