@@ -16,7 +16,8 @@ fail() { echo "UI murder holes test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 # Seed 1234, west start: open grass south-east of the town hall (152..176 x 393..412). The wall runs along z at
-# x = 166 from z = 396 to 404, the gate at (166, 400); the archers stand east of it, the Orcs come from the west.
+# x = 166 from z = 396 to 404, the gate at (166, 400); the archers stand east of it, the Orcs come from the west,
+# put down 3 columns out (163), inside the holes' reach, so the archers on the wall cannot shoot them all first.
 # The sim is paused the moment the first stone drops, so the shot shows it falling among the Orcs at the gate.
 STEPS="
 wait 20
@@ -57,8 +58,8 @@ wait 2
 clickworld 166,g,399 right
 ticks 120
 print
-spawn spearman 158,399 3 1
-spawn spearman 158,401 2 1
+spawn spearman 163,399 3 1
+spawn spearman 163,401 2 1
 key f1
 camera 164,400 90 35 14
 untilstones 1
