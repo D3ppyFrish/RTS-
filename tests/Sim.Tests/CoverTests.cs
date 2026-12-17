@@ -140,6 +140,22 @@ public class CoverTests
     }
 
     [Fact]
+    public void AWorkerThatRoutsUnderCoverIsNotLeftHeldAfterwards()
+    {
+        var (sim, _, farm, worker) = Town();
+        RunUntil(sim, () => Farming(sim, worker), 30 * Tps, "the worker to farm");
+        int spear = Raider(sim, sim.Tick, farm.X + 3, farm.MaxZ + 4);
+        RunUntil(sim, () => Covering(sim, worker), 2 * Tps, "the worker to take cover");
+        Assert.True(sim.Units.Held[At(sim, worker)], "running to shelter");
+        sim.Units.Rout[At(sim, worker)] = 2 * Tps; // it breaks and runs on its own, taking no orders
+        RunUntil(sim, () => sim.Units.Rout[At(sim, worker)] == 0, 30 * Tps, "the rout to end");
+        sim.Schedule(sim.Tick, new MoveCommand(1, new[] { spear }, 68, 6));
+        RunUntil(sim, () => !Covering(sim, worker), 60 * Tps, "the all clear");
+        Assert.False(sim.Units.Held[At(sim, worker)], "automation has it again (the governor check found such workers left idle)");
+        RunUntil(sim, () => Farming(sim, worker), 90 * Tps, "the worker to go back to the farm");
+    }
+
+    [Fact]
     public void WithNowhereSafeAWorkerStays()
     {
         var (sim, hall, farm, worker) = Town();

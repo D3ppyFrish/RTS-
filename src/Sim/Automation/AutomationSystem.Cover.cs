@@ -150,10 +150,13 @@ public sealed partial class AutomationSystem
         var u = U;
         int id = u.Id[i], owner = u.Owner[i];
         bool covering = _cover.TryGetValue(id, out var cover);
+        // Called to arms or routing, it takes no orders now: its cover waits, to end once it is itself again.
+        if (covering && (u.Called[i] > 0 || u.Rout[i] != 0)) return true;
         if (!Economy.HasPlayer(owner) || !Economy.Player(owner).TakeCover || !IsWorker(i) || u.Aboard[i] != 0
             || u.Called[i] > 0 || u.Rout[i] != 0 || u.Held[i] && !covering || _braving.Contains(id))
         {
-            if (covering) _cover.Remove(id);
+            // Its cover ends, and so does the hold its run to shelter put on it.
+            if (covering) StopCovering(i);
             return false;
         }
         int x = u.X[i].FloorToInt(), y = u.Y[i], z = u.Z[i].FloorToInt();
@@ -212,11 +215,16 @@ public sealed partial class AutomationSystem
     /// <summary>Worker i's cover is over: automation takes it over again at its next turn.</summary>
     private void EndCover(int i)
     {
+        if (U.Order[i] == UnitOrder.Move) Issue(new StopCommand(U.Owner[i], new[] { U.Id[i] }));
+        StopCovering(i);
+    }
+
+    /// <summary>Ends worker i's cover where it is, handing it back to automation (no longer held by its run to shelter).</summary>
+    private void StopCovering(int i)
+    {
         _cover.Remove(U.Id[i]);
-        var me = new[] { U.Id[i] };
-        if (U.Order[i] == UnitOrder.Move) Issue(new StopCommand(U.Owner[i], me));
         // Handed back to automation the way a player would, so a replay of the commands ends the same.
-        Issue(new AutomateCommand(U.Owner[i], me, true));
+        Issue(new AutomateCommand(U.Owner[i], new[] { U.Id[i] }, true));
     }
 
     /// <summary>
