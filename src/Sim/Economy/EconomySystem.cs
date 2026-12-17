@@ -1044,7 +1044,7 @@ public sealed partial class EconomySystem
         if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Steps(b), def.TrainTicks);
         if (b.TrainTicks < def.TrainTicks) return;
         int x, z, y;
-        if (def.IsBoat ? !_sim.Boats.Launch(b, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
+        if (def.IsBoat ? !_sim.Boats.Launch(b, def, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
         if (batch > def.Batch) TeemingHatched += batch - def.Batch; // the Deepfolk's Teeming brood
         for (int k = 0; k < batch; k++)
         {
@@ -1490,6 +1490,7 @@ public sealed partial class EconomySystem
         if (!Unlocked(c.PlayerId, def) || Faction(c.PlayerId).Replaces(b.Def)) return;
         if (Player(c.PlayerId).Honour < def.Honour || (def.Hero && HeroTaken(c.PlayerId, def))) return;
         if (Player(c.PlayerId).Mana < def.Mana) return; // the Fey's wisps and enchanters are paid in mana too
+        if (def.Deep && !_sim.Boats.Launch(b, def, out _, out _, out _)) return; // a deep-draft ship needs the sea by its dock
         if (!TrySpend(c.PlayerId, def.Cost, b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2)) return;
         Player(c.PlayerId).Honour -= def.Honour;
         Player(c.PlayerId).Mana -= def.Mana;

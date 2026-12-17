@@ -763,6 +763,7 @@ public sealed class Simulation
             case BoardCommand bo: Boats.Apply(bo); break;
             case UnloadCommand ul: Boats.Apply(ul); break;
             case FishCommand fi: Economy.Apply(fi); break;
+            case ShipGoodsCommand sg: Economy.Apply(sg); break;
         }
         if (command is UnitsCommand uc) Automation.Note(uc);
     }

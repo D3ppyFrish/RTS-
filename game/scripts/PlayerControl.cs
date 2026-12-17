@@ -1067,6 +1067,18 @@ public partial class PlayerControl : Node
                     return;
                 }
             }
+            // And the schooners selected ship goods between their nearest dock and this one (see ShipGoodsCommand).
+            var schooners = own.FindAll(IsSchooner);
+            if (schooners.Count > 0 && _sim.Economy.IsDock(b))
+            {
+                _sim.Schedule(_sim.Tick, new ShipGoodsCommand(LocalPlayer, schooners.ToArray(), b.Id));
+                own.RemoveAll(schooners.Contains);
+                if (own.Count == 0)
+                {
+                    _rings.ShowMarker(centre, SelectionRenderer.Work);
+                    return;
+                }
+            }
         }
         if (b.Def.Kind == BuildingKind.Totem && _sim.Cities.TownOfTotem(b) is { } city)
         {
@@ -4055,6 +4067,8 @@ public partial class PlayerControl : Node
     private bool IsBoat(int id) => _sim.Units.IndexOf(id) is int i and >= 0 && _sim.Content.Units[_sim.Units.Def[i]].IsBoat;
 
     private bool IsFisher(int id) => _sim.Units.IndexOf(id) is int i and >= 0 && _sim.Content.Units[_sim.Units.Def[i]].IsFisher;
+
+    private bool IsSchooner(int id) => _sim.Units.IndexOf(id) is int i and >= 0 && _sim.Content.Units[_sim.Units.Def[i]].IsSchooner;
 
     /// <summary>Your selected fishing boats, and how many of them are fishing.</summary>
     public (int Boats, int Fishing) SelectedFishers()

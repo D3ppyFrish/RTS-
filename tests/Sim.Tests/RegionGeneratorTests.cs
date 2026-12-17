@@ -236,31 +236,48 @@ public class RegionGeneratorTests
 
     /// <summary>
     /// Separate patches of a biome at least minSize columns big (4-connected; the river, which cuts through
-    /// everything, joins what it splits, though its own columns are not counted).
+    /// everything, joins what it splits, though its own columns are not counted). Only across it: a walk along the river
+    /// or a coast channel for more than <c>RiverJoin</c> columns joins nothing, so the river and channels running from
+    /// one patch to another do not make them one.
     /// </summary>
     private static int Patches(RegionMap map, Biome biome, int minSize)
     {
+        const int RiverJoin = 20;
         int sx = map.World.SizeX, sz = map.World.SizeZ, patches = 0;
-        var seen = new bool[sx * sz];
-        var stack = new System.Collections.Generic.Stack<(int, int)>();
+        var seen = new int[sx * sz]; // 0 not seen; for a river column, the fewest river steps it was reached in, plus 1
+        var stack = new System.Collections.Generic.Stack<(int, int, int)>();
+        int stamp = 0;
+        var mark = new int[sx * sz];
         for (int z0 = 0; z0 < sz; z0++)
         for (int x0 = 0; x0 < sx; x0++)
         {
-            if (seen[z0 * sx + x0] || map.BiomeAt(x0, z0) != biome) continue;
-            bool Part(int x, int z) => map.BiomeAt(x, z) == biome || map.BiomeAt(x, z) == Biome.River;
+            if (seen[z0 * sx + x0] != 0 || map.BiomeAt(x0, z0) != biome) continue;
+            stamp++;
             int size = 0;
-            seen[z0 * sx + x0] = true;
-            stack.Push((x0, z0));
+            seen[z0 * sx + x0] = 1;
+            stack.Push((x0, z0, 0));
             while (stack.Count > 0)
             {
-                var (x, z) = stack.Pop();
+                var (x, z, run) = stack.Pop();
                 if (map.BiomeAt(x, z) == biome) size++;
                 foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                 {
                     int nx = x + dx, nz = z + dz;
-                    if (nx < 0 || nz < 0 || nx >= sx || nz >= sz || seen[nz * sx + nx] || !Part(nx, nz)) continue;
-                    seen[nz * sx + nx] = true;
-                    stack.Push((nx, nz));
+                    if (nx < 0 || nz < 0 || nx >= sx || nz >= sz) continue;
+                    int c = nz * sx + nx;
+                    var b = map.BiomeAt(nx, nz);
+                    if (b == biome)
+                    {
+                        if (seen[c] != 0) continue;
+                        seen[c] = 1;
+                        stack.Push((nx, nz, 0));
+                    }
+                    else if (b == Biome.River && run < RiverJoin && (mark[c] != stamp || seen[c] > run + 1))
+                    {
+                        mark[c] = stamp;
+                        seen[c] = run + 2;
+                        stack.Push((nx, nz, run + 1));
+                    }
                 }
             }
             if (size >= minSize) patches++;

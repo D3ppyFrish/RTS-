@@ -4520,6 +4520,13 @@ public partial class Hud : CanvasLayer
             JobPhase.ToStore => $"fishing: bringing {u.CarryAmount[i]} food home to its dock",
             _ => "fishing: waiting for open water in reach, or storage for its catch",
         },
+        UnitJob.Ship => u.Phase[i] switch
+        {
+            JobPhase.ToStore or JobPhase.ToWork => u.CarryAmount[i] > 0
+                ? $"shipping goods: carrying {u.CarryAmount[i]} {Goods.Name(u.Carry[i]).ToLowerInvariant()} to the other dock"
+                : "shipping goods: sailing empty to the other dock to fetch a load",
+            _ => "shipping goods: waiting for something the other dock's storage is short of",
+        },
         _ => null,
     };
 

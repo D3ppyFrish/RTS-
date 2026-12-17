@@ -334,7 +334,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   onto the ground within 2 columns of the ship, nearest first, a few to a column, and stands there.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
-  seconds, needs Smelting), a siege engine of the siege role that sails like a ship but carries nobody (no seats:
+  seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
   nobody boards it). It is slow (2.5 blocks a second, half the transport ship's pace) and has 240 hit points,
   armour 2 all over. Like the catapult it lobs (no clear line needed), has a blast (full damage to thick walls,
   toppling them) and dead ground (`minRange` 4: it cannot hit a unit nearer than that), and its shells blow
@@ -363,6 +363,31 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     selected fishing boats out again from their nearest dock (by water); right-clicking one of your docks with them
     selected fishes from that dock. Other units, and boats with no dock of theirs in reach, ignore it. It does not
     fight, and can be sunk; it is a machine like the ship.
+- **The two-tier navy** (`NavyTests`): the generated map has sea all round the land (wide off the west and east coasts,
+  narrower along the north and south edges, `RegionGenerator.NorthSouthSea`), the river runs into it at both ends, and a
+  narrower **coast channel** runs from each coast in to the river (between the starts: halfway between the two starts
+  nearest the middle of that coast, or 72 rows from a lone start toward the swamp), with a ford halfway along where it
+  can be waded like the river's. The channels count as river.
+  - **Deep-draft ships** (`"deep": true` in `data/units.json`, `UnitDef.Deep`, `BoatSystem.River`/`Floats`): the bombard
+    ship never sails a river column (the river and the channels), so it goes the long way round the land by sea, and only
+    a dock with sea (not river) within 2 columns builds one: a dock on the river refuses the order and takes nothing. It
+    is drawn bigger than the other boats.
+  - **Schooners** (`UnitDef.IsSchooner`: a boat with seats and a `"carry"`): the dock builds the **schooner** (40 wood,
+    30 planks, 10 food, 25 seconds, no tech; 140 hit points, speed 7, 4 seats, a hold of 40 goods). It sails the river
+    and the channels like any boat, so it crosses the land fast while the deep-draft ships go round.
+    - **Shipping goods** (`ShipGoodsCommand`, a right-click on another of your docks; `UnitJob.Ship`,
+      `Economy/EconomySystem.Shipping.cs`): it plies between its home dock (your dock nearest it by water when ordered,
+      not the one clicked) and that dock. At each dock's launch water it puts what it carries into your storage nearest
+      that dock, then takes aboard from that storage the good your storage nearest the other dock is shortest of under its
+      supply rules (Keep stocked; less what other schooners are already bringing it), as much as can be spared up to its
+      hold, and sails it over. With nothing to take it sails over empty if the far storage can spare something this one is
+      short of, else waits 2 seconds and looks again. With either dock gone or out of reach it stops, keeping its cargo.
+    - **Deck crossbow**: 8 piercing damage every 1.5 seconds out to 7 blocks; it fights like any soldier. Every boat (the
+      ship, the fishing boat and the schooner) takes **double damage from boats** (`"weakTo": { "boat": 100 }`).
+    - **Plunder at sea** (`CombatSystem.SeaPlunder.cs`): a boat sunk with goods aboard (a schooner's cargo, a fishing
+      boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
+      more of the same good if it already carries one).
+  - Computer players do not build schooners yet. All numbers are first guesses.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat

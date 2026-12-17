@@ -542,13 +542,17 @@ public sealed class CityStateSystem
     /// </summary>
     private CityState? PlaceCrossing(CityStateDef def, List<(long Score, int X, int Z, int Near)> scored, int want, int cx, int cz)
     {
-        foreach (var (x, z) in Spread(scored, want, cx, cz))
-        {
-            if (!SiteFits(x, z) || !PlanCrossing(x, z, out int dx, out int dz, out int length)) continue;
-            var town = Place(def, x, z)!;
-            LayBridge(town, dx, dz, length);
-            return town;
-        }
+        // Clear of the other towns first (the river's coast channels give it more banks to pick from); else any.
+        var sites = Spread(scored, want, cx, cz);
+        for (int pass = 0; pass < 2; pass++)
+            foreach (var (x, z) in sites)
+            {
+                if (pass == 0 && NearestTown(x, z) < want) continue;
+                if (!SiteFits(x, z) || !PlanCrossing(x, z, out int dx, out int dz, out int length)) continue;
+                var town = Place(def, x, z)!;
+                LayBridge(town, dx, dz, length);
+                return town;
+            }
         return null;
     }
 

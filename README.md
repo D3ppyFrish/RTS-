@@ -71,8 +71,11 @@ open country. Their walls are seamed with iron, coal, crystal (more crystal deep
 rise from the floors and hang from the roofs, giant mushrooms stand in the upper chambers, pools of water and lava
 lie in the floors, and every `DeepNestEvery`th chamber is a crawler nest (`RegionMap.Deeps` lists the chambers;
 `DeepCaveTests`). A lower map has no deep rock and is laid out as before:
-ocean and beaches on the west and east edges, a river running north–south that can be waded at three
-shallow fords (about a quarter, half and three quarters of the way down), grassland and forests,
+sea and beaches all round the land, wide on the west and east edges and narrower along the north and south
+(`RegionGenerator.NorthSouthSea`) so the seas join round it, a river running north–south into the sea at both ends
+that can be waded at three shallow fords (about a quarter, half and three quarters of the way down), a narrower coast
+channel from each coast in to the river (`ChannelRow`, `ChannelHalf`; biome river) with a ford halfway along, so the
+small boats can cross the land by water while the deep-draft ships go round, grassland and forests,
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
