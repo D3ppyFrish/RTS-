@@ -1646,6 +1646,40 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Market order levels (issue #433), in the order the buttons step through them: buy below, sell above, gold to keep.</summary>
+    public static readonly int[] OrderBuySteps = { 0, 50, 100, 200, 400, 800 };
+    public static readonly int[] OrderSellSteps = { 0, 200, 400, 800, 1500, 3000 };
+    public static readonly int[] KeepGoldSteps = { 0, 50, 100, 200, 500, 1000 };
+
+    /// <summary>The next level after <paramref name="now"/> in <paramref name="steps"/> (or the one before), wrapping round past either end.</summary>
+    private static int NextStep(int[] steps, int now, bool back)
+    {
+        if (back)
+        {
+            for (int k = steps.Length - 1; k >= 0; k--)
+                if (steps[k] < now) return steps[k];
+            return steps[^1];
+        }
+        foreach (int step in steps)
+            if (step > now) return step;
+        return steps[0];
+    }
+
+    /// <summary>
+    /// Steps the local player's standing market order for a good (see <see cref="MarketOrderCommand"/>): its buy level
+    /// (<paramref name="buy"/>) or its sell level; for gold, the gold buy orders keep. A right click steps back.
+    /// </summary>
+    public void CycleMarketOrder(Good good, bool buy, bool back = false)
+    {
+        var econ = _sim.Economy;
+        int buyNow = econ.BuyOrder(LocalPlayer, good), sellNow = econ.SellOrder(LocalPlayer, good);
+        if (good == Good.Gold) (buyNow, sellNow) = (NextStep(KeepGoldSteps, buyNow, back), 0);
+        else if (buy) buyNow = NextStep(OrderBuySteps, buyNow, back);
+        else sellNow = NextStep(OrderSellSteps, sellNow, back);
+        _sim.Schedule(_sim.Tick, new MarketOrderCommand(LocalPlayer, good, buyNow, sellNow));
+        Changed?.Invoke();
+    }
+
     /// <summary>The selected soldiers of yours take the stance after the first one's: aggressive, hold, retreat.</summary>
     public void CycleStance()
     {
@@ -4420,7 +4454,7 @@ public partial class PlayerControl : Node
                $"fellers={OwnFellers().Count} prospectors={OwnProspectors().Count} soundings={_sim.Economy.Soundings(LocalPlayer)} " +
                $"prospected={_sim.Economy.ProspectedOre(LocalPlayer).Count} felling={Jobs(UnitJob.Fell)} prospecting={Jobs(UnitJob.Prospect)} " +
                $"kindlers={OwnKindlers().Count} kindling={Jobs(UnitJob.Kindle)} burning={_sim.Fire.Count} burnt={_sim.Fire.BurntOut} " +
-               $"charred={CharredNear()} struck={_sim.Lightning.Struck} grounded={_sim.Lightning.Grounded} well_doused={_sim.Fire.WellDoused} lots_traded={_sim.Economy.LotsTraded} gold={_sim.Economy.Stock(LocalPlayer, Good.Gold)} food_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Food)} wood_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Wood)} " +
+               $"charred={CharredNear()} struck={_sim.Lightning.Struck} grounded={_sim.Lightning.Grounded} well_doused={_sim.Fire.WellDoused} lots_traded={_sim.Economy.LotsTraded} order_lots={_sim.Economy.OrderLots} gold={_sim.Economy.Stock(LocalPlayer, Good.Gold)} food_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Food)} wood_price={_sim.Economy.PriceLevel(LocalPlayer, Good.Wood)} " +
                $"chilled={OwnUnits(_sim.Combat.Chilled)} warmed={OwnUnits(_sim.Combat.KeptWarm)} " +
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +

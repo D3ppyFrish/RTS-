@@ -85,6 +85,13 @@ public sealed class PlayerEconomy
     public bool Rebuild { get; internal set; }
     /// <summary>Its price level for each good at a market, in percent, by <see cref="Good"/> (see <c>EconomySystem.Market.cs</c>).</summary>
     public int[] PriceLevels { get; } = new int[Goods.Count];
+    /// <summary>
+    /// Standing market orders (issue #433), by <see cref="Good"/>: buy lots while the stock is below this (0 for no
+    /// order); for <see cref="Good.Gold"/>, the gold buy orders keep (see <see cref="MarketOrderCommand"/>).
+    /// </summary>
+    public int[] BuyBelow { get; } = new int[Goods.Count];
+    /// <summary>Standing market orders, by <see cref="Good"/>: sell lots while the stock is above this (0 for no order).</summary>
+    public int[] SellAbove { get; } = new int[Goods.Count];
     /// <summary>Goods gathered from the world (blocks, farms), by <see cref="Good"/>.</summary>
     public int[] Gathered { get; } = new int[Goods.Count];
     /// <summary>Goods paid for buildings, roads and training.</summary>

@@ -70,7 +70,8 @@ Governor's Off button in the hall's panel) turns the governor off (see [Automati
 
 The start screen's **Map editor** button opens the map editor, for making handmade maps: raise, lower, level and
 smooth the ground, paint biomes, flood lakes, plant or clear woods and set each side's start, then save the map by
-name. Saved maps are listed in the start screen's **Map** list, to play on. In the editor, left click (or drag) uses
+name. Saved maps are listed in the start screen's **Map** list, to play on, alone or with others: **Host match** on a
+handmade map sends it to everyone who joins, and they keep it in their own Map list. In the editor, left click (or drag) uses
 the tool picked, right click takes a start away while one is picked, Ctrl+Z undoes the last stroke, and the camera
 moves as in a match. See [Map editor and handmade maps](rules.md#map-editor-and-handmade-maps).
 
@@ -101,7 +102,7 @@ Controls:
 | O | place a gate (a barrier gate, 3 wood): a wall column whose bottom is a gate only your units walk through (draw a wall through it, or up to it) |
 | I, ; | place a torch (1 wood) or a campfire (3 wood): from dusk to dawn they light the ground around them, so what stands there is seen and shot at as by day; a storm puts them out until it passes |
 | (button) | place a lightning rod (6 stone, 2 iron): in a storm every bolt that falls within 14 columns of it runs down it into the ground, sparing the towers, trees and troops near it |
-| (button) | place a market (80 wood, 30 stone): select a finished market of yours to buy or sell goods for gold, 50 at a time (Shift+click for five lots), from and into your storage nearest it; each lot you buy raises that good's price and each you sell lowers it, and prices drift back with time |
+| (button) | place a market (80 wood, 30 stone): select a finished market of yours to buy or sell goods for gold, 50 at a time (Shift+click for five lots), from and into your storage nearest it; each lot you buy raises that good's price and each you sell lowers it, and prices drift back with time. Its Orders buttons set standing orders: per good a Buy below and a Sell above level, and the gold to keep (click for more, right click for less); the market then trades on its own (see [Market orders](rules.md#economy)) |
 | (button) | place a well (12 stone, 4 wood): once dug, its bucket chain puts out what burns within 10 columns of it, 40% of the burning blocks each second, and leaves them too wet to catch again for 30 seconds, so a forest fire dies down before it runs through your wooden town |
 | (button) | Reptilians, after Basking stones: lay basking stones (20 stone, 10 wood), a fire pit whose warmth keeps your cold-blooded units within 8 columns at full strength at night and in the hills |
 | Y | wall tool (also the Wall button): drag a line for the selected workers to wall off, a column at a time, with wooden barriers at 1 wood a column (the first tier of wall: cheap, low and easy to knock down); columns with no room or that you cannot pay for show red; Shift keeps the tool for another stretch; right click or Esc stops |

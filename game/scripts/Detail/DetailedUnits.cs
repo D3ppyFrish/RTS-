@@ -65,6 +65,10 @@ public sealed class RigDef
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
     internal Sculpted.ImportSource? Source;
+    /// <summary>For a low-poly unit, its triangle files (see <see cref="Sculpted.MeshParts"/>).</summary>
+    internal Sculpted.MeshFiles? Mesh;
+    /// <summary>For a low-poly unit, its parts as meshes at a step (1 or 2), with their triangles; null to draw voxels.</summary>
+    public Func<int, (ArrayMesh[] Parts, int Triangles)?>? Meshes;
 }
 
 /// <summary>
@@ -175,13 +179,16 @@ public partial class DetailedUnits : Node3D
     /// <summary>How long building the detailed models took.</summary>
     public static double BuildMs { get; private set; }
 
+    /// <summary>How much punch units get: richer colours and a rim of light in the owner's colour (0 for none; --unit-pop).</summary>
+    public static float Pop { get; set; } = 1f;
+
     // One material per voxel size: the shader shades each voxel a little on its own, so it has to know their size.
     private readonly Dictionary<float, ShaderMaterial> _materials = new();
 
     private ShaderMaterial MaterialFor(float voxelSize)
     {
         if (!_materials.TryGetValue(voxelSize, out var m))
-            _materials[voxelSize] = m = DetailShader.Make(1f / voxelSize);
+            _materials[voxelSize] = m = DetailShader.Make(1f / voxelSize, pop: Pop);
         return m;
     }
 
@@ -209,7 +216,6 @@ public partial class DetailedUnits : Node3D
 
     private Level MakeLevel(FineGrid[] grids, float voxelSize, float reach, bool near, List<int> tris)
     {
-        var parts = new Batch[grids.Length];
         var meshes = new ArrayMesh[grids.Length];
         int t = 0;
         for (int p = 0; p < grids.Length; p++)
@@ -217,11 +223,26 @@ public partial class DetailedUnits : Node3D
             var (mesh, n) = FineModel.Build(grids[p], voxelSize, ao: true);
             t += n;
             meshes[p] = mesh;
+        }
+        return MakeLevel(meshes, t, voxelSize, reach, near, tris);
+    }
+
+    /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
+    private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris) =>
+        def.Meshes?.Invoke(step) is { } m
+            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris)
+            : MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
+
+    private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris)
+    {
+        var parts = new Batch[meshes.Length];
+        for (int p = 0; p < meshes.Length; p++)
+        {
             // The finest level casts its shadows from the middle level's parts (see Level.Shadow).
-            Instance(mesh, MaterialFor(voxelSize), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
+            Instance(meshes[p], MaterialFor(voxelSize), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
             parts[p] = new Batch { Mesh = mm };
         }
-        tris.Add(t);
+        tris.Add(triangles);
         return new Level { Parts = parts, Meshes = meshes, Reach = reach, Near = near };
     }
 
@@ -245,8 +266,8 @@ public partial class DetailedUnits : Node3D
         {
             var levels = new List<Level>
             {
-                MakeLevel(def.Build(1), Sculpt.UnitSize, float.NaN, true, tris),
-                MakeLevel(def.Build(2), Sculpt.UnitSize * 2, float.NaN, false, tris),
+                MakeLevel(def, 1, float.NaN, true, tris),
+                MakeLevel(def, 2, float.NaN, false, tris),
             };
             levels[0].Shadow = ShadowsOf(levels[1], Sculpt.UnitSize * 2);
             if (def.Far) levels.Add(MakeLevel(def.Build(4), Sculpt.UnitSize * 4, float.PositiveInfinity, false, tris));

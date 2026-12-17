@@ -45,6 +45,7 @@ namespace Rts.Game;
 ///                         reach (default 90,100,250)
 ///   --map=PATH            load a saved map (RegionMap format) instead of generating one
 ///   --maps=DIR            keep handmade maps in DIR instead of user://maps (see Maps)
+///   --net-map=NAME        with --net-host: host the match on the handmade map NAME from the maps folder (issue #429)
 ///   --map-editor[=NAME]   open the map editor (issue #389) on the saved map NAME, or on a map generated from --seed
 ///                         (--world sets its size)
 ///   --data=DIR            load the game data (factions.json, techs.json, buildings.json, units.json, roles.json,
@@ -332,8 +333,19 @@ public partial class Main : Node3D
             // A networked match from the command line (issue #382): --net-host waits in the lobby and starts the
             // match once --net-peers (2) PCs in all are in; --net-join=ADDRESS[:PORT] joins one; --net-watch=ADDRESS[:PORT]
             // watches one as a spectator (issue #409).
+            // --net-map=NAME hosts it on the handmade map NAME from the maps folder, a side for each start (issue #429).
+            string? netMap = _args.TryGetValue("net-map", out var nm) && nm != "true" ? nm : null;
+            if (netMap != null)
+            {
+                if (Maps.Load(netMap, out var netMapProblem) is { } hostedMap) players = hostedMap.Starts.Count;
+                else
+                {
+                    GD.PrintErr($"Could not load the map {netMap}: {netMapProblem}");
+                    netMap = null;
+                }
+            }
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
-                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall);
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
                 watch: _args.ContainsKey("net-watch"));
@@ -630,6 +642,7 @@ public partial class Main : Node3D
         _sounds = new Sound.Sounds();
         _match.AddChild(_sounds);
         _sounds.Init(_sim, _fog, _rig);
+        Detail.DetailedUnits.Pop = ArgFloat(_args, "unit-pop", 1f); // before the unit renderer makes its materials
         _unitRenderer = new UnitRenderer();
         _match.AddChild(_unitRenderer);
         _unitRenderer.Init(_sim, _fog);
@@ -1229,6 +1242,7 @@ public partial class Main : Node3D
         SpawnUnits(unitCount, fx, fz);
         if (battle > 0) SpawnBattle(battle, fx, fz);
         if (_args.ContainsKey("lineup")) SpawnLineup(fx, fz);
+        if (_args.TryGetValue("mesh-test", out var mt)) MeshTest(mt);
         if (_args.TryGetValue("goods", out var gs) && int.TryParse(gs, out var goods) && goods > 0) GiveGoods(goods);
         if (_args.TryGetValue("houses", out var hs) && int.TryParse(hs, out var houses) && houses > 0) GiveHouses(houses);
         if (_args.TryGetValue("raid", out var rs) && int.TryParse(rs, out var raiders) && raiders > 0) SpawnRaid(raiders);
@@ -1678,6 +1692,39 @@ public partial class Main : Node3D
                 else GD.Print($"Lineup: no room for {faction.Id} {types[k].Id} at {x},{z}");
             }
             GD.Print($"Lineup: {types.Count} {faction.Name} unit types in a row at z={z}");
+        }
+    }
+
+    /// <summary>
+    /// --mesh-test=PATH.glb@x,z[;...]: a low-poly model (linear vertex colours as glTF has them, flat shaded) stood on the ground at each
+    /// column, two blocks tall, facing the camera's default view; a look trial for units drawn as meshes, not voxels.
+    /// </summary>
+    private void MeshTest(string spec)
+    {
+        float bs = ChunkMesher.BlockSize;
+        foreach (var one in spec.Split(';'))
+        {
+            var parts = one.Split('@'); var xz = parts[1].Split(',');
+            int x = int.Parse(xz[0]), z = int.Parse(xz[1]);
+            var doc = new GltfDocument(); var state = new GltfState();
+            if (doc.AppendFromFile(parts[0], state) != Error.Ok) { GD.Print($"Mesh test: cannot read {parts[0]}"); continue; }
+            var root = doc.GenerateScene(state) as Node3D;
+            if (root == null) continue;
+            var mat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.85f };
+            Aabb box = default; bool first = true;
+            foreach (var mi in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var m = (MeshInstance3D)mi; m.MaterialOverride = mat;
+                var b = m.GetAabb(); box = first ? b : box.Merge(b); first = false;
+            }
+            float scale = 2f * bs / box.Size.Y;
+            // stood level with the first unit put down (the lineup's ground)
+            int y = _spawned.Count > 0 ? _sim.Units.Y[_sim.Units.IndexOf(_spawned[0].Item2)] : 0;
+            root.Scale = Vector3.One * scale;
+            root.Position = new Vector3((x + 0.5f) * bs - (box.Position.X + box.Size.X / 2) * scale, y * bs - box.Position.Y * scale,
+                (z + 0.5f) * bs - (box.Position.Z + box.Size.Z / 2) * scale);
+            AddChild(root);
+            GD.Print($"Mesh test: {parts[0]} at {x},{y},{z}");
         }
     }
 
