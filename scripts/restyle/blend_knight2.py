@@ -9,7 +9,7 @@ out = sys.argv[1]; HEIGHT = int(sys.argv[2]) if len(sys.argv) > 2 else 64
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # materials: base colour; tones made from it (highlight, base, shade, deep)
-MAT = {'steel': (150, 158, 178), 'steel_l': (184, 192, 208), 'steel_d': (100, 108, 128), 'mail': (120, 126, 140),
+MAT = {'steel': (112, 120, 140), 'steel_l': (150, 158, 178), 'steel_d': (74, 80, 98), 'mail': (92, 98, 112),
        'gold': (226, 170, 46), 'leather': (112, 72, 42), 'dark': (34, 30, 40), 'cream': (232, 220, 186),
        'team': None, 'skin': (214, 160, 120)}
 NAMES = list(MAT)
@@ -43,87 +43,110 @@ def prism(pts, y0, y1, mat, at=(0, 0, 0), turn=0.0):
     bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.transform_apply(location=True, rotation=True)
     o.select_set(False); return add(o, mat)
 
-# ---------- legs: mail thighs, steel greaves, knee cops, sabatons
-for s in (-1, 1):
-    x = s * 5.4
-    box(x-3.0, -2.9, 12, x+3.0, 2.9, 19, 'mail', 0.5)
-    box(x-2.8, -2.8, 4, x+2.8, 2.8, 12.5, 'steel', 0.6)
-    box(x-0.5, -3.3, 5, x+0.5, -2.6, 11, 'steel_l')                      # greave ridge
-    ball(x, -2.4, 12.2, 2.6, 1.8, 2.2, 'steel_l'); ball(x, -3.6, 12.2, 1.0, 0.8, 1.0, 'gold')   # knee cop and its stud
-    box(x-3.2, -5.0, 0, x+3.2, 3.4, 4.4, 'steel_d', 0.8)                  # sabaton
-    box(x-3.3, -3.0, 3.6, x+3.3, 3.0, 5.0, 'gold', 0.3)                   # ankle cuff
-# ---------- hips: mail skirt, tassets, belt with buckle and pouch
-box(-9.2, -5.4, 14, 9.2, 5.4, 22, 'mail', 0.8)
-for s in (-1, 1): box(s*6.5-3.2, -5.9, 15.5, s*6.5+3.2, -4.6, 21.5, 'steel', 0.4)   # tassets
-box(-9.6, -5.9, 20.5, 9.6, 5.9, 23, 'leather', 0.4)
-box(-1.8, -6.6, 20.6, 1.8, -5.8, 22.9, 'gold'); box(-0.8, -6.9, 21.3, 0.8, -6.4, 22.2, 'dark')
-box(-9.8, -4.0, 16.5, -7.2, 0.5, 21, 'leather', 0.4); box(-10.0, -3.4, 19.4, -7.0, 0.0, 20.6, 'gold')   # pouch
-# ---------- torso: plate, breastplate with a ridge, gorget of mail
-box(-8.8, -5.4, 22, 8.8, 5.4, 34, 'steel', 1.2)
-ball(0, -3.2, 29, 8.0, 3.6, 6.2, 'steel_l')
-box(-0.5, -7.0, 25, 0.5, -6.0, 33, 'steel')
-box(-5.2, -5.2, 33, 5.2, 5.2, 36, 'mail', 0.6)
-# ---------- tabard: team cloth front and back, gold edge, cream cross; cape and clasp
-box(-4.8, -7.7, 6.5, 4.8, -6.2, 31, 'gold')
-box(-4.0, -8.1, 7.3, 4.0, -6.8, 30.3, 'team')
-box(-0.9, -9.0, 13.5, 0.9, -7.8, 27.5, 'cream'); box(-3.1, -9.0, 22.6, 3.1, -7.8, 24.4, 'cream')
-box(-4.0, 5.6, 8, 4.0, 6.8, 30, 'team')
-prism([(-10, 35), (10, 35), (12.5, 1.5), (-12.5, 1.5)], 6.6, 8.6, 'team')
-prism([(-12.5, 1.5), (12.5, 1.5), (12.7, 3.0), (-12.7, 3.0)], 6.4, 8.8, 'gold')         # gold hem
-box(-10.5, 5.2, 33, 10.5, 8.2, 35.6, 'gold', 0.4)
-for s in (-1, 1): ball(s*8, -0.5, 34.5, 1.8, 1.8, 1.8, 'gold')                          # clasps
-# ---------- pauldrons: three layered plates with gold rims and rivets
-for s in (-1, 1):
-    x = s * 11
-    ball(x, 0, 33.5, 6.4, 6.2, 4.4, 'steel'); ball(x, 0, 36.2, 3.6, 3.4, 1.6, 'steel_l')
-    rod((x, 0, 30.3), (x, 0, 31.7), 6.3, 'gold')
-    ball(x + s*0.6, 0, 29.2, 5.4, 5.2, 3.0, 'steel_d'); rod((x + s*0.6, 0, 27.0), (x + s*0.6, 0, 28.2), 5.2, 'gold')
-    for a in (-4, 0, 4): ball(x + a * 0.9, -6.0, 33.0, 0.8, 0.7, 0.8, 'gold')            # rivets along the front
-# ---------- arms at the sides, forearms forward to the fists (the game raises the shield arm and swings the sword arm)
-for s_ in (-1, 1):
-    x = s_ * 11.8
-    rod((x, 0, 30), (x, -0.3, 22), 2.6, 'steel_d', sq=True)
-    ball(x, -0.3, 22, 2.8, 2.8, 2.8, 'steel')                                          # elbow cop
-    rod((x, -0.3, 22), (x, -5.0, 17.0), 2.5, 'steel', sq=True)                         # forearm
-    rod((x, -2.6, 19.6), (x, -3.6, 18.6), 3.0, 'gold')                                 # gauntlet cuff
-    box(x - 2.3, -7.6, 14.4, x + 2.3, -4.4, 18.4, 'steel_d', 0.5)                      # fist
-# ---------- sword upright in the right fist (viewer's left), square to the grid so it stays crisp
-sx, sy = -11.8, -6.0
-box(sx - 0.9, sy - 0.9, 10.6, sx + 0.9, sy + 0.9, 12.4, 'gold')                         # pommel
-box(sx - 0.7, sy - 0.7, 12.4, sx + 0.7, sy + 0.7, 19.0, 'leather')                      # grip (through the fist)
-box(sx - 4.6, sy - 1.0, 19.0, sx + 4.6, sy + 1.0, 20.8, 'gold')                         # crossguard
-box(sx - 1.0, sy - 1.1, 18.6, sx + 1.0, sy + 1.1, 21.2, 'gold')
-box(sx - 1.4, sy - 0.6, 20.8, sx + 1.4, sy + 0.6, 37.0, 'steel_l')                      # blade
-box(sx - 0.8, sy - 0.6, 37.0, sx + 0.8, sy + 0.6, 39.0, 'steel_l')                      # point
-box(sx - 0.4, sy - 0.6, 39.0, sx + 0.4, sy + 0.6, 40.2, 'steel_l')
-box(sx - 0.4, sy - 0.8, 22.0, sx + 0.4, sy + 0.8, 35.0, 'paint:steel')                  # fuller
-# ---------- kite shield on the left fist (viewer's right), square to the front, clear of the body
-at = (16.6, -10.4, 18.5)   # its inner edge past the body's width, so the game's limb cut keeps it whole with the arm
-sh = [(-5.6, 11), (5.6, 11), (6.0, 3), (0, -10.5), (-6.0, 3)]
-inset = [(x * 0.80, z * 0.82 + 0.4) for x, z in sh]
-prism(sh, 0.0, 2.2, 'gold', at)
-prism(inset, -0.9, 1.6, 'team', at)
-prism([(-1.0, 8.6), (1.0, 8.6), (1.0, -7.2), (-1.0, -7.2)], -1.8, -0.6, 'cream', at)
-prism([(-4.4, 4.8), (4.4, 4.8), (4.4, 2.8), (-4.4, 2.8)], -1.8, -0.6, 'cream', at)
-ball(at[0], at[1] - 1.9, at[2] + 3.8, 1.5, 1.1, 1.5, 'gold')                            # boss
-box(11.8, -8.6, 15.4, 14.6, -7.4, 17.4, 'leather')                                      # grip to the shield
-# ---------- head: a round great helm, the visor and breaths cut into it, cross and brow painted flush
-rod((0, 0, 35.0), (0, 0, 46.0), 6.1, 'steel')
-ball(0, 0, 46.0, 6.1, 6.1, 3.0, 'steel')                                                 # rounded crown
-rod((0, 0, 35.0), (0, 0, 36.6), 6.5, 'gold')                                             # neck rim
-rod((0, 0, 45.2), (0, 0, 46.6), 6.4, 'gold')                                             # crown band
-box(-4.6, -7.0, 40.4, 4.6, -4.8, 42.0, 'cut')                                            # visor slit, cut in
-box(-4.6, -5.0, 40.4, 4.6, -4.0, 42.0, 'dark')                                           # and dark behind it
-for x in (-3.0, -1.5, 1.5, 3.0):                                                         # breaths
-    box(x - 0.5, -7.0, 37.2, x + 0.5, -5.0, 39.2, 'cut'); box(x - 0.5, -5.2, 37.2, x + 0.5, -4.2, 39.2, 'dark')
-box(-0.8, -7.0, 36.6, 0.8, -4.0, 40.4, 'paint:gold')                                      # cross, upright (under the slit)
-box(-0.8, -7.0, 42.0, 0.8, -4.0, 45.2, 'paint:gold')                                      # (over it)
-box(-5.4, -7.0, 42.4, 5.4, -4.6, 43.4, 'paint:gold')                                      # brow
-for s_ in (-1, 1): ball(s_ * 6.0, 0, 41, 0.8, 0.9, 0.8, 'gold')                          # side rivets
-rod((0, 0, 48.4), (0, 0.6, 51.5), 1.3, 'gold')
-for k in range(11):
-    t = k / 10; ball(0, 1.2 + t * 11, 52.5 + 5.5 * math.sin(t * 2.6) - t * 5.5, 3.5 - t * 1.4, 3.2 - t * 0.6, 3.1 - t * 1.0, 'team')
+def dagged(x0, x1, top, bottom, teeth, depth):
+    """An outline from x0 to x1, top to bottom, its lower edge cut into `teeth` points (dagged cloth)."""
+    pts = [(x0, top), (x1, top)]
+    w = (x1 - x0) / teeth
+    for t in range(teeth, 0, -1):
+        pts += [(x0 + t * w, bottom), (x0 + (t - 0.5) * w, bottom + depth)]
+    pts.append((x0, bottom)); return pts
+def spike(p, d, r, length, mat='steel_l'):
+    d = Vector(d).normalized(); rod(Vector(p), Vector(p) + d * length, r, mat, r1=0.15)
 
+# ---------- legs: a wide stance, mail thighs under layered tassets, heavy greaves, spiked knees, big sabatons
+for s_ in (-1, 1):
+    x = s_ * 6.0
+    box(x-3.3, -3.1, 12.5, x+3.3, 3.1, 20, 'mail', 0.5)
+    box(x-3.1, -3.1, 4, x+3.1, 3.1, 13, 'steel', 0.6)
+    box(x-0.5, -3.6, 5, x+0.5, -2.9, 11.5, 'steel_l')                                   # greave ridge
+    ball(x, -2.8, 12.6, 2.9, 2.0, 2.4, 'steel_l'); rod((x, -3.0, 13.6), (x, -3.0, 11.6), 3.0, 'gold')
+    spike((x, -4.4, 12.6), (0, -1, 0.25), 0.9, 2.6)                                     # knee spike
+    box(x-3.5, -6.2, 0, x+3.5, 3.6, 4.6, 'steel_d', 0.9)                                # sabaton
+    box(x-3.5, -6.4, 0, x+3.5, -4.8, 2.6, 'gold', 0.4)                                  # toe cap
+    box(x-3.6, -3.3, 3.8, x+3.6, 3.3, 5.2, 'gold', 0.3)                                 # ankle cuff
+# ---------- hips: mail skirt, two rows of tassets, a heavy belt
+box(-10.0, -5.6, 13, 10.0, 5.6, 22, 'mail', 0.8)
+for s_ in (-1, 1):
+    box(s_*7-3.6, -6.3, 17.5, s_*7+3.6, -4.8, 22, 'steel', 0.4)
+    box(s_*7.4-3.4, -6.7, 14.0, s_*7.4+3.4, -5.2, 18.2, 'steel', 0.4)
+    box(s_*7.4-3.4, -6.9, 14.0, s_*7.4+3.4, -6.2, 14.9, 'paint:gold')
+box(-10.4, -6.2, 20.6, 10.4, 6.2, 23.6, 'leather', 0.4)
+box(-2.2, -7.0, 20.4, 2.2, -6.0, 23.8, 'gold', 0.3); box(-1.0, -7.3, 21.4, 1.0, -6.8, 22.8, 'dark')
+# ---------- torso: a V of plate, broad chest over a narrow waist, a ridged breastplate, a layered gorget
+box(-8.4, -5.6, 22, 8.4, 5.6, 29, 'steel', 1.0)
+box(-10.6, -6.2, 27, 10.6, 6.2, 36.5, 'steel', 1.4)
+ball(0, -3.6, 31, 9.2, 3.8, 6.4, 'steel_l')
+box(-0.6, -7.6, 25.5, 0.6, -6.4, 35, 'steel_l')                                          # ridge
+rod((0, 0, 35.5), (0, 0, 37.4), 6.6, 'steel'); rod((0, 0, 37.0), (0, 0, 38.6), 5.8, 'steel_l')
+rod((0, 0, 36.9), (0, 0, 37.5), 6.7, 'gold')
+# ---------- tabard: team cloth with a dagged hem, a gold edge, a cream cross; the back panel; a dagged cape
+prism(dagged(-5.4, 5.4, 33.5, 5.0, 3, 2.6), -8.3, -6.5, 'gold')
+prism(dagged(-4.6, 4.6, 33.0, 5.8, 3, 2.4), -8.7, -7.3, 'team')
+box(-1.2, -9.2, 14.0, 1.2, -8.4, 30.0, 'cream'); box(-4.0, -9.2, 23.0, 4.0, -8.4, 25.6, 'cream')
+prism(dagged(-4.6, 4.6, 33.0, 6.0, 3, 2.4), 6.2, 7.4, 'team')
+prism(dagged(-12.0, 12.0, 37.5, 2.0, 6, 3.0), 7.0, 9.0, 'team')
+box(-12.0, 5.6, 35.4, 12.0, 8.8, 38.0, 'gold', 0.4)
+for s_ in (-1, 1): ball(s_*9, -0.5, 37.6, 1.9, 1.9, 1.9, 'gold')                          # clasps
+# ---------- pauldrons: big, three lames deep, gold-rimmed, a raised guard by the neck, spikes on top
+for s_ in (-1, 1):
+    x = s_ * 12.6
+    ball(x, 0, 35.2, 7.6, 7.2, 5.2, 'steel'); ball(x + s_*0.6, 0, 38.6, 4.4, 4.2, 2.0, 'steel_l')
+    rod((x, 0, 31.4), (x, 0, 32.8), 7.4, 'gold')
+    ball(x + s_*0.8, 0, 30.2, 6.6, 6.4, 3.4, 'steel_d'); rod((x + s_*0.8, 0, 27.6), (x + s_*0.8, 0, 28.8), 6.4, 'gold')
+    ball(x + s_*1.2, 0, 26.6, 5.4, 5.4, 2.8, 'steel'); rod((x + s_*1.2, 0, 24.6), (x + s_*1.2, 0, 25.6), 5.3, 'gold')
+    box(s_*8.0 - 0.9, -5.0, 36.5, s_*8.0 + 0.9, 5.0, 42.5, 'steel', 0.4)                 # haute-piece by the neck
+    box(s_*8.0 - 1.0, -5.1, 42.0, s_*8.0 + 1.0, 5.1, 43.0, 'gold')
+    for k, (dy, up) in enumerate(((-3.6, 1.0), (0.0, 1.2), (3.6, 1.0))):
+        spike((x + s_*2.6, dy, 39.4), (s_*0.55, 0, up), 1.3, 4.4)                       # spikes
+    for dx in (-3.6, 0, 3.6): ball(x + dx, -7.0, 34.4, 0.8, 0.7, 0.8, 'gold')              # rivets
+# ---------- arms: heavy, forearms reaching forward to the fists (the game raises the shield arm and swings the sword arm)
+for s_ in (-1, 1):
+    x = s_ * 13.0
+    rod((x, 0, 30), (x, -0.6, 22), 2.9, 'steel_d', sq=True)
+    ball(x, -0.6, 22, 3.1, 3.1, 3.1, 'steel'); spike((x, 2.0, 22), (s_*0.3, 1, 0), 0.9, 2.6)   # elbow cop and spike
+    rod((x, -0.6, 22), (x, -6.6, 17.0), 2.7, 'steel', sq=True)
+    rod((x, -3.8, 19.8), (x, -5.4, 18.5), 3.6, 'gold', r1=3.0)                         # flared gauntlet cuff
+    box(x - 2.5, -9.6, 14.2, x + 2.5, -6.0, 18.6, 'steel_d', 0.5)                       # fist
+    for dz in (15.2, 17.4): box(x - 2.6, -10.2, dz - 0.4, x + 2.6, -9.4, dz + 0.4, 'steel_l')   # knuckle plates
+# ---------- a greatsword upright in the right fist (viewer's left), square to the grid
+sx, sy = -13.0, -7.8
+box(sx - 1.1, sy - 1.1, 9.6, sx + 1.1, sy + 1.1, 11.8, 'gold')                           # pommel
+box(sx - 0.8, sy - 0.8, 11.8, sx + 0.8, sy + 0.8, 19.6, 'leather')                       # grip
+box(sx - 5.4, sy - 1.1, 19.6, sx + 5.4, sy + 1.1, 21.4, 'gold')                          # crossguard
+box(sx - 5.8, sy - 1.2, 21.0, sx - 4.4, sy + 1.2, 22.4, 'gold'); box(sx + 4.4, sy - 1.2, 21.0, sx + 5.8, sy + 1.2, 22.4, 'gold')
+box(sx - 1.2, sy - 1.2, 19.2, sx + 1.2, sy + 1.2, 22.0, 'gold')
+box(sx - 1.6, sy - 0.6, 21.4, sx + 1.6, sy + 0.6, 44.0, 'steel_l')                       # blade
+box(sx - 1.0, sy - 0.6, 44.0, sx + 1.0, sy + 0.6, 46.2, 'steel_l')
+box(sx - 0.4, sy - 0.6, 46.2, sx + 0.4, sy + 0.6, 47.6, 'steel_l')
+box(sx - 0.4, sy - 0.8, 23.0, sx + 0.4, sy + 0.8, 41.0, 'paint:steel')                   # fuller
+# ---------- a big kite shield on the left fist (viewer's right), square to the front, clear of the body
+at = (19.2, -12.6, 18.0)   # its inner edge past the body's width, so the game's limb cut keeps it whole with the arm
+sh = [(-6.6, 12.5), (6.6, 12.5), (7.0, 3.5), (0, -12.5), (-7.0, 3.5)]
+inset = [(x * 0.82, z * 0.84 + 0.4) for x, z in sh]
+prism(sh, 0.0, 2.4, 'gold', at)
+prism(inset, -1.0, 1.8, 'team', at)
+prism([(-1.2, 10.0), (1.2, 10.0), (1.2, -8.8), (-1.2, -8.8)], -2.0, -0.8, 'cream', at)
+prism([(-5.2, 5.8), (5.2, 5.8), (5.2, 3.4), (-5.2, 3.4)], -2.0, -0.8, 'cream', at)
+ball(at[0], at[1] - 2.2, at[2] + 4.6, 1.8, 1.2, 1.8, 'gold')                             # boss
+for px, pz in ((-5.6, 11.4), (5.6, 11.4), (-6.2, 4.0), (6.2, 4.0), (-3.2, -4.6), (3.2, -4.6), (0, -10.2)):
+    ball(at[0] + px, at[1] - 0.6, at[2] + pz, 0.8, 0.8, 0.8, 'steel_l')                 # studs on the rim
+box(13.0, -11.0, 15.2, 18.0, -9.6, 17.6, 'leather')                                      # grip to the shield
+# ---------- head: a tall great helm with a ridged crest, a T visor framed in gold, a big sweeping plume
+rod((0, 0, 37.5), (0, 0, 48.0), 6.2, 'steel')
+ball(0, 0, 48.0, 6.2, 6.2, 3.4, 'steel')
+rod((0, 0, 37.5), (0, 0, 39.0), 6.6, 'gold'); rod((0, 0, 47.2), (0, 0, 48.4), 6.4, 'gold')
+box(-0.8, -6.8, 45.5, 0.8, 4.0, 52.4, 'steel_l')                                         # ridge over the crown
+box(-0.9, -6.9, 51.6, 0.9, 4.1, 52.6, 'gold')
+box(-5.8, -7.0, 42.0, 5.8, -4.4, 44.8, 'paint:gold')                                     # the T's frame
+box(-1.9, -7.0, 38.6, 1.9, -4.4, 44.8, 'paint:gold')
+box(-4.8, -7.0, 42.8, 4.8, -4.6, 44.0, 'cut'); box(-4.8, -4.8, 42.8, 4.8, -3.8, 44.0, 'dark')   # the T, cut in
+box(-0.9, -7.0, 38.8, 0.9, -4.6, 44.0, 'cut'); box(-0.9, -4.8, 38.8, 0.9, -3.8, 44.0, 'dark')
+for s_ in (-1, 1):
+    for z in (39.4, 40.8): box(s_*3.6 - 0.4, -7.0, z - 0.35, s_*3.6 + 0.4, -5.0, z + 0.35, 'cut')   # breaths
+    ball(s_ * 6.1, 0, 43, 0.9, 1.0, 0.9, 'gold')                                          # side rivets
+rod((0, 3.0, 50.0), (0, 4.6, 53.5), 1.3, 'gold')                                          # plume holder, at the back
+for k in range(13):
+    t = k / 12; ball(0, 4.6 + t * 12, 54.5 + 4.5 * math.sin(t * 2.4) - t * 9, 3.6 - t * 1.6, 3.4 - t * 0.8, 3.2 - t * 1.2, 'team')
 # ---------- voxelise: each part in its own turn, later parts over earlier ones
 lo = Vector((min(min((o.matrix_world @ Vector(c)).x for c in o.bound_box) for o, _ in parts),
              min(min((o.matrix_world @ Vector(c)).y for c in o.bound_box) for o, _ in parts),
