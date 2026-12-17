@@ -1228,6 +1228,17 @@ give, right after automation each tick, so a replay gives the same orders again.
     Orcs beat the beasts and keep them. With every lair in reach clear it walks back to its post and holds it, so a lair
     founded there later (packs spread, beasts flee the heart) is cleared in turn. The selection panel shows which lair it
     is clearing. All numbers are first guesses.
+  - *Take the sites* (issue #441), for matches won by holding the ancient sites (see
+    [Ancient sites and dominion](#ancient-sites-and-dominion)): it waits at a spot (its post). Once a second it looks at the
+    ancient sites whose middle is within 48 columns of the post (`SiteReach`) that the player does not hold, among those
+    whose middle they have seen. It marches on the one nearest its main body (in formation if it marches in one), fighting
+    what it meets; within 16 columns of the site each soldier attack-moves to a column of its own within 2 of the middle, so
+    they stand spread over the floor inside the walls, and they stand there until the site is the player's (15 seconds
+    alone in it; a rival inside holds the claim up until the army has seen it off). It keeps to the site it is taking until
+    that site is the player's, even out of reach, and otherwise takes the site nearest its main body. A site taken, or a new
+    one gone after, sends the whole main body at once. With every site in reach held it walks back to its post and holds
+    it, so a site a rival takes back is retaken in turn. With dominion not played it only holds its post, and its button
+    is hidden. The selection panel shows which site it is taking. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.

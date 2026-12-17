@@ -841,6 +841,7 @@ public sealed class CommandLog
         ArmyGoal.DefendTowns => "defend-towns",
         ArmyGoal.GuardCaravans => "guard-caravans",
         ArmyGoal.ClearLairs => "clear-lairs",
+        ArmyGoal.TakeSites => "take-sites",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -854,6 +855,7 @@ public sealed class CommandLog
         "defend-towns" => ArmyGoal.DefendTowns,
         "guard-caravans" => ArmyGoal.GuardCaravans,
         "clear-lairs" => ArmyGoal.ClearLairs,
+        "take-sites" => ArmyGoal.TakeSites,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
 
