@@ -220,6 +220,13 @@ public sealed record TrainCommand(int PlayerId, int Building, string Unit) : Com
 /// </summary>
 public sealed record ResearchCommand(int PlayerId, string Tech) : Command(PlayerId);
 
+/// <summary>
+/// The research queue (issue #431): adds a tech (by definition id) to the end of the player's research queue, with
+/// the techs it needs that they lack queued first; with <see cref="Remove"/>, takes it out of the queue with every
+/// queued tech that needs it. Whenever nothing is being researched, the first queued tech starts as soon as it can.
+/// </summary>
+public sealed record QueueResearchCommand(int PlayerId, string Tech, bool Remove = false) : Command(PlayerId);
+
 /// <summary>The units attack an enemy unit (by id), following it wherever it goes, until it dies.</summary>
 public sealed record AttackCommand(int PlayerId, int[] Units, int Target) : UnitsCommand(PlayerId, Units)
 {

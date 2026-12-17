@@ -592,13 +592,131 @@ public sealed partial class EconomySystem
 
     internal void Apply(ResearchCommand c)
     {
-        if (!Content.TryGetTech(c.Tech, out var tech) || CanResearch(c.PlayerId, tech) != ResearchResult.Ok) return;
-        var hall = TownHall(c.PlayerId)!;
-        if (!TrySpend(c.PlayerId, tech.Cost, hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2)) return;
-        var p = Player(c.PlayerId);
+        if (Content.TryGetTech(c.Tech, out var tech)) StartResearch(c.PlayerId, tech);
+    }
+
+    /// <summary>Starts researching the tech if the player can now, paying for it; false if they cannot.</summary>
+    private bool StartResearch(int player, TechDef tech)
+    {
+        if (CanResearch(player, tech) != ResearchResult.Ok) return false;
+        var hall = TownHall(player)!;
+        if (!TrySpend(player, tech.Cost, hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2)) return false;
+        var p = Player(player);
         p.Honour -= tech.Honour;
         p.Researching = tech.Index;
         p.ResearchTicks = 0;
+        return true;
+    }
+
+    /// <summary>The most techs a player's research queue holds (issue #431).</summary>
+    public const int MaxResearchQueue = 12;
+
+    /// <summary>The player's research queue (issue #431): the techs to research next, first one first.</summary>
+    public IReadOnlyList<TechDef> ResearchQueue(int player)
+    {
+        if (Find(player) is not { } p || p.ResearchQueue.Count == 0) return Array.Empty<TechDef>();
+        var list = new TechDef[p.ResearchQueue.Count];
+        for (int i = 0; i < list.Length; i++) list[i] = Content.Techs[p.ResearchQueue[i]];
+        return list;
+    }
+
+    /// <summary>Where the tech stands in the player's research queue, from 1; 0 if it is not queued.</summary>
+    public int QueuePlace(int player, TechDef tech) => (Find(player)?.ResearchQueue.IndexOf(tech.Index) ?? -1) + 1;
+
+    /// <summary>
+    /// The techs that adding this one to the player's research queue would queue, in order: the techs it needs that
+    /// they neither have, research nor have queued (theirs first, depth first in data order), then the tech itself.
+    /// Empty if it cannot be queued: they have it, research it or have it queued already, it is another faction's,
+    /// or it or a tech it needs is a discovery they have not made.
+    /// </summary>
+    public IReadOnlyList<TechDef> QueuePath(int player, TechDef tech)
+    {
+        var path = new List<TechDef>();
+        return Find(player) is { } p && Planned(player, p, tech) == false && AddPath(player, p, tech, path) ? path : Array.Empty<TechDef>();
+    }
+
+    // True if the player has the tech or will without queueing it (researching or queued); null if it can never be
+    // theirs (another faction's, or a discovery not made); false if it still has to be queued.
+    private bool? Planned(int player, PlayerEconomy p, TechDef tech) =>
+        p.Researched[tech.Index] || p.Researching == tech.Index || p.ResearchQueue.Contains(tech.Index) ? true
+        : (tech.Faction != null && tech.Faction != p.Faction) || !Discovered(player, tech.Discovery) ? null
+        : false;
+
+    private bool AddPath(int player, PlayerEconomy p, TechDef tech, List<TechDef> path)
+    {
+        foreach (var need in tech.Requires)
+        {
+            var planned = Planned(player, p, need);
+            if (planned == null) return false;
+            if (planned == false && !path.Contains(need) && !AddPath(player, p, need, path)) return false;
+        }
+        path.Add(tech);
+        return true;
+    }
+
+    internal void Apply(QueueResearchCommand c)
+    {
+        if (!Content.TryGetTech(c.Tech, out var tech) || c.PlayerId < 0 || c.PlayerId >= Simulation.WildPlayer) return;
+        var p = Player(c.PlayerId);
+        if (c.Remove)
+        {
+            Unqueue(p, tech);
+            return;
+        }
+        var path = QueuePath(c.PlayerId, tech);
+        if (path.Count == 0 || p.ResearchQueue.Count + path.Count > MaxResearchQueue) return;
+        foreach (var t in path) p.ResearchQueue.Add(t.Index);
+    }
+
+    // Takes the tech out of the queue, with every queued tech that needs it (directly or through others).
+    private void Unqueue(PlayerEconomy p, TechDef tech)
+    {
+        int at = p.ResearchQueue.IndexOf(tech.Index);
+        if (at < 0) return;
+        p.ResearchQueue.RemoveAt(at);
+        for (int i = p.ResearchQueue.Count - 1; i >= at; i--)
+        {
+            if (i >= p.ResearchQueue.Count) continue;
+            var later = Content.Techs[p.ResearchQueue[i]];
+            foreach (var need in later.Requires)
+                if (need == tech) { Unqueue(p, later); break; }
+        }
+    }
+
+    /// <summary>
+    /// The research queue (issue #431): a player researching nothing starts the first queued tech as soon as they
+    /// can. One they have meanwhile (or can never have) leaves the queue; while goods are short, a tech it needs is
+    /// missing or they have no finished town hall, the queue waits in its order.
+    /// </summary>
+    private void StepResearchQueue()
+    {
+        for (int player = 0; player < _players.Count; player++)
+        {
+            var p = _players[player];
+            while (p.Researching < 0 && p.ResearchQueue.Count > 0)
+            {
+                var tech = Content.Techs[p.ResearchQueue[0]];
+                var can = CanResearch(player, tech, checkCost: false);
+                if (can is ResearchResult.Researched or ResearchResult.OtherFaction or ResearchResult.NotDiscovered)
+                {
+                    p.ResearchQueue.RemoveAt(0);
+                    continue;
+                }
+                if (can == ResearchResult.Ok && StartResearch(player, tech)) p.ResearchQueue.RemoveAt(0);
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// What holds up the first tech in the player's research queue, or <see cref="ResearchResult.Ok"/> if nothing does
+    /// (or the queue is empty): <see cref="ResearchResult.Busy"/> while another is researched,
+    /// <see cref="ResearchResult.CannotAfford"/> while goods are short, <see cref="ResearchResult.NoTownHall"/>.
+    /// </summary>
+    public ResearchResult QueueWait(int player)
+    {
+        var queue = ResearchQueue(player);
+        return queue.Count == 0 ? ResearchResult.Ok : Researching(player) != null ? ResearchResult.Busy : CanResearch(player, queue[0]);
     }
 
     /// <summary>Research goes on while the player has a finished town hall, and pauses while they have none.</summary>
@@ -613,6 +731,7 @@ public sealed partial class EconomySystem
             Complete(player, tech);
             _sim.Events.ResearchDone(player, tech.Index);
         }
+        StepResearchQueue(); // the next queued tech starts the tick the last one ends
     }
 
     private void Complete(int player, TechDef tech)

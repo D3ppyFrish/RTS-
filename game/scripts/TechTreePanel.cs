@@ -13,14 +13,16 @@ namespace Rts.Game;
 /// The tech tree screen (K): the local player's techs (shared ones and their faction's) in columns by
 /// how many techs lead up to them, with a line from each tech to the techs it opens up. Researched techs
 /// are green, the one being researched shows its progress, techs that can be started now are bright, and
-/// the rest are dim. Clicking one researches it at the town hall. Each tech's button is named
+/// the rest are dim. Clicking one researches it at the town hall; Shift+click, or a click on one that cannot start
+/// now, adds it to the research queue with the techs it needs first, and right-click takes a queued one out (issue
+/// #431). Queued techs show their place in the queue. Each tech's button is named
 /// <c>tech_ID</c> so scripted input can click it.
 /// </summary>
 public partial class TechTreePanel : PanelContainer
 {
     public const float ButtonWidth = 206, ButtonHeight = 54, ColumnGap = 54, RowGap = 12;
 
-    private enum State { Researched, Researching, Available, Unaffordable, Locked }
+    private enum State { Researched, Researching, Available, Queued, Unaffordable, Locked }
 
     private Simulation _sim = null!;
     private PlayerControl _control = null!;
@@ -61,7 +63,7 @@ public partial class TechTreePanel : PanelContainer
         column.AddChild(_lines);
         LayOut(faction);
 
-        var hint = MakeLabel("Click a tech to research it at your town hall, one at a time. Lines lead from each tech to what it opens up.", 13);
+        var hint = MakeLabel("Click a tech to research it. Shift+click, or click one that cannot start yet, to queue it with what it needs; right-click to unqueue. Lines lead to what each opens up.", 13);
         hint.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(hint);
         Refresh();
@@ -117,7 +119,18 @@ public partial class TechTreePanel : PanelContainer
             };
             b.AddThemeFontSizeOverride("font_size", 14);
             b.Icon = UiIcons.Get(t.Icon.Length > 0 ? t.Icon : t.Id);
-            b.Pressed += () => _control.Research(tech);
+            bool shift = false;
+            b.GuiInput += e =>
+            {
+                if (e is not InputEventMouseButton { Pressed: true } mb) return;
+                if (mb.ButtonIndex == MouseButton.Left) shift = mb.ShiftPressed;
+                else if (mb.ButtonIndex == MouseButton.Right && _sim.Economy.QueuePlace(PlayerControl.LocalPlayer, tech) > 0)
+                {
+                    _control.Unqueue(tech);
+                    b.AcceptEvent();
+                }
+            };
+            b.Pressed += () => _control.Research(tech, shift);
             _lines.AddChild(b);
             _buttons.Add((t, b));
         }
@@ -144,13 +157,18 @@ public partial class TechTreePanel : PanelContainer
         _status.Text = current != null
             ? $"Researching {current.Name}: {100L * econ.ResearchTicks(player) / current.ResearchTicks}%"
             : econ.TownHall(player) == null ? "You need a town hall to research" : "Nothing being researched";
+        var queue = econ.ResearchQueue(player);
+        if (queue.Count > 0) _status.Text += $"   Next: {queue[0].Name}{QueueWaitText(econ.QueueWait(player), queue[0])}" + (queue.Count > 1 ? $" (+{queue.Count - 1} more)" : "");
         var picked = _control.PickedTech;
-        if (picked != null && current == null && !econ.HasTech(player, picked)) _status.Text += $"   Recommended: {picked.Name}";
+        if (picked != null && current == null && queue.Count == 0 && !econ.HasTech(player, picked)) _status.Text += $"   Recommended: {picked.Name}";
+        bool roomInQueue = queue.Count < EconomySystem.MaxResearchQueue;
         foreach (var (tech, button) in _buttons)
         {
             var can = econ.CanResearch(player, tech);
+            int place = econ.QueuePlace(player, tech);
             var state = econ.HasTech(player, tech) ? State.Researched
                 : tech == current ? State.Researching
+                : place > 0 ? State.Queued
                 : can == ResearchResult.Ok ? State.Available
                 : can is ResearchResult.CannotAfford or ResearchResult.Busy or ResearchResult.NoTownHall ? State.Unaffordable
                 : State.Locked;
@@ -158,12 +176,16 @@ public partial class TechTreePanel : PanelContainer
             {
                 State.Researched => "Researched",
                 State.Researching => $"Researching {100L * econ.ResearchTicks(player) / tech.ResearchTicks}%",
+                State.Queued => $"Queued {place} of {queue.Count}",
                 _ when can == ResearchResult.NotDiscovered => DiscoveryText(tech.Discovery),
                 _ => $"{Hud.CostText(tech.Cost, tech.Honour)}   {tech.ResearchTicks / Simulation.TicksPerSecond} s",
             };
             bool pick = tech == picked && state is State.Available or State.Unaffordable;
             button.Text = pick ? $"{tech.Name}: recommended\n{second}" : $"{tech.Name}\n{second}";
-            button.Disabled = state != State.Available;
+            // A tech that cannot start now can still be queued, with what it needs, while it fits in the queue.
+            int path = state is State.Unaffordable or State.Locked ? econ.QueuePath(player, tech).Count : 0;
+            button.Disabled = !(state is State.Available or State.Queued || (path > 0 && queue.Count + path <= EconomySystem.MaxResearchQueue));
+            if (state == State.Locked && !button.Disabled) state = State.Unaffordable; // queueable: not dimmed
             // The tech a research alert recommended is framed in gold until it is started (issue #329).
             foreach (var slot in new[] { "normal", "disabled", "pressed", "focus" }) button.AddThemeStyleboxOverride(slot, pick ? _picked : _styles[state]);
             button.AddThemeStyleboxOverride("hover", pick ? _pickedHover : _hover[state]);
@@ -194,14 +216,34 @@ public partial class TechTreePanel : PanelContainer
         }
         string? why = can switch
         {
-            ResearchResult.Busy => "Another tech is being researched.",
+            _ when _sim.Economy.QueuePlace(PlayerControl.LocalPlayer, tech) > 0 => "Queued: right-click to take it out of the queue.",
+            ResearchResult.Busy => "Another tech is being researched: click to queue it.",
             ResearchResult.NoTownHall => "You need a finished town hall.",
-            ResearchResult.CannotAfford => "Not enough goods.",
+            ResearchResult.CannotAfford => "Not enough goods: click to queue it, and it starts once you have them.",
+            ResearchResult.NeedsTechs => "Click to queue it after the techs it needs.",
             ResearchResult.NotDiscovered => $"A discovery: {DiscoveryText(tech.Discovery)} to research it.",
             _ => null,
         };
         if (why != null) text.Append('\n').Append(why);
         return text.ToString();
+    }
+
+    /// <summary>What the first queued tech waits on, as a few words after its name ("" if nothing).</summary>
+    private string QueueWaitText(ResearchResult wait, TechDef next)
+    {
+        switch (wait)
+        {
+            case ResearchResult.NoTownHall: return ", waiting for a town hall";
+            case ResearchResult.CannotAfford:
+                var short_ = new List<string>();
+                foreach (var c in next.Cost)
+                {
+                    int have = _sim.Economy.Stock(PlayerControl.LocalPlayer, c.Good);
+                    if (have < c.Amount) short_.Add($"{c.Amount - have} {Goods.Name(c.Good).ToLowerInvariant()}");
+                }
+                return short_.Count > 0 ? $", waiting for {string.Join(", ", short_)}" : ", waiting for goods";
+            default: return "";
+        }
     }
 
     /// <summary>One line saying what an effect does.</summary>
@@ -316,6 +358,7 @@ public partial class TechTreePanel : PanelContainer
         Add(State.Researched, look.ButtonFill.Lerp(new Color(0.2f, 0.5f, 0.24f), 0.65f), new Color(0.42f, 0.78f, 0.45f), sunken: true);
         Add(State.Researching, look.ButtonFill.Lerp(new Color(0.55f, 0.42f, 0.1f), 0.65f), new Color(0.95f, 0.75f, 0.3f));
         Add(State.Available, look.ButtonFill, look.Highlight);
+        Add(State.Queued, look.ButtonFill.Lerp(new Color(0.18f, 0.32f, 0.6f), 0.6f), new Color(0.5f, 0.68f, 1f)); // the research queue: blue
         Add(State.Unaffordable, look.ButtonFill.Darkened(0.15f), look.Frame);
         Add(State.Locked, look.Fill.Darkened(0.3f), look.Frame.Darkened(0.35f));
         var gold = new Color(1f, 0.82f, 0.3f);
