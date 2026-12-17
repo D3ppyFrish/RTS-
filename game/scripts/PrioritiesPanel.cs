@@ -29,7 +29,7 @@ public partial class PrioritiesPanel : PanelContainer
     private Button _defaultButton = null!, _selectedButton = null!;
     private VBoxContainer _workerBox = null!, _rows = null!;
     private Label _title = null!, _note = null!;
-    private Button _useDefault = null!, _reset = null!, _applyAll = null!;
+    private Button _useDefault = null!, _reset = null!, _applyAll = null!, _cover = null!;
     private readonly List<(int Id, Button Button)> _workerButtons = new();
     // Lists just changed, by worker id (0 for the default), until the command has been applied.
     private readonly Dictionary<int, (long Tick, ulong List)> _pending = new();
@@ -53,6 +53,12 @@ public partial class PrioritiesPanel : PanelContainer
         title.ThemeTypeVariation = UiStyle.Heading;
         header.AddChild(title);
         header.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _cover = new Button { Text = "Take cover", ToggleMode = true, FocusMode = FocusModeEnum.None, Name = "prio_take_cover" };
+        _cover.TooltipText = "Take cover: an automatic worker that sees an enemy fighter near it drops its work and waits at your " +
+                             "nearest safe town hall or storehouse, then goes back once it has been safe for 10 seconds; " +
+                             "nobody is sent to work by an enemy. Workers you send to work yourself stay at it.";
+        _cover.Pressed += _control.ToggleTakeCover;
+        header.AddChild(_cover);
         var close = new Button { Text = "Close  [Ctrl+J]", FocusMode = FocusModeEnum.None, Name = "prio_close" };
         close.Pressed += _control.TogglePriorities;
         header.AddChild(close);
@@ -142,6 +148,7 @@ public partial class PrioritiesPanel : PanelContainer
     /// <summary>Brings the menu up to date with the game: the workers, and the list being edited.</summary>
     public void Refresh()
     {
+        _cover.SetPressedNoSignal(_sim.Automation.TakesCover(PlayerControl.LocalPlayer));
         var selected = _control.OwnWorkers();
         if (_target == SelectedTarget && selected.Count == 0) _target = DefaultTarget;
         if (_target > 0 && _sim.Units.IndexOf(_target) < 0) _target = DefaultTarget;

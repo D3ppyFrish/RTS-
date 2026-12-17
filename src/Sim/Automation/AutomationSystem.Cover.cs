@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using Rts.Sim.Economy;
+using Rts.Sim.Units;
+
+namespace Rts.Sim.Automation;
+
+/// <summary>
+/// Take cover (<see cref="TakeCoverCommand"/>, issue #439): a player's automatic workers keep out of harm's way. Once
+/// a second (at the same turn as its look for work) an automatic worker of theirs that the player is not holding, that
+/// is not aboard a ship, not running away and not called to arms by a bell, looks for danger: an enemy fighter the
+/// player can see within <see cref="DangerRadius"/> columns and <see cref="DangerHeight"/> levels of it (see
+/// <see cref="IsDanger"/>). Finding one, it drops its job (keeping what it carries) and walks to the nearest finished
+/// storage building of theirs (a town hall, a storehouse) with no danger within <see cref="DangerRadius"/> columns of
+/// it, and waits there: it is <em>taking cover</em>. Once no danger has been near it, nor near the place it ran from,
+/// for <see cref="AllClearTicks"/>, it goes back to work on its own. If its shelter comes under attack it moves on to
+/// the next safe one (at most once every <see cref="ReshelterTicks"/>); with nowhere safe to go it stays and does as
+/// it would have done anyway. Any order of the player's to it ends its cover, and a worker the player sends to work
+/// keeps at that work whatever danger comes, until it is done and looks for work of its own again.
+///
+/// While take cover is on, automation also sends no worker into danger: no site, farm, smelter, storehouse or quarry
+/// with a danger within <see cref="DangerRadius"/> columns of it, and nothing to gather within that of one.
+///
+/// Who is taking cover, and since when, is automation's own bookkeeping like the rest of it: it only decides which
+/// commands are given. Whether a player has take cover on is part of the state (it is on from the start).
+/// </summary>
+public sealed partial class AutomationSystem
+{
+    /// <summary>Columns an enemy fighter must be within (either way) of a worker or a place for it to be in danger.</summary>
+    public const int DangerRadius = 10;
+    /// <summary>Levels up or down an enemy may be and still count (one deep in a cave below does not).</summary>
+    public const int DangerHeight = 6;
+    /// <summary>Ticks without a danger near a worker taking cover (and near where it ran from) before it goes back to work.</summary>
+    public const int AllClearTicks = 10 * Tps;
+    /// <summary>Least ticks between a worker's moves from one shelter to another.</summary>
+    public const int ReshelterTicks = 3 * Tps;
+
+    /// <summary>A worker taking cover: where it ran from, the shelter it ran to, and when danger was last near.</summary>
+    private sealed class Cover
+    {
+        public int FromX, FromZ, Shelter;
+        public long Moved, LastDanger;
+    }
+
+    // By worker id.
+    private readonly Dictionary<int, Cover> _cover = new();
+    // Each player's dangers (enemy fighters they see: column and level) as of _dangerTick; null until looked at.
+    private readonly List<List<(int X, int Y, int Z)>?> _dangers = new();
+    private long _dangerTick = -1;
+    // Set while automation itself sends a worker to cover, so the command does not end that cover.
+    private bool _sheltering;
+    // Set while automation gives any command, so an order of the player's can be told apart from its own.
+    private bool _issuing;
+    // Workers (by id) the player sent to work: they stay at it whatever danger comes, until it is done.
+    private readonly HashSet<int> _braving = new();
+
+    /// <summary>True if the player's automatic workers take cover (see <see cref="TakeCoverCommand"/>; on from the start).</summary>
+    public bool TakesCover(int player) => Economy.HasPlayer(player) && Economy.Player(player).TakeCover;
+
+    /// <summary>True if the worker (by id) is taking cover now; its shelter's id is in <paramref name="shelter"/>.</summary>
+    public bool TakingCover(int id, out int shelter)
+    {
+        shelter = _cover.TryGetValue(id, out var c) ? c.Shelter : 0;
+        return shelter != 0;
+    }
+
+    /// <summary>Turns take cover on or off for the player; off sends every worker of theirs taking cover back to work.</summary>
+    internal void Apply(TakeCoverCommand c)
+    {
+        if (!Economy.HasPlayer(c.PlayerId)) return;
+        Economy.Player(c.PlayerId).TakeCover = c.On;
+        if (c.On || !Enabled) return;
+        var u = U;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == c.PlayerId && _cover.ContainsKey(u.Id[i])) EndCover(i);
+    }
+
+    /// <summary>
+    /// True if unit t is a danger to the player's workers: an enemy of theirs (no truce) that is up, not aboard a ship and
+    /// not beaten, that can fight (it deals damage and is no worker, caravan, cart or wild game), and is not a neutral
+    /// city-state's guard, who leaves workers alone. Wild monsters count. Whether the player sees it is apart.
+    /// </summary>
+    private bool IsDanger(int player, int t)
+    {
+        var u = U;
+        if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || u.Owner[t] == player || !_sim.Truces.Hostile(player, u.Owner[t])) return false;
+        if (u.Town[t] != 0 && u.Owner[t] == Simulation.WildPlayer) return false; // a neutral city-state's guard
+        var def = _sim.Content.Units[u.Def[t]];
+        return def.Damage > 0 && !def.IsGame && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler);
+    }
+
+    /// <summary>The player's dangers this tick (see <see cref="IsDanger"/>) that they see, found once a tick when first asked.</summary>
+    private List<(int X, int Y, int Z)> Dangers(int player)
+    {
+        long tick = _sim.Tick;
+        if (_dangerTick != tick)
+        {
+            _dangerTick = tick;
+            foreach (var list in _dangers) list?.Clear();
+            for (int k = 0; k < _dangers.Count; k++) _dangers[k] = null;
+        }
+        while (_dangers.Count <= player) _dangers.Add(null);
+        if (_dangers[player] is { } known) return known;
+        var found = new List<(int X, int Y, int Z)>();
+        var u = U;
+        for (int t = 0; t < u.Count; t++)
+            if (IsDanger(player, t) && _sim.Vision.SeesUnit(player, t))
+                found.Add((u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt()));
+        _dangers[player] = found;
+        return found;
+    }
+
+    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns and <see cref="DangerHeight"/> levels of (x, y, z).</summary>
+    private bool DangerNear(int player, int x, int y, int z)
+    {
+        foreach (var (dx, dy, dz) in Dangers(player))
+            if (Math.Abs(dx - x) <= DangerRadius && Math.Abs(dz - z) <= DangerRadius && Math.Abs(dy - y) <= DangerHeight) return true;
+        return false;
+    }
+
+    /// <summary>True if a danger the player sees is within <see cref="DangerRadius"/> columns of building b (any level).</summary>
+    private bool DangerNear(int player, Building b)
+    {
+        foreach (var (dx, dy, dz) in Dangers(player))
+            if (b.ColumnDistance(dx, dz) <= DangerRadius && dy >= b.Y - DangerHeight && dy <= b.Y + b.Def.Height + DangerHeight) return true;
+        return false;
+    }
+
+    /// <summary>True if work at building b is in danger for the player's automatic workers (take cover on and a danger near it).</summary>
+    private bool Unsafe(int player, Building b) => Economy.Player(player).TakeCover && DangerNear(player, b);
+
+    /// <summary>True if gathering at (x, y, z) is in danger for the player's automatic workers.</summary>
+    private bool Unsafe(int player, int x, int y, int z) => Economy.Player(player).TakeCover && DangerNear(player, x, y, z);
+
+    /// <summary>
+    /// Worker i's turn to look for danger (once a second): send it to cover, move it on from a shelter under attack, or
+    /// send it back to work once all is clear. True if it is taking cover (and so looks for no work this turn).
+    /// </summary>
+    private bool StepCover(int i, long tick)
+    {
+        var u = U;
+        int id = u.Id[i], owner = u.Owner[i];
+        bool covering = _cover.TryGetValue(id, out var cover);
+        if (!Economy.HasPlayer(owner) || !Economy.Player(owner).TakeCover || !IsWorker(i) || u.Aboard[i] != 0
+            || u.Called[i] > 0 || u.Rout[i] != 0 || u.Held[i] && !covering || _braving.Contains(id))
+        {
+            if (covering) _cover.Remove(id);
+            return false;
+        }
+        int x = u.X[i].FloorToInt(), y = u.Y[i], z = u.Z[i].FloorToInt();
+        bool near = DangerNear(owner, x, y, z);
+        if (covering)
+        {
+            if (near || DangerNear(owner, cover!.FromX, y, cover.FromZ)) cover!.LastDanger = tick;
+            var shelter = Buildings.Get(cover!.Shelter);
+            bool lost = shelter == null || shelter.Owner != owner || !shelter.Active;
+            if (!lost && tick - cover.LastDanger >= AllClearTicks)
+            {
+                EndCover(i);
+                return false;
+            }
+            if ((lost || near && DangerNear(owner, shelter!)) && tick - cover.Moved >= ReshelterTicks)
+            {
+                if (Shelter(owner, x, z, lost ? 0 : shelter!.Id) is { } next) Send(i, next, cover);
+                else if (lost) { EndCover(i); return false; }
+            }
+            return true;
+        }
+        if (!near) return false;
+        var refuge = Shelter(owner, x, z, 0);
+        if (refuge == null || refuge.ColumnDistance(x, z) <= 1) return false; // nowhere safe, or already there
+        cover = new Cover { FromX = x, FromZ = z, LastDanger = tick };
+        if (!Send(i, refuge, cover)) return false;
+        _cover[id] = cover;
+        return true;
+    }
+
+    /// <summary>Sends worker i to shelter b, noting it in its cover. False if there is nowhere to stand by b.</summary>
+    private bool Send(int i, Building b, Cover cover)
+    {
+        if (!Economy.AccessSpot(b, out int sx, out int sz, out int sy)) return false;
+        cover.Shelter = b.Id;
+        cover.Moved = _sim.Tick;
+        _sheltering = true;
+        try { Issue(new MoveCommand(U.Owner[i], new[] { U.Id[i] }, sx, sz, sy)); }
+        finally { _sheltering = false; }
+        return true;
+    }
+
+    /// <summary>Worker i's cover is over: automation takes it over again at its next turn.</summary>
+    private void EndCover(int i)
+    {
+        _cover.Remove(U.Id[i]);
+        var me = new[] { U.Id[i] };
+        if (U.Order[i] == UnitOrder.Move) Issue(new StopCommand(U.Owner[i], me));
+        // Handed back to automation the way a player would, so a replay of the commands ends the same.
+        Issue(new AutomateCommand(U.Owner[i], me, true));
+    }
+
+    /// <summary>
+    /// The player's finished storage building nearest to (x, z) with no danger near it (ties to the lower id), leaving out
+    /// <paramref name="not"/> (a building id, or 0), or null if there is none.
+    /// </summary>
+    private Building? Shelter(int player, int x, int z, int not)
+    {
+        Building? best = null;
+        long bestD = long.MaxValue;
+        foreach (var b in Buildings.All)
+        {
+            if (b.Owner != player || !b.Active || !b.Def.Storage || b.Id == not) continue;
+            long d = b.CentreDistance2(x, z);
+            if (d > bestD || d == bestD && b.Id > best!.Id || DangerNear(player, b)) continue;
+            best = b;
+            bestD = d;
+        }
+        return best;
+    }
+}

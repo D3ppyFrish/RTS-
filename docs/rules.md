@@ -1043,6 +1043,20 @@ its commands played back ends the same. An order of the player's always comes fi
   A ruin is forgotten when someone builds on its spot, when it is no longer yours to build, after 10
   minutes without being rebuilt (a crater where it stood, say), or when you turn rebuild orders off. Without
   automatic workers the rubble stays until you clear it yourself.
+- **Take cover** (issue #439, `TakeCoverCommand`, the Take cover button of the work priorities menu,
+  `AutomationSystem.Cover.cs`): on from the start for every player, computer players too. Once a second an automatic
+  worker (not one the player holds, not aboard a ship, not running away, not called to arms by a bell) looks for
+  danger: an enemy fighter the player can see within 10 columns and 6 levels of it (`DangerRadius`, `DangerHeight`;
+  not workers, caravans, carts, wild game, beaten monsters or a neutral city-state's guards; wild monsters count).
+  Finding one, it drops its job, keeps what it carries, and walks to the player's nearest finished storage building
+  (a town hall or a storehouse) with no danger within 10 columns of it, and waits there, **taking cover**. Once no
+  danger has been near it, nor near the place it ran from, for 10 seconds (`AllClearTicks`), it goes back to work by
+  itself. A shelter that comes under attack sends it on to the next safe one (at most every 3 seconds); with nowhere
+  safe it carries on as it would have. While take cover is on, automation sends no worker to a site, farm, smelter,
+  workshop, storehouse or quarry with a danger within 10 columns of it, nor to gather within 10 columns of one. Any
+  order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
+  danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
+  says "taking cover at the town hall until it is safe". All numbers are first guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest

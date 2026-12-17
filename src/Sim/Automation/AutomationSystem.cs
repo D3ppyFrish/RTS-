@@ -173,7 +173,9 @@ public sealed partial class AutomationSystem
         var u = U;
         for (int i = 0; i < u.Count; i++)
         {
-            if (!u.Auto[i] || u.Held[i] || u.Aboard[i] != 0 || (tick + u.Id[i]) % Tps != 0 || !Idle(i)) continue;
+            if (!u.Auto[i] || u.Aboard[i] != 0 || (tick + u.Id[i]) % Tps != 0) continue;
+            if (StepCover(i, tick) || u.Held[i] || !Idle(i)) continue; // taking cover (AutomationSystem.Cover.cs)
+            _braving.Remove(u.Id[i]); // what the player sent it to do is done
             int id = u.Id[i];
             CheckLastJob(id, tick);
             var job = FindJob(i, out var assignment);
@@ -206,7 +208,9 @@ public sealed partial class AutomationSystem
     private void Issue(Command c)
     {
         Record?.Add((_sim.Tick, c));
-        _sim.Issue(c);
+        _issuing = true;
+        try { _sim.Issue(c); }
+        finally { _issuing = false; }
         _dirty = true;
     }
 
@@ -293,6 +297,7 @@ public sealed partial class AutomationSystem
     {
         U.Held[i] = false;
         _retry.Remove(U.Id[i]);
+        _cover.Remove(U.Id[i]);
         if (_misses.TryGetValue(U.Id[i], out var m)) m.InARow = 0;
     }
 
@@ -322,6 +327,10 @@ public sealed partial class AutomationSystem
             if (!IsWorker(i) && !IsHauler(i) && !IsCaravan(i)) continue;
             U.Held[i] = held;
             _assigned.Remove(U.Id[i]);
+            if (!_sheltering) _cover.Remove(U.Id[i]); // an order ends its cover
+            // Sent to work by the player: it keeps at that work whatever danger comes, until it is done.
+            if (!_issuing && !held) _braving.Add(U.Id[i]);
+            else _braving.Remove(U.Id[i]);
             // Moved out of where it was stuck, maybe: it no longer waits longer and longer.
             if (held && _misses.TryGetValue(U.Id[i], out var m)) m.InARow = 0;
         }
@@ -367,6 +376,7 @@ public sealed partial class AutomationSystem
             var b = all[k];
             if (b.Owner != owner || Avoided(-(long)b.Id, tick)) continue;
             int rank = Wants(b, s);
+            if (rank >= 0 && Unsafe(owner, b)) continue; // no worker is sent into danger (take cover)
             if (rank < 0) continue;
             long d = b.CentreDistance2(x, z);
             if (nearest[rank] >= 0 && d >= nearestD[rank]) continue;
@@ -508,7 +518,7 @@ public sealed partial class AutomationSystem
         foreach (var b in Buildings.All)
         {
             if (b.Owner != owner || !b.Def.IsQuarry || !b.Active || !b.Def.Gives(good)) continue;
-            if (_working.GetValueOrDefault(b.Id) >= b.Def.WorkerSlots || Avoided(-(long)b.Id, tick)) continue;
+            if (_working.GetValueOrDefault(b.Id) >= b.Def.WorkerSlots || Avoided(-(long)b.Id, tick) || Unsafe(owner, b)) continue;
             long d = b.CentreDistance2(x, z);
             if (best != null && d >= bestD) continue;
             (best, bestD) = (b, d);
@@ -576,6 +586,7 @@ public sealed partial class AutomationSystem
             foreach (var c in _ring)
             {
                 if (have[c.Kind] || KeptAway(misses, c.X, c.Z, tick) || !CanSend(c, ux, uy, uz, tick)) continue;
+                if (Unsafe(u.Owner[i], c.X, c.Y, c.Z)) continue; // not into danger (take cover)
                 if (rings.Count > 0 && Gatherable[c.Kind].Block == BlockType.Wood && EconomySystem.Spared(rings, c.X, c.Z)) continue;
                 have[c.Kind] = true;
                 (hx[c.Kind], hy[c.Kind], hz[c.Kind]) = (c.X, c.Y, c.Z);
@@ -990,11 +1001,17 @@ public sealed partial class AutomationSystem
             if (!U.Exists(id)) gone.Add(id);
         foreach (int id in _misses.Keys)
             if (!U.Exists(id)) gone.Add(id);
+        foreach (int id in _cover.Keys)
+            if (!U.Exists(id)) gone.Add(id);
+        foreach (int id in _braving)
+            if (!U.Exists(id)) gone.Add(id);
         foreach (int id in gone)
         {
             _retry.Remove(id);
             _assigned.Remove(id);
             _misses.Remove(id);
+            _cover.Remove(id);
+            _braving.Remove(id);
         }
         var expired = new List<long>();
         foreach (var (key, until) in _avoid)
