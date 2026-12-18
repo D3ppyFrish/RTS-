@@ -1222,7 +1222,10 @@ public partial class Hud : CanvasLayer
             "the fight to cast, and leave a caster you sent somewhere to its walk. On from the start; J switches it for the selected casters.";
         _autoCastButton.Pressed += () => _control.ToggleAutoCast();
         _autoCastButton.Visible = false;
-        column.AddChild(_autoCastButton);
+        // Beside Explore and Patrol an area rather than a row of its own, so a selection with casters does not grow the
+        // panel up over the build panel.
+        _autoCastButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _scoutRow.AddChild(_autoCastButton);
 
         var cave = _sim.Content.Combat.CaveIn;
         _caveInButton = MakeToolButton("Bring down the roof  [Shift+N]");
@@ -1986,7 +1989,10 @@ public partial class Hud : CanvasLayer
         bool exploring = _control.AllScouting(CombatOrder.Explore);
         bool marking = _control.Tool == PlayerControl.ToolMode.PatrolArea;
         bool patrolling = _control.AllScouting(CombatOrder.PatrolArea);
-        _scoutRow.Visible = any || marking;
+        bool casts = _control.OwnAutoCasters().Count > 0;
+        _exploreButton.Visible = any || marking;
+        _patrolAreaButton.Visible = any || marking;
+        _scoutRow.Visible = any || marking || casts;
         _exploreButton.SetPressedNoSignal(exploring);
         _exploreButton.Text = KeyBindings.Keys(exploring ? "Exploring: stop  [F9]" : "Explore  [F9]");
         _patrolAreaButton.SetPressedNoSignal(marking || patrolling);
@@ -2621,7 +2627,7 @@ public partial class Hud : CanvasLayer
         foreach (int id in casters)
             if (_sim.Units.AutoCast[_sim.Units.IndexOf(id)]) on++;
         string state = on == casters.Count ? "on" : on == 0 ? "off" : $"{on} of {casters.Count}";
-        _autoCastButton.Text = KeyBindings.Keys($"Auto-cast: {state}  [J]");
+        _autoCastButton.Text = KeyBindings.Keys($"Auto-cast: {state} [J]");
     }
 
     /// <summary>
