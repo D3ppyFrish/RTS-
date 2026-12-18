@@ -7,11 +7,13 @@ To move like a person it needs bones: this finds them from the shape alone, with
   1. The triangles are filled in as voxels three times finer than the voxel copy (voxelise).
   2. Stage one (rig) cuts the solid into legs, torso, head and arms: thin things (a blade, a bow, a cape's hem) are
      opened away, what is left is told apart by where it joins the trunk, and the thin things go back to whichever
-     part carries them.
+     part carries them. Wings, and a pack or a quiver that rises behind the head, are the back's and not the head's.
   3. Stage two (stage2) splits each limb at its joints by how thick it is along its length (an elbow and a knee are
      where an arm and a leg are thinnest between their ends, a wrist is where the hand's thing begins), splits the
      torso at the waist, and places the 16 joints. What a hand holds is measured: a rod (its line from the grip to
-     its far end) or a shield (a plate on the forearm, its face).
+     its far end) or a shield (a plate on the forearm, its face). An arm that comes out longer than half the model's
+     height has had something thick followed as if it were more arm (a tower shield, an axe as thick as a wrist):
+     it is measured again with only what is nearly as thick as the arm itself, and the line says so.
   4. export gives every voxel of the voxel copy and every triangle of both meshes its part, and every corner of every
      triangle a weight: how far it follows the part above its own (1 at the joint, falling away along the surface),
      so the game can bend the skin round a joint instead of opening it (Detail/Sculpted.Rigged.cs).
@@ -120,7 +122,11 @@ S = 3
 EIGHT = np.ones((3, 3), bool)
 ALL26 = np.ones((3, 3, 3), bool)
 LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
-HINTS = {'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}}
+# What a few models need told about them. mirror: an arm that is not found (it is under a cloak) is where the other
+# one is, mirrored. noarm: that arm carries a load on the shoulder and stays with the body. thick: how thick a thing
+# may be and still be taken off as something worn or carried, as a share of the model's height (0.016 without): a
+# stocky model whose maul rests its head on the shoulder needs more, or the maul is taken for part of the arm.
+HINTS = {'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -290,12 +296,14 @@ def rig(name, hints=None, debug=False):
     # --- Armpits: on each side, the highest slice where a piece of the thick body stands apart from the trunk,
     # beside it, and goes on down.
     arm = {}
-    def find_arm(side, key, body):
+    def find_arm(side, key, body, least=0.05):
         cache = {}
         def sl_b(y):
             if y not in cache: cache[y] = ndi.label(body[:, y, :], structure=EIGHT)
             return cache[y]
-        for y in range(fy(hints.get('armtop', 0.76)), fy(0.36), -1):
+        # an armpit is well over where the legs join: what stands apart down there is the top of a thigh
+        floor = max(fy(0.36), crotch + int(0.08 * h)) if legs else fy(0.36)
+        for y in range(fy(hints.get('armtop', 0.76)), floor, -1):
             if y not in main: continue
             sl, sn = sl_b(y)
             mid = comp_at(sl, main[y])
@@ -310,7 +318,7 @@ def rig(name, hints=None, debug=False):
                 if i == mid: continue
                 m = sl == i
                 a = m.sum()
-                if a < (0.05 * h) ** 2: continue
+                if a < (least * h) ** 2: continue
                 if above is None or not (m & above).any(): continue
                 px = np.nonzero(m.any(1))[0]; pz = np.nonzero(m.any(0))[0]
                 c = centre(m)
@@ -337,7 +345,8 @@ def rig(name, hints=None, debug=False):
         return False
     for side, key in ((-1, ARM_L), (1, ARM_R)):
         if key in hints.get('noarm', ()): continue
-        if not find_arm(side, key, MB2): find_arm(side, key, MB)
+        # the slender (a fey's arm is a twig) are looked for last, so nothing thin is taken for an arm before a real one
+        if not find_arm(side, key, MB2) and not find_arm(side, key, MB): find_arm(side, key, MB, 0.036)
     R.found = sorted(arm)
     if hints.get('mirror'):
         for key, other in ((ARM_L, ARM_R), (ARM_R, ARM_L)):
@@ -451,7 +460,33 @@ def rig(name, hints=None, debug=False):
         if a.get('mirror'):
             low = L[:, :max(0, a['y'] - int(0.02 * h)), :]
             low[low == key] = TORSO
+    # --- What rises behind the head from the back (the top of a pack, a quiver) is not the head: where the head's thick
+    # part comes apart when a little is taken off it all round, a piece behind and below the head goes to the trunk.
+    R.notes = []
+    H = L == HEAD
+    if H.any():
+        hb = bbox(H); Hb = H[hb]; ho = np.array([s_.start for s_ in hb])
+        for re_ in (0.02, 0.03):
+            lab, n = ndi.label(ndi.distance_transform_edt(Hb) > re_ * h, structure=ALL26)
+            if n < 2: continue
+            idx = ndi.distance_transform_edt(lab == 0, return_indices=True)[1]
+            near = lab[idx[0], idx[1], idx[2]] * Hb
+            qs = [np.stack(np.nonzero(near == i), 1) for i in range(1, n + 1)]
+            top = max(range(n), key=lambda i: (qs[i][:, 1].max(), len(qs[i])))
+            took = 0
+            for i, q in enumerate(qs):
+                if i == top or len(q) < 0.0002 * h ** 3: continue
+                if (q[:, 2].mean() < qs[top][:, 2].mean() - 0.08 * h and q[:, 1].max() < qs[top][:, 1].max() - 0.03 * h
+                        and q[:, 1].min() + ho[1] <= ny + 0.02 * h):
+                    L[hb][near == i + 1] = TORSO; took += len(q)
+            if took:
+                R.notes.append(f'head: {took} behind it left to the body')
+                break
     R.Lthick = L.copy()
+    # the head's middle and how far it reaches, for telling what is the head's from what only stands by it
+    hx, hy, hz = np.nonzero(L == HEAD)
+    headc = np.array([hx.mean(), hy.mean(), hz.mean()]) if len(hx) else None
+    headr = max(np.ptp(hx), np.ptp(hy), np.ptp(hz)) / 2 if len(hx) else 0.0
     # --- Everything else is something worn or carried: each piece whole, to what it hangs from or touches most.
     O = F & (L == 0)
     rear = np.full(Y, np.nan)
@@ -499,6 +534,10 @@ def rig(name, hints=None, debug=False):
                     if ymid < ny - 0.03 * h:
                         w2 = w.copy(); w2[HEAD] = 0
                         k = TORSO; why += '+lowhead'
+                    elif headc is not None:
+                        # most of a thing of the head's is by the head: a wing that brushes it is the back's
+                        q = np.stack(np.nonzero(me), 1) + np.array([s_.start for s_ in bx])
+                        if np.mean(np.linalg.norm(q - headc, axis=1) <= 1.5 * headr) < 0.5: k = TORSO; why += '+farhead'
                 if k in (ARM_L, ARM_R) and isback[i]:
                     w2 = cnt.copy(); w2[ARM_L] = w2[ARM_R] = 0
                     k = int(w2.argmax()) if w2.sum() > 0 else TORSO; why += '+behind'
@@ -607,66 +646,92 @@ def stage2(R, L):
             zc = np.nonzero(band.any((0, 1)))[0].mean() + off[2]
         else: zc = cz
         S = np.array([a['cut'] + side * 0.8 * ra, a['y'] + 0.7 * ra, zc])
-        xx, yy, zz = np.nonzero(core)
-        pts = np.stack([xx, yy, zz], 1) + off
-        dist = np.linalg.norm(pts - S, axis=1)
-        seeds = np.zeros(core.shape, bool)
-        near = dist <= max(ra, dist.min() + 1)
-        seeds[xx[near], yy[near], zz[near]] = True
-        dcore = geodesic(core, seeds)
-        reached = dcore >= 0
-        # the hand: the far end of the thick arm, or where it thins to a handle if a thick weapon goes on from the fist
-        D = int(dcore.max())
-        N = np.bincount(dcore[reached], minlength=D + 1).astype(float)
-        Ns = np.convolve(N, np.ones(3) / 3, mode='same')
-        # a handle: well out along the arm it thins to under half of what it was, and stays thin
-        k = int(max(0.2 * h, 2 * ra)); kh = None
-        while k <= D:
-            lev = np.median(Ns[k // 2:k]) if k >= 2 else Ns[0]
-            if Ns[k] < 0.45 * lev:
-                j = k
-                while j <= D and Ns[j] < 0.6 * lev: j += 1
-                if (j > D and D - k >= 0.8 * ra) or (j <= D and j - k >= 0.05 * h):
-                    kh = k
-                    break
-                if j > D: break
-                k = j
-            else: k += 1
-        if kh is not None:
-            reached &= dcore <= kh
-            D = kh
-        dcore = np.where(reached, dcore, -1)
-        if DEBUG: print('   arm', 'LR'[key == ARM_R], 'ra %.1f' % ra, 'D', D, 'of', len(N) - 1, 'N', ' '.join('%d' % v for v in Ns[::3]))
-        # centre line by bands of distance
+        def along_arm(core):
+            """How far along the arm each bit of its thick core is from the shoulder, as far as the hand."""
+            xx, yy, zz = np.nonzero(core)
+            pts = np.stack([xx, yy, zz], 1) + off
+            dist = np.linalg.norm(pts - S, axis=1)
+            seeds = np.zeros(core.shape, bool)
+            near = dist <= max(ra, dist.min() + 1)
+            seeds[xx[near], yy[near], zz[near]] = True
+            dcore = geodesic(core, seeds)
+            reached = dcore >= 0
+            # the hand: the far end of the thick arm, or where it thins to a handle if a thick weapon goes on from the fist
+            D = int(dcore.max())
+            N = np.bincount(dcore[reached], minlength=D + 1).astype(float)
+            Ns = np.convolve(N, np.ones(3) / 3, mode='same')
+            # a handle: well out along the arm it thins to under half of what it was, and stays thin
+            k = int(max(0.2 * h, 2 * ra)); kh = None
+            while k <= D:
+                lev = np.median(Ns[k // 2:k]) if k >= 2 else Ns[0]
+                if Ns[k] < 0.45 * lev:
+                    j = k
+                    while j <= D and Ns[j] < 0.6 * lev: j += 1
+                    if (j > D and D - k >= 0.8 * ra) or (j <= D and j - k >= 0.05 * h):
+                        kh = k
+                        break
+                    if j > D: break
+                    k = j
+                else: k += 1
+            if kh is not None:
+                reached &= dcore <= kh
+                D = kh
+            if DEBUG: print('   arm', 'LR'[key == ARM_R], 'ra %.1f' % ra, 'D', D, 'of', len(N) - 1, 'N', ' '.join('%d' % v for v in Ns[::3]))
+            return np.where(reached, dcore, -1), reached, D
         step = 2
-        line = []
-        px, py, pz = np.nonzero(reached)
-        dv = dcore[px, py, pz]
-        # the hand is the far end of the arm; what lies up on the shoulder against the neck (a collar, the shoulder
-        # of a cloak) is not, however far round it goes
         pad = int(2 * ra) + 2
         bb = tuple(slice(max(0, sl_.start - pad), sl_.stop + pad) for sl_ in bx)
         o2 = np.array([sl_.start for sl_ in bb])
         clear = ndi.distance_transform_edt(~((L[bb] == TORSO) | (L[bb] == HEAD)))
-        cl = clear[px + off[0] - o2[0], py + off[1] - o2[1], pz + off[2] - o2[2]]
-        free = ~((py + off[1] > S[1] + ra) & (cl < 0.8 * ra))
-        far = int(np.argmax(np.where(free, dv, -1))) if free.any() else int(np.argmax(dv))
-        D = int(dv[far])
-        tip = np.array([px[far], py[far], pz[far]])
-        # follow back from the tip so a side branch (a thick pauldron) does not pull the line
-        cur = tip.astype(float)
-        for dd in range(D, -1, -step):
-            sel = (dv >= dd - step) & (dv <= dd)
-            q = np.stack([px[sel], py[sel], pz[sel]], 1)
-            if len(q) == 0: continue
-            nearq = q[np.linalg.norm(q - cur, axis=1) <= 1.8 * ra + step]
-            if len(nearq) == 0: nearq = q
-            cur = nearq.mean(0)
-            line.append((dd, cur + off))
-        line.reverse()
-        ds = np.array([l[0] for l in line], float); pl = np.array([l[1] for l in line])
-        # lengths along the line
-        seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pl, axis=0), axis=1))]
+        def centre_line(dcore, reached):
+            """The arm's middle from the shoulder to the hand, by bands of distance along it."""
+            line = []
+            px, py, pz = np.nonzero(reached)
+            dv = dcore[px, py, pz]
+            # the hand is the far end of the arm; what lies up on the shoulder against the neck (a collar, the shoulder
+            # of a cloak) is not, however far round it goes
+            cl = clear[px + off[0] - o2[0], py + off[1] - o2[1], pz + off[2] - o2[2]]
+            free = ~((py + off[1] > S[1] + ra) & (cl < 0.8 * ra))
+            far = int(np.argmax(np.where(free, dv, -1))) if free.any() else int(np.argmax(dv))
+            D = int(dv[far])
+            tip = np.array([px[far], py[far], pz[far]])
+            # follow back from the tip so a side branch (a thick pauldron) does not pull the line
+            cur = tip.astype(float)
+            for dd in range(D, -1, -step):
+                sel = (dv >= dd - step) & (dv <= dd)
+                q = np.stack([px[sel], py[sel], pz[sel]], 1)
+                if len(q) == 0: continue
+                nearq = q[np.linalg.norm(q - cur, axis=1) <= 1.8 * ra + step]
+                if len(nearq) == 0: nearq = q
+                cur = nearq.mean(0)
+                line.append((dd, cur + off))
+            line.reverse()
+            ds = np.array([l[0] for l in line], float); pl = np.array([l[1] for l in line])
+            # lengths along the line
+            seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pl, axis=0), axis=1))]
+            return px, py, pz, dv, ds, pl, seg
+        dcore, reached, D = along_arm(core)
+        px, py, pz, dv, ds, pl, seg = centre_line(dcore, reached)
+        if seg[-1] + 0.5 * ra > 0.52 * h:
+            # no arm is that long: something as thick as the opening leaves (a tower shield on the forearm, a maul in
+            # the fist) was followed as if it were more arm. Only what is nearly as thick as the arm itself is arm; the
+            # rest is carried, like any thin thing
+            slim = opened(core, 0.6 * ra) & core
+            if slim.any():
+                d2, r2, D2 = along_arm(slim)
+                # the arm's own skin, which went with the rest, goes back on; the skin of some other thick thing by the
+                # arm (the head of a maul resting on the shoulder) stays that thing's
+                gap, idx = ndi.distance_transform_edt(~r2, return_indices=True)
+                skin = core & ~slim & (gap <= 0.6 * ra + 1.5)
+                other = slim & ~r2
+                if other.any(): skin &= gap <= ndi.distance_transform_edt(~other)
+                d2[skin] = d2[idx[0][skin], idx[1][skin], idx[2][skin]]
+                r2 = r2 | skin
+                found = centre_line(d2, r2)
+                if 0.25 * h <= found[6][-1] + 0.5 * ra < seg[-1]:
+                    notes.append(f"{'LR'[key == ARM_R]} arm: {(seg[-1] + 0.5 * ra) / h:.2f} long with what it holds")
+                    dcore, reached, D = d2, r2, D2
+                    px, py, pz, dv, ds, pl, seg = found
         total = seg[-1] + 0.5 * ra
         def at(frac):
             t = frac * seg[-1]
@@ -774,6 +839,26 @@ def stage2(R, L):
                     held |= more
                     sub[more] = HA
                     notes.append(f"{'LR'[key == ARM_R]} rod: {int(more.sum())} more")
+                # and what is fixed to it down below the hand, off its line, and joined to the body's own cloth more than
+                # to the rod (the fold of a robe a staff's foot stands in) is the body's
+                hx_, hy_, hz_ = np.nonzero(held)
+                wide_ = off_line(np.stack([hx_, hy_, hz_], 1) + off) > 2 * rr + 2
+                aside = np.zeros(Ab.shape, bool)
+                aside[hx_[wide_], hy_[wide_], hz_[wide_]] = True
+                al_, an_ = ndi.label(aside, structure=ALL26)
+                Lb = L[bx]
+                cloth = (Lb == TORSO) | (Lb == LEG_L) | (Lb == LEG_R)
+                for i_ in range(1, an_ + 1):
+                    piece = al_ == i_
+                    if piece.sum() < 0.00002 * h ** 3 or np.nonzero(piece)[1].mean() + off[1] > W[1] - 0.1 * h: continue
+                    ring = ndi.binary_dilation(piece, ALL26) & ~piece
+                    # joined to it along a seam, not brushing it: the limb of a bow stands off its line too, by a cloak
+                    if cloth[ring].sum() >= max(6, (ring & held).sum(), 0.1 * piece.sum()):
+                        notes.append(f"{'LR'[key == ARM_R]} rod: {int(piece.sum())} of the body's left with the body")
+                        held &= ~piece
+                        sub[piece] = 0
+                        Lb[piece] = TORSO
+                        Ab = Ab & ~piece
             hl, hn = ndi.label(held, structure=ALL26)
             if hn > 1:
                 szs = ndi.sum(held, hl, range(1, hn + 1))
@@ -796,14 +881,15 @@ def stage2(R, L):
                 head_ = q[dq >= np.percentile(dq, 70)].mean(0) - W
                 if np.linalg.norm(head_) > 0.08 * h: axis = head_ / np.linalg.norm(head_)
             pr = (q - W) @ axis
-            plate = ev[1] / ev[2] > 0.3 and ev[0] / ev[1] < 0.35
             normal = evec[:, 0]
             if normal[0] * side < 0: normal = -normal
-            # a bow is flat too, but mostly air: a shield fills its outline
+            # a bow is flat too, but mostly air: a shield fills its outline (a tower shield is long, and still a shield)
             fill = plate_disc(q, evec)
+            plate = (ev[1] / ev[2] > 0.3 or fill >= 0.12 * h) and ev[0] / ev[1] < 0.35
             if plate and fill < 0.08 * h: plate = False
             # a bow or a staff held by its middle points up
             if not plate and -pr.min() > 0.6 * pr.max() and axis[1] < 0: axis = -axis; pr = -pr
+            if DEBUG: print('   held', 'LR'[key == ARM_R], 'ev', ' '.join('%.0f' % v for v in ev), 'ratios %.2f %.2f' % (ev[1] / ev[2], ev[0] / ev[1]), 'disc %.3f' % (fill / h), 'plate', plate)
             item = dict(axis=axis, reach=float(pr.max()), back=float(-pr.min()), plate=bool(plate), normal=normal, vol=int(held.sum()), fill=float(fill),
                         centre=q.mean(0), radius=float(2 * np.sqrt(ev[2])))
             if item['reach'] < 0.12 * h: item = None
@@ -817,7 +903,8 @@ def stage2(R, L):
         q = np.stack(np.nonzero(((sub == FA) | (sub == HA)) & ~rodheld), 1) + off
         if len(q) > 0.0012 * h ** 3:
             ev, evec = np.linalg.eigh(np.cov((q - q.mean(0)).T))
-            if ev[1] / ev[2] > 0.25 and ev[0] / ev[1] < 0.3 and plate_disc(q, evec) >= 0.08 * h:
+            disc = plate_disc(q, evec)
+            if (ev[1] / ev[2] > 0.25 or disc >= 0.12 * h) and ev[0] / ev[1] < 0.3 and disc >= 0.08 * h:
                 normal = evec[:, 0]
                 if normal[0] * side < 0: normal = -normal
                 shield = dict(plate=True, normal=normal, centre=q.mean(0), radius=float(2 * np.sqrt(ev[2])), vol=len(q), axis=evec[:, 2], reach=0.0, back=0.0,
@@ -1152,7 +1239,7 @@ def export(name, out):
     with gzip.GzipFile(out, 'wb', mtime=0) as fh: fh.write(bytes(b))
     present = sorted(int(v) for v in set(np.unique(coarse)) - {0})
     its = ' '.join(f"{s}:{'shield' if info.get('shield' + s) is not None else ('rod %.2f' % (info['item' + s]['reach'] / R.h) if info.get('item' + s) is not None else '-')}" for s in 'LR')
-    print(f'{name}: parts {present} weapon {weapon:+d} {its} near {len(meshes[0][0])} lite {len(meshes[1][0])} tris, {len(b)} bytes; {"; ".join(rep + info["notes"])}', flush=True)
+    print(f'{name}: parts {present} weapon {weapon:+d} {its} near {len(meshes[0][0])} lite {len(meshes[1][0])} tris, {len(b)} bytes; {"; ".join(rep + R.notes + info["notes"])}', flush=True)
     return R, P, J, info, meshes
 
 
