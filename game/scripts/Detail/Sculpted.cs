@@ -192,6 +192,13 @@ public static partial class Sculpted
         // hand-painted way, every faction's; they roll without bobbing and keep their owner's colour.
         ["catapult"] = TeamImportedRig("res://models/catapult.vox.gz", 1.6f),
         ["battering_ram"] = TeamImportedRig("res://models/battering_ram.vox.gz", 1.6f),
+        // The ships (scripts/restyle/ships.py): sculpted a sixteenth of a block to the voxel in the same hand-painted
+        // way, planked hulls with a wale, sails and pennants in their owner's colour and their lanterns lit; each hull's
+        // keel sits its sink below the water line and its deck at UnitModels.DeckHeight, where those aboard stand.
+        ["ship"] = ShipImportedRig("res://models/ship.vox.gz", 12, 2, ShipLamp),
+        ["fishing_boat"] = ShipImportedRig("res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
+        ["schooner"] = ShipImportedRig("res://models/schooner.vox.gz", 10, 2, ShipLamp),
+        ["bombard_ship"] = ShipImportedRig("res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
         // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
         // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
         // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.

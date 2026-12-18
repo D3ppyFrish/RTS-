@@ -1460,6 +1460,7 @@ public sealed partial class CombatSystem
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
             Lust(d, killer); // the Orcs' Bloodlust (CombatSystem.Bloodlust.cs)
             Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)
+            PlunderAtSea(d, killer); // a schooner's plunder of a sunk boat's goods (CombatSystem.SeaPlunder.cs)
             Count(_kills, u.Owner[killer]);
             _sim.Evolution.Killed(killer);
             BearGrudge(d, killer);

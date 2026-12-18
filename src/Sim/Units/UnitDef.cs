@@ -419,6 +419,12 @@ public sealed class UnitDef
     public bool IsCart => IsHauler && !Runs;
 
     /// <summary>
+    /// A schooner: a boat (role <see cref="UnitRole.Boat"/>) with seats and a hold (<see cref="Carry"/>), which ships
+    /// goods between its owner's docks (see <see cref="ShipGoodsCommand"/>) and can be armed.
+    /// </summary>
+    public bool IsSchooner => Role == UnitRole.Boat && Seats > 0 && Carry > 0;
+
+    /// <summary>
     /// For a boat (role <see cref="UnitRole.Boat"/>, <c>"seats"</c> in the data): how many units it carries. It sails
     /// only on open water and never sets foot on land (see <see cref="BoatSystem"/>); 0 for every other unit.
     /// </summary>
@@ -445,6 +451,13 @@ public sealed class UnitDef
 
     /// <summary>A ship, which sails on water (role <see cref="UnitRole.Boat"/>, which carries units, or <see cref="Sails"/>).</summary>
     public bool IsBoat => Role == UnitRole.Boat || Sails;
+
+    /// <summary>
+    /// A deep-draft ship (<c>"deep": true</c> in the data; the big siege ships): it sails the sea but never the river or
+    /// the coast channels (<see cref="World.Biome.River"/>), so it goes the long way round the land, and only a dock
+    /// with sea beside it builds one (see <see cref="BoatSystem.Launch(Economy.Building, UnitDef?, out int, out int, out int)"/>).
+    /// </summary>
+    public bool Deep { get; init; }
 
     /// <summary>A form units evolve into rather than one that is trained.</summary>
     public bool IsForm => EvolvesFrom != null;

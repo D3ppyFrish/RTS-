@@ -113,14 +113,17 @@ public static partial class Sculpted
     /// grids: each voxel goes in the part <paramref name="part"/> gives the file's voxel at its centre (all in one
     /// without it). Every part spans the whole model, so they share its coordinates.
     /// </summary>
-    internal static FineGrid[] Fill(ImportedGrid g, int step, sbyte[]? part, int parts)
+    /// <remarks>A file voxel is <paramref name="scale"/> sculpt units across (the ships are made at a sixteenth of a block,
+    /// scale 2), and the model's lowest <paramref name="sink"/> file voxels go below its feet (a ship's hull under the
+    /// water line).</remarks>
+    internal static FineGrid[] Fill(ImportedGrid g, int step, sbyte[]? part, int parts, int scale = 1, int sink = 0)
     {
-        float hx = g.X / 2f, hz = g.Z / 2f;
+        float hx = g.X * scale / 2f, hz = g.Z * scale / 2f;
         var grids = new FineGrid[parts];
         var codes = new byte[parts][];
         for (int p = 0; p < parts; p++)
         {
-            grids[p] = new Sculpt(step, -hx, 0, -hz, hx, g.Y - g.Lowest, hz).Grid;
+            grids[p] = new Sculpt(step, -hx, -sink * scale, -hz, hx, (g.Y - g.Lowest - sink) * scale, hz).Grid;
             codes[p] = new byte[g.Palette.Length];
             for (int k = 1; k < codes[p].Length; k++) codes[p][k] = grids[p].Of(g.Palette[k]);
         }
@@ -130,8 +133,9 @@ public static partial class Sculpted
         for (int z = grid.Z0; z < grid.Z0 + grid.NZ; z++)
         for (int x = grid.X0; x < grid.X0 + grid.NX; x++)
         {
-            int lx = (int)MathF.Floor((x + 0.5f) * step + hx), ly = (int)MathF.Floor((y + 0.5f) * step) + g.Lowest;
-            int lz = (int)MathF.Floor((z + 0.5f) * step + hz);
+            int lx = (int)MathF.Floor(((x + 0.5f) * step + hx) / scale);
+            int ly = (int)MathF.Floor((y + 0.5f) * step / scale) + g.Lowest + sink;
+            int lz = (int)MathF.Floor(((z + 0.5f) * step + hz) / scale);
             byte c = g.At(lx, ly, lz);
             if (c == 0 || c >= g.Palette.Length) continue;
             int p = part == null ? 0 : part[lx + g.X * (ly + g.Y * lz)];
@@ -167,6 +171,26 @@ public static partial class Sculpted
         Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero },
         Build = step => Imported(path, step, null, lit.Length > 0 ? lit : null, team: true),
         StrideBlocks = stride, Bob = bob, Far = true,
+    };
+
+    /// <summary>
+    /// A ship (scripts/restyle/ships.py): an imported model in voxels a sixteenth of a block across (<paramref name="scale"/>
+    /// sculpt units each), its hull's lowest <paramref name="sink"/> voxels under the water line, keeping its owner's
+    /// colour and lighting its <paramref name="lit"/> palette colours (lanterns). It neither walks nor bobs here: the
+    /// renderer rocks it on the water.
+    /// </summary>
+    /// <summary>The lit glass of a ship's lanterns (LAMP in scripts/restyle/ships.py).</summary>
+    private static readonly Color ShipLamp = Color.Color8(255, 214, 120);
+
+    private static RigDef ShipImportedRig(string path, int sink, int scale = 2, params Color[] lit) => new()
+    {
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero },
+        Build = step =>
+        {
+            var g = Prepared(path, null, lit.Length > 0 ? lit : null, false, true);
+            return g == null ? new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid } : Fill(g, step, null, 1, scale, sink);
+        },
+        StrideBlocks = 4f, Bob = 0f, Far = true,
     };
 
     /// <summary>An imported flier (the giant hornet): drawn off the ground as high as the file has it, bobbing as it buzzes.</summary>

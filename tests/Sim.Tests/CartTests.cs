@@ -203,7 +203,7 @@ public class CartTests
             .Replace("{ \"id\": \"worker\", \"name\": \"Worker\", \"role\": \"worker\",", "{ \"id\": \"worker\", \"name\": \"Worker\", \"role\": \"worker\", \"carry\": 10,");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'cart': is a cart (role hauler): it needs a \"carry\""));
-        Assert.Contains("units.json: unit 'worker': only a cart (role hauler) has a \"carry\"", e.Errors);
+        Assert.Contains("units.json: unit 'worker': only a cart (role hauler) or a ship with seats (a schooner) has a \"carry\"", e.Errors);
     }
 
     [Fact]

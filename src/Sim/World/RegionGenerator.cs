@@ -23,6 +23,12 @@ public static partial class RegionGenerator
 {
     /// <summary>Distance (blocks, horizontal) within which each start is guaranteed its basic resources.</summary>
     public const int StartResourceRadius = 40;
+    /// <summary>Rows of sea along the north and south edges at the least (for a 512 map; scaled), so the seas join.</summary>
+    public const int NorthSouthSea = 24;
+    /// <summary>Half a coast channel's width (columns either side of its middle, for a 512 map; scaled).</summary>
+    public const int ChannelHalf = 2;
+    /// <summary>Rows from a lone start's row to its coast channel's (for a 512 map; scaled).</summary>
+    public const int ChannelOffset = 72;
     /// <summary>Columns from a herb clump's middle its plants grow within (issue #414).</summary>
     public const int HerbClumpRadius = 3;
     /// <summary>Sinkholes (see <see cref="HazardSystem.MakeSinkhole"/>) per 512 by 512 blocks of map.</summary>
@@ -236,6 +242,41 @@ public static partial class RegionGenerator
             var fordRng = new DeterministicRandom(seed ^ 0xF02D5UL);
             _fordZ = new int[3];
             for (int k = 0; k < 3; k++) _fordZ[k] = _sz * (k + 1) / 4 + Sz(fordRng.Range(-24, 25));
+            // The two coast channels (see ChannelRow): one from each coast in to the river, between the starts.
+            _channelZ = new[] { ChannelRow(0), ChannelRow(1) };
+        }
+
+        /// <summary>Rows (z) the west (0) and east (1) coast channels run along, before their wobble.</summary>
+        private readonly int[] _channelZ;
+
+        /// <summary>
+        /// The row a coast channel runs along on side s (0 west, 1 east): with two or more starts on that coast, halfway
+        /// between the two nearest the middle row; with one, <see cref="ChannelOffset"/> rows from it toward the swamp
+        /// (low, flat land the water runs through easily), so it stays clear of the start's clearing and resources.
+        /// </summary>
+        private int ChannelRow(int s)
+        {
+            int onSide = (_players + 1 - s) / 2;
+            if (onSide >= 2) return _sz * ((onSide + 1) / 2) / onSide;
+            int toward = _swampZ < _sz / 2 ? -1 : 1;
+            return _sz / 2 + toward * Sz(ChannelOffset);
+        }
+
+        /// <summary>The middle row of coast channel s (0 west, 1 east) at column x: its row with a gentle wobble.</summary>
+        private int ChannelCentre(int s, int x) =>
+            _channelZ[s] + (Noise.Value(x, 17 + s, Sz(64), _seed + 30 + (ulong)s) - 128) * Sz(10) / 128;
+
+        /// <summary>Half a coast channel's width (columns either side of its middle): narrower than the river.</summary>
+        private int ChannelHalfWidth => Math.Max(1, Sx(ChannelHalf));
+
+        /// <summary>
+        /// The column (x) at the middle of coast channel s's ford, halfway between its coast and the river, where it is
+        /// one block deep and can be waded.
+        /// </summary>
+        private int ChannelFordX(int s)
+        {
+            int z = _channelZ[s];
+            return s == 0 ? (CoastWest(z) + RiverCentre(z)) / 2 : (_sx - 1 - CoastEast(z) + RiverCentre(z)) / 2;
         }
 
         /// <summary>
@@ -315,11 +356,16 @@ public static partial class RegionGenerator
 
         private int CoastWest(int z) => Sx(36) + Noise.Value(0, z, Sz(64), _seed + 10) * Sx(24) / 256;
         private int CoastEast(int z) => Sx(36) + Noise.Value(0, z, Sz(64), _seed + 11) * Sx(24) / 256;
+        // The north and south seas (issue: linked seas): narrower than the west and east ones, but wide enough that the
+        // deep-draft ships can sail round the land from one coast to the other.
+        private int CoastNorth(int x) => Sz(NorthSouthSea) + Noise.Value(x, 0, Sx(64), _seed + 13) * Sz(12) / 256;
+        private int CoastSouth(int x) => Sz(NorthSouthSea) + Noise.Value(x, 0, Sx(64), _seed + 14) * Sz(12) / 256;
         private int RiverCentre(int z) => _sx / 2 + (Noise.Value(z, 7, Sz(96), _seed + 12) - 128) * Sx(40) / 128;
         private int RiverHalfWidth => Math.Max(1, Sx(4));
 
         /// <summary>Signed distance to the nearest coast; negative is ocean.</summary>
-        private int ShoreDistance(int x, int z) => Math.Min(x - CoastWest(z), _sx - 1 - x - CoastEast(z));
+        private int ShoreDistance(int x, int z) =>
+            Math.Min(Math.Min(x - CoastWest(z), _sx - 1 - x - CoastEast(z)), Math.Min(z - CoastNorth(x), _sz - 1 - z - CoastSouth(x)));
 
         private void Column(int x, int z)
         {
@@ -418,6 +464,33 @@ public static partial class RegionGenerator
                 {
                     int bank = _water + 1 + (dr - hw) * Sy(2);
                     if (bank < h) { h = bank; if (dr <= hw + 1) surface = BlockType.Sand; }
+                }
+            }
+
+            // Coast channels: one from each coast in to the river, narrower than it and carved the same way, with a
+            // ford halfway along where the banks come down in one-block steps. They join the sea to the river, so the
+            // small boats can cross the land; the deep-draft ships never sail them (see BoatSystem).
+            if (shore >= 0 && biome != Biome.River)
+            {
+                int s = x < RiverCentre(z) ? 0 : 1;
+                int dc = Math.Abs(z - ChannelCentre(s, x));
+                int hw = ChannelHalfWidth;
+                bool ford = Math.Abs(x - ChannelFordX(s)) <= Sx(5);
+                if (dc <= hw)
+                {
+                    h = _water - 1 - (dc < hw && !ford ? Math.Max(1, Sy(2)) - 1 : 0);
+                    biome = Biome.River;
+                    surface = BlockType.Sand;
+                }
+                else if (ford)
+                {
+                    int ramp = _water - 1 + (dc - hw);
+                    if (ramp < h) { h = ramp; if (dc <= hw + 2) surface = BlockType.Sand; }
+                }
+                else if (dc <= hw + Sx(5) && h > _water + 1)
+                {
+                    int bank = _water + 1 + (dc - hw) * Sy(2);
+                    if (bank < h) { h = bank; if (dc <= hw + 1) surface = BlockType.Sand; }
                 }
             }
 

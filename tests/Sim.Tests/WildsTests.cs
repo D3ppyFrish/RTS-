@@ -161,8 +161,8 @@ public class WildsTests
                 Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap, $"{lair.Monster.Id} lair near a start");
             foreach (var other in sim.Monsters.Lairs)
                 if (other != lair && other.Monster.Lair!.Cavern == CavernSpot.None) Assert.True(IntMath.Distance(lair.X, lair.Z, other.X, other.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds another");
-            foreach (var town in sim.Cities.Towns)
-                Assert.True(IntMath.Distance(lair.X, lair.Z, town.X, town.Z) >= MonsterSystem.WildGap);
+            foreach (var town in sim.Cities.Towns.Where(t => !t.Deep)) // a deep town (the kobolds') is under the land
+                Assert.True(IntMath.Distance(lair.X, lair.Z, town.X, town.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds {town.Def.Id}");
         }
 
         var again = DefaultMatch();

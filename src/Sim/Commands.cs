@@ -1055,3 +1055,15 @@ public sealed record FishCommand(int PlayerId, int[] Units, int Dock = 0) : Unit
     public bool Equals(FishCommand? other) => base.Equals(other) && Dock == other!.Dock;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
 }
+
+/// <summary>
+/// The player's schooners among <see cref="UnitsCommand.Units"/> ship goods between their nearest dock (by water) and
+/// the player's dock <see cref="Dock"/> (see <see cref="Economy.EconomySystem.StepShip"/>), back and forth, filling the
+/// supply rules of the storage nearest each from the storage nearest the other. Other units, schooners with no other
+/// dock of theirs in reach, and a dock they cannot sail to, are left alone.
+/// </summary>
+public sealed record ShipGoodsCommand(int PlayerId, int[] Units, int Dock) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(ShipGoodsCommand? other) => base.Equals(other) && Dock == other!.Dock;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
+}

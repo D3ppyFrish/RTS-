@@ -71,8 +71,11 @@ open country. Their walls are seamed with iron, coal, crystal (more crystal deep
 rise from the floors and hang from the roofs, giant mushrooms stand in the upper chambers, pools of water and lava
 lie in the floors, and every `DeepNestEvery`th chamber is a crawler nest (`RegionMap.Deeps` lists the chambers;
 `DeepCaveTests`). A lower map has no deep rock and is laid out as before:
-ocean and beaches on the west and east edges, a river running north–south that can be waded at three
-shallow fords (about a quarter, half and three quarters of the way down), grassland and forests,
+sea and beaches all round the land, wide on the west and east edges and narrower along the north and south
+(`RegionGenerator.NorthSouthSea`) so the seas join round it, a river running north–south into the sea at both ends
+that can be waded at three shallow fords (about a quarter, half and three quarters of the way down), a narrower coast
+channel from each coast in to the river (`ChannelRow`, `ChannelHalf`; biome river) with a ford halfway along, so the
+small boats can cross the land by water while the deep-draft ships go round, grassland and forests,
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
@@ -527,6 +530,16 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
   they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.
+  The ships come from `scripts/restyle/ships.py`, sculpted a sixteenth of a block to the voxel (twice the Meshy step,
+  so a ship stays light to draw) with the same Painter: planked hulls with strake seams, tarred below the water line and
+  a wale in the owner's colour under the rail. The troop ship has a sterncastle with lit windows, a gilded figurehead,
+  two masts with square sails (the main one badged), a crow's nest, shields along the bulwarks and an ensign; the
+  fishing boat is an open boat with a patched lugsail, a fisherman in a yellow sou'wester, a net and a lantern; the
+  schooner is a narrow two-masted clipper with raked gaff sails, a jib on a long bowsprit, a deck crossbow and cargo
+  under a tarpaulin in the owner's colour; the bombard ship has an iron-banded hull with a ram, a two-storey
+  sterncastle, one great badged sail and the bombard on its bed beside a pile of stone shot. `ShipImportedRig` loads
+  them at twice the sculpt step, the keel its `sink` voxels under the water line (`SINK` in the script) so the deck
+  sits at `UnitModels.DeckHeight`, where those aboard stand (`DECK_AT`), and lights the lantern glass.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

@@ -69,7 +69,7 @@ public partial class UnitRenderer : Node3D
         int id = u.Id[b];
         float yaw = id < _yawById.Length ? _yawById[id] : 0f;
         float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
-        float k = UnitModels.BoatScale;
+        float k = UnitModels.BoatScaleOf(sim.Content.Units[u.Def[b]].Model);
         return (bx + (s * along - c * across) * k, bz + (c * along + s * across) * k);
     }
 

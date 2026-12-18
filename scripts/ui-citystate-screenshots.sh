@@ -19,20 +19,20 @@ cd "$(dirname "$0")/.."
 dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
-# Seed 1234: the goblin town's market at 393,20,296 (the totem on it), the west start's town hall at
+# Seed 1234: the goblin town's market at 393,85,300 (the totem on it), the west start's town hall at
 # 128..134 x 381..387 with the starting units in rows just south of it, and the wolf lair 40 blocks east
 # (den at 171,384), which a lone caravan would not get past, and a giant hornets' hive at 298,289 by the road from the
 # goblin town, which the army knocks down once the town is taken (its swarm would rout the caravans). --goods gives enough for the hires and the
 # caravan; --houses makes room for them behind the hall (the start has more people than its hall houses).
 # The ogres' hold has its market at 393,632, the kobolds' warren at 418,46,437 (under the forest), and the
-# troll bridge at 389,180, its bridge west over the river (columns 364 to 381, rows 179 to 181), and the
-# centaur camp at 329,86,476 on the grassland, and the merfolk cove at 657,88,140 on the east coast's beach.
+# troll bridge at 393,76, by its bridge over the river, and the
+# centaur camp at 329,86,476 on the grassland, and the merfolk cove at 277,79,720 on the south coast.
 STEPS="
 wait 20
 clickui city_goblins
 wait 5
 print
-camera 393,296 20 40 24
+camera 393,300 20 40 24
 wait 5
 shot $OUT/ui-city.png
 camera 131,389 45 55 22
@@ -48,12 +48,12 @@ clickworld 168,g,385 right ctrl
 key plus*2
 ticks 510
 print
-camera 393,296 20 40 30
+camera 393,300 20 40 30
 wait 5
-clickworld 393,g,296 right
+clickworld 393,g,300 right
 ticks 3000
 print
-camera 393,296 20 40 24
+camera 393,300 20 40 24
 wait 5
 shot $OUT/ui-city-yours.png
 clickui city_goblins
@@ -62,7 +62,7 @@ clickui hire_goblin_cutthroat
 clickui hire_goblin_slinger
 ticks 6
 print
-camera 394,297 -30 40 9
+camera 394,301 -30 40 9
 wait 5
 shot $OUT/ui-goblins.png
 key f2
@@ -82,14 +82,14 @@ clickworld 131,g+1,388
 wait 2
 print
 shot $OUT/ui-caravan.png
-camera 393,296 20 50 40
+camera 393,300 20 50 40
 wait 5
-clickworld 395,g,299 right
+clickworld 395,g,303 right
 ticks 4
 print
-ticks 2400
+ticks 4000
 print
-camera 393,296 20 50 30
+camera 393,300 20 50 30
 wait 5
 shot $OUT/ui-caravan-trade.png
 clickui city_ogres
@@ -118,10 +118,10 @@ key home
 clickui city_trolls
 wait 5
 print
-camera 380,180 30 45 30
+camera 393,76 30 45 30
 wait 10
 shot $OUT/ui-trolls.png
-camera 386,180 -120 35 14
+camera 393,76 -120 35 14
 wait 5
 shot $OUT/ui-trolls-close.png
 clickui city_centaurs
@@ -136,10 +136,10 @@ shot $OUT/ui-centaurs-close.png
 clickui city_merfolk
 wait 5
 print
-camera 657,140 -60 45 30
+camera 277,720 -60 45 30
 wait 10
 shot $OUT/ui-merfolk.png
-camera 657,140 210 30 14
+camera 277,720 210 30 14
 wait 5
 shot $OUT/ui-merfolk-close.png
 "
