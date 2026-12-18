@@ -398,6 +398,19 @@ public sealed record AutomateCommand(int PlayerId, int[] Units, bool On) : Units
 public sealed record AutomateAllCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Auto-cast: the units cast their targeted spells on their own at good moments (<paramref name="On"/>), or only when
+/// told (off). See <c>Automation/AutomationSystem.AutoCast.cs</c>.
+/// </summary>
+public sealed record AutoCastCommand(int PlayerId, int[] Units, bool On) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(AutoCastCommand? other) => base.Equals(other) && On == other!.On;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), On);
+}
+
+/// <summary>Like <see cref="AutoCastCommand"/> for every unit the player has, and every unit trained from now on.</summary>
+public sealed record AutoCastAllCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Sets the priority list of the workers among the units: the kinds of work they take on their own when
 /// automatic, in order (see <see cref="Automation.WorkPriorities"/>). <see cref="Automation.WorkPriorities.UseDefault"/>
 /// puts them back on the player's default list. Their current job goes on; the list counts from their next one.

@@ -623,19 +623,19 @@ public sealed class Simulation
         // A new order clears the queued ones, unless it is the next of them being started (issue #378).
         if (command is UnitsCommand queued && !_startingQueued) Queues.Note(queued);
         // Any other order stops units working on the dusk tree.
-        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
+        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             DuskTree.Release(this, released);
-        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
+        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Ruins.Release(left);
-        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
+        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Bands.Release(talked);
-        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
+        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Spells.Release(stopped);
         // An order to go somewhere or fight lowers a shield wall first (see CombatSystem.ShieldWall.cs).
-        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or AutomateCommand or PriorityCommand or StopCommand or EvolveCommand))
+        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or StopCommand or EvolveCommand))
             Combat.LowerWalls(lowered);
         // Any other order to go somewhere calls off a beast's way into a pen (see CombatSystem.Stampede.cs).
-        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or PriorityCommand))
+        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Combat.CallOffPen(unpenned);
         switch (command)
         {
@@ -738,6 +738,8 @@ public sealed class Simulation
             case MendCommand md: Economy.Apply(md); break;
             case AutomateCommand a: Automation.Apply(a); break;
             case AutomateAllCommand a: Automation.Apply(a); break;
+            case AutoCastCommand ac: Automation.Apply(ac); break;
+            case AutoCastAllCommand ac: Automation.Apply(ac); break;
             case RebuildCommand rb: Automation.Apply(rb); break;
             case TakeCoverCommand tc: Automation.Apply(tc); break;
             case GovernCommand gv: Automation.Apply(gv); break;

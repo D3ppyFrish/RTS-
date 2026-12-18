@@ -85,6 +85,11 @@ public sealed class PlayerEconomy
     public bool Rebuild { get; internal set; }
     /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
     public bool TakeCover { get; internal set; } = true;
+    /// <summary>
+    /// Units it trains cast their targeted spells on their own (see <see cref="AutoCastAllCommand"/>); on from the start.
+    /// Computer players turn it off, since they cast their own spells.
+    /// </summary>
+    public bool AutoCast { get; internal set; } = true;
     /// <summary>Its price level for each good at a market, in percent, by <see cref="Good"/> (see <c>EconomySystem.Market.cs</c>).</summary>
     public int[] PriceLevels { get; } = new int[Goods.Count];
     /// <summary>
@@ -523,6 +528,7 @@ public sealed partial class EconomySystem
             Mix(p.AutoWorkers ? 1 : 0);
             Mix(p.Rebuild ? 1 : 0);
             Mix(p.TakeCover ? 1 : 0);
+            Mix(p.AutoCast ? 1 : 0);
             Mix((long)p.DefaultPriorities);
             Mix(p.Researching);
             Mix(p.ResearchTicks);
@@ -1106,6 +1112,7 @@ public sealed partial class EconomySystem
             int id = U.Spawn(owner, def.Index, Fix64.FromInt(ux) + Fix64.Half, uy, Fix64.FromInt(uz) + Fix64.Half, MaxHp(owner, def));
             if (def.Role == UnitRole.Worker || def.IsTrader) U.Auto[U.IndexOf(id)] = Player(owner).AutoWorkers;
             else if (def.IsHauler) U.Auto[U.IndexOf(id)] = true; // a cart looks for supply work on its own
+            U.AutoCast[U.IndexOf(id)] = Player(owner).AutoCast; // casts its spells on its own (AutomationSystem.AutoCast.cs)
             if (_sim.Evolution.TrainedXp(owner, def) is > 0 and int xp) U.Xp[U.IndexOf(id)] = xp; // the Settlers' Veterans' school
             if (b.RallyArmy != 0 && _sim.Armies.Reinforce(b, id))
             {

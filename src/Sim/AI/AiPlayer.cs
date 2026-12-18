@@ -321,6 +321,7 @@ public sealed partial class AiPlayer
     private void Start(Simulation sim, Action<Command> issue)
     {
         if (!Hard) issue(new AutomateAllCommand(Player, true)); // Hard: see AutomateNew
+        issue(new AutoCastAllCommand(Player, false)); // it casts its own spells (AiPlayer.Spells.cs and the rest)
         foreach (var def in sim.Content.Units)
         {
             if (def.Forms.Count == 0 || !sim.Economy.Unlocked(Player, def)) continue;
