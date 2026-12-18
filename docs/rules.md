@@ -1104,9 +1104,13 @@ its commands played back ends the same. An order of the player's always comes fi
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
-  houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
-  both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
-  every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  houses and farms put up for all-automatic workers) plans its town so it never boxes itself in or gets in your
+  way (issue #51, `AutomationSystem.TownPlan.cs`). Every building is given room for every upgrade (a hall to a
+  castle keep, a house to a manor), on ground level enough to grow onto (not on a cliff's edge or a slope), with a
+  street 2 columns wide between buildings once both have grown (1 column beside a farm, which is walked across, or
+  a wall or tower). It never builds over a road, anyone's. And it keeps the town open: once everything has grown,
+  every door that could be walked to from the town's other doors still can be, and so can the new building's own
+  (units step a block up or down at most), so nothing it puts up shuts in a door, blocks a gate or closes a pass.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a

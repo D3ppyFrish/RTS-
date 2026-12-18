@@ -755,6 +755,8 @@ public sealed partial class AutomationSystem
         bool growRoom = false)
     {
         bx = bz = -1;
+        TownPlan? plan = null;
+        var ring = growRoom ? new List<(long D, int Order, int X, int Z)>() : null;
         for (int r = 1; r <= radius; r++)
         {
             long best = long.MaxValue;
@@ -764,16 +766,31 @@ public sealed partial class AutomationSystem
                 for (int dx = -r; dx <= r; dx += step)
                 {
                     long d = (long)dx * dx + (long)dz * dz;
-                    if (d >= best) continue;
+                    if (ring == null && d >= best) continue;
                     int x = cx + dx - def.SizeX / 2, z = cz + dz - def.SizeZ / 2;
                     if (allowed != null && !allowed(x, z)) continue;
                     if (Economy.CanPlace(p, def, x, z, out _) != PlaceResult.Ok || BlocksDoor(def, x, z)) continue;
                     if (growRoom && !LeavesRoomToGrow(def, x, z)) continue;
+                    if (ring != null)
+                    {
+                        ring.Add((d, ring.Count, x, z));
+                        continue;
+                    }
                     best = d;
                     (bx, bz) = (x, z);
                 }
             }
             if (best != long.MaxValue) return true;
+            if (ring == null || ring.Count == 0) continue;
+            // With room to grow, the nearest spot that also keeps the town open (the costly check, so last).
+            ring.Sort((a, b) => a.D != b.D ? a.D.CompareTo(b.D) : a.Order.CompareTo(b.Order));
+            foreach (var c in ring)
+                if (KeepsTownOpen(def, c.X, c.Z, cx, cz, radius, ref plan))
+                {
+                    (bx, bz) = (c.X, c.Z);
+                    return true;
+                }
+            ring.Clear();
         }
         return false;
     }
@@ -782,16 +799,15 @@ public sealed partial class AutomationSystem
     private const int MaxTiers = 8;
 
     /// <summary>
-    /// The columns a building of <paramref name="def"/> with its corner at (x, z) is planned to grow to: a town
-    /// hall through every upgrade in the data (to a castle keep), anything else through its next upgrade (a house
-    /// to a large house), so a town does not sprawl for manors it may never build. Each bigger tier grows from
-    /// its middle, as <see cref="Building.CornerOf"/> does.
+    /// The columns a building of <paramref name="def"/> with its corner at (x, z) is planned to grow to: through
+    /// every upgrade in the data (a town hall to a castle keep, a house to a manor; issue #51), so a planned town
+    /// never stops a building from reaching its last tier. Each bigger tier grows from its middle, as
+    /// <see cref="Building.CornerOf"/> does.
     /// </summary>
     public static (int X0, int Z0, int X1, int Z1) Grown(BuildingDef def, int x, int z)
     {
         var d = def;
-        int tiers = def.Kind == BuildingKind.TownHall ? MaxTiers : 1;
-        for (int k = 0; k < tiers && d.Upgrade is { } to; k++)
+        for (int k = 0; k < MaxTiers && d.Upgrade is { } to; k++)
         {
             x -= (to.SizeX - d.SizeX) / 2;
             z -= (to.SizeZ - d.SizeZ) / 2;
@@ -802,8 +818,10 @@ public sealed partial class AutomationSystem
 
     /// <summary>
     /// True if a building of <paramref name="def"/> with its corner at (x, z) leaves room for upgrades: once
-    /// both have grown as <see cref="Grown"/> plans, it and each other building still keep the column's gap an
-    /// upgrade that grows needs (see <see cref="EconomySystem.CanUpgrade"/>), and it is still on the map.
+    /// both have grown as <see cref="Grown"/> plans, it and each other building still keep a street of
+    /// <see cref="Lane"/> columns between them where neither can be walked across nor is a wall or tower (else the
+    /// column's gap an upgrade that grows needs, see <see cref="EconomySystem.CanUpgrade"/>), it is still on the map, it covers no road, and the
+    /// ground it grows onto is level enough to build on (see <see cref="EvenToGrow"/>).
     /// </summary>
     private bool LeavesRoomToGrow(BuildingDef def, int x, int z)
     {
@@ -812,9 +830,10 @@ public sealed partial class AutomationSystem
         foreach (var b in Buildings.All)
         {
             var (ox0, oz0, ox1, oz1) = Grown(b.Def, b.X, b.Z);
-            if (Overlap(x0 - 1, z0 - 1, x1 + 1, z1 + 1, ox0, oz0, ox1, oz1)) return false;
+            int gap = BlocksWalking(def) && BlocksWalking(b.Def) && !def.IsRampart && !b.Def.IsRampart ? Lane : 1;
+            if (Overlap(x0 - gap, z0 - gap, x1 + gap, z1 + gap, ox0, oz0, ox1, oz1)) return false;
         }
-        return true;
+        return !OnRoad(x0, z0, x1, z1) && EvenToGrow(def, x, z, x0, z0, x1, z1);
     }
 
     /// <summary>True if a building with its corner at (x, z) would stand in front of a door, or have another building in front of its own.</summary>

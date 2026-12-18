@@ -97,7 +97,9 @@ public class AutomationTests
             if (m >= 2) Assert.True(minutes[m].Population > minutes[m - 2].Population, $"no growth in minutes {m - 1} and {m}");
         }
         Assert.InRange(minutes[10].Population, 30, 200);
-        Assert.InRange(minutes[10].Houses, 4, 50);
+        // Houses keep a street between them once grown (issue #51), so the town spreads a little wider and the
+        // fourth house is still going up at minute 10.
+        Assert.InRange(minutes[10].Houses, 3, 50);
         Assert.InRange(minutes[10].Farms, 4, 50);
         Assert.InRange(minutes[10].Gathered, 1800, 100000);
 
