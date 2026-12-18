@@ -458,6 +458,13 @@ public sealed record SupplyCommand(int PlayerId, int Building, Economy.Good Good
 public sealed record RebuildCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns take cover on or off for the player (issue #439): with it on, their automatic workers run from enemies near
+/// them to a safe storage building, go back to work once it is safe, and are sent into no danger (see
+/// <c>Automation/AutomationSystem.Cover.cs</c>). It is on from the start.
+/// </summary>
+public sealed record TakeCoverCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Puts a governor in charge of the player's town hall <paramref name="Building"/>, with a focus, or takes it
 /// away (<see cref="Economy.GovernorFocus.None"/>). The governor runs the settlement around the hall: it makes
 /// the idle workers there automatic, trains workers, puts up houses and farms as they are needed, and then

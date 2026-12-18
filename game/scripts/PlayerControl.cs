@@ -1447,6 +1447,13 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Your automatic workers take cover from danger, or no longer (see <see cref="TakeCoverCommand"/>).</summary>
+    public void ToggleTakeCover()
+    {
+        _sim.Schedule(_sim.Tick, new TakeCoverCommand(LocalPlayer, !_sim.Automation.TakesCover(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
     /// <summary>Your destroyed buildings are put back where they stood, or no longer (see <see cref="RebuildCommand"/>).</summary>
     public void ToggleRebuild()
     {
@@ -4459,6 +4466,7 @@ public partial class PlayerControl : Node
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
+               $"take_cover={(_sim.Automation.TakesCover(LocalPlayer) ? 1 : 0)} covering={OwnCovering()} " +
                $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
                $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} " +
                $"houses={OwnKind(BuildingKind.House)} quarries={OwnKind(BuildingKind.Quarry)} " +
@@ -4767,6 +4775,16 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Your ruins that rebuild orders will put back.</summary>
+    /// <summary>Your workers taking cover now (see <see cref="TakeCoverCommand"/>).</summary>
+    private int OwnCovering()
+    {
+        int n = 0;
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == LocalPlayer && _sim.Automation.TakingCover(u.Id[i], out _)) n++;
+        return n;
+    }
+
     private int OwnRuins()
     {
         int n = 0;
