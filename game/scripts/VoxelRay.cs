@@ -83,6 +83,45 @@ public static class VoxelRay
         var dir = camera.ProjectRayNormal(screen);
         if (ChunkRenderer.FineOf(world) is { } fine)
             return Cast(world, fine, ChunkRenderer.ShownFine, from, dir, hiddenFrom, out hit, out before);
+        if (ChunkRenderer.LowPoly) return CastLowPoly(world, from, dir, hiddenFrom, out hit, out before);
         return Cast(world, from, dir, hiddenFrom, out hit, out before);
+    }
+
+    /// <summary>
+    /// The same for low-poly ground (see <see cref="LowPolyMesher"/>), where a step is drawn as a slope: the
+    /// ray is marched in half blocks, the top half of a block of ground given up toward lower ground beside it
+    /// (the slope's shoulder) and the bottom half of an open block over ground taken up toward higher ground
+    /// beside it (the slope's foot, which counts as the ground under it). So a click lands about where the
+    /// slope is drawn, as with the half-size blocks of the voxel look.
+    /// </summary>
+    public static bool CastLowPoly(VoxelWorld world, Vector3 origin, Vector3 dir, int hiddenFrom, out Vector3I hit, out Vector3I before)
+    {
+        bool Ground(int x, int y, int z) => y < hiddenFrom && LowPolyMesher.IsSmooth(world.Get(x, y, z));
+        bool Solid(Vector3I p)
+        {
+            int x = p.X >> 1, y = p.Y >> 1, z = p.Z >> 1;
+            if (y >= hiddenFrom) return false;
+            int nx = x + ((p.X & 1) == 0 ? -1 : 1), nz = z + ((p.Z & 1) == 0 ? -1 : 1);
+            bool upper = (p.Y & 1) == 1;
+            var b = world.Get(x, y, z);
+            if (BlockInfo.IsSolid(b))
+            {
+                if (!upper || !LowPolyMesher.IsSmooth(b) || y + 1 >= hiddenFrom || BlockInfo.IsSolid(world.Get(x, y + 1, z))) return true;
+                return BlockInfo.IsSolid(world.Get(nx, y, z)) && BlockInfo.IsSolid(world.Get(x, y, nz));
+            }
+            if (upper || !Ground(x, y - 1, z)) return false;
+            return Ground(nx, y, z) || Ground(x, y, nz);
+        }
+        if (!March(origin * 2, dir, 4000, out var halfHit, out var halfBefore, Solid))
+        {
+            hit = before = default;
+            return false;
+        }
+        hit = new Vector3I(halfHit.X >> 1, halfHit.Y >> 1, halfHit.Z >> 1);
+        before = new Vector3I(halfBefore.X >> 1, halfBefore.Y >> 1, halfBefore.Z >> 1);
+        // The foot of a slope is the ground under it; the cut-away shoulder of a block is the open cell over it.
+        if (!BlockInfo.IsSolid(world.Get(hit.X, hit.Y, hit.Z))) { before = hit; hit.Y--; }
+        else if (before.Y < hiddenFrom && BlockInfo.IsSolid(world.Get(before.X, before.Y, before.Z))) before.Y++;
+        return true;
     }
 }

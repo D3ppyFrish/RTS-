@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the bombard ship, in test mode: you get every tech, goods and instant training;
-# your units are invulnerable (the river's banks have wild things on them); the test panel puts up a dock of yours on the west bank of the deep river, which is selected and builds a bombard
-# ship from its panel; three Orc spearmen are put down on the far bank; the ship is selected and right-clicked on one,
-# sails into range and shells them, blowing craters in the bank. Saves PNGs to OUT_DIR and fails if the UI state is
+# your units are invulnerable; the test panel puts up a dock of yours on the north coast (the bombard ship is
+# deep-draft and is built only at a dock on the sea), which is selected and builds a bombard ship from its panel; three
+# Orc spearmen are put down on the beach further along; the ship is selected and right-clicked on one, sails into range
+# and shells them, blowing craters in the beach. Saves PNGs to OUT_DIR and fails if the UI state is
 # not as expected.
 # Usage: scripts/ui-bombard-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -15,11 +16,11 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 fail() { echo "UI bombard test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
-# Seed 1234: as in ui-ship-screenshots.sh, the deep river at z = 270 is open water from x = 403 to 421 with land
-# beyond it (421..425). The dock goes up on the west bank (its corner at 398,270), the spearmen on the far bank.
+# Seed 1234: the north sea is open water up to z = 42, the beach running along it from z = 43 at x = 286..330. The
+# dock goes up on the beach at x = 300, the spearmen on the beach at x = 318.
 STEPS="
 wait 20
-camera 408,272 24 50 30
+camera 300,44 24 50 30
 wait 5
 print
 clickui test_tab_world
@@ -32,10 +33,10 @@ clickui test_tab_place
 clickui test_cat_building
 select test_item dock
 clickui test_place
-clickworld 400,g,272
+clickworld 300,g,45
 key escape
 ticks 10
-clickworld 400,g,272
+clickworld 300,g,45
 wait 2
 clickui train_bombard_ship
 ticks 60
@@ -45,26 +46,26 @@ select test_owner orcs
 select test_item spearman
 spin test_size 3
 clickui test_place
-clickworld 423,g,266
+clickworld 318,g,46
 key escape
 ticks 10
-camera 408,270 30 50 30
+camera 306,42 30 50 30
 wait 3
 shot $OUT/ui-bombard-launched.png
-clickworld 403,g,271
+clickunit
 wait 2
 print
-clickworld 423,g,266 right
+clickworld 318,g,46 right
 ticks 300
 print
-camera 414,268 18 50 25
+camera 312,42 18 50 25
 wait 3
 shot $OUT/ui-bombard-firing.png
 key plus*2
 ticks 1600
 key minus*2
 print
-camera 421,266 14 55 20
+camera 318,46 14 55 20
 wait 3
 shot $OUT/ui-bombard-craters.png
 "

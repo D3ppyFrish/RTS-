@@ -41,6 +41,7 @@ public static partial class Sculpted
         "centaur_archer", "centaur_lancer", "skitterling", "spitter", "burrower", "treant", "sprite", "wisp",
         "wolf", "boar", "deer", "shade_stalker", "blight_hound", "giant_spider", "giant_hornet", "cave_crawler", "giant_crab",
         "bog_horror", "cave_wyrm", "blight_brute", "blight_horror", "dusk_warden", "catapult", "battering_ram",
+        "ship", "fishing_boat", "schooner", "bombard_ship",
     };
 
     /// <summary>Models whose limbs need other measures than the usual ones: the broad ogres.</summary>
@@ -76,7 +77,19 @@ public static partial class Sculpted
         foreach (var name in names)
         {
             var def = rigs[name];
-            if (def.Source is not { } src || Unlimbed.Contains(name)) continue;
+            if (def.Source is not { } src) continue;
+            if (Unlimbed.Contains(name))
+            {
+                // A low-poly beast or rider drawn as one piece.
+                if (def.Mesh is { } whole && Prepared(src.Path, src.Glows, src.Lit) is { } one)
+                    def.Meshes = step => step switch
+                    {
+                        1 => MeshParts(whole.Near, one, null, 1, 0),
+                        2 => MeshParts(whole.Middle, one, null, 1, 0),
+                        _ => null,
+                    };
+                continue;
+            }
             var g = Prepared(src.Path, src.Glows, src.Lit);
             if (g == null || CutLimbs(g, LimbsOf.GetValueOrDefault(name) ?? new Limbs()) is not { } cut) continue;
             rigs[name] = new RigDef

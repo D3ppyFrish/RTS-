@@ -11,10 +11,10 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
 # Seed 1234, west start: town hall at 128..134 x 381..387, starting units in rows just south of it. A gold lode
-# shows on the hills' rock about 155 blocks north, round 116..122,90,225..229.
+# shows on the hills' rock about 205 blocks north, round 116..122,94,178..181.
 STEPS="
 wait 20
-camera 119,227 20 62 24
+camera 119,179 20 62 24
 wait 5
 print
 shot $OUT/ui-gold-lode.png
@@ -25,13 +25,13 @@ mouse 800,450
 mouse 1080,640
 up 1080,640
 wait 2
-camera 119,229 35 45 26
+camera 119,181 35 45 26
 wait 5
-clickworld 121,g,229 right
+clickworld 121,g,180 right
 key plus*2
 ticks 900
 print
-camera 119,227 20 68 16
+camera 119,179 20 68 16
 wait 5
 shot $OUT/ui-gold-digging.png
 ticks 3000

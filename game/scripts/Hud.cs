@@ -4521,6 +4521,8 @@ public partial class Hud : CanvasLayer
     {
         if (u.Subdued[i]) return u.Owner[i] == PlayerControl.LocalPlayer ? "beaten: ride it or recruit it (below)" : "beaten";
         if (u.Rout[i] > 0) return "running away (broken)";
+        if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
+            return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
@@ -4628,6 +4630,13 @@ public partial class Hud : CanvasLayer
             JobPhase.Working => $"fishing: {u.JobTimer[i] * 100 / Math.Max(1, _sim.Content.Units[u.Def[i]].FishTicks)}% of a catch",
             JobPhase.ToStore => $"fishing: bringing {u.CarryAmount[i]} food home to its dock",
             _ => "fishing: waiting for open water in reach, or storage for its catch",
+        },
+        UnitJob.Ship => u.Phase[i] switch
+        {
+            JobPhase.ToStore or JobPhase.ToWork => u.CarryAmount[i] > 0
+                ? $"shipping goods: carrying {u.CarryAmount[i]} {Goods.Name(u.Carry[i]).ToLowerInvariant()} to the other dock"
+                : "shipping goods: sailing empty to the other dock to fetch a load",
+            _ => "shipping goods: waiting for something the other dock's storage is short of",
         },
         _ => null,
     };

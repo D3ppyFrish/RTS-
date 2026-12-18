@@ -46,8 +46,11 @@ uniform float wind = 0.2;
 uniform float wet = 0.0;
 uniform float mud = 0.0;
 uniform float night_glow = 0.0;
+uniform float low_poly = 0.0;
 varying vec3 v_world;
 bool is_leaf(float mark) { return mark > 0.25 && mark < 0.5; }
+// Low-poly ground (LowPolyMesher.SmoothMark): smoothed, faceted, lit as it is (no voxel steps or block grid).
+bool is_smooth(float mark) { return mark > 0.91 && mark < 0.96; }
 // How far a leaf vertex moves: the same for every face meeting at a point, so the crown stays closed.
 vec3 sway(vec3 world, float time) {
     float amp = block_size * (0.025 + 0.11 * wind);
@@ -71,6 +74,7 @@ vec3 block_look(vec3 c, float mark) {
     c = linear_of(c);
     if (mark > 0.5 && mark < 0.6) return c * 0.3; // lava: dark under its glow
     if (mark > 0.6 && mark < 0.66) return c; // crystal
+    if (is_smooth(mark)) return c; // low-poly ground: flat colour per facet, set in the mesh
     float voxels = 8.0 * v_scale;
     vec3 inside = v_world / (block_size * v_scale) - v_world_normal * 0.02;
     // Each fine voxel (an eighth of a block) a slightly different shade: the grain of the voxel style.
@@ -99,7 +103,8 @@ vec3 block_glow(vec3 c, float mark) {
     if (mark <= 0.5 || mark >= 0.75) return vec3(0.0);
     // Lava: slow bright veins that flow across a darker crust.
     if (mark < 0.6) {
-        vec2 p = floor(v_world.xz / block_size * 4.0) * block_size / 4.0 * 3.0; // in pixels of a quarter block
+        vec2 p = low_poly > 0.5 ? v_world.xz * 3.0 // smooth flow over low-poly ground
+            : floor(v_world.xz / block_size * 4.0) * block_size / 4.0 * 3.0; // in pixels of a quarter block
         float flow = sin(p.x * 2.3 + sin(p.y * 1.9 + TIME * 0.5) * 2.0 + TIME * 0.7);
         flow += sin(p.y * 2.1 - sin(p.x * 1.6 - TIME * 0.35) * 2.0 - TIME * 0.4);
         float crust = smoothstep(1.1, 1.8, abs(flow));
@@ -171,12 +176,12 @@ void vertex() {
 void fragment() {
     if (canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     vec2 fog = fog_at(v_fog_xz);
-    LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
+    if (!is_smooth(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
     float wet_top = wet * smoothstep(0.5, 0.9, v_world_normal.y);
     vec3 base = block_look(COLOR.rgb, COLOR.a);
     // Mud: only plain blocks of soft ground (greenish grass or darker brown soil, not pale sand, grey stone or roads).
     vec3 cc = COLOR.rgb;
-    float soft = COLOR.a > 0.95 && cc.g > cc.b * 1.2 && (cc.g > cc.r || cc.r > cc.b * 1.5) && cc.r + cc.g + cc.b < 1.5 ? 1.0 : 0.0;
+    float soft = COLOR.a > 0.91 && cc.g > cc.b * 1.2 && (cc.g > cc.r || cc.r > cc.b * 1.5) && cc.r + cc.g + cc.b < 1.5 ? 1.0 : 0.0;
     float patch = block_hash(floor(v_world / (block_size * 0.25)) + 3.7);
     float mud_top = mud * soft * smoothstep(0.5, 0.9, v_world_normal.y) * smoothstep(0.35, 0.75, patch + mud * 0.25);
     float puddle = mud_top * step(0.8, patch);
@@ -213,7 +218,7 @@ void fragment() {
     if (FRONT_FACING && canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     if (FRONT_FACING) {
         vec2 fog = fog_at(v_fog_xz);
-        LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
+        if (!is_smooth(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
         ALBEDO = fogged(block_look(COLOR.rgb, COLOR.a), fog);
         SPECULAR = 0.3 * fog.x;
         ROUGHNESS = 0.9;
@@ -234,41 +239,53 @@ void fragment() {
 }
 ";
 
-    // Water: deep and clear, with slow ripples that catch the sun (and the moon) as the light moves over them,
-    // and more opaque where it is seen at a low angle.
+    // Water: deep and clear, more opaque where it is seen at a low angle. Its surface (vertices marked in UV.x,
+    // see LowPolyMesher.BuildWater) rolls in slow, soft waves, and each triangle is lit flat, as a facet of
+    // low-poly water: the facets catch the sun (and the moon) in turn as the waves pass.
     private const string WaterCode = @"
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque;
 uniform float slice_y = 100000.0;
+uniform float wave_height = 0.07;
 varying float v_world_y;
 varying float v_normal_y;
 varying vec3 v_world;
 " + FogCode + @"
 vec3 linear_of(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+float wave(vec2 p, float t) {
+    return sin(p.x * 1.7 + p.y * 0.6 + t * 1.3) * 0.45
+         + sin(p.y * 2.2 - p.x * 0.8 - t * 1.0) * 0.35
+         + sin((p.x + p.y) * 3.4 + t * 2.1) * 0.2;
+}
 void vertex() {
     v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_world_y = v_world.y;
     v_normal_y = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
     v_fog_xz = v_world.xz;
+    if (UV.x > 0.5) {
+        float h = wave(v_world.xz, TIME) * wave_height;
+        VERTEX.y += h;
+        v_world.y += h;
+    }
 }
 void fragment() {
     if (v_world_y > slice_y + 0.002 || (v_world_y > slice_y - 0.002 && v_normal_y < -0.5)) discard;
     vec2 fog = fog_at(v_fog_xz);
-    vec3 c = mix(linear_of(COLOR.rgb), vec3(0.03, 0.27, 0.44), 0.65);
+    vec3 c = mix(linear_of(COLOR.rgb), vec3(0.03, 0.27, 0.44), 0.6);
     if (v_normal_y > 0.5) {
-        vec2 p = v_world.xz;
-        float t = TIME;
-        vec2 slope = vec2(cos(p.x * 1.9 + t * 1.1) * 0.6 + cos((p.x + p.y) * 4.3 + t * 2.3) * 0.3,
-                          cos(p.y * 1.6 - t * 0.9) * 0.6 + cos((p.x - p.y) * 3.7 - t * 1.9) * 0.3);
-        vec3 n = normalize(vec3(slope.x * 0.07, 1.0, slope.y * 0.07));
-        NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-        c *= 0.9 + 0.1 * slope.x * slope.y;
+        // The facet's own normal, from how its position changes across the screen: flat over the triangle.
+        vec3 n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+        if (dot(n, NORMAL) < 0.0) n = -n;
+        NORMAL = n;
+        // Facets turned toward the light a touch lighter, as a painted low-poly sea.
+        vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+        c *= 0.92 + 2.5 * clamp(wn.x * 0.6 + wn.z * 0.4, -0.08, 0.12);
     }
     float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
     ALBEDO = fogged(c, fog);
-    ROUGHNESS = 0.3;
+    ROUGHNESS = 0.25;
     METALLIC = 0.0;
-    SPECULAR = 0.4 * fog.x;
+    SPECULAR = 0.45 * fog.x;
     EMISSION = UNSEEN * (1.0 - fog.x);
     ALPHA = mix(min(1.0, COLOR.a + 0.1), 1.0, fresnel * 0.5);
 }
@@ -325,6 +342,15 @@ void fragment() {
         Chunk = new ShaderMaterial { Shader = new Shader { Code = ChunkCode } };
     }
 
+    private bool _lowPoly;
+
+    /// <summary>Whether the ground is drawn low-poly (see <see cref="ChunkRenderer.LowPoly"/>): lava then flows smoothly.</summary>
+    public void SetLowPoly(bool on)
+    {
+        _lowPoly = on;
+        Opaque.SetShaderParameter("low_poly", on ? 1f : 0f);
+    }
+
     /// <summary>Cuts away everything above world height <paramref name="sliceY"/> (metres), or nothing if null.</summary>
     /// <summary>How hard the wind blows (0 to 1, sways the trees) and how wet the ground is (0 to 1).</summary>
     public void SetWeather(float wind, float wet, float mud = 0)
@@ -366,6 +392,7 @@ void fragment() {
             Opaque.SetShaderParameter("mud", _mud);
         }
         if (_night >= 0) Opaque.SetShaderParameter("night_glow", _night);
+        Opaque.SetShaderParameter("low_poly", _lowPoly ? 1f : 0f);
         if (_canopy != null) SetCanopy(_canopy, _canopyOrigin);
         float y = sliceY ?? 100000f;
         if (sliceY != null) Opaque.SetShaderParameter("slice_y", y);

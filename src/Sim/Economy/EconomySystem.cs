@@ -83,6 +83,8 @@ public sealed class PlayerEconomy
     public ulong DefaultPriorities { get; internal set; } = Automation.WorkPriorities.Standard;
     /// <summary>Its destroyed buildings are put back (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuild { get; internal set; }
+    /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
+    public bool TakeCover { get; internal set; } = true;
     /// <summary>Its price level for each good at a market, in percent, by <see cref="Good"/> (see <c>EconomySystem.Market.cs</c>).</summary>
     public int[] PriceLevels { get; } = new int[Goods.Count];
     /// <summary>
@@ -481,6 +483,7 @@ public sealed partial class EconomySystem
             Mix(p.Faction.Index);
             Mix(p.AutoWorkers ? 1 : 0);
             Mix(p.Rebuild ? 1 : 0);
+            Mix(p.TakeCover ? 1 : 0);
             Mix((long)p.DefaultPriorities);
             Mix(p.Researching);
             Mix(p.ResearchTicks);
@@ -1051,7 +1054,7 @@ public sealed partial class EconomySystem
         if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Steps(b), def.TrainTicks);
         if (b.TrainTicks < def.TrainTicks) return;
         int x, z, y;
-        if (def.IsBoat ? !_sim.Boats.Launch(b, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
+        if (def.IsBoat ? !_sim.Boats.Launch(b, def, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
         if (batch > def.Batch) TeemingHatched += batch - def.Batch; // the Deepfolk's Teeming brood
         for (int k = 0; k < batch; k++)
         {
@@ -1497,6 +1500,7 @@ public sealed partial class EconomySystem
         if (!Unlocked(c.PlayerId, def) || Faction(c.PlayerId).Replaces(b.Def)) return;
         if (Player(c.PlayerId).Honour < def.Honour || (def.Hero && HeroTaken(c.PlayerId, def))) return;
         if (Player(c.PlayerId).Mana < def.Mana) return; // the Fey's wisps and enchanters are paid in mana too
+        if (def.Deep && !_sim.Boats.Launch(b, def, out _, out _, out _)) return; // a deep-draft ship needs the sea by its dock
         if (!TrySpend(c.PlayerId, def.Cost, b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2)) return;
         Player(c.PlayerId).Honour -= def.Honour;
         Player(c.PlayerId).Mana -= def.Mana;

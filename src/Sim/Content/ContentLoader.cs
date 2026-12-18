@@ -975,7 +975,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1016,6 +1016,7 @@ public static class ContentLoader
                 Carry = o.Int("carry", 1, 100, 0),
                 Seats = o.Int("seats", 1, 50, 0),
                 Sails = o.Bool("sails"),
+                Deep = o.Bool("deep"),
                 Catch = o.Int("catch", 1, 500, 0),
                 FishTicks = o.Int("fishTime", 1, MaxSeconds, 20) * Tps,
                 Runs = o.Bool("runs"),
@@ -1137,10 +1138,12 @@ public static class ContentLoader
                 o.Error("is a caravan (role trader): it cannot have \"damage\", \"evolvesFrom\", \"lair\" or \"hiredFrom\"");
             if (def.Role == UnitRole.Hauler && (def.Carry == 0 || def.Damage > 0 || evolvesFrom != null || def.Lair != null || hiredFrom != null))
                 o.Error("is a cart (role hauler): it needs a \"carry\" and cannot have \"damage\", \"evolvesFrom\", \"lair\" or \"hiredFrom\"");
-            if (def.Role == UnitRole.Boat && ((def.Seats == 0) == (def.Catch == 0) || def.Damage > 0 || evolvesFrom != null || def.Lair != null || hiredFrom != null))
-                o.Error("is a boat (role boat): it needs \"seats\" (a ship) or a \"catch\" (a fishing boat), not both, and cannot have \"damage\", \"evolvesFrom\", \"lair\" or \"hiredFrom\"");
+            if (def.Role == UnitRole.Boat && ((def.Seats == 0) == (def.Catch == 0) || (def.Damage > 0 && def.Carry == 0) || evolvesFrom != null || def.Lair != null || hiredFrom != null))
+                o.Error("is a boat (role boat): it needs \"seats\" (a ship) or a \"catch\" (a fishing boat), not both, and cannot have \"evolvesFrom\", \"lair\" or \"hiredFrom\", nor \"damage\" unless it has a \"carry\" (a schooner)");
             if (def.Sails && (def.Role == UnitRole.Boat || !def.Machine || evolvesFrom != null || def.Lair != null || hiredFrom != null || def.Ram))
                 o.Error("sails (\"sails\"): it is a ship of a role other than boat, a machine, and cannot have \"evolvesFrom\", \"lair\", \"hiredFrom\" or \"ram\"");
+            if (def.Deep && !def.IsBoat)
+                o.Error("is deep-draft (\"deep\") but is no boat: only a ship (role boat, or \"sails\") can be");
             if (def.Role != UnitRole.Boat && def.Seats > 0)
                 o.Error("only a boat (role boat) has \"seats\"");
             if (def.Role != UnitRole.Boat && (def.Catch > 0 || o.Has("fishTime")))
@@ -1149,8 +1152,8 @@ public static class ContentLoader
                 o.Error("has a \"fishTime\" but no \"catch\"");
             if (def.Runs && def.Role != UnitRole.Hauler)
                 o.Error("only a hauler (role hauler) \"runs\" goods as a pack pony");
-            if (def.Role != UnitRole.Hauler && def.Carry > 0)
-                o.Error("only a cart (role hauler) has a \"carry\"");
+            if (def.Role != UnitRole.Hauler && def.Carry > 0 && !(def.Role == UnitRole.Boat && def.Seats > 0))
+                o.Error("only a cart (role hauler) or a ship with seats (a schooner) has a \"carry\"");
             var ride = Ride(o);
             _resolve.Add(() =>
             {
@@ -2941,6 +2944,7 @@ public static class ContentLoader
                 }
                 if (u.Carry > 0) h.Add(u.Carry);
                 if (u.Seats > 0) h.Add(u.Seats + 1000);
+                if (u.Deep) h.Add(87_000);
                 if (u.Catch > 0)
                 {
                     h.Add(84);

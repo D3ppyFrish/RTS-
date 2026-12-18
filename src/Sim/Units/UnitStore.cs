@@ -201,6 +201,13 @@ public enum UnitJob : byte
     /// Clan Kage's road cutters.
     /// </summary>
     CutRoad,
+    /// <summary>
+    /// A schooner ships goods between two of its owner's docks (see <see cref="ShipGoodsCommand"/>): the dock
+    /// <see cref="UnitStore.JobStore"/> and the dock <see cref="UnitStore.JobTarget"/>, carrying to each what the storage
+    /// nearest it is short of under its supply rules from the storage nearest the other, back and forth. JobPhase
+    /// ToStore heads for JobTarget, ToWork for JobStore.
+    /// </summary>
+    Ship,
 }
 
 /// <summary>Where a unit is in its job's cycle.</summary>

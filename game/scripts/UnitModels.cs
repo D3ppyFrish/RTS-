@@ -601,8 +601,19 @@ public static partial class UnitModels
     public static ArrayMesh Build(string model)
     {
         var b = Make(model) ?? new Builder().Humanoid();
-        return IsBoat(model) ? Mesh(b, BoatScale, BoatLift) : Mesh(b);
+        return IsBoat(model) ? Mesh(b, BoatScaleOf(model), BoatLift) : Mesh(b);
     }
+
+    /// <summary>
+    /// How many times its voxels' size a boat of this model is drawn: <see cref="BoatScale"/>, but the deep-draft siege
+    /// ship, which keeps to the open sea and never comes up the rivers past the docks, is drawn bigger still
+    /// (<see cref="SiegeShipScale"/>).
+    /// </summary>
+    public static float BoatScaleOf(string model) =>
+        (model.Contains('/') ? model[(model.LastIndexOf('/') + 1)..] : model) == "bombard_ship" ? SiegeShipScale : BoatScale;
+
+    /// <summary>The deep-draft bombard ship's drawn size (see <see cref="BoatScaleOf"/>).</summary>
+    public const float SiegeShipScale = 4f;
 
     /// <summary>
     /// Boats are drawn this many times the size of their voxels, so a ship dwarfs the units it carries and reads as a
@@ -619,7 +630,7 @@ public static partial class UnitModels
     /// <summary>The top of the deck those aboard stand on, in voxels before lifting and scaling, by boat model.</summary>
     private static int? BoatDeck(string model) => (model.Contains('/') ? model[(model.LastIndexOf('/') + 1)..] : model) switch
     {
-        "ship" or "bombard_ship" => 0,
+        "ship" or "bombard_ship" or "schooner" => 0,
         "fishing_boat" => -1,
         _ => null,
     };
@@ -629,7 +640,7 @@ public static partial class UnitModels
 
     /// <summary>How high (blocks) over the water the deck of a boat drawn with this model is: where those aboard stand.</summary>
     public static float DeckHeight(string model) =>
-        BoatDeck(model) is { } deck ? (deck + BoatLift) * BoatScale * VoxelSize / ChunkMesher.BlockSize : 0f;
+        BoatDeck(model) is { } deck ? (deck + BoatLift) * BoatScaleOf(model) * VoxelSize / ChunkMesher.BlockSize : 0f;
 
     private static Builder? Make(string model) => model switch
     {
@@ -1385,6 +1396,27 @@ public static partial class UnitModels
             .Box(-1, -1, -6, 0, 2, -5, Pants).Box(-1, 3, -6, 0, 6, -5, Cloth)            // the fisherman: legs, smock
             .Box(-1, 7, -6, 0, 8, -5, Skin).Box(-1, 9, -6, 0, 9, -5, Hair)               // head and hat
             .Box(3, -3, -4, 3, 0, 2, Reed).Box(3, -4, -3, 3, -4, 1, Reed),               // the net over the side
+
+        // A schooner (the small half of the two-tier navy): a long, narrow, low hull with a sharp bow (+Z), two raked masts
+        // with fore-and-aft sails banded in its owner's colour, a crossbow on a post at the bow, and its cargo, crates
+        // and sacks under a cloth, amidships between the seats.
+        "schooner" => new Builder()
+            .Box(-3, -4, -9, 2, -1, 9, Hull)                                             // the hull, under the deck
+            .Box(-2, -5, -9, 1, -5, 8, HullDark)                                         // the keel side, under water
+            .Box(-2, -4, 10, 1, -1, 12, Hull).Box(-1, -3, 13, 0, 0, 15, Hull)            // the long sharp bow
+            .Box(0, 0, 16, 0, 0, 19, Wood)                                               // the bowsprit
+            .Box(-3, -4, -11, 2, 0, -10, HullDark)                                       // the stern
+            .Box(-2, -1, -9, 1, -1, 12, Deck)                                            // the deck
+            .Box(-3, 0, -9, -3, 0, 11, Team).Box(2, 0, -9, 2, 0, 11, Team)               // gunwales in its owner's colour
+            .Box(-1, 0, -11, 0, 4, -11, Wood)                                            // the rudder post
+            .Box(0, 0, 5, 0, 26, 5, Wood).Box(0, 0, -5, 0, 30, -5, Wood)                 // fore and main masts
+            .Box(0, 6, 6, 0, 24, 13, Sailcloth).Box(0, 14, 6, 0, 15, 13, Team)           // the foresail, fore and aft
+            .Box(0, 5, -4, 0, 28, 3, Sailcloth).Box(0, 15, -4, 0, 16, 3, Team)           // the mainsail, fore and aft
+            .Box(0, 5, -9, 0, 5, 3, Wood)                                                // the main boom
+            .Box(0, 31, -5, 0, 31, -2, Team)                                             // pennant
+            .Box(-2, 0, -2, 1, 2, 2, Leather).Box(-2, 3, -2, 1, 3, 2, Sailcloth)         // the cargo under a cloth
+            .Box(-1, 0, 11, 0, 3, 11, Wood).Box(-2, 4, 10, 1, 4, 13, Wood)               // the crossbow on its post
+            .Box(-3, 4, 12, 2, 4, 12, Steel),                                            // and its bow
 
         // A bombard ship: the ship's hull, broader and lower, with one mast and a square sail banded in its owner's
         // colour, and on the foredeck a squat iron bombard on a timber bed, its mouth over the bow.

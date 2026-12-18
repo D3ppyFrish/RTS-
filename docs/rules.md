@@ -346,7 +346,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   onto the ground within 2 columns of the ship, nearest first, a few to a column, and stands there.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
-  seconds, needs Smelting), a siege engine of the siege role that sails like a ship but carries nobody (no seats:
+  seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
   nobody boards it). It is slow (2.5 blocks a second, half the transport ship's pace) and has 240 hit points,
   armour 2 all over. Like the catapult it lobs (no clear line needed), has a blast (full damage to thick walls,
   toppling them) and dead ground (`minRange` 4: it cannot hit a unit nearer than that), and its shells blow
@@ -375,6 +375,31 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     selected fishing boats out again from their nearest dock (by water); right-clicking one of your docks with them
     selected fishes from that dock. Other units, and boats with no dock of theirs in reach, ignore it. It does not
     fight, and can be sunk; it is a machine like the ship.
+- **The two-tier navy** (`NavyTests`): the generated map has sea all round the land (wide off the west and east coasts,
+  narrower along the north and south edges, `RegionGenerator.NorthSouthSea`), the river runs into it at both ends, and a
+  narrower **coast channel** runs from each coast in to the river (between the starts: halfway between the two starts
+  nearest the middle of that coast, or 72 rows from a lone start toward the swamp), with a ford halfway along where it
+  can be waded like the river's. The channels count as river.
+  - **Deep-draft ships** (`"deep": true` in `data/units.json`, `UnitDef.Deep`, `BoatSystem.River`/`Floats`): the bombard
+    ship never sails a river column (the river and the channels), so it goes the long way round the land by sea, and only
+    a dock with sea (not river) within 2 columns builds one: a dock on the river refuses the order and takes nothing. It
+    is drawn bigger than the other boats.
+  - **Schooners** (`UnitDef.IsSchooner`: a boat with seats and a `"carry"`): the dock builds the **schooner** (40 wood,
+    30 planks, 10 food, 25 seconds, no tech; 140 hit points, speed 7, 4 seats, a hold of 40 goods). It sails the river
+    and the channels like any boat, so it crosses the land fast while the deep-draft ships go round.
+    - **Shipping goods** (`ShipGoodsCommand`, a right-click on another of your docks; `UnitJob.Ship`,
+      `Economy/EconomySystem.Shipping.cs`): it plies between its home dock (your dock nearest it by water when ordered,
+      not the one clicked) and that dock. At each dock's launch water it puts what it carries into your storage nearest
+      that dock, then takes aboard from that storage the good your storage nearest the other dock is shortest of under its
+      supply rules (Keep stocked; less what other schooners are already bringing it), as much as can be spared up to its
+      hold, and sails it over. With nothing to take it sails over empty if the far storage can spare something this one is
+      short of, else waits 2 seconds and looks again. With either dock gone or out of reach it stops, keeping its cargo.
+    - **Deck crossbow**: 8 piercing damage every 1.5 seconds out to 7 blocks; it fights like any soldier. Every boat (the
+      ship, the fishing boat and the schooner) takes **double damage from boats** (`"weakTo": { "boat": 100 }`).
+    - **Plunder at sea** (`CombatSystem.SeaPlunder.cs`): a boat sunk with goods aboard (a schooner's cargo, a fishing
+      boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
+      more of the same good if it already carries one).
+  - Computer players do not build schooners yet. All numbers are first guesses.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat
@@ -1055,6 +1080,22 @@ its commands played back ends the same. An order of the player's always comes fi
   A ruin is forgotten when someone builds on its spot, when it is no longer yours to build, after 10
   minutes without being rebuilt (a crater where it stood, say), or when you turn rebuild orders off. Without
   automatic workers the rubble stays until you clear it yourself.
+- **Take cover** (issue #439, `TakeCoverCommand`, the Take cover button of the work priorities menu,
+  `AutomationSystem.Cover.cs`): on from the start for every player, computer players too. Once a second an automatic
+  worker (not one the player holds, not aboard a ship, not running away, not called to arms by a bell) looks for
+  danger: an enemy fighter the player can see within 10 columns and 6 levels of it (`DangerRadius`, `DangerHeight`;
+  not workers, caravans, carts, wild game, beaten monsters or a neutral city-state's guards; a wild monster counts only
+  while it is going after something, so a pack at home by its den is left be).
+  Finding one, it drops its job, keeps what it carries, and walks to the player's nearest finished storage building
+  (a town hall or a storehouse) with no danger within 10 columns of it, and waits there, **taking cover**. Once no
+  danger has been near it, nor near the place it ran from, for 10 seconds (`AllClearTicks`), it goes back to work by
+  itself; after a minute under cover (`MaxCoverTicks`) it goes back once none has been near it alone, and keeps away
+  from the place it ran from for a minute. A shelter that comes under attack sends it on to the next safe one (at most every 3 seconds); with nowhere
+  safe it carries on as it would have. While take cover is on, automation sends no worker to a site, farm, smelter,
+  workshop, storehouse or quarry with a danger within 10 columns of it, nor to gather within 10 columns of one. Any
+  order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
+  danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
+  says "taking cover at the town hall until it is safe". All numbers are first guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
@@ -1100,6 +1141,21 @@ its commands played back ends the same. An order of the player's always comes fi
   facings). It pays only out of what you can spare: 100 wood, and for stone 60 stone, stay in hand after each
   column, so it never saves up for the wall and what the town needs comes first. Stone needs masonry, which stays
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
+  **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
+  its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
+  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
+  smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
+  smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
+  and smelters. The hall is always worth growing (a great hall, then a castle keep); a house only while fewer than
+  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
+  building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
+  room to grow is passed over, and a tier you lack the tech for (masonry for a manor or a castle keep) waits. In
+  Zones mode the grown building must stay wholly inside a zone of its kind (the hall needs none), and in any mode
+  nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
+  wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
+  upgrade. All numbers are first guesses for playtesting.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the

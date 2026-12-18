@@ -156,7 +156,7 @@ public sealed class BoatSystem
         u.ClearCombat(i);
         u.ClearFormation(i);
         if (!_sim.World.InBounds(x, 0, z)) return;
-        var field = LandField(x, z);
+        var field = LandField(x, z, Def(i).Deep);
         if (field == null) { u.Order[i] = UnitOrder.Idle; return; }
         u.Job[i] = UnitJob.Land;
         u.JobX[i] = x;
@@ -187,6 +187,9 @@ public sealed class BoatSystem
     /// indexed z * SizeX + x, or null if (x, z) is not water. Read it at once: it is shared and may be worked out again.
     /// </summary>
     public int[]? WaysTo(int x, int z) => SailField(x, z)?.Dist;
+
+    /// <summary>As <see cref="WaysTo(int, int)"/>, for a deep-draft ship when <paramref name="deep"/> (no river: see <see cref="UnitDef.Deep"/>).</summary>
+    public int[]? WaysTo(int x, int z, bool deep) => SailField(x, z, deep)?.Dist;
 
     internal void Apply(UnloadCommand c)
     {
@@ -220,7 +223,14 @@ public sealed class BoatSystem
     /// Where a boat the building (a dock) has built is launched: the water column within two columns of its footprint
     /// nearest its middle (then in a fixed order), at the level it floats at. False if there is none.
     /// </summary>
-    public bool Launch(Economy.Building b, out int x, out int z, out int y)
+    public bool Launch(Economy.Building b, out int x, out int z, out int y) => Launch(b, null, out x, out z, out y);
+
+    /// <summary>
+    /// Where a boat of kind <paramref name="def"/> the dock builds is launched (see the other overload): for a
+    /// deep-draft ship (<see cref="UnitDef.Deep"/>) only water that is not river, so a dock on the river cannot build
+    /// one. False if there is none.
+    /// </summary>
+    public bool Launch(Economy.Building b, UnitDef? def, out int x, out int z, out int y)
     {
         x = z = y = -1;
         int mx2 = b.X * 2 + b.Def.SizeX, mz2 = b.Z * 2 + b.Def.SizeZ, best = int.MaxValue;
@@ -230,6 +240,7 @@ public sealed class BoatSystem
             if (cx >= b.X && cx <= b.MaxX && cz >= b.Z && cz <= b.MaxZ) continue;
             int fy = FloatLevel(cx, cz);
             if (fy < 0 || Math.Abs(fy - b.Y) > Economy.EconomySystem.ShoreDrop + 1) continue;
+            if (def is { Deep: true } && River(cx, cz)) continue;
             int dx = cx * 2 + 1 - mx2, dz = cz * 2 + 1 - mz2, d = dx * dx + dz * dz;
             if (d >= best) continue;
             (best, x, z, y) = (d, cx, cz, fy);
@@ -326,10 +337,10 @@ public sealed class BoatSystem
     private void StepSailing(int i)
     {
         var u = U;
-        bool landing = u.Job[i] == UnitJob.Land;
-        var field = landing ? LandField(u.JobX[i], u.JobZ[i])
-            : u.Order[i] == UnitOrder.Chase ? ReachField(u.OrderX[i], u.OrderZ[i], ReachOf(Def(i)))
-            : SailField(u.OrderX[i], u.OrderZ[i]);
+        bool landing = u.Job[i] == UnitJob.Land, deep = Def(i).Deep;
+        var field = landing ? LandField(u.JobX[i], u.JobZ[i], deep)
+            : u.Order[i] == UnitOrder.Chase ? ReachField(u.OrderX[i], u.OrderZ[i], ReachOf(Def(i)), deep)
+            : SailField(u.OrderX[i], u.OrderZ[i], deep);
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         int c = z * SizeX + x;
         int d = field == null || !Navigable(x, z) ? -1 : field.Dist[c];
@@ -351,7 +362,7 @@ public sealed class BoatSystem
         {
             var (dx, dz) = WalkGraph.Dirs[k];
             int nx = x + dx, nz = z + dz;
-            if (!Passes(x, z, nx, nz)) continue;
+            if (!Passes(x, z, nx, nz, deep)) continue;
             int nd = field!.Dist[nz * SizeX + nx];
             if (nd < 0 || nd >= bestD) continue;
             best = k;
@@ -374,31 +385,46 @@ public sealed class BoatSystem
 
     // Whether a boat goes from column (x, z) to the one beside it at (nx, nz): both water at the same level, and on a
     // diagonal both columns between as well.
-    private bool Passes(int x, int z, int nx, int nz)
+    // A deep-draft ship (see UnitDef.Deep) passes only between columns that are not river.
+    private bool Passes(int x, int z, int nx, int nz, bool deep)
     {
         int s = Surface(nx, nz);
         if (s < 0 || s != Surface(x, z)) return false;
-        if (nx != x && nz != z) return Surface(nx, z) == s && Surface(x, nz) == s;
+        if (deep && (River(x, z) || River(nx, nz))) return false;
+        if (nx != x && nz != z)
+            return Surface(nx, z) == s && Surface(x, nz) == s && (!deep || (!River(nx, z) && !River(x, nz)));
         return true;
     }
+
+    /// <summary>
+    /// True if column (x, z) is river (the map's river and its coast channels, <see cref="World.Biome.River"/>): too
+    /// narrow and shallow for a deep-draft ship (<see cref="UnitDef.Deep"/>).
+    /// </summary>
+    public bool River(int x, int z) => _sim.Map.BiomeAt(x, z) == World.Biome.River;
+
+    /// <summary>True if a boat of this kind can float on column (x, z): water, and for a deep-draft ship no river.</summary>
+    public bool Floats(UnitDef def, int x, int z) => Navigable(x, z) && (!def.Deep || !River(x, z));
 
     private void Stop(int i)
     {
         var u = U;
         u.Order[i] = UnitOrder.Idle;
-        // A fishing boat's job goes on: it sees for itself whether it got where it was going.
-        if (u.Job[i] != UnitJob.Fish) u.ClearJob(i);
+        // A fishing boat's or a schooner's job goes on: it sees for itself whether it got where it was going.
+        if (u.Job[i] is not (UnitJob.Fish or UnitJob.Ship)) u.ClearJob(i);
         u.Blocked[i] = 0;
     }
 
     // --- Ways over water -------------------------------------------------------------------------------
 
-    private Field? SailField(int x, int z)
+    private Field? SailField(int x, int z, bool deep = false)
     {
         if (!Navigable(x, z)) return null;
-        long key = (long)z * SizeX + x;
-        return Get(key, () => { _sources.Clear(); _sources.Add(z * SizeX + x); });
+        long key = DeepKey(deep) | ((long)z * SizeX + x);
+        return Get(key, deep, () => { _sources.Clear(); _sources.Add(z * SizeX + x); });
     }
+
+    // Ways over water for deep-draft ships are kept apart from the rest.
+    private static long DeepKey(bool deep) => deep ? 1L << 50 : 0;
 
     /// <summary>
     /// How near (columns, from the middle of what it is after) a ship that fights sails to shoot: a block inside its
@@ -422,13 +448,13 @@ public sealed class BoatSystem
     }
 
     // The water within r columns of (x, z), as the sources of a way over the water.
-    private Field? ReachField(int x, int z, int r)
+    private Field? ReachField(int x, int z, int r, bool deep)
     {
-        long key = (2L << 40) | ((long)r << 32) | ((long)z * SizeX + x);
+        long key = DeepKey(deep) | (2L << 40) | ((long)r << 32) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
         FindReach(x, z, r);
         if (_sources.Count == 0) return null;
-        return Get(key, () => FindReach(x, z, r));
+        return Get(key, deep, () => FindReach(x, z, r));
     }
 
     private void FindReach(int x, int z, int r)
@@ -439,13 +465,13 @@ public sealed class BoatSystem
             if (dx * dx + dz * dz <= r * r && Navigable(x + dx, z + dz)) _sources.Add((z + dz) * SizeX + x + dx);
     }
 
-    private Field? LandField(int x, int z)
+    private Field? LandField(int x, int z, bool deep)
     {
-        long key = (1L << 40) | ((long)z * SizeX + x);
+        long key = DeepKey(deep) | (1L << 40) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
         FindLandings(x, z);
         if (_sources.Count == 0) return null;
-        return Get(key, () => FindLandings(x, z));
+        return Get(key, deep, () => FindLandings(x, z));
     }
 
     // The water within UnloadReach of (x, z) that passengers can be put ashore from, onto ground about as near (x, z)
@@ -478,7 +504,7 @@ public sealed class BoatSystem
 
     private bool Fresh(Field f) => f.Version == _version || _sim.Tick - f.Built < FieldRefresh;
 
-    private Field Get(long key, Action sources)
+    private Field Get(long key, bool deep, Action sources)
     {
         if (_fields.TryGetValue(key, out var f) && Fresh(f))
         {
@@ -487,13 +513,13 @@ public sealed class BoatSystem
         }
         f ??= new Field();
         sources();
-        Build(f);
+        Build(f, deep);
         _fields[key] = f;
         return f;
     }
 
     // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one.
-    private void Build(Field f)
+    private void Build(Field f, bool deep)
     {
         var w = _sim.World;
         int n = w.SizeX * w.SizeZ;
@@ -514,7 +540,7 @@ public sealed class BoatSystem
             {
                 var (dx, dz) = WalkGraph.Dirs[k];
                 int nx = x + dx, nz = z + dz;
-                if (!Passes(x, z, nx, nz)) continue;
+                if (!Passes(x, z, nx, nz, deep)) continue;
                 int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
                 if (f.Dist[nc] >= 0 && f.Dist[nc] <= nd) continue;
                 f.Dist[nc] = nd;

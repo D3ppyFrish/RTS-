@@ -71,8 +71,11 @@ open country. Their walls are seamed with iron, coal, crystal (more crystal deep
 rise from the floors and hang from the roofs, giant mushrooms stand in the upper chambers, pools of water and lava
 lie in the floors, and every `DeepNestEvery`th chamber is a crawler nest (`RegionMap.Deeps` lists the chambers;
 `DeepCaveTests`). A lower map has no deep rock and is laid out as before:
-ocean and beaches on the west and east edges, a river running north–south that can be waded at three
-shallow fords (about a quarter, half and three quarters of the way down), grassland and forests,
+sea and beaches all round the land, wide on the west and east edges and narrower along the north and south
+(`RegionGenerator.NorthSouthSea`) so the seas join round it, a river running north–south into the sea at both ends
+that can be waded at three shallow fords (about a quarter, half and three quarters of the way down), a narrower coast
+channel from each coast in to the river (`ChannelRow`, `ChannelHalf`; biome river) with a ford halfway along, so the
+small boats can cross the land by water while the deep-draft ships go round, grassland and forests,
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
@@ -377,7 +380,24 @@ and onto the screen, so what was dug or fell shows at once however fast the came
 
 `--lod=off` draws everything as finely as the nearest; `--lod-reach=A,B,C` sets the three distances.
 
-The ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
+The ground and water are drawn **low-poly** by default (`LowPolyMesher`, `ChunkRenderer.LowPoly`): the
+ground is one smoothed surface over the blocks (surface nets: a vertex in each cell between eight block
+centres where ground meets open space), flat-shaded, a colour to each triangle. Flat ground stays exactly at
+the height the rules have it and steps become slopes; each vertex is nudged by a gentle swell a few blocks
+across (fixed by its world position, so chunks meet without seams, and never where ground meets a building,
+tree or bush), so flat land breaks into broad facets. Steep grass turns to bare earth. Natural ground,
+ores, lava, crystal, ice, farmland and roads are smoothed; buildings, trees, rubble, bushes and stumps keep
+their voxel look. Water is a triangle pair to a block, its surface lowered a tenth of a block and rolled by
+soft waves in the water shader (vertices on the surface marked in UV.x), each triangle lit as one facet.
+It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
+a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
+about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's
+shoulder given up and its foot counted as the ground under it), so a click at the foot of a slope or over
+a pit's rim lands where it looks to. The half-size
+ground below is not built in this look. `--terrain=voxel` brings back the old look (half-size blocks
+near the camera), `--terrain=blocks` whole blocks everywhere.
+
+With `--terrain=voxel` the ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
 natural ground split in two (`Rts.Sim.World.FineTerrain`): the top half of a ground block goes wherever
 the ground is nearer to lower ground than to higher ground, so a hillside climbs in quarter-metre steps
 and the edge of a plateau gets a shoulder. It is a look only. The rules still run on whole blocks: units,
@@ -527,6 +547,16 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
   they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.
+  The ships come from `scripts/restyle/ships.py`, sculpted a sixteenth of a block to the voxel (twice the Meshy step,
+  so a ship stays light to draw) with the same Painter: planked hulls with strake seams, tarred below the water line and
+  a wale in the owner's colour under the rail. The troop ship has a sterncastle with lit windows, a gilded figurehead,
+  two masts with square sails (the main one badged), a crow's nest, shields along the bulwarks and an ensign; the
+  fishing boat is an open boat with a patched lugsail, a fisherman in a yellow sou'wester, a net and a lantern; the
+  schooner is a narrow two-masted clipper with raked gaff sails, a jib on a long bowsprit, a deck crossbow and cargo
+  under a tarpaulin in the owner's colour; the bombard ship has an iron-banded hull with a ram, a two-storey
+  sterncastle, one great badged sail and the bombard on its bed beside a pile of stone shot. `ShipImportedRig` loads
+  them at twice the sculpt step, the keel its `sink` voxels under the water line (`SINK` in the script) so the deck
+  sits at `UnitModels.DeckHeight`, where those aboard stand (`DECK_AT`), and lights the lantern glass.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

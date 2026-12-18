@@ -429,18 +429,27 @@
   // built at a dock on the shore, never sets foot on land, and does not fight; those it carries go down with it.
   { "id": "ship", "name": "Ship", "role": "boat",
     "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Bridges and ice stop it, and whoever is aboard goes down with it.",
-    "speed": 5, "hp": 260, "model": "ship", "seats": 10, "sight": 10, "machine": true, "cover": 50,
+    "speed": 5, "hp": 260, "model": "ship", "seats": 10, "sight": 10, "machine": true, "cover": 50, "weakTo": { "boat": 100 },
     "armor": { "head": 3, "torso": 3, "arms": 3, "legs": 3 },
     "cost": { "food": 20, "wood": 60, "planks": 40 }, "trainTime": 30, "trainedAt": "dock", "start": false },
   // A fishing boat (the harbor moodboard's rowboats): built at a dock, it sails out to open water a few columns clear
   // of the shore, fishes there and brings the catch home to its dock, again and again, without a worker. First guesses.
   { "id": "fishing_boat", "name": "Fishing boat", "role": "boat", "model": "fishing_boat",
     "description": "A small single-masted boat with a net, built at a dock. It sails out to open water on its own, fishes there and brings the catch home to its dock, 12 food a trip, again and again. Send it anywhere and it stops; Go fishing sends it out again. It does not fight, and bridges and ice stop it.",
-    "speed": 4, "hp": 120, "sight": 8, "machine": true, "catch": 12, "fishTime": 20,
+    "speed": 4, "hp": 120, "sight": 8, "machine": true, "catch": 12, "fishTime": 20, "weakTo": { "boat": 100 },
     "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 },
     "cost": { "wood": 40, "planks": 20 }, "trainTime": 20, "trainedAt": "dock", "start": false },
-  { "id": "bombard_ship", "name": "Bombard ship", "role": "siege", "sails": true, "speed": 2.5, "hp": 240, "model": "bombard_ship",
-    "description": "A broad-beamed ship with an iron bombard on its deck, built at a dock. Sails the rivers, lakes and sea and lobs its shells over walls at towns on the shore from the water, blowing craters where its shells land, but cannot hit anything closer than 4 blocks. Slow, and siege hits it twice as hard: catapults on the shore and other bombard ships are its bane. Bridges and ice stop it.",
+  // A schooner (the small half of the two-tier navy): quick and light enough for the river and the coast channels, it
+  // ships goods between its owner's docks, carries a few soldiers, and its deck crossbow raids other small boats,
+  // taking half of what a boat it sinks was carrying. Boats take double from other boats' shots (weakTo boat). First guesses.
+  { "id": "schooner", "name": "Schooner", "role": "boat", "model": "schooner",
+    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers. Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
+    "speed": 7, "hp": 140, "seats": 4, "carry": 40, "sight": 11, "machine": true, "cover": 25,
+    "damage": 8, "attackTime": 1.5, "range": 7, "attack": "pierce", "weakTo": { "boat": 100 },
+    "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 },
+    "cost": { "food": 10, "wood": 40, "planks": 30 }, "trainTime": 25, "trainedAt": "dock", "start": false },
+  { "id": "bombard_ship", "name": "Bombard ship", "role": "siege", "sails": true, "deep": true, "speed": 2.5, "hp": 240, "model": "bombard_ship",
+    "description": "A broad-beamed ship with an iron bombard on its deck, built at a dock on the sea. Too deep in the water for the rivers and channels, it sails the sea round the land and lobs its shells over walls at towns on the shore from the water, blowing craters where its shells land, but cannot hit anything closer than 4 blocks. Slow, and siege hits it twice as hard: catapults on the shore and other bombard ships are its bane. Bridges and ice stop it.",
     "damage": 35, "attackTime": 6, "range": 16, "minRange": 4, "sight": 13, "splash": 1.5,
     "blast": true, "crater": 2, "lobs": true, "machine": true, "attack": "crush", "armor": { "head": 2, "torso": 2, "arms": 2, "legs": 2 },
     "weakTo": { "siege": 100 },

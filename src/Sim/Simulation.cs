@@ -737,6 +737,7 @@ public sealed class Simulation
             case AutomateCommand a: Automation.Apply(a); break;
             case AutomateAllCommand a: Automation.Apply(a); break;
             case RebuildCommand rb: Automation.Apply(rb); break;
+            case TakeCoverCommand tc: Automation.Apply(tc); break;
             case GovernCommand gv: Automation.Apply(gv); break;
             case ZoneCommand zn: Economy.Apply(zn); break;
             case PriorityCommand pr: Automation.Apply(pr); break;
@@ -765,6 +766,7 @@ public sealed class Simulation
             case BoardCommand bo: Boats.Apply(bo); break;
             case UnloadCommand ul: Boats.Apply(ul); break;
             case FishCommand fi: Economy.Apply(fi); break;
+            case ShipGoodsCommand sg: Economy.Apply(sg); break;
         }
         if (command is UnitsCommand uc) Automation.Note(uc);
     }
