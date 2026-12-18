@@ -40,6 +40,14 @@ public enum Strike
     Throw,
     /// <summary>A spell: both arms raised, then pushed forward on the cast.</summary>
     Cast,
+    /// <summary>Work: building or mending, quick short hammer blows.</summary>
+    Hammer,
+    /// <summary>Work: chopping wood or breaking stone, the tool swung overhead in both hands.</summary>
+    Chop,
+    /// <summary>Work: farming, bent over the ground, hoeing it in long strokes.</summary>
+    Hoe,
+    /// <summary>Work: fishing, the rod held out and jigged now and then.</summary>
+    Fish,
 }
 
 /// <summary>
@@ -346,10 +354,13 @@ public partial class DetailedUnits : Node3D
     /// <paramref name="time"/> drives breathing so a crowd standing still is not frozen. <paramref name="style"/> is how
     /// its arms strike (see <see cref="Pose"/>); <paramref name="guard"/> how far its shield is raised against a blow from
     /// the front (0..1) and <paramref name="jolt"/> how hard a blow its shield just stopped knocks it back (0..1).
+    /// <paramref name="flinch"/> is how hard a blow that got through just rocks it back (0..1), and
+    /// <paramref name="flourish"/> how far into raising its weapon high over a foe it has just cut down it is (0..1).
+    /// A dead unit (see <see cref="Death"/>) is drawn falling with <paramref name="death"/>.
     /// Returns false if the model has no detailed version at that distance.
     /// </summary>
     public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float fight, float time, int id,
-        Strike style = Strike.Jab, float guard = 0f, float jolt = 0f)
+        Strike style = Strike.Jab, float guard = 0f, float jolt = 0f, float flinch = 0f, float flourish = 0f, Death? death = null)
     {
         if (RigOf(model) is not { } rig || LevelAt(rig, distanceSquared) is not { } level) return false;
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -383,6 +394,36 @@ public partial class DetailedUnits : Node3D
             freeArm = Mathf.Lerp(freeArm, -1.05f + 0.7f * jolt, Math.Max(guard, jolt));
             lean -= 0.12f * jolt;
         }
+        // A blow that gets through rocks it back: the body snaps back from the waist and the head with it.
+        if (flinch > 0f)
+        {
+            lean -= 0.3f * flinch;
+            freeArm -= 0.35f * flinch;
+        }
+        // Cutting down a foe: the weapon goes up high over it, the body straightening and leaning back proudly.
+        if (flourish > 0f)
+        {
+            float f = flourish;
+            weaponArm = Mathf.Lerp(weaponArm, -2.95f, f);
+            freeArm = Mathf.Lerp(freeArm, -0.35f, f);
+            lean = Mathf.Lerp(lean, -0.14f, f);
+            bob += 0.05f * rig.Pivots[rig.Body].Y * f;
+        }
+        float headAngle = 0f;
+        if (death is { } fall)
+        {
+            // Falling: the arms fly up, a leg kicks, the head lolls back. Landed, it goes slack: falling back, the weapon
+            // arm flung out over its head and the other by its side; falling forwards, one arm reached out ahead.
+            float limp = fall.Limp, slack = fall.Settle;
+            weaponArm = Mathf.Lerp(Mathf.Lerp(weaponArm, -2.1f, limp), -2.9f, slack);
+            freeArm = Mathf.Lerp(Mathf.Lerp(freeArm, -1.7f, limp), fall.Forward ? -0.25f : -0.15f, slack);
+            lean = Mathf.Lerp(Mathf.Lerp(lean, fall.Forward ? 0.35f : -0.2f, limp), 0f, slack);
+            swing = Mathf.Lerp(Mathf.Lerp(swing, 0.45f, limp), 0.15f, slack);
+            headAngle = Mathf.Lerp((fall.Forward ? 0.3f : -0.45f) * limp, fall.Forward ? 0f : -0.2f, slack);
+            bob = 0f;
+            pull = push = 0f;
+        }
+        if (death != null) return Fallen(rig, level, pos, yaw, team, swing, lean, weaponArm, freeArm, headAngle, death.Value, started);
         float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
         // Every joint turns about the X axis, so each part is one turn about X (its own angle, plus the body's
         // lean for what the body carries) and an offset in the Y-Z plane, then the unit's yaw and position.
@@ -431,6 +472,94 @@ public partial class DetailedUnits : Node3D
                 Write(level.Shadow[p], cy, sy * s, sy * c, sy * oz + pos.X,
                           0, c, -s, oy + pos.Y,
                           -sy, cy * s, cy * c, cy * oz + pos.Z, team);
+        }
+        PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        return true;
+    }
+
+    /// <summary>
+    /// How a dead unit is drawn as it falls (see <see cref="Add"/>): <see cref="Topple"/> radians of the way over,
+    /// backwards from its feet (forwards if <see cref="Forward"/>, onto its side if <see cref="Side"/>), its limbs
+    /// <see cref="Limp"/> of the way flung (0..1) and, landed, <see cref="Settle"/> of the way gone slack (0..1), and, if <see cref="HeadOff"/>, its head flown off backwards:
+    /// <see cref="HeadSeconds"/> since it was struck off (see <see cref="HeadFlight"/>).
+    /// </summary>
+    public readonly record struct Death(float Topple, float Limp, float Settle, bool Forward, bool Side, bool HeadOff, float HeadSeconds);
+
+    /// <summary>
+    /// Where a struck-off head is <paramref name="t"/> seconds after the blow, relative to the neck (metres, up and
+    /// forward in the unit's own frame), and how far it has turned over: thrown up and back, it tumbles, lands and rolls to a stop.
+    /// </summary>
+    public static (float Up, float Forward, float Spin) HeadFlight(float t, float neck)
+    {
+        const float Up = 2.2f, Back = 1.3f, G = 9.8f;
+        // It lands when it has fallen the neck's height below where it started (to the ground, give or take its size).
+        float land = (Up + Mathf.Sqrt(Up * Up + 2f * G * neck * 0.85f)) / G;
+        if (t < land) return (Up * t - 0.5f * G * t * t, -Back * t, -9f * t);
+        float roll = t - land;
+        // Rolls on, slowing to a stop in about half a second.
+        float rolled = 0.35f * (1f - Mathf.Exp(-roll * 5f));
+        return (-neck * 0.85f, -Back * land - rolled, -9f * land - rolled * 9f);
+    }
+
+    /// <summary>Places a falling unit's parts (see <see cref="Death"/>): any turn, so it takes the slower general path.</summary>
+    private bool Fallen(Rig rig, Level level, Vector3 pos, float yaw, Color team, float swing, float lean, float weaponArm, float freeArm,
+        float headAngle, Death death, long started)
+    {
+        var ryaw = new Basis(Vector3.Up, yaw);
+        // It goes over about its heels (falling back), its toes (falling forward) or its side.
+        var waist = rig.Pivots[rig.Body];
+        float foot = waist.Y * 0.12f;
+        Basis tip;
+        Vector3 about;
+        if (death.Side) { tip = new Basis(Vector3.Back, death.Topple); about = new Vector3(foot, 0, 0); }
+        else if (death.Forward) { tip = new Basis(Vector3.Right, death.Topple); about = new Vector3(0, 0, foot); }
+        else { tip = new Basis(Vector3.Right, -death.Topple); about = new Vector3(0, 0, -foot); }
+        // Lying, it rests on its back rather than half sunk into the ground.
+        float rest = Mathf.Abs(Mathf.Sin(death.Topple)) * waist.Y * 0.18f;
+        var waistBasis = new Basis(Vector3.Right, lean);
+        for (int p = 0; p < rig.Roles.Length; p++)
+        {
+            var role = rig.Roles[p];
+            float angle = role switch
+            {
+                Role.LegA => swing * rig.LegSwing,
+                Role.LegB => -swing * rig.LegSwing * 0.3f,
+                Role.Body => lean,
+                Role.Head => headAngle,
+                Role.ArmA => freeArm,
+                Role.ArmB => weaponArm,
+                _ => 0f,
+            };
+            var pivot = rig.Pivots[p];
+            var basis = new Basis(Vector3.Right, angle);
+            var origin = pivot - basis * pivot;
+            if (role is not (Role.LegA or Role.LegB or Role.Body))
+            {
+                // Carried by the body: turned with it about the waist.
+                origin = waistBasis * (origin - waist) + waist;
+                basis = waistBasis * basis;
+            }
+            if (role == Role.Head && death.HeadOff)
+            {
+                // Struck off: it flies on its own, not falling with the body.
+                var (up, fwd, spin) = HeadFlight(death.HeadSeconds, pivot.Y);
+                basis = new Basis(Vector3.Right, spin);
+                origin = pivot - basis * pivot + new Vector3(0, up, fwd);
+            }
+            else
+            {
+                origin = tip * (origin - about) + about + new Vector3(0, rest, 0);
+                basis = tip * basis;
+            }
+            basis = ryaw * basis;
+            origin = ryaw * origin + pos;
+            Write(level.Parts[p], basis.Row0.X, basis.Row0.Y, basis.Row0.Z, origin.X,
+                          basis.Row1.X, basis.Row1.Y, basis.Row1.Z, origin.Y,
+                          basis.Row2.X, basis.Row2.Y, basis.Row2.Z, origin.Z, team);
+            if (level.Shadow != null)
+                Write(level.Shadow[p], basis.Row0.X, basis.Row0.Y, basis.Row0.Z, origin.X,
+                          basis.Row1.X, basis.Row1.Y, basis.Row1.Z, origin.Y,
+                          basis.Row2.X, basis.Row2.Y, basis.Row2.Z, origin.Z, team);
         }
         PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         return true;
@@ -498,6 +627,38 @@ public partial class DetailedUnits : Node3D
                 if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); float a = L(-2.6f, -1.45f, t); return (a, a, L(-0.08f, 0.14f, t), 0f); }
                 if (p < 0.5f) { float t = Slow(p, 0.16f, 0.5f); float a = L(-1.45f, -0.4f, t); return (a, a, L(0.14f, 0f, t), 0f); }
                 { float t = Slow(p, 0.5f, 1f); float a = L(-0.4f, -2.6f, t); return (a, a, L(0f, -0.08f, t), 0f); }
+            }
+            case Strike.Hammer:
+            {
+                // Raised (-2.0), brought down hard on the work (-0.6) in the first fifth, lifted again slowly.
+                if (s < 0.18f) { float t = Quick(s, 0f, 0.18f); return (L(-2.0f, -0.6f, t), -0.75f, L(0.1f, 0.24f, t), 0f); }
+                { float t = Slow(s, 0.18f, 1f); return (L(-0.6f, -2.0f, t), -0.75f, L(0.24f, 0.1f, t), 0f); }
+            }
+            case Strike.Chop:
+            {
+                // Like a sword's swing, but the tool in both hands and the whole body thrown into it.
+                float p = Mathf.PosMod(s + 0.08f, 1f);
+                float w, lean;
+                if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); w = L(-2.8f, -0.5f, t); lean = L(-0.12f, 0.3f, t); }
+                else if (p < 0.45f) { float t = Slow(p, 0.16f, 0.45f); w = L(-0.5f, -0.6f, t); lean = L(0.3f, 0.2f, t); }
+                else { float t = Slow(p, 0.45f, 1f); w = L(-0.6f, -2.8f, t); lean = L(0.2f, -0.12f, t); }
+                return (w, w * 0.92f, lean, 0f);
+            }
+            case Strike.Hoe:
+            {
+                // Bent over the ground: the hoe lifted (-2.2) and driven into the soil in front (0.1), then dragged back.
+                float p = Mathf.PosMod(s + 0.06f, 1f);
+                float w, lean;
+                if (p < 0.2f) { float t = Quick(p, 0f, 0.2f); w = L(-2.2f, 0.1f, t); lean = L(0.25f, 0.45f, t); }
+                else if (p < 0.55f) { float t = Slow(p, 0.2f, 0.55f); w = L(0.1f, -0.4f, t); lean = L(0.45f, 0.3f, t); }
+                else { float t = Slow(p, 0.55f, 1f); w = L(-0.4f, -2.2f, t); lean = L(0.3f, 0.25f, t); }
+                return (w, w * 0.85f, lean, 0f);
+            }
+            case Strike.Fish:
+            {
+                // The rod held out over the water, jigged up twice a cycle.
+                float jig = Mathf.Max(0f, Mathf.Sin(s * Mathf.Tau * 2f));
+                return (-1.1f - 0.25f * jig * jig, -0.95f, 0.06f, 0f);
             }
             default:
                 return (0f, 0f, 0f, 0f);

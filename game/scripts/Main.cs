@@ -130,6 +130,9 @@ namespace Rts.Game;
 ///                         and over (scenery, in player 1's colour) in rows of ten facing south from block (X, Z), by
 ///                         default four columns south of the camera focus, those with a shield blocking a blow
 ///                         between their own (issue #352)
+///   --falls[=X,Z]         unit models dying over and over (scenery, in player 1's colour) in rows of eight facing
+///                         south from block (X, Z), by default four columns south of the camera focus: rocked by a
+///                         blow, then falling back, forwards, onto the side, or with the head struck off, in turn
 ///   --keeps=N             N detailed stone castles (scenery, not buildings of the rules) on flat ground round the
 ///                         camera focus, the first one next to it (see Detail/DetailedKeep); --keep-lod=off draws
 ///                         them all at full detail however far away
@@ -662,6 +665,7 @@ public partial class Main : Node3D
             PlaceGolems(golems, fx, fz);
         if (_args.TryGetValue("showcase", out var showArg)) PlaceShowcase(showArg, fx, fz);
         if (_args.TryGetValue("poses", out var posesArg)) PlacePosers(posesArg, fx, fz);
+        if (_args.TryGetValue("falls", out var fallsArg)) PlaceFallers(fallsArg, fx, fz);
         if (_args.TryGetValue("keeps", out var keepArg) && int.TryParse(keepArg, out var keepCount) && keepCount > 0)
         {
             Detail.DetailedKeep.Lod = !(_args.TryGetValue("keep-lod", out var keepLod) && keepLod == "off");
@@ -1521,7 +1525,42 @@ public partial class Main : Node3D
             }
         }
         if (row.Count > 0) GD.Print($"Poses row {n / 10} at {cx},{cz + n / 10 * 8}: {string.Join(" ", row)}");
+        // A row of workers at work after the fighters: hammering, chopping, hoeing and fishing.
+        int workZ = cz + ((n + 9) / 10) * 8;
+        var works = new[] { Detail.Strike.Hammer, Detail.Strike.Chop, Detail.Strike.Hoe, Detail.Strike.Fish };
+        for (int k = 0; k < works.Length; k++)
+        {
+            float x = cx + 0.5f + (k - 1.5f) * 1.6f, z = workZ + 0.5f;
+            int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
+            _unitRenderer.Posers.Add(("worker", new Vector3(x, y, z) * bs, 0f, team, works[k], false));
+        }
+        GD.Print($"Poses work row at {cx},{workZ}: {string.Join(" ", works)}");
         GD.Print($"Poses: {n} models, {Detail.Sculpted.LimbedCount} cut into limbs");
+    }
+
+    /// <summary>
+    /// --falls[=X,Z]: the models of every unit type that can fight (each model once), dying over and over where they
+    /// stand in rows of eight 1.6 columns apart, six columns between rows, facing south (+z) from block (X, Z): each in
+    /// turn falls back, forwards (bled out), onto its side, or with its head struck off (see UnitRenderer.Fallers).
+    /// </summary>
+    private void PlaceFallers(string at, int fx, int fz)
+    {
+        int cx = fx, cz = fz + 4;
+        var parts = at.Split(',');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var px) && int.TryParse(parts[1], out var pz)) (cx, cz) = (px, pz);
+        float bs = ChunkMesher.BlockSize;
+        var team = UnitRenderer.TeamColors[1];
+        var seen = new HashSet<string>();
+        int n = 0;
+        foreach (var def in _sim.Content.Units)
+        {
+            if (!def.CanAttack || !seen.Add(def.Model) || !Detail.DetailedUnits.Has(def.Model)) continue;
+            float x = cx + 0.5f + (n % 8 - 3.5f) * 1.6f, z = cz + 0.5f + n / 8 * 6f;
+            int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
+            _unitRenderer.Fallers.Add((def.Model, new Vector3(x, y, z) * bs, 0f, team, n % 4));
+            n++;
+        }
+        GD.Print($"Falls: {n} models from {cx},{cz}");
     }
 
     /// <summary>
