@@ -94,6 +94,10 @@
 // near the den that can take that form (one with "fromDen") take it, and { "relic": id } has the nearest
 // fighting unit near it without a relic take up that relic (relics.json). Two factions can share a prize.
 // Without prizes, a cleared lair leaves no den.
+// hunt (optional, blocks, needs biome; the werewolves) makes the pack keep the hours of the moon, with day and night on:
+// by day it sleeps at its den and wakes only when one of it is hurt; by night it hunts any unit out of the light up to
+// hunt blocks from the den (more than its leash), breaking off from quarry that steps into the light. A lair that hunts
+// does not lurk, roam or raid.
 // ride (optional) says which unit can climb on a beaten monster (rider) and what it becomes (becomes); a
 // recruited monster fights for its new owner as it is. tracksBlood (optional)
 // makes a wild monster follow a fresh blood trail it finds to the bleeding unit, well past its leash.
@@ -366,6 +370,17 @@
       "grow": 60, "growTo": 7,
       "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
       "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
+
+  // Werewolves: a pack of three dens deep in the forests. By day it sleeps at its den and wakes only when hurt; by night
+  // (not at dawn or dusk) it hunts whoever stands out of the light within "hunt" blocks of the den, and shuns the light:
+  // lanterns and lit buildings keep a town safe. Their wounds close by night. First guesses for playtesting.
+  { "id": "werewolf", "name": "Werewolf", "role": "monster",
+    "description": "A hulking wolf that walks like a man, grey-furred with silver eyes, denning in threes deep in the forests. By day the pack sleeps at its den and wakes only when one of it is hurt, so a den can be crept up on in daylight. By night it hunts anyone out of the light up to 80 blocks from the den, but shuns the light: woodcutters out in the dark woods are its prey, and lanterns and lit buildings keep them safe. Its wounds close by night. Whoever clears a den takes up the moonfang.",
+    "speed": 7, "hp": 160, "model": "werewolf", "damage": 14, "attackTime": 1, "range": 1.5, "sight": 12,
+    "attack": "slash", "body": "beast", "armor": { "body": 1 }, "regen": 3, "nightRegen": true, "tracksBlood": true,
+    "lair": { "lore": "The last of the pack falls, and as the light touches it the grey fur seems thinner, the shape under it almost a man's. Their den is a hollow under the roots of an old oak, strewn with the packs and purses of travellers who walked the forest road after dark. On a cord among the bones hangs a fang that gleams like silver.",
+      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1,
+      "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
 
   // The dark power's corrupted beasts: broods of them claw up out of the Heartscar as it wakes (see the Awakening).
   { "id": "blight_hound", "name": "Blight hound", "role": "monster",

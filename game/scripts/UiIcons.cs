@@ -936,6 +936,12 @@ public static class UiIcons
             "........kk..", ".......kssk.", "......ksSSsk", "......kSsSSk", ".....kskSSk.", "....kSk.kk..",
             "...ksk......", "..kwk.......", ".kwlk.......", "kwlk........", "kwk.........", ".k..........",
         },
+        // The moonfang: a long pale fang gleaming like silver, hung on a dark cord.
+        ["moonfang"] = new[]
+        {
+            "..kk....kk..", "..kBk..kBk..", "...kBkkBk...", "....kBBk....", "....kwwk....", "...kwllwk...",
+            "...kwlwlk...", "...kwllwk...", "....kwlk....", "....kwlk....", ".....kwk....", "......k.....",
+        },
         // The queen's sting: a long black and amber sting, a bead of venom at its tip.
         ["queens_sting"] = new[]
         {

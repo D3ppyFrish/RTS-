@@ -1641,8 +1641,31 @@ areas, and Orcs who beat a wolf keep it.
   **and its whole hoard** (`Lair.Spoils` lists both), and no raid comes from it after. Either faction takes up the
   **packlord's flail** from its den (a relic: +30 hit points, +4 damage). Orcs beat gnolls as they beat any monster, and keep
   them. Computer players' hunting parties go for the totem once they are near it, gnolls or no gnolls, as for the hornets'
-  hive (`AiPlayer.Hunt.cs`). Where the camps fall is the map's luck: a town with a camp within 160 columns of its storage is
-  raided, one with none is not. All numbers are first guesses for playtesting.
+  hive (`AiPlayer.Hunt.cs`). **The camps are dealt round the starts** (`MonsterSystem.InRaidReach`): the first camp is put
+  where it is nearer the first start than any other and within 136 columns of it (the raid's range less
+  `MonsterSystem.RaidReachMargin`, 24), the second the second start's, and so on round again, so on the default map each
+  side has one camp raiding it; a camp with no such ground for its start goes anywhere in the grassland, as before. All
+  numbers are first guesses for playtesting.
+- **Werewolves keep the hours of the moon** (`WerewolfTests`; `werewolf` in `data/units.json`, `hunt` in its lair,
+  `LairDef.Hunt`, `MonsterSystem.Night.cs`): one den for each 512 by 512 blocks of map lies deep in the forest, spread like
+  any lair (100 from every start), a hollow under the roots of an old oak stump. A pack of three **werewolves** lives there:
+  hulking grey wolves that walk like men, 160 hit points, quick (7), slashing claws (14 a second), sight 12, armour 1 on the
+  body, guarding 10 columns round the den with a leash of 16; they follow blood trails, and **their wounds close by night**
+  (3 hit points a second out of the daylight, `nightRegen`, as the trolls'). With day and night on:
+  - **By day the pack sleeps at its den** (`Lair.Sleeping`; each lies asleep as under the Fey's enchanted sleep,
+    `UnitStore.Asleep`): it does not stir for whoever walks past, so a den can be found and crept up on in daylight and the
+    first blows struck at sleepers. **Anything that hurts one rouses all of it**, and it guards its den as any pack does until
+    it has had nobody to fight for 15 seconds (`MonsterSystem.RouseTicks`) and all of it is back home, then lies down again.
+  - At dawn and dusk the pack is awake and guards its den.
+  - **By night it hunts** (`"hunt": 80`): each of the pack with nothing to do goes after the unit nearest the den within 80
+    blocks (and 16 levels, `MonsterSystem.HuntHeight`) that **stands out of the light** (`Lights.Lit`: lanterns, torches, lit
+    houses and halls, lava), workers too, unless the player has Beast lore. **The pack shuns the light**: one whose quarry
+    steps into the light breaks off and looks for other prey, and one further than 96 blocks from the den (hunt plus leash)
+    goes home. So the woodcutters out in the dark woods are its prey, and a town's lights are its shelter: build lanterns by
+    the far woodlots, call the workers in at dusk, or go and burn the den out by day.
+  With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
+  60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
+  as they beat any monster, and keep them. All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's

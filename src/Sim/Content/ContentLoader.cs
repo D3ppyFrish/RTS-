@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -656,6 +656,10 @@ public static class ContentLoader
                         o.Error($"a raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
                 }
             }
+            int hunt = o.Int("hunt", 0, 256, 0);
+            if (hunt > 0 && biome == null) o.Error("\"hunt\" needs a \"biome\": only the lairs spread across the map hunt by night");
+            if (hunt > 0 && hunt <= leash) o.Error($"\"hunt\" is {hunt}, but the pack already chases {leash} blocks from the den (its \"leash\"), so it should be more");
+            if (hunt > 0 && (lurk || roam > 0 || raid != null)) o.Error("a lair that hunts by night (\"hunt\") sleeps at its den by day: it does not \"lurk\", \"roam\" or \"raid\"");
             var def = new LairDef
             {
                 Pack = pack,
@@ -678,6 +682,7 @@ public static class ContentLoader
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
+                Hunt = biome != null ? hunt : 0,
             };
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
@@ -3000,6 +3005,7 @@ public static class ContentLoader
                     h.Add(lair.Pass ? 1 : 0);
                     h.Add(lair.Cave ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
+                    h.Add(lair.Hunt);
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
                     {

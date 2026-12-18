@@ -102,6 +102,10 @@ public static partial class UnitModels
     private static readonly Color GnollSpot = new(0.5f, 0.35f, 0.2f);
     private static readonly Color GnollMane = new(0.24f, 0.17f, 0.12f);
     private static readonly Color GnollEye = new(1f, 0.78f, 0.2f);
+    private static readonly Color WereFur = new(0.5f, 0.5f, 0.52f);
+    private static readonly Color WereFurDark = new(0.3f, 0.3f, 0.33f);
+    private static readonly Color WereFurPale = new(0.72f, 0.72f, 0.74f);
+    private static readonly Color WereEye = new(0.82f, 0.92f, 1f);
     private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
     private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
@@ -1161,6 +1165,33 @@ public static partial class UnitModels
             .Box(3, 3, 1, 3, 9, 1, Bone).Box(3, 1, 2, 4, 2, 3, Iron).Box(4, 3, 2, 4, 3, 2, Dark) // the flail: haft, chain, barbed head
             .Box(-5, 4, -2, -4, 7, 0, Leather)                                                // a loot sack at its hip
             .Box(-3, 8, -2, 2, 8, 1, TeamDark),                                               // a band, once it is someone's
+        // A werewolf: a hulking wolf that walks like a man, a head taller than a gnoll, hunched with its shoulders
+        // humped; grey fur, darker down the back and paler on the chest and muzzle, a shaggy ruff, a long wolf's head
+        // thrust forward with silver eyes and bared fangs, long arms ending in black claws, and torn breeches, all that is
+        // left of the man.
+        "werewolf" => new Builder()
+            .Box(-4, 0, -1, -2, 6, 1, WereFur).Box(1, 0, -1, 3, 6, 1, WereFur)                 // legs, digitigrade
+            .Box(-4, 0, 1, -2, 1, 3, WereFurDark).Box(1, 0, 1, 3, 1, 3, WereFurDark)           // big paws
+            .Box(-4, 0, 3, -4, 0, 3, Dark).Box(-2, 0, 3, -2, 0, 3, Dark)                       // toe claws
+            .Box(1, 0, 3, 1, 0, 3, Dark).Box(3, 0, 3, 3, 0, 3, Dark)
+            .Box(-4, 6, -2, 3, 8, 1, Leather).Box(-4, 5, -2, -3, 5, 1, Leather)                // torn breeches
+            .Box(-4, 9, -3, 3, 15, 2, WereFur)                                                 // the barrel chest
+            .Box(-3, 10, 3, 2, 14, 3, WereFurPale)                                             // pale chest
+            .Box(-5, 14, -4, 4, 17, 2, WereFurDark)                                            // humped shoulders
+            .Box(-2, 12, -4, 1, 16, -4, WereFurDark)                                           // dark down the back
+            .Box(-4, 17, -2, 3, 18, 2, WereFurPale).Box(-3, 18, -3, 2, 18, -1, WereFurDark)     // shaggy ruff
+            .Box(-7, 8, -1, -6, 16, 1, WereFur).Box(5, 8, -1, 6, 16, 1, WereFur)               // long arms
+            .Box(-7, 6, 0, -6, 7, 2, WereFurDark).Box(5, 6, 0, 6, 7, 2, WereFurDark)           // hands
+            .Box(-7, 5, 2, -7, 6, 3, Dark).Box(-6, 5, 2, -6, 5, 3, Dark)                       // black claws
+            .Box(5, 5, 2, 5, 5, 3, Dark).Box(6, 5, 2, 6, 6, 3, Dark)
+            .Box(-2, 16, 1, 1, 20, 4, WereFur)                                                 // head, thrust forward
+            .Box(-1, 16, 5, 0, 18, 8, WereFurPale).Box(-1, 18, 8, 0, 18, 8, Dark)              // the long muzzle, its nose
+            .Box(-1, 16, 8, -1, 16, 8, Bone).Box(0, 16, 8, 0, 16, 8, Bone)                     // bared fangs
+            .Box(-1, 15, 6, 0, 15, 7, WereFurDark)                                             // lower jaw, open
+            .Box(-2, 19, 4, -2, 19, 4, WereEye).Box(1, 19, 4, 1, 19, 4, WereEye)                // silver eyes
+            .Box(-2, 21, 1, -2, 23, 2, WereFurDark).Box(1, 21, 1, 1, 23, 2, WereFurDark)        // tall pointed ears
+            .Box(-1, 20, -1, 0, 21, 0, WereFurDark)                                            // mane over the crown
+            .Box(-4, 8, -2, 3, 8, 1, TeamDark),                                                // a band, once it is someone's
         // A cave crawler: a pale, segmented thing the size of a dog, low to the ground on six legs, with
         // feelers, pincer jaws and small glowing eyes.
         "cave_crawler" => new Builder()
