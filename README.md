@@ -344,7 +344,8 @@ option list, `spin NAME V` sets a number box or slider). Each checks the
 printed UI state and saves screenshots. CI deals them into 16 shards (one job each; `scripts/ci-ui-shard.sh`
 runs a shard's scripts one after another, each with its own Godot user folder and a time limit, and runs a script
 that failed once more: one that then passes is reported as flaky, not as a failure) on every PR and uploads the
-PNGs as the `ui-screenshots-...` artifact, one folder per script. A new `scripts/ui-*.sh`
+PNGs as the `ui-screenshots-...` artifact, one folder per script. `scripts/ci-ui-shard.sh OUT_DIR --shard 3/16`
+runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/16` says which scripts are in it. A new `scripts/ui-*.sh`
 is picked up by CI automatically; put a `# CI: skip` line in its header to leave it out.
 
 ### Benchmark

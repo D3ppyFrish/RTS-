@@ -6,13 +6,37 @@
 # line in the job summary) and the shard still passes; if it fails twice, or runs into the time limit, the shard
 # fails. Every script runs, whatever the ones before it did. The first try's output of a script that was run again
 # is kept beside it, as NAME-first-try.
-# Usage: scripts/ci-ui-shard.sh OUT_DIR NAME...     (NAME as in scripts/NAME.sh; each writes to OUT_DIR/NAME)
+# Usage: scripts/ci-ui-shard.sh OUT_DIR NAME...       run these scripts (NAME as in scripts/NAME.sh), each writing
+#                                                    to OUT_DIR/NAME
+#        scripts/ci-ui-shard.sh OUT_DIR --shard K/N   run shard K of N (K from 1): every scripts/ui-*.sh without a
+#                                                    "# CI: skip" line, sorted by name and dealt round the N shards
+#                                                    in turn, so each script is in exactly one shard
+#        scripts/ci-ui-shard.sh --list K/N            only print the names in that shard
 #   UI_SCRIPT_LIMIT   time limit for one try of one script, as timeout(1) takes it (default 90m)
 #   UI_SCRIPT_TRIES   tries a script gets (default 2)
 set -uo pipefail
-[ $# -ge 2 ] || { echo "usage: $0 OUT_DIR NAME..." >&2; exit 2; }
+cd "$(dirname "$0")/.." || exit 2
+
+# The names in shard K of N, for "K/N".
+shard() {
+  local k="${1%/*}" n="${1#*/}"
+  [[ "$k" =~ ^[0-9]+$ && "$n" =~ ^[0-9]+$ ]] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "not a shard: $1" >&2; exit 2; }
+  grep -L '^# CI: skip' scripts/ui-*.sh | sed 's|^scripts/||; s|\.sh$||' | sort | awk -v n="$n" -v k="$k" 'NR % n == k % n'
+}
+
+if [ "${1:-}" = --list ] && [ $# -eq 2 ]; then
+  shard "$2"
+  exit
+fi
+[ $# -ge 2 ] || { echo "usage: $0 OUT_DIR NAME... | OUT_DIR --shard K/N | --list K/N" >&2; exit 2; }
 OUT="$(realpath -m "$1")"; shift
-cd "$(dirname "$0")/.."
+if [ "$1" = --shard ]; then
+  [ $# -eq 2 ] || { echo "usage: $0 OUT_DIR --shard K/N" >&2; exit 2; }
+  names="$(shard "$2")" || exit 2
+  # shellcheck disable=SC2086
+  set -- $names
+  echo "Shard $2: $# UI scripts"
+fi
 LIMIT="${UI_SCRIPT_LIMIT:-90m}"
 TRIES="${UI_SCRIPT_TRIES:-2}"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"

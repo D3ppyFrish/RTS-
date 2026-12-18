@@ -14,7 +14,6 @@ concurrency:
 
 env:
   GODOT_VERSION: 4.7.2-stable
-  UI_SHARDS: 16 # UI scripts are split over this many jobs; see ui-list
 
 jobs:
   test:
@@ -70,39 +69,22 @@ jobs:
           path: build/ai-matches
           retention-days: 7
 
-  ui-list:
-    name: Find UI screenshot tests
-    runs-on: ubuntu-24.04
-    outputs:
-      shards: ${{ steps.find.outputs.shards }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: List the UI scripts, leaving out any with a CI skip line, and deal them into shards
-        id: find
-        run: |
-          names=$(grep -L '^# CI: skip' scripts/ui-*.sh | sed 's|scripts/||; s|\.sh$||' | sort)
-          echo "$names"
-          # Dealt round the shards in turn: [{"shard":1,"scripts":"ui-a ui-q ..."}, ...]
-          shards=$(echo "$names" | jq -R . | jq -cs --argjson n "$UI_SHARDS" '
-            [to_entries | group_by(.key % $n)[] | {shard: (.[0].key % $n + 1), scripts: (map(.value) | join(" "))}]')
-          echo "$shards" | jq .
-          echo "shards=$shards" >> "$GITHUB_OUTPUT"
-
-  # The UI scripts, a shard of them per job, one after another on the same runner (scripts/ci-ui-shard.sh). One
-  # job per script (about 150 jobs a run) cost a Godot install and a fresh game build each, and with several PRs
-  # open the runs queued for hours behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up
-  # without editing this file; add a "# CI: skip" line to its header to leave it out. The shards do not wait for
-  # the simulation tests (20 minutes and more): the tests almost never fail, and waiting put every run that far
-  # back in the queue.
+  # The UI scripts, a shard of them per job, one after another on the same runner (scripts/ci-ui-shard.sh deals
+  # every scripts/ui-*.sh round the shards by name and runs this job's share). One job per script (about 150 jobs
+  # a run) cost a Godot install and a fresh game build each, and with several PRs open the runs queued for hours
+  # behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up without editing this file; add a
+  # "# CI: skip" line to its header to leave it out. For more or fewer shards, change the list below. The shards
+  # wait for no other job: jobs start in the order they were queued, so a shard made only after the simulation
+  # tests (20 minutes and more, and they almost never fail) or after a job that lists the scripts starts that
+  # much later.
   ui-script:
     name: UI shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    needs: ui-list
     timeout-minutes: 300
     strategy:
       fail-fast: false # every shard reports, not just the first to fail
       matrix:
-        include: ${{ fromJSON(needs.ui-list.outputs.shards) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -138,9 +120,7 @@ jobs:
           dotnet build game/Game.csproj -v q -nologo
           godot --headless --path game --import >/dev/null 2>&1 || true
       - name: Run the shard's UI scripts with scripted input
-        env:
-          SCRIPTS: ${{ matrix.scripts }}
-        run: bash scripts/ci-ui-shard.sh build/ui $SCRIPTS
+        run: bash scripts/ci-ui-shard.sh build/ui --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
@@ -155,12 +135,11 @@ jobs:
   ui-screenshots:
     name: UI screenshot test
     runs-on: ubuntu-24.04
-    needs: [ui-list, ui-script]
+    needs: ui-script
     if: ${{ !cancelled() }}
     steps:
       # Screenshots are about 30 MB a run: kept three days, long enough to look at a PR's.
       - uses: actions/upload-artifact/merge@v4
-        if: needs.ui-script.result != 'skipped'
         continue-on-error: true
         with:
           name: ui-screenshots-${{ github.sha }}
@@ -169,8 +148,8 @@ jobs:
           retention-days: 3
       - name: Every UI script passed
         run: |
-          echo "find: ${{ needs.ui-list.result }}, scripts: ${{ needs.ui-script.result }}"
-          [ "${{ needs.ui-list.result }}" = success ] && [ "${{ needs.ui-script.result }}" = success ]
+          echo "UI shards: ${{ needs.ui-script.result }}"
+          [ "${{ needs.ui-script.result }}" = success ]
 
   windows-build:
     name: Windows build
