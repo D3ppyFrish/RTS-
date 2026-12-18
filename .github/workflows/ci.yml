@@ -6,8 +6,15 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+# A newer push to the same PR (or to develop) cancels the older run, queued or running: with many PRs in
+# flight, superseded runs used to hold the 20 free runners for hours. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   GODOT_VERSION: 4.7.2-stable
+  UI_SHARDS: 16 # UI scripts are split over this many jobs; see ui-list
 
 jobs:
   test:
@@ -67,26 +74,34 @@ jobs:
     name: Find UI screenshot tests
     runs-on: ubuntu-24.04
     outputs:
-      scripts: ${{ steps.find.outputs.scripts }}
+      shards: ${{ steps.find.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
-      - name: List the UI scripts, leaving out any with a CI skip line
+      - name: List the UI scripts, leaving out any with a CI skip line, and deal them into shards
         id: find
         run: |
           names=$(grep -L '^# CI: skip' scripts/ui-*.sh | sed 's|scripts/||; s|\.sh$||' | sort)
           echo "$names"
-          echo "scripts=$(echo "$names" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          # Round-robin over UI_SHARDS shards: [{"shard":1,"scripts":"ui-a ui-q ..."}, ...]
+          shards=$(echo "$names" | jq -R . | jq -cs --argjson n "$UI_SHARDS" '
+            [to_entries | group_by(.key % $n)[] | {shard: (.[0].key % $n + 1), scripts: (map(.value) | join(" "))}]')
+          echo "$shards" | jq .
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
-  # One job per UI script, all at once. A new scripts/ui-*.sh is picked up without editing this file;
-  # add a "# CI: skip" line to its header to leave it out.
+  # The UI scripts, a shard of them per job, one after another on the same runner. One job per script (about
+  # 150 jobs a run) cost a Godot install and a fresh game build each, and with several PRs open the runs queued
+  # for hours behind the 20 free runners. A new scripts/ui-*.sh is picked up without editing this file; add a
+  # "# CI: skip" line to its header to leave it out. Each script gets its own Godot user folder, as it had on
+  # its own runner, and every script in a shard runs even when an earlier one fails.
   ui-script:
-    name: UI ${{ matrix.script }}
+    name: UI shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     needs: [test, ui-list]
+    timeout-minutes: 120
     strategy:
-      fail-fast: false # every script reports, not just the first to fail
+      fail-fast: false # every shard reports, not just the first to fail
       matrix:
-        script: ${{ fromJSON(needs.ui-list.outputs.scripts) }}
+        include: ${{ fromJSON(needs.ui-list.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -103,13 +118,39 @@ jobs:
           sudo apt-get install -y -qq xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6
           GODOT_DIR="$HOME/godot" BIN_DIR="$HOME/.local/bin" bash scripts/setup.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Run ${{ matrix.script }}.sh with scripted input
-        run: bash scripts/${{ matrix.script }}.sh build/ui/${{ matrix.script }}
+      - name: Build the game and import its assets once for the shard
+        run: |
+          dotnet build game/Game.csproj -v q -nologo
+          godot --headless --path game --import >/dev/null 2>&1 || true
+      - name: Run the shard's UI scripts with scripted input
+        env:
+          SCRIPTS: ${{ matrix.scripts }}
+        run: |
+          failed=()
+          for s in $SCRIPTS; do
+            echo "::group::$s"
+            start=$(date +%s)
+            user="$RUNNER_TEMP/user/$s"
+            mkdir -p "$user/data" "$user/config" "$user/cache"
+            if XDG_DATA_HOME="$user/data" XDG_CONFIG_HOME="$user/config" XDG_CACHE_HOME="$user/cache" \
+                bash "scripts/$s.sh" "build/ui/$s"; then
+              result=passed
+            else
+              result=FAILED; failed+=("$s")
+            fi
+            echo "::endgroup::"
+            echo "$s $result in $(( $(date +%s) - start ))s"
+            echo "| $s | $result | $(( $(date +%s) - start ))s |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            for s in "${failed[@]}"; do echo "::error title=UI script failed::$s"; done
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
         with:
-          name: ui-${{ matrix.script }}-${{ github.sha }}
+          name: ui-shard-${{ matrix.shard }}-${{ github.sha }}
           path: build/ui
           retention-days: 3
 
@@ -127,7 +168,7 @@ jobs:
         continue-on-error: true
         with:
           name: ui-screenshots-${{ github.sha }}
-          pattern: ui-*-${{ github.sha }}
+          pattern: ui-shard-*-${{ github.sha }}
           delete-merged: true
           retention-days: 3
       - name: Every UI script passed
