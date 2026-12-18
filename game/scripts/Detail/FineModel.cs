@@ -255,7 +255,10 @@ void vertex() {
 }
 void fragment() {
     if (v_world_y > slice_y) discard;
-    vec3 base = v_col.a < 0.5 ? v_team * v_col.r : v_col.rgb;
+    // The owner's colour, a strong blue nudged toward green: the tonemapper turns strong blues purple.
+    vec3 team = v_team;
+    team.g += 0.3 * max(team.b - max(team.r, team.g), 0.0);
+    vec3 base = v_col.a < 0.5 ? team * v_col.r : v_col.rgb;
     vec3 q = v_local * voxels_per_m;
     // The voxel this pixel is on: half a voxel inside the face.
     vec3 cell = floor(q - v_nrm * 0.5);
@@ -305,13 +308,15 @@ void fragment() {
     if (pop > 0.0) {
         float grey = dot(col, vec3(0.299, 0.587, 0.114));
         float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
-        col = mix(vec3(grey), col, 1.0 + 0.5 * pop * smoothstep(0.12, 0.35, sat)); // richer colour; steel and bone stay grey
-        col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
+        // Richer colour; steel and bone stay grey. Not the owner's colour: already strong, pushed further it overshoots
+        // and the tonemapper turns blue purple.
+        if (v_col.a >= 0.5) col = mix(vec3(grey), col, 1.0 + 0.5 * pop * smoothstep(0.12, 0.35, sat));
+        if (v_col.a >= 0.5) col = clamp((col - 0.45) * (1.0 + 0.35 * pop) + 0.5, 0.0, 1.0); // more contrast, a little brighter
         // Lit from above like a painted miniature: tops of shapes brighter, undersides darker.
         col *= 1.0 + pop * (0.22 * max(v_nrm.y, 0.0) - 0.25 * max(-v_nrm.y, 0.0));
         // A rim of light in the owner's colour on the faces turned away from the camera.
         float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
-        emit += (v_team * 0.9 + vec3(0.1)) * rim * 0.9 * pop;
+        emit += (team * 0.9 + vec3(0.1)) * rim * 0.9 * pop;
     }
     ALBEDO = linear_of(col);
     ROUGHNESS = rough;

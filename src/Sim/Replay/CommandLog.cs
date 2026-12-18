@@ -359,6 +359,7 @@ public sealed class CommandLog
                 BoardCommand bo => string.Create(ci, $"{tick} board {bo.PlayerId} {bo.Boat} {Ids(bo.Units)}"),
                 UnloadCommand ul => string.Create(ci, $"{tick} unload {ul.PlayerId} {Ids(ul.Units)}"),
                 FishCommand fi => string.Create(ci, $"{tick} fish {fi.PlayerId} {fi.Dock} {Ids(fi.Units)}"),
+                ShipGoodsCommand sg => string.Create(ci, $"{tick} shipgoods {sg.PlayerId} {sg.Dock} {Ids(sg.Units)}"),
                 RoadCommand r => string.Create(ci, $"{tick} road {r.PlayerId} {r.X1} {r.Z1} {r.X2} {r.Z2}"),
                 TrainCommand t => string.Create(ci, $"{tick} train {t.PlayerId} {t.Building} {Name(t.Unit)}"),
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
@@ -417,6 +418,7 @@ public sealed class CommandLog
                 GovernCommand gv => string.Create(ci, $"{tick} governor {gv.PlayerId} {gv.Building} {gv.Focus.ToString().ToLowerInvariant()}{(gv.Mode == Economy.GovernorMode.On ? "" : " " + gv.Mode.ToString().ToLowerInvariant())}"),
                 ZoneCommand zn => string.Create(ci, $"{tick} zone {zn.PlayerId} {ZoneName(zn.Kind)} {zn.X1} {zn.Z1} {zn.X2} {zn.Z2}"),
                 RebuildCommand rb => string.Create(ci, $"{tick} rebuild {rb.PlayerId} {OnOff(rb.On)}"),
+                TakeCoverCommand tc => string.Create(ci, $"{tick} take-cover {tc.PlayerId} {OnOff(tc.On)}"),
                 PriorityCommand pr => string.Create(ci, $"{tick} priority {pr.PlayerId} {WorkPriorities.ToLog(pr.List)} {Ids(pr.Units)}"),
                 DefaultPriorityCommand dp => string.Create(ci, $"{tick} default-priority {dp.PlayerId} {WorkPriorities.ToLog(dp.List)}"),
                 RepeatCommand rp => string.Create(ci, $"{tick} repeat {rp.PlayerId} {rp.Building} {OnOff(rp.On)}"),
@@ -593,6 +595,7 @@ public sealed class CommandLog
                             "board" => new BoardCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "unload" => new UnloadCommand(Int(f[2]), ParseIds(f[3])),
                             "fish" => new FishCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "shipgoods" => new ShipGoodsCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "road" => new RoadCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "train" => new TrainCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
@@ -649,6 +652,7 @@ public sealed class CommandLog
                             "governor" => new GovernCommand(Int(f[2]), Int(f[3]), ParseFocus(f[4]), f.Length > 5 ? ParseMode(f[5]) : Economy.GovernorMode.On),
                             "zone" => new ZoneCommand(Int(f[2]), ParseZone(f[3]), Int(f[4]), Int(f[5]), Int(f[6]), Int(f[7])),
                             "rebuild" => new RebuildCommand(Int(f[2]), ParseOnOff(f[3])),
+                            "take-cover" => new TakeCoverCommand(Int(f[2]), ParseOnOff(f[3])),
                             "priority" => new PriorityCommand(Int(f[2]), ParseIds(f[4]), WorkPriorities.ParseLog(f[3])),
                             "default-priority" => new DefaultPriorityCommand(Int(f[2]), WorkPriorities.ParseLog(f[3])),
                             "repeat" => new RepeatCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
@@ -841,6 +845,7 @@ public sealed class CommandLog
         ArmyGoal.DefendTowns => "defend-towns",
         ArmyGoal.GuardCaravans => "guard-caravans",
         ArmyGoal.ClearLairs => "clear-lairs",
+        ArmyGoal.TakeSites => "take-sites",
         _ => throw new NotSupportedException($"No log name for army goal {(int)g}"),
     };
 
@@ -854,6 +859,7 @@ public sealed class CommandLog
         "defend-towns" => ArmyGoal.DefendTowns,
         "guard-caravans" => ArmyGoal.GuardCaravans,
         "clear-lairs" => ArmyGoal.ClearLairs,
+        "take-sites" => ArmyGoal.TakeSites,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
 

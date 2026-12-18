@@ -42,7 +42,8 @@ namespace Rts.Game;
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
-///   shot PATH            save a screenshot (after the frame has been drawn)
+///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
+///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
@@ -67,10 +68,18 @@ public sealed class InputScript
     private long _untilStones = -1;
     private int _untilFrames;
     private string? _pendingShot;
+    /// <summary>Frames a "shot" step lets pass before it saves the picture, so that what it shows has been drawn.</summary>
+    private const int ShotFrames = 3;
     private MouseButtonMask _held;
     private Vector2 _mouse;
 
     public bool Finished { get; private set; }
+
+    /// <summary>
+    /// Whether this frame has to be drawn: only the three before a "shot" step's screenshot is taken, the last
+    /// of which is the one saved. A scripted run draws no other frame (see Main.HoldFrame).
+    /// </summary>
+    public bool WantsDrawing => _pendingShot != null && _waitFrames < ShotFrames;
 
     public InputScript(string text)
     {
@@ -411,7 +420,7 @@ public sealed class InputScript
             }
             case "shot":
                 _pendingShot = parts.Length > 1 ? parts[1] : main.ScreenshotPath ?? "user://shot.png";
-                _waitFrames = 3;
+                _waitFrames = ShotFrames;
                 return false;
             case "print":
                 GD.Print("UI " + main.DescribeUi());

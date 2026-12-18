@@ -123,6 +123,7 @@ public static class KeyBindings
             new("plan_mode", Panels, "Plan mode", K(Key.Tab)),
 
             new("idle_worker", Orders, "Next idle worker", K(Key.Period)),
+            new("idle_building", Orders, "Next idle building", Shift(Key.Period)),
             new("select_army", Orders, "Select army", K(Key.F2)),
             new("select_guard", Orders, "Select town guard", Shift(Key.F2)),
             new("select_scouts", Orders, "Select scouts", Ctrl(Key.F2)),

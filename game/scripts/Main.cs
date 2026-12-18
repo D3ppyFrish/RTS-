@@ -32,6 +32,8 @@ namespace Rts.Game;
 ///   --screenshot=PATH    render a few frames, save a PNG and quit (used for automated playtests)
 ///   --input="STEPS"      scripted mouse and keyboard input (see InputScript); with --input-file=PATH
 ///                        the steps come from a file. The script's "shot" steps save screenshots.
+///   --draw=all           with --input: draw every frame, as a played game does. Without it a scripted run draws
+///                        only the frames its screenshots are taken from and keeps a steady pace (see HoldFrame)
 ///   --cam-yaw=DEG --cam-pitch=DEG --cam-distance=M   starting camera view
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
 ///   --benchmark-out=PATH  file the benchmark result line is appended to (default user://benchmark.txt)
@@ -229,6 +231,8 @@ public partial class Main : Node3D
     private GameClock _clock = new();
     private HeightSlice _slice = null!;
     private InputScript? _script;
+    // --draw=all: a scripted run that draws every frame (see HoldFrame).
+    private bool _drawEveryFrame;
     private readonly List<(int Owner, int Id)> _spawned = new();
     private readonly List<AiPlayer> _computer = new();
     private string? _screenshotPath;
@@ -272,6 +276,7 @@ public partial class Main : Node3D
             _script = new InputScript(System.IO.File.ReadAllText(inputFile));
         else if (_args.TryGetValue("input", out var input))
             _script = new InputScript(input);
+        _drawEveryFrame = _args.TryGetValue("draw", out var draw) && draw == "all";
         // The Options panel's choices (issue #398): scripted, screenshot and benchmark runs keep to the defaults
         // and save nothing, so what they show doesn't depend on what a player picked.
         GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
@@ -366,6 +371,13 @@ public partial class Main : Node3D
     {
         long workStart = Stopwatch.GetTimestamp();
         _script?.Update(this);
+        // A scripted run draws only the frames a screenshot is taken from: see HoldFrame.
+        if (_script != null && !_drawEveryFrame)
+        {
+            RenderingServer.RenderLoopEnabled = _script.WantsDrawing;
+            // What a screenshot shows of the land is finished first, whatever the PC's speed.
+            ChunkRenderer.Settling = _script.WantsDrawing;
+        }
         if (_resume != null)
         {
             ContinueResume();
@@ -396,12 +408,35 @@ public partial class Main : Node3D
         if (_script != null)
         {
             if (_script.Finished) GetTree().Quit(0);
+            else if (!_drawEveryFrame) HoldFrame(workStart);
         }
         else if (_screenshotPath != null && (_match != null || _editor != null) && ++_frames == 10)
         {
             bool ok = SaveScreenshot(_screenshotPath);
             GetTree().Quit(ok ? 0 : 1);
         }
+    }
+
+    /// <summary>Frames a second of a scripted run that does not draw every frame, with the world showing.</summary>
+    private const int ScriptWorldFps = 7;
+    /// <summary>The same on the start screen and its panels, where there is no world to draw.</summary>
+    private const int ScriptMenuFps = 30;
+
+    /// <summary>
+    /// Keeps a scripted run's frames at the pace its scripts were written to. Drawing the world without a graphics
+    /// card takes over a second a frame, and nearly all of a scripted run's frames are never looked at, so only
+    /// the frames a screenshot is taken from are drawn (<see cref="InputScript.WantsDrawing"/>). Left at that, the
+    /// frames would come many times faster and each would carry less of the match with it: the scripts count
+    /// frames ("wait 5") knowing that a frame with the world showing takes the engine's longest step, 8 physics
+    /// steps or 2/15 s of the match, which any frame slower than that gets. So a frame that is not drawn is held
+    /// until it has lasted 1/7 s, just over that step, and gets the same; on the start screen, where frames were
+    /// quick already, until 1/30 s. --draw=all turns both off.
+    /// </summary>
+    private void HoldFrame(long frameStart)
+    {
+        int fps = _match != null || _editor != null ? ScriptWorldFps : ScriptMenuFps;
+        long left = frameStart + Stopwatch.Frequency / fps - Stopwatch.GetTimestamp();
+        if (left > 0) System.Threading.Thread.Sleep(TimeSpan.FromSeconds((double)left / Stopwatch.Frequency));
     }
 
     /// <summary>Shows the start screen, filled in with <paramref name="setup"/>; Start match starts the match it sets up.</summary>

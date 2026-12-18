@@ -71,8 +71,11 @@ open country. Their walls are seamed with iron, coal, crystal (more crystal deep
 rise from the floors and hang from the roofs, giant mushrooms stand in the upper chambers, pools of water and lava
 lie in the floors, and every `DeepNestEvery`th chamber is a crawler nest (`RegionMap.Deeps` lists the chambers;
 `DeepCaveTests`). A lower map has no deep rock and is laid out as before:
-ocean and beaches on the west and east edges, a river running north–south that can be waded at three
-shallow fords (about a quarter, half and three quarters of the way down), grassland and forests,
+sea and beaches all round the land, wide on the west and east edges and narrower along the north and south
+(`RegionGenerator.NorthSouthSea`) so the seas join round it, a river running north–south into the sea at both ends
+that can be waded at three shallow fords (about a quarter, half and three quarters of the way down), a narrower coast
+channel from each coast in to the river (`ChannelRow`, `ChannelHalf`; biome river) with a ford halfway along, so the
+small boats can cross the land by water while the deep-draft ships go round, grassland and forests,
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
@@ -338,9 +341,29 @@ with fog of war sends the army by right clicking it and attack-moves it with a C
 to put down trees, a pond, lava, wolves, the Orcs' spearmen and barracks, a wolf lair and blood, turns on
 invulnerability, sets dusk and rain, saves the scenario and loads it back (`select NAME ITEM` picks from an
 option list, `spin NAME V` sets a number box or slider). Each checks the
-printed UI state and saves screenshots. CI runs each of them as its own job, in parallel, on every PR
-and uploads the PNGs as the `ui-screenshots-...` artifact, one folder per script. A new `scripts/ui-*.sh`
-is picked up by CI automatically; put a `# CI: skip` line in its header to leave it out.
+printed UI state and saves screenshots. CI deals them into 8 shards (one job each) on every PR and uploads the
+PNGs and each script's output (`logs/`) as the `ui-screenshots-...` artifact, one folder per script.
+`scripts/ci-ui-shard.sh` runs a shard: three scripts at a time (`UI_SCRIPT_JOBS`), each with its own Godot user
+folder and a time limit. A script with a `# CI: alone` line in its header (the ones that play a networked match
+across several game windows) runs after the others with the runner to itself. A script that failed is run once
+more, alone: one that then passes is reported as flaky, not as a failure. `UI_SCRIPT_JOBS=3
+scripts/ci-ui-shard.sh OUT_DIR --shard 3/8` runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/8` says
+which scripts are in it. A new `scripts/ui-*.sh` is picked up by CI automatically; put a `# CI: skip` line in its
+header to leave it out.
+
+A scripted run draws only the frames its screenshots are taken from (the three before each `shot` is saved).
+Without a graphics card, drawing the world takes over a second a frame, and that was most of a script's time.
+So that a script's frame counts mean what they did, a frame that is not drawn is held until it has lasted
+1/7 s (1/30 s on the start screen, where frames were quick already): it then carries the same 2/15 s of the
+match as a drawn frame does, and a script reads the same ticks and hashes either way. Before the frames of a
+screenshot are drawn the land's meshes are finished for where the camera is, however long that takes, so a
+picture does not depend on the PC's speed. To draw every frame, as a played game does, add `--draw=all`:
+`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`.
+
+`Optimize=true` in the environment (`export Optimize=true`, or `Optimize=true scripts/ui-dig-screenshots.sh`)
+makes every `dotnet build` and `dotnet test` an optimised one: still the Debug configuration, the one Godot runs,
+with the compiler's optimisations on. The simulation, world generation and meshing then run two to three times
+faster and give the same results. CI builds the game for the UI scripts and runs the simulation tests that way.
 
 ### Benchmark
 
@@ -563,6 +586,16 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   their owner's colour on saddlebags, saddle cloth and the cart's cover through `TeamImportedRig` (with a bob, since
   they walk), and the goods a hauler carries still sit on its back; `scripts/ui-restyle-haulers-screenshots.sh` stands
   them between the worker and spearman.
+  The ships come from `scripts/restyle/ships.py`, sculpted a sixteenth of a block to the voxel (twice the Meshy step,
+  so a ship stays light to draw) with the same Painter: planked hulls with strake seams, tarred below the water line and
+  a wale in the owner's colour under the rail. The troop ship has a sterncastle with lit windows, a gilded figurehead,
+  two masts with square sails (the main one badged), a crow's nest, shields along the bulwarks and an ensign; the
+  fishing boat is an open boat with a patched lugsail, a fisherman in a yellow sou'wester, a net and a lantern; the
+  schooner is a narrow two-masted clipper with raked gaff sails, a jib on a long bowsprit, a deck crossbow and cargo
+  under a tarpaulin in the owner's colour; the bombard ship has an iron-banded hull with a ram, a two-storey
+  sterncastle, one great badged sail and the bombard on its bed beside a pile of stone shot. `ShipImportedRig` loads
+  them at twice the sculpt step, the keel its `sink` voxels under the water line (`SINK` in the script) so the deck
+  sits at `UnitModels.DeckHeight`, where those aboard stand (`DECK_AT`), and lights the lantern glass.
 - **Castle** (`DetailedKeep`): `--keeps=N` puts N stone castles (curtain wall, round towers, gatehouse,
   keep, banners in your colour) on flat ground round the camera focus. They are scenery, not buildings of
   the rules: units walk through them. Past 60 m each is drawn with a mesh a quarter as fine

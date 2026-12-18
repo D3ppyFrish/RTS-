@@ -13,7 +13,7 @@ namespace Rts.Game.Detail;
 /// walks and fights with the same rig; far out the voxel copy is drawn instead.
 ///
 /// MSHC: "MSHC", an int32 triangle count, then per corner three float32 (a position in the voxel copy's own
-/// voxels) and four bytes R, G, B, A; A 0 is the owner's colour, R giving its shade.
+/// voxels) and four bytes R, G, B, A; A 0 is the owner's colour, R giving its shade; A 128 a colour that glows.
 /// </summary>
 public static partial class Sculpted
 {
@@ -27,6 +27,10 @@ public static partial class Sculpted
         StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(voxPath, null, null),
         Mesh = new MeshFiles(nearMesh, middleMesh),
     };
+
+    /// <summary>The low-poly unit <paramref name="name"/> from <c>game/models/lowpoly</c>.</summary>
+    private static RigDef Low(string name, float stride = 1.2f, float bob = 1f) =>
+        MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob);
 
     /// <summary>
     /// The triangles at <paramref name="path"/> as one mesh per part: each triangle in the part
@@ -46,9 +50,10 @@ public static partial class Sculpted
         if (data.Length < 8 + n * 3 * corner) return null;
         float hx = g.X / 2f, hz = g.Z / 2f;
         var verts = new System.Collections.Generic.List<Vector3>[parts];
+        var mats = new System.Collections.Generic.List<Vector2>[parts];
         var normals = new System.Collections.Generic.List<Vector3>[parts];
         var colours = new System.Collections.Generic.List<Color>[parts];
-        for (int p = 0; p < parts; p++) { verts[p] = new(); normals[p] = new(); colours[p] = new(); }
+        for (int p = 0; p < parts; p++) { verts[p] = new(); normals[p] = new(); colours[p] = new(); mats[p] = new(); }
         var at = new Vector3[3];
         var rgba = new Color[3];
         for (int t = 0; t < n; t++)
@@ -67,12 +72,15 @@ public static partial class Sculpted
             if (nrm.LengthSquared() < 1e-12f) continue;
             nrm = nrm.Normalized();
             float s = ShadeOf(nrm);
+            // Crystals and glowing eyes: bright ice blue to cyan glows (Surface.Glow), as the voxel models' lit colours did.
+            var uv = new Vector2(Lit(rgba[0]) ? (int)Surface.Glow : 0, 1);
             for (int i = 0; i < 3; i++)
             {
                 int k = i == 0 ? 0 : 3 - i;
                 var c = rgba[k];
                 verts[p].Add(new Vector3(at[k].X - hx, at[k].Y - g.Lowest, at[k].Z - hz) * Sculpt.UnitSize);
                 normals[p].Add(nrm);
+                mats[p].Add(uv);
                 colours[p].Add(c.A < 0.5f ? new Color(c.R * s, 0, 0, 0) : new Color(c.R * s, c.G * s, c.B * s, 1));
             }
         }
@@ -82,9 +90,8 @@ public static partial class Sculpted
         {
             meshes[p] = new ArrayMesh();
             if (verts[p].Count == 0) continue;
-            var uvs = new Vector2[verts[p].Count];
-            // UV.y 1: smooth faces, no shade of their own per voxel (DetailShader).
-            Array.Fill(uvs, new Vector2(0, 1));
+            // UV.y 1: smooth faces, no shade of their own per voxel (DetailShader); UV.x the surface.
+            var uvs = mats[p].ToArray();
             var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = verts[p].ToArray();
@@ -96,6 +103,12 @@ public static partial class Sculpted
         }
         return (meshes, total);
     }
+
+    /// <summary>
+    /// Whether a painted colour glows: marked so by the converter (A 128, its GLOW colours: an orb, eyes, a flame),
+    /// or a bright, strong ice blue or cyan (crystals, glowing eyes) in a model converted before the mark.
+    /// </summary>
+    private static bool Lit(Color c) => c.A8 is > 64 and < 192 || c.A > 0.5f && c.H > 0.42f && c.H < 0.62f && c.S > 0.5f && c.V > 0.8f;
 
     /// <summary>The baked light of a face turned to <paramref name="n"/>, blended from the voxel faces' (FineModel).</summary>
     private static float ShadeOf(Vector3 n) =>

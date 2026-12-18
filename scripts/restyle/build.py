@@ -401,6 +401,8 @@ from siege import SIEGE
 BUILD.update(SIEGE)
 from haulers import HAULERS
 BUILD.update(HAULERS)
+from ships import SHIPS
+BUILD.update(SHIPS)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

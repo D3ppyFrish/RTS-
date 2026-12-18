@@ -458,6 +458,13 @@ public sealed record SupplyCommand(int PlayerId, int Building, Economy.Good Good
 public sealed record RebuildCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns take cover on or off for the player (issue #439): with it on, their automatic workers run from enemies near
+/// them to a safe storage building, go back to work once it is safe, and are sent into no danger (see
+/// <c>Automation/AutomationSystem.Cover.cs</c>). It is on from the start.
+/// </summary>
+public sealed record TakeCoverCommand(int PlayerId, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Puts a governor in charge of the player's town hall <paramref name="Building"/>, with a focus, or takes it
 /// away (<see cref="Economy.GovernorFocus.None"/>). The governor runs the settlement around the hall: it makes
 /// the idle workers there automatic, trains workers, puts up houses and farms as they are needed, and then
@@ -1053,5 +1060,17 @@ public sealed record UnloadCommand(int PlayerId, int[] Units) : UnitsCommand(Pla
 public sealed record FishCommand(int PlayerId, int[] Units, int Dock = 0) : UnitsCommand(PlayerId, Units)
 {
     public bool Equals(FishCommand? other) => base.Equals(other) && Dock == other!.Dock;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
+}
+
+/// <summary>
+/// The player's schooners among <see cref="UnitsCommand.Units"/> ship goods between their nearest dock (by water) and
+/// the player's dock <see cref="Dock"/> (see <see cref="Economy.EconomySystem.StepShip"/>), back and forth, filling the
+/// supply rules of the storage nearest each from the storage nearest the other. Other units, schooners with no other
+/// dock of theirs in reach, and a dock they cannot sail to, are left alone.
+/// </summary>
+public sealed record ShipGoodsCommand(int PlayerId, int[] Units, int Dock) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(ShipGoodsCommand? other) => base.Equals(other) && Dock == other!.Dock;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
 }

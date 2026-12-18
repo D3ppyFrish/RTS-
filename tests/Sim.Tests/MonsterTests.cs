@@ -458,8 +458,8 @@ public class MonsterTests
         for (int run = 0; run < 2; run++)
         {
             var sim = log.CreateSimulation();
-            // A lair for each start, the dusk tree's warden, and one by each city-state's town.
-            Assert.Equal(2 + 1 + sim.Cities.Towns.Count(t => t.LairId > 0), sim.Monsters.Lairs.Count);
+            // A lair for each start, the dusk tree's warden, one by each city-state's town, and a stone giant in each pass.
+            Assert.Equal(2 + 1 + sim.Cities.Towns.Count(t => t.LairId > 0) + sim.Map.Passes.Count, sim.Monsters.Lairs.Count);
             foreach (var c in log.Commands) sim.Schedule(c.Tick, c.Command);
             for (long t = 0; t < log.Ticks; t += 100)
             {

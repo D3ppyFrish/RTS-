@@ -161,6 +161,9 @@ public sealed class CityStateSystem
     /// <summary>The nearest and furthest a town's own lair is from its market (blocks); no other den may be nearer.</summary>
     public const int LairNear = 24;
     public const int LairFar = 36;
+
+    /// <summary>How far round a town's den its pack waits (blocks), kept clear of hazard ground (see <see cref="PlaceLair"/>).</summary>
+    public const int PackReach = 3;
     /// <summary>Where caravans trade, beside the totem: this many columns south of the market.</summary>
     public const int TradeSpotOffset = 2;
     /// <summary>How many levels above or below a deep town's square its guards and healing reach (its hall is 9 high).</summary>
@@ -542,13 +545,17 @@ public sealed class CityStateSystem
     /// </summary>
     private CityState? PlaceCrossing(CityStateDef def, List<(long Score, int X, int Z, int Near)> scored, int want, int cx, int cz)
     {
-        foreach (var (x, z) in Spread(scored, want, cx, cz))
-        {
-            if (!SiteFits(x, z) || !PlanCrossing(x, z, out int dx, out int dz, out int length)) continue;
-            var town = Place(def, x, z)!;
-            LayBridge(town, dx, dz, length);
-            return town;
-        }
+        // Clear of the other towns first (the river's coast channels give it more banks to pick from); else any.
+        var sites = Spread(scored, want, cx, cz);
+        for (int pass = 0; pass < 2; pass++)
+            foreach (var (x, z) in sites)
+            {
+                if (pass == 0 && NearestTown(x, z) < want) continue;
+                if (!SiteFits(x, z) || !PlanCrossing(x, z, out int dx, out int dz, out int length)) continue;
+                var town = Place(def, x, z)!;
+                LayBridge(town, dx, dz, length);
+                return town;
+            }
         return null;
     }
 
@@ -810,7 +817,8 @@ public sealed class CityStateSystem
         });
         foreach (var (_, x, z) in spots)
         {
-            if (!_sim.Monsters.SiteFits(x, z)) continue;
+            // Not on poison bog, lava's heat or other hazard ground, which would kill the pack where it waits.
+            if (!_sim.Monsters.SiteFits(x, z) || HazardSystem.HazardNear(_sim.World, x - PackReach, z - PackReach, 2 * PackReach + 1, 2 * PackReach + 1)) continue;
             if (_sim.Monsters.Place(monster, x, z) is { } lair) town.LairId = lair.Id;
             return;
         }

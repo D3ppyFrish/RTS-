@@ -1859,6 +1859,9 @@ public partial class Hud : CanvasLayer
                 "Once every caravan is clear it walks back to wait."),
             (ArmyGoal.ClearLairs, "Clear the lairs", $"Click where the army waits: it clears the monster lairs you know of within {ArmySystem.HuntReach} columns of that spot, " +
                 "one at a time, nearest first, and walks back to wait once every one is clear, ready for any new lair there."),
+            (ArmyGoal.TakeSites, "Take the sites", $"Click where the army waits: it takes the ancient sites you have seen within {ArmySystem.SiteReach} columns of that spot " +
+                "that you do not hold, one at a time, nearest first, standing inside each until it is yours. Once it holds them all it walks back " +
+                "to wait, ready to take back any a rival takes. Only in a match won by holding the sites."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -1873,6 +1876,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.DefendTowns => "defend",
                 ArmyGoal.GuardCaravans => "escort",
                 ArmyGoal.ClearLairs => "lairs",
+                ArmyGoal.TakeSites => "sites",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(118, 0);
@@ -1951,6 +1955,9 @@ public partial class Hud : CanvasLayer
         ArmyGoal.ClearLairs => a.Target != 0 && _sim.Monsters.GetLair(a.Target) is { } lair
             ? $"clearing the {lair.Monster.Name.ToLowerInvariant()} lair at {lair.X},{lair.Z}"
             : $"waiting at {a.X},{a.Z} to clear the lairs",
+        ArmyGoal.TakeSites => a.Target > 0 && a.Target <= _sim.Ruins.Ruins.Count && _sim.Ruins.Ruins[a.Target - 1] is var site
+            ? $"taking the ancient site at {site.X},{site.Z}"
+            : $"waiting at {a.X},{a.Z} to take the sites",
         _ => "no goal, waiting",
     };
 
@@ -1992,6 +1999,7 @@ public partial class Hud : CanvasLayer
         int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
         string state = army.State switch
         {
+            ArmyState.FallingBack when army.RegroupUntil > 0 => ", outmatched: falling back to regroup",
             ArmyState.FallingBack => ", falling back to heal",
             ArmyState.Retreating => ", retreated home",
             _ => "",
@@ -2000,7 +2008,10 @@ public partial class Hud : CanvasLayer
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "");
         foreach (var (button, goal) in _armyGoalButtons)
+        {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
+            if (goal == ArmyGoal.TakeSites) button.Visible = _sim.Sites.Active;
+        }
         _armyFormationButton.SetPressedNoSignal(army.Formation);
         _armyStanceButton.Text = "Stance: " + army.Stance switch
         {
@@ -3614,6 +3625,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.DefendTowns => "Defend the towns: click where the army waits for a raid",
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
+                    ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
@@ -4485,6 +4497,8 @@ public partial class Hud : CanvasLayer
     {
         if (u.Subdued[i]) return u.Owner[i] == PlayerControl.LocalPlayer ? "beaten: ride it or recruit it (below)" : "beaten";
         if (u.Rout[i] > 0) return "running away (broken)";
+        if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
+            return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
@@ -4592,6 +4606,13 @@ public partial class Hud : CanvasLayer
             JobPhase.Working => $"fishing: {u.JobTimer[i] * 100 / Math.Max(1, _sim.Content.Units[u.Def[i]].FishTicks)}% of a catch",
             JobPhase.ToStore => $"fishing: bringing {u.CarryAmount[i]} food home to its dock",
             _ => "fishing: waiting for open water in reach, or storage for its catch",
+        },
+        UnitJob.Ship => u.Phase[i] switch
+        {
+            JobPhase.ToStore or JobPhase.ToWork => u.CarryAmount[i] > 0
+                ? $"shipping goods: carrying {u.CarryAmount[i]} {Goods.Name(u.Carry[i]).ToLowerInvariant()} to the other dock"
+                : "shipping goods: sailing empty to the other dock to fetch a load",
+            _ => "shipping goods: waiting for something the other dock's storage is short of",
         },
         _ => null,
     };

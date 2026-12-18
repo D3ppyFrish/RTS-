@@ -876,6 +876,32 @@ public class CityStateTests
         Assert.Equal(PlaceResult.Crowded, sim.Economy.CanPlace(0, sim.Content.Building("house"), goblins.X - 1, goblins.Z - 1, out _, checkPlayer: false));
     }
 
+    /// <summary>
+    /// A town's own lair is kept off hazard ground: on seed 1234's default map the goblins' wolves would otherwise wait
+    /// on the poison bog by the river and die there before anyone came. Every town's pack is whole and unhurt a
+    /// minute in.
+    /// </summary>
+    [Fact]
+    public void ATownsLairIsKeptOffHazardGround()
+    {
+        var sim = new Simulation(1234, Rts.Sim.World.RegionGenerator.DefaultSize, Rts.Sim.World.RegionGenerator.DefaultHeight,
+            Rts.Sim.World.RegionGenerator.DefaultSize, players: 2);
+        sim.SetUpUsualStart();
+        var lairs = sim.Cities.Towns.Where(t => t.LairId != 0).Select(t => sim.Monsters.Lairs.First(l => l.Id == t.LairId)).ToList();
+        Assert.Contains(lairs, l => l.Monster.Id == "wolf");
+        foreach (var lair in lairs)
+            Assert.False(Rts.Sim.World.HazardSystem.HazardNear(sim.World, lair.X - CityStateSystem.PackReach, lair.Z - CityStateSystem.PackReach,
+                2 * CityStateSystem.PackReach + 1, 2 * CityStateSystem.PackReach + 1), $"{lair.Monster.Id} den at {lair.X},{lair.Z}");
+        var packs = lairs.ToDictionary(l => l.Id, l => l.Pack.ToArray());
+        sim.Run(60 * Simulation.TicksPerSecond);
+        foreach (var lair in lairs)
+            foreach (int id in packs[lair.Id])
+            {
+                int i = sim.Units.IndexOf(id);
+                Assert.True(i >= 0 && sim.Units.Hp[i] == sim.Content.Units[sim.Units.Def[i]].MaxHp, $"{lair.Monster.Id} of the den at {lair.X},{lair.Z} was hurt or died");
+            }
+    }
+
     [Fact]
     public void AMapWithoutDeepCavesHasNoWarren()
     {
