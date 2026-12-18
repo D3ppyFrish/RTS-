@@ -57,6 +57,14 @@ clickui alert_0
 wait 3
 print
 shot $OUT/ui-alert-research.png
+key k
+wait 2
+camera 244,278
+wait 3
+key shift+period
+wait 3
+print
+shot $OUT/ui-idle-building.png
 "
 LOG="$OUT/ui-alerts.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -65,7 +73,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 7 ] || fail "expected 7 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 8 ] || fail "expected 8 UI lines, got ${#UI[@]}"
 for line in "${UI[@]}"; do
   # Alerts never cover the open build menu or the row of buttons under the top bar (issue #315).
   [ "$(field "$line" build_tab)" -eq 1 ] && [ "$(field "$line" alerts_over_build)" -eq 0 ] && [ "$(field "$line" alerts_over_bar)" -eq 0 ] \
@@ -95,6 +103,13 @@ cam="$(field "${UI[4]}" camera)"
 [ "$(field "${UI[5]}" alert0)" = ResearchRecommended ] || fail "the research recommendation is not the newest alert left: ${UI[5]}"
 [ "$(field "${UI[6]}" techtree)" -eq 1 ] && [ "$(field "${UI[6]}" picked_tech)" = farming ] \
   || fail "clicking the research recommendation did not open the tech tree on farming: ${UI[6]}"
+# The town hall trains nothing, so it counts as an idle building (issue #448); Shift+. selects it and looks there.
+[ "$(field "${UI[0]}" idle_buildings)" -ge 1 ] || fail "the idle town hall is not counted: ${UI[0]}"
+[ "$(field "${UI[7]}" building)" = town_hall ] && [ "$(field "${UI[7]}" selected)" -eq 0 ] \
+  || fail "Shift+. did not select the idle town hall: ${UI[7]}"
+cam="$(field "${UI[7]}" camera)"
+[ "${cam%,*}" -ge 119 ] && [ "${cam%,*}" -le 144 ] && [ "${cam#*,}" -ge 374 ] && [ "${cam#*,}" -le 396 ] \
+  || fail "the camera is not on the idle town hall: ${UI[7]}"
 
 # A battle at the map centre: your army attack-moves east into the enemy's.
 STEPS="
@@ -142,5 +157,5 @@ UI=("${UI[0]}" "${UI[@]:2}")
 cam="$(field "${UI[2]}" camera)"
 [ "${cam%,*}" -ge 353 ] && [ "${cam%,*}" -le 398 ] && [ "${cam#*,}" -ge 342 ] && [ "${cam#*,}" -le 382 ] \
   || fail "clicking the alert did not move the camera to the fight: ${UI[2]}"
-[ "$(cat "$OUT"/ui-alerts.log "$OUT"/ui-alerts-battle.log | grep -c '^Saved screenshot')" -eq 6 ] || fail "missing screenshots"
+[ "$(cat "$OUT"/ui-alerts.log "$OUT"/ui-alerts-battle.log | grep -c '^Saved screenshot')" -eq 7 ] || fail "missing screenshots"
 echo "UI alerts screenshot test OK: $OUT"

@@ -2007,6 +2007,7 @@ public partial class Hud : CanvasLayer
         int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
         string state = army.State switch
         {
+            ArmyState.FallingBack when army.RegroupUntil > 0 => ", outmatched: falling back to regroup",
             ArmyState.FallingBack => ", falling back to heal",
             ArmyState.Retreating => ", retreated home",
             _ => "",
