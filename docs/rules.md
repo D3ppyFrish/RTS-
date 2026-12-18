@@ -445,6 +445,15 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   dies, burns, is captured or the unit is given another order. Soldiers standing still fight the
   nearest enemy they see and answer anyone who hits them; workers fight only when ordered to. A soldier
   on a raid that is attacked drops the raid and fights back.
+- **Battle sense** (`CombatSystem.BattleSense.cs`, `BattleSenseTests`): a player's unit fighting on its own does not
+  simply take the nearest enemy it sees. It weighs each by its squared distance times weights that multiply: an enemy
+  it can hit from where it stands counts a quarter, one its role is strong against (the role table below) a half, one
+  down to a third of its hit points or less a half (finish it off), one that cannot fight back (a worker, a caravan, a
+  cart) three times, and one that has broken and runs four times (let it go); the lowest wins. So archers shoot the
+  spearmen before the riders bearing down on them, riders go for the archers, and soldiers fight soldiers before
+  workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
+  hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
+  they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,

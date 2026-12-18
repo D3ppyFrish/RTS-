@@ -505,7 +505,17 @@ public sealed partial class CombatSystem
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
                 && !BlindedFrom(i, t)) // out of sight in the dark (CombatSystem.Darkness.cs)
+            {
+                // Chasing one it cannot reach yet, it turns on an enemy it can hit now (CombatSystem.BattleSense.cs).
+                if (BetterTarget(i, def, t) is var n && n >= 0)
+                {
+                    t = n;
+                    u.Target[i] = u.Id[n];
+                    u.ChaseRetry[i] = 0;
+                    u.LosBlocked[i] = false;
+                }
                 return true;
+            }
             t = -1;
             u.Target[i] = 0;
             u.LosBlocked[i] = false;
@@ -581,6 +591,7 @@ public sealed partial class CombatSystem
         Fix64 widest = def.IsRanged ? litSight * HighGroundBonus : litSight;
         int best = -1;
         Fix64 bestD = Fix64.MaxValue, closest = def.MinRange * def.MinRange;
+        bool sense = Sensible(i);
         Cells(x, z, widest, out int x0, out int z0, out int x1, out int z1);
         for (int cz = z0; cz <= z1; cz++)
         for (int cx = x0; cx <= x1; cx++)
@@ -612,6 +623,8 @@ public sealed partial class CombatSystem
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Submerged(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
                     if (smoke && InSmoke(j)) continue;
+                    // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
+                    if (sense) d = TargetWeight(i, def, j, d);
                     if (d < bestD || (d == bestD && u.Id[j] < u.Id[best]))
                     {
                         best = j;
