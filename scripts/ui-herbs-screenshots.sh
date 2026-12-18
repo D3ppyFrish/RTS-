@@ -11,7 +11,8 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
 # Seed 1234, west start: town hall at 128..134 x 381..387, starting units in rows just south of it. A clump of herbs
-# grows on the swamp's mud round 343..346,79,222..227.
+# grows on the swamp's mud round 343..346,79,222..227. The match starts in the morning (--time-of-day=9) so the werewolf
+# pack denned at 293,233, by the workers' way there, is asleep and leaves them be.
 STEPS="
 wait 20
 camera 344,224 20 58 14
@@ -39,7 +40,7 @@ print
 "
 LOG="$OUT/ui-herbs.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
-  godot --path game --rendering-driver opengl3 -- --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
+  godot --path game --rendering-driver opengl3 -- --time-of-day=9 --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 
 fail() { echo "UI herbs test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }

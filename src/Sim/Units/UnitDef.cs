@@ -657,6 +657,12 @@ public sealed class LairDef
     /// "Raids"), or null if it never does. <c>raid</c> in the data.
     /// </summary>
     public RaidDef? Raid { get; init; }
+    /// <summary>
+    /// The pack hunts by night (the werewolves, see <see cref="MonsterSystem"/>, "Night hunters"): by day it sleeps at its
+    /// den, and by night it goes after units this far (blocks) from the den that stand out of the light; 0 for a pack that
+    /// guards its den day and night. <c>hunt</c> in the data.
+    /// </summary>
+    public int Hunt { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 

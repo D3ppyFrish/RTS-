@@ -143,6 +143,22 @@ public static partial class UnitModels
             .Box(-4, 0, 15, 3, 2, 18, Leather).Box(-2, 3, 16, 1, 3, 17, Leather)                      // stolen sacks
             .Box(4, 0, 16, 9, 1, 18, Wood)                                                              // and timber
             .Box(-12, 0, -19, -9, 0, -16, Mud),
+        // Werewolves: a hollow under the roots of an old oak stump, the way in dark between two roots, a traveller's
+        // torn pack and scattered bones before it, and claw marks raked down the bark.
+        "werewolf" => new Builder()
+            .Box(-11, 0, -11, 10, 0, 11, Mud)
+            .Box(-7, 1, -8, 6, 12, 2, Bark).Box(-6, 13, -7, 5, 14, 1, BarkDark)                // the stump
+            .Box(-5, 15, -6, 4, 15, 0, Moss)                                                   // moss on its top
+            .Box(-11, 1, -3, -8, 3, 0, Bark).Box(7, 1, -2, 10, 3, 1, Bark)                     // spreading roots
+            .Box(-9, 1, -11, -6, 2, -9, Bark).Box(5, 1, -11, 8, 2, -9, Bark)
+            .Box(-5, 1, 3, -4, 3, 9, BarkDark).Box(3, 1, 3, 4, 3, 9, BarkDark)                 // the two roots round the way in
+            .Clear(-3, 0, 0, 2, 6, 4).Box(-3, 0, -1, 2, 6, -1, Dark)                           // the way in
+            .Box(-6, 6, 3, -6, 10, 3, BarkDark).Box(-5, 7, 3, -5, 11, 3, BarkDark)             // claw marks down the bark
+            .Box(5, 6, 3, 5, 10, 3, BarkDark)
+            .Box(4, 1, 11, 7, 3, 13, Leather).Box(5, 4, 12, 6, 4, 12, Leather)                 // a traveller's torn pack
+            .Box(-8, 1, 12, -5, 1, 12, Bone).Box(-7, 1, 14, -7, 1, 16, Bone).Box(0, 1, 13, 2, 1, 13, Bone)
+            .Box(-10, 1, 6, -10, 1, 9, Bone),
+
         _ => null,
     };
 }

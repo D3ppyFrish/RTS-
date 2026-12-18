@@ -16,7 +16,8 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 fail() { echo "UI scouts test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
-# Your soldiers stand at x 254, z 409..423; the enemy's at x 266.
+# Your soldiers stand at x 254, z 409..423; the enemy's at x 266. The patrollers are kept as control group 1 and called
+# back with 1 to stop them, since the fight leaves them wherever it carries them.
 STEPS="
 wait 20
 camera 248,416 0 55 40
@@ -31,6 +32,7 @@ print
 shot $OUT/ui-scouts-explore.png
 dragworld 248,g,416 258,g,428
 wait 2
+key ctrl+1
 print
 clickui patrol_area
 wait 2
@@ -51,7 +53,7 @@ print
 shot $OUT/ui-scouts-selected.png
 key escape
 wait 2
-dragworld 230,g,408 246,g,426
+key 1
 wait 2
 clickui patrol_area
 ticks 2

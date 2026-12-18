@@ -112,6 +112,14 @@ public sealed class Lair
     /// Goods the raiders brought home, by <see cref="Good"/>: whoever clears the lair takes them back with its reward.
     /// </summary>
     public int[] Hoard { get; } = new int[Goods.Count];
+
+    /// <summary>
+    /// For a lair that hunts by night (see <see cref="LairDef.Hunt"/>): its pack lies asleep at the den now (by day, with
+    /// nobody having hurt it since it lay down).
+    /// </summary>
+    public bool Sleeping { get; internal set; }
+    /// <summary>The tick a pack woken by day lies down again if nothing more rouses it, or 0.</summary>
+    public long RousedUntil { get; internal set; }
 }
 
 /// <summary>
@@ -263,6 +271,7 @@ public sealed partial class MonsterSystem
             Mix(lair.LoadList.Count);
             foreach (var (id, g, n) in lair.LoadList) { Mix(id); Mix((int)g); Mix(n); }
             foreach (int n in lair.Hoard) Mix(n);
+            Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -1172,6 +1181,8 @@ public sealed partial class MonsterSystem
     {
         var u = U;
         var def = lair.Monster.Lair!;
+        // A pack that hunts by night sleeps by day and hunts by night (see MonsterSystem.Night.cs).
+        if (def.Hunt > 0 && KeepHours(lair)) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet

@@ -94,7 +94,7 @@ public class TrollBridgeTests
         Assert.Equal(2, troll.Regen);
         Assert.True(troll.NightRegen);
         Assert.Same(trolls, troll.HiredFrom);
-        Assert.All(db.Units.Where(u => u != troll), u => Assert.False(u.NightRegen));
+        Assert.All(db.Units.Where(u => u != troll && u.Id != "werewolf"), u => Assert.False(u.NightRegen));
         // The other towns take no toll and lay no bridge.
         Assert.All(db.CityStates.Where(c => c != trolls), c => Assert.Equal((0, false), (c.TollGold, c.Crossing)));
     }
