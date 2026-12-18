@@ -1844,10 +1844,13 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// --lineup: for players 0 and 1, every unit type their faction can have, in data order, one every three
-    /// columns from west to east centred on the focus: player 0's nine columns north of it, player 1's nine
-    /// south, 18 apart, more than any unit sees, and on the hold stance, so that nobody walks off to fight.
+    /// --lineup: for players 0 and 1, every unit type their faction can have (but boats), in data order, one every
+    /// three columns from west to east centred on the focus, in rows of <see cref="LineupRow"/>
+    /// <see cref="LineupGap"/> apart: player 0's from nine columns north of it on northward, player 1's from nine
+    /// south on southward, 18 apart, more than any unit sees, and on the hold stance, so that nobody walks off to fight.
     /// </summary>
+    private const int LineupRow = 24, LineupGap = 8;
+
     private void SpawnLineup(int fx, int fz)
     {
         for (int player = 0; player < 2; player++)
@@ -1865,17 +1868,22 @@ public partial class Main : Node3D
             else
                 foreach (var d in _sim.Content.Units)
                     if (d.Faction == null || d.Faction == faction) types.Add(d);
+            // Boats stand on water, so they are left out (a ship's looks: --units or the harbour scripts).
+            types.RemoveAll(d => d.IsBoat);
             int z = Math.Clamp(fz + (player == 0 ? -9 : 9), 0, WorldZ - 1);
+            int perRow = Math.Min(types.Count, LineupRow);
             for (int k = 0; k < types.Count; k++)
             {
-                int x = Math.Clamp(fx - types.Count * 3 / 2 + 3 * k, 0, WorldX - 1);
-                int id = _sim.SpawnUnit(player, types[k].Id, x, z);
+                // Rows of LineupRow, each further from the other player's than the last.
+                int x = Math.Clamp(fx - perRow * 3 / 2 + 3 * (k % LineupRow), 0, WorldX - 1);
+                int rz = Math.Clamp(z + (player == 0 ? -1 : 1) * LineupGap * (k / LineupRow), 0, WorldZ - 1);
+                int id = _sim.SpawnUnit(player, types[k].Id, x, rz);
                 if (id > 0)
                 {
                     _spawned.Add((player, id));
                     _sim.Units.Stance[_sim.Units.IndexOf(id)] = UnitStance.Hold;
                 }
-                else GD.Print($"Lineup: no room for {faction.Id} {types[k].Id} at {x},{z}");
+                else GD.Print($"Lineup: no room for {faction.Id} {types[k].Id} at {x},{rz}");
             }
             GD.Print($"Lineup: {types.Count} {faction.Name} unit types in a row at z={z}");
         }

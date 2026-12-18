@@ -60,7 +60,7 @@ public static partial class Sculpted
     };
 
     /// <summary>Where an imported model comes from, kept so it can be cut into limbs once the rigs are made.</summary>
-    internal sealed record ImportSource(string Path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? Glows, Color[]? Lit);
+    internal sealed record ImportSource(string Path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? Glows, Color[]? Lit, int Lift = 0);
 
     /// <summary>The part each voxel of a model belongs to (<see cref="NoPart"/> for empty), its parts' roles and pivots (sculpt units).</summary>
     internal sealed class Cut
@@ -88,7 +88,7 @@ public static partial class Sculpted
             if (Unlimbed.Contains(name))
             {
                 // A low-poly beast or rider drawn as one piece.
-                if (def.Mesh is { } whole && Prepared(src.Path, src.Glows, src.Lit) is { } one)
+                if (def.Mesh is { } whole && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } one)
                     def.Meshes = step => step switch
                     {
                         1 => MeshParts(whole.Near, one, null, 1, 0),
@@ -97,7 +97,7 @@ public static partial class Sculpted
                     };
                 continue;
             }
-            var g = Prepared(src.Path, src.Glows, src.Lit);
+            var g = Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift);
             if (g == null) continue;
             // A rigged low-poly unit: its bones come from its rig file, elbows, knees and all.
             if (Rigged(def, src, g) is { } rigged)

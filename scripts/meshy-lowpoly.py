@@ -12,8 +12,10 @@ owner's colour, R its shade. Colours are grouped into a small palette (magenta i
 
 Usage: meshy-lowpoly.py MODEL.glb OUT [HEIGHT=64] [TRIS=3000] [COLOURS=12] [GLOW=rrggbb,...]
 GLOW: colours that glow (an orb, eyes, a flame), each kept as a palette colour of its own; triangles painted
-with one are written with A = 128, which the game draws lit (Surface.Glow)."""
-import sys, gzip, struct, colorsys, math
+with one are written with A = 128, which the game draws lit (Surface.Glow).
+NOTEAM=1 in the environment: no owner's colour (wild monsters), so red eyes and markings keep their own colour.
+WARM=0.6 in the environment: bright oranges toned down as well as dark browns (the unit shader makes them red)."""
+import sys, os, gzip, struct, colorsys, math
 import numpy as np, bpy, bmesh, fast_simplification
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -47,7 +49,10 @@ def colour_at(p):
 
 # The palette: the owner's colour (1: magenta, the crimson Meshy sometimes paints for it) and the model's own
 # colours, grouped into a few (k-means over the texture where the surface uses it).
+NOTEAM = os.environ.get('NOTEAM') == '1'
+WARM = float(os.environ.get('WARM', '0'))
 def team(rgb):
+    if NOTEAM: return False
     h, s, v = colorsys.rgb_to_hsv(*rgb)
     return s > 0.45 and v > 0.25 and (h > 0.86 or h < 0.012)
 rng = np.random.default_rng(1)
@@ -71,6 +76,8 @@ def tame(c):
     horses would come out red."""
     h, s, v = colorsys.rgb_to_hsv(*(min(1, max(0, x)) for x in c))
     if h < 0.11 and s > 0.45 and v < 0.75: s *= 0.72
+    # WARM=f: bright oranges toned down too (by f), for coats that must read brown or tan rather than red (a deer, a gnoll).
+    if WARM and h < 0.09 and s > 0.45: s *= WARM
     return colorsys.hsv_to_rgb(h, s, v)
 for k in range(len(cent)): PAL[k + 2] = tuple(int(round(x * 255)) for x in (cent[k] if k + 2 in LIT else tame(cent[k])))
 def cls(rgb):
