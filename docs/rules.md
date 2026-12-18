@@ -1125,6 +1125,21 @@ its commands played back ends the same. An order of the player's always comes fi
   facings). It pays only out of what you can spare: 100 wood, and for stone 60 stone, stay in hand after each
   column, so it never saves up for the wall and what the town needs comes first. Stone needs masonry, which stays
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
+  **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
+  its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
+  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
+  smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
+  smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
+  and smelters. The hall is always worth growing (a great hall, then a castle keep); a house only while fewer than
+  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
+  building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
+  room to grow is passed over, and a tier you lack the tech for (masonry for a manor or a castle keep) waits. In
+  Zones mode the grown building must stay wholly inside a zone of its kind (the hall needs none), and in any mode
+  nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
+  wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
+  upgrade. All numbers are first guesses for playtesting.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the

@@ -81,7 +81,7 @@ public sealed partial class AutomationSystem
 
         // The wall is laid whole before it is strengthened, and what is going up counts against the open sites.
         var walls = new List<Building>(line.Count);
-        int open = 0;
+        int open = 0, going = int.MaxValue; // the lowest tier of a column already being upgraded
         foreach (var (x, z) in line)
         {
             var b = Buildings.AtColumn(x, z);
@@ -95,6 +95,7 @@ public sealed partial class AutomationSystem
             if (b.Upgrade != null)
             {
                 open += b.Upgrade.Facing != null ? 3 : 1;
+                going = Math.Min(going, b.Def.Tier);
                 continue;
             }
             walls.Add(b);
@@ -109,8 +110,7 @@ public sealed partial class AutomationSystem
         foreach (var b in walls)
             if (b.Def.Upgrade != null) tier = Math.Min(tier, b.Def.Tier);
         if (tier == int.MaxValue) return false;
-        foreach (var b in walls)
-            if (b.Upgrade != null && b.Def.Tier < tier) return false;
+        if (going < tier) return false; // a lower tier still going up: the next waits for it
 
         bool ordered = false;
         foreach (var b in walls)
