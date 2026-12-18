@@ -58,9 +58,9 @@ public static partial class Sculpted
     /// with a glowing material, for eyes and the like the model's texture can only give as a colour.
     /// </summary>
     private static FineGrid[] Imported(string path, int step, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
-        Color[]? lit = null, bool hover = false, bool team = false)
+        Color[]? lit = null, bool hover = false, bool team = false, int lift = 0)
     {
-        var g = Prepared(path, glows, lit, hover, team);
+        var g = Prepared(path, glows, lit, hover, team, lift);
         return g == null ? new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid } : Fill(g, step, null, 1);
     }
 
@@ -70,7 +70,7 @@ public static partial class Sculpted
     /// like the model's texture can only give as a colour; <paramref name="lit"/> palette colours glow wherever they are.
     /// </summary>
     internal static ImportedGrid? Prepared(string path, (int X0, int Y0, int Z0, int X1, int Y1, int Z1, FineMaterial M)[]? glows = null,
-        Color[]? lit = null, bool hover = false, bool team = true)
+        Color[]? lit = null, bool hover = false, bool team = true, int lift = 0)
     {
         var g = ReadImported(path);
         if (g == null) return null;
@@ -83,6 +83,8 @@ public static partial class Sculpted
             }
         // A flier keeps the empty space under it in the file (y 0 is the ground), so it floats over the ground.
         if (hover) g.Lowest = 0;
+        // A low-poly flier is made from its lowest point up: it is drawn lift voxels over the ground.
+        g.Lowest -= lift;
         // Palette colours that glow, wherever they are (a crystal of any shape, where a box would not fit).
         if (lit != null)
             for (int k = 1; k < g.Palette.Length; k++)
@@ -191,12 +193,5 @@ public static partial class Sculpted
             return g == null ? new[] { new Sculpt(step, 0, 0, 0, 1, 1, 1).Grid } : Fill(g, step, null, 1, scale, sink);
         },
         StrideBlocks = 4f, Bob = 0f, Far = true,
-    };
-
-    /// <summary>An imported flier (the giant hornet): drawn off the ground as high as the file has it, bobbing as it buzzes.</summary>
-    private static RigDef HoverImportedRig(string path, params Color[] lit) => new()
-    {
-        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(path, step, null, lit, hover: true),
-        StrideBlocks = 1.2f, Bob = 2f, Far = true,
     };
 }
