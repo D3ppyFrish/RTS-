@@ -203,6 +203,30 @@ public class HardAiTests
     }
 
     [Fact]
+    public void HardsWaveDoesNotWaitForEverOnAScoutWithNoWayToTheirTown()
+    {
+        // A cliff of stone right across the map: the scout cannot get to where it guesses their town is. It gives
+        // the place up, and that counts as the look: the wave sets out rather than wait at home while the scout
+        // searches ground there is no way to.
+        var sim = WithStarts(192, (20, 96), (170, 96));
+        sim.Fog = true;
+        for (int z = 0; z < 192; z++)
+        for (int x = 100; x <= 101; x++)
+        for (int y = Ground + 1; y <= Ground + 8; y++)
+            sim.World.Set(x, y, z, BlockType.Stone);
+        int rider = sim.SpawnUnit(0, "rider", 24, 104);
+        for (int k = 0; k < 19; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var players = new[] { ai };
+        Play(sim, players, () => false, 60 * Tps);
+        for (int k = 0; k < 24; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 110 + k / 10);
+        Assert.True(Play(sim, players, () => ai.Scout == rider, 10 * Tps), "the scout to set out");
+        Assert.True(Play(sim, players, () => ai.Waves == 1, 6 * 60 * Tps), "the wave to set out");
+        Assert.Contains(ai.Journal, j => j.Text.Contains("gives the place up"));
+        Assert.False(ai.KnowsEnemyHall);
+    }
+
+    [Fact]
     public void AWaveWithNothingItKnowsOfToGoForSearchesUntilItFindsTheEnemy()
     {
         // No rider to scout with, and the enemy town hall is thirty columns off the guess: the wave goes to

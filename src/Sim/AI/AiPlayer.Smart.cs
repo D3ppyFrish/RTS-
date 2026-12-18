@@ -503,7 +503,9 @@ public sealed partial class AiPlayer
             }
             if (!there && !hurt) Note(sim, $"its scout cannot get to {gx},{gz} and gives the place up");
             if (!hurt) _scouted.Add((gx, gz));
-            if (hurt || !_scoutSearch) _lookDone = tick; // a look at a town it knows of, or chased off on the way
+            // A look at a town it knows of, or chased off on the way; and for Hard, a place it cannot get to: its wave
+            // waits for no look it cannot have (else it would search unreachable ground for ever, its wave at home).
+            if (hurt || !_scoutSearch || (Hard && !there)) _lookDone = tick;
             _scoutGoal = null;
             if (hurt)
             {
