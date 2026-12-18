@@ -346,7 +346,11 @@ PNGs and each script's output (`logs/`) as the `ui-screenshots-...` artifact, on
 `scripts/ci-ui-shard.sh` runs a shard: three scripts at a time (`UI_SCRIPT_JOBS`), each with its own Godot user
 folder and a time limit. A script with a `# CI: alone` line in its header (the ones that play a networked match
 across several game windows) runs after the others with the runner to itself. A script that failed is run once
-more, alone: one that then passes is reported as flaky, not as a failure. `UI_SCRIPT_JOBS=3
+more, alone: one that then passes is reported as flaky, not as a failure. The scripts keep only the lines of a
+game's output that they check, so after the output of a try that failed the runner prints what its game runs last
+wrote to their error streams (a crash's backtrace), the end of the game's own log (`user://logs/godot.log`) and the
+machine's memory, and keeps those logs whole in `logs/NAME.N.game`: a flaky warning names the first try's exit code,
+and 134 is the game crashing. `UI_SCRIPT_JOBS=3
 scripts/ci-ui-shard.sh OUT_DIR --shard 3/8` runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/8` says
 which scripts are in it. A new `scripts/ui-*.sh` is picked up by CI automatically; put a `# CI: skip` line in its
 header to leave it out.
