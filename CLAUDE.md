@@ -106,7 +106,10 @@ Tick order and commands: `Simulation.cs`, `Commands.cs`. Determinism check: `det
 (match runner in `tools/MatchRunner`). CI (`.github/workflows/ci.yml`) runs every `scripts/ui-*.sh`, dealt into 8 parallel shard jobs (`scripts/ci-ui-shard.sh` runs a shard, three scripts at a time), found
 automatically; a script with a `# CI: skip` header line is left out (`ui-structure`, `ui-tree`,
 `ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-strike`), and one with `# CI: alone` runs with nothing beside it
-(`ui-net`, `ui-netmap`, `ui-rejoin`, `ui-watch`: several game windows at once). A scripted run draws only the frames
+(`ui-net`, `ui-netmap`, `ui-rejoin`, `ui-watch`: several game windows at once). A script that fails is run once more
+and reported as flaky if it then passes: the warning names the first try's exit code (134 is the game crashing), and
+the job log has what the game last wrote (its error stream and `godot.log`, whole in the artifact's `logs/NAME.N.game`);
+find the cause, a flaky script is not to be left. A scripted run draws only the frames
 its screenshots come from (`InputScript.WantsDrawing`, `Main.HoldFrame`, `ChunkRenderer.Settling`; `RTS_ARGS=--draw=all`
 draws them all). `Optimize=true` in the environment builds the tests and the game optimised (same results, two to
 three times faster); CI sets it.
