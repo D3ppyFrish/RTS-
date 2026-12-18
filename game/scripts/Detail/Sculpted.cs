@@ -35,8 +35,6 @@ public static partial class Sculpted
     private static readonly FineMaterial GolemEye = new(new Color(1f, 0.7f, 0.25f), Surface.Glow);
     private static readonly FineMaterial Team = new(new Color(1f, 0, 0, 0)), TeamDark = new(new Color(0.7f, 0, 0, 0)), TeamDeep = new(new Color(0.5f, 0, 0, 0));
 
-    private static readonly Color DwarfCandle = Color.Color8(255, 196, 90), DwarfLamp = Color.Color8(255, 236, 150);
-
     private static readonly Role[] Person = { Role.LegA, Role.LegB, Role.Body, Role.Head, Role.ArmA, Role.ArmB };
     private const int LegL = 0, LegR = 1, Body = 2, Head = 3, ArmL = 4, ArmR = 5;
 
@@ -81,75 +79,62 @@ public static partial class Sculpted
         ["horselord"] = Low("horselord", stride: 1.6f, bob: 1.5f),
         ["breachmaster"] = Low("breachmaster"),
         ["archmage"] = Low("archmage"),
-        // The Dwarves (issue #303): Sawyer's Meshy miner dwarf as their worker, his candle and lantern lit, and the
-        // rest kitbashed from him (scripts/restyle/build.py) so they share his build, beard and colours.
-        ["dwarves/worker"] = LitImportedRig("res://models/dwarf_miner.vox.gz", 1f, 1f, DwarfCandle, DwarfLamp),
-        ["dwarves/sapper"] = LitImportedRig("res://models/dwarf_sapper.vox.gz", 1f, 1f,
-            DwarfCandle, DwarfLamp, Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
-        ["ironshield"] = ImportedRig("res://models/ironshield.vox.gz", stride: 1f),
-        ["crossbowman"] = ImportedRig("res://models/crossbowman.vox.gz", stride: 1f),
-        ["runesmith"] = LitImportedRig("res://models/runesmith.vox.gz", 1f, 1f, Color.Color8(90, 235, 255)),
-        // The Orcs (issue #303): Sawyer's Settlers made orcs (scripts/restyle/orcs.py): green skin, red eyes, tusks and
-        // pointed ears, broadened and a little taller, then dressed in hide, bone and blood red.
-        ["orcs/worker"] = ImportedRig("res://models/orc_worker.vox.gz"),
-        ["orcs/spearman"] = ImportedRig("res://models/orc_spearman.vox.gz"),
-        ["orcs/archer"] = ImportedRig("res://models/orc_archer.vox.gz"),
-        ["orcs/sapper"] = ImportedRig("res://models/orc_sapper.vox.gz"),
-        ["orcs/mage"] = LitImportedRig("res://models/orc_shaman.vox.gz", Color.Color8(150, 255, 70), Color.Color8(220, 255, 190)),
-        ["orcs/healer"] = ImportedRig("res://models/orc_healer.vox.gz"),
-        ["war_drummer"] = ImportedRig("res://models/war_drummer.vox.gz"),
-        // The Orcs' beast mounts (issue #303, scripts/restyle/mounts.py): the restyled spearman seated astride a wolf
-        // and a war boar sculpted at the Meshy models' scale, and on Sawyer's stone giant, saddled. Eyes lit.
-        ["wolf_rider"] = LitImportedRig("res://models/wolf_rider.vox.gz", 1.4f, 1.3f, Color.Color8(255, 190, 60)),
-        ["tusker"] = LitImportedRig("res://models/tusker.vox.gz", 1.3f, 1.3f, Color.Color8(255, 70, 30)),
-        ["giant_rider"] = LitImportedRig("res://models/giant_rider.vox.gz", 4f, 3f, Color.Color8(255, 179, 64)),
-        // The Deepfolk's hive insects (issue #303, scripts/restyle/deepfolk.py): sculpted at the Meshy models' scale in
-        // their hand-painted way, banded chitin with violet back plates. Amber eyes and the spitter's acid lit.
-        ["skitterling"] = LitImportedRig("res://models/skitterling.vox.gz", 1.2f, 0.5f, HiveEye),
-        ["spitter"] = LitImportedRig("res://models/spitter.vox.gz", 1.1f, 0.6f, HiveEye,
-            Color.Color8(178, 255, 64), Color.Color8(226, 255, 150)),
-        ["burrower"] = LitImportedRig("res://models/burrower.vox.gz", 1.1f, 0.5f, HiveEye),
-        // The Elves (issue #303, scripts/restyle/elves.py): Sawyer's Settlers made elves, slimmer and taller, long ears
-        // swept back, green eyes and fair hair, dressed in leaf green, moss and gold; the treant sculpted at the Meshy
-        // models' scale, its eyes lit, and the druid's staff blossom lit.
-        ["elves/worker"] = ImportedRig("res://models/elf_worker.vox.gz"),
-        ["elves/sapper"] = ImportedRig("res://models/elf_sapper.vox.gz"),
-        ["glade_warden"] = ImportedRig("res://models/glade_warden.vox.gz"),
-        ["elf_archer"] = ImportedRig("res://models/elf_archer.vox.gz"),
-        ["druid"] = LitImportedRig("res://models/druid.vox.gz", Color.Color8(240, 236, 170)),
-        ["treant"] = LitImportedRig("res://models/treant.vox.gz", 1.6f, 1.5f, Color.Color8(255, 214, 90)),
-        // The Reptilians (issue #303, scripts/restyle/reptilians.py): Sawyer's Settlers made lizards, teal-green scales,
-        // a long toothed snout, amber eyes on the sides of the head, a crest of red spines and a long tail, dressed in
-        // hide, bone and reed; the raptor rider's swamp raptor sculpted at the Meshy models' scale. Eyes, the bog light lit.
-        ["reptilians/worker"] = LitImportedRig("res://models/lizard_worker.vox.gz", LizardEye),
-        ["reptilians/sapper"] = LitImportedRig("res://models/lizard_sapper.vox.gz", LizardEye),
-        ["scale_guard"] = LitImportedRig("res://models/scale_guard.vox.gz", LizardEye),
-        ["blowpiper"] = LitImportedRig("res://models/blowpiper.vox.gz", LizardEye),
-        ["marsh_shaman"] = LitImportedRig("res://models/marsh_shaman.vox.gz", LizardEye,
-            Color.Color8(190, 255, 120), Color.Color8(240, 255, 200)),
-        ["raptor_rider"] = LitImportedRig("res://models/raptor_rider.vox.gz", 1.6f, 1.2f, LizardEye),
-        // Clan Kage (issue #303, scripts/restyle/kage.py): Sawyer's Settlers made ratfolk, grey-brown fur with a pale
-        // muzzle, a pointed snout with whiskers, big round ears and a long bare tail, in dark ninja wrappings with a
-        // red sash. The red eyes and the shadow caster's violet flame lit.
-        ["kage/worker"] = LitImportedRig("res://models/kage_worker.vox.gz", RatEye),
-        ["kage/sapper"] = LitImportedRig("res://models/kage_sapper.vox.gz", RatEye),
-        ["kunoichi"] = LitImportedRig("res://models/kunoichi.vox.gz", RatEye),
-        ["shinobi"] = LitImportedRig("res://models/shinobi.vox.gz", RatEye),
-        ["shuriken_thrower"] = LitImportedRig("res://models/shuriken_thrower.vox.gz", RatEye),
-        ["shadow_caster"] = LitImportedRig("res://models/shadow_caster.vox.gz", RatEye,
-            Color.Color8(150, 70, 230), Color.Color8(220, 170, 255)),
-        ["master_ninja"] = LitImportedRig("res://models/master_ninja.vox.gz", RatEye),
-        // The Fey (issue #303, scripts/restyle/fey.py): Sawyer's Settlers made fey, smaller and slighter, pale green-white
-        // skin, long pointed ears, lilac hair and glassy dragonfly wings, dressed in moss, leaf and petal; the wisp a tiny
-        // sprite in a ball of witchfire motes, the wild huntsman's white stag sculpted at the Meshy models' scale. The
-        // sea-green eyes, the witchfire and the healer's dewdrop lit.
-        ["fey/worker"] = LitImportedRig("res://models/fey_worker.vox.gz", FeyEye),
-        ["fey/sapper"] = LitImportedRig("res://models/fey_sapper.vox.gz", FeyEye),
-        ["fey/healer"] = LitImportedRig("res://models/fey_healer.vox.gz", FeyEye, Color.Color8(150, 236, 255)),
-        ["sprite"] = LitImportedRig("res://models/sprite.vox.gz", FeyEye),
-        ["wisp"] = LitImportedRig("res://models/wisp.vox.gz", FeyEye, WispFire, WispCore),
-        ["enchanter"] = LitImportedRig("res://models/enchanter.vox.gz", FeyEye, WispFire, WispCore),
-        ["wild_huntsman"] = LitImportedRig("res://models/wild_huntsman.vox.gz", 1.8f, 1.2f, FeyEye, WispFire, WispCore),
+        // The other factions, low-poly as the Settlers are (designed with Meshy AI, scripts/meshy-lowpoly.py). The
+        // Dwarves: stocky, huge braided beards, iron and leather.
+        ["dwarves/worker"] = Low("dwarves_worker", stride: 1f),
+        ["dwarves/sapper"] = Low("dwarves_sapper", stride: 1f),
+        ["ironshield"] = Low("ironshield", stride: 1f),
+        ["crossbowman"] = Low("crossbowman", stride: 1f),
+        ["runesmith"] = Low("runesmith", stride: 1f),
+        // The Orcs: hulking, olive green skin and ivory tusks, in hide, bone and iron; the shaman's orb lit.
+        ["orcs/worker"] = Low("orcs_worker"),
+        ["orcs/spearman"] = Low("orcs_spearman"),
+        ["orcs/archer"] = Low("orcs_archer"),
+        ["orcs/sapper"] = Low("orcs_sapper"),
+        ["orcs/mage"] = Low("orcs_mage"),
+        ["orcs/healer"] = Low("orcs_healer"),
+        ["war_drummer"] = Low("war_drummer"),
+        // The Orcs' beast mounts: an orc astride a dire wolf and a war boar, and a warlord on a stone giant's
+        // shoulders, the giant's eyes lit.
+        ["wolf_rider"] = Low("wolf_rider", stride: 1.4f, bob: 1.3f),
+        ["tusker"] = Low("tusker", stride: 1.3f, bob: 1.3f),
+        ["giant_rider"] = Low("giant_rider", stride: 4f, bob: 3f),
+        // The Deepfolk's hive insects: an ant-like skitterling, a bloated spitter with its acid sac lit, a digging beetle.
+        ["skitterling"] = Low("skitterling", stride: 1.2f, bob: 0.5f),
+        ["spitter"] = Low("spitter", stride: 1.1f, bob: 0.6f),
+        ["burrower"] = Low("burrower", stride: 1.1f, bob: 0.5f),
+        // The Elves: tall and slender, long ears, in leaf green, silver and gold; the druid's seed and the treant's
+        // eyes lit.
+        ["elves/worker"] = Low("elves_worker"),
+        ["elves/sapper"] = Low("elves_sapper"),
+        ["glade_warden"] = Low("glade_warden"),
+        ["elf_archer"] = Low("elf_archer"),
+        ["druid"] = Low("druid"),
+        ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
+        // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
+        ["reptilians/worker"] = Low("reptilians_worker"),
+        ["reptilians/sapper"] = Low("reptilians_sapper"),
+        ["scale_guard"] = Low("scale_guard"),
+        ["blowpiper"] = Low("blowpiper"),
+        ["marsh_shaman"] = Low("marsh_shaman"),
+        ["raptor_rider"] = Low("raptor_rider", stride: 1.6f, bob: 1.2f),
+        // Clan Kage: ratfolk ninja, big round ears and long pink tails, in dark wrappings with the clan's sash.
+        ["kage/worker"] = Low("kage_worker"),
+        ["kage/sapper"] = Low("kage_sapper"),
+        ["kunoichi"] = Low("kunoichi"),
+        ["shinobi"] = Low("shinobi"),
+        ["shuriken_thrower"] = Low("shuriken_thrower"),
+        ["shadow_caster"] = Low("shadow_caster"),
+        ["master_ninja"] = Low("master_ninja"),
+        // The Fey: small and slight, pale skin, lilac hair and glassy dragonfly wings, in petals and bark; the wisp a
+        // tiny fairy in a swirl of witchfire, the wild huntsman on a white stag.
+        ["fey/worker"] = Low("fey_worker"),
+        ["fey/sapper"] = Low("fey_sapper"),
+        ["fey/healer"] = Low("fey_healer"),
+        ["sprite"] = Low("sprite"),
+        ["wisp"] = Low("wisp"),
+        ["enchanter"] = Low("enchanter"),
+        ["wild_huntsman"] = Low("wild_huntsman", stride: 1.8f, bob: 1.2f),
         // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made goblins (small,
         // yellow-green, long-eared), ogres (half again as tall, twice as broad, sallow and pot-bellied), a troll (grey-green,
         // long-nosed, a mossy stone back), kobolds (small rust-scaled lizards with bone horns) and merfolk (a scaled fish
@@ -219,12 +204,6 @@ public static partial class Sculpted
             (79, 182, 47, 82, 186, 50, GolemEye), (86, 182, 47, 89, 186, 50, GolemEye)),
     };
 
-    private static readonly Color HiveEye = Color.Color8(255, 178, 38);
-    private static readonly Color LizardEye = Color.Color8(255, 200, 40);
-    private static readonly Color RatEye = Color.Color8(242, 52, 40);
-    private static readonly Color FeyEye = Color.Color8(140, 255, 216);
-    private static readonly Color WispFire = Color.Color8(216, 255, 178);
-    private static readonly Color WispCore = Color.Color8(255, 255, 216);
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
     private static readonly Color WolfAmber = Color.Color8(255, 190, 60);
     private static readonly Color BoarRed = Color.Color8(255, 70, 30);

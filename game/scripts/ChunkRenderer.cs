@@ -63,6 +63,12 @@ public partial class ChunkRenderer : Node3D
     /// </summary>
     private static readonly int MaxBackground = Math.Max(8, System.Environment.ProcessorCount * 4);
 
+    /// <summary>
+    /// While set, each frame waits for every mesh the view wants (see <see cref="Settle"/>) in place of taking
+    /// what is ready within <see cref="UploadBudgetMs"/>.
+    /// </summary>
+    public static bool Settling { get; set; }
+
     public int ChunkNodeCount { get; private set; }
     public int PendingCount => _stale + _inFlight;
     public long RebuildsCompleted { get; private set; }
@@ -242,9 +248,40 @@ public partial class ChunkRenderer : Node3D
             if (_fineWorld.Refresh(MarkBlockDirty, MaxStepsPerFrame) > 0) GroundVersion++;
             _upkeepMs += (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
         }
-        Dispatch();
-        Upload();
+        if (Settling) Settle();
+        else
+        {
+            Dispatch();
+            Upload();
+        }
         LastProcessMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+    }
+
+    /// <summary>
+    /// Finishes every mesh the view wants before the frame is drawn, however long that takes: the frames a
+    /// scripted run's screenshots are taken from (see Main.HoldFrame), so that what a picture shows of the land
+    /// does not depend on how fast the PC is or on what else it is running.
+    /// </summary>
+    private void Settle()
+    {
+        double budget = UploadBudgetMs;
+        UploadBudgetMs = double.MaxValue;
+        try
+        {
+            while (true)
+            {
+                Dispatch();
+                bool waiting = _wanted.Count > 0 || System.Threading.Volatile.Read(ref _inFlight) > 0;
+                while (System.Threading.Volatile.Read(ref _inFlight) > 0) System.Threading.Thread.Sleep(1);
+                // A worker counts itself out only after it has handed its mesh over, so all of them are here now.
+                if (!waiting && _results.IsEmpty && _urgent.IsEmpty) break;
+                Upload();
+            }
+        }
+        finally
+        {
+            UploadBudgetMs = budget;
+        }
     }
 
     private void Dispatch()

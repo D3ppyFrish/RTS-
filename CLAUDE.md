@@ -103,9 +103,13 @@ buttons) and `PlayerControl.cs` (keys, clicks, tools).
 | UI look (theme, fonts, icons) | game: `UiStyle.cs` (looks, panels, buttons), `UiIcons.cs` (pixel icons; `icon` in the data), fonts in `game/fonts` (OFL) | `ContentTests.cs` (icons in the data) | `ui-style-screenshots.sh` |
 
 Tick order and commands: `Simulation.cs`, `Commands.cs`. Determinism check: `determinism.sh`
-(match runner in `tools/MatchRunner`). CI (`.github/workflows/ci.yml`) runs every `scripts/ui-*.sh` as its own parallel job, found
+(match runner in `tools/MatchRunner`). CI (`.github/workflows/ci.yml`) runs every `scripts/ui-*.sh`, dealt into 8 parallel shard jobs (`scripts/ci-ui-shard.sh` runs a shard, three scripts at a time), found
 automatically; a script with a `# CI: skip` header line is left out (`ui-structure`, `ui-tree`,
-`ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-strike`).
+`ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-strike`), and one with `# CI: alone` runs with nothing beside it
+(`ui-net`, `ui-netmap`, `ui-rejoin`, `ui-watch`: several game windows at once). A scripted run draws only the frames
+its screenshots come from (`InputScript.WantsDrawing`, `Main.HoldFrame`, `ChunkRenderer.Settling`; `RTS_ARGS=--draw=all`
+draws them all). `Optimize=true` in the environment builds the tests and the game optimised (same results, two to
+three times faster); CI sets it.
 
 ## Rules for the simulation core
 

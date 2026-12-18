@@ -13,7 +13,7 @@ namespace Rts.Game.Detail;
 /// walks and fights with the same rig; far out the voxel copy is drawn instead.
 ///
 /// MSHC: "MSHC", an int32 triangle count, then per corner three float32 (a position in the voxel copy's own
-/// voxels) and four bytes R, G, B, A; A 0 is the owner's colour, R giving its shade.
+/// voxels) and four bytes R, G, B, A; A 0 is the owner's colour, R giving its shade; A 128 a colour that glows.
 /// </summary>
 public static partial class Sculpted
 {
@@ -104,8 +104,11 @@ public static partial class Sculpted
         return (meshes, total);
     }
 
-    /// <summary>Whether a painted colour glows: a bright, strong ice blue or cyan (crystals, glowing eyes).</summary>
-    private static bool Lit(Color c) => c.A > 0.5f && c.H > 0.42f && c.H < 0.62f && c.S > 0.5f && c.V > 0.8f;
+    /// <summary>
+    /// Whether a painted colour glows: marked so by the converter (A 128, its GLOW colours: an orb, eyes, a flame),
+    /// or a bright, strong ice blue or cyan (crystals, glowing eyes) in a model converted before the mark.
+    /// </summary>
+    private static bool Lit(Color c) => c.A8 is > 64 and < 192 || c.A > 0.5f && c.H > 0.42f && c.H < 0.62f && c.S > 0.5f && c.V > 0.8f;
 
     /// <summary>The baked light of a face turned to <paramref name="n"/>, blended from the voxel faces' (FineModel).</summary>
     private static float ShadeOf(Vector3 n) =>
