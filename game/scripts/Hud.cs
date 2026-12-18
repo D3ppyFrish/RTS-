@@ -4525,6 +4525,7 @@ public partial class Hud : CanvasLayer
         if (u.Rout[i] > 0) return "running away (broken)";
         if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
             return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
+        if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";

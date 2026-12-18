@@ -1199,8 +1199,21 @@ its commands played back ends the same. An order of the player's always comes fi
   ground is kept for its buildings); water and buildings are stepped over, so a river leaves a gap. It pays only out of
   spare stone, 100 kept in hand, and waits for the stone rather than paving something further down the list. Nothing
   is remembered: a road cut or dug up is laid again. The numbers are first guesses for playtesting.
+  **Staffing the towns** (`AutomationSystem.Staffing.cs`, `StaffingTests`): with two or more governed towns, your
+  workers are shared out between them, so a new town is worked by its own people at once. Each governed town wants its
+  focus's workers (below), and is short by that less the workers in it (one on its way there counts for it). Every 10
+  seconds (`StaffTicks`) the town short by the most (not one with danger by its hall, nor one workers lately failed to
+  reach) takes workers from the town short by the least, while the two differ by at least 2 (`StaffGap`): half the
+  difference, at most 4 at a time (`StaffMoves`). Only automatic workers that gather or have nothing to do go (not
+  builders, farmers, haulers or those on supply duty, nor ones you hold, taking cover, called to arms or sent to work
+  yourself), nearest that town first. Each walks to the town's hall and, once within 24 columns of it, finds work there
+  as any automatic worker would. One that stops short (no way there) or is still walking after 3 minutes looks for work
+  where it is, and no worker is sent to that town for 5 minutes; one that meets danger on the way takes cover. Any order
+  of yours ends its walk. The unit panel says "on its way to work in another of your towns". With one governed town
+  nothing is sent anywhere. The numbers are first guesses for playtesting.
   The hall trains workers up to 30
-  (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
+  (Growth), 15 (Army) or 20 (Defence); with two or more governed towns, your workers may grow to what they all
+  want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
   waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
