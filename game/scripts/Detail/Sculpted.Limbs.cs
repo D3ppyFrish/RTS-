@@ -14,6 +14,7 @@ namespace Rts.Game.Detail;
 /// <item>everything further to the side than the body is wide (<see cref="Limbs.Width"/> of its height), and not
 /// behind the back, is an arm if it reaches up between the hands and the neck: grown from there along what
 /// touches it, so a spear to the ground, a staff over the head or a shield goes with its hand;</item>
+/// <item>legs standing apart are grown first, up from the feet to the hips, so a wide stance is not taken for arms;</item>
 /// <item>above the neck the head, below the hips each leg, if the legs stand apart (a robe or a tail stays with
 /// the body); the rest the body.</item>
 /// </list>
@@ -32,6 +33,8 @@ public static partial class Sculpted
         public float Hand = 0.30f;
         /// <summary>How far behind the middle of the head the back is: what is further back (a quiver, a pack, a cape) stays with the body.</summary>
         public float Back = 0.11f;
+        /// <summary>The weapon arm, when reach alone picks wrong (a big shield reaching as far as the sword): true for the arm on the file's low x side.</summary>
+        public bool? WeaponLowX;
     }
 
     /// <summary>Models drawn as one piece: beasts, riders on their mounts, fliers, machines; the treant, a tree.</summary>
@@ -50,6 +53,10 @@ public static partial class Sculpted
         ["ogre_brute"] = new Limbs { Width = 0.2f },
         ["ogre_hurler"] = new Limbs { Width = 0.17f },
         ["troll"] = new Limbs { Width = 0.16f },
+        ["knight"] = new Limbs { WeaponLowX = true },
+        ["elves/worker"] = new Limbs { WeaponLowX = true },
+        ["reptilians/worker"] = new Limbs { WeaponLowX = true },
+        ["enchanter"] = new Limbs { WeaponLowX = false },
     };
 
     /// <summary>Where an imported model comes from, kept so it can be cut into limbs once the rigs are made.</summary>
@@ -170,14 +177,44 @@ public static partial class Sculpted
         var part = new sbyte[g.Cells.Length];
         Array.Fill(part, NoPart);
         bool Side(int x, int z) => MathF.Abs(x - cx) > width && z >= back;
-        // Arms: grown from what is to the side between the hands and the neck, along what touches it to the side.
         var queue = new Queue<int>();
+        // Legs standing wide are further to the side than the body is wide too: grown up from the feet to the hips
+        // first, so an arm grown down through its hand stops at them rather than taking the leg with it.
+        if (legs)
+        {
+            float spread = 1.8f * width;
+            int ground = lo + Math.Max(2, (int)(0.04f * h));
+            for (int z = 0; z < nz; z++)
+            for (int y = lo; y <= ground && y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                int k = x + nx * (y + ny * z);
+                if (g.Cells[k] == 0 || MathF.Abs(x - cx) > spread) continue;
+                part[k] = x < cx ? LegL : LegR;
+                queue.Enqueue(k);
+            }
+            while (queue.Count > 0)
+            {
+                int k = queue.Dequeue();
+                int x = k % nx, y = k / nx % ny, z = k / (nx * ny);
+                for (int d = 0; d < 6; d++)
+                {
+                    int ax = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ay = y + (d == 2 ? 1 : d == 3 ? -1 : 0), az = z + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                    if (ax < 0 || ay < 0 || az < 0 || ax >= nx || ay >= ny || az >= nz || ay >= hip) continue;
+                    int j = ax + nx * (ay + ny * az);
+                    if (part[j] != NoPart || g.Cells[j] == 0 || MathF.Abs(ax - cx) > spread || (ax < cx) != (x < cx)) continue;
+                    part[j] = part[k];
+                    queue.Enqueue(j);
+                }
+            }
+        }
+        // Arms: grown from what is to the side between the hands and the neck, along what touches it to the side.
         for (int z = 0; z < nz; z++)
         for (int y = (int)MathF.Ceiling(hand); y < neck && y < ny; y++)
         for (int x = 0; x < nx; x++)
         {
             int k = x + nx * (y + ny * z);
-            if (g.Cells[k] == 0 || !Side(x, z)) continue;
+            if (g.Cells[k] == 0 || part[k] != NoPart || !Side(x, z)) continue;
             part[k] = x < cx ? ArmL : ArmR;
             queue.Enqueue(k);
         }
@@ -217,7 +254,7 @@ public static partial class Sculpted
             int p = part[x + nx * (y + ny * z)];
             if (p == ArmL || p == ArmR) reach[p] = MathF.Max(reach[p], new Vector2(y - shoulderY, z - cz).Length() + 0.25f * MathF.Abs(x - cx));
         });
-        sbyte weapon = reach[ArmR] >= reach[ArmL] ? ArmR : ArmL, free = weapon == ArmR ? ArmL : ArmR;
+        sbyte weapon = m.WeaponLowX is { } low ? (low ? ArmL : ArmR) : reach[ArmR] >= reach[ArmL] ? ArmR : ArmL, free = weapon == ArmR ? ArmL : ArmR;
         // Sculpt units: x and z from the middle of the file's grid, y from its lowest voxel (see Imported).
         float ox = nx / 2f, oz = nz / 2f;
         var roles = new List<Role>();

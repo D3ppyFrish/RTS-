@@ -203,6 +203,7 @@ public class AiSpellTests
         {
             int w = sim.SpawnUnit(0, "worker", hall.X + 4, hall.MaxZ + 12);
             sim.Schedule(0, new StanceCommand(0, new[] { w }, UnitStance.Hold));
+            sim.Schedule(0, new TakeCoverCommand(0, false)); // it stays standing between them (issue #439)
         }
         return (sim, shamans, foes);
     }

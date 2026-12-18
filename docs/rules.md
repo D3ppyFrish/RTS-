@@ -445,6 +445,22 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   dies, burns, is captured or the unit is given another order. Soldiers standing still fight the
   nearest enemy they see and answer anyone who hits them; workers fight only when ordered to. A soldier
   on a raid that is attacked drops the raid and fights back.
+- **Battle sense** (`CombatSystem.BattleSense.cs`, `BattleSenseTests`): a player's unit fighting on its own does not
+  simply take the nearest enemy it sees. It weighs each by its squared distance times weights that multiply: an enemy
+  it can hit from where it stands counts a quarter, one its role is strong against (the role table below) a half, one
+  down to a third of its hit points or less a half (finish it off), one that cannot fight back (a worker, a caravan, a
+  cart) three times, and one that has broken and runs four times (let it go); the lowest wins. So archers shoot the
+  spearmen before the riders bearing down on them, riders go for the archers, and soldiers fight soldiers before
+  workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
+  hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
+  they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
+  (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
+  enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4
+  columns straight away from it while it readies the next shot, then shoots again, keeping its orders (an
+  attack-move or patrol goes on afterwards). It does not step down or up more than a block, and does not skirmish
+  on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
+  at them. The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
@@ -1080,6 +1096,22 @@ its commands played back ends the same. An order of the player's always comes fi
   A ruin is forgotten when someone builds on its spot, when it is no longer yours to build, after 10
   minutes without being rebuilt (a crater where it stood, say), or when you turn rebuild orders off. Without
   automatic workers the rubble stays until you clear it yourself.
+- **Take cover** (issue #439, `TakeCoverCommand`, the Take cover button of the work priorities menu,
+  `AutomationSystem.Cover.cs`): on from the start for every player, computer players too. Once a second an automatic
+  worker (not one the player holds, not aboard a ship, not running away, not called to arms by a bell) looks for
+  danger: an enemy fighter the player can see within 10 columns and 6 levels of it (`DangerRadius`, `DangerHeight`;
+  not workers, caravans, carts, wild game, beaten monsters or a neutral city-state's guards; a wild monster counts only
+  while it is going after something, so a pack at home by its den is left be).
+  Finding one, it drops its job, keeps what it carries, and walks to the player's nearest finished storage building
+  (a town hall or a storehouse) with no danger within 10 columns of it, and waits there, **taking cover**. Once no
+  danger has been near it, nor near the place it ran from, for 10 seconds (`AllClearTicks`), it goes back to work by
+  itself; after a minute under cover (`MaxCoverTicks`) it goes back once none has been near it alone, and keeps away
+  from the place it ran from for a minute. A shelter that comes under attack sends it on to the next safe one (at most every 3 seconds); with nowhere
+  safe it carries on as it would have. While take cover is on, automation sends no worker to a site, farm, smelter,
+  workshop, storehouse or quarry with a danger within 10 columns of it, nor to gather within 10 columns of one. Any
+  order of the player's ends a worker's cover, and a worker the player sends to work stays at that work whatever
+  danger comes, until it is done. Turning take cover off sends every worker taking cover back to work. The unit panel
+  says "taking cover at the town hall until it is safe". All numbers are first guesses.
 - **Supply rules** (`SupplyCommand`, the Keep stocked buttons of a selected storehouse or town hall,
   `EconomySystem.Supply.cs`): a storage building of yours can be told how much of each good to keep (25,
   50, 100 or 200 from the buttons; up to 500). Workers on supply duty there fetch the good it is shortest
@@ -1125,6 +1157,21 @@ its commands played back ends the same. An order of the player's always comes fi
   facings). It pays only out of what you can spare: 100 wood, and for stone 60 stone, stay in hand after each
   column, so it never saves up for the wall and what the town needs comes first. Stone needs masonry, which stays
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
+  **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
+  its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
+  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
+  smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
+  smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
+  and smelters. The hall is always worth growing (a great hall, then a castle keep); a house only while fewer than
+  8 places are free in your housing; a farm while every farm place is worked; a barracks under Army or Defence, or
+  for a Growth governor in On mode keeping its guard; a storehouse under Defence or once you have seen an enemy
+  building; a smelter while 40 iron ore waits in store. Of a kind, the one nearest the hall goes first; one with no
+  room to grow is passed over, and a tier you lack the tech for (masonry for a manor or a castle keep) waits. In
+  Zones mode the grown building must stay wholly inside a zone of its kind (the hall needs none), and in any mode
+  nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
+  wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
+  upgrade. All numbers are first guesses for playtesting.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
@@ -1272,6 +1319,14 @@ give, right after automation each tick, so a replay gives the same orders again.
   (aggressive, hold or retreat), and when to fall back: once its hit points are down to that many percent of the
   most it has had since its goal was set (0, the default, never), it walks home to its nearest town hall without
   fighting, and goes out again once it has 90% of its (new) full strength.
+- **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`): once a second an army going about a goal sizes up
+  the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters, beaten or
+  running units, workers, caravans or carts) against its main body, each unit weighing its hit points times the damage
+  it deals a second (`Power`). Outmatched two to one or worse (`OutmatchedPercent`), it does not throw its soldiers
+  away: it falls back home without fighting, as on a fall back, and waits there at least 30 seconds (`RegroupSeconds`)
+  and until it has 90% of its full strength, while reinforcements rallied to it walk out to it; then it goes out
+  again. An army called to charge is committed and fights on whatever the odds, until it is given a new goal or called
+  home. The selection panel shows "outmatched: falling back to regroup". The numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body and walks home to the town hall
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
@@ -4699,6 +4754,12 @@ researched are passed over, and the cost is not checked (you may save up). The s
 to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
+`EconomySystem.IdleBuildings` (issue #448) lists a player's buildings that train units and stand idle: finished,
+training nothing, not on repeat (automation keeps those going, see Repeat under Automation), not marked to be
+salvaged, and with at least one unit there the player could queue, cost aside (unlocked for their faction, not a
+hero already taken), so a siege workshop before Smelting does not count. Buildings a governor runs are left out:
+a town hall with a governor, and any building within 48 columns (`AutomationSystem.GovernFar`) of one, since that
+town is handed off. `EventTests` checks the list.
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
 caravan, leaving out beaten monsters not yet ridden or recruited, the town's defenders and the scouts.
 `CombatSystem.Scouts` lists the scouts: the player's combat units exploring or patrolling an area (see
@@ -4709,7 +4770,8 @@ called to arms. Any other order takes a defender off the hall and back into the 
 
 In the game (`game/scripts/Alerts.cs`), under the top bar on the left, the Idle workers button shows how
 many of your workers are idle; each click (or the . key) selects the next one and moves the camera to
-it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all,
+it. Under it, while you have any, the Idle buildings button shows how many of your buildings could train
+but train nothing; each click (or Shift+.) selects the next one and moves the camera to it. Under those the Army button shows how many combat units you have; a click (or F2) selects them all,
 leaving the town guard out, so the soldiers you set to defend a town stay home when you send the army off.
 Once you have any, the Town guard button under it shows how many; a click (or Shift+F2) selects them.
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings

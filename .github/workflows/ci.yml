@@ -6,6 +6,12 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+# A newer push to the same PR (or to develop) cancels the older run, queued or running: with many PRs in
+# flight, superseded runs used to hold the 20 free runners for hours. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   GODOT_VERSION: 4.7.2-stable
 
@@ -63,30 +69,22 @@ jobs:
           path: build/ai-matches
           retention-days: 7
 
-  ui-list:
-    name: Find UI screenshot tests
-    runs-on: ubuntu-24.04
-    outputs:
-      scripts: ${{ steps.find.outputs.scripts }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: List the UI scripts, leaving out any with a CI skip line
-        id: find
-        run: |
-          names=$(grep -L '^# CI: skip' scripts/ui-*.sh | sed 's|scripts/||; s|\.sh$||' | sort)
-          echo "$names"
-          echo "scripts=$(echo "$names" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
-
-  # One job per UI script, all at once. A new scripts/ui-*.sh is picked up without editing this file;
-  # add a "# CI: skip" line to its header to leave it out.
+  # The UI scripts, a shard of them per job, one after another on the same runner (scripts/ci-ui-shard.sh deals
+  # every scripts/ui-*.sh round the shards by name and runs this job's share). One job per script (about 150 jobs
+  # a run) cost a Godot install and a fresh game build each, and with several PRs open the runs queued for hours
+  # behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up without editing this file; add a
+  # "# CI: skip" line to its header to leave it out. For more or fewer shards, change the list below. The shards
+  # wait for no other job: jobs start in the order they were queued, so a shard made only after the simulation
+  # tests (20 minutes and more, and they almost never fail) or after a job that lists the scripts starts that
+  # much later.
   ui-script:
-    name: UI ${{ matrix.script }}
+    name: UI shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    needs: [test, ui-list]
+    timeout-minutes: 300
     strategy:
-      fail-fast: false # every script reports, not just the first to fail
+      fail-fast: false # every shard reports, not just the first to fail
       matrix:
-        script: ${{ fromJSON(needs.ui-list.outputs.scripts) }}
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -99,41 +97,59 @@ jobs:
           key: godot-${{ env.GODOT_VERSION }}-mono-linux
       - name: Install Godot and a virtual screen
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6
+          # The runner image has these already; apt is only a fallback, because "apt-get update" fails the job
+          # whenever one of the image's other package sources (packages.microsoft.com) answers 403.
+          pkgs="xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6"
+          missing=""
+          for p in $pkgs; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'ok installed' || missing="$missing $p"
+          done
+          if [ -n "$missing" ]; then
+            echo "Installing:$missing"
+            for attempt in 1 2 3; do
+              sudo apt-get update -qq || echo "apt-get update had errors; installing from the lists there are"
+              sudo apt-get install -y -qq $missing && break
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 20
+            done
+          fi
           GODOT_DIR="$HOME/godot" BIN_DIR="$HOME/.local/bin" bash scripts/setup.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Run ${{ matrix.script }}.sh with scripted input
-        run: bash scripts/${{ matrix.script }}.sh build/ui/${{ matrix.script }}
+      - name: Build the game and import its assets once for the shard
+        run: |
+          dotnet build game/Game.csproj -v q -nologo
+          godot --headless --path game --import >/dev/null 2>&1 || true
+      - name: Run the shard's UI scripts with scripted input
+        run: bash scripts/ci-ui-shard.sh build/ui --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
         with:
-          name: ui-${{ matrix.script }}-${{ github.sha }}
+          name: ui-shard-${{ matrix.shard }}-${{ github.sha }}
           path: build/ui
           retention-days: 3
 
   # Keeps one "UI screenshot test" check that passes only when every UI script passed, and gathers their
-  # screenshots into one ui-screenshots-<sha> artifact, one folder per script.
+  # screenshots into one ui-screenshots-<sha> artifact, one folder per script. Not run for a cancelled run, so a
+  # run a newer push replaced leaves nothing in the queue.
   ui-screenshots:
     name: UI screenshot test
     runs-on: ubuntu-24.04
-    needs: [ui-list, ui-script]
-    if: always()
+    needs: ui-script
+    if: ${{ !cancelled() }}
     steps:
       # Screenshots are about 30 MB a run: kept three days, long enough to look at a PR's.
       - uses: actions/upload-artifact/merge@v4
-        if: needs.ui-script.result != 'skipped'
         continue-on-error: true
         with:
           name: ui-screenshots-${{ github.sha }}
-          pattern: ui-*-${{ github.sha }}
+          pattern: ui-shard-*-${{ github.sha }}
           delete-merged: true
           retention-days: 3
       - name: Every UI script passed
         run: |
-          echo "find: ${{ needs.ui-list.result }}, scripts: ${{ needs.ui-script.result }}"
-          [ "${{ needs.ui-list.result }}" = success ] && [ "${{ needs.ui-script.result }}" = success ]
+          echo "UI shards: ${{ needs.ui-script.result }}"
+          [ "${{ needs.ui-script.result }}" = success ]
 
   windows-build:
     name: Windows build

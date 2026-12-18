@@ -512,6 +512,7 @@ public partial class PlayerControl : Node
             case Key.V: CycleStance(); break;
             case Key.K when key.ShiftPressed: ToggleLadder(); break;
             case Key.K: ToggleTechTree(); break;
+            case Key.Period when key.ShiftPressed: SelectNextIdleBuilding(); break;
             case Key.Period: SelectNextIdleWorker(); break;
             case Key.F2 when key.ShiftPressed: SelectTownGuard(); break;
             case Key.F2 when key.CtrlPressed: SelectScouts(); break;
@@ -1444,6 +1445,13 @@ public partial class PlayerControl : Node
     public void ToggleAutoAll()
     {
         _sim.Schedule(_sim.Tick, new AutomateAllCommand(LocalPlayer, !_sim.Economy.AutoWorkers(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Your automatic workers take cover from danger, or no longer (see <see cref="TakeCoverCommand"/>).</summary>
+    public void ToggleTakeCover()
+    {
+        _sim.Schedule(_sim.Tick, new TakeCoverCommand(LocalPlayer, !_sim.Automation.TakesCover(LocalPlayer)));
         Changed?.Invoke();
     }
 
@@ -2808,6 +2816,28 @@ public partial class PlayerControl : Node
         var one = new List<int> { ids[next % ids.Count] };
         SetSelection(one);
         CentreOn(one);
+    }
+
+    /// <summary>
+    /// Selects your next building that could train but trains nothing and centres the camera on it: the one after
+    /// the building selected now, in id order, or the first (see <see cref="EconomySystem.IdleBuildings"/>).
+    /// </summary>
+    public void SelectNextIdleBuilding()
+    {
+        var ids = _sim.Economy.IdleBuildings(LocalPlayer);
+        if (ids.Count == 0) return;
+        int next = 0;
+        if (SelectedBuilding != 0)
+        {
+            next = ids.Count;
+            for (int k = 0; k < ids.Count && next == ids.Count; k++)
+                if (ids[k] > SelectedBuilding) next = k;
+        }
+        var b = _sim.Buildings.Get(ids[next % ids.Count]);
+        if (b == null) return;
+        if (EmpireOpen) EmpireOpen = false; // out of the way of the building
+        LookAt((b.X + b.MaxX) / 2, b.Y, (b.Z + b.MaxZ) / 2);
+        SelectBuilding(b.Id);
     }
 
     /// <summary>
@@ -4459,6 +4489,7 @@ public partial class PlayerControl : Node
                $"falling_trees={_sim.Physics.FallingTrees.Count} aimed_felled={_sim.Physics.AimedLanded} tree_crushed={_sim.Physics.TreeCrushed} " +
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
+               $"take_cover={(_sim.Automation.TakesCover(LocalPlayer) ? 1 : 0)} covering={OwnCovering()} " +
                $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
                $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} " +
                $"houses={OwnKind(BuildingKind.House)} quarries={OwnKind(BuildingKind.Quarry)} " +
@@ -4511,7 +4542,7 @@ public partial class PlayerControl : Node
                $"guards_owner={(town != null && town.Guards.Any() ? u.Owner[u.IndexOf(town.Guards.First())] : -1)} tribute={town?.Caravans.Count ?? 0} " +
                $"pool={town?.Ready ?? 0} caravans={caravans} auto_caravans={autoCaravans} trading={trading} markets={markets} mercs={mercs} " +
                $"bridge={(town?.HasBridge == true ? 1 : 0)} tolls={town?.Tolls ?? 0} feud={town?.FeudWith(LocalPlayer) ?? 0} " +
-               $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
+               $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} idle_buildings={_sim.Economy.IdleBuildings(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
                $"scouts={_sim.Combat.Scouts(LocalPlayer).Count} exploring={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.Explore)} " +
                $"patrolling_area={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.PatrolArea)} area_preview={_areaPreview.Count} selected_scouts={own.Count(id => _sim.Combat.Scouting(u.IndexOf(id)))} " +
                $"selected_workers={_selected.Count(id => u.IndexOf(id) is int k && k >= 0 && _sim.Content.Units[u.Def[k]].Role == UnitRole.Worker)} camera={cam.X},{cam.Z} " +
@@ -4767,6 +4798,16 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Your ruins that rebuild orders will put back.</summary>
+    /// <summary>Your workers taking cover now (see <see cref="TakeCoverCommand"/>).</summary>
+    private int OwnCovering()
+    {
+        int n = 0;
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == LocalPlayer && _sim.Automation.TakingCover(u.Id[i], out _)) n++;
+        return n;
+    }
+
     private int OwnRuins()
     {
         int n = 0;

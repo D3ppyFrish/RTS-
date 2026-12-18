@@ -1999,6 +1999,7 @@ public partial class Hud : CanvasLayer
         int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
         string state = army.State switch
         {
+            ArmyState.FallingBack when army.RegroupUntil > 0 => ", outmatched: falling back to regroup",
             ArmyState.FallingBack => ", falling back to heal",
             ArmyState.Retreating => ", retreated home",
             _ => "",
@@ -4496,6 +4497,8 @@ public partial class Hud : CanvasLayer
     {
         if (u.Subdued[i]) return u.Owner[i] == PlayerControl.LocalPlayer ? "beaten: ride it or recruit it (below)" : "beaten";
         if (u.Rout[i] > 0) return "running away (broken)";
+        if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
+            return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
