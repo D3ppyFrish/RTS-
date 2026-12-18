@@ -1,0 +1,1162 @@
+using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Godot;
+
+namespace Rts.Game.Detail;
+
+/// <summary>
+/// How rigged units move (see <see cref="Skeleton"/>): units whose arms bend at the elbow and wrist and whose legs
+/// bend at the knee. What a unit is doing (<see cref="Motion"/>) is turned into a pose it aims for
+/// (<see cref="AimSkel"/>, a <see cref="Pose"/>), which says where things go rather than how each joint is turned:
+/// where each hand is from its shoulder and which way the thing in it points, where each foot is on the ground,
+/// how the hips, chest and head are turned. The pose it is drawn in follows on a spring per number, as for the
+/// stiff models (<see cref="Puppet"/>), and the joints are then worked out from it (<see cref="PlaceSkel"/>): an arm
+/// or a leg is two bones of fixed lengths between the shoulder and the hand, or the hip and the foot, so the elbow
+/// or the knee goes where it must (<see cref="Solve"/>). Feet therefore stay where they are put while the body
+/// lunges, sinks or leans over them, a sword's point leads its cut, and a shield comes up square.
+/// </summary>
+public partial class DetailedUnits
+{
+    /// <summary>An arm or a leg as the model stands (metres): its joints, its bones' lengths and how they lie.</summary>
+    private struct Limb
+    {
+        public Vector3 Root, Mid, End;
+        public float L1, L2;
+        /// <summary>The bones' own axes as it stands (along the bone, the hinge, across), turned back: see <see cref="Frame"/>.</summary>
+        public M3 UpperRest, LowerRest;
+        /// <summary>For an arm: the way the hand is from the shoulder as it stands, as a pose gives it.</summary>
+        public float Pitch, Spread, Reach;
+        /// <summary>
+        /// For an arm: the way its hand lies from its shoulder as it stands, and how far round that line its elbow is
+        /// from where an elbow would be of itself (radians, see <see cref="ArmPole"/>). Near how it stands the arm keeps
+        /// that turn, so a unit standing still stands exactly as it was modelled.
+        /// </summary>
+        public Vector3 Way0;
+        public float Swivel0;
+        public int Upper, Lower, Hand;
+    }
+
+    /// <summary>A rigged model's bones, ready to pose.</summary>
+    private sealed class Skel
+    {
+        public Vector3 Centre, Waist, Neck;
+        public int Pelvis, Chest, Head;
+        public Limb[] Arm = new Limb[2], Leg = new Limb[2];
+        public bool[] HasArm = new bool[2];
+        public bool HasLegs;
+        /// <summary>The side (0 towards -x, 1 towards +x) of the weapon arm, of the arm with a shield (-1 for none), and of the leg that leads the walk.</summary>
+        public int Weapon, Shield = -1, Lead;
+        public Held[] Item = new Held[2];
+        public Vector3[] ItemAxis = new Vector3[2];
+        /// <summary>How far a rod reaches from its grip, and how tall the model stands (metres).</summary>
+        public float[] ItemReach = new float[2];
+        public float Height;
+        public float LegLength, ArmLength;
+        /// <summary>The bone above each part's, as a part (-1 for the hips).</summary>
+        public int[] Above = Array.Empty<int>();
+        public RigBone[] BoneOf = Array.Empty<RigBone>();
+        /// <summary>Half the distance between its feet as it stands.</summary>
+        public float Stance;
+    }
+
+    private static float SideOf(int side) => side == 0 ? -1f : 1f;
+
+    private static Skel MakeSkel(Skeleton s)
+    {
+        const float u = Sculpt.UnitSize;
+        var sk = new Skel
+        {
+            Waist = s.Waist * u, Neck = s.Neck * u, Centre = (s.Hip[0] + s.Hip[1]) / 2f * u,
+            Pelvis = s.Part[(int)RigBone.Pelvis], Chest = s.Part[(int)RigBone.Chest], Head = s.Part[(int)RigBone.Head],
+            Weapon = s.Weapon, Item = s.Item, HasLegs = s.HasLeg[0] && s.HasLeg[1], BoneOf = s.BoneOf, Height = s.Height * u,
+        };
+        sk.Above = new int[s.BoneOf.Length];
+        for (int p = 0; p < sk.Above.Length; p++)
+        {
+            var up = s.BoneOf[p];
+            if (up == RigBone.Pelvis) { sk.Above[p] = -1; continue; }
+            do up = Skeleton.Parent(up); while (s.Part[(int)up] < 0);
+            sk.Above[p] = s.Part[(int)up];
+        }
+        for (int side = 0; side < 2; side++)
+        {
+            float x = SideOf(side);
+            sk.HasArm[side] = s.HasArm[side];
+            sk.ItemAxis[side] = s.ItemAxis[side];
+            sk.ItemReach[side] = s.ItemReach[side] * u;
+            // A shield's face is the side of it away from the body.
+            if (s.Item[side] == Held.Shield && sk.ItemAxis[side].Dot(new Vector3(x, 0f, 0.5f)) < 0f) sk.ItemAxis[side] = -sk.ItemAxis[side];
+            if (s.HasArm[side])
+            {
+                int b = (int)RigBone.UpperArmL + 3 * side;
+                var arm = new Limb
+                {
+                    Root = s.Shoulder[side] * u, Mid = s.Elbow[side] * u, End = s.Wrist[side] * u,
+                    Upper = s.Part[b], Lower = s.Part[b + 1], Hand = s.Part[b + 2],
+                };
+                var d = (arm.End - arm.Root).Normalized();
+                var own = Across(ArmPole(x, d, 0f), d, new Vector3(x, 0f, -0.3f));
+                var bent = Measure(ref arm, own, 0.12f);
+                arm.Way0 = d;
+                arm.Swivel0 = MathF.Atan2(d.Dot(own.Cross(bent)), own.Dot(bent));
+                arm.Spread = MathF.Asin(Math.Clamp(x * d.X, -1f, 1f));
+                arm.Pitch = MathF.Atan2(-d.Z, -d.Y);
+                // An arm held up is up by way of the front, not swung round behind.
+                if (arm.Pitch > 1.2f) arm.Pitch -= MathF.Tau;
+                arm.Reach = (arm.End - arm.Root).Length() / (arm.L1 + arm.L2);
+                sk.Arm[side] = arm;
+                sk.ArmLength = Math.Max(sk.ArmLength, arm.L1 + arm.L2);
+                if (s.Item[side] == Held.Shield && sk.Shield < 0) sk.Shield = side;
+            }
+            if (sk.HasLegs)
+            {
+                int b = (int)RigBone.ThighL + 2 * side;
+                var leg = new Limb
+                {
+                    Root = s.Hip[side] * u, Mid = s.Knee[side] * u, End = s.Ankle[side] * u,
+                    Upper = s.Part[b], Lower = s.Part[b + 1], Hand = -1,
+                };
+                // Boots under a robe: one bone from the hip.
+                if (leg.Upper < 0) leg.Mid = (leg.Root + leg.End) / 2f;
+                // A knee bends forward whichever way the model's own happens to lean.
+                Measure(ref leg, new Vector3(x * 0.12f, 0f, 1f), float.PositiveInfinity);
+                leg.Way0 = (leg.End - leg.Root).Normalized();
+                sk.Leg[side] = leg;
+                sk.LegLength = Math.Max(sk.LegLength, leg.L1 + leg.L2);
+            }
+        }
+        // The walk leads with the leg opposite the weapon, so its arm swings forward with that leg's stride.
+        sk.Lead = 1 - sk.Weapon;
+        if (sk.HasLegs) sk.Stance = Math.Abs(sk.Leg[1].End.X - sk.Leg[0].End.X) / 2f;
+        if (sk.Shield == sk.Weapon) sk.Shield = -1;
+        return sk;
+    }
+
+    /// <summary>
+    /// The lengths of a limb's bones and their axes as it stands. Its hinge is the one it is already bent about if it
+    /// is bent by more than <paramref name="bent"/> of its length, else the one <paramref name="pole"/> gives.
+    /// Returns the way its middle joint is bent, square to the line from its root to its end.
+    /// </summary>
+    private static Vector3 Measure(ref Limb l, Vector3 pole, float bent)
+    {
+        l.L1 = Math.Max(1e-4f, (l.Mid - l.Root).Length());
+        l.L2 = Math.Max(1e-4f, (l.End - l.Mid).Length());
+        var along = (l.End - l.Root).Normalized();
+        var off = l.Mid - l.Root - along * (l.Mid - l.Root).Dot(along);
+        var perp = off.Length() > bent * (l.L1 + l.L2) ? off.Normalized() : Across(pole, along, Vector3.Up);
+        var n = along.Cross(perp).Normalized();
+        l.UpperRest = Frame((l.Mid - l.Root) / l.L1, n).T();
+        l.LowerRest = Frame((l.End - l.Mid) / l.L2, n).T();
+        return perp;
+    }
+
+    /// <summary>A bone's axes as columns: along it (<paramref name="d"/>), its hinge (<paramref name="n"/>, made square to it), and across.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static M3 Frame(Vector3 d, Vector3 n)
+    {
+        n -= d * n.Dot(d);
+        float len = n.Length();
+        n = len > 1e-5f ? n / len : Across(Vector3.Forward, d, Vector3.Up);
+        return M3.Cols(d, n, d.Cross(n));
+    }
+
+    /// <summary>The part of <paramref name="pole"/> square to <paramref name="along"/>, a unit long; of <paramref name="other"/> where the pole lies along it.</summary>
+    private static Vector3 Across(Vector3 pole, Vector3 along, Vector3 other)
+    {
+        var p = pole - along * pole.Dot(along);
+        float len = p.Length();
+        if (len < 0.25f)
+        {
+            var q = other - along * other.Dot(along);
+            p += q * ((0.25f - len) * 4f);
+            len = p.Length();
+            if (len < 1e-5f) return along.Cross(Vector3.Right).Normalized();
+        }
+        return p / len;
+    }
+
+    /// <summary>
+    /// Which way an elbow points (the chest's frame) for an arm on the side <paramref name="x"/> (-1 or 1) reaching
+    /// along <paramref name="along"/>: down, back and out with the arm low, forward and out with it overhead;
+    /// <paramref name="raise"/> lifts it out to the side (1: level with the shoulder).
+    /// </summary>
+    private static Vector3 ArmPole(float x, Vector3 along, float raise)
+    {
+        float up = Mathf.SmoothStep(0.1f, 0.85f, along.Y);
+        var pole = new Vector3(x * Mix(0.35f, 0.7f, up), Mix(-0.75f, 0.15f, up), Mix(-0.55f, 0.6f, up));
+        if (raise != 0f) pole += new Vector3(x * 0.8f, 0.7f, -0.25f) * raise;
+        return pole;
+    }
+
+    /// <summary>
+    /// A limb of two bones <paramref name="l1"/> and <paramref name="l2"/> long reaching <paramref name="to"/> from its
+    /// root, its middle joint bent towards <paramref name="pole"/> (<paramref name="other"/> where the pole lies along
+    /// it): the way each bone lies and the hinge between them. A place out of reach is reached towards.
+    /// </summary>
+    private static void Solve(Vector3 to, float l1, float l2, Vector3 pole, Vector3 other, out Vector3 d1, out Vector3 d2, out Vector3 n)
+    {
+        float dist = to.Length();
+        var along = dist > 1e-6f ? to / dist : Vector3.Down;
+        dist = Math.Clamp(dist, MathF.Abs(l1 - l2) + 0.02f * (l1 + l2), (l1 + l2) * 0.999f);
+        var perp = Across(pole, along, other);
+        float a = (l1 * l1 - l2 * l2 + dist * dist) / (2f * dist);
+        float b = MathF.Sqrt(MathF.Max(0f, l1 * l1 - a * a));
+        var mid = along * a + perp * b;
+        d1 = mid / l1;
+        d2 = (along * dist - mid) / l2;
+        n = along.Cross(perp);
+    }
+
+    /// <summary>
+    /// A pose of a rigged unit: where its feet, hands and what they hold go, and how its hips, chest and head are
+    /// turned (radians, metres). An arm is given by the way its hand lies from its shoulder, as for the stiff models
+    /// (pitch: 0 hanging, negative forward, -pi/2 level, -pi overhead; spread out to its own side; sweep round the
+    /// body, towards its own side or, negative, across the chest), how far of the arm's length the hand is out
+    /// (reach), how far its elbow is lifted out to the side, and, as far as it is aimed (0: as the forearm carries
+    /// it), the pitch and yaw of the thing in its hand (pitch as for the arm; yaw towards its own side).
+    /// A is the free arm and the leg that leads the walk, B the weapon arm and the other leg.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Pose
+    {
+        /// <summary>Each foot from where it stands at rest, in the unit's own frame: out to its side, up, forward.</summary>
+        public float FootAX, FootAY, FootAZ, FootBX, FootBY, FootBZ;
+        /// <summary>How far its legs are off the ground and hang from the hips instead (dying), then each leg's swing, spread and how far its knee is bent.</summary>
+        public float Loose, LegA, LegB, LegSpread, KneeA, KneeB;
+        /// <summary>The chest about the waist (forward, turned towards +x, tilted) and the hips about their middle.</summary>
+        public float Lean, Twist, Roll, HipLean, HipTwist, HipRoll;
+        public float Nod, Turn, Tilt;
+        public float ArmA, SpreadA, SweepA, ReachA, ElbowA, AimA, BladeA, YawA;
+        public float ArmB, SpreadB, SweepB, ReachB, ElbowB, AimB, BladeB, YawB;
+        /// <summary>The hips moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
+        public float X, Y, Z, Yaw;
+        public const int Count = 41;
+        public const int Body = 12, Head = 18, Arms = 21, Root = 37;
+    }
+
+    private static void Follow(Puppet p, ref Pose want, in Feel feel, float dt)
+    {
+        var at = MemoryMarshal.CreateSpan(ref p.Pose.FootAX, Pose.Count);
+        var vel = MemoryMarshal.CreateSpan(ref p.PoseVel.FootAX, Pose.Count);
+        var to = MemoryMarshal.CreateSpan(ref want.FootAX, Pose.Count);
+        for (int k = 0; k < Pose.Count; k++)
+        {
+            float omega, damp;
+            if (k < Pose.Body) (omega, damp) = (feel.Legs, feel.LegsDamp);
+            else if (k < Pose.Head) (omega, damp) = (feel.Body, feel.BodyDamp);
+            else if (k < Pose.Arms) (omega, damp) = (feel.Head, feel.HeadDamp);
+            else if (k < Pose.Root) (omega, damp) = (feel.Arms, feel.ArmsDamp);
+            else (omega, damp) = (feel.Root, feel.RootDamp);
+            Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
+        }
+    }
+
+    // ---- The walk ----------------------------------------------------------------------------------------
+
+    /// <summary>The ground a whole cycle of both legs covers, in leg lengths, at a walk and at a run.</summary>
+    private const float WalkStride = 1.6f, RunStride = 3.3f;
+
+    /// <summary>
+    /// How a rigged unit's legs go at a speed (metres a second): the ground covered by a whole cycle of both legs, the
+    /// share of it each foot is on the ground, and how much of a run it is (0 a walk, 1 a run). Short legs take
+    /// quick short steps; faster, the stride lengthens and the feet leave the ground between steps.
+    /// </summary>
+    private static (float Stride, float Contact, float Run) GaitAt(Skel sk, float speed)
+    {
+        float leg = Math.Max(0.05f, sk.LegLength);
+        float run = Mathf.SmoothStep(0.45f, 1.05f, speed / MathF.Sqrt(9.8f * leg));
+        return (leg * Mix(WalkStride, RunStride, run), Mix(0.56f, 0.3f, run), run);
+    }
+
+    /// <summary>
+    /// Where a foot is <paramref name="u"/> (0..1) of the way through its cycle, from where it stands at rest: on the
+    /// ground and carried back under the body for the first <paramref name="contact"/> of it, at the speed the ground
+    /// goes by, so it does not slide; then lifted and swung forward, leaving and meeting the ground at that same speed.
+    /// </summary>
+    private static (float Up, float Forward) Step(float u, float stride, float contact, float lift)
+    {
+        float travel = contact * stride, front = 0.45f * travel, back = front - travel;
+        if (u < contact) return (0f, front - u * stride);
+        float t = (u - contact) / (1f - contact);
+        // Leaving and landing at the ground's speed: a curve from the toe-off to the next footfall with that slope at both ends.
+        float m = -stride * (1f - contact), t2 = t * t, t3 = t2 * t;
+        float z = (2f * t3 - 3f * t2 + 1f) * back + (t3 - 2f * t2 + t) * m + (-2f * t3 + 3f * t2) * front + (t3 - t2) * m;
+        // Up quickly behind (the heel kicked up), down gently in front.
+        float h = MathF.Sin(MathF.PI * MathF.Pow(t, 0.8f));
+        return (lift * h * h, z);
+    }
+
+    // ---- The pose a rigged unit aims for -----------------------------------------------------------------
+
+    /// <summary>An arm in a blow: the way the hand lies from the shoulder, how far out, and the thing in the hand (NaN: as the arm carries it).</summary>
+    private readonly record struct ArmAt(float Pitch, float Spread, float Sweep, float Reach = 0.85f, float Blade = float.NaN, float Yaw = 0f, float Elbow = 0f)
+    {
+        public static ArmAt Between(in ArmAt a, in ArmAt b, float t) => new(
+            Mix(a.Pitch, b.Pitch, t), Mix(a.Spread, b.Spread, t), Mix(a.Sweep, b.Sweep, t), Mix(a.Reach, b.Reach, t),
+            float.IsNaN(a.Blade) ? b.Blade : float.IsNaN(b.Blade) ? a.Blade : Mix(a.Blade, b.Blade, t),
+            Mix(a.Yaw, b.Yaw, t), Mix(a.Elbow, b.Elbow, t));
+    }
+
+    /// <summary>
+    /// A rigged unit's upper body in a blow, as if the weapon were in the hand on the +x side: the chest's twist
+    /// (positive drawing the weapon's shoulder back), lean and roll, the head's nod, the weapon arm and the free arm,
+    /// how far apart the feet stand fore and aft (in leg lengths), and the hips forward and up (in body heights).
+    /// </summary>
+    private struct Guard2
+    {
+        public float Twist, Lean, Roll, Nod;
+        public ArmAt W, F;
+        public float Feet, Z, Y;
+
+        public static Guard2 Between(in Guard2 a, in Guard2 b, float t) => new()
+        {
+            Twist = Mix(a.Twist, b.Twist, t), Lean = Mix(a.Lean, b.Lean, t), Roll = Mix(a.Roll, b.Roll, t), Nod = Mix(a.Nod, b.Nod, t),
+            W = ArmAt.Between(a.W, b.W, t), F = ArmAt.Between(a.F, b.F, t),
+            Feet = Mix(a.Feet, b.Feet, t), Z = Mix(a.Z, b.Z, t), Y = Mix(a.Y, b.Y, t),
+        };
+    }
+
+    private static Guard2 G(float twist, float lean, ArmAt w, ArmAt f, float feet = 0.3f, float z = 0f, float y = 0f, float nod = 0f, float roll = 0f) =>
+        new() { Twist = twist, Lean = lean, Roll = roll, Nod = nod, W = w, F = f, Feet = feet, Z = z, Y = y };
+
+    private static ArmAt A(float pitch, float spread, float sweep, float reach = 0.85f, float blade = float.NaN, float yaw = 0f, float elbow = 0f) =>
+        new(pitch, spread, sweep, reach, blade, yaw, elbow);
+
+    /// <summary>
+    /// The three poses of a blow of <paramref name="style"/> for a rigged unit: standing ready between blows, wound up
+    /// for it, and as it lands. <paramref name="stroke"/> picks one of the style's strokes; a
+    /// <paramref name="finisher"/> is the heavy one that ends a fight.
+    /// </summary>
+    private static void Strokes(Strike style, int stroke, bool finisher, bool shield, out Guard2 ready, out Guard2 wound, out Guard2 hit)
+    {
+        Strokes(style, stroke, finisher, out ready, out wound, out hit);
+        if (!shield || style is not (Strike.Swing or Strike.Thrust or Strike.Throw or Strike.Jab)) return;
+        // A shield on the other arm is kept between its bearer and the foe, its face to the front: pushed out as the
+        // blow is wound up, and swung aside out of the blow's way as it lands.
+        ready.F = A(-1.05f, 0.05f, -0.40f, 0.58f, -MathF.PI / 2f, 0.1f);
+        wound.F = A(-1.15f, 0.10f, -0.30f, 0.68f, -MathF.PI / 2f, 0.25f);
+        hit.F = A(-0.75f, 0.45f, 0.35f, 0.55f, -MathF.PI / 2f, 1.0f);
+    }
+
+    private static void Strokes(Strike style, int stroke, bool finisher, out Guard2 ready, out Guard2 wound, out Guard2 hit)
+    {
+        switch (style)
+        {
+            case Strike.Swing:
+                // On guard: the blade up in front of it, the other hand out for balance.
+                ready = G(0.30f, 0.10f, A(-0.95f, 0.25f, 0.15f, 0.62f, -2.5f), A(-0.75f, 0.20f, -0.30f, 0.60f), 0.30f);
+                if (finisher)
+                {
+                    // Both hands to the hilt high over the head, up on its toes, then the whole body thrown down into it.
+                    wound = G(0.10f, -0.30f, A(-3.0f, 0.10f, -0.15f, 0.85f, -4.4f), A(-2.9f, 0.0f, -0.5f, 0.8f), 0.20f, -0.10f, 0.07f, -0.25f);
+                    hit = G(-0.15f, 0.52f, A(-0.85f, 0.0f, -0.25f, 0.95f, -0.9f), A(-0.8f, 0.0f, -0.5f, 0.85f), 0.60f, 0.22f, 0f, 0.2f);
+                }
+                else switch (stroke % 3)
+                {
+                    case 0:
+                        // A cut from high on the weapon's side down across the body.
+                        wound = G(0.80f, -0.06f, A(-2.5f, 0.55f, 0.6f, 0.6f, -4.1f, 0.5f), A(-1.0f, 0.30f, -0.30f, 0.7f), 0.32f, -0.05f);
+                        hit = G(-0.50f, 0.20f, A(-0.9f, -0.1f, -0.75f, 0.95f, -1.25f, -0.9f), A(-0.3f, 0.50f, 0.30f, 0.7f), 0.46f, 0.14f);
+                        break;
+                    case 1:
+                        // The backhand: from over the other shoulder out to the weapon's side.
+                        wound = G(-0.55f, 0.02f, A(-1.9f, -0.2f, -1.0f, 0.5f, -3.6f, -1.2f), A(-0.7f, 0.40f, 0.30f, 0.65f), 0.30f, -0.03f);
+                        hit = G(0.50f, 0.16f, A(-1.5f, 0.2f, 0.75f, 0.97f, -1.5f, 1.0f), A(-0.85f, 0.20f, -0.45f, 0.6f), 0.42f, 0.11f);
+                        break;
+                    default:
+                        // Overhead, down through the middle.
+                        wound = G(0.50f, -0.14f, A(-2.9f, 0.2f, 0.1f, 0.7f, -4.3f), A(-1.0f, 0.20f, -0.20f, 0.7f), 0.32f, -0.05f, 0.02f, -0.1f);
+                        hit = G(-0.40f, 0.32f, A(-1.15f, 0.05f, -0.2f, 0.97f, -1.2f, -0.1f), A(-0.45f, 0.40f, 0.25f, 0.7f), 0.48f, 0.15f, 0f, 0.1f);
+                        break;
+                }
+                return;
+            case Strike.Thrust:
+                // The point levelled from the hip: drawn back by the ribs, then the whole body driven forward behind it.
+                ready = G(0.35f, 0.10f, A(-0.5f, 0.15f, 0f, 0.6f, -1.9f, -0.1f), A(-1.0f, 0.10f, -0.40f, 0.6f), 0.32f);
+                wound = G(0.70f, -0.04f, A(0.35f, 0.25f, 0f, 0.55f, -1.6f, 0f, 0.3f), A(-1.2f, 0.15f, -0.35f, 0.75f), 0.30f, finisher ? -0.12f : -0.06f);
+                hit = finisher
+                    ? G(-0.50f, 0.40f, A(-1.2f, 0.0f, -0.15f, 1f, -1.3f), A(-0.4f, 0.45f, 0.30f, 0.7f), 0.62f, 0.24f)
+                    : G(-0.50f, 0.28f, A(-1.45f, 0.0f, -0.15f, 1f, -1.57f), A(-0.4f, 0.45f, 0.30f, 0.7f), 0.52f, 0.16f);
+                return;
+            case Strike.Throw:
+                ready = G(0.20f, 0.05f, A(-0.9f, 0.30f, 0.20f, 0.6f, -2.6f), A(-0.70f, 0.20f, -0.20f, 0.6f), 0.26f);
+                wound = G(0.85f, -0.22f, A(-3.4f, 0.35f, 0.30f, 0.7f, -4.4f), A(-1.4f, 0.15f, -0.45f, 0.9f), 0.30f, -0.07f, 0.02f, -0.15f);
+                hit = G(-0.70f, 0.34f, A(-1.3f, 0.05f, -0.40f, 1f, -1.2f), A(-0.20f, 0.50f, 0.40f, 0.7f), 0.50f, 0.13f, 0f, 0.1f);
+                return;
+            case Strike.Cast:
+                // The staff held upright.
+                ready = G(0.05f, 0.02f, A(-0.9f, 0.30f, 0.15f, 0.55f, -3.05f), A(-0.9f, 0.30f, 0.15f, 0.55f), 0.14f);
+                if (stroke % 2 == 0)
+                {
+                    // Both arms flung up and wide, then thrust out together.
+                    wound = G(0.0f, -0.20f, A(-2.6f, 0.55f, 0.20f, 0.9f, -3.4f), A(-2.6f, 0.55f, 0.20f, 0.9f), 0.12f, -0.04f, 0.045f, -0.3f);
+                    hit = G(0.0f, 0.22f, A(-1.5f, 0.05f, -0.25f, 1f, -2.2f), A(-1.5f, 0.05f, -0.25f, 1f), 0.40f, 0.10f, 0f, 0.12f);
+                }
+                else
+                {
+                    // The staff swept up over the shoulder and brought down, the other hand flung out behind.
+                    wound = G(0.60f, -0.16f, A(-2.9f, 0.30f, 0.30f, 0.75f, -4.0f), A(-1.1f, 0.40f, -0.30f, 0.7f), 0.16f, -0.04f, 0.03f, -0.2f);
+                    hit = G(-0.45f, 0.26f, A(-1.3f, 0.08f, -0.40f, 1f, -1.75f), A(-0.2f, 0.75f, 0.50f, 0.8f), 0.42f, 0.11f, 0f, 0.1f);
+                }
+                return;
+            case Strike.Hammer:
+                // Bent over the work, the other hand steadying it.
+                ready = G(0.15f, 0.30f, A(-1.1f, 0.20f, 0.05f, 0.6f, -2.6f), A(-0.9f, 0.20f, -0.35f, 0.65f), 0.36f, 0f, 0f, 0.25f);
+                wound = G(0.35f, 0.22f, A(-2.0f, 0.22f, 0.10f, 0.55f, -3.7f), A(-0.9f, 0.20f, -0.35f, 0.65f), 0.36f, 0f, 0f, 0.15f);
+                hit = G(-0.05f, 0.38f, A(-1.0f, 0.10f, -0.10f, 0.85f, -1.35f), A(-0.9f, 0.20f, -0.35f, 0.65f), 0.38f, 0.02f, 0f, 0.3f);
+                return;
+            case Strike.Chop:
+                // Side on, the tool in both hands swung from over the shoulder down across the body.
+                ready = G(0.40f, 0.12f, A(-1.1f, 0.20f, 0.15f, 0.65f, -2.4f), A(-1.05f, 0.10f, -0.55f, 0.7f), 0.34f);
+                wound = G(0.90f, -0.12f, A(-2.6f, 0.35f, 0.5f, 0.7f, -4.2f, 0.4f), A(-2.3f, 0.10f, -0.75f, 0.75f), 0.34f, -0.04f, 0.02f, -0.1f);
+                hit = G(-0.55f, 0.34f, A(-0.95f, 0.10f, -0.45f, 0.95f, -1.1f, -0.5f), A(-0.9f, 0.10f, -0.35f, 0.8f), 0.46f, 0.06f, 0f, 0.2f);
+                return;
+            case Strike.Hoe:
+                ready = G(0.10f, 0.32f, A(-0.9f, 0.10f, 0f, 0.65f, -1.9f), A(-0.8f, 0.10f, -0.30f, 0.7f), 0.34f, 0f, 0f, 0.2f);
+                wound = G(0.20f, 0.18f, A(-2.2f, 0.12f, 0.05f, 0.7f, -3.5f), A(-1.95f, 0.10f, -0.35f, 0.7f), 0.32f, -0.03f, 0.01f, 0.05f);
+                hit = G(-0.10f, 0.52f, A(-0.6f, 0.08f, -0.05f, 0.9f, -0.7f), A(-0.6f, 0.10f, -0.25f, 0.8f), 0.44f, 0.05f, 0f, 0.3f);
+                return;
+            default:
+                // Nothing to strike with: it rears back and butts.
+                ready = G(0f, 0.02f, A(-0.6f, 0.2f, 0f, 0.6f), A(-0.6f, 0.2f, 0f, 0.6f), 0.16f);
+                wound = G(0f, finisher ? -0.26f : -0.16f, A(-0.3f, 0.3f, 0.2f, 0.6f), A(-0.3f, 0.3f, 0.2f, 0.6f), 0.16f, -0.12f, 0.04f, -0.35f);
+                hit = G(0f, finisher ? 0.30f : 0.20f, A(-1.2f, 0.2f, -0.2f, 0.9f), A(-1.2f, 0.2f, -0.2f, 0.9f), 0.36f, 0.2f, 0f, 0.55f);
+                return;
+        }
+    }
+
+    /// <summary>The upper body of a rigged unit fighting or working as <paramref name="m"/> says, now.</summary>
+    private static Guard2 Striking(in Motion m, bool shield, float time, int id, ref Feel feel)
+    {
+        float period = Math.Max(0.3f, m.Period);
+        float beat = Mathf.Sin(time * 5.2f + id * 1.7f);
+        switch (m.Style)
+        {
+            case Strike.Bow:
+            {
+                // Side on, the bow held out upright towards the mark: an arrow taken from over the shoulder and nocked, the
+                // string drawn back to the cheek and held, and let go on the shot, the hand flying back off it.
+                var aim = G(-0.50f, 0.0f, A(-1.5f, 0.10f, 0.45f, 0.97f, -3.14f), A(-1.45f, 0.0f, -0.55f, 0.85f), 0.24f);
+                var drawn = G(-0.62f, -0.07f, A(-1.5f, 0.10f, 0.55f, 1f, -3.14f), A(-1.55f, 0.25f, 0.15f, 0.42f, float.NaN, 0f, 1f), 0.26f, -0.02f);
+                var loosed = G(-0.66f, -0.04f, A(-1.45f, 0.10f, 0.6f, 1f, -2.9f), A(-1.5f, 0.5f, 0.8f, 0.6f, float.NaN, 0f, 0.8f), 0.26f, -0.02f);
+                var quiver = G(-0.35f, 0.02f, A(-1.3f, 0.15f, 0.3f, 0.9f, -3.0f), A(-2.9f, 0.25f, 0.25f, 0.45f, float.NaN, 0f, 0.3f), 0.24f, 0f, 0f, 0.08f);
+                float pull = Math.Min(0.55f, 0.45f * period), take = Math.Min(0.3f, 0.25f * period);
+                if (m.Since < 0.1f) { feel.Arms = 34f; return loosed; }
+                if (m.Since < 0.1f + take && m.Until > pull) return Guard2.Between(loosed, quiver, Ease(Seg(m.Since, 0.1f, 0.1f + take * 0.7f)));
+                if (m.Until > pull) return Guard2.Between(quiver, aim, Ease(Seg(m.Since, 0.1f + take, 0.1f + take * 1.8f)));
+                return Guard2.Between(aim, drawn, Ease(Seg(pull - m.Until, 0f, pull * 0.8f)));
+            }
+            case Strike.Crossbow:
+            {
+                // Held level to aim, the other hand under the stock; the shot kicks it up, then it is lowered and cranked.
+                var aim = G(0.30f, 0.04f, A(-1.35f, 0.0f, -0.35f, 0.6f, -1.57f), A(-1.3f, 0.0f, -0.6f, 0.75f), 0.26f);
+                var kick = G(0.36f, -0.10f, A(-1.5f, 0.0f, -0.35f, 0.55f, -1.95f), A(-1.45f, 0.0f, -0.6f, 0.7f), 0.26f, -0.05f);
+                var load = G(0.10f, 0.30f, A(-0.7f, 0.10f, -0.15f, 0.5f, -0.9f), A(-0.6f, 0.10f, -0.50f, 0.5f), 0.30f, 0f, 0f, 0.3f);
+                if (m.Since < 0.09f) { feel.Arms = 36f; return kick; }
+                float raise = Math.Min(0.35f, 0.3f * period);
+                if (m.Until <= raise) return Guard2.Between(load, aim, Ease(Seg(raise - m.Until, 0f, raise * 0.8f)));
+                float lower = Seg(m.Since, 0.12f, 0.12f + 0.2f * period);
+                var s = Guard2.Between(aim, load, Ease(lower));
+                // Cranking: the free hand pumps.
+                s.F = s.F with { Pitch = s.F.Pitch + 0.3f * lower * Mathf.Sin(time * 11f + id), Reach = s.F.Reach + 0.12f * lower * Mathf.Cos(time * 11f + id) };
+                return s;
+            }
+            case Strike.Fish:
+            {
+                // The rod held out over the water in both hands, jigged up now and then.
+                var hold = G(0.10f, -0.03f, A(-1.2f, 0.10f, -0.10f, 0.75f, -2.2f), A(-1.0f, 0.10f, -0.50f, 0.65f), 0.18f);
+                var jig = G(0.14f, -0.10f, A(-1.6f, 0.10f, -0.10f, 0.7f, -2.9f), A(-1.3f, 0.10f, -0.50f, 0.65f), 0.18f);
+                float up = m.Since < 0.25f ? Ease(Seg(m.Since, 0f, 0.1f)) * (1f - Ease(Seg(m.Since, 0.12f, 0.25f))) : 0f;
+                var s = Guard2.Between(hold, jig, up);
+                s.W = s.W with { Blade = s.W.Blade + 0.04f * beat };
+                return s;
+            }
+        }
+        float wind = Math.Min(0.44f, 0.42f * period), follow = Math.Min(0.42f, 0.42f * period);
+        const float Lead = 0.06f, Hold = 0.10f;
+        int next = m.Blow + 1;
+        Guard2 ready, wound, hit;
+        if (m.Since < follow && (m.Since < Hold || m.Until > wind))
+        {
+            // The blow has landed: held a moment in it, then back to the ready.
+            Strokes(m.Style, m.Blow + id, m.Blow == m.Finisher, shield, out ready, out wound, out hit);
+            if (m.Since < Hold)
+            {
+                (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
+                return hit;
+            }
+            return Guard2.Between(hit, ready, Ease(Seg(m.Since, Hold, follow)));
+        }
+        Strokes(m.Style, next + id, next == m.Finisher, shield, out ready, out wound, out hit);
+        // Ready: alive on its feet, the weapon moving a little.
+        ready.Y += 0.008f * beat;
+        ready.W = ready.W with { Pitch = ready.W.Pitch + 0.04f * beat, Blade = ready.W.Blade + 0.05f * beat };
+        ready.Lean += 0.012f * beat;
+        if (m.Until <= 0f) return Guard2.Between(ready, wound, 0.55f); // waiting with the blow half wound up
+        if (m.Until <= Lead)
+        {
+            // About to land: the blow comes down as it does.
+            (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (40f, 0.6f, 26f, 0.65f, 30f);
+            return hit;
+        }
+        if (m.Until <= wind) return Guard2.Between(ready, wound, Ease(Seg(wind - m.Until, 0f, (wind - Lead) * 0.85f)));
+        return ready;
+    }
+
+    private static void SetArm(ref float pitch, ref float spread, ref float sweep, ref float reach, ref float elbow, ref float aim, ref float blade,
+        ref float yaw, in ArmAt to, float f)
+    {
+        pitch = Mix(pitch, to.Pitch, f);
+        spread = Mix(spread, to.Spread, f);
+        sweep = Mix(sweep, to.Sweep, f);
+        reach = Mix(reach, to.Reach, f);
+        elbow = Mix(elbow, to.Elbow, f);
+        if (float.IsNaN(to.Blade)) aim = Mix(aim, 0f, f);
+        else
+        {
+            // Not aimed until now: it takes the new line straight away, and is turned to it as the aim comes on.
+            if (aim < 0.01f) (blade, yaw) = (to.Blade, to.Yaw);
+            else (blade, yaw) = (Mix(blade, to.Blade, f), Mix(yaw, to.Yaw, f));
+            aim = Mix(aim, 1f, f);
+        }
+    }
+
+    /// <summary>
+    /// The pose a rigged unit aims for doing <paramref name="m"/> (<paramref name="j"/>), how tightly it is held, and
+    /// its stride <paramref name="phase"/> (radians) through its walk (<paramref name="g"/>): what the walk adds to
+    /// the pose it has come to. The stride is not followed on springs as the rest is: it is smooth as it is, and a
+    /// foot on the ground has to be exactly where the ground is.
+    /// </summary>
+    private static void AimSkel(Rig rig, Skel sk, in Motion m, float time, int id, float phase, in (float Stride, float Contact, float Run) gait,
+        ref Pose j, ref Pose g, ref Feel feel)
+    {
+        float s = Math.Clamp(m.Stride, 0f, 1f), still = 1f - s;
+        float leg = sk.LegLength, size = rig.Size;
+        float cw = Mathf.Cos(phase);
+        int free = 1 - sk.Weapon;
+        // The side (-1 or 1 along x) of the weapon arm, and of the leading leg.
+        float wside = SideOf(sk.Weapon), lside = SideOf(sk.Lead);
+        // As it stands: the arms where the model has them.
+        ref var restA = ref sk.Arm[free];
+        ref var restB = ref sk.Arm[sk.Weapon];
+        (j.ArmA, j.SpreadA, j.ReachA) = sk.HasArm[free] ? (restA.Pitch, restA.Spread, restA.Reach) : (0f, 0.1f, 0.9f);
+        (j.ArmB, j.SpreadB, j.ReachB) = sk.HasArm[sk.Weapon] ? (restB.Pitch, restB.Spread, restB.Reach) : (0f, 0.1f, 0.9f);
+        float guard = Math.Max(m.Guard, m.Jolt);
+        // Walking: each foot carried back along the ground and swung forward again, the hips riding over them and turning
+        // with the stride, the chest and arms turning against the hips, leaning into a run.
+        if (s > 0f && sk.HasLegs)
+        {
+            float run = gait.Run;
+            float u = phase / MathF.Tau;
+            u -= MathF.Floor(u);
+            float lift = leg * Mix(0.13f, 0.30f, run);
+            var a = Step(u, gait.Stride, gait.Contact, lift);
+            float ub = u + 0.5f;
+            if (ub >= 1f) ub -= 1f;
+            var b = Step(ub, gait.Stride, gait.Contact, lift);
+            (g.FootAY, g.FootAZ) = (a.Up * s, a.Forward * s);
+            (g.FootBY, g.FootBZ) = (b.Up * s, b.Forward * s);
+            // The feet a little under the body, not out at the hips' width.
+            g.FootAX = g.FootBX = -sk.Stance * Mix(0.15f, 0.4f, run) * s;
+            // Down as each foot takes the weight, up between them: a walk is lowest as the feet change over, a run in
+            // the middle of each footfall, and bounces more.
+            float low = Mix(0.04f, gait.Contact * 0.5f, run);
+            float mid = MathF.Cos(MathF.Tau * (u - gait.Contact * 0.5f));
+            g.Y = -leg * s * (Mix(0.03f, 0.09f, run) + Mix(0.018f, 0.05f, run) * MathF.Cos(2f * MathF.Tau * (u - low)));
+            // Over the foot that bears it.
+            g.X = lside * leg * Mix(0.05f, 0.02f, run) * s * mid;
+            g.HipTwist = -lside * Mix(0.13f, 0.22f, run) * s * cw;
+            g.HipRoll = lside * Mix(0.05f, 0.03f, run) * s * mid;
+            g.HipLean = Mix(0.02f, 0.07f, run) * s * rig.Lean;
+            g.Lean = Mix(0.04f, 0.15f, run) * s * rig.Lean;
+            // The upper body as free to go with the stride as what else it is doing leaves it.
+            float carry = (1f - m.Fight) * (1f - m.Flourish) * (1f - guard);
+            g.Twist = -g.HipTwist * (1f + 0.8f * carry);
+            g.Roll = -g.HipRoll * 0.9f;
+            g.Turn = -(g.Twist + g.HipTwist) * 0.8f;
+            g.Nod = -(g.Lean + g.HipLean) * 0.7f;
+            // The arms against the legs, their elbows bent the more it runs; the weapon carried rather than pumped.
+            float swing = Mix(0.36f, 0.8f, run) * s * cw * carry;
+            // A shield is carried, not swung.
+            float freely = sk.Shield == free ? 0.3f : 1f;
+            g.ArmA = (swing - 0.25f * run * s * carry) * freely;
+            g.ArmB = -swing * 0.5f - 0.15f * run * s * carry;
+            g.ReachA = (0.72f - j.ReachA) * 0.8f * run * s * carry * freely;
+            g.ReachB = (0.76f - j.ReachB) * 0.5f * run * s * carry;
+        }
+        else if (s > 0f) g.Y = cw * cw * s * 1.2f * rig.Bob;
+        // Standing: breathing, shifting its weight from foot to foot, looking about now and then, each in its own time.
+        if (still > 0f)
+        {
+            float breath = Mathf.Sin(time * 2.1f + id * 1.3f);
+            float shift = Mathf.Sin(time * 0.53f + id * 2.1f);
+            j.Lean += 0.014f * breath * still;
+            j.Y -= leg * (0.02f + 0.006f * breath) * still;
+            j.X += leg * 0.045f * shift * still;
+            j.HipRoll += 0.035f * shift * still;
+            j.Roll -= 0.05f * shift * still;
+            j.ArmA += 0.03f * breath * still;
+            j.ArmB += 0.02f * breath * still;
+            j.SpreadA += 0.015f * breath * still;
+            j.SpreadB += 0.015f * breath * still;
+            float look = Mathf.Sin(time * 0.37f + id * 0.9f) + 0.6f * Mathf.Sin(time * 0.83f + id * 1.9f);
+            j.Turn += 0.22f * look * still * (1f - m.Fight);
+            j.Tilt += 0.03f * shift * still;
+        }
+        if (m.Fight > 0f)
+        {
+            var st = Striking(in m, sk.Shield == free, time, id, ref feel);
+            float f = m.Fight;
+            j.Twist = Mix(j.Twist, wside * st.Twist, f);
+            j.Lean = Mix(j.Lean, st.Lean * rig.Lean, f);
+            j.Roll = Mix(j.Roll, wside * st.Roll, f);
+            // Its eyes stay on the foe however far its shoulders turn.
+            j.Turn = Mix(j.Turn, Math.Clamp(-wside * st.Twist * 1.05f, -1f, 1f), f);
+            j.Nod = Mix(j.Nod, st.Nod - st.Lean * 0.4f, f);
+            SetArm(ref j.ArmB, ref j.SpreadB, ref j.SweepB, ref j.ReachB, ref j.ElbowB, ref j.AimB, ref j.BladeB, ref j.YawB, st.W, f);
+            SetArm(ref j.ArmA, ref j.SpreadA, ref j.SweepA, ref j.ReachA, ref j.ElbowA, ref j.AimA, ref j.BladeA, ref j.YawA, st.F, f);
+            // Its feet apart, the one on the free hand's side forward (walking, the legs keep walking), and a little wider.
+            float feet = st.Feet * leg * f * still, wide = 0.08f * leg * f * still;
+            bool leadFree = sk.Lead == free;
+            j.FootAZ += leadFree ? feet * 0.55f : -feet * 0.45f;
+            j.FootBZ += leadFree ? -feet * 0.45f : feet * 0.55f;
+            j.FootAX += wide;
+            j.FootBX += wide;
+            // The hips turned a little with the feet, the body over the front foot as it strikes.
+            j.HipTwist = Mix(j.HipTwist, wside * st.Twist * 0.3f, f * still);
+            j.Z += st.Z * size * f;
+            j.Y += st.Y * size * f;
+        }
+        // The shield raised square in front against a blow, its shoulder turned to it; one it stops knocks it back towards
+        // the body, and the body with it.
+        if (guard > 0f)
+        {
+            bool shieldOnFree = sk.Shield < 0 || sk.Shield == free;
+            // Its face turned to the front (for an arm with a shield on it, the aim is the way the shield faces).
+            var up = new ArmAt(-1.2f + 0.3f * m.Jolt, -0.1f, -0.55f, 0.62f - 0.2f * m.Jolt, sk.Shield < 0 ? float.NaN : -MathF.PI / 2f);
+            if (shieldOnFree) SetArm(ref j.ArmA, ref j.SpreadA, ref j.SweepA, ref j.ReachA, ref j.ElbowA, ref j.AimA, ref j.BladeA, ref j.YawA, up, guard);
+            else SetArm(ref j.ArmB, ref j.SpreadB, ref j.SweepB, ref j.ReachB, ref j.ElbowB, ref j.AimB, ref j.BladeB, ref j.YawB, up, guard);
+            j.Twist += wside * 0.22f * m.Guard;
+            j.Lean += 0.05f * m.Guard - 0.17f * m.Jolt;
+            j.Z -= 0.09f * size * m.Jolt;
+            j.Y -= 0.03f * size * m.Guard;
+            j.Nod += 0.12f * m.Jolt;
+        }
+        // A blow that gets through rocks it the way it is struck: the body thrown over, the arms flying out.
+        if (m.Flinch > 0f)
+        {
+            float f = m.Flinch;
+            j.Lean += 0.36f * f * m.FlinchZ;
+            j.Roll -= 0.30f * f * m.FlinchX;
+            j.Twist += 0.30f * f * m.FlinchX;
+            j.HipLean += 0.10f * f * m.FlinchZ;
+            j.X += 0.10f * size * f * m.FlinchX;
+            j.Z += 0.10f * size * f * m.FlinchZ;
+            j.SpreadA += 0.35f * f;
+            j.SpreadB += 0.25f * f;
+            j.ArmA -= 0.25f * f;
+            j.Nod -= 0.2f * f * m.FlinchZ;
+            (feel.Body, feel.Head, feel.HeadDamp) = (24f, 15f, 0.45f);
+        }
+        // Cutting down a foe: the weapon thrust up high over it, the chest out, the head thrown back.
+        if (m.Flourish > 0f)
+        {
+            float f = m.Flourish;
+            var high = new ArmAt(-2.9f + 0.06f * Mathf.Sin(time * 15f + id), 0.3f, 0.1f, 0.97f, -3.2f + 0.1f * Mathf.Sin(time * 15f + id), 0.1f);
+            SetArm(ref j.ArmB, ref j.SpreadB, ref j.SweepB, ref j.ReachB, ref j.ElbowB, ref j.AimB, ref j.BladeB, ref j.YawB, high, f);
+            SetArm(ref j.ArmA, ref j.SpreadA, ref j.SweepA, ref j.ReachA, ref j.ElbowA, ref j.AimA, ref j.BladeA, ref j.YawA,
+                new ArmAt(-0.5f, 0.65f, 0.2f, 0.85f), f);
+            j.Lean = Mix(j.Lean, -0.16f, f);
+            j.Twist = Mix(j.Twist, 0f, f);
+            j.Nod = Mix(j.Nod, -0.3f, f);
+            j.Y += 0.02f * size * f;
+        }
+        if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
+        if (Bend) Exercise(sk, time, ref j);
+        if (Splay > 0f)
+        {
+            j.SpreadA += Splay;
+            j.SpreadB += Splay;
+            j.FootAX += Splay * 0.35f * leg;
+            j.FootBX += Splay * 0.35f * leg;
+        }
+    }
+
+    /// <summary>
+    /// Looking at how the models are rigged (--lab=bend): every rigged unit put through its joints over and over, each
+    /// part tinted its own colour, so a piece of a model that goes with the wrong bone is seen to leave the body.
+    /// </summary>
+    public static bool Bend;
+
+    /// <summary>
+    /// The rig's exercises, eight seconds round: both arms up over the head by way of the front, then out to the
+    /// sides and bent, a deep knee bend with the chest and head turned each way, and a lunge on each foot.
+    /// </summary>
+    private static void Exercise(Skel sk, float time, ref Pose j)
+    {
+        float t = time % 8f;
+        static float Hump(float t, float from, float to) => t <= from || t >= to ? 0f : 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t - from) / (to - from));
+        float up = Hump(t, 0f, 2f), wide = Hump(t, 2f, 4f), squat = Hump(t, 4f, 6f), lunge = Hump(t, 6f, 8f);
+        float leg = sk.LegLength;
+        j.ArmA = Mix(j.ArmA, -2.9f, up);
+        j.ArmB = Mix(j.ArmB, -2.9f, up);
+        j.ReachA = Mix(j.ReachA, 0.95f, Math.Max(up, wide));
+        j.ReachB = Mix(j.ReachB, 0.95f, Math.Max(up, wide));
+        j.SpreadA = Mix(j.SpreadA, 1.45f, wide);
+        j.SpreadB = Mix(j.SpreadB, 1.45f, wide);
+        // Bent and straightened twice while they are out.
+        float bent = wide * (0.5f - 0.5f * MathF.Cos(MathF.Tau * (t - 2f)));
+        j.ReachA -= 0.45f * bent;
+        j.ReachB -= 0.45f * bent;
+        float turn = squat * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
+        j.Y -= 0.32f * leg * squat;
+        j.Twist += 0.7f * turn;
+        j.Turn += 0.6f * turn;
+        j.Lean += 0.35f * squat;
+        j.Nod -= 0.3f * squat;
+        float step = lunge * (t < 7f ? 1f : -1f) * 0.55f * leg;
+        j.FootAZ += step;
+        j.FootBZ -= step;
+        j.Z += step * 0.25f;
+        j.ArmA = Mix(j.ArmA, -1.5f, lunge);
+        j.ArmB = Mix(j.ArmB, -1.5f, lunge);
+        (j.AimA, j.AimB) = (0f, 0f);
+    }
+
+    /// <summary>A dead rigged unit's pose as it falls (see <see cref="Dying"/>): its legs off the ground and hanging from the hips, knees buckling.</summary>
+    private static void DyingSkel(Skel sk, Death death, int id, ref Pose j, ref Feel feel)
+    {
+        float t = death.Seconds;
+        if (death.HeadOff) t -= 0.22f;
+        if (death.Seconds <= 0f) return;
+        feel = new Feel
+        {
+            Legs = 14f, Body = 15f, Head = 11f, Arms = 10f, Root = 18f,
+            LegsDamp = 0.55f, BodyDamp = 0.5f, HeadDamp = 0.4f, ArmsDamp = 0.42f, RootDamp = 0.8f,
+        };
+        float land = StaggerSeconds + FallSeconds;
+        float rock = Ease(Seg(death.Seconds, 0f, 0.07f));
+        float fall = Ease(Seg(t, StaggerSeconds * 0.6f, StaggerSeconds + FallSeconds * 0.5f));
+        float down = Ease(Seg(t, land - 0.06f, land + 0.12f));
+        float dir = death.Forward ? 1f : -1f;
+        float r1 = Chance(id, 1), r2 = Chance(id, 2), r3 = Chance(id, 3), r4 = Chance(id, 4);
+        float flip = r1 < 0.5f ? 1f : -1f;
+        // Rocked by the blow, its knees going.
+        float lean = dir * 0.36f, nod = dir * 0.4f;
+        float armA = -0.85f, armB = -0.85f, spreadA = 0.75f, spreadB = 0.75f, reachA = 0.85f, reachB = 0.85f, sweep = 0.2f;
+        float legA = 0.1f * dir, legB = -0.1f * dir, legSpread = 0.05f, kneeA = 0.3f, kneeB = 0.2f;
+        float twist = flip * 0.25f, roll = 0f, turn = 0f, hipLean = 0f;
+        // Going over: folded at the waist against the fall, a leg kicking up, the arms trailing behind the body.
+        if (fall > 0f)
+        {
+            lean = Mix(lean, death.Forward ? 0.5f : 0.45f, fall);
+            hipLean = Mix(hipLean, death.Forward ? 0.1f : 0.15f, fall);
+            nod = Mix(nod, death.Forward ? -0.3f : 0.35f, fall);
+            armA = Mix(armA, death.Forward ? -1.9f : -2.1f, fall);
+            armB = Mix(armB, death.Forward ? -2.2f : -1.8f, fall);
+            spreadA = Mix(spreadA, 0.6f, fall);
+            spreadB = Mix(spreadB, 0.7f, fall);
+            float kick = death.Forward ? 0.55f : -0.8f;
+            legA = Mix(legA, flip > 0f ? kick : kick * 0.2f, fall);
+            legB = Mix(legB, flip > 0f ? kick * 0.2f : kick, fall);
+            kneeA = Mix(kneeA, flip > 0f ? 0.15f : 0.7f, fall);
+            kneeB = Mix(kneeB, flip > 0f ? 0.7f : 0.15f, fall);
+            legSpread = Mix(legSpread, 0.16f, fall);
+            twist = Mix(twist, flip * 0.12f, fall);
+        }
+        // Landed: flat out, the limbs wherever they fell.
+        if (down > 0f)
+        {
+            float over = death.Forward ? -3.25f : -3.0f, by = death.Forward ? 0.12f : -0.1f;
+            float restA, restB, outA, outB;
+            if (r2 < 0.34f) (restA, outA, restB, outB) = (by, 0.9f + 0.4f * r3, by, 0.5f + 0.5f * r4);        // both flung wide
+            else if (r2 < 0.67f) (restA, outA, restB, outB) = (over, 0.25f + 0.4f * r3, by, 0.7f + 0.5f * r4); // one over its head
+            else (restA, outA, restB, outB) = (by, 0.3f + 0.3f * r3, over, 0.3f + 0.5f * r4);                 // the weapon arm over its head
+            lean = Mix(lean, death.Forward ? 0.03f : -0.05f, down);
+            hipLean = Mix(hipLean, 0f, down);
+            nod = Mix(nod, death.Forward ? -0.3f : -0.12f, down);
+            turn = (death.Forward ? 1.1f : 0.45f) * flip * down;
+            armA = Mix(armA, restA, down);
+            armB = Mix(armB, restB, down);
+            spreadA = Mix(spreadA, outA, down);
+            spreadB = Mix(spreadB, outB, down);
+            reachA = Mix(reachA, 0.75f + 0.2f * r4, down);
+            reachB = Mix(reachB, 0.8f + 0.18f * r3, down);
+            legA = Mix(legA, death.Forward ? 0.10f : -0.07f, down);
+            legB = Mix(legB, death.Forward ? 0.04f : 0.03f, down);
+            // On its back a knee can stay bent up; on its face they lie flat.
+            kneeA = Mix(kneeA, death.Forward ? 0.05f : 0.1f + 0.5f * r1, down);
+            kneeB = Mix(kneeB, death.Forward ? 0.05f : 0.1f + 0.5f * r2, down);
+            legSpread = Mix(legSpread, 0.18f + 0.22f * r3, down);
+            twist = Mix(twist, flip * 0.1f * r4, down);
+            roll = flip * 0.07f * r3 * down;
+        }
+        // The head off: nothing holds the arms up.
+        if (death.HeadOff && t < StaggerSeconds) (armA, armB, spreadA, spreadB) = (0.1f, 0.15f, 0.25f, 0.2f);
+        j.X = Mix(j.X, 0f, rock);
+        j.Y = Mix(j.Y, 0f, rock);
+        j.Z = Mix(j.Z, 0f, rock);
+        j.Loose = rock;
+        j.Lean = Mix(j.Lean, lean, rock);
+        j.HipLean = Mix(j.HipLean, hipLean, rock);
+        j.HipTwist = Mix(j.HipTwist, 0f, rock);
+        j.HipRoll = Mix(j.HipRoll, 0f, rock);
+        j.Nod = Mix(j.Nod, nod, rock);
+        j.Turn = Mix(j.Turn, turn, rock);
+        j.Twist = Mix(j.Twist, twist, rock);
+        j.Roll = Mix(j.Roll, roll, rock);
+        j.ArmA = Mix(j.ArmA, armA, rock);
+        j.ArmB = Mix(j.ArmB, armB, rock);
+        j.SpreadA = Mix(j.SpreadA, spreadA, rock);
+        j.SpreadB = Mix(j.SpreadB, spreadB, rock);
+        j.SweepA = Mix(j.SweepA, sweep, rock);
+        j.SweepB = Mix(j.SweepB, sweep, rock);
+        j.ReachA = Mix(j.ReachA, reachA, rock);
+        j.ReachB = Mix(j.ReachB, reachB, rock);
+        j.ElbowA = Mix(j.ElbowA, 0f, rock);
+        j.ElbowB = Mix(j.ElbowB, 0f, rock);
+        j.AimA = Mix(j.AimA, 0f, rock);
+        j.AimB = Mix(j.AimB, 0f, rock);
+        (j.LegA, j.LegB, j.LegSpread, j.KneeA, j.KneeB) = (legA, legB, legSpread, kneeA, kneeB);
+    }
+
+    // ---- Placing the bones -------------------------------------------------------------------------------
+
+    /// <summary>The way a hand lies from its shoulder, or a thing points, for a pitch, spread and sweep on the side <paramref name="x"/> (see <see cref="Pose"/>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector3 Way(float pitch, float spread, float sweep, float x)
+    {
+        float sb = MathF.Sin(x * spread), cb = MathF.Cos(spread);
+        float sa = MathF.Sin(pitch), ca = MathF.Cos(pitch);
+        float sy = MathF.Sin(x * sweep), cy = MathF.Cos(sweep);
+        float px = sb, py = -cb * ca, pz = -cb * sa;
+        return new Vector3(px * cy + pz * sy, py, -px * sy + pz * cy);
+    }
+
+    /// <summary>The turn that takes <paramref name="from"/> onto <paramref name="to"/> the short way (both a unit long); about <paramref name="about"/> if they are opposite.</summary>
+    private static Quaternion Arc(Vector3 from, Vector3 to, Vector3 about)
+    {
+        float w = 1f + from.Dot(to);
+        if (w < 1e-4f) return new Quaternion(about.X, about.Y, about.Z, 0f).Normalized();
+        var c = from.Cross(to);
+        return new Quaternion(c.X, c.Y, c.Z, w).Normalized();
+    }
+
+    /// <summary>Draws a rigged unit (see <see cref="Add"/>).</summary>
+    private void AddSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
+    {
+        if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
+        bool fresh = puppet.Frame != _frameNo - 1 || puppet.Rig != rig, again = puppet.Frame == _frameNo;
+        // Its legs go round as fast as the ground goes by.
+        var gait = GaitAt(sk, m.Speed);
+        if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / gait.Stride, MathF.Tau);
+        var want = default(Pose);
+        var stride = default(Pose);
+        var feel = Feel.Alive;
+        AimSkel(rig, sk, in m, time, id, puppet.Phase, in gait, ref want, ref stride, ref feel);
+        if (fresh)
+        {
+            // Not drawn last frame (new, or back in view): it takes up its pose as it is.
+            puppet.Pose = want;
+            puppet.PoseVel = default;
+            puppet.Rig = rig;
+        }
+        else if (!again)
+        {
+            // A thing in its hand not aimed until now takes its new line at once: nothing shows of it until the aim comes on.
+            ref var at = ref puppet.Pose;
+            if (at.AimA < 0.02f) (at.BladeA, at.YawA, puppet.PoseVel.BladeA, puppet.PoseVel.YawA) = (want.BladeA, want.YawA, 0f, 0f);
+            if (at.AimB < 0.02f) (at.BladeB, at.YawB, puppet.PoseVel.BladeB, puppet.PoseVel.YawB) = (want.BladeB, want.YawB, 0f, 0f);
+            Follow(puppet, ref want, in feel, _delta);
+        }
+        puppet.Frame = _frameNo;
+        // The stride on top of the pose it has come to, as far as its legs are its own to walk on (not once it is falling).
+        var pose = puppet.Pose;
+        float alive = 1f - Math.Clamp(pose.Loose, 0f, 1f);
+        if (alive > 0f)
+        {
+            var to = MemoryMarshal.CreateSpan(ref pose.FootAX, Pose.Count);
+            var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
+            for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
+        }
+        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade);
+        // The streak its weapon leaves as it cuts, for those seen close enough to tell.
+        if (!again && Streaks && level.Skinned && sk.Item[sk.Weapon] == Held.Rod && blade != Vector3.Zero)
+            Streaking(puppet, in m, grip, blade, sk.ItemReach[sk.Weapon], sk.Height, fresh);
+    }
+
+    /// <summary>
+    /// Writes the parts of rigged <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
+    /// facing <paramref name="yaw"/>; a dead one (<paramref name="death"/>) gone over about its feet as far as it has
+    /// fallen. <paramref name="stand"/> is its pose without its stride: its hips come down only as far as that needs
+    /// to keep both feet on the ground (a wide stance, a lunge), so the stride's own rise and fall is as it was made,
+    /// and a foot the stride carries out of reach behind leaves the ground heel first. Gives back where the thing in
+    /// its weapon hand is held (<paramref name="grip"/>) and the way it points (<paramref name="blade"/>, zero for
+    /// nothing held), in the world.
+    /// </summary>
+    private void PlaceSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Pose j, in Pose stand, Death? death,
+        out Vector3 grip, out Vector3 blade)
+    {
+        (grip, blade) = (default, default);
+        var heading = M3.Heading(yaw + j.Yaw);
+        var root = heading;
+        var at = pos;
+        float headSeconds = -1f;
+        if (death is { } d && d.Seconds > 0f)
+        {
+            // Over about its heels (falling back), its toes (falling forward) or its side, coming to rest on its
+            // back rather than half sunk into the ground.
+            float body = d.HeadOff ? d.Seconds - 0.22f : d.Seconds;
+            float over = Toppled(body, d.Lie);
+            float foot = rig.Size * 0.12f, rest = Math.Abs(MathF.Sin(over)) * rig.Size * 0.17f;
+            Vector3 about;
+            if (d.Side) { root.TurnZ(over); about = new Vector3(foot, 0f, 0f); }
+            else if (d.Forward) { root.TurnX(over); about = new Vector3(0f, 0f, foot); }
+            else { root.TurnX(-over); about = new Vector3(0f, 0f, -foot); }
+            at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
+            if (d.HeadOff) headSeconds = d.Seconds;
+        }
+        int parts = rig.Roles.Length;
+        Span<M3> turn = stackalloc M3[parts];
+        Span<Vector3> joint = stackalloc Vector3[parts];
+        // In the unit's own frame, its feet at the origin: the hips first.
+        var hipTurn = M3.Identity;
+        hipTurn.TurnX(j.HipLean);
+        hipTurn.TurnZ(j.HipRoll);
+        hipTurn.TurnY(j.HipTwist);
+        var centre = sk.Centre + new Vector3(j.X, j.Y, j.Z);
+        int legA = sk.Lead;
+        Span<Vector3> foot2 = stackalloc Vector3[2];
+        if (sk.HasLegs)
+        {
+            // Where each foot goes: on the ground where the pose puts it, or hanging from the hips (dying).
+            float sink = 0f;
+            for (int side = 0; side < 2; side++)
+            {
+                ref var leg = ref sk.Leg[side];
+                bool a = side == legA;
+                float x = SideOf(side);
+                var hip = centre + hipTurn.Of(leg.Root - sk.Centre);
+                var planted = leg.End + new Vector3(x * (a ? j.FootAX : j.FootBX), a ? j.FootAY : j.FootBY, a ? j.FootAZ : j.FootBZ);
+                float length = leg.L1 + leg.L2;
+                var hang = hip + hipTurn.Of(Way(a ? j.LegA : j.LegB, j.LegSpread, 0f, x)) * (length * (1f - 0.45f * (a ? j.KneeA : j.KneeB)));
+                foot2[side] = planted.Lerp(hang, Math.Clamp(j.Loose, 0f, 1f));
+                // The hips come down as far as a foot on the ground needs to stay there, its knee a little bent.
+                if (leg.Upper >= 0 && j.Loose < 1f)
+                {
+                    var from = hip - new Vector3(j.X - stand.X, j.Y - stand.Y, j.Z - stand.Z);
+                    var to = leg.End + new Vector3(x * (a ? stand.FootAX : stand.FootBX), a ? stand.FootAY : stand.FootBY, a ? stand.FootAZ : stand.FootBZ);
+                    float flat = new Vector2(to.X - from.X, to.Z - from.Z).LengthSquared();
+                    float reach = length * 0.985f;
+                    float need = from.Y - (to.Y + MathF.Sqrt(MathF.Max(0f, reach * reach - flat)));
+                    sink = Math.Max(sink, need * (1f - j.Loose));
+                }
+            }
+            centre.Y -= Math.Min(sink, 0.5f * sk.LegLength);
+            for (int side = 0; side < 2; side++)
+            {
+                ref var leg = ref sk.Leg[side];
+                float x = SideOf(side);
+                var hip = centre + hipTurn.Of(leg.Root - sk.Centre);
+                Solve(foot2[side] - hip, leg.L1, leg.L2, hipTurn.Of(new Vector3(x * 0.12f, 0f, 1f)), hipTurn.Of(new Vector3(0f, 1f, 0.3f)),
+                    out var d1, out var d2, out var n);
+                var thigh = Frame(d1, n).Times(leg.UpperRest);
+                var shin = Frame(d2, n).Times(leg.LowerRest);
+                if (leg.Upper >= 0)
+                {
+                    turn[leg.Upper] = thigh;
+                    joint[leg.Upper] = hip;
+                    turn[leg.Lower] = shin;
+                    joint[leg.Lower] = hip + thigh.Of(leg.Mid - leg.Root);
+                }
+                else if (leg.Lower >= 0)
+                {
+                    // Boots under a robe: each steps where its foot goes, tipped a little the way it is carried, and the
+                    // robe hides the rest.
+                    var whole = hipTurn;
+                    var to = foot2[side] - hip;
+                    float gone = to.Length();
+                    if (gone > 1e-4f)
+                    {
+                        var q = Arc(leg.Way0, to / gone, Vector3.Right);
+                        whole = M3.FromQuat(Quaternion.Identity.Slerp(q, 0.6f));
+                    }
+                    turn[leg.Lower] = whole;
+                    joint[leg.Lower] = foot2[side] - whole.Of(leg.End - leg.Root);
+                }
+            }
+        }
+        turn[sk.Pelvis] = hipTurn;
+        joint[sk.Pelvis] = centre;
+        // The chest about the waist; the head about the neck.
+        var chest = hipTurn;
+        chest.TurnX(j.Lean);
+        chest.TurnZ(j.Roll);
+        chest.TurnY(j.Twist);
+        var waist = centre + hipTurn.Of(sk.Waist - sk.Centre);
+        if (sk.Chest >= 0)
+        {
+            turn[sk.Chest] = chest;
+            joint[sk.Chest] = waist;
+        }
+        bool headOff = false;
+        if (sk.Head >= 0)
+        {
+            var head = chest;
+            head.TurnY(j.Turn);
+            head.TurnX(j.Nod);
+            head.TurnZ(j.Tilt);
+            turn[sk.Head] = head;
+            joint[sk.Head] = waist + chest.Of(sk.Neck - sk.Waist);
+            headOff = headSeconds >= 0f;
+        }
+        // The arms: the hand where the pose puts it from the shoulder, the elbow where it must be, the thing in the hand
+        // turned at the wrist to point as the pose says.
+        for (int side = 0; side < 2; side++)
+        {
+            if (!sk.HasArm[side]) continue;
+            ref var arm = ref sk.Arm[side];
+            bool a = side != sk.Weapon;
+            float x = SideOf(side);
+            float length = arm.L1 + arm.L2;
+            var way = Way(a ? j.ArmA : j.ArmB, a ? j.SpreadA : j.SpreadB, a ? j.SweepA : j.SweepB, x);
+            float reach = Math.Clamp(a ? j.ReachA : j.ReachB, 0.25f, 1f);
+            float raise = a ? j.ElbowA : j.ElbowB;
+            float aim = Math.Clamp(a ? j.AimA : j.AimB, 0f, 1f);
+            var other = new Vector3(x, 0f, -0.3f);
+            var perp = Across(ArmPole(x, way, raise), way, other);
+            // Near how it stands, its elbow where the model has it.
+            float swivel = arm.Swivel0 * Mathf.SmoothStep(0.5f, 0.95f, way.Dot(arm.Way0)) * (1f - Math.Min(1f, Math.Abs(raise)));
+            Vector3 d1, d2, n;
+            if (sk.Item[side] == Held.Shield && aim > 0.001f)
+            {
+                // A shield is on the forearm: it is turned to face where the pose says by swinging the elbow round the
+                // line from the shoulder to the hand.
+                Solve(way * (reach * length), arm.L1, arm.L2, Swung(perp, way, swivel), other, out d1, out d2, out n);
+                var faces = Frame(d2, n).Times(arm.LowerRest).Of(sk.ItemAxis[side]);
+                var want = Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x);
+                var fp = faces - way * faces.Dot(way);
+                var wp = want - way * want.Dot(way);
+                if (fp.LengthSquared() > 0.01f && wp.LengthSquared() > 0.01f)
+                    swivel += Math.Clamp(MathF.Atan2(way.Dot(fp.Cross(wp)), fp.Dot(wp)), -2.4f, 2.4f) * aim;
+            }
+            Solve(way * (reach * length), arm.L1, arm.L2, Swung(perp, way, swivel), other, out d1, out d2, out n);
+            // In the chest's frame, then the unit's.
+            var upperIn = Frame(d1, n).Times(arm.UpperRest);
+            var foreIn = Frame(d2, n).Times(arm.LowerRest);
+            var upper = chest.Times(upperIn);
+            var fore = chest.Times(foreIn);
+            var shoulder = waist + chest.Of(arm.Root - sk.Waist);
+            var elbow = shoulder + upper.Of(arm.Mid - arm.Root);
+            turn[arm.Upper] = upper;
+            joint[arm.Upper] = shoulder;
+            turn[arm.Lower] = fore;
+            joint[arm.Lower] = elbow;
+            if (arm.Hand < 0) continue;
+            var hand = fore;
+            if (aim > 0.001f)
+            {
+                // Where the forearm carries the thing, and where it should point: turned about the elbow's hinge as far
+                // as that goes, then the rest of the way the short way round.
+                var carried = foreIn.Of(sk.ItemAxis[side]);
+                var want = Way(a ? j.BladeA : j.BladeB, 0f, a ? j.YawA : j.YawB, x);
+                var cp = carried - n * carried.Dot(n);
+                var wp = want - n * want.Dot(n);
+                float lc = cp.Length(), lw = wp.Length();
+                var q = Quaternion.Identity;
+                if (lc > 1e-3f && lw > 1e-3f)
+                {
+                    float angle = MathF.Atan2(n.Dot(cp.Cross(wp)), cp.Dot(wp)) * Mathf.SmoothStep(0.15f, 0.4f, Math.Min(lc, lw));
+                    q = new Quaternion(n, angle);
+                    carried = q * carried;
+                }
+                q = Arc(carried.Normalized(), want, n) * q;
+                if (q.W < 0f) q = -q;
+                if (aim < 0.999f) q = Quaternion.Identity.Slerp(q, aim);
+                hand = chest.Times(M3.FromQuat(q).Times(foreIn));
+            }
+            turn[arm.Hand] = hand;
+            joint[arm.Hand] = elbow + fore.Of(arm.End - arm.Mid);
+        }
+        if (sk.HasArm[sk.Weapon] && sk.Arm[sk.Weapon].Hand is >= 0 and var held)
+        {
+            grip = at + root.Of(joint[held]);
+            blade = root.Of(turn[held].Of(sk.ItemAxis[sk.Weapon]));
+        }
+        // Each part about its joint, and, for its skin, how it is turned from the part above it.
+        for (int p = 0; p < parts; p++)
+        {
+            var m = root.Times(turn[p]);
+            var o = at + root.Of(joint[p]);
+            Quaternion q = Quaternion.Identity;
+            int above = sk.Above[p];
+            if (p == sk.Head && headOff)
+            {
+                // Struck off: it flies on its own, tumbling, not falling with the body.
+                var neck = rig.Pivots[p];
+                var (up, forward, spin) = HeadFlight(headSeconds, neck.Y);
+                m = heading;
+                m.TurnX(spin);
+                m.TurnZ(spin * 0.37f);
+                o = pos + heading.Of(neck.X, neck.Y + up, neck.Z + forward);
+            }
+            else if (above >= 0 && level.Skinned)
+            {
+                q = turn[p].T().Times(turn[above]).Quat();
+                if (q.W < 0f) q = -q;
+            }
+            if (level.Skinned)
+            {
+                // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
+                bool tinted = Splay > 0f || Bend;
+                WriteSkinned(level.Parts[p], in m, o, tinted ? BoneTints[(int)sk.BoneOf[p]] : team, q, tinted ? 2f : 1f);
+                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
+            }
+            else
+            {
+                // Voxels are kept about the model's feet, not the part's joint.
+                var pivot = rig.Pivots[p];
+                o -= m.Of(pivot.X, pivot.Y, pivot.Z);
+                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+            }
+        }
+    }
+
+    /// <summary><paramref name="perp"/>, square to <paramref name="along"/>, swung round it by <paramref name="angle"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector3 Swung(Vector3 perp, Vector3 along, float angle) =>
+        angle == 0f ? perp : perp * MathF.Cos(angle) + along.Cross(perp) * MathF.Sin(angle);
+
+    private static readonly Color[] BoneTints =
+    {
+        new(1f, 1f, 1f), new(0.6f, 0.6f, 0.65f), new(1f, 0.55f, 0.8f),
+        new(0.3f, 0.85f, 0.3f), new(1f, 0.95f, 0.3f), new(1f, 0.5f, 0.15f),
+        new(0.3f, 0.85f, 0.3f), new(1f, 0.95f, 0.3f), new(1f, 0.5f, 0.15f),
+        new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f),
+    };
+
+    /// <summary>
+    /// Adds an instance of a skinned part turned by <paramref name="m"/> with its joint at <paramref name="o"/>;
+    /// <paramref name="q"/> is the turn that takes it back onto the part above it, which its skin follows as far as
+    /// each corner says (see <see cref="DetailShader.SkinnedCode"/>). <paramref name="whole"/> 2 colours all of it
+    /// with <paramref name="tint"/>, not only what is in its side's colour.
+    /// </summary>
+    private static void WriteSkinned(Batch b, in M3 m, Vector3 o, Color tint, Quaternion q, float whole = 1f)
+    {
+        if ((b.Count + 1) * FloatsPerInstance > b.Buffer.Length)
+        {
+            int cap = b.Buffer.Length / FloatsPerInstance * 2;
+            b.Mesh.InstanceCount = cap;
+            Array.Resize(ref b.Buffer, cap * FloatsPerInstance);
+        }
+        int k = b.Count++ * FloatsPerInstance;
+        var buf = b.Buffer;
+        buf[k + 0] = m.Xx; buf[k + 1] = m.Xy; buf[k + 2] = m.Xz; buf[k + 3] = o.X;
+        buf[k + 4] = m.Yx; buf[k + 5] = m.Yy; buf[k + 6] = m.Yz; buf[k + 7] = o.Y;
+        buf[k + 8] = m.Zx; buf[k + 9] = m.Zy; buf[k + 10] = m.Zz; buf[k + 11] = o.Z;
+        buf[k + 12] = q.X; buf[k + 13] = q.Y; buf[k + 14] = q.Z; buf[k + 15] = q.W;
+        buf[k + 16] = tint.R; buf[k + 17] = tint.G; buf[k + 18] = tint.B; buf[k + 19] = whole;
+    }
+}

@@ -91,12 +91,19 @@ public static partial class Sculpted
                 continue;
             }
             var g = Prepared(src.Path, src.Glows, src.Lit);
-            if (g == null || CutLimbs(g, LimbsOf.GetValueOrDefault(name) ?? new Limbs()) is not { } cut) continue;
+            if (g == null) continue;
+            // A rigged low-poly unit: its bones come from its rig file, elbows, knees and all.
+            if (Rigged(def, src, g) is { } rigged)
+            {
+                rigs[name] = rigged;
+                continue;
+            }
+            if (CutLimbs(g, LimbsOf.GetValueOrDefault(name) ?? new Limbs()) is not { } cut) continue;
             rigs[name] = new RigDef
             {
                 Roles = cut.Roles, Pivots = cut.Pivots, Build = step => Fill(g, step, cut.Part, cut.Roles.Length),
                 Scenery = def.Scenery, StrideBlocks = def.StrideBlocks, Bob = def.Bob, Far = def.Far, Source = src,
-                LegSwing = 0.5f, ArmSwing = 0.3f, Mesh = def.Mesh,
+                LegSwing = 0.65f, ArmSwing = 0.4f, Mesh = def.Mesh,
             };
             // A low-poly unit: its triangles cut along the same lines as its voxels, close up and further out.
             if (def.Mesh is { } files)

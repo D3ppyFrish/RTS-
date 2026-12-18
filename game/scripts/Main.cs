@@ -122,6 +122,7 @@ namespace Rts.Game;
 ///   --detail-distance=M   how near the camera (metres, default 40) units are drawn detailed
 ///   --detail-near=M       how near the camera (metres, default 16) sculpted units are drawn in their finest voxels;
 ///                         --detail-fine=off draws them no finer than the middle level
+///                         --streaks=off leaves out the streak a rigged unit's weapon leaves in the air as it cuts
 ///   --golems=N            N stone golems with orc riders (scenery, not units of the rules) north-east of the
 ///                         camera focus, to look at and measure detailed models (--golem-yaw=DEGREES turns them)
 ///   --showcase[=X,Z]      a golem, orcs and wolves (scenery, in player 1's colour) at block (X, Z), by default
@@ -130,6 +131,15 @@ namespace Rts.Game;
 ///                         and over (scenery, in player 1's colour) in rows of ten facing south from block (X, Z), by
 ///                         default four columns south of the camera focus, those with a shield blocking a blow
 ///                         between their own (issue #352)
+///   --lab=MODE[:M,M...]   unit models put through their motions (scenery, in player 1's colour) in a row facing
+///                         south, four columns south of the camera focus: MODE is idle, walk, strike, work
+///                         (hammering, chopping, hoeing and fishing, one after another along the row), die, cut
+///                         (limbs held out and tinted, to see how a model is cut), bend (a rigged model put through
+///                         its joints, each part tinted, to see what goes with which bone) or reel (standing,
+///                         walking, fighting, blocking, struck and dying in turn); with no models named,
+///                         every fighting unit type's; on level ground if there is any within 48 columns;
+///                         --lab-speed=N walks them at N blocks a second rather than four
+///   --hud=off             nothing drawn over the world (for captures)
 ///   --falls[=X,Z]         unit models dying over and over (scenery, in player 1's colour) in rows of eight facing
 ///                         south from block (X, Z), by default four columns south of the camera focus: rocked by a
 ///                         blow, then falling back, forwards, onto the side, or with the head struck off, in turn
@@ -659,6 +669,7 @@ public partial class Main : Node3D
         Detail.DetailedUnits.Distance = ArgFloat(_args, "detail-distance", 40f);
         Detail.DetailedUnits.NearDistance = ArgFloat(_args, "detail-near", 16f);
         Detail.DetailedUnits.Fine = !(_args.TryGetValue("detail-fine", out var fine) && fine == "off");
+        Detail.DetailedUnits.Streaks = !(_args.TryGetValue("streaks", out var streaks) && streaks == "off");
         GD.Print($"Detailed units built in {Detail.DetailedUnits.BuildMs:F0} ms; triangles (finest/middle/far): " +
                  string.Join(" ", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}={t.Value}")));
         if (_args.TryGetValue("golems", out var golemArg) && int.TryParse(golemArg, out var golems) && golems > 0)
@@ -666,6 +677,7 @@ public partial class Main : Node3D
         if (_args.TryGetValue("showcase", out var showArg)) PlaceShowcase(showArg, fx, fz);
         if (_args.TryGetValue("poses", out var posesArg)) PlacePosers(posesArg, fx, fz);
         if (_args.TryGetValue("falls", out var fallsArg)) PlaceFallers(fallsArg, fx, fz);
+        if (_args.TryGetValue("lab", out var labArg)) PlaceLab(labArg, fx, fz);
         if (_args.TryGetValue("keeps", out var keepArg) && int.TryParse(keepArg, out var keepCount) && keepCount > 0)
         {
             Detail.DetailedKeep.Lod = !(_args.TryGetValue("keep-lod", out var keepLod) && keepLod == "off");
@@ -730,6 +742,8 @@ public partial class Main : Node3D
         _match.AddChild(_hud);
         _hud.Init(_sim, _clock, _slice, _control, _lighting);
         _hud.ResultsPressed += () => ShowEndPanel(true);
+        // --hud=off: nothing over the picture, for captures of the world alone.
+        if (_args.TryGetValue("hud", out var hudArg) && hudArg == "off") _hud.Visible = false;
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
@@ -1515,7 +1529,7 @@ public partial class Main : Node3D
             if (!Detail.Sculpted.Rigs.TryGetValue(def.Model, out var rig) || Array.IndexOf(rig.Roles, Detail.Role.ArmB) < 0) continue;
             float x = cx + 0.5f + (n % 10 - 4.5f) * 1.6f, z = cz + 0.5f + n / 10 * 8f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
-            _unitRenderer.Posers.Add((def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser(def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0));
             row.Add($"{def.Model}:{UnitRenderer.StrikeOf(def)}");
             n++;
             if (n % 10 == 0 || n == 0)
@@ -1527,21 +1541,113 @@ public partial class Main : Node3D
         if (row.Count > 0) GD.Print($"Poses row {n / 10} at {cx},{cz + n / 10 * 8}: {string.Join(" ", row)}");
         // A row of workers at work after the fighters: hammering, chopping, hoeing and fishing.
         int workZ = cz + ((n + 9) / 10) * 8;
-        var works = new[] { Detail.Strike.Hammer, Detail.Strike.Chop, Detail.Strike.Hoe, Detail.Strike.Fish };
+        var works = Works;
         for (int k = 0; k < works.Length; k++)
         {
             float x = cx + 0.5f + (k - 1.5f) * 1.6f, z = workZ + 0.5f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
-            _unitRenderer.Posers.Add(("worker", new Vector3(x, y, z) * bs, 0f, team, works[k], false));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser("worker", new Vector3(x, y, z) * bs, 0f, team, works[k], false, Period: UnitRenderer.WorkBeat(works[k])));
         }
         GD.Print($"Poses work row at {cx},{workZ}: {string.Join(" ", works)}");
         GD.Print($"Poses: {n} models, {Detail.Sculpted.LimbedCount} cut into limbs");
     }
 
+    private static readonly Detail.Strike[] Works = { Detail.Strike.Hammer, Detail.Strike.Chop, Detail.Strike.Hoe, Detail.Strike.Fish };
+
+    /// <summary>
+    /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
+    /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
+    /// idle, walk, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), die,
+    /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
+    /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
+    /// </summary>
+    private void PlaceLab(string spec, int fx, int fz)
+    {
+        var bits = spec.Split(':', 2);
+        string mode = bits[0].Length > 0 ? bits[0] : "reel";
+        // cut: standing with their limbs held out and each part tinted, to see how each model is cut into limbs.
+        if (mode == "cut") (mode, Detail.DetailedUnits.Splay) = ("idle", 0.7f);
+        // bend: put through their joints with each part tinted, to see what goes with which bone (rigged models).
+        if (mode == "bend") (mode, Detail.DetailedUnits.Bend) = ("idle", true);
+        bool work = mode == "work";
+        if (work) mode = "strike";
+        var wanted = bits.Length > 1 ? bits[1].Split(',', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+        var byModel = new Dictionary<string, UnitDef>();
+        foreach (var def in _sim.Content.Units)
+            if (def.CanAttack && Detail.DetailedUnits.Has(def.Model)) byModel.TryAdd(def.Model, def);
+        var models = wanted.Length > 0 ? new List<string>(wanted) : new List<string>(byModel.Keys);
+        float bs = ChunkMesher.BlockSize;
+        var team = UnitRenderer.TeamColors[1];
+        int n = 0;
+        // On level ground if there is any near, so feet can be seen to stand on it; and looked at from close up.
+        int across = (int)(Math.Min(models.Count, 12) * 2.5f) + 4, deep = 6 + (models.Count - 1) / 12 * 7;
+        (fx, fz) = LevelNear(fx, fz, across, deep);
+        _labAt = new Vector3(fx + 0.5f, _sim.World.SurfaceHeight(fx, fz + 4) + 1, fz + 4.5f) * bs;
+        _labAcross = Math.Min(models.Count, 12);
+        _rig.MinDistance = Math.Min(_rig.MinDistance, 1.2f);
+        if (_args.TryGetValue("lab-speed", out var labSpeed) && float.TryParse(labSpeed, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out float blocksASecond))
+            UnitRenderer.LabSpeed = blocksASecond * bs;
+        foreach (string model in models)
+        {
+            if (!Detail.DetailedUnits.Has(model)) { GD.Print($"Lab: no detailed model {model}"); continue; }
+            byModel.TryGetValue(model, out var def);
+            float x = fx + 0.5f + (n % 12 - Math.Min(models.Count, 12) / 2f + 0.5f) * 2.5f, z = fz + 4.5f + n / 12 * 7f;
+            int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
+            var style = def != null ? UnitRenderer.StrikeOf(def) : Detail.Strike.Swing;
+            float period = def != null ? def.AttackTicks / (float)Simulation.TicksPerSecond : UnitRenderer.PoseSeconds;
+            // work: hammering, chopping, hoeing and fishing, one after another along the row.
+            if (work) (style, period) = (Works[n % Works.Length], UnitRenderer.WorkBeat(Works[n % Works.Length]));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, 0f, team, style, def is { Shield: > 0 }, mode, period, n % 4));
+            n++;
+        }
+        GD.Print($"Lab: {n} models, {mode}, from {fx},{fz + 4}");
+    }
+
+    private Vector3 _labAt;
+    private int _labAcross;
+
+    /// <summary>
+    /// The camera on the lab's row (--lab) from <paramref name="distance"/> metres: on the model <paramref name="slot"/>
+    /// places along its first row (0 the first; negative, the row's middle), <paramref name="height"/> metres up it.
+    /// </summary>
+    public void LookAtLab(float yaw, float pitch, float distance, float slot, float height)
+    {
+        float along = slot < 0f ? 0f : (slot - _labAcross / 2f + 0.5f) * 2.5f * ChunkMesher.BlockSize;
+        _rig.Position = _labAt + new Vector3(along, height, 0f);
+        _rig.SetView(yaw, pitch, distance);
+    }
+
+    /// <summary>
+    /// The column nearest (<paramref name="fx"/>, <paramref name="fz"/>), within 48 of it, south of which the ground is
+    /// level and open for <paramref name="across"/> columns east to west and <paramref name="deep"/> north to south;
+    /// that column itself if there is none.
+    /// </summary>
+    private (int X, int Z) LevelNear(int fx, int fz, int across, int deep)
+    {
+        var world = _sim.World;
+        bool Level(int cx, int cz)
+        {
+            int x0 = cx - across / 2, x1 = x0 + across, z0 = cz + 1, z1 = cz + 2 + deep;
+            if (x0 < 1 || z0 < 1 || x1 >= WorldX - 1 || z1 >= WorldZ - 1) return false;
+            int h = world.SurfaceHeight(cx, cz + 4);
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+                if (world.SurfaceHeight(x, z) != h || world.Get(x, h, z) is not (BlockType.Grass or BlockType.Soil or BlockType.Sand)
+                    || world.Get(x, h + 1, z) != BlockType.Air) return false;
+            return true;
+        }
+        for (int r = 0; r <= 48; r++)
+        for (int dz = -r; dz <= r; dz++)
+        for (int dx = -r; dx <= r; dx++)
+            if (Math.Max(Math.Abs(dx), Math.Abs(dz)) == r && Level(fx + dx, fz + dz)) return (fx + dx, fz + dz);
+        return (fx, fz);
+    }
+
     /// <summary>
     /// --falls[=X,Z]: the models of every unit type that can fight (each model once), dying over and over where they
     /// stand in rows of eight 1.6 columns apart, six columns between rows, facing south (+z) from block (X, Z): each in
-    /// turn falls back, forwards (bled out), onto its side, or with its head struck off (see UnitRenderer.Fallers).
+    /// turn falls back, forwards (bled out), onto its side, or with its head struck off (see UnitRenderer.Poser).
     /// </summary>
     private void PlaceFallers(string at, int fx, int fz)
     {
@@ -1557,7 +1663,7 @@ public partial class Main : Node3D
             if (!def.CanAttack || !seen.Add(def.Model) || !Detail.DetailedUnits.Has(def.Model)) continue;
             float x = cx + 0.5f + (n % 8 - 3.5f) * 1.6f, z = cz + 0.5f + n / 8 * 6f;
             int y = _sim.World.SurfaceHeight(Math.Clamp((int)x, 0, WorldX - 1), Math.Clamp((int)z, 0, WorldZ - 1)) + 1;
-            _unitRenderer.Fallers.Add((def.Model, new Vector3(x, y, z) * bs, 0f, team, n % 4));
+            _unitRenderer.Posers.Add(new UnitRenderer.Poser(def.Model, new Vector3(x, y, z) * bs, 0f, team, UnitRenderer.StrikeOf(def), def.Shield > 0, "die", Kind: n % 4));
             n++;
         }
         GD.Print($"Falls: {n} models from {cx},{cz}");

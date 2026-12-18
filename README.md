@@ -445,6 +445,21 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the attack cooldown). Each part is a MultiMesh, so any crowd is 18 draw calls; only units within
   `--detail-distance` (40 m) of the camera are drawn this way, the rest with their usual model. On by
   default; `--detail=off` or F7 turns them off.
+- **Rigged units** (`Sculpted.Rigged`, `DetailedUnits.Skeleton`): a low-poly unit with a rig file beside its meshes
+  (`game/models/lowpoly/NAME.rig.gz`) has bones: hips, chest and head, each arm as upper arm, forearm and hand
+  (with what it holds), each leg as thigh and shin, and its skin bends at the joints rather than opening.
+  `scripts/rig-lowpoly.py NAME` makes the file from the model's shape alone (needs numpy and scipy; `--all` for
+  every model without one, `--map=OUT.png` to draw each part in its own colour, with Pillow); run it again whenever
+  a model is made again, and list a model that does not stand like a person in `Unlimbed` (`Sculpted.Limbs.cs`)
+  instead. A rigged unit is moved by where things go, not by joint angles: each motion says where the hands and
+  the weapon's point are, where the feet stand and how the hips, chest and head are turned, the pose follows that
+  on springs, and the elbows and knees are worked out from it. So feet stay planted through a lunge, a sword's
+  point leads its cut, a shield comes up square, legs go round as fast as the ground goes by (a walk becoming a
+  run with speed), and nothing snaps from one pose to the next. A swung blade or staff leaves a streak in the air
+  (`--streaks=off`). To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
+  a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
+  `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block
