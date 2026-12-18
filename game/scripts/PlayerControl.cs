@@ -3129,6 +3129,17 @@ public partial class PlayerControl : Node
         SetArmySetup(a.Formation, a.Stance, FallBackSteps[(k + 1) % FallBackSteps.Length]);
     }
 
+    /// <summary>
+    /// Keeps the selected army up to strength, or stops (issue #444, see <see cref="ArmyStrengthCommand"/>): the buildings
+    /// rallied to it train its losses again.
+    /// </summary>
+    public void SetArmyKeep(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyStrengthCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
     public void CallArmy(ArmyCall call)
     {
@@ -4775,7 +4786,7 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} " +
-               $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} " +
+               $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0}";

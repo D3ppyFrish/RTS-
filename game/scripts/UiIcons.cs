@@ -930,6 +930,12 @@ public static class UiIcons
             "............", "...kkkkkk...", "..kwlwlwlwk.", ".kwlwlwlwlwk", ".kwlwlwlwlwk", "kBbbbbbbbbBk",
             ".kwlwlwlwlwk", ".kwlwlwlwlwk", "..kwlwlwlwk.", "...kkkkkk...", "......kw....", ".......kw...",
         },
+        // The packlord's flail: a bone haft, an iron chain and a barbed iron head.
+        ["packlord_flail"] = new[]
+        {
+            "........kk..", ".......kssk.", "......ksSSsk", "......kSsSSk", ".....kskSSk.", "....kSk.kk..",
+            "...ksk......", "..kwk.......", ".kwlk.......", "kwlk........", "kwk.........", ".k..........",
+        },
         // The queen's sting: a long black and amber sting, a bead of venom at its tip.
         ["queens_sting"] = new[]
         {

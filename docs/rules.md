@@ -1136,9 +1136,13 @@ its commands played back ends the same. An order of the player's always comes fi
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
-  houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
-  both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
-  every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  houses and farms put up for all-automatic workers) plans its town so it never boxes itself in or gets in your
+  way (issue #51, `AutomationSystem.TownPlan.cs`). Every building is given room for every upgrade (a hall to a
+  castle keep, a house to a manor), on ground level enough to grow onto (not on a cliff's edge or a slope), with a
+  street 2 columns wide between buildings once both have grown (1 column beside a farm, which is walked across, or
+  a wall or tower). It never builds over a road, anyone's. And it keeps the town open: once everything has grown,
+  every door that could be walked to from the town's other doors still can be, and so can the new building's own
+  (units step a block up or down at most), so nothing it puts up shuts in a door, blocks a gate or closes a pass.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1331,6 +1335,16 @@ give, right after automation each tick, so a replay gives the same orders again.
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
+- **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's
+  makeup, how many soldiers of each kind it has (heroes left out: they are one of a kind). Soldiers the player adds to
+  the army later add to it, and soldiers the player takes out take from it; losses do not. Once a second, while the army
+  has fewer soldiers than its makeup (counting those queued at the buildings rallied to it), each finished building of
+  the player's rallied to it with nothing queued trains one, of the kind it can train that the army is shortest of, while
+  the player can pay and has room in the houses, through the same command a click gives. A soldier that evolves still
+  counts, so evolving is no loss. Where it is trained stays the player's choice: nothing is trained without a building
+  rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
+  soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
+  its goal again. Turning it off forgets the makeup.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
@@ -1606,6 +1620,29 @@ areas, and Orcs who beat a wolf keep it.
   (a relic: +2 damage, and each blow of its bearer's that lands takes 8 morale from whom it strikes). Orcs beat hornets
   as they beat any monster, and keep them. Computer players' hunting parties go for the hive once they are near it,
   hornets or no hornets (`AiPlayer.Hunt.cs`), since the swarm comes back. All numbers are first guesses for playtesting.
+- **Gnoll war camps raid the towns** (`GnollTests`; `gnoll` in `data/units.json`, `raid` in its lair, `gnoll_camp` in
+  `data/buildings.json`, `MonsterSystem.Raids.cs`): one camp for each 512 by 512 blocks of map (two on the default map) lies in
+  the grassland, spread like any lair (100 from every start, 40 from every other lair and town), round a **war totem** of the
+  wild side's (a 3 by 3 pole hung with hides and bones, a hyena's skull on top, 4 high). A pack of four **gnolls** guards it:
+  hyena-headed raiders, 120 hit points, quick (6), slashing flails (10 every 1.1 seconds), sight 11, guarding 12 columns round
+  the totem with a leash of 18. **The totem takes in a new gnoll every 60 seconds** while it stands (`"grow": 60`), up to seven
+  (`"growTo": 7`), even once every one of them is dead, so killing gnolls never clears the camp: **knocking the totem down
+  does**, as the hornets' hive. **Raids** (`"raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25,
+  "give": 180 }`, `LairDef.Raid`): from the fifteenth minute, and every five minutes after, a camp with more than four gnolls,
+  none of them fighting, sends four of them (the newest) at the players' storage (a town hall, storehouse or the like) nearest
+  the camp within 160 columns, and that storage's owner hears of it ("4 gnolls from a war camp are coming to raid your town",
+  a `LairRaid` event). The raiders fight whatever they meet on the way, and the leash no longer holds them. Each one that comes
+  within 3 columns of the storage (`MonsterSystem.StealReach`) **carries off up to 25 of the good it holds most of** (the first
+  in the list of goods on a tie) and runs home with it, turning to fight nobody; one that finds the storage empty batters it. A
+  storage knocked down or taken sends the raid to the same player's next one within range; with none, or once the raid has
+  lasted 180 seconds, the raiders still on their way go home empty-handed. Brought home, the goods go on the camp's **hoard**
+  (`Lair.Hoard`). **A laden gnoll killed or beaten on its way home pays its load** into its killer's storage nearest it, so
+  chasing raiders down gets the goods back; whoever knocks the totem down gets the camp's reward (120 food, 40 wood, 40 gold)
+  **and its whole hoard** (`Lair.Spoils` lists both), and no raid comes from it after. Either faction takes up the
+  **packlord's flail** from its den (a relic: +30 hit points, +4 damage). Orcs beat gnolls as they beat any monster, and keep
+  them. Computer players' hunting parties go for the totem once they are near it, gnolls or no gnolls, as for the hornets'
+  hive (`AiPlayer.Hunt.cs`). Where the camps fall is the map's luck: a town with a camp within 160 columns of its storage is
+  raided, one with none is not. All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's
@@ -1651,6 +1688,7 @@ The den is gone from the map either way.
 | Giant crab | a fighting unit takes up a crab shell shield | crab pots |
 | Giant spider | a fighting unit takes up the spider silk | the same: the spider silk |
 | Giant hornet | a fighting unit takes up the queen's sting | the same: the queen's sting |
+| Gnoll | a fighting unit takes up the packlord's flail | the same: the packlord's flail |
 | Cave crawler | none | none |
 | Cave wyrm | a fighting unit takes up the wyrm crystal | the same: the wyrm crystal (and they keep the beaten wyrm) |
 | Dusk Warden | the Dusk Staff, by healing the tree (see "Dusk tree") | the beaten warden itself |
@@ -1675,7 +1713,7 @@ The den is gone from the map either way.
   no relic yet takes it up at once. The giant's heart, a boss's prize, gives its bearer 150 more hit points (it gets them
   at once too) and 3 more armour on every part. A unit bears one relic at most, keeps it when it evolves,
   and drops it where it falls when it dies (see "Dropped relics and the Dusk Staff"). The bog lantern adds 4 damage to each
-  hit, the crab shell shield 3 armour on every part, the spider silk 1 damage and webs whom its bearer strikes, the queen's sting 2 damage and takes 8 morale from whom its bearer strikes, and the wyrm crystal 40 hit points, 6 damage a hit and
+  hit, the crab shell shield 3 armour on every part, the spider silk 1 damage and webs whom its bearer strikes, the queen's sting 2 damage and takes 8 morale from whom its bearer strikes, the packlord's flail 30 hit points and 4 damage, and the wyrm crystal 40 hit points, 6 damage a hit and
   1 armour on every part.
 - **Orcs: crab pots.** At a cleared crab den the Orcs' workers set crab pots (20 wood, 10 seconds): they
   house 2 and bring in 6 food every 15 seconds.
