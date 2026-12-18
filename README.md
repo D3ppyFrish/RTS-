@@ -341,12 +341,29 @@ with fog of war sends the army by right clicking it and attack-moves it with a C
 to put down trees, a pond, lava, wolves, the Orcs' spearmen and barracks, a wolf lair and blood, turns on
 invulnerability, sets dusk and rain, saves the scenario and loads it back (`select NAME ITEM` picks from an
 option list, `spin NAME V` sets a number box or slider). Each checks the
-printed UI state and saves screenshots. CI deals them into 16 shards (one job each; `scripts/ci-ui-shard.sh`
-runs a shard's scripts one after another, each with its own Godot user folder and a time limit, and runs a script
-that failed once more: one that then passes is reported as flaky, not as a failure) on every PR and uploads the
-PNGs as the `ui-screenshots-...` artifact, one folder per script. `scripts/ci-ui-shard.sh OUT_DIR --shard 3/16`
-runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/16` says which scripts are in it. A new `scripts/ui-*.sh`
-is picked up by CI automatically; put a `# CI: skip` line in its header to leave it out.
+printed UI state and saves screenshots. CI deals them into 8 shards (one job each) on every PR and uploads the
+PNGs and each script's output (`logs/`) as the `ui-screenshots-...` artifact, one folder per script.
+`scripts/ci-ui-shard.sh` runs a shard: three scripts at a time (`UI_SCRIPT_JOBS`), each with its own Godot user
+folder and a time limit. A script with a `# CI: alone` line in its header (the ones that play a networked match
+across several game windows) runs after the others with the runner to itself. A script that failed is run once
+more, alone: one that then passes is reported as flaky, not as a failure. `UI_SCRIPT_JOBS=3
+scripts/ci-ui-shard.sh OUT_DIR --shard 3/8` runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/8` says
+which scripts are in it. A new `scripts/ui-*.sh` is picked up by CI automatically; put a `# CI: skip` line in its
+header to leave it out.
+
+A scripted run draws only the frames its screenshots are taken from (the three before each `shot` is saved).
+Without a graphics card, drawing the world takes over a second a frame, and that was most of a script's time.
+So that a script's frame counts mean what they did, a frame that is not drawn is held until it has lasted
+1/7 s (1/30 s on the start screen, where frames were quick already): it then carries the same 2/15 s of the
+match as a drawn frame does, and a script reads the same ticks and hashes either way. Before the frames of a
+screenshot are drawn the land's meshes are finished for where the camera is, however long that takes, so a
+picture does not depend on the PC's speed. To draw every frame, as a played game does, add `--draw=all`:
+`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`.
+
+`Optimize=true` in the environment (`export Optimize=true`, or `Optimize=true scripts/ui-dig-screenshots.sh`)
+makes every `dotnet build` and `dotnet test` an optimised one: still the Debug configuration, the one Godot runs,
+with the compiler's optimisations on. The simulation, world generation and meshing then run two to three times
+faster and give the same results. CI builds the game for the UI scripts and runs the simulation tests that way.
 
 ### Benchmark
 

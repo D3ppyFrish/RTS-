@@ -5,6 +5,7 @@
 # war. Its Space calls no pause and the players never wait for it; when the host pauses, all three stop at the same
 # tick with the same state hash. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-watch-screenshots.sh [OUT_DIR]
+# CI: alone (several game windows that must keep time with each other)
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
 mkdir -p "$OUT"
