@@ -36,7 +36,7 @@ void fragment() {
     float u = view_depth(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX);
     // How far this pixel stands out in front of its neighbours, relative to its distance.
     float bulge = max(l + r - 2.0 * c, d + u - 2.0 * c) / c;
-    float edge = smoothstep(0.03, 0.09, bulge);
+    float edge = smoothstep(0.06, 0.14, bulge);
     ALBEDO = vec3(0.0);
     ALPHA = strength * edge;
 }

@@ -128,6 +128,7 @@ public static class ChunkMesher
         opaque.Clear();
         water.Clear();
         fine.Clear();
+        if (ChunkRenderer.LowPoly) return BuildLowPoly(padded, cx, cy, cz, lod);
         if (lod == ChunkLod.Horizon)
         {
             GreedyMesher.Build(padded, opaque, water, ao: false);
@@ -157,6 +158,74 @@ public static class ChunkMesher
             GreedyMesher.Build(padded, opaque, water, ao: true);
         }
         return new ChunkMeshData { Opaque = ToArrays(opaque, fine, 1f, BlockSize), Water = ToArrays(water, null, 0.7f, BlockSize) };
+    }
+
+    [ThreadStatic] private static LowPolyMesher.Triangles? _ground;
+    [ThreadStatic] private static LowPolyMesher.Triangles? _waterTris;
+
+    /// <summary>
+    /// The low-poly look (see <see cref="ChunkRenderer.LowPoly"/>): the ground as one smoothed, faceted surface
+    /// and the water a triangle pair to a block (see <see cref="LowPolyMesher"/>); buildings and trees as ever,
+    /// and the few other blocks (bushes, stumps) as whole blocks with every face drawn.
+    /// </summary>
+    private static ChunkMeshData BuildLowPoly(BlockType[] padded, int cx, int cy, int cz, ChunkLod lod)
+    {
+        var opaque = _opaque!;
+        var fine = _fine!;
+        var ground = _ground ??= new LowPolyMesher.Triangles();
+        var waterTris = _waterTris ??= new LowPolyMesher.Triangles();
+        ground.Clear();
+        waterTris.Clear();
+        bool horizon = lod == ChunkLod.Horizon;
+        if (!horizon && StructureMesher.HasStructures(padded))
+            StructureMesher.Build(padded, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
+        LowPolyMesher.BuildGround(padded, cx, cy, cz, ground);
+        LowPolyMesher.BuildWater(padded, waterTris);
+        // What is left: not ground, not water, and (but on the horizon) not drawn in fine voxels.
+        var rest = _stripped ??= new BlockType[padded.Length];
+        bool any = false;
+        for (int i = 0; i < padded.Length; i++)
+        {
+            var b = padded[i];
+            bool keep = b != BlockType.Water && !LowPolyMesher.IsSmooth(b) && (horizon || !StructureDetail.IsDetailed(b));
+            rest[i] = keep ? b : BlockType.Air;
+            any |= keep;
+        }
+        if (any) GreedyMesher.Build(rest, opaque, _water!, ao: !horizon);
+        var blocks = ToArrays(opaque, fine, 1f, BlockSize, horizon: horizon);
+        return new ChunkMeshData { Opaque = Merge(blocks, ground), Water = Merge(null, waterTris, uvs: true) };
+    }
+
+    /// <summary>Block quads and fine voxels (if any) with flat-shaded triangles after them, in one surface.</summary>
+    private static SurfaceData? Merge(SurfaceData? quads, LowPolyMesher.Triangles tris, bool uvs = false)
+    {
+        if (tris.Count == 0) return quads;
+        int q = quads?.Vertices.Length ?? 0, n = q + tris.Count;
+        var verts = new Vector3[n];
+        var normals = new Vector3[n];
+        var colors = new Color[n];
+        var indices = new int[(quads?.Indices.Length ?? 0) + tris.Count];
+        Vector2[]? uv = uvs ? new Vector2[n] : null;
+        if (quads != null)
+        {
+            Array.Copy(quads.Vertices, verts, q);
+            Array.Copy(quads.Normals, normals, q);
+            Array.Copy(quads.Colors, colors, q);
+            Array.Copy(quads.Indices, indices, quads.Indices.Length);
+        }
+        tris.Vertices.CopyTo(verts, q);
+        tris.Normals.CopyTo(normals, q);
+        tris.Colors.CopyTo(colors, q);
+        if (uv != null) tris.Uvs.CopyTo(uv, q);
+        int i0 = quads?.Indices.Length ?? 0;
+        // Already wound as Godot wants them (see LowPolyMesher).
+        for (int t = 0; t < tris.Count; t += 3)
+        {
+            indices[i0 + t] = q + t;
+            indices[i0 + t + 1] = q + t + 1;
+            indices[i0 + t + 2] = q + t + 2;
+        }
+        return new SurfaceData { Vertices = verts, Normals = normals, Colors = colors, Indices = indices, Uvs = uv };
     }
 
     /// <summary>The mark (see <see cref="FineMark"/>) a whole block of this kind is drawn with.</summary>
