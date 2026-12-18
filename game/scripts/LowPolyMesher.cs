@@ -315,7 +315,15 @@ public static class LowPolyMesher
         float up = n.LengthSquared() < 1e-10f ? 1f : n.Normalized().Y;
         int x = Mathf.FloorToInt(w.X), z = Mathf.FloorToInt(w.Z);
         float patch = (Noise(x, z, PatchSize, 0xBEEFu) - 0.5f) * 0.14f + (Noise(x, z, 3, 0x5EEDu) - 0.5f) * 0.05f;
-        return GroundColour(block, up, 0x80000000u, patch);
+        var c = GroundColour(block, up, 0x80000000u, patch);
+        // Ground under thick grass lies in the grass's shade (see LowPolyFoliage.Meadow, which grows it by the same noise).
+        if (block == BlockType.Grass && LowPolyFoliage.On)
+        {
+            float meadow = Noise(x, z, 11, 0xA11u);
+            float f = 1f - 0.12f * meadow - 0.03f;
+            c = new Color(c.R * f, c.G * f, c.B * f, c.A);
+        }
+        return c;
     }
 
     /// <summary>

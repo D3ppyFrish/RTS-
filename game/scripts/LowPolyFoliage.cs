@@ -297,7 +297,7 @@ public static class LowPolyFoliage
             var a = p[faces[i]];
             var b = p[faces[i + 1]];
             var c = p[faces[i + 2]];
-            LeafTri(o, a, b, c, centre, kind, (uint)(r.Next() * 16777216f) << 8 | (uint)i);
+            LeafTri(o, a, b, c, centre, kind, (uint)(r.Next() * 16777216f) << 8 | (uint)i, centre.Y - radii.Y * 0.75f, centre.Y + radii.Y);
         }
     }
 
@@ -319,12 +319,16 @@ public static class LowPolyFoliage
         {
             int j = (k + 1) % n;
             uint h = (uint)(r.Next() * 16777216f) << 8 | (uint)k;
-            LeafTri(o, ring[k], ring[j], tip, inside, kind, h);
-            LeafTri(o, ring[j], ring[k], under, under + Vector3.Up, kind, h ^ 0x55u);
+            LeafTri(o, ring[k], ring[j], tip, inside, kind, h, foot.Y, tip.Y);
+            LeafTri(o, ring[j], ring[k], under, under + Vector3.Up, kind, h ^ 0x55u, foot.Y, tip.Y);
         }
     }
 
-    private static void LeafTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType kind, uint h)
+    /// <summary>
+    /// A facet of leaves, darker toward the foot of its clump (<paramref name="low"/>) and lighter toward its top
+    /// (<paramref name="high"/>): the shade a crown casts inside itself, which the sun's shadows are too coarse to show.
+    /// </summary>
+    private static void LeafTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType kind, uint h, float low, float high)
     {
         var outward = Out(inside, a, b, c);
         var cross = (b - a).Cross(c - a);
@@ -332,7 +336,11 @@ public static class LowPolyFoliage
         if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
         var normal = (-cross).Normalized();
         float s = ChunkMesher.BlockSize;
-        o.Add(a * s, b * s, c * s, normal, LeafColour(kind, normal.Y, h), 0, 0, 0);
+        var colour = LeafColour(kind, normal.Y, h);
+        float span = Mathf.Max(high - low, 0.01f);
+        Color At(Vector3 p) => Tint(colour, Mathf.Lerp(0.68f, 1.08f, Mathf.Clamp((p.Y - low) / span, 0f, 1f)));
+        o.Add(a * s, b * s, c * s, normal, normal, normal, At(a), At(b), At(c));
+        o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero);
     }
 
     /// <summary>One smoothed surface over the trunks (or the crowns) of a chunk, as <see cref="LowPolyMesher.BuildGround"/> does the land.</summary>
@@ -761,7 +769,7 @@ public static class LowPolyFoliage
     {
         var col = colour * r.Range(0.85f, 1.15f);
         col.A = GrassMark;
-        Tri(o, a, b, c, Out(centre, a, b, c), col, Sway(a.Y, ground), Sway(b.Y, ground), Sway(c.Y, ground), lift: 0.4f);
+        Tri(o, a, b, c, Out(centre, a, b, c), col, Sway(a.Y, ground), Sway(b.Y, ground), Sway(c.Y, ground), lift: 0.4f, root: 0.5f, top: 0.4f);
     }
 
     /// <summary>How much a point of a bush sways: nothing at the foot, a little at the top.</summary>
@@ -786,7 +794,7 @@ public static class LowPolyFoliage
         {
             int j = (k + 1) % 3;
             var c = Tint(colour, 0.9f + 0.05f * k + (k == 0 ? 0.1f : 0f));
-            Tri(o, b[k], b[j], tip, (b[k] + b[j]) * 0.5f - foot, c, swayFoot, swayFoot, swayTip, lift: 1.6f);
+            Tri(o, b[k], b[j], tip, (b[k] + b[j]) * 0.5f - foot, c, swayFoot, swayFoot, swayTip, lift: 1.6f, root: swayFoot > 0 ? 1f : 0.5f, top: swayTip);
         }
     }
 
@@ -797,8 +805,9 @@ public static class LowPolyFoliage
         var a = foot - across;
         var b = foot + across;
         var face = (b - a).Cross(tip - a);
-        Tri(o, a, b, tip, face, colour, 0f, 0f, 1f, lift: 1.6f);
-        Tri(o, a, b, tip, -face, Tint(colour, 0.92f), 0f, 0f, 1f, lift: 1.6f);
+        // Both sides lit nearly as the ground is (normals tipped well up), so a blade is never black against the light.
+        Tri(o, a, b, tip, face, colour, 0f, 0f, 1f, lift: 4f, root: 0.68f);
+        Tri(o, a, b, tip, -face, colour, 0f, 0f, 1f, lift: 4f, root: 0.68f);
     }
 
     /// <summary>A small double pyramid (a flower's head, a berry): <paramref name="sides"/> sides, as wide as <paramref name="radius"/>.</summary>
@@ -824,7 +833,7 @@ public static class LowPolyFoliage
     /// under them is, not dark as their steep sides would be.
     /// </remarks>
     private static void Tri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Color colour, float ma, float mb, float mc,
-        float lift = 0f)
+        float lift = 0f, float root = 1f, float top = 1f)
     {
         var cross = (b - a).Cross(c - a);
         if (cross.LengthSquared() < 1e-10f) return;
@@ -833,7 +842,19 @@ public static class LowPolyFoliage
         float s = ChunkMesher.BlockSize;
         var normal = (-cross).Normalized();
         if (lift > 0) normal = (normal + Vector3.Up * lift).Normalized();
-        o.Add(a * s, b * s, c * s, normal, colour, ma, mb, mc);
+        if (root >= 1f)
+        {
+            o.Add(a * s, b * s, c * s, normal, colour, ma, mb, mc);
+            return;
+        }
+        // Shaded toward the foot, by how far up each point is (its sway mark against the mark of the top): the
+        // plant's own shadow in the thick of it, and where it meets the ground.
+        o.Add(a * s, b * s, c * s, normal, normal, normal,
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(ma / top, 0f, 1f))),
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(mb / top, 0f, 1f))),
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(mc / top, 0f, 1f))));
+        var uv = o.Uvs;
+        uv.Add(new Vector2(ma, 0)); uv.Add(new Vector2(mb, 0)); uv.Add(new Vector2(mc, 0));
     }
 
     /// <summary>A small, fixed run of numbers from a hash: the same plants in the same place every time.</summary>

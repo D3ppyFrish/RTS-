@@ -99,6 +99,8 @@ public partial class WorldLighting : Node3D
             DirectionalShadowMaxDistance = 150f,
             ShadowBlur = 1.5f,
             ShadowBias = 0.05f,
+            // Low enough that blades of grass, flowers and reeds cast their own small shadows.
+            ShadowNormalBias = 1f,
             LightAngularDistance = 0.8f,
             // The sky's own round sun is not drawn; the pixel one is.
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
