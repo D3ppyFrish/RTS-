@@ -461,6 +461,18 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   attack-move or patrol goes on afterwards). It does not step down or up more than a block, and does not skirmish
   on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
   at them. The numbers are first guesses for playtesting.
+- **Keeping the back line** (`CombatSystem.BackLine.cs`, `BackLineTests`): a player's soldiers fighting on their own keep
+  their archers, casters and healers behind the fighting and look after them. A melee healer of the caster role (the
+  healer and its faction forms; not the druid, who fights from range with its bolts) on its own, an attack-move or a patrol does not walk into a fight: it strikes only an enemy it can reach from
+  where it stands, and stops where it is rather than chase. A few times a second, with nobody hurt within its healing
+  reach, it walks to the most hurt ally it sees (a bleeding one first) and stands 3 columns behind it, on the side away
+  from the enemy that ally fights (or the one that hit it), then heals it; an attack-move goes on once the fight is over.
+  An attack order sends it in as before, and a guard order, holding its ground or a plain move are left as they are. A
+  melee soldier weighing its targets (battle sense) counts an enemy attacking one of its side's archers, casters or
+  healers at half its distance, so it peels attackers off them. A skirmisher stepping back (above) steps 2 columns behind
+  the nearest melee soldier of its side within 6 columns that stands no further from the enemy than it does, so the
+  enemy has to go through the line to follow it; with none it steps straight away as before. The numbers are first
+  guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
