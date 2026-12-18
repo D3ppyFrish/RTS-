@@ -8,6 +8,7 @@
 # player as away again in that print.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-rejoin-screenshots.sh [OUT_DIR]
+# CI: alone (several game windows that must keep time with each other)
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/ui}")"
 mkdir -p "$OUT"
