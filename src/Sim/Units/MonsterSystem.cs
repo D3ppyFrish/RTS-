@@ -379,52 +379,21 @@ public sealed partial class MonsterSystem
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
             if (def.Cave && PlaceInCaves(monster, count, placed) > 0) continue;
-            var starts = _sim.Map.Starts;
             for (int n = 0; n < count; n++)
+            for (int t = 0; t < WildTries; t++)
             {
-                // A raiding camp is put in reach of each start in turn (the n-th camp the n-th start's, round again), so
-                // every side is raided alike; with no ground in reach of that start it goes anywhere in its biome.
-                int aim = raiders && def.Raid != null && starts.Count > 0 ? n % starts.Count : -1;
-                if (aim >= 0 && TryWild(aim)) continue;
-                TryWild(-1);
-            }
-
-            bool TryWild(int aim)
-            {
-                for (int t = 0; t < WildTries; t++)
+                int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
+                if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
+                if (Place(monster, x, z) is { } lair)
                 {
-                    int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
-                    if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
-                    if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
-                    if (Place(monster, x, z) is { } lair)
-                    {
-                        placed.Add(lair);
-                        if (def.Roam > 0) StartRoaming(lair);
-                        if (def.SpreadTicks > 0) StartSpreading(lair);
-                    }
-                    return true;
+                    placed.Add(lair);
+                    if (def.Roam > 0) StartRoaming(lair);
+                    if (def.SpreadTicks > 0) StartSpreading(lair);
                 }
-                return false;
+                break;
             }
         }
         return placed;
-    }
-
-    /// <summary>How far inside a raiding camp's range (blocks) the start it is put for lies, so the start's storage is in reach.</summary>
-    public const int RaidReachMargin = 24;
-
-    /// <summary>
-    /// True if column (x, z) is nearer start <paramref name="k"/> than any other start, and no further from it than the
-    /// raid's range less <see cref="RaidReachMargin"/>: a camp there raids that start.
-    /// </summary>
-    private bool InRaidReach(int x, int z, int k, RaidDef raid)
-    {
-        var starts = _sim.Map.Starts;
-        int d = IntMath.Distance(x, z, starts[k].X, starts[k].Z);
-        if (d > raid.Range - RaidReachMargin) return false;
-        for (int j = 0; j < starts.Count; j++)
-            if (j != k && IntMath.Distance(x, z, starts[j].X, starts[j].Z) <= d) return false;
-        return true;
     }
 
     /// <summary>

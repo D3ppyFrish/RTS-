@@ -197,9 +197,9 @@ public class WerewolfTests
         Assert.Equal(Play(), Play());
     }
 
-    /// <summary>The default map spreads werewolf dens in its forests, and its gnoll camps one in reach of each start.</summary>
+    /// <summary>The default map spreads werewolf dens in its forests.</summary>
     [Fact]
-    public void TheDefaultMapHasWerewolfDensAndGnollCampsForEveryStart()
+    public void TheDefaultMapHasWerewolfDensInItsForests()
     {
         var sim = new Simulation(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize);
         sim.PlaceStartingBuildings();
@@ -207,18 +207,9 @@ public class WerewolfTests
         sim.SpawnLairs();
         sim.SpawnCities();
         var dens = sim.Monsters.Lairs.Where(l => l.Monster.Id == "werewolf").ToList();
-        Assert.NotEmpty(dens);
+        Assert.Equal(MonsterSystem.WildCount(1, (long)sim.World.SizeX * sim.World.SizeZ), dens.Count);
         Assert.All(dens, l => Assert.Equal(Biome.Forest, sim.Map.BiomeAt(l.X, l.Z)));
-        var camps = sim.Monsters.Lairs.Where(l => l.Monster.Id == "gnoll").ToList();
-        var range = sim.Content.Unit("gnoll").Lair!.Raid!.Range;
-        var starts = sim.Map.Starts;
-        Assert.Equal(2, starts.Count);
-        for (int k = 0; k < starts.Count; k++)
-        {
-            var s = starts[k];
-            Assert.Contains(camps, c => IntMath.Distance(c.X, c.Z, s.X, s.Z) <= range - MonsterSystem.RaidReachMargin
-                && starts.All(o => o == s || IntMath.Distance(c.X, c.Z, o.X, o.Z) > IntMath.Distance(c.X, c.Z, s.X, s.Z)));
-        }
+        Assert.All(dens, l => Assert.Equal(3, l.Pack.Count));
     }
 
     private static int GuardIntervals(int n) => n * MonsterSystem.GuardInterval;

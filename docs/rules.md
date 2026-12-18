@@ -1641,11 +1641,8 @@ areas, and Orcs who beat a wolf keep it.
   **and its whole hoard** (`Lair.Spoils` lists both), and no raid comes from it after. Either faction takes up the
   **packlord's flail** from its den (a relic: +30 hit points, +4 damage). Orcs beat gnolls as they beat any monster, and keep
   them. Computer players' hunting parties go for the totem once they are near it, gnolls or no gnolls, as for the hornets'
-  hive (`AiPlayer.Hunt.cs`). **The camps are dealt round the starts** (`MonsterSystem.InRaidReach`): the first camp is put
-  where it is nearer the first start than any other and within 136 columns of it (the raid's range less
-  `MonsterSystem.RaidReachMargin`, 24), the second the second start's, and so on round again, so on the default map each
-  side has one camp raiding it; a camp with no such ground for its start goes anywhere in the grassland, as before. All
-  numbers are first guesses for playtesting.
+  hive (`AiPlayer.Hunt.cs`). Where the camps fall is the map's luck: a town with a camp within 160 columns of its storage is
+  raided, one with none is not. All numbers are first guesses for playtesting.
 - **Werewolves keep the hours of the moon** (`WerewolfTests`; `werewolf` in `data/units.json`, `hunt` in its lair,
   `LairDef.Hunt`, `MonsterSystem.Night.cs`): one den for each 512 by 512 blocks of map lies deep in the forest, spread like
   any lair (100 from every start), a hollow under the roots of an old oak stump. A pack of three **werewolves** lives there:
