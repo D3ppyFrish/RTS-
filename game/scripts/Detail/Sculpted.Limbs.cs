@@ -56,6 +56,7 @@ public static partial class Sculpted
         ["knight"] = new Limbs { WeaponLowX = true },
         ["elves/worker"] = new Limbs { WeaponLowX = true },
         ["reptilians/worker"] = new Limbs { WeaponLowX = true },
+        ["enchanter"] = new Limbs { WeaponLowX = false },
     };
 
     /// <summary>Where an imported model comes from, kept so it can be cut into limbs once the rigs are made.</summary>

@@ -99,12 +99,10 @@ public static partial class Sculpted
         ["wolf_rider"] = Low("wolf_rider", stride: 1.4f, bob: 1.3f),
         ["tusker"] = Low("tusker", stride: 1.3f, bob: 1.3f),
         ["giant_rider"] = Low("giant_rider", stride: 4f, bob: 3f),
-        // The Deepfolk's hive insects (issue #303, scripts/restyle/deepfolk.py): sculpted at the Meshy models' scale in
-        // their hand-painted way, banded chitin with violet back plates. Amber eyes and the spitter's acid lit.
-        ["skitterling"] = LitImportedRig("res://models/skitterling.vox.gz", 1.2f, 0.5f, HiveEye),
-        ["spitter"] = LitImportedRig("res://models/spitter.vox.gz", 1.1f, 0.6f, HiveEye,
-            Color.Color8(178, 255, 64), Color.Color8(226, 255, 150)),
-        ["burrower"] = LitImportedRig("res://models/burrower.vox.gz", 1.1f, 0.5f, HiveEye),
+        // The Deepfolk's hive insects: an ant-like skitterling, a bloated spitter with its acid sac lit, a digging beetle.
+        ["skitterling"] = Low("skitterling", stride: 1.2f, bob: 0.5f),
+        ["spitter"] = Low("spitter", stride: 1.1f, bob: 0.6f),
+        ["burrower"] = Low("burrower", stride: 1.1f, bob: 0.5f),
         // The Elves: tall and slender, long ears, in leaf green, silver and gold; the druid's seed and the treant's
         // eyes lit.
         ["elves/worker"] = Low("elves_worker"),
@@ -128,17 +126,15 @@ public static partial class Sculpted
         ["shuriken_thrower"] = Low("shuriken_thrower"),
         ["shadow_caster"] = Low("shadow_caster"),
         ["master_ninja"] = Low("master_ninja"),
-        // The Fey (issue #303, scripts/restyle/fey.py): Sawyer's Settlers made fey, smaller and slighter, pale green-white
-        // skin, long pointed ears, lilac hair and glassy dragonfly wings, dressed in moss, leaf and petal; the wisp a tiny
-        // sprite in a ball of witchfire motes, the wild huntsman's white stag sculpted at the Meshy models' scale. The
-        // sea-green eyes, the witchfire and the healer's dewdrop lit.
-        ["fey/worker"] = LitImportedRig("res://models/fey_worker.vox.gz", FeyEye),
-        ["fey/sapper"] = LitImportedRig("res://models/fey_sapper.vox.gz", FeyEye),
-        ["fey/healer"] = LitImportedRig("res://models/fey_healer.vox.gz", FeyEye, Color.Color8(150, 236, 255)),
-        ["sprite"] = LitImportedRig("res://models/sprite.vox.gz", FeyEye),
-        ["wisp"] = LitImportedRig("res://models/wisp.vox.gz", FeyEye, WispFire, WispCore),
-        ["enchanter"] = LitImportedRig("res://models/enchanter.vox.gz", FeyEye, WispFire, WispCore),
-        ["wild_huntsman"] = LitImportedRig("res://models/wild_huntsman.vox.gz", 1.8f, 1.2f, FeyEye, WispFire, WispCore),
+        // The Fey: small and slight, pale skin, lilac hair and glassy dragonfly wings, in petals and bark; the wisp a
+        // tiny fairy in a swirl of witchfire, the wild huntsman on a white stag.
+        ["fey/worker"] = Low("fey_worker"),
+        ["fey/sapper"] = Low("fey_sapper"),
+        ["fey/healer"] = Low("fey_healer"),
+        ["sprite"] = Low("sprite"),
+        ["wisp"] = Low("wisp"),
+        ["enchanter"] = Low("enchanter"),
+        ["wild_huntsman"] = Low("wild_huntsman", stride: 1.8f, bob: 1.2f),
         // The city-states' troops (issue #303, scripts/restyle/citystates.py): Sawyer's Settlers made goblins (small,
         // yellow-green, long-eared), ogres (half again as tall, twice as broad, sallow and pot-bellied), a troll (grey-green,
         // long-nosed, a mossy stone back), kobolds (small rust-scaled lizards with bone horns) and merfolk (a scaled fish
@@ -208,10 +204,6 @@ public static partial class Sculpted
             (79, 182, 47, 82, 186, 50, GolemEye), (86, 182, 47, 89, 186, 50, GolemEye)),
     };
 
-    private static readonly Color HiveEye = Color.Color8(255, 178, 38);
-    private static readonly Color FeyEye = Color.Color8(140, 255, 216);
-    private static readonly Color WispFire = Color.Color8(216, 255, 178);
-    private static readonly Color WispCore = Color.Color8(255, 255, 216);
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
     private static readonly Color WolfAmber = Color.Color8(255, 190, 60);
     private static readonly Color BoarRed = Color.Color8(255, 70, 30);
