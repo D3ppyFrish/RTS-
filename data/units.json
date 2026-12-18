@@ -352,6 +352,21 @@
       "grow": 20, "growTo": 5,
       "prizes": { "orcs": { "relic": "queens_sting" }, "settlers": { "relic": "queens_sting" } } } },
 
+  // Gnolls: hyena-headed raiders in war camps out in the grassland, round a totem of hides and skulls that takes in a
+  // new gnoll every "grow" seconds while it stands. A camp more than "party" strong sends that many at the nearest town's
+  // storage every "every" seconds from the "first" on (see "raid" on a lair): each gnoll that gets there carries off up to
+  // "carry" of the good it holds most of, and the camp hoards it, so whoever knocks the camp down takes it back. First
+  // guesses for playtesting.
+  { "id": "gnoll", "name": "Gnoll", "role": "monster",
+    "description": "A lean, hyena-headed raider with a spotted hide and a barbed flail, living in war camps out in the grassland. Once a camp is more than four strong it sends four at the nearest town every five minutes: they cut down whoever is in the way, snatch an armful from the storehouse and run home with it. Kill a laden gnoll to get its load back; knock the camp's totem down to stop the raids and take back all it hoarded.",
+    "speed": 6, "hp": 120, "model": "gnoll", "damage": 10, "attackTime": 1.1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "torso": 1 },
+    "lair": { "lore": "The totem of hides and skulls topples and the last of the pack scatters yipping into the long grass. The camp is a ring of lean-tos round a fire pit of cracked bones, and heaped behind them is everything the raiders carried off: sacks of grain, bundles of timber, stone and coin, tossed together with no thought of who it belonged to. On top of the heap lies the packlord's flail.",
+      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp",
+      "grow": 60, "growTo": 7,
+      "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
+      "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
+
   // The dark power's corrupted beasts: broods of them claw up out of the Heartscar as it wakes (see the Awakening).
   { "id": "blight_hound", "name": "Blight hound", "role": "monster",
     "description": "A hound of the dark power, lean and black with ember eyes. Packs of them claw up out of the Heartscar from its first stirring and run down on the nearest town. Each one killed leaves a little crystal.",

@@ -152,6 +152,12 @@ public enum GameEventKind : byte
     /// <see cref="EventLog.AdviceBuilding"/>). (x, y, z) is the player's town hall.
     /// </summary>
     ResearchRecommended,
+    /// <summary>
+    /// A monster lair sent a raiding party at the player's storage (see <see cref="Units.MonsterSystem"/>, raids).
+    /// (x, y, z) is the storage, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's
+    /// unit type and <see cref="GameEvent.Detail"/> how many raiders come.
+    /// </summary>
+    LairRaid,
 }
 
 /// <summary>
@@ -332,6 +338,10 @@ public sealed class EventLog
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>
         Add(player, GameEventKind.OmenCame, omen.X, omen.Y, omen.Z, omen.Index, omen.Def.Index, omen.Strength);
+
+    /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
+    internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
 
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>

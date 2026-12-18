@@ -133,6 +133,16 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Gnolls: round their war totem, a ring of hide lean-tos, a fire pit of cracked bones and stolen sacks heaped up.
+        "gnoll" => new Builder()
+            .Box(-19, 0, -18, -13, 5, -13, Hide).Box(-18, 6, -17, -14, 6, -14, Leather)                // lean-tos of hide
+            .Box(13, 0, 12, 19, 5, 17, Hide).Box(14, 6, 13, 18, 6, 16, Leather)
+            .Box(-19, 0, 10, -14, 4, 15, Hide)
+            .Box(13, 0, -17, 16, 0, -14, DarkRock).Box(14, 1, -16, 15, 1, -15, Fire)                   // the fire pit
+            .Box(12, 0, -13, 13, 1, -12, Bone).Box(16, 0, -18, 18, 0, -18, Bone)                       // cracked bones
+            .Box(-4, 0, 15, 3, 2, 18, Leather).Box(-2, 3, 16, 1, 3, 17, Leather)                      // stolen sacks
+            .Box(4, 0, 16, 9, 1, 18, Wood)                                                              // and timber
+            .Box(-12, 0, -19, -9, 0, -16, Mud),
         _ => null,
     };
 }
