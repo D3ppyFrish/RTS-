@@ -12,8 +12,9 @@ cd "$(dirname "$0")/.."
 dotnet build game/Game.csproj -v q -nologo >/dev/null
 [ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
 
-# Seed 1234: focus 100,276, so the Settlers' 24 types stand at z=267, x=64..133 (every third column), and
-# the Orcs' 11 types at z=285, x=84..114. They hold their ground, so nobody walks off.
+# Seed 1234: focus 100,276, so each side stands in rows of 24 types (every third column, x=64..133), the Settlers'
+# from z=267 northward and the Orcs' from z=285 southward, 8 apart; boats are left out. They hold their ground, so
+# nobody walks off.
 STEPS="
 wait 20
 camera 75,268 25 25 9

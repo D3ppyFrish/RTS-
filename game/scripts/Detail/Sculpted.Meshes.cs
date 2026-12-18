@@ -20,17 +20,18 @@ public static partial class Sculpted
     /// <summary>The triangle files of a low-poly unit: close up, and further out.</summary>
     internal sealed record MeshFiles(string Near, string Middle);
 
-    /// <summary>A low-poly unit (see the class summary): the voxel copy at <paramref name="voxPath"/>, cut into limbs.</summary>
-    private static RigDef MeshRig(string voxPath, string nearMesh, string middleMesh, float stride = 1.2f, float bob = 1f) => new()
+    /// <summary>A low-poly unit (see the class summary): the voxel copy at <paramref name="voxPath"/>, cut into limbs.
+    /// <paramref name="lift"/>: a flier, drawn that many of the file's voxels over the ground.</summary>
+    private static RigDef MeshRig(string voxPath, string nearMesh, string middleMesh, float stride = 1.2f, float bob = 1f, int lift = 0) => new()
     {
-        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(voxPath, step, team: true),
-        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(voxPath, null, null),
+        Roles = new[] { Role.Body }, Pivots = new[] { Vector3.Zero }, Build = step => Imported(voxPath, step, team: true, lift: lift),
+        StrideBlocks = stride, Bob = bob, Far = true, Source = new ImportSource(voxPath, null, null, lift),
         Mesh = new MeshFiles(nearMesh, middleMesh),
     };
 
     /// <summary>The low-poly unit <paramref name="name"/> from <c>game/models/lowpoly</c>.</summary>
-    private static RigDef Low(string name, float stride = 1.2f, float bob = 1f) =>
-        MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob);
+    private static RigDef Low(string name, float stride = 1.2f, float bob = 1f, int lift = 0) =>
+        MeshRig($"res://models/lowpoly/{name}.vox.gz", $"res://models/lowpoly/{name}.msh.gz", $"res://models/lowpoly/{name}_lite.msh.gz", stride, bob, lift);
 
     /// <summary>
     /// The triangles at <paramref name="path"/> as one mesh per part: each triangle in the part
