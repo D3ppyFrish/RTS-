@@ -1859,6 +1859,9 @@ public partial class Hud : CanvasLayer
                 "Once every caravan is clear it walks back to wait."),
             (ArmyGoal.ClearLairs, "Clear the lairs", $"Click where the army waits: it clears the monster lairs you know of within {ArmySystem.HuntReach} columns of that spot, " +
                 "one at a time, nearest first, and walks back to wait once every one is clear, ready for any new lair there."),
+            (ArmyGoal.TakeSites, "Take the sites", $"Click where the army waits: it takes the ancient sites you have seen within {ArmySystem.SiteReach} columns of that spot " +
+                "that you do not hold, one at a time, nearest first, standing inside each until it is yours. Once it holds them all it walks back " +
+                "to wait, ready to take back any a rival takes. Only in a match won by holding the sites."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
@@ -1873,6 +1876,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.DefendTowns => "defend",
                 ArmyGoal.GuardCaravans => "escort",
                 ArmyGoal.ClearLairs => "lairs",
+                ArmyGoal.TakeSites => "sites",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(118, 0);
@@ -1951,6 +1955,9 @@ public partial class Hud : CanvasLayer
         ArmyGoal.ClearLairs => a.Target != 0 && _sim.Monsters.GetLair(a.Target) is { } lair
             ? $"clearing the {lair.Monster.Name.ToLowerInvariant()} lair at {lair.X},{lair.Z}"
             : $"waiting at {a.X},{a.Z} to clear the lairs",
+        ArmyGoal.TakeSites => a.Target > 0 && a.Target <= _sim.Ruins.Ruins.Count && _sim.Ruins.Ruins[a.Target - 1] is var site
+            ? $"taking the ancient site at {site.X},{site.Z}"
+            : $"waiting at {a.X},{a.Z} to take the sites",
         _ => "no goal, waiting",
     };
 
@@ -2000,7 +2007,10 @@ public partial class Hud : CanvasLayer
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "");
         foreach (var (button, goal) in _armyGoalButtons)
+        {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
+            if (goal == ArmyGoal.TakeSites) button.Visible = _sim.Sites.Active;
+        }
         _armyFormationButton.SetPressedNoSignal(army.Formation);
         _armyStanceButton.Text = "Stance: " + army.Stance switch
         {
@@ -3614,6 +3624,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.DefendTowns => "Defend the towns: click where the army waits for a raid",
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
+                    ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";

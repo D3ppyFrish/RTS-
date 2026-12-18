@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Rts.Sim.Economy;
+using Rts.Sim.World;
 
 namespace Rts.Sim.Units;
 
@@ -32,6 +33,12 @@ public enum ArmyGoal : byte
     /// it, one at a time, until each is cleared; back to the spot once every lair in reach is clear.
     /// </summary>
     ClearLairs,
+    /// <summary>
+    /// Take the ancient sites (issue #441): wait at a spot, and march on the ancient sites the player has seen within reach
+    /// of it that they do not hold, one at a time, standing inside each until it is theirs; back to the spot once every
+    /// site in reach is held. Only does anything while dominion is played.
+    /// </summary>
+    TakeSites,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -85,7 +92,8 @@ public sealed class Army
     /// The building it is attacking now (<see cref="ArmyGoal.AttackTown"/>), or the town hall of the town it is
     /// defending now (<see cref="ArmyGoal.DefendTowns"/>), or the caravan or cart (unit id) it is guarding now
     /// (<see cref="ArmyGoal.GuardCaravans"/>), or the lair (its <see cref="Lair.Id"/>) it is clearing now
-    /// (<see cref="ArmyGoal.ClearLairs"/>), or 0.
+    /// (<see cref="ArmyGoal.ClearLairs"/>), or the ancient site it is taking now, as its <see cref="AncientRuin.Index"/>
+    /// plus one (<see cref="ArmyGoal.TakeSites"/>), or 0.
     /// </summary>
     public int Target { get; internal set; }
     /// <summary>The most hit points the army has had since its goal was set or it last fell back (its full strength).</summary>
@@ -141,7 +149,7 @@ internal struct ArmyMember
 
 /// <summary>
 /// Armies (issue #327): the player groups soldiers into an army and gives it a goal (attack a town, hold a place, guard
-/// a road, raid caravans, defend the towns, guard the caravans, clear the lairs) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
+/// a road, raid caravans, defend the towns, guard the caravans, clear the lairs, take the ancient sites) and a fighting setup (formation, stance, when to fall back); the army then moves and fights
 /// toward its goal on its own. Once a second each army looks at its soldiers: those far from its main body walk out to
 /// it (reinforcements from a building rallied to the army, and the healed coming back); those badly hurt go home to the
 /// nearest town hall to heal and come back once they are fit; and the rest get the orders their goal needs whenever
@@ -176,6 +184,10 @@ public sealed class ArmySystem
     public const int EscortRadius = 10;
     /// <summary>How far from its post (columns) an army clearing the lairs goes after the monster lairs round it.</summary>
     public const int HuntReach = 48;
+    /// <summary>How far from its post (columns) an army taking the ancient sites goes after the sites round it.</summary>
+    public const int SiteReach = 48;
+    /// <summary>Columns from a site's middle (across) over which an army taking it spreads out, inside its walls.</summary>
+    private const int SiteSpread = 2;
     /// <summary>The highest <see cref="Army.FallBack"/> a player can set.</summary>
     public const int MaxFallBack = 90;
 
@@ -429,6 +441,15 @@ public sealed class ArmySystem
             _raider = hunt?.Beast ?? -1;
             _hunt = hunt;
         }
+        else if (a.Goal == ArmyGoal.TakeSites)
+        {
+            // The same for a site taken (or lost) or a new one gone after.
+            var site = SiteToTake(a);
+            int target = site == null ? 0 : site.Index + 1;
+            if (target != a.Target) a.Fresh = true;
+            a.Target = target;
+            _site = site;
+        }
         bool fresh = a.Fresh;
         a.Fresh = false;
         // Reinforcements and the healed walk out to the main body.
@@ -624,6 +645,35 @@ public sealed class ArmySystem
                     break;
                 }
                 // Every lair in reach is clear: back to the post, as an army holding a place.
+                var back = new List<int>();
+                foreach (int i in body)
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) back.Add(i);
+                if (back.Count > 0) March(a, back, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                break;
+            }
+            case ArmyGoal.TakeSites:
+            {
+                if (_site is { } site)
+                {
+                    // Into the site's walls: those near it each to a spot of their own on its floor, the rest march there.
+                    var march = new List<int>();
+                    int k = 0;
+                    foreach (int i in body)
+                    {
+                        if (_sim.Ruins.InReach(site, i)) continue;
+                        if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), site.X, site.Z, StageDistance + HoldRadius))
+                        {
+                            march.Add(i);
+                            continue;
+                        }
+                        int side = SiteSpread * 2 + 1, spot = k++ % (side * side);
+                        int sx = site.X + spot % side - SiteSpread, sz = site.Z + spot / side - SiteSpread;
+                        Issue(new AttackMoveCommand(a.Owner, new[] { u.Id[i] }, sx, sz));
+                    }
+                    if (march.Count > 0) March(a, march, site.X, site.Z, site.X + site.X - a.PosX, site.Z + site.Z - a.PosZ);
+                    break;
+                }
+                // Every site in reach is held: back to the post, as an army holding a place.
                 var back = new List<int>();
                 foreach (int i in body)
                     if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) back.Add(i);
@@ -856,6 +906,35 @@ public sealed class ArmySystem
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
         return best == null ? null : (best, beast, totem);
+    }
+
+    /// <summary>The ancient site the army taking the sites goes after at this step (set by <see cref="StepArmy"/>).</summary>
+    private AncientRuin? _site;
+
+    /// <summary>
+    /// For an army taking the ancient sites: the site it goes after, or null if every site in reach is held (or dominion
+    /// is not played). A site is in reach while its middle is within <see cref="SiteReach"/> columns of the army's post;
+    /// it is still to take while the player does not hold it; and the player knows of it once they have seen its middle.
+    /// The army keeps to the site it is taking until it is theirs, even out of reach; otherwise it takes the site nearest
+    /// its main body (ties to the lower index).
+    /// </summary>
+    private AncientRuin? SiteToTake(Army a)
+    {
+        if (!_sim.Sites.Active) return null;
+        AncientRuin? best = null;
+        long bestD = long.MaxValue;
+        foreach (var site in _sim.Ruins.Ruins)
+        {
+            if (site.Holder == a.Owner) continue;
+            bool kept = site.Index + 1 == a.Target;
+            if (!kept && Far(site.X, site.Z, a.X, a.Z, SiteReach)) continue;
+            if (!kept && _sim.Vision.At(a.Owner, site.X, site.Z) == Sight.Unseen) continue;
+            long d = kept ? -1 : Dist2(site.X, site.Z, a.PosX, a.PosZ);
+            if (d >= bestD) continue;
+            best = site;
+            bestD = d;
+        }
+        return best;
     }
 
     /// <summary>True if unit t is an enemy of the player's worth defending a town (or a caravan) against.</summary>

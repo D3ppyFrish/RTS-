@@ -518,6 +518,7 @@ public class ArmyTests
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.DefendTowns, 30, 30));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.GuardCaravans, 50, 40));
         log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.ClearLairs, 60, 20));
+        log.Add(2, new ArmyGoalCommand(0, 1, ArmyGoal.TakeSites, 40, 90));
         log.Add(3, new ArmySetupCommand(0, 1, false, UnitStance.Retreat, 30));
         log.Add(4, new ArmyCallCommand(0, 1, ArmyCall.Abilities));
         log.Add(5, new ArmyRallyCommand(0, 4, 1));
