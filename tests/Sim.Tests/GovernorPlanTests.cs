@@ -24,7 +24,7 @@ public class GovernorPlanTests
     private static int Houses(Simulation sim) => sim.Buildings.All.Count(b => b.Owner == 0 && b.Def.Kind == BuildingKind.House && !b.Planned);
 
     /// <summary>A Growth governor at a hall on a 96-wide flat map that keeps wanting houses: the housing is full of soldiers.</summary>
-    private static (Simulation Sim, Building Hall) HouseHungryTown(Action<VoxelWorld>? shape = null)
+    private static (Simulation Sim, Building Hall) HouseHungryTown(Action<VoxelWorld>? shape = null, GovernorFocus focus = GovernorFocus.Growth)
     {
         var w = TestWorlds.Flat(96, 24, 96, Ground);
         shape?.Invoke(w);
@@ -34,7 +34,7 @@ public class GovernorPlanTests
         hall.Stock[(int)Good.Food] = 5000;
         hall.Stock[(int)Good.Stone] = 500;
         for (int k = 0; k < 6; k++) sim.SpawnUnit(0, "worker", 38 + k, 50);
-        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Schedule(0, new GovernCommand(0, hall.Id, focus));
         return (sim, hall);
     }
 
@@ -72,6 +72,23 @@ public class GovernorPlanTests
         // Planned to the last tier: a house as big as a manor.
         var (x0, _, x1, _) = AutomationSystem.Grown(sim.Content.Building("house"), 10, 10);
         Assert.Equal(sim.Content.Building("manor").SizeX, x1 - x0 + 1);
+    }
+
+    [Fact]
+    public void ADefenceGovernorKeepsItsTowerCornersFreeForTheTowers()
+    {
+        var (sim, hall) = HouseHungryTown(focus: GovernorFocus.Defence);
+        RunFull(sim, 5, 20 * 60 * Tps);
+        int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2, r = AutomationSystem.TowerRing;
+        foreach (var b in sim.Buildings.All.Where(b => b.Owner == 0 && !b.Def.IsRampart))
+        {
+            var (x0, z0, x1, z1) = AutomationSystem.Grown(b.Def, b.X, b.Z);
+            foreach (var (dx, dz) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+            {
+                int tx = cx + dx * r, tz = cz + dz * r;
+                Assert.False(x0 <= tx + 3 && x1 >= tx - 3 && z0 <= tz + 3 && z1 >= tz - 3, $"{b.Def.Id} at ({b.X}, {b.Z}) takes the tower corner at ({tx}, {tz})");
+            }
+        }
     }
 
     [Fact]

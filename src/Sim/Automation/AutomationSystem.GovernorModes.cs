@@ -60,8 +60,39 @@ public sealed partial class AutomationSystem
         }
         bool clear = Economy.HasZone(p, ZoneKind.KeepClear);
         Func<int, int, bool>? ok = clear ? (bx, bz) => (allowed == null || allowed(bx, bz)) && !OnKeepClear(p, def, bx, bz) : allowed;
+        // A Defence governor keeps its tower corners free for the towers still to come (issue #51).
+        if (hall.Governor == GovernorFocus.Defence && !def.IsTower && OpenTowerCorners(p, cx, cz) is { Count: > 0 } corners)
+        {
+            var inner = ok;
+            int half = ((Wants(p, BuildingKind.Tower)?.SizeX ?? 3) + 1) / 2 + 1; // the tower and the column round it
+            ok = (bx, bz) => (inner == null || inner(bx, bz)) && !OnTowerCorner(def, bx, bz, corners, half);
+        }
         if (FindRoom(p, def, tx, tz, radius, out x, out z, ok, growRoom: true)) return true;
         return far && mode == GovernorMode.On && FindRoom(p, def, cx, cz, GovernFar, out x, out z, ok, growRoom: true);
+    }
+
+    /// <summary>The middles of the tower corners round the hall's middle (cx, cz) that have no tower of the player's yet.</summary>
+    private List<(int X, int Z)> OpenTowerCorners(int p, int cx, int cz)
+    {
+        var open = new List<(int X, int Z)>();
+        foreach (var (dx, dz) in TowerCorners)
+        {
+            int tx = cx + dx * TowerRing, tz = cz + dz * TowerRing;
+            if (!HasNear(p, BuildingKind.Tower, tx, tz, TowerSlack + 1)) open.Add((tx, tz));
+        }
+        return open;
+    }
+
+    /// <summary>
+    /// True if a building of <paramref name="def"/> with its corner at (x, z), once grown, would come within
+    /// <paramref name="half"/> columns of the middle of one of the <paramref name="corners"/>.
+    /// </summary>
+    private static bool OnTowerCorner(BuildingDef def, int x, int z, List<(int X, int Z)> corners, int half)
+    {
+        var (x0, z0, x1, z1) = Grown(def, x, z);
+        foreach (var (tx, tz) in corners)
+            if (x0 <= tx + half && x1 >= tx - half && z0 <= tz + half && z1 >= tz - half) return true;
+        return false;
     }
 
     /// <summary><see cref="Spot"/> round the hall's middle, in the settlement first.</summary>
