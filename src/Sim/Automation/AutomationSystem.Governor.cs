@@ -151,6 +151,7 @@ public sealed partial class AutomationSystem
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) Refresh();
             else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) Refresh(); // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) Refresh(); // issue #423
+            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) Refresh(); // roads (GovernorRoads)
         }
 
         // A worker at the hall, while the player has fewer than the focus wants.

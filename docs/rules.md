@@ -1188,6 +1188,17 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
+  **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
+  or On) paves its town, every 20 seconds (`RoadTicks`) when nothing else was ordered that turn and you have 8 workers,
+  one road at a time, as your road tool would (1 stone a block). First a road from the hall to each finished storehouse
+  of the town, then from the town's nearest storage to each quarry, mine and smelter, nearest the hall first; then a
+  **link road** to your nearest other finished town hall within 192 columns (`LinkFar`), straight from hall to hall in
+  stretches of at most 60 columns, laid from the hall with the lower id, so the governors of both towns lay the same
+  road and never two. A road that would lay fewer than 6 new blocks is left, and none is laid over a wall or tower of
+  yours (a gate is fine), a hazard, bog or quicksand, or a homes, farms, industry or military zone you painted (that
+  ground is kept for its buildings); water and buildings are stepped over, so a river leaves a gap. It pays only out of
+  spare stone, 100 kept in hand, and waits for the stone rather than paving something further down the list. Nothing
+  is remembered: a road cut or dug up is laid again. The numbers are first guesses for playtesting.
   The hall trains workers up to 30
   (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
