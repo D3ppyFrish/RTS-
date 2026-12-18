@@ -403,6 +403,13 @@ public sealed partial class CombatSystem
             return;
         }
         if (u.Cooldown[i] > 0) u.Cooldown[i]--;
+        if (u.Kite[i] > 0)
+        {
+            // Stepping back from a melee enemy between shots: it walks on until it gets there (CombatSystem.BattleSense.cs).
+            u.Kite[i]--;
+            if (u.Order[i] == UnitOrder.Move) return;
+            u.Kite[i] = 0;
+        }
         if (u.Combat[i] == CombatOrder.Explore && u.Job[i] == UnitJob.None)
         {
             // Exploring: it never stops to fight (CombatSystem.Scouting.cs).
@@ -446,7 +453,11 @@ public sealed partial class CombatSystem
         {
             if (u.Order[i] != UnitOrder.Idle) Halt(i);
             u.ChaseRetry[i] = 0;
-            if (u.Cooldown[i] == 0 && Hit(i, def, t, b)) u.Cooldown[i] = def.AttackTicks;
+            if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
+            {
+                u.Cooldown[i] = def.AttackTicks;
+                if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
+            }
         }
         else if (HoldsGround(i, u.Combat[i]))
         {

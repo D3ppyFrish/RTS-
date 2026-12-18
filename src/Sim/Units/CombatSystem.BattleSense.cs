@@ -64,4 +64,46 @@ public sealed partial class CombatSystem
         if (!def.IsRanged && System.Math.Abs(dy) > MeleeHeight) return -1;
         return Within(i, n, Reach(i, def, n)) ? n : -1;
     }
+
+    /// <summary>How near (columns) a melee enemy comes before a skirmisher steps back from it.</summary>
+    public const int KiteRadius = 3;
+
+    /// <summary>How far (columns) a skirmisher steps back.</summary>
+    public const int KiteStep = 4;
+
+    /// <summary>
+    /// Skirmishing: unit i has just shot unit t. A player's unit of the ranged role (not casters, not a machine, not on a wall, not
+    /// holding its ground, guarding or in a shield wall) with a melee enemy within <see cref="KiteRadius"/> columns
+    /// that is no faster than it (its target, or the one that last hit it) steps <see cref="KiteStep"/> columns
+    /// straight away from it while it readies the next shot, then shoots again. It does not step down or up more than a
+    /// block, and keeps its orders.
+    /// </summary>
+    private void StepBack(int i, UnitDef def, int t)
+    {
+        var u = U;
+        if (!Sensible(i) || def.Role != UnitRole.Ranged || def.Machine || def.IsBoat || def.Lobs || def.MinRange > Fix64.Zero) return;
+        if (u.ShieldWall[i] || u.Combat[i] == CombatOrder.Guard || HoldsGround(i, u.Combat[i]) || _sim.Economy.WallUnder(i) != null) return;
+        int th = Menace(i, def, t);
+        if (th < 0 && u.HitBy[i] != 0) th = Menace(i, def, u.IndexOf(u.HitBy[i]));
+        if (th < 0) return;
+        Fix64 dx = u.X[i] - u.X[th], dz = u.Z[i] - u.Z[th];
+        Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
+        if (len <= Fix64.Zero) return;
+        int gx = (u.X[i] + dx * KiteStep / len).FloorToInt(), gz = (u.Z[i] + dz * KiteStep / len).FloorToInt();
+        if (gx < 0 || gz < 0 || gx >= _sim.World.SizeX || gz >= _sim.World.SizeZ) return;
+        var (sx, sz, sy) = _sim.StandingGoal(gx, gz, u.Y[i]);
+        if (System.Math.Abs(sy - u.Y[i]) > 1 || System.Math.Abs(sx - gx) > 1 || System.Math.Abs(sz - gz) > 1) return;
+        _sim.SendUnit(i, sx, sz, sy);
+        u.Kite[i] = def.AttackTicks;
+    }
+
+    /// <summary>Unit j if it is a melee enemy of unit i still fighting, within <see cref="KiteRadius"/> and no faster than i; else -1.</summary>
+    private int Menace(int i, UnitDef def, int j)
+    {
+        var u = U;
+        if (j < 0 || u.Hp[j] <= 0 || !Hostile(u.Owner[i], u.Owner[j]) || u.Subdued[j] || u.Rout[j] > 0) return -1;
+        var d = Def(j);
+        if (!d.CanAttack || d.IsRanged || d.BuildingsOnly || d.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler || d.Speed > def.Speed) return -1;
+        return Within(i, j, Fix64.FromInt(KiteRadius)) ? j : -1;
+    }
 }

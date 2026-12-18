@@ -125,4 +125,62 @@ public class BattleSenseTests
         // Ranged beats workers too: strong (half) and harmless (three times).
         Assert.Equal(Fix64.FromInt(600), sim.Combat.TargetWeight(i, def, w, d));
     }
+
+    // --- Skirmishing ---------------------------------------------------------------------------------
+
+    /// <summary>Steps until unit id has shot (its cooldown set), at most maxTicks; true if it did.</summary>
+    private static bool UntilShot(Simulation sim, int id, int maxTicks = 100)
+    {
+        for (int t = 0; t < maxTicks; t++)
+        {
+            sim.Step();
+            int i = sim.Units.IndexOf(id);
+            if (i >= 0 && sim.Units.Cooldown[i] > 0) return true;
+        }
+        return false;
+    }
+
+    [Fact]
+    public void AnArcherStepsBackFromASpearmanBetweenShots()
+    {
+        var sim = Flat();
+        int archer = sim.SpawnUnit(Me, "archer", 20, 20, Stand);
+        int spear = sim.SpawnUnit(Foes, "spearman", 22, 20, Stand);
+        Assert.True(UntilShot(sim, archer));
+        var u = sim.Units;
+        int i = u.IndexOf(archer);
+        Assert.True(u.Kite[i] > 0);
+        Assert.Equal(UnitOrder.Move, u.Order[i]);
+        Assert.True(u.OrderX[i] < 20, "it steps away from the spearman");
+        var x0 = u.X[i];
+        Steps(sim, 10);
+        Assert.True(u.X[u.IndexOf(archer)] < x0);
+        Assert.Equal(spear, TargetOf(sim, archer)); // and keeps shooting the same one
+    }
+
+    [Fact]
+    public void ASkirmishingArcherBeatsASpearmanOneOnOne()
+    {
+        var sim = Flat();
+        int archer = sim.SpawnUnit(Me, "archer", 32, 20, Stand);
+        int spear = sim.SpawnUnit(Foes, "spearman", 38, 20, Stand);
+        for (int t = 0; t < 60 * Simulation.TicksPerSecond && sim.Units.Exists(archer) && sim.Units.Exists(spear); t++) sim.Step();
+        Assert.True(sim.Units.Exists(archer));
+        Assert.False(sim.Units.Exists(spear));
+    }
+
+    [Fact]
+    public void NoStepBackFromAFasterRiderOrWhileHoldingGround()
+    {
+        var sim = Flat();
+        int a = sim.SpawnUnit(Me, "archer", 20, 20, Stand);
+        sim.SpawnUnit(Foes, "rider", 22, 20, Stand); // faster than it: no use running
+        int b = sim.SpawnUnit(Me, "archer", 20, 50, Stand);
+        sim.SpawnUnit(Foes, "spearman", 22, 50, Stand);
+        sim.Schedule(sim.Tick, new StanceCommand(Me, new[] { b }, UnitStance.Hold));
+        Assert.True(UntilShot(sim, a));
+        Assert.True(UntilShot(sim, b));
+        Assert.Equal(0, sim.Units.Kite[sim.Units.IndexOf(a)]);
+        Assert.Equal(0, sim.Units.Kite[sim.Units.IndexOf(b)]);
+    }
 }

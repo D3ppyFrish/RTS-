@@ -454,6 +454,13 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
   hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
   they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
+  (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
+  enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4
+  columns straight away from it while it readies the next shot, then shoots again, keeping its orders (an
+  attack-move or patrol goes on afterwards). It does not step down or up more than a block, and does not skirmish
+  on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
+  at them. The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
