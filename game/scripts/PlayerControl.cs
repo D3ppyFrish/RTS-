@@ -4465,7 +4465,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
+               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_roads={TownRoads()} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} research_queue={(_sim.Economy.ResearchQueue(LocalPlayer).Count > 0 ? string.Join(',', _sim.Economy.ResearchQueue(LocalPlayer).Select(t => t.Id)) : "none")} " +
@@ -4877,5 +4877,24 @@ public partial class PlayerControl : Node
             (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
         }
         return $"{x0},{z0},{x1},{z1}";
+    }
+
+    /// <summary>Road blocks on top of the ground within 64 columns of the local player's town halls (for scripted checks).</summary>
+    private int TownRoads()
+    {
+        var w = _sim.World;
+        int n = 0;
+        var seen = new HashSet<(int, int)>();
+        foreach (var t in _sim.Automation.Towns(LocalPlayer))
+        {
+            int cx = t.Hall.X + t.Hall.Def.SizeX / 2, cz = t.Hall.Z + t.Hall.Def.SizeZ / 2;
+            for (int x = Math.Max(0, cx - 64); x < Math.Min(w.SizeX, cx + 64); x++)
+                for (int z = Math.Max(0, cz - 64); z < Math.Min(w.SizeZ, cz + 64); z++)
+                {
+                    int y = Rts.Sim.Units.Walk.GroundLevel(w, x, z);
+                    if (y >= 1 && w.Get(x, y - 1, z) == BlockType.Road && seen.Add((x, z))) n++;
+                }
+        }
+        return n;
     }
 }
