@@ -325,9 +325,32 @@ void fragment() {
 }
 ";
 
-    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f, float pop = 0f)
+    /// <summary>
+    /// The shader for a rigged unit's skinned parts (see <see cref="Sculpted.SkinnedParts"/>). A part's corners are
+    /// kept about its joint, each with how far it follows the part above (UV.y less 1), and the instance's colour is
+    /// the turn (a quaternion) that takes the part back onto the part above: a corner is turned that share of it,
+    /// so the skin bends round the joint rather than opening. The corner's own colour is in CUSTOM0. Both sides of
+    /// every triangle are drawn, the inside dark, so where the skin does part nothing shows through.
+    /// </summary>
+    public static readonly string SkinnedCode = Code
+        .Replace("render_mode cull_back;", "render_mode cull_disabled;")
+        .Replace("    v_col = COLOR;\n    v_local = VERTEX;", @"    v_col = CUSTOM0;
+    // Looking at how a model is rigged: the whole part in the instance's colour, by how light it is.
+    if (INSTANCE_CUSTOM.a > 1.5) v_col = vec4(vec3(0.45 + 0.55 * dot(CUSTOM0.rgb, vec3(0.3333))), 0.0);
+    float follow = clamp(UV.y - 1.0, 0.0, 1.0);
+    if (follow > 0.0) {
+        vec4 back = normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), COLOR, follow));
+        VERTEX += 2.0 * cross(back.xyz, cross(back.xyz, VERTEX) + back.w * VERTEX);
+        NORMAL += 2.0 * cross(back.xyz, cross(back.xyz, NORMAL) + back.w * NORMAL);
+    }
+    v_local = VERTEX;")
+        .Replace("    ALBEDO = linear_of(col);", @"    if (!FRONT_FACING) { col *= 0.25; emit = vec3(0.0); NORMAL = -NORMAL; }
+    ALBEDO = linear_of(col);");
+
+    public static ShaderMaterial Make(float voxelsPerMetre, float footShadow = 0f, float pop = 0f, bool skinned = false)
     {
-        var m = new ShaderMaterial { Shader = new Shader { Code = Code } };
+        string code = skinned ? SkinnedCode : Code;
+        var m = new ShaderMaterial { Shader = new Shader { Code = code } };
         m.SetShaderParameter("pop", pop);
         m.SetShaderParameter("voxels_per_m", voxelsPerMetre);
         m.SetShaderParameter("foot_shadow_m", footShadow);

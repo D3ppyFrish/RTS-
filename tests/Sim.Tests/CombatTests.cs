@@ -756,4 +756,26 @@ public class CombatTests
         Assert.Equal(new[] { spear, archer, sapper, wolf }, sim.Combat.ArmyUnits(0));
         Assert.Empty(sim.Combat.ArmyUnits(2));
     }
+
+    [Fact]
+    public void ADeathIsNotedWithItsKillerAndTheBlowForDrawingItFallAndThenForgotten()
+    {
+        var sim = Flat();
+        int a = sim.SpawnUnit(0, "spearman", 20, 30);
+        int b = sim.SpawnUnit(1, "worker", 21, 30);
+        sim.Units.Hp[Index(sim, b)] = 1;
+        sim.Schedule(0, new AttackCommand(0, new[] { a }, b));
+        RunUntil(sim, () => !sim.Units.Exists(b), 5 * Tps, "the worker dies");
+        var death = Assert.Single(sim.Combat.Deaths);
+        Assert.Equal(b, death.Id);
+        Assert.Equal(a, death.Killer);
+        Assert.Equal(1, death.Owner);
+        Assert.Equal(sim.Tick - 1, death.Tick);
+        Assert.Equal(20, death.FromX.FloorToInt());
+        Assert.False(death.Ranged);
+        Assert.False(death.Bled);
+        Assert.NotNull(death.Part);
+        for (int t = 0; t < CombatSystem.DeathTicks; t++) sim.Step();
+        Assert.Empty(sim.Combat.Deaths);
+    }
 }

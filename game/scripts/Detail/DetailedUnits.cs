@@ -40,6 +40,14 @@ public enum Strike
     Throw,
     /// <summary>A spell: both arms raised, then pushed forward on the cast.</summary>
     Cast,
+    /// <summary>Work: building or mending, quick short hammer blows.</summary>
+    Hammer,
+    /// <summary>Work: chopping wood or breaking stone, the tool swung overhead in both hands.</summary>
+    Chop,
+    /// <summary>Work: farming, bent over the ground, hoeing it in long strokes.</summary>
+    Hoe,
+    /// <summary>Work: fishing, the rod held out and jigged now and then.</summary>
+    Fish,
 }
 
 /// <summary>
@@ -69,6 +77,11 @@ public sealed class RigDef
     internal Sculpted.MeshFiles? Mesh;
     /// <summary>For a low-poly unit, its parts as meshes at a step (1 or 2), with their triangles; null to draw voxels.</summary>
     public Func<int, (ArrayMesh[] Parts, int Triangles)?>? Meshes;
+    /// <summary>
+    /// For a rigged low-poly unit, its bones: its parts are then one per bone, each mesh about its own joint and
+    /// skinned (see <see cref="Sculpted.SkinnedParts"/>), and it moves as <see cref="DetailedUnits.PlaceSkel"/> has it.
+    /// </summary>
+    public Skeleton? Bones;
 }
 
 /// <summary>
@@ -130,6 +143,11 @@ public partial class DetailedUnits : Node3D
         public Batch[]? Shadow;
         public float Reach;
         public bool Near;
+        /// <summary>
+        /// Its meshes are a rigged unit's skinned ones: each about its own joint, drawn with the skinned shader, the
+        /// instance's colour saying how the part is turned from the one above it (see <see cref="WriteSkinned"/>).
+        /// </summary>
+        public bool Skinned;
     }
 
     private sealed class Rig
@@ -143,6 +161,16 @@ public partial class DetailedUnits : Node3D
         /// <summary>How far (metres) the free arm pulls back drawing a bow: a fifth of its shoulder's height.</summary>
         public float Pull;
         public float StrideMetres, LegSwing, ArmSwing, Lean, Bob, Blow;
+        /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
+        public float WeaponSide = 1f, LegSide = -1f;
+        /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
+        public float Hip;
+        /// <summary>A length to move it by (metres): its waist's height, or for a model in one piece a third of its own.</summary>
+        public float Size;
+        /// <summary>Drawn in one piece: a beast, a rider on its mount, a machine.</summary>
+        public bool OnePiece;
+        /// <summary>Its bones, if it is rigged: it then moves as <see cref="PlaceSkel"/> has it rather than <see cref="Place"/>.</summary>
+        public Skel? Skel;
     }
 
     private readonly Dictionary<string, Rig?> _rigs = new();
@@ -183,12 +211,14 @@ public partial class DetailedUnits : Node3D
     public static float Pop { get; set; } = 1f;
 
     // One material per voxel size: the shader shades each voxel a little on its own, so it has to know their size.
+    // Rigged units' skinned meshes have their own (negative keys).
     private readonly Dictionary<float, ShaderMaterial> _materials = new();
 
-    private ShaderMaterial MaterialFor(float voxelSize)
+    private ShaderMaterial MaterialFor(float voxelSize, bool skinned = false)
     {
-        if (!_materials.TryGetValue(voxelSize, out var m))
-            _materials[voxelSize] = m = DetailShader.Make(1f / voxelSize, pop: Pop);
+        float key = skinned ? -voxelSize : voxelSize;
+        if (!_materials.TryGetValue(key, out var m))
+            _materials[key] = m = DetailShader.Make(1f / voxelSize, pop: Pop, skinned: skinned);
         return m;
     }
 
@@ -230,20 +260,20 @@ public partial class DetailedUnits : Node3D
     /// <summary>A level of a sculpted rig at <paramref name="step"/>: its low-poly meshes if it has them, else its voxels.</summary>
     private Level MakeLevel(RigDef def, int step, float reach, bool near, List<int> tris) =>
         def.Meshes?.Invoke(step) is { } m
-            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris)
+            ? MakeLevel(m.Parts, m.Triangles, Sculpt.UnitSize * step, reach, near, tris, skinned: def.Bones != null)
             : MakeLevel(def.Build(step), Sculpt.UnitSize * step, reach, near, tris);
 
-    private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris)
+    private Level MakeLevel(ArrayMesh[] meshes, int triangles, float voxelSize, float reach, bool near, List<int> tris, bool skinned = false)
     {
         var parts = new Batch[meshes.Length];
         for (int p = 0; p < meshes.Length; p++)
         {
             // The finest level casts its shadows from the middle level's parts (see Level.Shadow).
-            Instance(meshes[p], MaterialFor(voxelSize), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
+            Instance(meshes[p], MaterialFor(voxelSize, skinned), out var mm, near ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On);
             parts[p] = new Batch { Mesh = mm };
         }
         tris.Add(triangles);
-        return new Level { Parts = parts, Meshes = meshes, Reach = reach, Near = near };
+        return new Level { Parts = parts, Meshes = meshes, Reach = reach, Near = near, Skinned = skinned };
     }
 
     /// <summary>Batches drawing <paramref name="from"/>'s parts into shadows only.</summary>
@@ -252,7 +282,7 @@ public partial class DetailedUnits : Node3D
         var parts = new Batch[from.Meshes.Length];
         for (int p = 0; p < parts.Length; p++)
         {
-            Instance(from.Meshes[p], MaterialFor(voxelSize), out var mm, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+            Instance(from.Meshes[p], MaterialFor(voxelSize, from.Skinned), out var mm, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
             parts[p] = new Batch { Mesh = mm };
         }
         return parts;
@@ -278,6 +308,7 @@ public partial class DetailedUnits : Node3D
                 Roles = def.Roles, Pivots = pivots, Levels = levels.ToArray(),
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
                 Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow,
+                Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
             };
         }
         else if (Hand(model) is { } grids)
@@ -296,6 +327,26 @@ public partial class DetailedUnits : Node3D
             rig.HasWeaponArm = Array.IndexOf(rig.Roles, Role.ArmB) >= 0;
             int free = Array.IndexOf(rig.Roles, Role.ArmA);
             rig.Pull = free >= 0 ? rig.Pivots[free].Y * 0.2f : 0f;
+            int weapon = Array.IndexOf(rig.Roles, Role.ArmB);
+            if (weapon >= 0) rig.WeaponSide = rig.Pivots[weapon].X >= 0f ? 1f : -1f;
+            else if (free >= 0) rig.WeaponSide = rig.Pivots[free].X >= 0f ? -1f : 1f;
+            rig.OnePiece = rig.Roles.Length == 1;
+            // How tall it stands, from its parts' meshes at the middle level.
+            float tall = 0f;
+            foreach (var mesh in rig.Levels[Math.Min(1, rig.Levels.Length - 1)].Meshes)
+                if (mesh.GetSurfaceCount() > 0) tall = Math.Max(tall, mesh.GetAabb().End.Y);
+            rig.Size = rig.Skel is { } sk ? sk.Waist.Y : rig.Pivots[rig.Body].Y > 0f ? rig.Pivots[rig.Body].Y : Math.Max(0.1f, tall / 3f);
+            // Imported models cut into limbs run with a stride in proportion to their legs: four and a half times the
+            // hip's height a cycle, so at a run (four blocks a second) a person's legs go round about one and a half
+            // times a second, not a frantic three.
+            int leg = Array.IndexOf(rig.Roles, Role.LegA);
+            float hip = leg >= 0 ? rig.Pivots[leg].Y : rig.Pivots[rig.Body].Y;
+            if (leg >= 0)
+            {
+                rig.Hip = rig.Pivots[leg].Y;
+                rig.LegSide = rig.Pivots[leg].X >= 0f ? 1f : -1f;
+            }
+            if (def?.Source != null && hip > 0f) rig.StrideMetres = Math.Max(rig.StrideMetres, hip * 4.5f);
             Triangles[model] = string.Join("/", tris);
         }
         return _rigs[model] = rig;
@@ -319,10 +370,21 @@ public partial class DetailedUnits : Node3D
         return null;
     }
 
-    public void BeginFrame()
+    /// <summary>Starts a frame <paramref name="delta"/> seconds after the last.</summary>
+    public void BeginFrame(float delta)
     {
         Drawn = 0;
         DrawnFine = 0;
+        _delta = Math.Clamp(delta, 0.0001f, 0.1f);
+        _frameNo++;
+        // Now and then, forget the units not drawn for a while.
+        if (_frameNo % 600 == 0)
+        {
+            _stale.Clear();
+            foreach (var (id, puppet) in _puppets)
+                if (puppet.Frame < _frameNo - 600) _stale.Add(id);
+            foreach (int id in _stale) _puppets.Remove(id);
+        }
         foreach (var rig in _rigs.Values)
             if (rig != null)
                 foreach (var level in rig.Levels)
@@ -335,174 +397,6 @@ public partial class DetailedUnits : Node3D
 
     /// <summary>Blocks walked per stride by a model (for the walk cycle), or the usual 1.6.</summary>
     public float StrideBlocks(string model) => RigOf(model) is { } rig ? rig.StrideMetres / ChunkMesher.BlockSize : 1.6f;
-
-    /// <summary>
-    /// Draws one unit of <paramref name="model"/> standing at <paramref name="pos"/> (metres) facing
-    /// <paramref name="yaw"/>, <paramref name="distanceSquared"/> (metres, squared) from the camera.
-    /// <paramref name="walk"/> is the walk cycle's phase (radians) and <paramref name="stride"/> how much of a
-    /// stride it takes (0 standing, 1 walking); <paramref name="strike"/> is how far it is from one blow to the
-    /// next (0..1, the hit landing at 0) and <paramref name="fight"/> how much it is fighting rather than walking
-    /// (0..1, eased by the caller so the weapon arm blends between the two poses instead of jumping).
-    /// <paramref name="time"/> drives breathing so a crowd standing still is not frozen. <paramref name="style"/> is how
-    /// its arms strike (see <see cref="Pose"/>); <paramref name="guard"/> how far its shield is raised against a blow from
-    /// the front (0..1) and <paramref name="jolt"/> how hard a blow its shield just stopped knocks it back (0..1).
-    /// Returns false if the model has no detailed version at that distance.
-    /// </summary>
-    public bool Add(string model, Vector3 pos, float distanceSquared, float yaw, Color team, float walk, float stride, float strike, float fight, float time, int id,
-        Strike style = Strike.Jab, float guard = 0f, float jolt = 0f)
-    {
-        if (RigOf(model) is not { } rig || LevelAt(rig, distanceSquared) is not { } level) return false;
-        long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Drawn++;
-        if (level.Near) DrawnFine++;
-        float swing = Mathf.Sin(walk) * stride;
-        float bob = (Mathf.Abs(Mathf.Cos(walk)) * stride * 1.2f + Mathf.Sin(time * 2.1f + id * 1.3f) * 0.25f * (1 - stride)) * rig.Bob;
-        // A blow, timed by the unit's attack cooldown: a quick thrust as the hit lands, then the arm comes
-        // back to rest and winds up for the next one. Weighed by how much it is fighting.
-        float blow = 0;
-        if (fight > 0)
-        {
-            if (strike < 0.3f) blow = 0.5f - 1.9f * Mathf.Sin(strike / 0.3f * Mathf.Pi);
-            else if (strike < 0.6f) blow = 0.5f * (1 - Mathf.SmoothStep(0.3f, 0.6f, strike));
-            else blow = 0.5f * Mathf.SmoothStep(0.6f, 1f, strike);
-            blow *= rig.Blow;
-        }
-        // Arms of its own: the weapon arm and the free arm each take the strike's pose, eased in by how much it fights.
-        bool armed = style != Strike.Jab && rig.HasWeaponArm;
-        var pose = armed ? Pose(style, strike) : default;
-        float lean = Mathf.Lerp(stride * 0.08f, armed ? pose.Lean : -blow * 0.06f, fight) * rig.Lean;
-        float weaponArm = Mathf.Lerp(swing * rig.ArmSwing, armed ? pose.Weapon : blow, fight);
-        float freeArm = Mathf.Lerp(-swing * rig.ArmSwing, armed ? pose.Free : -swing * rig.ArmSwing, fight);
-        float pull = armed ? pose.Pull * fight * rig.Pull : 0f;
-        // A thrust pushes the weapon arm out instead.
-        float push = Math.Max(0f, -pull);
-        pull = Math.Max(0f, pull);
-        // The shield raised in front against a blow; one it stops knocks it back towards the body, and the body with it.
-        if (guard > 0f || jolt > 0f)
-        {
-            freeArm = Mathf.Lerp(freeArm, -1.05f + 0.7f * jolt, Math.Max(guard, jolt));
-            lean -= 0.12f * jolt;
-        }
-        float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
-        // Every joint turns about the X axis, so each part is one turn about X (its own angle, plus the body's
-        // lean for what the body carries) and an offset in the Y-Z plane, then the unit's yaw and position.
-        // Worked out by hand: Godot's Transform3D maths is slow enough to matter for thousands of parts.
-        var waist = rig.Pivots[rig.Body];
-        float wy = waist.Y, wz = waist.Z;
-        float cl = Mathf.Cos(lean), sl = Mathf.Sin(lean);
-        for (int p = 0; p < rig.Roles.Length; p++)
-        {
-            var role = rig.Roles[p];
-            float angle = role switch
-            {
-                Role.LegA => swing * rig.LegSwing,
-                Role.LegB => -swing * rig.LegSwing,
-                Role.Body => lean,
-                Role.Head => rig.HasWeaponArm ? lean * -0.5f : lean * -0.5f + blow * 0.35f * fight,
-                Role.ArmA => freeArm,
-                Role.ArmB => weaponArm,
-                _ => 0f,
-            };
-            float py = rig.Pivots[p].Y, pz = rig.Pivots[p].Z;
-            float ca = Mathf.Cos(angle), sa = Mathf.Sin(angle);
-            // Turn about the pivot: v -> Ra (v - P) + P, so the offset is P - Ra P.
-            float oy = py - (ca * py - sa * pz), oz = pz - (sa * py + ca * pz);
-            if (role == Role.ArmA) oz -= pull; // drawing the bowstring back
-            else if (role == Role.ArmB) oz += push; // lunging with the spear
-            float theta = angle;
-            if (role is not (Role.LegA or Role.LegB))
-            {
-                // Everything above the legs bobs; what the body carries also leans with it round the waist.
-                oy += bob;
-                if (role != Role.Body)
-                {
-                    float ry = oy - wy, rz = oz - wz;
-                    oy = cl * ry - sl * rz + wy;
-                    oz = sl * ry + cl * rz + wz;
-                    theta += lean;
-                }
-            }
-            float c = Mathf.Cos(theta), s = Mathf.Sin(theta);
-            // Basis = Ryaw * Rx(theta); origin = Ryaw * (0, oy, oz) + pos.
-            Write(level.Parts[p], cy, sy * s, sy * c, sy * oz + pos.X,
-                          0, c, -s, oy + pos.Y,
-                          -sy, cy * s, cy * c, cy * oz + pos.Z, team);
-            if (level.Shadow != null)
-                Write(level.Shadow[p], cy, sy * s, sy * c, sy * oz + pos.X,
-                          0, c, -s, oy + pos.Y,
-                          -sy, cy * s, cy * c, cy * oz + pos.Z, team);
-        }
-        PlaceMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        return true;
-    }
-
-    /// <summary>
-    /// The pose of a striking unit's arms (radians about the shoulder, negative raising them forward, -pi/2 level and
-    /// -pi overhead), its lean, and how far its free arm is drawn back drawing a bow (0..1; negative: how far the
-    /// weapon arm is pushed out in a thrust), <paramref name="strike"/> of the way from
-    /// one hit to the next (0 as a hit lands, see <see cref="Add"/>). A blow comes down or a shot is loosed just as
-    /// the hit lands: the motion is shifted so the hit falls in the middle of its quickest part.
-    /// </summary>
-    public static (float Weapon, float Free, float Lean, float Pull) Pose(Strike style, float strike)
-    {
-        float s = Math.Clamp(strike, 0f, 1f);
-        // From a to b over [t0, t1) of the cycle; quick ones ease out (fast first), slow ones ease in and out.
-        static float Quick(float p, float t0, float t1) { float t = Math.Clamp((p - t0) / (t1 - t0), 0f, 1f); return 1f - (1f - t) * (1f - t); }
-        static float Slow(float p, float t0, float t1) => Mathf.SmoothStep(t0, t1, p);
-        static float L(float a, float b, float t) => a + (b - a) * t;
-        switch (style)
-        {
-            case Strike.Swing:
-            {
-                // Overhead (-2.7) down through the hit to low in front (-0.3), back up to the ready (-0.7), wound up again.
-                float p = Mathf.PosMod(s + 0.08f, 1f);
-                if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); return (L(-2.7f, -0.3f, t), -0.55f, L(-0.08f, 0.2f, t), 0f); }
-                if (p < 0.5f) { float t = Slow(p, 0.16f, 0.5f); return (L(-0.3f, -0.7f, t), -0.55f, L(0.2f, 0f, t), 0f); }
-                { float t = Slow(p, 0.5f, 1f); return (L(-0.7f, -2.7f, t), -0.55f, L(0f, -0.08f, t), 0f); }
-            }
-            case Strike.Thrust:
-            {
-                // A spear is held upright, so its point comes down to the front as the arm swings back: lifted (0.1) to
-                // drawn back, levelled (1.35) and pushed out on the hit (see Push), back to the ready (0.45), slanted forward.
-                float p = Mathf.PosMod(s + 0.07f, 1f);
-                if (p < 0.14f) { float t = Quick(p, 0f, 0.14f); return (L(0.1f, 1.35f, t), -0.45f, L(-0.06f, 0.18f, t), -t); }
-                if (p < 0.5f) { float t = Slow(p, 0.14f, 0.5f); return (L(1.35f, 0.45f, t), -0.45f, L(0.18f, 0f, t), t - 1f); }
-                { float t = Slow(p, 0.5f, 1f); return (L(0.45f, 0.1f, t), -0.45f, L(0f, -0.06f, t), 0f); }
-            }
-            case Strike.Bow:
-            {
-                // The bow held up towards the mark; the string hand comes up to it, draws back and holds, and lets go on the shot.
-                float kick = s < 0.1f ? 0.18f * (1f - s / 0.1f) : 0f;
-                float draw = s < 0.12f ? 0f : Slow(s, 0.12f, 0.7f);
-                return (-1.0f + kick, L(-1.15f, -1.45f, draw), -0.05f * draw, draw);
-            }
-            case Strike.Crossbow:
-            {
-                // Held up level to aim; the shot kicks it up, then the other arm drops to reload and comes back.
-                float kick = s < 0.15f ? 0.35f * (1f - s / 0.15f) : 0f;
-                float reload = s > 0.25f && s < 0.75f ? Mathf.Sin((s - 0.25f) / 0.5f * Mathf.Pi) : 0f;
-                return (-kick, L(-0.3f, 0.2f, reload), -0.04f * kick / 0.35f, 0f);
-            }
-            case Strike.Throw:
-            {
-                // Back over the head (-3.6), thrown forward through the hit (-1.0), back down (-0.3), up again.
-                float p = Mathf.PosMod(s + 0.06f, 1f);
-                if (p < 0.14f) { float t = Quick(p, 0f, 0.14f); return (L(-3.6f, -1.0f, t), -0.6f, L(-0.12f, 0.16f, t), 0f); }
-                if (p < 0.5f) { float t = Slow(p, 0.14f, 0.5f); return (L(-1.0f, -0.3f, t), L(-0.6f, -0.3f, t), L(0.16f, 0f, t), 0f); }
-                { float t = Slow(p, 0.5f, 1f); return (L(-0.3f, -3.6f, t), L(-0.3f, -0.6f, t), L(0f, -0.12f, t), 0f); }
-            }
-            case Strike.Cast:
-            {
-                // Both arms raised high (-2.6), pushed out in front (-1.45) as the spell goes, lowered, raised again.
-                float p = Mathf.PosMod(s + 0.08f, 1f);
-                if (p < 0.16f) { float t = Quick(p, 0f, 0.16f); float a = L(-2.6f, -1.45f, t); return (a, a, L(-0.08f, 0.14f, t), 0f); }
-                if (p < 0.5f) { float t = Slow(p, 0.16f, 0.5f); float a = L(-1.45f, -0.4f, t); return (a, a, L(0.14f, 0f, t), 0f); }
-                { float t = Slow(p, 0.5f, 1f); float a = L(-0.4f, -2.6f, t); return (a, a, L(0f, -0.08f, t), 0f); }
-            }
-            default:
-                return (0f, 0f, 0f, 0f);
-        }
-    }
 
     /// <summary>Total milliseconds spent placing parts (Add) and handing them to the renderer (EndFrame).</summary>
     public double PlaceMs, UploadMs;
@@ -521,6 +415,7 @@ public partial class DetailedUnits : Node3D
                 if (level.Shadow != null) Upload(level.Shadow);
             }
         }
+        DrawStreaks();
         UploadMs += (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
 
