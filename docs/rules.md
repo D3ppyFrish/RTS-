@@ -1331,6 +1331,16 @@ give, right after automation each tick, so a replay gives the same orders again.
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
+- **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's
+  makeup, how many soldiers of each kind it has (heroes left out: they are one of a kind). Soldiers the player adds to
+  the army later add to it, and soldiers the player takes out take from it; losses do not. Once a second, while the army
+  has fewer soldiers than its makeup (counting those queued at the buildings rallied to it), each finished building of
+  the player's rallied to it with nothing queued trains one, of the kind it can train that the army is shortest of, while
+  the player can pay and has room in the houses, through the same command a click gives. A soldier that evolves still
+  counts, so evolving is no loss. Where it is trained stays the player's choice: nothing is trained without a building
+  rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
+  soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
+  its goal again. Turning it off forgets the makeup.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
