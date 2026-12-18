@@ -41,6 +41,8 @@ public sealed partial class CombatSystem
         Fix64 reach = Reach(i, def, j);
         if (d <= reach * reach && (def.IsRanged || System.Math.Abs(u.Y[i] - u.Y[j]) <= MeleeHeight)) w = w * InReachWeight / 100;
         if (Rules.StrongAgainst(def.Role, target.Role)) w = w * StrongWeight / 100;
+        // Guarding the back line: a melee soldier peels an enemy off its side's archers, casters and healers (CombatSystem.BackLine.cs).
+        if (!def.IsRanged && ThreatensBackLine(i, j)) w = w * BackLineWeight / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
         if (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) w = w * HarmlessWeight / 100;
@@ -86,10 +88,19 @@ public sealed partial class CombatSystem
         int th = Menace(i, def, t);
         if (th < 0 && u.HitBy[i] != 0) th = Menace(i, def, u.IndexOf(u.HitBy[i]));
         if (th < 0) return;
-        Fix64 dx = u.X[i] - u.X[th], dz = u.Z[i] - u.Z[th];
-        Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
-        if (len <= Fix64.Zero) return;
-        int gx = (u.X[i] + dx * KiteStep / len).FloorToInt(), gz = (u.Z[i] + dz * KiteStep / len).FloorToInt();
+        int gx, gz;
+        if (Cover(i, th, out var cx, out var cz))
+        {
+            // Behind the nearest melee soldier of its side, so the enemy has to go through the line (CombatSystem.BackLine.cs).
+            (gx, gz) = (cx.FloorToInt(), cz.FloorToInt());
+        }
+        else
+        {
+            Fix64 dx = u.X[i] - u.X[th], dz = u.Z[i] - u.Z[th];
+            Fix64 len = Fix64.Sqrt(dx * dx + dz * dz);
+            if (len <= Fix64.Zero) return;
+            (gx, gz) = ((u.X[i] + dx * KiteStep / len).FloorToInt(), (u.Z[i] + dz * KiteStep / len).FloorToInt());
+        }
         if (gx < 0 || gz < 0 || gx >= _sim.World.SizeX || gz >= _sim.World.SizeZ) return;
         var (sx, sz, sy) = _sim.StandingGoal(gx, gz, u.Y[i]);
         if (System.Math.Abs(sy - u.Y[i]) > 1 || System.Math.Abs(sx - gx) > 1 || System.Math.Abs(sz - gz) > 1) return;

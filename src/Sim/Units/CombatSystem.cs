@@ -417,6 +417,8 @@ public sealed partial class CombatSystem
             return;
         }
         var def = Def(i);
+        // A healer hanging back walks behind the most hurt ally it sees (CombatSystem.BackLine.cs).
+        if (Tend(i, def)) return;
         if (!def.CanAttack) return;
         if (u.Job[i] != UnitJob.None)
         {
@@ -463,6 +465,11 @@ public sealed partial class CombatSystem
         {
             // Holding its ground: it waits for the enemy to come within reach (or a clear line) and never chases.
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
+        }
+        else if (HangsBack(i, def))
+        {
+            // A healer keeps out of the fighting: it stops where it is, behind the line (CombatSystem.BackLine.cs).
+            if (u.Order[i] != UnitOrder.Idle) Halt(i);
         }
         else
         {

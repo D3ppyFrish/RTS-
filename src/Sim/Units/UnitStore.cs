@@ -446,7 +446,7 @@ public sealed class UnitStore
     /// Ticks left in which the unit cannot walk: it is lowering its shield wall, or a rider thrown back by one.
     /// </summary>
     public int[] Stunned = Array.Empty<int>();
-    /// <summary>Ticks left stepping back from a melee enemy between shots (skirmishing, see <c>CombatSystem.BattleSense.cs</c>).</summary>
+    /// <summary>Ticks left stepping back from a melee enemy between shots (skirmishing, see <c>CombatSystem.BattleSense.cs</c>), or a healer walking to tend an ally (<c>CombatSystem.BackLine.cs</c>).</summary>
     public int[] Kite = Array.Empty<int>();
     /// <summary>
     /// For a war drummer (<see cref="UnitDef.Drums"/>): ticks left of the charge it is beating, and ticks until it can
