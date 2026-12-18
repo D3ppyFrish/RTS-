@@ -4,8 +4,8 @@ namespace Rts.Sim.Units;
 /// Keeping the back line (see "Keeping the back line" in docs/rules.md): a player's soldiers fighting on their own keep
 /// their soft units (archers, casters, healers) behind the fighting and look after them.
 /// <list type="bullet">
-/// <item><b>Healers hang back and tend</b> (<see cref="Tend"/>, <see cref="HangsBack"/>): a player's healer of the caster
-/// role (the healer, the druid) does not walk into a fight on its own: it only strikes an enemy it can reach from where it
+/// <item><b>Healers hang back and tend</b> (<see cref="Tend"/>, <see cref="HangsBack"/>): a player's melee healer of the
+/// caster role (the healer; not the druid, who fights with its bolts) does not walk into a fight on its own: it only strikes an enemy it can reach from where it
 /// stands. A few times a second, with nobody hurt within its healing reach, it walks to the most hurt ally it sees and
 /// stands <see cref="TendGap"/> columns behind it, on the side away from the enemy that ally fights.</item>
 /// <item><b>Guarding the back line</b> (<see cref="BackLineWeight"/> in <see cref="TargetWeight"/>): a melee soldier
@@ -54,7 +54,8 @@ public sealed partial class CombatSystem
     private bool HealerHangingBack(int i, UnitDef def)
     {
         var u = U;
-        if (def.Heal == 0 || def.Role != UnitRole.Caster || !Sensible(i) || u.Illusion[i] != 0) return false;
+        // A ranged healer (the druid) fights from where its bolts reach, as other casters do: only a melee healer hangs back.
+        if (def.Heal == 0 || def.Role != UnitRole.Caster || def.IsRanged || !Sensible(i) || u.Illusion[i] != 0) return false;
         return u.Combat[i] is CombatOrder.Auto or CombatOrder.AttackMove or CombatOrder.Patrol or CombatOrder.PatrolArea;
     }
 

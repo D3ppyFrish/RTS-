@@ -40,6 +40,19 @@ public class BackLineTests
     }
 
     [Fact]
+    public void ADruidStillFightsFromRange()
+    {
+        // The druid heals too, but fights with its bolts: it closes to shooting range as other casters do.
+        var sim = Flat();
+        int druid = sim.SpawnUnit(Me, "druid", 20, 20, Stand);
+        int foe = sim.SpawnUnit(Foes, "spearman", 29, 20, Stand); // in sight, out of its range
+        sim.Schedule(sim.Tick, new StanceCommand(Foes, new[] { foe }, UnitStance.Hold));
+        Steps(sim, 3 * Simulation.TicksPerSecond);
+        var u = sim.Units;
+        Assert.True(u.X[u.IndexOf(druid)] > Fix64.FromInt(21), "it walks into range");
+    }
+
+    [Fact]
     public void AHealerOrderedToAttackStillGoes()
     {
         var sim = Flat();

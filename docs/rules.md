@@ -462,8 +462,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
   at them. The numbers are first guesses for playtesting.
 - **Keeping the back line** (`CombatSystem.BackLine.cs`, `BackLineTests`): a player's soldiers fighting on their own keep
-  their archers, casters and healers behind the fighting and look after them. A healer of the caster role (the healer,
-  the druid) on its own, an attack-move or a patrol does not walk into a fight: it strikes only an enemy it can reach from
+  their archers, casters and healers behind the fighting and look after them. A melee healer of the caster role (the
+  healer and its faction forms; not the druid, who fights from range with its bolts) on its own, an attack-move or a patrol does not walk into a fight: it strikes only an enemy it can reach from
   where it stands, and stops where it is rather than chase. A few times a second, with nobody hurt within its healing
   reach, it walks to the most hurt ally it sees (a bleeding one first) and stands 3 columns behind it, on the side away
   from the enemy that ally fights (or the one that hit it), then heals it; an attack-move goes on once the fight is over.
