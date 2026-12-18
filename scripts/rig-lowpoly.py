@@ -126,7 +126,12 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # one is, mirrored. noarm: that arm carries a load on the shoulder and stays with the body. thick: how thick a thing
 # may be and still be taken off as something worn or carried, as a share of the model's height (0.016 without): a
 # stocky model whose maul rests its head on the shoulder needs more, or the maul is taken for part of the arm.
-HINTS = {'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03}}
+# neck, nod, headw: a head carried low and forward of the shoulders (a gnoll's) has no level neck to find. neck is how
+# high the cut is at the body's middle (a share of the height), nod how much lower it gets for each step forward (and
+# higher for each step back, so the hump of the back stays with the body), headw half the head's width where it is wider
+# than the shoulders (a ruff, ears).
+HINTS = {'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+         'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
 
 def unlimbed():
     """The models the game draws in one piece (Unlimbed in Sculpted.Limbs.cs): --all leaves them alone."""
@@ -395,10 +400,20 @@ def rig(name, hints=None, debug=False):
             L[:, y, :][m & (L[:, y, :] == 0)] = key
             prev = m
     wc = 1.1 * max([abs(a['cut'] - cx) for a in arm.values()] or [0.14 * h])
+    if 'headw' in hints: wc = hints['headw'] * h
     R.headw = wc
+    # a head carried low and forward of the shoulders (a gnoll's) is cut off on a slope: `nod` lower for each step
+    # forward of the body's middle, and as much higher behind it, so the hump of the back stays with the body
+    nod = hints.get('nod', 0)
     for y, m in main.items():
         if y < armlow and y in main2: m = main2[y]
         free = m & (L[:, y, :] == 0)
+        if nod:
+            up = y > ny - nod * (zs - cz)
+            inside = np.abs(xs - cx) <= wc
+            L[:, y, :][free & up & inside] = HEAD
+            L[:, y, :][free & (~up | (~inside & (y <= ny)))] = TORSO
+            continue
         if y > ny: free &= np.abs(xs - cx) <= wc
         L[:, y, :][free] = HEAD if y > ny else TORSO
     # an arm held up climbs from its shoulder through what stands on it beyond the cut
@@ -559,6 +574,12 @@ def rig(name, hints=None, debug=False):
         pending = left
         if not pending: break
     for i in pending: L[obj == i] = TORSO
+    if nod:
+        # what stands on that head (ears, a mane) goes with it, cut on the same slope
+        up = np.arange(Y)[None, :, None] > ny - nod * (np.arange(Z)[None, None, :] - cz)
+        worn = (L == TORSO) & up & (np.abs(np.arange(X)[:, None, None] - cx) <= wc)
+        L[worn] = HEAD
+        if worn.any(): R.notes.append('head: %d of what stands on it with it' % worn.sum())
     R.obj = obj
     R.L = L
     return R, L
