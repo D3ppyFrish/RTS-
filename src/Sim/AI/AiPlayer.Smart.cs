@@ -503,7 +503,10 @@ public sealed partial class AiPlayer
             }
             if (!there && !hurt) Note(sim, $"its scout cannot get to {gx},{gz} and gives the place up");
             if (!hurt) _scouted.Add((gx, gz));
-            if (hurt || !_scoutSearch) _lookDone = tick; // a look at a town it knows of, or chased off on the way
+            // A look at a town it knows of, or chased off on the way. And Hard, looking before a wave sets out, takes a
+            // place with no way there as all the look it will get: else ground it cannot reach (a lake, a ridge between
+            // it and the guess) keeps the wave at home place after place.
+            if (hurt || !_scoutSearch || (Hard && !there && _wave.Count == 0)) _lookDone = tick;
             _scoutGoal = null;
             if (hurt)
             {
