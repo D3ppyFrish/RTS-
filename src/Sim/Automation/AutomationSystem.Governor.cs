@@ -23,7 +23,9 @@ namespace Rts.Sim.Automation;
 ///    <see cref="CornersByLand"/>). Every building is placed leaving room for upgrades (see
 ///    <see cref="LeavesRoomToGrow"/>). After the house and the farm, any focus wants a quarry when stone runs
 ///    short; with nothing else wanted, a Defence governor walls the town (see AutomationSystem.GovernorWalls.cs),
-///    and once the wall is laid strengthens it a tier at a time (see AutomationSystem.GovernorStrengthen.cs).
+///    and once the wall is laid strengthens it a tier at a time (see AutomationSystem.GovernorStrengthen.cs). Any
+///    governor with nothing else wanted also upgrades its town's buildings one at a time (see
+///    AutomationSystem.GovernorUpgrades.cs).
 /// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/>.
 ///    With Army or Defence, each barracks in the settlement with nothing queued trains a soldier: Army the
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
@@ -147,6 +149,7 @@ public sealed partial class AutomationSystem
             else if (mode == GovernorMode.Zones ? LayWallZones(p)
                 : focus == GovernorFocus.Defence ? LayWall(p, s, cx, cz)
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) Refresh();
+            else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) Refresh(); // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) Refresh(); // issue #423
         }
 
