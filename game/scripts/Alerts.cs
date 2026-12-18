@@ -48,6 +48,7 @@ public partial class Alerts : VBoxContainer
     private Simulation _sim = null!;
     private PlayerControl _control = null!;
     private Button _idleButton = null!;
+    private Button _idleBuildingsButton = null!;
     private Button _armyButton = null!;
     private Button _townGuardButton = null!;
     private Button _scoutsButton = null!;
@@ -74,6 +75,15 @@ public partial class Alerts : VBoxContainer
         _idleButton.TooltipText = "Your workers with nothing to do: click (or press .) to select the next one and look at it";
         _idleButton.Pressed += () => _control.SelectNextIdleWorker();
         AddChild(_idleButton);
+
+        _idleBuildingsButton = Hud.MakeButton("");
+        _idleBuildingsButton.Name = "idle_buildings_button";
+        _idleBuildingsButton.ToggleMode = false;
+        _idleBuildingsButton.AddThemeFontSizeOverride("font_size", 14);
+        _idleBuildingsButton.Alignment = HorizontalAlignment.Left;
+        _idleBuildingsButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; // as wide as its own text, not the widest alert
+        _idleBuildingsButton.Pressed += () => _control.SelectNextIdleBuilding();
+        AddChild(_idleBuildingsButton);
 
         _armyButton = Hud.MakeButton("");
         _armyButton.Name = "army_button";
@@ -163,6 +173,12 @@ public partial class Alerts : VBoxContainer
         int idle = _sim.Economy.IdleWorkers(PlayerControl.LocalPlayer).Count;
         _idleButton.Text = $"Idle workers: {idle}  [{KeyBindings.Text("idle_worker")}]";
         _idleButton.Disabled = idle == 0;
+        int idleBuildings = _sim.Economy.IdleBuildings(PlayerControl.LocalPlayer).Count;
+        string nextBuilding = KeyBindings.Text("idle_building");
+        _idleBuildingsButton.Text = $"Idle buildings: {idleBuildings}  [{nextBuilding}]";
+        _idleBuildingsButton.TooltipText = "Your town halls, barracks and docks training nothing (not those on repeat or run by a governor): "
+            + $"click (or press {nextBuilding}) to select the next one and look at it";
+        _idleBuildingsButton.Visible = idleBuildings > 0; // only while there is one, so the column stays short
         int army = _sim.Combat.ArmyUnits(PlayerControl.LocalPlayer).Count;
         _armyButton.Text = $"Army: {army}  [{KeyBindings.Text("select_army")}]";
         _armyButton.Disabled = army == 0;

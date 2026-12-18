@@ -4730,6 +4730,12 @@ researched are passed over, and the cost is not checked (you may save up). The s
 to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
+`EconomySystem.IdleBuildings` (issue #448) lists a player's buildings that train units and stand idle: finished,
+training nothing, not on repeat (automation keeps those going, see Repeat under Automation), not marked to be
+salvaged, and with at least one unit there the player could queue, cost aside (unlocked for their faction, not a
+hero already taken), so a siege workshop before Smelting does not count. Buildings a governor runs are left out:
+a town hall with a governor, and any building within 48 columns (`AutomationSystem.GovernFar`) of one, since that
+town is handed off. `EventTests` checks the list.
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
 caravan, leaving out beaten monsters not yet ridden or recruited, the town's defenders and the scouts.
 `CombatSystem.Scouts` lists the scouts: the player's combat units exploring or patrolling an area (see
@@ -4740,7 +4746,8 @@ called to arms. Any other order takes a defender off the hall and back into the 
 
 In the game (`game/scripts/Alerts.cs`), under the top bar on the left, the Idle workers button shows how
 many of your workers are idle; each click (or the . key) selects the next one and moves the camera to
-it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all,
+it. Under it, while you have any, the Idle buildings button shows how many of your buildings could train
+but train nothing; each click (or Shift+.) selects the next one and moves the camera to it. Under those the Army button shows how many combat units you have; a click (or F2) selects them all,
 leaving the town guard out, so the soldiers you set to defend a town stay home when you send the army off.
 Once you have any, the Town guard button under it shows how many; a click (or Shift+F2) selects them.
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings
