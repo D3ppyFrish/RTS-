@@ -120,7 +120,7 @@ public static class ChunkMesher
     /// blocks (changed here), which the ground is meshed from; the whole blocks then only give the buildings and trees.
     /// </summary>
     public static ChunkMeshData BuildData(BlockType[] padded, int cx = 0, int cy = 0, int cz = 0,
-        ChunkLod lod = ChunkLod.Near, BlockType[]? half = null)
+        ChunkLod lod = ChunkLod.Near, BlockType[]? half = null, BlockType[]? wide = null)
     {
         var opaque = _opaque ??= new List<Quad>(1024);
         var water = _water ??= new List<Quad>(256);
@@ -128,7 +128,7 @@ public static class ChunkMesher
         opaque.Clear();
         water.Clear();
         fine.Clear();
-        if (ChunkRenderer.LowPoly) return BuildLowPoly(padded, cx, cy, cz, lod);
+        if (ChunkRenderer.LowPoly) return BuildLowPoly(padded, wide ?? throw new ArgumentException("The low-poly look needs the wide copy", nameof(wide)), cx, cy, cz, lod);
         if (lod == ChunkLod.Horizon)
         {
             GreedyMesher.Build(padded, opaque, water, ao: false);
@@ -171,7 +171,7 @@ public static class ChunkMesher
     /// and lies on the ground as low-poly shapes too (see <see cref="LowPolyFoliage"/>; grass and stones only
     /// near the camera); buildings as ever, and the few other blocks (stumps) as whole blocks with every face drawn.
     /// </summary>
-    private static ChunkMeshData BuildLowPoly(BlockType[] padded, int cx, int cy, int cz, ChunkLod lod)
+    private static ChunkMeshData BuildLowPoly(BlockType[] padded, BlockType[] wide, int cx, int cy, int cz, ChunkLod lod)
     {
         var opaque = _opaque!;
         var fine = _fine!;
@@ -192,7 +192,7 @@ public static class ChunkMesher
         }
         if (!horizon && StructureMesher.HasStructures(built))
             StructureMesher.Build(built, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
-        LowPolyMesher.BuildGround(padded, cx, cy, cz, ground);
+        LowPolyMesher.BuildGround(wide, cx, cy, cz, ground);
         LowPolyFoliage.BuildCover(padded, cx, cy, cz, plants, cover: lod <= ChunkLod.Near);
         LowPolyFoliage.BuildTrees(padded, cx, cy, cz, plants);
         LowPolyMesher.BuildWater(padded, waterTris);

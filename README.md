@@ -400,8 +400,11 @@ tapered at the top, fatter where wood stands side by side; crowns are one facete
 the leaves fill (`Crowns`, `Blob`: an icosphere stretched to how far the leaves spread), pines a cone per cell
 (`Cone`), flat-shaded a facet at a time, lighter on top. Giant mushrooms keep a smoothed surface over their blocks
 (surface nets). However a tree is cut, felled or grown its shape follows the blocks. The ground's vertices are
-drawn toward their neighbours before they are nudged (`LowPolyMesher.BuildGround`), so steps running across the
-block grid read as smooth banks, not zigzags; low steps on grass stay green, only banks and cliffs show earth. Berry bushes are a leafy mound with red
+drawn toward their neighbours, up and down as well as across, before they are nudged (`LowPolyMesher.BuildGround`),
+so a step of a block spreads into a gentle slope and steps across the block grid read as smooth banks; the land is
+smooth-shaded and coloured by vertex, so no block's square shows. It is worked out over `LowPolyMesher.Margin`
+blocks round the chunk (`ChunkRenderer.Build` copies that wider box), so chunks meet without seams. Low steps on
+grass stay green; only banks and cliffs show earth. Berry bushes are a leafy mound with red
 berries, herbs a pale clump with white flowers. Near the camera (`ChunkLod.Near` and closer) the ground gets cover
 fixed by world position: two to seven tufts of two-sided grass blades on every block of grass, anywhere on it, thicker and taller in meadows (`Meadow`, `Blade`), patches of flowers, reeds on
 shores and mud, pebbles and boulders on rock, scree and sand, sitting on the smoothed surface

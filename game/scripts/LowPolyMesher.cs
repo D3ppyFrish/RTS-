@@ -12,10 +12,12 @@ namespace Rts.Game;
 ///
 /// Ground (<see cref="IsSmooth"/>) is drawn as one smoothed surface over the blocks (surface nets): a vertex
 /// in each cell between eight block centres that has ground and open space among its corners, at the middle
-/// of the edges where the two meet, and a quad round each block face between ground and open space. Flat
-/// ground stays exactly where the rules have it, steps become slopes, and every triangle has its own normal
-/// and colour, so the land reads as facets rather than blocks. A small, fixed nudge to each vertex (by its
-/// place in the world, so chunks meet without seams) keeps flat land from looking like a sheet of glass.
+/// of the edges where the two meet, and a quad round each block face between ground and open space. The
+/// vertices are then drawn toward their neighbours a few times, so a step of a block spreads into a gentle slope
+/// and steps running across the grid read as smooth banks; a small, fixed nudge by place in the world keeps flat
+/// land from looking like a sheet of glass. The land is smooth-shaded (normals added up over the faces round
+/// each vertex) and coloured by vertex, so no block's square shows. All of it is worked out over a
+/// <see cref="Margin"/> round the chunk, so every chunk that draws a vertex puts it in the same place.
 ///
 /// Water is drawn a triangle pair to a block, so the water shader (<see cref="TerrainMaterials"/>) can roll
 /// soft waves over it vertex by vertex; its vertices on the surface are marked in UV.x.
@@ -55,50 +57,70 @@ public static class LowPolyMesher
     [ThreadStatic] private static byte[]? _state;
 
     private static int Pad(int x, int y, int z) => ((y + 1) * P + (z + 1)) * P + (x + 1);
-    private static int Cell(int x, int y, int z) => ((y + 1) * C + (z + 1)) * C + (x + 1);
+
+    /// <summary>Blocks of margin round a chunk the ground is worked out over (see <see cref="WideLength"/>).</summary>
+    public const int Margin = 6;
+
+    /// <summary>Blocks a side of the wide copy the ground is meshed from: the chunk, <see cref="Margin"/> round it, and the usual pad of one.</summary>
+    public const int WideSize = S + 2 * Margin + 2;
+
+    /// <summary>Length of the wide copy (<see cref="VoxelWorld.CopyBoxPadded"/> of the chunk grown by <see cref="Margin"/>).</summary>
+    public const int WideLength = WideSize * WideSize * WideSize;
+
+    private const int W = WideSize, CW = S + 2 * Margin + 1, Off = Margin + 1;
+    private static int Wide(int x, int y, int z) => ((y + Off) * W + (z + Off)) * W + (x + Off);
+    private static int Cell(int x, int y, int z) => ((y + Off) * CW + (z + Off)) * CW + (x + Off);
 
     /// <summary>
-    /// Appends the smoothed ground of chunk (cx, cy, cz) from its padded copy (see
-    /// <see cref="VoxelWorld.CopyChunkPadded"/>): three vertices to a triangle, chunk-local metres.
+    /// Appends the smoothed ground of chunk (cx, cy, cz), three vertices to a triangle in chunk-local metres, from
+    /// <paramref name="wide"/>: the chunk and <see cref="Margin"/> blocks round it (see <see cref="WideLength"/>).
+    /// Everything that shapes a vertex (its place, the straightening, its normal) is worked out over the margin
+    /// too, so a vertex comes out the same in every chunk that draws it and chunks meet without a seam.
     /// </summary>
-    public static void BuildGround(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, Triangles output)
+    public static void BuildGround(ReadOnlySpan<BlockType> wide, int cx, int cy, int cz, Triangles output)
     {
-        var solid = _solid ??= new bool[P * P * P];
-        var pinned = _pinned ??= new bool[P * P * P];
-        var cell = _cell ??= new Vector3[C * C * C];
-        var smooth = _smooth ??= new Vector3[C * C * C];
-        var state = _state ??= new byte[C * C * C];
+        var solid = _solid ??= new bool[WideLength];
+        var pinned = _pinned ??= new bool[WideLength];
+        var cell = _cell ??= new Vector3[CW * CW * CW];
+        var smooth = _smooth ??= new Vector3[CW * CW * CW];
+        var normal = _normal ??= new Vector3[CW * CW * CW];
+        var state = _state ??= new byte[CW * CW * CW];
         Array.Clear(state);
+        Array.Clear(normal);
         bool any = false;
-        for (int i = 0; i < P * P * P; i++)
+        for (int i = 0; i < WideLength; i++)
         {
-            var b = padded[i];
+            var b = wide[i];
             solid[i] = IsSmooth(b);
             // Ground meeting a building, tree or bush keeps its height: nothing is nudged there.
             pinned[i] = BlockInfo.IsSolid(b) && !solid[i];
             any |= solid[i];
         }
         if (!any) return;
-        // Below the bottom of the world is solid: the ground has no underside.
-        if (cy == 0)
-            for (int i = 0; i < P * P; i++) solid[i] = true;
-
         int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        // Most chunks are all air or all ground round their faces: nothing to draw, so nothing to work out.
+        if (!Surface(solid, cy == 0 && wy0 == 0)) return;
+        // Below the bottom of the world is solid: the ground has no underside.
+        for (int y = -Off; y < W - Off && wy0 + y < 0; y++)
+            for (int z = -Off; z < W - Off; z++)
+            for (int x = -Off; x < W - Off; x++)
+                solid[Wide(x, y, z)] = true;
+
         _origin = new Vector3(wx0, wy0, wz0);
-        for (int y = -1; y < S; y++)
-        for (int z = -1; z < S; z++)
-        for (int x = -1; x < S; x++)
+        const int lo = -Off, hi = S + Margin; // cells from lo to hi - 1
+        for (int y = lo; y < hi; y++)
+        for (int z = lo; z < hi; z++)
+        for (int x = lo; x < hi; x++)
         {
             int mask = 0;
             bool pin = false;
             for (int k = 0; k < 8; k++)
             {
-                int i = Pad(x + (k & 1), y + (k >> 2 & 1), z + (k >> 1 & 1));
+                int i = Wide(x + (k & 1), y + (k >> 2 & 1), z + (k >> 1 & 1));
                 if (solid[i]) mask |= 1 << k;
                 pin |= pinned[i];
             }
             if (mask == 0 || mask == 0xFF) continue;
-            // The middle of each edge whose ends differ, averaged.
             var sum = Vector3.Zero;
             int n = 0;
             for (int e = 0; e < 12; e++)
@@ -115,34 +137,33 @@ public static class LowPolyMesher
         }
 
         // Straighten the zigzag of steps that run across the block grid: each vertex drawn toward the middle of
-        // the vertices round it (across, not up), twice. Vertices on the chunk's edge are left as they are, as the
-        // chunk beside it leaves them, so the two meet.
-        for (int pass = 0; pass < 3; pass++)
+        // the vertices round it (across, not up), a few times.
+        for (int pass = 0; pass < 4; pass++)
         {
-            for (int y = 0; y < S - 1; y++)
-            for (int z = 0; z < S - 1; z++)
-            for (int x = 0; x < S - 1; x++)
+            for (int y = lo + 1; y < hi - 1; y++)
+            for (int z = lo + 1; z < hi - 1; z++)
+            for (int x = lo + 1; x < hi - 1; x++)
             {
                 int ci = Cell(x, y, z);
-                if (state[ci] != 1) continue;
-                float sx = 0, sz = 0;
+                if (state[ci] != 1) { smooth[ci] = cell[ci]; continue; }
+                var sum = Vector3.Zero;
                 int m = 0;
                 for (int d = 0; d < 6; d++)
                 {
                     int j = Cell(x + (d == 0 ? 1 : d == 1 ? -1 : 0), y + (d == 2 ? 1 : d == 3 ? -1 : 0), z + (d == 4 ? 1 : d == 5 ? -1 : 0));
                     if (state[j] == 0) continue;
-                    sx += cell[j].X;
-                    sz += cell[j].Z;
+                    sum += cell[j];
                     m++;
                 }
-                if (m == 0) continue;
                 var c = cell[ci];
-                float nx = Mathf.Lerp(c.X, sx / m, 0.5f), nz = Mathf.Lerp(c.Z, sz / m, 0.5f);
-                smooth[ci] = new Vector3(Mathf.Clamp(nx, x + 0.55f, x + 1.45f), c.Y, Mathf.Clamp(nz, z + 0.55f, z + 1.45f));
+                if (m == 0) { smooth[ci] = c; continue; }
+                // Up and down too, so a step of a block spreads into a slope over the blocks either side of it.
+                var to = c.Lerp(sum / m, 0.55f);
+                smooth[ci] = new Vector3(Mathf.Clamp(to.X, x + 0.55f, x + 1.45f), Mathf.Clamp(to.Y, y + 0.52f, y + 1.48f), Mathf.Clamp(to.Z, z + 0.55f, z + 1.45f));
             }
-            for (int y = 0; y < S - 1; y++)
-            for (int z = 0; z < S - 1; z++)
-            for (int x = 0; x < S - 1; x++)
+            for (int y = lo + 1; y < hi - 1; y++)
+            for (int z = lo + 1; z < hi - 1; z++)
+            for (int x = lo + 1; x < hi - 1; x++)
             {
                 int ci = Cell(x, y, z);
                 if (state[ci] == 1) cell[ci] = smooth[ci];
@@ -150,9 +171,9 @@ public static class LowPolyMesher
         }
 
         // Then the small, fixed nudges by place in the world.
-        for (int y = -1; y < S; y++)
-        for (int z = -1; z < S; z++)
-        for (int x = -1; x < S; x++)
+        for (int y = lo; y < hi; y++)
+        for (int z = lo; z < hi; z++)
+        for (int x = lo; x < hi; x++)
         {
             int ci = Cell(x, y, z);
             if (state[ci] != 1) continue;
@@ -161,54 +182,96 @@ public static class LowPolyMesher
             var p = cell[ci] - new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
             p.X += ((h & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
             p.Z += ((h >> 8 & 0xFF) / 255f - 0.5f) * 2f * JitterXz;
-            // Gentle swells a few blocks across, so flat land breaks into broad facets, not grit.
+            // Gentle swells a few blocks across, so flat land is not a sheet of glass.
             p.Y += (Noise(wx, wz, SwellSize, 0x1234u) - 0.5f) * 2f * JitterY + ((h >> 16 & 0xFF) / 255f - 0.5f) * 0.04f;
             p = p.Clamp(new Vector3(0.05f, 0.05f, 0.05f), new Vector3(0.95f, 0.95f, 0.95f));
             cell[ci] = new Vector3(x + 0.5f + p.X, y + 0.5f + p.Y, z + 0.5f + p.Z);
         }
 
-        // A quad round each face between ground and open space that belongs to this chunk.
+        // Every face's normal added to its four corners (by area), over the chunk and a block round it, so the
+        // light runs smoothly over the land instead of picking out each block's facets.
+        Faces(wide, cy, -1, S + 1, output, normal, emit: false);
+        Faces(wide, cy, 0, S, output, normal, emit: true);
+    }
+
+    [ThreadStatic] private static Vector3[]? _normal;
+
+    /// <summary>Whether any face of the chunk's own blocks lies between ground and open space (counting the floor under the world as ground).</summary>
+    private static bool Surface(bool[] solid, bool floor)
+    {
+        bool sawSolid = floor, sawOpen = false;
+        for (int y = -1; y <= S; y++)
+        for (int z = -1; z <= S; z++)
+        {
+            int row = Wide(-1, y, z);
+            for (int x = 0; x < S + 2; x++)
+            {
+                if (solid[row + x]) sawSolid = true; else sawOpen = true;
+                if (sawSolid && sawOpen) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Goes over the faces between ground and open space of the blocks from <paramref name="from"/> to
+    /// <paramref name="to"/> - 1 (each axis): adds their normals to <paramref name="normal"/>, or (with
+    /// <paramref name="emit"/>) draws them, smooth-shaded by the normals added up before.
+    /// </summary>
+    private static void Faces(ReadOnlySpan<BlockType> wide, int cy, int from, int to, Triangles output, Vector3[] normal, bool emit)
+    {
+        var solid = _solid!;
+        var cell = _cell!;
+        Span<int> c = stackalloc int[3];
+        Span<int> q = stackalloc int[4];
         for (int a = 0; a < 3; a++)
         {
             int u = (a + 1) % 3, v = (a + 2) % 3;
-            for (int y = 0; y < S; y++)
-            for (int z = 0; z < S; z++)
-            for (int x = 0; x < S; x++)
+            int ox = a == 0 ? 1 : 0, oy = a == 1 ? 1 : 0, oz = a == 2 ? 1 : 0;
+            for (int y = from; y < to; y++)
+            for (int z = from; z < to; z++)
+            for (int x = from; x < to; x++)
             {
-                int ox = a == 0 ? 1 : 0, oy = a == 1 ? 1 : 0, oz = a == 2 ? 1 : 0;
-                int ip = Pad(x, y, z), iq = Pad(x + ox, y + oy, z + oz);
+                int ip = Wide(x, y, z), iq = Wide(x + ox, y + oy, z + oz);
                 bool sp = solid[ip], sq = solid[iq];
                 if (sp == sq) continue;
                 // Under the world there is nothing to see.
                 if (cy == 0 && y == 0 && a == 1 && !sp) continue;
-                var block = sp ? padded[ip] : padded[iq];
+                var block = sp ? wide[ip] : wide[iq];
                 if (!IsSmooth(block)) continue; // the solid floor under the world
                 var outward = new Vector3(ox, oy, oz) * (sp ? 1 : -1);
-                // The four cells round the edge between the two block centres, in order round it.
-                Span<int> c = stackalloc int[3];
-                var q = new Vector3[4];
                 for (int k = 0; k < 4; k++)
                 {
                     int du = k == 1 || k == 2 ? 0 : -1, dv = k >= 2 ? 0 : -1;
                     c[0] = x; c[1] = y; c[2] = z;
                     c[u] += du;
                     c[v] += dv;
-                    q[k] = cell[Cell(c[0], c[1], c[2])];
+                    q[k] = Cell(c[0], c[1], c[2]);
                 }
-                int wx = wx0 + (sp ? x : x + ox), wy = wy0 + (sp ? y : y + oy), wz = wz0 + (sp ? z : z + oz);
                 // Split along the shorter diagonal, so slopes fold the way the land does.
-                if ((q[0] - q[2]).LengthSquared() <= (q[1] - q[3]).LengthSquared())
+                bool first = (cell[q[0]] - cell[q[2]]).LengthSquared() <= (cell[q[1]] - cell[q[3]]).LengthSquared();
+                int t0a = q[0], t0b = q[1], t0c = first ? q[2] : q[3];
+                int t1a = first ? q[0] : q[1], t1b = q[2], t1c = q[3];
+                if (!emit)
                 {
-                    Emit(output, q[0], q[1], q[2], outward, block, Hash(wx, wy, wz) ^ (uint)a);
-                    Emit(output, q[0], q[2], q[3], outward, block, Hash(wx, wy, wz) ^ (uint)a ^ 0x5A5A);
+                    AddNormal(normal, t0a, t0b, t0c, outward);
+                    AddNormal(normal, t1a, t1b, t1c, outward);
+                    continue;
                 }
-                else
-                {
-                    Emit(output, q[0], q[1], q[3], outward, block, Hash(wx, wy, wz) ^ (uint)a);
-                    Emit(output, q[1], q[2], q[3], outward, block, Hash(wx, wy, wz) ^ (uint)a ^ 0x5A5A);
-                }
+                Emit(output, t0a, t0b, t0c, outward, block, normal);
+                Emit(output, t1a, t1b, t1c, outward, block, normal);
             }
         }
+    }
+
+    private static void AddNormal(Vector3[] normal, int ia, int ib, int ic, Vector3 outward)
+    {
+        var cell = _cell!;
+        var cross = (cell[ib] - cell[ia]).Cross(cell[ic] - cell[ia]);
+        if (cross.Dot(outward) < 0) cross = -cross;
+        normal[ia] += cross;
+        normal[ib] += cross;
+        normal[ic] += cross;
     }
 
     /// <summary>
@@ -229,18 +292,30 @@ public static class LowPolyMesher
     private static readonly int[] EdgeA = { 0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3 };
     private static readonly int[] EdgeB = { 1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7 };
 
-    /// <summary>One triangle (block coordinates), wound to face <paramref name="outward"/>, flat-shaded in the ground's colour.</summary>
-    private static void Emit(Triangles output, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, BlockType block, uint hash)
+    /// <summary>One triangle of cells, wound to face <paramref name="outward"/>, smooth-shaded, in the ground's colour.</summary>
+    private static void Emit(Triangles output, int ia, int ib, int ic, Vector3 outward, BlockType block, Vector3[] normal)
     {
+        var cell = _cell!;
+        Vector3 a = cell[ia], b = cell[ib], c = cell[ic];
         var cross = (b - a).Cross(c - a);
         if (cross.LengthSquared() < 1e-8f) return;
         // Godot draws clockwise triangles (seen from the front) as front faces.
-        if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
-        var normal = (-cross).Normalized();
-        var mid = (a + b + c) / 3f + _origin;
-        float patch = (Noise(Mathf.FloorToInt(mid.X), Mathf.FloorToInt(mid.Z), PatchSize, 0xBEEFu) - 0.5f) * 0.14f;
-        var colour = GroundColour(block, normal.Y, hash, patch);
-        output.Add(a * ChunkMesher.BlockSize, b * ChunkMesher.BlockSize, c * ChunkMesher.BlockSize, normal, colour);
+        if (cross.Dot(outward) > 0) { (b, c) = (c, b); (ib, ic) = (ic, ib); }
+        float s = ChunkMesher.BlockSize;
+        output.Add(a * s, b * s, c * s, Smooth(normal[ia], outward), Smooth(normal[ib], outward), Smooth(normal[ic], outward),
+            Tone(block, a, normal[ia]), Tone(block, b, normal[ib]), Tone(block, c, normal[ic]));
+    }
+
+    private static Vector3 Smooth(Vector3 n, Vector3 outward) => n.LengthSquared() < 1e-10f ? outward : n.Normalized();
+
+    /// <summary>The ground's colour at a vertex: by its block, how steep the land is there, and broad patches.</summary>
+    private static Color Tone(BlockType block, Vector3 at, Vector3 n)
+    {
+        var w = at + _origin;
+        float up = n.LengthSquared() < 1e-10f ? 1f : n.Normalized().Y;
+        int x = Mathf.FloorToInt(w.X), z = Mathf.FloorToInt(w.Z);
+        float patch = (Noise(x, z, PatchSize, 0xBEEFu) - 0.5f) * 0.14f + (Noise(x, z, 3, 0x5EEDu) - 0.5f) * 0.05f;
+        return GroundColour(block, up, 0x80000000u, patch);
     }
 
     /// <summary>
@@ -393,6 +468,13 @@ public static class LowPolyMesher
             Vertices.Add(a); Vertices.Add(b); Vertices.Add(c);
             Normals.Add(normal); Normals.Add(normal); Normals.Add(normal);
             Colors.Add(colour); Colors.Add(colour); Colors.Add(colour);
+        }
+
+        public void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc, Color ca, Color cb, Color cc)
+        {
+            Vertices.Add(a); Vertices.Add(b); Vertices.Add(c);
+            Normals.Add(na); Normals.Add(nb); Normals.Add(nc);
+            Colors.Add(ca); Colors.Add(cb); Colors.Add(cc);
         }
 
         public void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 normal, Color colour, float ma, float mb, float mc)
