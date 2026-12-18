@@ -445,6 +445,22 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   dies, burns, is captured or the unit is given another order. Soldiers standing still fight the
   nearest enemy they see and answer anyone who hits them; workers fight only when ordered to. A soldier
   on a raid that is attacked drops the raid and fights back.
+- **Battle sense** (`CombatSystem.BattleSense.cs`, `BattleSenseTests`): a player's unit fighting on its own does not
+  simply take the nearest enemy it sees. It weighs each by its squared distance times weights that multiply: an enemy
+  it can hit from where it stands counts a quarter, one its role is strong against (the role table below) a half, one
+  down to a third of its hit points or less a half (finish it off), one that cannot fight back (a worker, a caravan, a
+  cart) three times, and one that has broken and runs four times (let it go); the lowest wins. So archers shoot the
+  spearmen before the riders bearing down on them, riders go for the archers, and soldiers fight soldiers before
+  workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
+  hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
+  they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
+  (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
+  enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4
+  columns straight away from it while it readies the next shot, then shoots again, keeping its orders (an
+  attack-move or patrol goes on afterwards). It does not step down or up more than a block, and does not skirmish
+  on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
+  at them. The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
@@ -1307,6 +1323,14 @@ give, right after automation each tick, so a replay gives the same orders again.
   (aggressive, hold or retreat), and when to fall back: once its hit points are down to that many percent of the
   most it has had since its goal was set (0, the default, never), it walks home to its nearest town hall without
   fighting, and goes out again once it has 90% of its (new) full strength.
+- **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`): once a second an army going about a goal sizes up
+  the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters, beaten or
+  running units, workers, caravans or carts) against its main body, each unit weighing its hit points times the damage
+  it deals a second (`Power`). Outmatched two to one or worse (`OutmatchedPercent`), it does not throw its soldiers
+  away: it falls back home without fighting, as on a fall back, and waits there at least 30 seconds (`RegroupSeconds`)
+  and until it has 90% of its full strength, while reinforcements rallied to it walk out to it; then it goes out
+  again. An army called to charge is committed and fights on whatever the odds, until it is given a new goal or called
+  home. The selection panel shows "outmatched: falling back to regroup". The numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body and walks home to the town hall
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
@@ -4734,6 +4758,12 @@ researched are passed over, and the cost is not checked (you may save up). The s
 to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
+`EconomySystem.IdleBuildings` (issue #448) lists a player's buildings that train units and stand idle: finished,
+training nothing, not on repeat (automation keeps those going, see Repeat under Automation), not marked to be
+salvaged, and with at least one unit there the player could queue, cost aside (unlocked for their faction, not a
+hero already taken), so a siege workshop before Smelting does not count. Buildings a governor runs are left out:
+a town hall with a governor, and any building within 48 columns (`AutomationSystem.GovernFar`) of one, since that
+town is handed off. `EventTests` checks the list.
 `CombatSystem.ArmyUnits` lists a player's combat units: every unit they own that is not a worker or a
 caravan, leaving out beaten monsters not yet ridden or recruited, the town's defenders and the scouts.
 `CombatSystem.Scouts` lists the scouts: the player's combat units exploring or patrolling an area (see
@@ -4744,7 +4774,8 @@ called to arms. Any other order takes a defender off the hall and back into the 
 
 In the game (`game/scripts/Alerts.cs`), under the top bar on the left, the Idle workers button shows how
 many of your workers are idle; each click (or the . key) selects the next one and moves the camera to
-it. Under it the Army button shows how many combat units you have; a click (or F2) selects them all,
+it. Under it, while you have any, the Idle buildings button shows how many of your buildings could train
+but train nothing; each click (or Shift+.) selects the next one and moves the camera to it. Under those the Army button shows how many combat units you have; a click (or F2) selects them all,
 leaving the town guard out, so the soldiers you set to defend a town stay home when you send the army off.
 Once you have any, the Town guard button under it shows how many; a click (or Shift+F2) selects them.
 Below those are your latest five alerts, newest first, red for attacks and losses, green for buildings

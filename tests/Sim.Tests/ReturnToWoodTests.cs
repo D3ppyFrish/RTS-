@@ -93,6 +93,9 @@ public class ReturnToWoodTests
         Assert.True(sim.Combat.ReturnsToWood(Index(sim, warden)));
         Kill(sim, warden, Rival, "spearman");
         Assert.True(TreeAt(sim, 30, 30), "a tree where the warden fell");
+        // Holding its ground, so it does not step back from the spearman (skirmishing, CombatSystem.BattleSense.cs).
+        sim.Schedule(sim.Tick, new StanceCommand(Elves, new[] { archer }, UnitStance.Hold));
+        sim.Step();
         Kill(sim, archer, Rival, "spearman");
         Assert.True(TreeAt(sim, 60, 60), "a tree where the archer fell");
         Assert.Equal(2, sim.Combat.ReturnedToWood);
