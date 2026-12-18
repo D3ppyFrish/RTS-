@@ -5,6 +5,7 @@
 # start: both play on it (192 by 192), the host pauses, both stop at the same tick with the same state hash, and the
 # client has kept the map in its own maps folder. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-netmap-screenshots.sh [OUT_DIR]
+# CI: alone (several game windows that must keep time with each other)
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/netmap}")"
 mkdir -p "$OUT"

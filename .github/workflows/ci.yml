@@ -6,11 +6,13 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
-# A newer push to the same PR (or to develop) cancels the older run, queued or running: with many PRs in
-# flight, superseded runs used to hold the 20 free runners for hours. Runs on main are never cancelled.
+# A newer push to a PR cancels that PR's older run, queued or running: with many PRs in flight, superseded runs
+# used to hold the 20 runners a free account gets for hours. Runs on develop and main are never cut short, so
+# each branch always has a finished run to go by: while one is running, the newest push waits for it (and takes
+# the place of any older push still waiting).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GODOT_VERSION: 4.7.2-stable
@@ -24,8 +26,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      # Optimize=true: the Debug configuration as ever (DEBUG stays defined), with the compiler's and the
+      # runtime's optimisations on. The simulation runs two to three times faster and gives the same results:
+      # its rules use no floating point.
       - name: Test
-        run: dotnet test RTS.sln --logger "console;verbosity=normal"
+        run: dotnet test RTS.sln -p:Optimize=true --logger "console;verbosity=normal"
 
   determinism:
     name: Determinism check
@@ -69,22 +74,28 @@ jobs:
           path: build/ai-matches
           retention-days: 7
 
-  # The UI scripts, a shard of them per job, one after another on the same runner (scripts/ci-ui-shard.sh deals
-  # every scripts/ui-*.sh round the shards by name and runs this job's share). One job per script (about 150 jobs
-  # a run) cost a Godot install and a fresh game build each, and with several PRs open the runs queued for hours
-  # behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up without editing this file; add a
-  # "# CI: skip" line to its header to leave it out. For more or fewer shards, change the list below. The shards
-  # wait for no other job: jobs start in the order they were queued, so a shard made only after the simulation
-  # tests (20 minutes and more, and they almost never fail) or after a job that lists the scripts starts that
-  # much later.
+  # The UI scripts, a shard of them per job (scripts/ci-ui-shard.sh deals every scripts/ui-*.sh round the shards
+  # by name and runs this job's share, three at a time on the runner's four processors). One job per script
+  # (about 150 jobs a run) cost a Godot install and a fresh game build each, and with several PRs open the runs
+  # queued for hours behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up without
+  # editing this file; add a "# CI: skip" line to its header to leave it out, or "# CI: alone" if it must have
+  # the runner to itself. For more or fewer shards, change the list below. The shards wait for no other job:
+  # jobs start in the order they were queued, so a shard made only after the simulation tests or after a job
+  # that lists the scripts starts that much later.
   ui-script:
     name: UI shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 120
     strategy:
       fail-fast: false # every shard reports, not just the first to fail
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      # MSBuild takes the property from the environment, so the build below and each script's own
+      # "dotnet build" agree: the Debug configuration Godot runs, with optimisations on (see the tests above).
+      # World generation, meshing and the match itself take less than half the time.
+      Optimize: "true"
+      UI_SCRIPT_JOBS: "3"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
