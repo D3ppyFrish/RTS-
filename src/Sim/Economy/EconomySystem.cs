@@ -449,6 +449,45 @@ public sealed partial class EconomySystem
         return ids;
     }
 
+    /// <summary>
+    /// The player's buildings that train units and stand idle, by id: finished, training nothing, not on repeat
+    /// (automation keeps those going), not being taken down, and with something there the player can train (a unit
+    /// unlocked for them, not a hero already taken). Buildings a governor runs are left out: a governed town hall,
+    /// and anything within <see cref="Automation.AutomationSystem.GovernFar"/> columns of one.
+    /// </summary>
+    public List<int> IdleBuildings(int player)
+    {
+        var ids = new List<int>();
+        if (player < 0) return ids;
+        var all = Buildings.All;
+        List<Building>? governed = null;
+        for (int k = 0; k < all.Count; k++)
+            if (all[k].Owner == player && all[k].Active && all[k].Governor != GovernorFocus.None)
+                (governed ??= new List<Building>()).Add(all[k]);
+        long far2 = 4L * Automation.AutomationSystem.GovernFar * Automation.AutomationSystem.GovernFar; // in half-columns
+        for (int k = 0; k < all.Count; k++)
+        {
+            var b = all[k];
+            if (b.Owner != player || !b.Active || b.Def.Trains.Length == 0 || b.Queue.Count > 0 || b.Repeat || b.Salvaging) continue;
+            if (Faction(player).Replaces(b.Def) || !CanTrainAt(player, b)) continue;
+            bool run = false;
+            if (governed != null)
+                foreach (var hall in governed)
+                    if (hall == b || b.CentreDistance2((hall.X + hall.MaxX) / 2, (hall.Z + hall.MaxZ) / 2) <= far2) { run = true; break; }
+            if (!run) ids.Add(b.Id);
+        }
+        return ids;
+    }
+
+    /// <summary>True if the player could queue at least one of the building's units, cost aside.</summary>
+    private bool CanTrainAt(int player, Building b)
+    {
+        foreach (var id in b.Def.Trains)
+            if (_sim.Content.TryGetUnit(id, out var def) && Unlocked(player, def) && !(def.Hero && HeroTaken(player, def)))
+                return true;
+        return false;
+    }
+
     /// <summary>Players with economy state: every player who owns or has owned something, or has given an economy setting.</summary>
     internal int PlayerCount => _players.Count;
 
