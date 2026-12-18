@@ -98,6 +98,10 @@ public static partial class UnitModels
     private static readonly Color HivePaper = new(0.84f, 0.78f, 0.64f);
     private static readonly Color HivePaperDark = new(0.6f, 0.54f, 0.44f);
     private static readonly Color DeadWood = new(0.36f, 0.3f, 0.24f);
+    private static readonly Color GnollFur = new(0.9f, 0.74f, 0.48f);
+    private static readonly Color GnollSpot = new(0.5f, 0.35f, 0.2f);
+    private static readonly Color GnollMane = new(0.24f, 0.17f, 0.12f);
+    private static readonly Color GnollEye = new(1f, 0.78f, 0.2f);
     private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
     private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
@@ -1135,6 +1139,28 @@ public static partial class UnitModels
             .Box(-6, 10, -2, -2, 10, 0, HornetWing).Box(1, 10, -2, 5, 10, 0, HornetWing)        // wings
             .Box(-5, 10, -4, -2, 10, -3, HornetWing).Box(1, 10, -4, 4, 10, -3, HornetWing)
             .Box(-1, 9, -1, 0, 9, -1, TeamDark),                                                // a mark, once it is someone's
+        // A gnoll: a lean, hunched raider taller than a person, with a hyena's head (a long dark muzzle, round ears pricked
+        // up, amber eyes), a spotted tan hide, a bristling black mane down its neck and back, a hide kilt, a barbed flail of
+        // iron on a bone haft in its right hand and an empty loot sack slung at its hip.
+        "gnoll" => new Builder()
+            .Box(-3, 0, -1, -2, 5, 0, GnollFur).Box(1, 0, -1, 2, 5, 0, GnollFur)              // legs, digitigrade
+            .Box(-3, 0, 0, -2, 1, 1, GnollSpot).Box(1, 0, 0, 2, 1, 1, GnollSpot)              // paws
+            .Box(-3, 5, -2, 2, 6, 1, Hide).Box(-3, 7, -2, 2, 7, 1, Leather)                   // hide kilt and belt
+            .Box(-3, 8, -2, 2, 12, 1, GnollFur).Box(-2, 9, 2, 1, 11, 2, GnollFur)             // lean body, hunched forward
+            .Box(-3, 10, -2, -3, 10, -2, GnollSpot).Box(2, 9, 0, 2, 9, 0, GnollSpot)          // spots
+            .Box(-1, 11, 1, -1, 11, 1, GnollSpot).Box(1, 8, -2, 1, 8, -2, GnollSpot)
+            .Box(-1, 10, -3, 0, 15, -2, GnollMane)                                            // the mane down its back
+            .Box(-4, 6, -1, -4, 11, 0, GnollFur).Box(3, 6, -1, 3, 11, 0, GnollFur)            // long arms
+            .Box(-4, 5, -1, -4, 5, 0, GnollSpot).Box(3, 5, -1, 3, 5, 0, GnollSpot)            // claws
+            .Box(-2, 12, 0, 1, 15, 3, GnollFur)                                               // head, low and forward
+            .Box(-1, 12, 4, 0, 13, 6, GnollSpot).Box(-1, 13, 6, 0, 13, 6, Dark)               // the long dark muzzle, its nose
+            .Box(-1, 12, 5, 0, 12, 5, Bone)                                                   // teeth
+            .Box(-2, 14, 3, -2, 14, 3, GnollEye).Box(1, 14, 3, 1, 14, 3, GnollEye)            // eyes
+            .Box(-3, 15, 0, -2, 17, 1, GnollSpot).Box(1, 15, 0, 2, 17, 1, GnollSpot)          // round ears, pricked up
+            .Box(-1, 16, -1, 0, 16, 1, GnollMane)                                             // crest
+            .Box(3, 3, 1, 3, 9, 1, Bone).Box(3, 1, 2, 4, 2, 3, Iron).Box(4, 3, 2, 4, 3, 2, Dark) // the flail: haft, chain, barbed head
+            .Box(-5, 4, -2, -4, 7, 0, Leather)                                                // a loot sack at its hip
+            .Box(-3, 8, -2, 2, 8, 1, TeamDark),                                               // a band, once it is someone's
         // A cave crawler: a pale, segmented thing the size of a dog, low to the ground on six legs, with
         // feelers, pincer jaws and small glowing eyes.
         "cave_crawler" => new Builder()
@@ -1581,6 +1607,24 @@ public static partial class UnitModels
             .Box(-4, 7, -4, 3, 8, 3, HivePaper).Box(-4, 5, -4, 3, 5, 3, HivePaperDark)
             .Box(-1, 9, -1, 0, 12, 0, DeadWood).Box(0, 11, 0, 2, 11, 0, DeadWood)                // the stump's top
             .Box(5, 4, 3, 6, 4, 4, HornetAmber).Box(-6, 1, -3, -6, 1, -2, HornetAmber),
+
+        // The gnolls' war totem: a pole of lashed spear shafts hung with flayed hides and strings of bones, ringed by
+        // the camp's loot (sacks, a bundle of timber), and on top a hyena's skull with a crest of black mane and red cloth
+        // streamers.
+        "gnoll_camp_band" => new Builder()
+            .Box(-5, 0, -5, 4, 7, 4, Wood).Box(-6, 1, -6, 5, 5, 5, GnollFur).Box(-6, 2, -6, 5, 2, 5, GnollSpot)
+            .Box(-5, 6, -5, 4, 6, 4, Leather).Box(-5, 3, -5, 4, 4, 4, Team)
+            .Box(-7, 0, 2, -6, 6, 2, Bone).Box(6, 0, -3, 6, 6, -3, Bone)                                         // strings of bones
+            .Box(5, 0, 2, 8, 3, 5, Leather).Box(-9, 0, -6, -6, 2, -3, Leather)                                    // loot sacks
+            .Box(-8, 0, 5, -2, 1, 7, Wood),                                                                        // a bundle of timber
+        "gnoll_camp_head" => new Builder()
+            .Box(-5, 0, -5, 4, 2, 4, Wood).Box(-5, 2, -5, 4, 2, 4, Team)
+            .Box(-3, 3, -3, 2, 7, 2, Bone).Box(-2, 3, 3, 1, 5, 7, Bone)                                            // the skull and its muzzle
+            .Box(-2, 6, 3, -2, 6, 3, Dark).Box(1, 6, 3, 1, 6, 3, Dark)                                             // eye holes
+            .Box(-2, 3, 7, 1, 3, 7, Dark).Box(-1, 3, 6, 0, 3, 6, Bone)                                             // jaw, teeth
+            .Box(-4, 7, -1, -3, 9, 0, Bone).Box(2, 7, -1, 3, 9, 0, Bone)                                           // ears of bone
+            .Box(-1, 8, -4, 0, 11, 2, GnollMane)                                                                   // the mane crest
+            .Box(-6, 1, -2, -6, 6, -2, Fire).Box(5, 1, 1, 5, 5, 1, Fire),                                          // red streamers
 
         // The merfolk's conch, over its pole of stone: bands crusted with shells and a strap of the holder's colour, and
         // on top a great spiralled conch shell, pale outside and pink in its mouth, hung with pearls.

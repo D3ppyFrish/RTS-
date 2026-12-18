@@ -652,6 +652,11 @@ public sealed class LairDef
     /// <see cref="MonsterSystem"/>), in data order. Two factions can share a prize; one not listed gets none.
     /// </summary>
     public IReadOnlyList<LairPrize> Prizes { get; internal set; } = Array.Empty<LairPrize>();
+    /// <summary>
+    /// The lair sends raiding parties at the towns round it (the ogres' war camps, see <see cref="MonsterSystem"/>,
+    /// "Raids"), or null if it never does. <c>raid</c> in the data.
+    /// </summary>
+    public RaidDef? Raid { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -662,6 +667,28 @@ public sealed class LairDef
             if (p.Faction == faction) return p.Use;
         return null;
     }
+}
+
+/// <summary>
+/// How a lair raids (see <see cref="LairDef.Raid"/>): from <see cref="FirstTicks"/> into the match, and every
+/// <see cref="EveryTicks"/> after, a lair at full strength sends <see cref="Party"/> of its pack at the players' storage
+/// nearest its den within <see cref="Range"/> columns. Each raider that reaches it carries off up to <see cref="Carry"/>
+/// of the good it holds most of, back to the den.
+/// </summary>
+public sealed class RaidDef
+{
+    /// <summary>Ticks into the match before the first raid (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from one raid to the next (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>Monsters sent on each raid; the lair keeps at least one more at home, so it raids only that much stronger.</summary>
+    public int Party { get; init; }
+    /// <summary>How far from the den (columns) a storage may be and still be raided.</summary>
+    public int Range { get; init; }
+    /// <summary>The most goods each raider carries off.</summary>
+    public int Carry { get; init; }
+    /// <summary>Ticks a raid may last before the raiders who have not reached the storage give up and go home (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>
