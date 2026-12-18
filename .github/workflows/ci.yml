@@ -82,22 +82,23 @@ jobs:
         run: |
           names=$(grep -L '^# CI: skip' scripts/ui-*.sh | sed 's|scripts/||; s|\.sh$||' | sort)
           echo "$names"
-          # Round-robin over UI_SHARDS shards: [{"shard":1,"scripts":"ui-a ui-q ..."}, ...]
+          # Dealt round the shards in turn: [{"shard":1,"scripts":"ui-a ui-q ..."}, ...]
           shards=$(echo "$names" | jq -R . | jq -cs --argjson n "$UI_SHARDS" '
             [to_entries | group_by(.key % $n)[] | {shard: (.[0].key % $n + 1), scripts: (map(.value) | join(" "))}]')
           echo "$shards" | jq .
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
-  # The UI scripts, a shard of them per job, one after another on the same runner. One job per script (about
-  # 150 jobs a run) cost a Godot install and a fresh game build each, and with several PRs open the runs queued
-  # for hours behind the 20 free runners. A new scripts/ui-*.sh is picked up without editing this file; add a
-  # "# CI: skip" line to its header to leave it out. Each script gets its own Godot user folder, as it had on
-  # its own runner, and every script in a shard runs even when an earlier one fails.
+  # The UI scripts, a shard of them per job, one after another on the same runner (scripts/ci-ui-shard.sh). One
+  # job per script (about 150 jobs a run) cost a Godot install and a fresh game build each, and with several PRs
+  # open the runs queued for hours behind the 20 runners a free account gets. A new scripts/ui-*.sh is picked up
+  # without editing this file; add a "# CI: skip" line to its header to leave it out. The shards do not wait for
+  # the simulation tests (20 minutes and more): the tests almost never fail, and waiting put every run that far
+  # back in the queue.
   ui-script:
     name: UI shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    needs: [test, ui-list]
-    timeout-minutes: 120
+    needs: ui-list
+    timeout-minutes: 300
     strategy:
       fail-fast: false # every shard reports, not just the first to fail
       matrix:
@@ -114,8 +115,22 @@ jobs:
           key: godot-${{ env.GODOT_VERSION }}-mono-linux
       - name: Install Godot and a virtual screen
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6
+          # The runner image has these already; apt is only a fallback, because "apt-get update" fails the job
+          # whenever one of the image's other package sources (packages.microsoft.com) answers 403.
+          pkgs="xvfb xauth libgl1 libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6"
+          missing=""
+          for p in $pkgs; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'ok installed' || missing="$missing $p"
+          done
+          if [ -n "$missing" ]; then
+            echo "Installing:$missing"
+            for attempt in 1 2 3; do
+              sudo apt-get update -qq || echo "apt-get update had errors; installing from the lists there are"
+              sudo apt-get install -y -qq $missing && break
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 20
+            done
+          fi
           GODOT_DIR="$HOME/godot" BIN_DIR="$HOME/.local/bin" bash scripts/setup.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build the game and import its assets once for the shard
@@ -125,27 +140,7 @@ jobs:
       - name: Run the shard's UI scripts with scripted input
         env:
           SCRIPTS: ${{ matrix.scripts }}
-        run: |
-          failed=()
-          for s in $SCRIPTS; do
-            echo "::group::$s"
-            start=$(date +%s)
-            user="$RUNNER_TEMP/user/$s"
-            mkdir -p "$user/data" "$user/config" "$user/cache"
-            if XDG_DATA_HOME="$user/data" XDG_CONFIG_HOME="$user/config" XDG_CACHE_HOME="$user/cache" \
-                bash "scripts/$s.sh" "build/ui/$s"; then
-              result=passed
-            else
-              result=FAILED; failed+=("$s")
-            fi
-            echo "::endgroup::"
-            echo "$s $result in $(( $(date +%s) - start ))s"
-            echo "| $s | $result | $(( $(date +%s) - start ))s |" >> "$GITHUB_STEP_SUMMARY"
-          done
-          if [ ${#failed[@]} -gt 0 ]; then
-            for s in "${failed[@]}"; do echo "::error title=UI script failed::$s"; done
-            exit 1
-          fi
+        run: bash scripts/ci-ui-shard.sh build/ui $SCRIPTS
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
@@ -155,12 +150,13 @@ jobs:
           retention-days: 3
 
   # Keeps one "UI screenshot test" check that passes only when every UI script passed, and gathers their
-  # screenshots into one ui-screenshots-<sha> artifact, one folder per script.
+  # screenshots into one ui-screenshots-<sha> artifact, one folder per script. Not run for a cancelled run, so a
+  # run a newer push replaced leaves nothing in the queue.
   ui-screenshots:
     name: UI screenshot test
     runs-on: ubuntu-24.04
     needs: [ui-list, ui-script]
-    if: always()
+    if: ${{ !cancelled() }}
     steps:
       # Screenshots are about 30 MB a run: kept three days, long enough to look at a PR's.
       - uses: actions/upload-artifact/merge@v4

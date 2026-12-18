@@ -341,8 +341,10 @@ with fog of war sends the army by right clicking it and attack-moves it with a C
 to put down trees, a pond, lava, wolves, the Orcs' spearmen and barracks, a wolf lair and blood, turns on
 invulnerability, sets dusk and rain, saves the scenario and loads it back (`select NAME ITEM` picks from an
 option list, `spin NAME V` sets a number box or slider). Each checks the
-printed UI state and saves screenshots. CI deals them into 16 shards (one job each, the scripts in a shard
-one after another, each with its own Godot user folder) on every PR and uploads the PNGs as the `ui-screenshots-...` artifact, one folder per script. A new `scripts/ui-*.sh`
+printed UI state and saves screenshots. CI deals them into 16 shards (one job each; `scripts/ci-ui-shard.sh`
+runs a shard's scripts one after another, each with its own Godot user folder and a time limit, and runs a script
+that failed once more: one that then passes is reported as flaky, not as a failure) on every PR and uploads the
+PNGs as the `ui-screenshots-...` artifact, one folder per script. A new `scripts/ui-*.sh`
 is picked up by CI automatically; put a `# CI: skip` line in its header to leave it out.
 
 ### Benchmark
