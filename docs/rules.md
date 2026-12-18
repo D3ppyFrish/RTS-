@@ -1288,6 +1288,14 @@ give, right after automation each tick, so a replay gives the same orders again.
   (aggressive, hold or retreat), and when to fall back: once its hit points are down to that many percent of the
   most it has had since its goal was set (0, the default, never), it walks home to its nearest town hall without
   fighting, and goes out again once it has 90% of its (new) full strength.
+- **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`): once a second an army going about a goal sizes up
+  the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters, beaten or
+  running units, workers, caravans or carts) against its main body, each unit weighing its hit points times the damage
+  it deals a second (`Power`). Outmatched two to one or worse (`OutmatchedPercent`), it does not throw its soldiers
+  away: it falls back home without fighting, as on a fall back, and waits there at least 30 seconds (`RegroupSeconds`)
+  and until it has 90% of its full strength, while reinforcements rallied to it walk out to it; then it goes out
+  again. An army called to charge is committed and fights on whatever the odds, until it is given a new goal or called
+  home. The selection panel shows "outmatched: falling back to regroup". The numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body and walks home to the town hall
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,

@@ -100,6 +100,15 @@ public sealed class Army
     public int Peak { get; internal set; }
     /// <summary>The goal or setup changed since the last step: every soldier gets fresh orders.</summary>
     internal bool Fresh;
+    /// <summary>
+    /// The tick before which an army that fell back outmatched stays home to regroup (see <c>ArmySystem.Sense.cs</c>); 0 when it
+    /// fell back only to heal, or has not fallen back.
+    /// </summary>
+    public long RegroupUntil { get; internal set; }
+    /// <summary>How many times the army has fallen back outmatched.</summary>
+    public int Regroups { get; internal set; }
+    /// <summary>Called to charge by the player: it fights on whatever the odds, until it is given a new goal or called home.</summary>
+    public bool Committed { get; internal set; }
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -157,7 +166,7 @@ internal struct ArmyMember
 /// player's to one of its soldiers is carried out first: the army only gives orders to soldiers with nothing to do.
 /// The player keeps a few battle calls (<see cref="ArmyCall"/>).
 /// </summary>
-public sealed class ArmySystem
+public sealed partial class ArmySystem
 {
     private const int Tps = Simulation.TicksPerSecond;
     /// <summary>Columns from the main body within which a soldier counts as part of it.</summary>
@@ -266,6 +275,7 @@ public sealed class ArmySystem
         (a.X, a.Z) = (c.X1, c.Z1);
         (a.X2, a.Z2) = c.Goal == ArmyGoal.GuardRoad ? (c.X2, c.Z2) : (0, 0);
         a.Target = 0;
+        a.Committed = false;
         Resume(a);
     }
 
@@ -289,11 +299,13 @@ public sealed class ArmySystem
         {
             case ArmyCall.Charge:
                 Resume(a);
+                a.Committed = true;
                 a.Fresh = false;
                 Charge(a, fit);
                 break;
             case ArmyCall.Retreat:
                 a.State = ArmyState.Retreating;
+                a.Committed = false;
                 GoHome(a, fit);
                 break;
             case ArmyCall.Abilities:
@@ -328,6 +340,7 @@ public sealed class ArmySystem
     private void Resume(Army a)
     {
         a.State = ArmyState.Advancing;
+        a.RegroupUntil = 0;
         a.Fresh = true;
         a.Peak = Strength(a).Full;
     }
@@ -396,13 +409,20 @@ public sealed class ArmySystem
             if (a.FallBack > 0 && a.Goal != ArmyGoal.None && now * 100 <= a.FallBack * a.Peak)
             {
                 a.State = ArmyState.FallingBack;
+                a.RegroupUntil = 0;
                 GoHome(a, fit);
+                return;
+            }
+            // Reading the battle: outmatched where it stands, it falls back to regroup (ArmySystem.Sense.cs).
+            if (Outmatched(a))
+            {
+                Regroup(a, fit);
                 return;
             }
         }
         else
         {
-            if (a.State == ArmyState.FallingBack && now * 100 >= full * ResumePercent)
+            if (a.State == ArmyState.FallingBack && now * 100 >= full * ResumePercent && _sim.Tick >= a.RegroupUntil)
             {
                 Resume(a);
             }
@@ -1050,7 +1070,7 @@ public sealed class ArmySystem
         {
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2);
             Mix(a.Formation ? 1 : 0); Mix((int)a.Stance); Mix(a.FallBack); Mix((int)a.State);
-            Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0);
+            Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.Committed ? 1 : 0);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 2 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0));
         }
