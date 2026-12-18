@@ -346,7 +346,11 @@ PNGs and each script's output (`logs/`) as the `ui-screenshots-...` artifact, on
 `scripts/ci-ui-shard.sh` runs a shard: three scripts at a time (`UI_SCRIPT_JOBS`), each with its own Godot user
 folder and a time limit. A script with a `# CI: alone` line in its header (the ones that play a networked match
 across several game windows) runs after the others with the runner to itself. A script that failed is run once
-more, alone: one that then passes is reported as flaky, not as a failure. `UI_SCRIPT_JOBS=3
+more, alone: one that then passes is reported as flaky, not as a failure. The scripts keep only the lines of a
+game's output that they check, so after the output of a try that failed the runner prints what its game runs last
+wrote to their error streams (a crash's backtrace), the end of the game's own log (`user://logs/godot.log`) and the
+machine's memory, and keeps those logs whole in `logs/NAME.N.game`: a flaky warning names the first try's exit code,
+and 134 is the game crashing. `UI_SCRIPT_JOBS=3
 scripts/ci-ui-shard.sh OUT_DIR --shard 3/8` runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/8` says
 which scripts are in it. A new `scripts/ui-*.sh` is picked up by CI automatically; put a `# CI: skip` line in its
 header to leave it out.
@@ -554,6 +558,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   cracks with crystal shards and ember eyes (the horror's heart burning), and the dusk warden a husk of bark with lit
   cyan veins, a bone skull and ribs and a crown of antlers in violet leaves; `scripts/ui-restyle-monsters-screenshots.sh`
   stands them in a row.
+  The monsters met most are now low-poly instead (`game/models/lowpoly`, designed with Meshy AI and run through
+  `scripts/meshy-lowpoly.py` with `NOTEAM=1`, so a wild beast's red eyes are not taken for an owner's colour, and
+  `WARM` to keep orange coats from reading red): the gnoll (cut into limbs, so its flail swings), wolf, wild boar, red
+  deer, giant spider, giant hornet (made from its lowest point up and drawn 11 voxels over the ground, `Low(lift:)`),
+  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute. The cave wyrm, blight horror and
+  dusk warden keep their sculpted voxels.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

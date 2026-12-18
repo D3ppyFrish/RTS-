@@ -203,27 +203,33 @@ public class HardAiTests
     }
 
     [Fact]
-    public void HardsWaveDoesNotWaitForEverOnAScoutWithNoWayToTheirTown()
+    public void AScoutWithNoWayToTheGuessDoesNotKeepTheWaveAtHome()
     {
-        // A cliff of stone right across the map: the scout cannot get to where it guesses their town is. It gives
-        // the place up, and that counts as the look: the wave sets out rather than wait at home while the scout
-        // searches ground there is no way to.
-        var sim = WithStarts(192, (20, 96), (170, 96));
+        // The point across the map from Hard's town hall, its first guess at where player 1's stands, is well out in a
+        // deep lake, further than a rider sees from the shore. Hard's scout, sent for a look before the wave sets out,
+        // stops on the shore and gives the place up: that is all the look it gets, and the wave sets out rather than
+        // wait at home while the scout tries ground it cannot reach. (Player 1's town is by the lake, out of sight.)
+        var w = TestWorlds.Flat(192, 16, 192, Ground);
+        TestWorlds.Box(w, 150, 1, 60, 191, Ground, 116, BlockType.Water);
+        var sim = TestWorlds.Sim(w);
+        sim.Map.Starts.Add(new StartArea(0, 20, Ground + 1, 96));
+        sim.Map.Starts.Add(new StartArea(1, 140, Ground + 1, 170));
+        sim.PlaceStartingBuildings();
         sim.Fog = true;
-        for (int z = 0; z < 192; z++)
-        for (int x = 100; x <= 101; x++)
-        for (int y = Ground + 1; y <= Ground + 8; y++)
-            sim.World.Set(x, y, z, BlockType.Stone);
         int rider = sim.SpawnUnit(0, "rider", 24, 104);
         for (int k = 0; k < 19; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10);
         var ai = new AiPlayer(0, 1, AiLevel.Hard);
         var players = new[] { ai };
         Play(sim, players, () => false, 60 * Tps);
+        Assert.Equal(0, ai.Waves);
         for (int k = 0; k < 24; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 110 + k / 10);
         Assert.True(Play(sim, players, () => ai.Scout == rider, 10 * Tps), "the scout to set out");
-        Assert.True(Play(sim, players, () => ai.Waves == 1, 6 * 60 * Tps), "the wave to set out");
-        Assert.Contains(ai.Journal, j => j.Text.Contains("gives the place up"));
+        Assert.True(Play(sim, players, () => ai.Waves == 1, 4 * 60 * Tps), "the wave to set out");
         Assert.False(ai.KnowsEnemyHall);
+        var texts = ai.Journal.Select(j => j.Text).ToList();
+        int gaveUp = texts.FindIndex(t => t.Contains("gives the place up")), sent = texts.FindIndex(t => t.StartsWith("sends a wave of"));
+        Assert.True(gaveUp >= 0 && gaveUp < sent, "the wave sets out once the scout has given its place up");
+        Assert.Equal(1, texts.Count(t => t.Contains("gives the place up")));
     }
 
     [Fact]

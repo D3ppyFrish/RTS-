@@ -1148,9 +1148,13 @@ its commands played back ends the same. An order of the player's always comes fi
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
-  houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
-  both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
-  every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  houses and farms put up for all-automatic workers) plans its town so it never boxes itself in or gets in your
+  way (issue #51, `AutomationSystem.TownPlan.cs`). Every building is given room for every upgrade (a hall to a
+  castle keep, a house to a manor), on ground level enough to grow onto (not on a cliff's edge or a slope), with a
+  street 2 columns wide between buildings once both have grown (1 column beside a farm, which is walked across, or
+  a wall or tower). It never builds over a road, anyone's. And it keeps the town open: once everything has grown,
+  every door that could be walked to from the town's other doors still can be, and so can the new building's own
+  (units step a block up or down at most), so nothing it puts up shuts in a door, blocks a gate or closes a pass.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1343,6 +1347,16 @@ give, right after automation each tick, so a replay gives the same orders again.
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
+- **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's
+  makeup, how many soldiers of each kind it has (heroes left out: they are one of a kind). Soldiers the player adds to
+  the army later add to it, and soldiers the player takes out take from it; losses do not. Once a second, while the army
+  has fewer soldiers than its makeup (counting those queued at the buildings rallied to it), each finished building of
+  the player's rallied to it with nothing queued trains one, of the kind it can train that the army is shortest of, while
+  the player can pay and has room in the houses, through the same command a click gives. A soldier that evolves still
+  counts, so evolving is no loss. Where it is trained stays the player's choice: nothing is trained without a building
+  rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
+  soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
+  its goal again. Turning it off forgets the makeup.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
@@ -4115,8 +4129,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   balanced; in a free-for-all, 20% more on top of that while two or more rivals are still in, so a third side's wave
   does not find the town empty: `AiPlayer.FreeForAllGuardPercent`, issue #324), sets out when it is worth 150% of the
   enemy army and a scout has been for a look at their town in the last 3 minutes, or been chased off
-  trying, or given up a place it could not get to (with no one fast enough to scout, it goes without; so it
-  never waits at home for ever while its scout searches ground there is no way to). Soldiers trained while the wave is out
+  trying (with no one fast enough to scout, it goes without). Soldiers trained while the wave is out
   follow it in groups of 8. While a wave of its own is looking for the enemy (it set out for a guess, or
   has razed every building it knew of), a rider looks too, one of the wave's if it has one: it covers
   the ground several times as fast, and goes back to the wave once there is something to go for. A wave in a fight falls back when it is worth less than 60% of the enemies
