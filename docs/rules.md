@@ -4132,6 +4132,17 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   where the towns are about 700 apart; the default map's are about 520) is not called home at all, and races the enemy at its town
   rather than walk back too late (`PressOnFar`). It fights with Normal's focus fire, sends totem parties and hires as the others do. It does not raid
   yet, and in a long match it runs short of wood once the trees near its town are gone.
+- Hard **hits where the enemy is weak** (`AI/AiPlayer.Forays.cs`, tests in `AiForayTests`). What it reckons guards
+  a place is the worth of the enemy soldiers it has seen within 36 columns of it in the last 3 minutes, and three of
+  its own average soldiers for each enemy tower it knows of within 14. Its waves go for the enemy town hall it knows
+  of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
+  while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
+  **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
+  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
+  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
+  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
+  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
   are played **balanced**: a walled town, and attacks that leave a good part of the army at home behind

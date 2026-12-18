@@ -178,6 +178,7 @@ public sealed partial class AiPlayer
         GreatWorkStep(sim, hall, home, HomeGuardPercent(sim), issue);
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
+        ForayStep(sim, hall, home, issue); // a foray party out at a weakly guarded building (AiPlayer.Forays.cs)
 
         // Defence: enemies it sees by any of its buildings are met by everyone at home, and by the wave too
         // when those at home are not enough.
@@ -249,7 +250,7 @@ public sealed partial class AiPlayer
         // A wave sets out when it is clearly stronger than the enemy army it knows of.
         Doing = "gather";
         home.RemoveAll(_mending.Contains);
-        var enemyHall = EnemyHall(sim, hx, hz);
+        var enemyHall = WeakestHall(sim, hx, hz); // the least guarded town hall it knows of (AiPlayer.Forays.cs)
         int guard = Math.Max(LeastGuard, home.Count * HomeGuardPercent(sim) / 100);
         int ready = home.Count - guard;
         var target = enemyHall ?? KnownBuilding(hx, hz);
@@ -286,6 +287,8 @@ public sealed partial class AiPlayer
                 }
             }
         }
+        // Not strong enough for their town: a foray party at a building of theirs away from their army.
+        SendForay(sim, hall, home, issue);
         if (sim.Tick % (5 * ArmyTicks) < ArmyTicks)
         {
             PostGuard(sim, home, goal ?? (sim.World.SizeX / 2, sim.World.SizeZ / 2), issue);
