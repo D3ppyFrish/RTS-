@@ -50,41 +50,37 @@ public static partial class Sculpted
     // Built on first use: static fields are set in the order they are written, and these use ones further down.
     private static Dictionary<string, RigDef> MakeRigs() => new()
     {
-        ["knight"] = MeshRig("res://models/lowpoly/knight.vox.gz", "res://models/lowpoly/knight.msh.gz",
-            "res://models/lowpoly/knight_lite.msh.gz"), // designed with Meshy AI, low-poly (Sculpted.Meshes)
-        // Sawyer's Meshy AI models for telling troops apart. The shared base units' models are the Settlers' look:
-        // other factions have their own ("orcs/spearman" and the rest, see UnitModels.ForFaction).
-        ["worker"] = ImportedRig("res://models/sauce/worker.vox.gz"),
-        ["foreman"] = ImportedRig("res://models/sauce/foreman.vox.gz"),
-        ["militia"] = ImportedRig("res://models/sauce/militia.vox.gz"),
-        ["spearman"] = ImportedRig("res://models/sauce/spearman.vox.gz"),
-        ["pathfinder"] = ImportedRig("res://models/sauce/pathfinder.vox.gz"),
-        ["archer"] = ImportedRig("res://models/sauce/archer.vox.gz"),
-        ["rider"] = ImportedRig("res://models/rider.vox.gz", stride: 1.6f, bob: 1.5f),
-        ["mage"] = ImportedRig("res://models/sauce/mage.vox.gz"),
-        ["battle_mage"] = ImportedRig("res://models/battle_mage.vox.gz"),
-        ["longbowman"] = ImportedRig("res://models/sauce/longbowman.vox.gz"),
-        ["ranger"] = ImportedRig("res://models/ranger.vox.gz"),
-        ["lancer"] = ImportedRig("res://models/lancer.vox.gz", stride: 1.6f, bob: 1.5f),
-        ["outrider"] = ImportedRig("res://models/outrider.vox.gz", stride: 1.8f, bob: 1.5f),
-        ["tunneller"] = ImportedRig("res://models/tunneller.vox.gz"),
-        ["demolisher"] = ImportedRig("res://models/demolisher.vox.gz"),
-        ["battle_priest"] = ImportedRig("res://models/battle_priest.vox.gz"),
-        ["healer"] = ImportedRig("res://models/sauce/healer.vox.gz"),
-        // The seer came untextured; its colours were painted after Sawyer's reference picture, the crystal lit.
-        ["seer"] = LitImportedRig("res://models/seer.vox.gz", Color.Color8(238, 246, 250)),
-        // The rest of the Settlers restyled by hand to match Sawyer's models (issue #303): each is kitbashed from the
-        // model of the unit it grows out of (scripts/restyle/build.py), so proportions, detail and colours match.
-        ["sapper"] = ImportedRig("res://models/sapper.vox.gz"),
-        ["wolfheart"] = LitImportedRig("res://models/wolfheart.vox.gz", Color.Color8(110, 230, 255)),
-        ["siege_engineer"] = LitImportedRig("res://models/siege_engineer.vox.gz", Color.Color8(255, 130, 30), Color.Color8(255, 220, 90)),
-        ["master_builder"] = ImportedRig("res://models/master_builder.vox.gz"),
-        ["marshal"] = ImportedRig("res://models/marshal.vox.gz"),
-        ["bowmaster"] = ImportedRig("res://models/bowmaster.vox.gz"),
-        ["horselord"] = ImportedRig("res://models/horselord.vox.gz", stride: 1.6f, bob: 1.5f),
-        ["breachmaster"] = LitImportedRig("res://models/breachmaster.vox.gz", Color.Color8(255, 236, 150)),
-        ["archmage"] = LitImportedRig("res://models/archmage.vox.gz",
-            Color.Color8(120, 220, 255), Color.Color8(225, 250, 255), Color.Color8(70, 150, 235)),
+        // The low-poly Settlers (Sculpted.Meshes): designed with Meshy AI, cut down and painted flat. The shared base
+        // units' models are the Settlers' look: other factions have their own ("orcs/spearman" and the rest, see
+        // UnitModels.ForFaction).
+        ["knight"] = Low("knight"),
+        ["worker"] = Low("worker"),
+        ["foreman"] = Low("foreman"),
+        ["militia"] = Low("militia"),
+        ["spearman"] = Low("spearman"),
+        ["pathfinder"] = Low("pathfinder"),
+        ["archer"] = Low("archer"),
+        ["rider"] = Low("rider", stride: 1.6f, bob: 1.5f),
+        ["mage"] = Low("mage"),
+        ["battle_mage"] = Low("battle_mage"),
+        ["longbowman"] = Low("longbowman"),
+        ["ranger"] = Low("ranger"),
+        ["lancer"] = Low("lancer", stride: 1.6f, bob: 1.5f),
+        ["outrider"] = Low("outrider", stride: 1.8f, bob: 1.5f),
+        ["tunneller"] = Low("tunneller"),
+        ["demolisher"] = Low("demolisher"),
+        ["battle_priest"] = Low("battle_priest"),
+        ["healer"] = Low("healer"),
+        ["seer"] = Low("seer"),
+        ["sapper"] = Low("sapper"),
+        ["wolfheart"] = Low("wolfheart"),
+        ["siege_engineer"] = Low("siege_engineer"),
+        ["master_builder"] = Low("master_builder"),
+        ["marshal"] = Low("marshal"),
+        ["bowmaster"] = Low("bowmaster"),
+        ["horselord"] = Low("horselord", stride: 1.6f, bob: 1.5f),
+        ["breachmaster"] = Low("breachmaster"),
+        ["archmage"] = Low("archmage"),
         // The Dwarves (issue #303): Sawyer's Meshy miner dwarf as their worker, his candle and lantern lit, and the
         // rest kitbashed from him (scripts/restyle/build.py) so they share his build, beard and colours.
         ["dwarves/worker"] = LitImportedRig("res://models/dwarf_miner.vox.gz", 1f, 1f, DwarfCandle, DwarfLamp),

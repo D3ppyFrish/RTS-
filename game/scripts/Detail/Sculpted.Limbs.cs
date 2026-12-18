@@ -76,7 +76,19 @@ public static partial class Sculpted
         foreach (var name in names)
         {
             var def = rigs[name];
-            if (def.Source is not { } src || Unlimbed.Contains(name)) continue;
+            if (def.Source is not { } src) continue;
+            if (Unlimbed.Contains(name))
+            {
+                // A low-poly beast or rider drawn as one piece.
+                if (def.Mesh is { } whole && Prepared(src.Path, src.Glows, src.Lit) is { } one)
+                    def.Meshes = step => step switch
+                    {
+                        1 => MeshParts(whole.Near, one, null, 1, 0),
+                        2 => MeshParts(whole.Middle, one, null, 1, 0),
+                        _ => null,
+                    };
+                continue;
+            }
             var g = Prepared(src.Path, src.Glows, src.Lit);
             if (g == null || CutLimbs(g, LimbsOf.GetValueOrDefault(name) ?? new Limbs()) is not { } cut) continue;
             rigs[name] = new RigDef
