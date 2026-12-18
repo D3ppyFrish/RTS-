@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the army panel (issue #344, rules in #327). Seed 1234, a battle setup
 # (--battle=8) at 260,416: you select your eight soldiers and press F8, and they form army 1; the Army rows show
-# its goal, setup and battle calls. Fall back steps to 25% and the stance to hold and back. Guard a road takes two
+# its goal, setup and battle calls. Fall back steps to 25%, Keep strength keeps it at its eight (#444), and the stance to hold and back. Guard a road takes two
 # clicks, one for each end. Then Attack a town on the enemy house to the north: the army marches on it by itself
 # (red goal flag). Retreat sends it home and Charge! out again. Defend the towns (#415) posts it by the soldiers' start,
 # Guard caravans (#421) posts it a little west of there, and Clear the lairs (#427) a little west again. Leave it takes them out (the army is gone); F8
@@ -31,6 +31,8 @@ ticks 2
 wait 2
 print
 clickui army_fall_back
+ticks 2
+clickui army_keep
 ticks 2
 clickui army_stance
 ticks 2
@@ -114,6 +116,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[1]}" army_id)" -ge 1 ] && [ "$(field "${UI[1]}" army_size)" -eq 8 ] || fail "F8 did not form an army of the eight: ${UI[1]}"
 [ "$(field "${UI[1]}" army_formation)" -eq 1 ] && [ "$(field "${UI[1]}" army_goal)" = none ] || fail "a new army is not in formation with no goal: ${UI[1]}"
 [ "$(field "${UI[2]}" army_fall_back)" -eq 25 ] && [ "$(field "${UI[2]}" army_stance)" = hold ] || fail "Fall back or Stance did not step: ${UI[2]}"
+[ "$(field "${UI[2]}" army_kept)" -eq 8 ] || fail "Keep strength did not keep the army at its eight (#444): ${UI[2]}"
 [ "$(field "${UI[3]}" tool)" = ArmyGoal ] && [ "$(field "${UI[3]}" goal_tool)" = guardroad ] && [ "$(field "${UI[3]}" road_end)" -eq 1 ] \
   || fail "the guard-road tool did not take the first end: ${UI[3]}"
 [ "$(field "${UI[3]}" army_stance)" = aggressive ] || fail "Stance did not step back round to aggressive: ${UI[3]}"

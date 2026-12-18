@@ -100,6 +100,29 @@ public sealed class Army
     public int Peak { get; internal set; }
     /// <summary>The goal or setup changed since the last step: every soldier gets fresh orders.</summary>
     internal bool Fresh;
+    /// <summary>
+    /// Kept up to strength (issue #444, see <see cref="ArmyStrengthCommand"/>): the buildings rallied to it train its
+    /// losses again, in kind, up to its <see cref="Makeup"/>.
+    /// </summary>
+    public bool Keep { get; internal set; }
+    internal readonly List<ArmyKind> Kinds = new();
+
+    /// <summary>
+    /// What a kept army is kept at: how many soldiers of each kind (unit definition index), in ascending order of kind.
+    /// Empty while it is not kept.
+    /// </summary>
+    public IReadOnlyList<ArmyKind> Makeup => Kinds;
+
+    /// <summary>How many soldiers a kept army is kept at, all kinds together.</summary>
+    public int KeptAt
+    {
+        get
+        {
+            int n = 0;
+            foreach (var k in Kinds) n += k.Count;
+            return n;
+        }
+    }
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -140,6 +163,9 @@ public sealed class Army
     }
 }
 
+/// <summary>How many soldiers of one kind (unit definition index) a kept army is kept at.</summary>
+public readonly record struct ArmyKind(int Def, int Count);
+
 internal struct ArmyMember
 {
     public int Id;
@@ -157,7 +183,7 @@ internal struct ArmyMember
 /// player's to one of its soldiers is carried out first: the army only gives orders to soldiers with nothing to do.
 /// The player keeps a few battle calls (<see cref="ArmyCall"/>).
 /// </summary>
-public sealed class ArmySystem
+public sealed partial class ArmySystem
 {
     private const int Tps = Simulation.TicksPerSecond;
     /// <summary>Columns from the main body within which a soldier counts as part of it.</summary>
@@ -249,11 +275,16 @@ public sealed class ArmySystem
             int id = U.Id[i];
             var old = Of(id);
             if (old == army) continue;
-            if (old != null) Leave(old, id);
+            if (old != null)
+            {
+                Leave(old, id);
+                if (old.Keep) Count(old, U.Def[i], -1); // taken out by the player: not a loss to train again
+            }
             army?.Add(id);
+            if (army is { Keep: true }) Count(army, U.Def[i], 1);
         }
         if (army != null) army.Peak = Math.Max(army.Peak, Strength(army).Full);
-        _armies.RemoveAll(a => a.Count == 0);
+        _armies.RemoveAll(Disbanded);
     }
 
     internal void Apply(ArmyGoalCommand c)
@@ -351,8 +382,9 @@ public sealed class ArmySystem
             if ((tick + a.Id) % Tps != 0 && !a.Fresh) continue;
             Prune(a);
             if (a.Count > 0) StepArmy(a);
+            if (a.Keep) Refill(a); // issue #444
         }
-        _armies.RemoveAll(a => a.Count == 0);
+        _armies.RemoveAll(Disbanded);
     }
 
     /// <summary>Drops soldiers that died or changed hands.</summary>
@@ -1053,6 +1085,9 @@ public sealed class ArmySystem
             Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 2 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0));
+            Mix(a.Keep ? 1 : 0);
+            Mix(a.Kinds.Count);
+            foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
         }
         return h;
     }

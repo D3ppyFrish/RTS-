@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1915,6 +1915,14 @@ public partial class Hud : CanvasLayer
                                           $"fighting, and goes out again at {ArmySystem.ResumePercent}%. A soldier down to a third goes home to heal on its own either way.";
         _armyFallBackButton.Pressed += () => _control.CycleArmyFallBack();
         setup.AddChild(_armyFallBackButton);
+        _armyKeepButton = MakeToolButton("Keep strength");
+        _armyKeepButton.Name = "army_keep";
+        _armyKeepButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyKeepButton.TooltipText = "On: the army is kept at the soldiers it has now. The buildings you rally to it (Reinforce army on a barracks) train " +
+                                      "each one it loses again, the same kind, one at a time while you can pay and have room in the houses, and send them out " +
+                                      "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
+        _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
+        setup.AddChild(_armyKeepButton);
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
@@ -2005,7 +2013,8 @@ public partial class Hud : CanvasLayer
         };
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
-                          (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "");
+                          (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
+                          KeepText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2019,6 +2028,22 @@ public partial class Hud : CanvasLayer
             _ => "aggressive",
         };
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
+        _armyKeepButton.SetPressedNoSignal(army.Keep);
+        _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+    }
+
+    /// <summary>For an army kept up to strength (issue #444): what it is kept at, and what is being trained for it, or why not.</summary>
+    private string KeepText(Army a)
+    {
+        if (!a.Keep) return "";
+        var (manned, training) = _sim.Armies.Manned(a);
+        bool rallied = _sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id);
+        string kinds = string.Join(", ", a.Makeup.Select(k => $"{_sim.Content.Units[k.Def].Name.ToLowerInvariant()} {k.Count}"));
+        string state = !rallied ? "rally a building to it to train its losses"
+            : manned >= a.KeptAt ? "up to strength"
+            : training > 0 ? $"{training} training, {a.KeptAt - manned} more wanted"
+            : $"{a.KeptAt - manned} short, waiting for goods or houses";
+        return $"\nKept at {a.KeptAt} ({kinds}): {state}";
     }
 
     private void RefreshRallyArmy(Building? b)

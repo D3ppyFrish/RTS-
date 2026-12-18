@@ -517,6 +517,12 @@ public sealed record ArmyCallCommand(int PlayerId, int Army, Units.ArmyCall Call
 /// </summary>
 public sealed record ArmyRallyCommand(int PlayerId, int Building, int Army) : Command(PlayerId);
 
+/// <summary>
+/// Keeps the player's army up to strength (issue #444), or stops: on records how many soldiers of each kind it has, and the
+/// buildings rallied to it then train its losses again, in kind (see <see cref="Units.ArmySystem"/>).
+/// </summary>
+public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {
