@@ -83,6 +83,8 @@ public sealed class PlayerEconomy
     public ulong DefaultPriorities { get; internal set; } = Automation.WorkPriorities.Standard;
     /// <summary>Its destroyed buildings are put back (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuild { get; internal set; }
+    /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
+    public bool TakeCover { get; internal set; } = true;
     /// <summary>Its price level for each good at a market, in percent, by <see cref="Good"/> (see <c>EconomySystem.Market.cs</c>).</summary>
     public int[] PriceLevels { get; } = new int[Goods.Count];
     /// <summary>
@@ -481,6 +483,7 @@ public sealed partial class EconomySystem
             Mix(p.Faction.Index);
             Mix(p.AutoWorkers ? 1 : 0);
             Mix(p.Rebuild ? 1 : 0);
+            Mix(p.TakeCover ? 1 : 0);
             Mix((long)p.DefaultPriorities);
             Mix(p.Researching);
             Mix(p.ResearchTicks);
