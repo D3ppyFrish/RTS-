@@ -647,10 +647,12 @@ public sealed partial class UnitMovement
 
     private static void EndOrder(UnitStore u, int i)
     {
-        // The end of an attack-move's walk (arrived, or no way on) is the end of the attack-move.
-        if (u.Order[i] == UnitOrder.Move && u.Combat[i] == CombatOrder.AttackMove) u.Combat[i] = CombatOrder.Auto;
-        // On a patrol it turns round (see CombatSystem).
-        if (u.Order[i] == UnitOrder.Move && u.Combat[i] == CombatOrder.Patrol) u.PatrolState[i] |= 1;
+        // The end of an attack-move's walk (arrived, or no way on) is the end of the attack-move; on a patrol it turns
+        // round (see CombatSystem). Not the end of a skirmisher's step back, which keeps its orders (CombatSystem.BattleSense.cs).
+        bool kite = u.Kite[i] > 0;
+        if (!kite && u.Order[i] == UnitOrder.Move && u.Combat[i] == CombatOrder.AttackMove) u.Combat[i] = CombatOrder.Auto;
+        if (!kite && u.Order[i] == UnitOrder.Move && u.Combat[i] == CombatOrder.Patrol) u.PatrolState[i] |= 1;
+        u.Kite[i] = 0;
         u.Order[i] = UnitOrder.Idle;
         u.Blocked[i] = 0;
         u.Field[i] = 0;
