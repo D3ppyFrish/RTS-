@@ -490,6 +490,13 @@ public sealed record GovernCommand(int PlayerId, int Building, Economy.GovernorF
     : Command(PlayerId);
 
 /// <summary>
+/// Turns the town defence of the governor of the player's town hall <paramref name="Building"/> on or off (it is on
+/// by default): the governor keeps a town guard of soldiers the player can spare, gathers it on the side enemies come
+/// from, and calls spare soldiers nearby to help when the town is outmatched (see AutomationSystem.TownDefence.cs).
+/// </summary>
+public sealed record TownDefenceCommand(int PlayerId, int Building, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Paints a zone of that kind over columns [X1, X2] by [Z1, Z2] (corners in either order) for the player's
 /// governors in Zones mode (issue #326, see <see cref="Economy.GovernorMode.Zones"/>): homes, farms, industry,
 /// military, wall or keep clear. Painted over an older zone it takes those columns; <see cref="Economy.ZoneKind.None"/>

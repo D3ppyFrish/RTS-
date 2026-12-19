@@ -38,8 +38,10 @@ namespace Rts.Game;
 ///   blocks X1,Y1,Z1 X2,Y2,Z2 BLOCK   test mode: set every block of the box to BLOCK (Air, Water, Stone, ...),
 ///                        as the test panel's blocks do (a Y of g+N counts from the highest solid block at X1, Z1)
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
+///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
+///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z); for X,Z also a place by name, as
 ///                        --focus takes (start0, lava, swamp, cavern, dusk, centre), or here (where the camera is)
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
@@ -386,6 +388,17 @@ public sealed class InputScript
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "valor":
+            {
+                // valor A,B,C: your newest soldiers earn A, B, C valour, newest first (veteran ranks; scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                var amounts = parts[1].Split(',');
+                for (int i = sim.Units.Count - 1, k = 0; i >= 0 && k < amounts.Length; i--)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Combat.Soldier(i))
+                        sim.Combat.AddValor(i, int.Parse(amounts[k++], CultureInfo.InvariantCulture));
+                return true;
+            }
             case "spawn":
             {
                 var sim = main.Sim;
@@ -439,6 +452,20 @@ public sealed class InputScript
                 var xz = parts[2].Split(',');
                 int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
                 sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1],
+                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "site":
+            {
+                // site id x,z: your workers start building it there, its corner at that column (see BuildingDressing's scaffolding).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var xz = parts[2].Split(',');
+                var u = sim.Units;
+                var workers = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) workers.Add(u.Id[i]);
+                sim.Schedule(sim.Tick, new BuildCommand(PlayerControl.LocalPlayer, workers.ToArray(), parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }

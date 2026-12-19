@@ -186,6 +186,18 @@ public enum GameEventKind : byte
     OrderFilled,
     /// <summary>A town's order ran out unfilled. As <see cref="OrderPosted"/>.</summary>
     OrderLapsed,
+    /// <summary>
+    /// The governor of the player's town hall sees enemies coming at the town that outmatch its defenders and calls for
+    /// help (see AutomationSystem.TownDefence.cs). (x, y, z) is the nearest enemy, <see cref="GameEvent.Subject"/> the
+    /// hall's id, <see cref="GameEvent.Def"/> the spare soldiers it sent for and <see cref="GameEvent.Detail"/> the
+    /// enemy's weight in percent of the defenders' (0 with no defenders).
+    /// </summary>
+    TownNeedsHelp,
+    /// <summary>
+    /// A soldier of the player's rose to a veteran rank (see CombatSystem.Veterancy.cs). (x, y, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its new rank.
+    /// </summary>
+    UnitPromoted,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -266,6 +278,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
+    internal void UnitPromoted(int i, int rank)
+    {
+        var u = _sim.Units;
+        Add(u.Owner[i], GameEventKind.UnitPromoted, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], rank);
     }
 
     /// <summary>A unit of <paramref name="player"/>'s was hit by <paramref name="attacker"/>'s at (x, y, z).</summary>
@@ -402,6 +421,10 @@ public sealed partial class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
+    internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
+        Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
 
     /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
     internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>

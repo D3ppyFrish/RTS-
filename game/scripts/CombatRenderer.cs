@@ -11,7 +11,8 @@ namespace Rts.Game;
 /// and what a hit throws up (from <see cref="CombatSystem.Shots"/>; the looks are in CombatRenderer.Effects.cs),
 /// a white ring under units that have broken and are running away, and a wider gold ring under your units that
 /// wait for a choice: those that can evolve (see <see cref="EvolutionSystem"/>) and the monsters you beat (see
-/// <see cref="MonsterSystem"/>). Bars face the camera.
+/// <see cref="MonsterSystem"/>), and a veteran's gold chevrons over its head with a gold ring when it rises a rank
+/// (see CombatSystem.Veterancy.cs). Bars and chevrons face the camera.
 /// </summary>
 public partial class CombatRenderer : Node3D
 {
@@ -125,6 +126,18 @@ public partial class CombatRenderer : Node3D
         var u = _sim.Units;
         var defs = _sim.Content.Units;
         var evolution = _sim.Evolution;
+        var combat = _sim.Combat;
+        // A soldier that just rose a rank: a gold ring swells out from under it (CombatSystem.Veterancy.cs).
+        foreach (var p in combat.Promoted)
+        {
+            float f = (_sim.Tick - p.Tick + alpha) / PromotionTicks;
+            int k = u.IndexOf(p.Id);
+            if (f < 0 || f > 1 || k < 0 || !_fog.Shows(k)) continue;
+            float px = Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), alpha), pz = Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), alpha);
+            float grow = 1f + 1.3f * f, lift = 0.05f + 1.6f * f * bs;
+            var colour = RankGold.Lerp(Colors.White, 0.35f * (1 - f));
+            _ready.Add(Vector3.Right * grow, Vector3.Up, Vector3.Back * grow, new Vector3(px * bs, RingY(k, px, pz, alpha, 0.55f) + lift, pz * bs), colour);
+        }
         bool evolves = evolution.Rules(PlayerControl.LocalPlayer) != null;
         for (int i = 0; i < u.Count; i++)
         {
@@ -137,6 +150,8 @@ public partial class CombatRenderer : Node3D
                 _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.42f) + 0.04f, z * bs), Routing);
             if (u.Owner[i] == PlayerControl.LocalPlayer && (u.Subdued[i] || (evolves && evolution.CanEvolve(i))))
                 _ready.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.55f) + 0.05f, z * bs), Evolvable);
+            int rank = combat.RankOf(i);
+            if (rank > 0) Chevrons(new Vector3(x, y + 3.05f, z) * bs, rank, Promoting(u.Id[i], alpha), right, up, back);
             int max = _sim.MaxHpOf(i);
             if (u.Hp[i] >= max && !_selected.Contains(u.Id[i])) continue;
             Bar(new Vector3(x, y + 2.5f, z) * bs, 1.2f * bs, 0.18f * bs, (float)u.Hp[i] / Math.Max(1, max), right, up, back);
@@ -155,6 +170,51 @@ public partial class CombatRenderer : Node3D
         _shots.Upload();
         _rings.Upload();
         _ready.Upload();
+    }
+
+    /// <summary>Ticks the flash of a soldier rising a rank lasts.</summary>
+    private const float PromotionTicks = 1.5f * Simulation.TicksPerSecond;
+
+    private static readonly Color RankGold = new(1f, 0.8f, 0.25f);
+    private static readonly Color ChampionGold = new(1f, 0.93f, 0.55f);
+
+    /// <summary>How far through the flash of rising a rank unit <paramref name="id"/> is (0..1), or -1 if it did not just rise.</summary>
+    private float Promoting(int id, float alpha)
+    {
+        var promoted = _sim.Combat.Promoted;
+        for (int k = promoted.Count - 1; k >= 0; k--)
+        {
+            if (promoted[k].Id != id) continue;
+            float f = (_sim.Tick - promoted[k].Tick + alpha) / PromotionTicks;
+            return f >= 0 && f <= 1 ? f : -1;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// A soldier's rank over its head, facing the camera: one gold chevron a rank, stacked upward, on a dark edging so
+    /// it reads on grass and snow alike; a Champion's are paler gold. Just after a rise they pop up larger and settle.
+    /// </summary>
+    private void Chevrons(Vector3 p, int rank, float promoting, Vector3 right, Vector3 up, Vector3 back)
+    {
+        float bs = ChunkMesher.BlockSize;
+        float scale = promoting >= 0 ? 1f + 0.8f * (1 - promoting) * (1 - promoting) : 1f;
+        float arm = 0.32f * bs * scale, thick = 0.09f * bs * scale, gap = 0.17f * bs * scale;
+        var colour = rank >= CombatSystem.MaxRank ? ChampionGold : RankGold;
+        if (promoting >= 0) colour = colour.Lerp(Colors.White, 0.5f * (1 - promoting));
+        const float c = 0.7071f;
+        Vector3 downLeft = (-right - up) * c, downRight = (right - up) * c;
+        Vector3 perpL = (-right + up) * c, perpR = (right + up) * c;
+        for (int k = 0; k < rank; k++)
+        {
+            var apex = p + up * (k * gap);
+            var l = apex + downLeft * (arm / 2);
+            var r = apex + downRight * (arm / 2);
+            _bars.Add(downLeft * (arm + 0.05f), perpL * (thick + 0.05f), back, l, BarBack);
+            _bars.Add(downRight * (arm + 0.05f), perpR * (thick + 0.05f), back, r, BarBack);
+            _fills.Add(downLeft * arm, perpL * thick, back, l + back * 0.01f, colour);
+            _fills.Add(downRight * arm, perpR * thick, back, r + back * 0.01f, colour);
+        }
     }
 
     /// <summary>A bar of the given width and height centred at p, facing the camera, filled to f (0..1) from the left.</summary>

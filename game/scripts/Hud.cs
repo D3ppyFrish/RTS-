@@ -136,6 +136,7 @@ public partial class Hud : CanvasLayer
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
+    private Button _townDefenceButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private EmpirePanel _empirePanel = null!;
     private Button _empireButton = null!;
@@ -2172,6 +2173,14 @@ public partial class Hud : CanvasLayer
         _townGuardLabel.CustomMinimumSize = new Vector2(360, 0);
         _townGuardLabel.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(_townGuardLabel);
+        _townDefenceButton = MakeToolButton("Town defence");
+        _townDefenceButton.Name = "town_defence";
+        _townDefenceButton.ToggleMode = true;
+        _townDefenceButton.TooltipText = "The governor keeps a town guard of soldiers you can spare (idle ones in the town, not in an army or holding), " +
+            "gathers it on the side enemies come from, and when they outnumber the town's soldiers calls spare soldiers nearby to help and alerts you. " +
+            "Click to turn it off or on for this town.";
+        _townDefenceButton.Pressed += () => _control.ToggleTownDefence();
+        _governorBox.AddChild(_townDefenceButton);
         _bellButton = MakeToolButton("Ring the bell (Ctrl+E)");
         _bellButton.Name = "ring_bell";
         _bellButton.Visible = false;
@@ -2198,6 +2207,11 @@ public partial class Hud : CanvasLayer
             : guard == 0
                 ? KeyBindings.Keys("Town guard: none. Select soldiers and press Shift+V (or Alt+right-click this hall) to hand them to the governor")
                 : $"Town guard: {guard} soldier{(guard == 1 ? "" : "s")}, sent after enemies you see within {CombatSystem.TownReach} columns";
+        _townDefenceButton.Visible = b.Governor != GovernorFocus.None;
+        _townDefenceButton.SetPressedNoSignal(!b.TownDefenceOff);
+        _townDefenceButton.Text = b.TownDefenceOff
+            ? "Town defence: off (click to turn on)"
+            : $"Town defence: on (guard of {AutomationSystem.GuardTarget(b.Governor)}{(b.AlarmUntil > _sim.Tick ? ", alarm raised" : "")})";
         RefreshBell(b!);
     }
 
@@ -4172,7 +4186,7 @@ public partial class Hud : CanvasLayer
                     : $" (healing the dusk tree, {tend * 100 / DuskTreeSystem.TendTicks}%)";
             return $"{def.Name}{staff}   ({PlayerName(u.Owner[i])})   {_sim.Content.Combat.Job(def.Role)}\n" +
                    $"HP {u.Hp[i]} / {_sim.MaxHpOf(i)}{heals}    {Activity(u, i)}{load}{morale}{rule}    height {u.Y[i]}" +
-                   DescribeExperience(u, i);
+                   DescribeRank(i) + DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
         int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
@@ -4211,6 +4225,11 @@ public partial class Hud : CanvasLayer
         if (healing > 0) parts.Add($"{healing} healing");
         if (automatic > 0) parts.Add($"{automatic} automatic");
         if (ready > 0) parts.Add($"{ready} can evolve");
+        int[] ranks = new int[CombatSystem.MaxRank + 1];
+        foreach (int id in sel)
+            if (u.IndexOf(id) is int k and >= 0) ranks[_sim.Combat.RankOf(k)]++;
+        for (int r = CombatSystem.MaxRank; r >= 1; r--)
+            if (ranks[r] > 0) parts.Add($"{ranks[r]} {(ranks[r] > 1 ? Plural(CombatSystem.RankNames[r]) : CombatSystem.RankNames[r]).ToLowerInvariant()}");
         if (beaten > 0) parts.Add($"{beaten} beaten, waiting for you");
         if (stances[(int)UnitStance.Hold] > 0) parts.Add($"{stances[(int)UnitStance.Hold]} holding");
         if (stances[(int)UnitStance.Retreat] > 0) parts.Add($"{stances[(int)UnitStance.Retreat]} retreat when hurt");
@@ -4225,6 +4244,25 @@ public partial class Hud : CanvasLayer
         }
         return text.ToString();
     }
+
+    /// <summary>
+    /// For a soldier that has fought: its veteran rank, what the rank gives and its valour toward the next (CombatSystem.Veterancy.cs).
+    /// </summary>
+    private string DescribeRank(int i)
+    {
+        var combat = _sim.Combat;
+        if (!combat.Soldier(i)) return "";
+        int rank = combat.RankOf(i), next = combat.NextRankValor(i), valor = _sim.Units.Valor[i];
+        if (valor == 0) return ""; // a fresh recruit: nothing to say yet, and the panel keeps its size
+        var text = new StringBuilder("\n").Append(RankBadge(rank)).Append(CombatSystem.RankNames[rank]);
+        if (rank > 0) text.Append($": strikes {rank * CombatSystem.RankAttack}% harder, takes {rank * CombatSystem.RankGuard}% less");
+        text.Append($"    valour {valor}");
+        if (next > 0) text.Append($" / {next} for {CombatSystem.RankNames[rank + 1]}");
+        return text.ToString();
+    }
+
+    /// <summary>The chevrons for a rank, as text: none for a recruit.</summary>
+    public static string RankBadge(int rank) => rank <= 0 ? "" : new string('^', rank) + " ";
 
     /// <summary>
     /// For a unit whose player's units earn experience: its level and experience (and what the next level

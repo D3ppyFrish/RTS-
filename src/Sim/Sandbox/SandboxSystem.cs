@@ -186,6 +186,14 @@ public sealed class SandboxSystem
     private void Lair(SandboxLairCommand c)
     {
         if (!_sim.Content.TryGetUnit(c.Monster, out var def) || def.Lair == null) return;
+        // A pirate cove goes only by open water (see MonsterSystem.CoveSite), and its sloop sets out as soon as the cove
+        // has the crew for it and prey in reach.
+        if (def.Lair.Sea != null)
+        {
+            if (_sim.Monsters.CoveSite(c.X, c.Z, out int bx, out int bz) && _sim.Monsters.PlaceCove(def, c.X, c.Z, bx, bz) is { } cove)
+                _sim.Monsters.CallRaid(_sim.Monsters.CoveOf(cove)!);
+            return;
+        }
         // A roaming boss placed in test mode wakes at once (see MonsterSystem.Rouse), so its rampage can be watched.
         if (_sim.Monsters.Place(def, c.X, c.Z) is { } lair && def.Lair.Rampage != null) _sim.Monsters.Rouse(lair);
     }

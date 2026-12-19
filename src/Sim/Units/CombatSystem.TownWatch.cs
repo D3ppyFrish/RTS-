@@ -36,6 +36,8 @@ public sealed partial class CombatSystem
         // Up on a tower of the town: it holds it.
         if (_sim.Economy.WallUnder(i) is { } on && on.Def.IsTower && on.Owner == u.Owner[i]
             && hall.ColumnDistance(on.X + on.Def.SizeX / 2, on.Z + on.Def.SizeZ / 2) <= TownReach) return;
+        // The governor raised the alarm (AutomationSystem.TownDefence.cs): it gathers on the side the enemy comes from.
+        if (hall.AlarmUntil > _sim.Tick && Rally(i, hall)) return;
         // On its way somewhere: it goes on.
         if (u.Order[i] == UnitOrder.Move) return;
         // At a point of its rounds (or before its first): an archer climbs a tower with room, else on to the next point.
@@ -50,6 +52,28 @@ public sealed partial class CombatSystem
             u.ArriveRadius[i] = GuardArrive;
             return;
         }
+    }
+
+    /// <summary>
+    /// Town guard i of <paramref name="hall"/> while the governor's alarm is up: an archer climbs a tower with room if it
+    /// stands still; otherwise it walks to (or holds) the point of the ring of rounds on the side of the town facing the
+    /// alarm, and goes on with its rounds from there once the alarm is over. False if there is no such point.
+    /// </summary>
+    private bool Rally(int i, Building hall)
+    {
+        var u = U;
+        if (u.Order[i] != UnitOrder.Move && _sim.Economy.PostTownGuard(i, hall, TownReach)) return true;
+        int dx = hall.AlarmX - (hall.X + hall.Def.SizeX / 2), dz = hall.AlarmZ - (hall.Z + hall.Def.SizeZ / 2);
+        int sx = 2 * Math.Abs(dx) >= Math.Abs(dz) ? Math.Sign(dx) : 0;
+        int sz = 2 * Math.Abs(dz) >= Math.Abs(dx) ? Math.Sign(dz) : 0;
+        int k = Array.IndexOf(RoundSteps, (sx, sz));
+        if (k < 0 || !RoundSpot(hall, k, out int x, out int z, out int y)) return false;
+        u.PatrolState[i] = k + 1;
+        if (u.Order[i] == UnitOrder.Move && Math.Max(Math.Abs(u.OrderX[i] - x), Math.Abs(u.OrderZ[i] - z)) <= 1) return true;
+        if (Math.Max(Math.Abs(u.X[i].FloorToInt() - x), Math.Abs(u.Z[i].FloorToInt() - z)) <= 2) return true;
+        _sim.SendUnit(i, x, z, y);
+        u.ArriveRadius[i] = GuardArrive;
+        return true;
     }
 
     /// <summary>

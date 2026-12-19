@@ -1272,6 +1272,18 @@ its commands played back ends the same. An order of the player's always comes fi
   point it reaches. A guard (town guard or not) on a wall, gate or tower fights only what it can reach from there.
   If the governor steps off they stay as plain guards of the hall (8 columns);
   any other order takes a soldier out of the town guard. The hall's panel shows how many it has.
+  **Town defence** (`AutomationSystem.TownDefence.cs`, on for every governed hall until you turn it off with the
+  hall's Town defence button, `TownDefenceCommand`): the governor looks after the town's safety itself, using only
+  soldiers you can spare: fighting units standing idle with no order, not in an army, not heroes, not set to hold
+  their ground and not drawn up in a formation. While its town guard is short of 4 soldiers (8 for Defence) it hands
+  it the spare soldiers standing in the town (within 24 columns of the hall), nearest first. When it sees enemy
+  fighters (any side at war with you, monsters too) within 40 columns of the hall it raises the **alarm** for 10
+  seconds: the town guard on its rounds gathers at the point of its ring facing the nearest of them, so it meets them
+  together, and archers climb free tower posts first. When the enemies it sees outweigh your fighting units in the
+  town (a unit's weight is its hit points times the damage it deals a second, as armies size up a fight) it **calls
+  for help**, at most once every 30 seconds: spare soldiers within 64 columns of the hall, nearest first, attack-move
+  to the nearest enemy until the town's side outweighs the enemy by half again, and you get an alert saying how many
+  came (or that nobody was near). Armies set to Defend the towns answer raids on their own as before.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,
@@ -1451,6 +1463,26 @@ give, right after automation each tick, so a replay gives the same orders again.
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
+
+## Veteran ranks
+
+`src/Sim/Units/CombatSystem.Veterancy.cs` (tests in `RankTests.cs`): every faction's soldiers grow better by
+fighting, so an army kept alive is worth more than a fresh one.
+
+- **Soldiers**: a player's unit that can attack and is not a worker, a machine (catapults, rams, siege towers) or
+  a boat. Heroes and tamed beasts count. Wild monsters and illusions do not.
+- **Valour** (`UnitStore.Valor`): a soldier earns 1 for each hit point it takes off an enemy unit (by a blow, a shot,
+  a splash or the bleeding of a wound it cut; nothing for blows on a unit already doomed) and 25 more for each enemy
+  unit it kills. Hits on buildings earn none. Valour is never lost while the soldier lives, and a Settlers unit keeps
+  it when it evolves. It is apart from the Settlers' experience: a Settlers soldier earns both.
+- **Ranks**: Veteran at 120 valour, Elite at 320, Champion at 700 (`CombatSystem.RankValor`). Each rank strikes 5%
+  harder (units and buildings alike, in `AttackOf`) and takes 5% less from every hit (after armour and every other
+  cut, in `Wound`; a hit still deals at least 1), so a Champion strikes 15% harder and takes 15% less.
+- **Rising a rank**: the soldier takes heart (its morale is full again), and its player gets an alert
+  (`GameEventKind.UnitPromoted`). A soldier that earns enough for two ranks at once rises once, to the higher.
+- In the game: gold chevrons over the head, one a rank; a gold ring and a pop of the chevrons on rising; the rank
+  and valour in the unit panel; the count of each rank in a group's panel. Test and scripted runs: `valor A,B,C` in
+  `InputScript.cs`; `veterans`, `champions`, `promotions` in `print`.
 
 ## Evolution
 
@@ -1764,6 +1796,40 @@ areas, and Orcs who beat a wolf keep it.
   With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
   60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Pirates raid from the sea** (`PirateTests`; `pirate` and `pirate_sloop` in `data/units.json`, `sea` in the pirate's
+  lair, `LairDef.Sea`/`SeaRaidDef`, `pirate_cove` in `data/buildings.json`, `MonsterSystem.Pirates.cs`): two **pirate coves**
+  for each 512 by 512 blocks of map lie on the coast (`MonsterSystem.PlaceCoves`, placed after every other lair so the rest
+  lie where they did), spread like any lair (100 from every start, 40 from every other lair and town), on the beach if they
+  can be, else on any shore. A cove needs **open water within 8 columns of its den** (`MonsterSystem.CoveShore`) that a boat
+  can be boarded from the shore and that is **joined to at least 600 columns of water** (`MinSea`): a pond or a dry map gets
+  no cove, so maps with little or no open water simply have no pirates. Each cove is a **lookout** of the wild side's (a 3 by 3
+  post of driftwood, 5 high, a crow's nest and a black flag on top) guarded by four **pirates** (100 hit points, quick (6),
+  cutlasses slashing 11 a second, sight 11, armour 1 on the torso, guarding 12 columns with a leash of 18); the lookout takes
+  in a new pirate every 60 seconds while it stands, up to seven, so only **knocking the lookout down clears the cove**. Its
+  **pirate sloop** lies at its berth, the water nearest the den: a black-hulled boat that nobody builds (180 hit points,
+  speed 6.5, 6 seats, a 60-goods hold, a swivel gun hitting 9 every 1.5 seconds at 7 columns, twice as hard on boats).
+  **Raids** (`"sea": { "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 }`,
+  `Cove`, `CoveState`): from the twelfth minute, and five minutes after each raid comes home, a cove with more than four
+  pirates, none of them fighting, and prey in reach sends four (the newest) aboard; those not aboard in 45 seconds stay
+  home. With no prey in reach it looks again every 30 seconds.
+  - **Boats first** (`Hunting`): the sloop goes after the players' boat (any: fishing boats, schooners, ships, bombard ships)
+    within 200 columns of the den that it can sail to, nearest by water, and sinks it with its gun; as a schooner does, it
+    takes **half of what a boat it sinks carried** into its hold (`CombatSystem.SeaPlunderOf`). Then the next, while its hold
+    has room.
+  - **Then the harbour towns** (`Landing`, `Ashore`): with no boat in reach, the sloop sails for the players' storage nearest
+    the den within 200 columns that has water the sloop reaches within 8 columns of its middle, and its owner hears of it ("A
+    pirate sloop is making for your shore with 4 pirates aboard", a `LairRaid` event). It puts the crew ashore; each pirate
+    that comes within 3 columns of the storage carries off up to 30 of the good it holds most of and walks back aboard, and
+    one that finds it empty batters it, as the gnolls do. A laden pirate killed pays its load to its killer's storage.
+  - **Home** (`Returning`): once every pirate still alive is back aboard, or the raid has lasted 240 seconds (those still
+    ashore 45 seconds after that are left behind to guard where they stand), the sloop sails to its berth; what it and the
+    crew carry goes on the cove's hoard and the crew is put ashore.
+  **Sinking the sloop at sea drowns whoever is aboard**, and grappling it and taking it gives you the sloop; either way the
+  cove has a new one at its berth 240 seconds later while the lookout stands. **Whoever knocks the lookout down** gets the
+  cove's reward (120 gold, 60 food, 40 planks) and its whole hoard, either faction takes up the **captain's cutlass** (a
+  relic: +20 hit points, +5 damage), and **the sloop is theirs** once no pirate is aboard (one at sea sails home and puts its
+  crew ashore first; `GameEventKind.BoatTaken`). Orcs
+  beat pirates as they beat any monster, and keep them. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
@@ -4594,6 +4660,13 @@ day), so a replay plays back with them. With them off it is always a clear day a
 
 In the game (`game/scripts/DayCycle.cs`, `WorldLighting.cs`, `Ambience.cs`) the light, the sky and the
 weather follow the rules' clock and weather; see [Controls and HUD](playing.md) for how it looks.
+
+Overhead (`game/scripts/Atmosphere.cs`, a look only, no rule): low-poly clouds drift with the wind high over the
+land, a few on a clear day, more under cloud, the whole sky in rain, and their shadows slide over the ground,
+buildings and units below (cast from a picture of the clouds over the whole screen, from the sun's direction).
+Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
+little in the rain, never over ground not yet seen. Flocks of birds wheel overhead by day (bats at night), none
+in rain or fog, and leaves blow past on the wind, a flurry in a storm. `scripts/ui-weather-screenshots.sh`.
 
 ## Landfall
 

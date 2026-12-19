@@ -143,6 +143,19 @@ public static partial class UnitModels
             .Box(-4, 0, 15, 3, 2, 18, Leather).Box(-2, 3, 16, 1, 3, 17, Leather)                      // stolen sacks
             .Box(4, 0, 16, 9, 1, 18, Wood)                                                              // and timber
             .Box(-12, 0, -19, -9, 0, -16, Mud),
+        // Pirates: round their lookout, trampled sand, a rowboat drawn up keel up, a driftwood fire, a sail rigged as a
+        // tent and their pickings heaped up: kegs, crates and a spill of gold.
+        "pirate" => new Builder()
+            .Box(12, 0, 7, 18, 0, 18, Sand).Box(-19, 0, 8, -12, 0, 17, Sand).Box(-4, 0, 13, 6, 0, 18, Sand)
+            .Box(12, 1, 8, 17, 3, 17, Hull).Box(13, 4, 9, 16, 4, 16, HullDark)                         // the rowboat, keel up
+            .Box(-18, 1, 10, -13, 1, 15, DarkRock).Box(-16, 2, 12, -15, 3, 13, Fire)                   // the fire
+            .Box(-19, 2, 9, -12, 2, 9, DeadWood).Box(-19, 2, 16, -12, 2, 16, DeadWood)                 // driftwood round it
+            .Box(-19, 1, -18, -12, 6, -18, Sailcloth).Box(-19, 7, -18, -12, 7, -12, Sailcloth)         // a sail rigged as a tent
+            .Box(-19, 1, -18, -19, 7, -12, Sailcloth)
+            .Box(12, 1, -18, 15, 4, -15, Wood).Box(12, 2, -18, 15, 2, -15, Iron)                       // kegs and a crate
+            .Box(16, 1, -14, 18, 3, -12, Wood)
+            .Box(-3, 1, 15, 2, 1, 17, Gold).Box(4, 1, 16, 5, 2, 17, Gold),                             // spilled gold
+
         // Werewolves: a hollow under the roots of an old oak stump, the way in dark between two roots, a traveller's
         // torn pack and scattered bones before it, and claw marks raked down the bark.
         "werewolf" => new Builder()

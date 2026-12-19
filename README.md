@@ -507,7 +507,23 @@ in hive earth is a dark tunnel mouth with an arched lip. Hive earth itself and r
 ground (`LowPolyMesher.SmoothedToo`), so the Deepfolk's buildings rise as banded earth mounds and wrecks and
 falls leave heaps, strewn with broken stones or splintered beams (`LowPolyFoliage.BuildCover`).
 `--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
-(with `LOOK=voxel` for the old look) photographs a row of houses and the defences by day and night.
+(with `LOOK=voxel` for the old look) photographs a row of houses, the defences, and the workshops with a site
+going up (`SCENES="town walls trades"` picks which) by day and night.
+
+Each kind of finished building is then dressed with the things of its trade (`BuildingDressing.cs`, the
+pieces in `BuildingDressing.Kit.cs`, a recipe per building id in `BuildingDressing.Looks.cs`): a stone step
+and a lantern over the door (lit at night), a house's firewood, barrel and planters, a large house's porch, a
+manor's columned porch, hedges and banners, a town hall's banners, notice board and flag (a great hall's and
+keep's belfry and braziers), a storehouse's hoist with a crate on the rope, a barracks' weapon rack, shields,
+training dummies and archery target, a smithy's glowing furnace mouth, anvil, ore and coal, a sawmill's sawpit,
+planks and saw blade, a mason's cut blocks and banker, a market's striped stalls, a shrine's crystal, candles and
+standing stones, a mine's timber portal and ore cart on rails, and the lodges, huts, hospital and great works
+their own. Banners and flags are in the owner's colour. Each piece stands on a block of the building or on open
+ground beside it, as the player remembers the world, so a knocked-out block takes its pieces with it; sites
+stand in scaffolding rising with the work. It is a look only (units walk through it), drawn with the terrain's
+material so fog, the height slice and lamplight work on it; `--dressing=off` leaves it out, and `print` gives
+`dressed`, `dressing_tris` and `scaffolds`. Building windows count only the sides open to the outside, so room
+walls get their windows.
 
 ### Detail prototype
 

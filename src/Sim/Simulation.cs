@@ -419,7 +419,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses and the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -432,6 +432,7 @@ public sealed class Simulation
             Bands.Place();
             Monsters.PlaceRaiders();
             Monsters.PlaceRoamers();
+            Monsters.PlaceCoves();
         }
         return towns;
     }
@@ -744,6 +745,7 @@ public sealed class Simulation
             case RebuildCommand rb: Automation.Apply(rb); break;
             case TakeCoverCommand tc: Automation.Apply(tc); break;
             case GovernCommand gv: Automation.Apply(gv); break;
+            case TownDefenceCommand td: Automation.Apply(td); break;
             case ZoneCommand zn: Economy.Apply(zn); break;
             case PriorityCommand pr: Automation.Apply(pr); break;
             case DefaultPriorityCommand dp: Automation.Apply(dp); break;
