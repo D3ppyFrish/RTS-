@@ -74,7 +74,12 @@ public static partial class LowPolyBuildings
     /// Appends the flat-shaded triangles of chunk (cx, cy, cz)'s low-poly building blocks to
     /// <paramref name="output"/>, in chunk-local metres, from its padded copy.
     /// </summary>
-    public static void Build(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output)
+    /// <remarks>
+    /// <paramref name="draw"/>, if given, says which blocks (by their place in the world) to draw: the rest still
+    /// shape their neighbours (a building ghost's blocks already put up, see <see cref="GhostRenderer"/>).
+    /// </remarks>
+    public static void Build(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output,
+        Func<int, int, int, bool>? draw = null)
     {
         var at = new Chunk(padded, cx * S, cy * S, cz * S, output);
         for (int y = 0; y < S; y++)
@@ -83,6 +88,7 @@ public static partial class LowPolyBuildings
         {
             var b = padded[Pad(x, y, z)];
             if (!IsLowPoly(b)) continue;
+            if (draw != null && !draw(cx * S + x, cy * S + y, cz * S + z)) continue;
             switch (b)
             {
                 case BlockType.Thatch or BlockType.RoofTile: Roof(ref at, x, y, z, b); break;

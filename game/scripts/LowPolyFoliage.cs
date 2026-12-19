@@ -47,7 +47,7 @@ public static class LowPolyFoliage
     public static bool IsTree(BlockType t) => BlockInfo.IsTrunk(t) || BlockInfo.IsLeaves(t) && t != BlockType.DuskLeaves;
 
     /// <summary>Blocks drawn here in place of their voxels: trees, berry bushes and herbs.</summary>
-    public static bool Replaces(BlockType t) => On && (IsTree(t) || BlockInfo.IsBush(t));
+    public static bool Replaces(BlockType t) => On && (IsTree(t) || BlockInfo.IsBush(t) || t is BlockType.Orchard or BlockType.TreeRubble);
 
     [ThreadStatic] private static bool[]? _solid;
     [ThreadStatic] private static Vector3[]? _cell;
@@ -63,6 +63,8 @@ public static class LowPolyFoliage
         if (!On) return;
         Trunks(padded, cx, cy, cz, output);
         Crowns(padded, cx, cy, cz, output);
+        Orchards(padded, cx, cy, cz, output);
+        Logs(padded, cx, cy, cz, output);
         // Giant mushrooms keep the smoothed shape of their blocks: a cap is not a clump of leaves.
         Nets(padded, cx, cy, cz, trunks: true, output);
         Nets(padded, cx, cy, cz, trunks: false, output);
@@ -223,6 +225,147 @@ public static class LowPolyFoliage
                 Mathf.Clamp(r.Z * 2f + 0.6f, 0.9f, 2.7f)) * (0.75f + 0.25f * fill);
             Blob(o, c, radii, kind, ref rng, n >= 10);
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------- orchards
+
+    /// <summary>The red of an orchard's fruit, as the fine voxels have it.</summary>
+    private static readonly Color FruitColour = new(0.82f, 0.2f, 0.14f, SmoothLeafMark);
+
+    /// <summary>
+    /// Orchards' fruit trees (<see cref="BlockType.Orchard"/>), each drawn whole by the chunk its foot is in: a
+    /// sapling (an orchard block on its own) is a thin stem with a small tuft of leaves; a grown tree a short,
+    /// stout trunk under one round crown, as big as the orchard blocks left round it (raiders cut crowns down a
+    /// block at a time), with red fruit hanging on its outside.
+    /// </summary>
+    private static void Orchards(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o)
+    {
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        for (int y = 0; y < S; y++)
+        for (int z = 0; z < S; z++)
+        for (int x = 0; x < S; x++)
+        {
+            if (padded[Pad(x, y, z)] != BlockType.Orchard || padded[Pad(x, y - 1, z)] == BlockType.Orchard) continue;
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            uint h = LowPolyMesher.Hash(wx, wy ^ 0x0C4, wz);
+            var rng = new Rng(h);
+            float spin = rng.Next() * Mathf.Tau;
+            var foot = new Vector3(x + 0.5f + rng.Range(-0.06f, 0.06f), y, z + 0.5f + rng.Range(-0.06f, 0.06f));
+            if (padded[Pad(x, y + 1, z)] != BlockType.Orchard)
+            {
+                // A sapling.
+                Post(o, foot, foot + Vector3.Up * 0.6f, 0.07f, 0.045f, spin, BlockType.Wood, h, capA: false, capB: true);
+                Blob(o, foot + Vector3.Up * 0.72f, new Vector3(0.34f, 0.27f, 0.34f), BlockType.Orchard, ref rng, fine: false);
+                continue;
+            }
+            // How much of the crown is left: its blocks over the three by three round the trunk, up to three
+            // levels (as far as this chunk's copy reaches), against how many a whole one has there.
+            int have = 0, whole = 0;
+            for (int up = 1; up <= 3 && y + up <= S; up++)
+            for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                int d = Math.Abs(dx) + Math.Abs(dz);
+                bool full = up switch { 1 => true, 2 => d <= 1, _ => d == 0 };
+                if (!full) continue;
+                whole++;
+                if (padded[Pad(x + dx, y + up, z + dz)] == BlockType.Orchard) have++;
+            }
+            float left = whole == 0 ? 1f : (float)have / whole;
+            Post(o, foot, foot + Vector3.Up * 1.45f, 0.2f, 0.13f, spin, BlockType.Wood, h, capA: false, capB: left < 0.2f);
+            if (left < 0.2f) continue;
+            float size = 0.55f + 0.45f * left;
+            var centre = foot + new Vector3(rng.Range(-0.1f, 0.1f), 2.05f, rng.Range(-0.1f, 0.1f));
+            var radii = new Vector3(1.45f, 1.0f, 1.45f) * size;
+            Blob(o, centre, radii, BlockType.Orchard, ref rng, fine: true);
+            // Fruit, on the sides and top of the crown, more on a whole one.
+            int fruit = 5 + (int)(left * 7);
+            for (int k = 0; k < fruit; k++)
+            {
+                float a = rng.Next() * Mathf.Tau, up = rng.Range(-0.35f, 0.75f);
+                float flat = Mathf.Sqrt(1f - up * up);
+                var dir = new Vector3(Mathf.Cos(a) * flat, up, Mathf.Sin(a) * flat);
+                var at = centre + new Vector3(dir.X * radii.X, dir.Y * radii.Y * (up < 0 ? 0.75f : 1f), dir.Z * radii.Z) * 0.96f;
+                Gem(o, at, 0.11f, 0.11f, 5, rng.Next() * Mathf.Tau, Tint(FruitColour, rng.Range(0.85f, 1.1f)), 0f);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------- logs
+
+    /// <summary>
+    /// Felled trees' logs (<see cref="BlockType.TreeRubble"/>): a round, eight-sided log through each block,
+    /// lying along the line of logs it is part of (or a way picked from its place, for one on its own), bark on
+    /// the outside and the pale cut wood showing at an open end.
+    /// </summary>
+    private static void Logs(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o)
+    {
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        for (int y = 0; y < S; y++)
+        for (int z = 0; z < S; z++)
+        for (int x = 0; x < S; x++)
+        {
+            if (padded[Pad(x, y, z)] != BlockType.TreeRubble) continue;
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            bool px = padded[Pad(x + 1, y, z)] == BlockType.TreeRubble, nx = padded[Pad(x - 1, y, z)] == BlockType.TreeRubble;
+            bool pz = padded[Pad(x, y, z + 1)] == BlockType.TreeRubble, nz = padded[Pad(x, y, z - 1)] == BlockType.TreeRubble;
+            bool alongX = px || nx ? true : pz || nz ? false : ((LowPolyMesher.Hash(wx, 0, wz) + (uint)wy) & 1) == 0;
+            bool endA = alongX ? !nx : !nz, endB = alongX ? !px : !pz;
+            uint h = LowPolyMesher.Hash(wx, wy ^ 0x106, wz);
+            const float r = 0.36f;
+            // A loose log (in a heap, or alone) is a little shorter than its block and turned a touch.
+            float tilt = endA && endB ? ((h & 0xFF) / 255f - 0.5f) * 0.5f : 0f;
+            var along = alongX ? new Vector3(1, 0, tilt) : new Vector3(tilt, 0, 1);
+            along = along.Normalized();
+            var mid = new Vector3(x + 0.5f, y + r, z + 0.5f);
+            var a = mid - along * (endA ? 0.46f : 0.5f);
+            var b = mid + along * (endB ? 0.46f : 0.5f);
+            Log(o, a, b, r, h, endA, endB);
+        }
+    }
+
+    /// <summary>An eight-sided log from <paramref name="a"/> to <paramref name="b"/>, its ends capped in cut wood where it ends.</summary>
+    private static void Log(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, float r, uint h, bool capA, bool capB)
+    {
+        const int n = 8;
+        var axis = (b - a).Normalized();
+        var u = axis.Cross(Vector3.Up).Normalized();
+        var v = axis.Cross(u);
+        Span<Vector3> pa = stackalloc Vector3[n];
+        Span<Vector3> pb = stackalloc Vector3[n];
+        float spin = (h >> 8 & 0xFF) / 255f * Mathf.Tau / n;
+        for (int k = 0; k < n; k++)
+        {
+            float ang = spin + k * Mathf.Tau / n;
+            var d = u * Mathf.Cos(ang) + v * Mathf.Sin(ang);
+            // Rings shared with the next log along (the same angle and radius), so a line of logs is one trunk.
+            pa[k] = a + d * r;
+            pb[k] = b + d * r;
+        }
+        var mid = (a + b) * 0.5f;
+        float s = ChunkMesher.BlockSize;
+        var cut = ChunkMesher.PaletteColor(StructurePalette.Heartwood);
+        var pith = ChunkMesher.PaletteColor(StructurePalette.Pith);
+        for (int k = 0; k < n; k++)
+        {
+            int j = (k + 1) % n;
+            uint hk = h * 0x9E3779B1u + (uint)k * 0x85EBCA6Bu;
+            WoodTri(o, pa[k], pa[j], pb[j], mid, BlockType.Wood, hk);
+            WoodTri(o, pa[k], pb[j], pb[k], mid, BlockType.Wood, hk);
+            if (capA) CutTri(o, a - axis * 0.001f, pa[j], pa[k], -axis, cut, pith, s);
+            if (capB) CutTri(o, b + axis * 0.001f, pb[k], pb[j], axis, cut, pith, s);
+        }
+    }
+
+    /// <summary>A wedge of a log's cut end: the pith at the middle, the heartwood toward the bark.</summary>
+    private static void CutTri(LowPolyMesher.Triangles o, Vector3 centre, Vector3 p, Vector3 q, Vector3 facing, Color cut, Color pith, float s)
+    {
+        var cross = (p - centre).Cross(q - centre);
+        if (cross.Dot(facing) > 0) (p, q) = (q, p);
+        var c = new Color(cut.R, cut.G, cut.B, LowPolyMesher.SmoothMark);
+        var m = new Color(pith.R, pith.G, pith.B, LowPolyMesher.SmoothMark);
+        o.Add(centre * s, p * s, q * s, facing, facing, facing, m, c, c);
+        o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero);
     }
 
     private static int KindSlot(BlockType t) => t switch
