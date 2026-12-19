@@ -1309,6 +1309,23 @@ its commands played back ends the same. An order of the player's always comes fi
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home
   they walk back to the nearest town hall).
+- **Auto-cast** (`AutoCastCommand`, J on selected casters; `AutoCastAllCommand`; `AutomationSystem.AutoCast.cs`):
+  casters cast their targeted spells on their own at good moments, through the same commands a click gives. On
+  from the start for every unit a player trains (`PlayerEconomy.AutoCast`, `UnitStore.AutoCast`); computer players
+  turn it off, since they cast their own. Every half second, for each player with a caster on auto-cast, automation
+  looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
+  open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
+  nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
+  move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
+  way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
+  are not amphibious, with nobody on it who is not amphibious and not an enemy; enchanters cast an **enchanted
+  sleep** on the spot catching the most enemy fighters, at least 3; shadow casters cast **darkness** on the spot
+  blinding the most enemy shooters, at least 2; runesmiths carve a **rune of warding** under the spot warding the
+  most of the player's soldiers in a fight, at least 3. Terrain spells are cast only by casters already in range of
+  the line (as many as are, and the mana pays for, up to a group of three), so none walks into the fight; they stop
+  the caster, so a caster walking where the player sent it, or with orders queued, is left to its walk. The rest
+  are cast where the caster stands without stopping it. Spells cost their mana and waits as when cast by hand. The
+  thresholds are the computer players' own.
 
 `AutomationTests` has the issue's check: a town hall and five workers, given orders only at the start
 (all workers automatic, train workers on repeat, research farming), grow for 10 minutes without running out

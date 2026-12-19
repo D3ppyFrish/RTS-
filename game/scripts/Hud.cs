@@ -132,8 +132,8 @@ public partial class Hud : CanvasLayer
     private Label _researchLabel = null!;
     private Button _techButton = null!;
     private TechTreePanel _techPanel = null!;
-    private HBoxContainer _scoutRow = null!;
-    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
+    private HBoxContainer _scoutRow = null!, _fireRow = null!;
+    private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -1213,6 +1213,18 @@ public partial class Hud : CanvasLayer
         _wardButton.Pressed += () => _control.ToggleWard();
         _wardButton.Visible = false;
         column.AddChild(_wardButton);
+        _autoCastButton = MakeToolButton("Auto-cast: on  [J]");
+        _autoCastButton.Name = "auto_cast";
+        _autoCastButton.ToggleMode = false;
+        _autoCastButton.TooltipText = "The selected casters cast their spells on their own at good moments: a chasm under bunched enemies, " +
+            "an earth wall before a charge at your archers, a flood under enemy soldiers, an enchanted sleep, a pall of darkness on enemy " +
+            "shooters, a rune of warding under your soldiers in a fight. They pay mana and wait as when you cast by hand, never walk into " +
+            "the fight to cast, and leave a caster you sent somewhere to its walk. On from the start; J switches it for the selected casters.";
+        _autoCastButton.Pressed += () => _control.ToggleAutoCast();
+        _autoCastButton.Visible = false;
+        // Beside Set fire rather than a row of its own, so a selection with casters neither grows the panel up over the
+        // build panel nor wider over the ground (added to that row below, once Set fire is made).
+        _autoCastButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
         var cave = _sim.Content.Combat.CaveIn;
         _caveInButton = MakeToolButton("Bring down the roof  [Shift+N]");
@@ -1323,7 +1335,12 @@ public partial class Hud : CanvasLayer
                                     "Burnt trees leave charred stumps that workers dig for charcoal (coal).";
         _kindleButton.Toggled += _ => _control.ToggleKindle();
         _kindleButton.Visible = false;
-        column.AddChild(_kindleButton);
+        _kindleButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _fireRow = new HBoxContainer { Visible = false };
+        _fireRow.AddThemeConstantOverride("separation", 4);
+        _fireRow.AddChild(_kindleButton);
+        _fireRow.AddChild(_autoCastButton);
+        column.AddChild(_fireRow);
 
         _tameRow = new HBoxContainer { Visible = false };
         _tameRow.AddThemeConstantOverride("separation", 4);
@@ -2601,6 +2618,19 @@ public partial class Hud : CanvasLayer
             : "Curse of ruin  [Ctrl+R]");
     }
 
+    /// <summary>The auto-cast switch: shown with casters selected that auto-cast can cast for; says whether they do.</summary>
+    private void RefreshAutoCast()
+    {
+        var casters = _control.OwnAutoCasters();
+        _autoCastButton.Visible = casters.Count > 0;
+        if (casters.Count == 0) return;
+        int on = 0;
+        foreach (int id in casters)
+            if (_sim.Units.AutoCast[_sim.Units.IndexOf(id)]) on++;
+        string state = on == casters.Count ? "on" : on == 0 ? "off" : $"{on} of {casters.Count}";
+        _autoCastButton.Text = KeyBindings.Keys($"Auto-cast: {state} [J]");
+    }
+
     /// <summary>
     /// The Rune of warding button: shown with runesmiths that can carve runes selected, greyed out with the seconds left
     /// until the first is ready, or the mana it needs.
@@ -2856,6 +2886,7 @@ public partial class Hud : CanvasLayer
         RefreshSlumber();
         RefreshCurse();
         RefreshWard();
+        RefreshAutoCast();
         RefreshCaveIn();
         RefreshFairyPath();
         RefreshSabotage();
@@ -2868,6 +2899,7 @@ public partial class Hud : CanvasLayer
         _prospectButton.Visible = _control.OwnProspectors().Count > 0 || _control.Tool == PlayerControl.ToolMode.Prospect;
         _prospectButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Prospect);
         _kindleButton.Visible = _control.OwnKindlers().Count > 0 || _control.Tool == PlayerControl.ToolMode.Kindle;
+        _fireRow.Visible = _kindleButton.Visible || _autoCastButton.Visible;
         _kindleButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Kindle);
         RefreshEvolveRows();
         RefreshTaming();

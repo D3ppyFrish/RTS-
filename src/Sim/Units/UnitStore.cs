@@ -376,6 +376,11 @@ public sealed class UnitStore
     /// </summary>
     public bool[] Held = Array.Empty<bool>();
     /// <summary>
+    /// Auto-cast: automation casts its targeted spells for it at good moments (see <c>AutomationSystem.AutoCast.cs</c>).
+    /// Trained units take their player's default (<see cref="Economy.PlayerEconomy.AutoCast"/>).
+    /// </summary>
+    public bool[] AutoCast = Array.Empty<bool>();
+    /// <summary>
     /// Its priority list (see <see cref="Automation.WorkPriorities"/>), or
     /// <see cref="Automation.WorkPriorities.UseDefault"/> to follow its player's default list.
     /// </summary>
@@ -688,7 +693,7 @@ public sealed class UnitStore
         Stance[i] = UnitStance.Aggressive;
         LastFight[i] = 0;
         Mending[i] = Fix64.Zero;
-        Auto[i] = Held[i] = false;
+        Auto[i] = Held[i] = AutoCast[i] = false;
         Priorities[i] = 0;
         Xp[i] = 0;
         Subdued[i] = false;
@@ -815,7 +820,7 @@ public sealed class UnitStore
             Mix(PatrolX[i]); Mix(PatrolZ[i]); Mix(PatrolY[i]); Mix(PatrolState[i]); Mix(AreaX[i]); Mix(AreaZ[i]); Mix(GuardUnit[i]); Mix(GuardBuilding[i]);
             Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw);
-            Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix((long)Priorities[i]);
+            Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
             for (int p = 0; p < Body.Parts; p++)
                 Mix(Wounds[i * Body.Parts + p] | ExtraArmour[i * Body.Parts + p] << 8 | BleedLeft[i * Body.Parts + p] << 16);
@@ -856,7 +861,7 @@ public sealed class UnitStore
         Cooldown[to] = Cooldown[from]; Morale[to] = Morale[from]; Rout[to] = Rout[from];
         ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from];
-        Auto[to] = Auto[from]; Held[to] = Held[from]; Priorities[to] = Priorities[from];
+        Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
         Xp[to] = Xp[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
         Array.Copy(ExtraArmour, from * Body.Parts, ExtraArmour, to * Body.Parts, Body.Parts);
@@ -901,7 +906,7 @@ public sealed class UnitStore
         Array.Resize(ref BreachFor, capacity);
         Array.Resize(ref LosBlocked, capacity); Array.Resize(ref Stance, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
-        Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref Priorities, capacity);
+        Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
         Array.Resize(ref Xp, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
         Array.Resize(ref Relic, capacity);
         Array.Resize(ref Aboard, capacity);
