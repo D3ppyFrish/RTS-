@@ -159,6 +159,22 @@ public static partial class UnitModels
             .Box(-8, 1, 12, -5, 1, 12, Bone).Box(-7, 1, 14, -7, 1, 16, Bone).Box(0, 1, 13, 2, 1, 13, Bone)
             .Box(-10, 1, 6, -10, 1, 9, Bone),
 
+        // The hydra: a great wallow trampled into the swamp's mud, a dark pool in its middle where it sleeps, reeds round
+        // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.
+        "hydra" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-9, 0, -8, 8, 0, 8, MudWet)
+            .Box(-6, 0, -5, 5, 0, 5, BogPool)                                                  // the pool it sleeps in
+            .Box(-12, 1, -12, -9, 2, 12, BogMud).Box(9, 1, -12, 11, 2, 12, BogMud)              // the churned rim
+            .Box(-12, 1, -12, 11, 2, -10, BogMud)
+            .Box(-12, 3, -11, -12, 12, -11, Reed).Box(-11, 3, -4, -11, 10, -4, Reed).Box(-12, 3, 6, -12, 11, 6, Reed)
+            .Box(11, 3, -10, 11, 13, -10, Reed).Box(10, 3, 0, 10, 9, 0, Reed).Box(11, 3, 9, 11, 12, 9, Reed)
+            .Box(-12, 13, -11, -12, 14, -11, Hide).Box(11, 14, -10, 11, 15, -10, Hide)          // bulrush heads
+            .Box(6, 1, 9, 6, 5, 13, BarkDark).Box(6, 3, 11, 6, 3, 11, Wood)                    // a broken cart wheel
+            .Box(-8, 1, 9, -6, 3, 11, Iron).Box(-7, 4, 10, -7, 4, 10, Iron)                     // a fallen town bell
+            .Box(-3, 1, 10, -1, 1, 12, Gold).Box(2, 1, 11, 3, 1, 11, Gold).Box(-10, 3, -1, -10, 3, 0, Gold) // spilled gold
+            .Box(8, 3, -6, 8, 5, -4, CrabShell).Box(-10, 3, 2, -10, 5, 4, MerScale)                     // shields of every colour
+            .Box(3, 1, -9, 6, 1, -9, Bone).Box(-6, 1, -8, -6, 1, -6, Bone),
+
         _ => null,
     };
 }

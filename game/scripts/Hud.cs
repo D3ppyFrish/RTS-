@@ -4066,6 +4066,15 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.Any(l => l.Sleeping && l.Pack.Contains(u.Id[i]))) heals += " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs)
+            if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
+                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                {
+                    Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
+                    Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
+                    Rts.Sim.Units.RampageState.Ravaging => " (smashing a town)",
+                    Rts.Sim.Units.RampageState.Returning => " (going home to its lair)",
+                    _ => " (resting in its lair)",
+                };
             else if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills

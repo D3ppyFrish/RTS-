@@ -431,6 +431,7 @@ public sealed class Simulation
             Monsters.PlaceHerds();
             Bands.Place();
             Monsters.PlaceRaiders();
+            Monsters.PlaceRoamers();
         }
         return towns;
     }
