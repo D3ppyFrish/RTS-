@@ -273,8 +273,13 @@ public static partial class LowPolyBuildings
     private static bool Inside(ref Chunk c, int x, int y, int z, int d)
     {
         int nx = x + DX(d), nz = z + DZ(d);
-        for (int k = 0; k <= 1 && y + k >= 0; k++)
-            if (c.At(nx, y - k, nz) == BlockType.Floor) return true;
+        // Down through the open room (as far as the chunk's copy reaches) to its floor.
+        for (int k = 0; k <= 6 && y - k >= -1; k++)
+        {
+            var b = c.At(nx, y - k, nz);
+            if (b == BlockType.Floor) return true;
+            if (b != BlockType.Air) return false;
+        }
         return false;
     }
 
@@ -302,7 +307,11 @@ public static partial class LowPolyBuildings
             int gu = d < 2 ? wz : wx;
             // A window where the voxel look has one: a middle course with wall either side, every other block.
             var (ta, tb) = d < 2 ? (4, 5) : (0, 1);
-            bool window = open == 1 && below && c.At(x, y + 1, z) == BlockType.Planks && BlockInfo.IsSolid(c.At(x, y - 1, z))
+            // In a building's wall the room's side is open too: only the sides open to the outside count.
+            int outside = 0;
+            foreach (int e in Sides)
+                if (!c.Solid(x + DX(e), y, z + DZ(e)) && !Inside(ref c, x, y, z, e)) outside++;
+            bool window = (open == 1 || outside == 1) && below && c.At(x, y + 1, z) == BlockType.Planks && BlockInfo.IsSolid(c.At(x, y - 1, z))
                 && c.At(x + DX(ta), y, z + DZ(ta)) == BlockType.Planks && c.At(x + DX(tb), y, z + DZ(tb)) == BlockType.Planks
                 && ((gu + wy) & 1) == 0;
             if (window)
