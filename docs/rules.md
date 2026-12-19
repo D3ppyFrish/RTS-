@@ -448,8 +448,11 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   Exploring (`ExploreCommand`): it walks to the nearest point of an 8-column grid its player has never seen,
   turning off to the next as soon as it sees the one it heads for, until every point is seen; then the order
   ends. It never stops to fight, and keeps away from known danger: it never heads for a point within 12
-  columns of an enemy soldier its player sees, the one that just hit it, or an enemy tower on ground its
-  player has seen, and every 8 ticks on its way it turns off if danger has come that near its goal. With only
+  columns of an enemy soldier its player sees, the one that just hit it, an enemy tower on ground its
+  player has seen, or the den of a lair of fighting monsters its player has found and not cleared, and every 8
+  ticks on its way it turns off if danger has come that near its goal. Chased (hit, or an enemy that can fight
+  is going for it within 8 columns), it runs 20 columns straight away from the chaser, looking again every 8
+  ticks, and explores on once nothing chases it. With only
   dangerous ground left to see, it stands and looks again every 3 seconds. A point it ends its walk short of,
   still unseen, is given up for good, for its player. With the fog of war off there is nothing to explore.
   Patrolling an area (`PatrolAreaCommand`, two corners): it walks rounds of the area's corners and the middles
@@ -4918,6 +4921,13 @@ then what the fighting units of each kind of barracks the player has built need,
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
 to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
+**Scout reports** (`src/Sim/EventLog.Sightings.cs`): once a second, each player hears of what their units came
+upon for the first time, once each (a `Sighted` event, shown as a gold "Scouts found ..." alert): a hostile
+rival's town hall on ground they have seen (not one hidden from them), the den of a lair of monsters that fight
+(not a deer herd; the hydra's as a boss lair), and a city-state town they do not hold. What a player sees on the
+first tick (their own start) is known already and not reported. While any of a player's units explores, every
+10 seconds the best town site they know of (see Town sites) is reported too, if it lies at least 32 columns
+from every site reported to them before. `ScoutReportTests` checks it.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
 `EconomySystem.IdleBuildings` (issue #448) lists a player's buildings that train units and stand idle: finished,

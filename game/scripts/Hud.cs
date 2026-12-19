@@ -1065,7 +1065,8 @@ public partial class Hud : CanvasLayer
         _exploreButton = MakeToolButton("Explore  [F9]");
         _exploreButton.Name = "explore";
         _exploreButton.TooltipText = "The selected soldiers explore on their own: they walk to ground you have never seen, one place after " +
-                                     "another, keep away from enemies you know of and never stop to fight. They leave the army (F2) and are " +
+                                     "another, keep away from enemies and lairs you know of, run from whatever chases them and never stop to fight. " +
+                                     "Each enemy town, lair and city-state they find shows as an alert. They leave the army (F2) and are " +
                                      "selected with the Scouts button (Ctrl+F2). Press again to stop them.";
         _exploreButton.Toggled += _ => _control.ToggleExplore();
         _exploreButton.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

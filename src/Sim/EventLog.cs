@@ -170,6 +170,28 @@ public enum GameEventKind : byte
     /// storage it is going for, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
     /// </summary>
     BossRampage,
+    /// <summary>
+    /// The player's units came upon something worth knowing for the first time (a scout report, see
+    /// EventLog.Sightings.cs): <see cref="GameEvent.Detail"/> is its <see cref="Sighting"/> kind, (x, y, z) where it is,
+    /// <see cref="GameEvent.Subject"/> its id (building, lair or town; the site's score for a town site) and
+    /// <see cref="GameEvent.Def"/> its type (building type, monster unit type, city-state; -1 for a town site).
+    /// </summary>
+    Sighted,
+}
+
+/// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
+public enum Sighting
+{
+    /// <summary>A rival's town hall.</summary>
+    EnemyTown,
+    /// <summary>A monster lair.</summary>
+    Lair,
+    /// <summary>A roaming boss's lair (the hydra's).</summary>
+    BossLair,
+    /// <summary>A city-state town.</summary>
+    CityState,
+    /// <summary>A good place for a new town (see <see cref="Automation.TownSites"/>), found by exploring scouts.</summary>
+    TownSite,
 }
 
 /// <summary>
@@ -192,7 +214,7 @@ public readonly record struct GameEvent(long Seq, long Tick, int Player, GameEve
 /// every tick: one that is gone or has changed hands tells its old owner, and the player who took it (or
 /// last hit it).
 /// </summary>
-public sealed class EventLog
+public sealed partial class EventLog
 {
     public const int Capacity = 256;
     /// <summary>Columns: an attack this close to a recent one is the same fight.</summary>
@@ -413,6 +435,7 @@ public sealed class EventLog
         }
         _halls.Clear();
         foreach (var (id, hall) in seen) _halls[id] = hall;
+        StepSightings();
         // Forget attackers of buildings that are gone.
         if (_lastAttacker.Count > 0 && _sim.Tick % Simulation.TicksPerSecond == 0)
         {

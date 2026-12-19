@@ -32,6 +32,8 @@ public partial class Alerts : VBoxContainer
     private static readonly Color ResearchColour = new(0.22f, 0.36f, 0.62f);
     /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
+    // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
+    private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
 
     private sealed class Alert
     {
@@ -312,6 +314,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
             GameEventKind.LairRaid => ($"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
+            GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
             _ => (null, Hud.PlainColour),
@@ -330,6 +333,23 @@ public partial class Alerts : VBoxContainer
     }
 
     private string GreatWork(GameEvent e) => e.Def >= 0 ? _sim.Content.Buildings[e.Def].Name : "great work";
+
+    /// <summary>A scout report: what your units came upon.</summary>
+    private string Sighted(GameEvent e)
+    {
+        var content = _sim.Content;
+        return (Sighting)e.Detail switch
+        {
+            Sighting.EnemyTown => _sim.Buildings.Get(e.Subject) is { } hall
+                ? $"Scouts found an enemy town: the {Faction(hall.Owner)}"
+                : "Scouts found an enemy town",
+            Sighting.Lair => $"Scouts found a {Lower(content.Units[e.Def].Name)} lair",
+            Sighting.BossLair => $"Scouts found the {Lower(content.Units[e.Def].Name)}'s lair: keep clear until you are strong",
+            Sighting.CityState => $"Scouts found the {Lower(content.CityStates[e.Def].Name)}",
+            Sighting.TownSite => "Scouts found good ground for a new town",
+            _ => "Scouts found something",
+        };
+    }
 
     private string Faction(int player) => _sim.Economy.Player(player).Faction.Name;
 
