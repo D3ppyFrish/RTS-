@@ -131,4 +131,20 @@ public sealed class CityStateDef
     /// <c>EconomySystem.StepQuarry</c>.
     /// </summary>
     public int FishingBonus { get; init; }
+
+    /// <summary>
+    /// What the town's merchants ask for in their orders, one picked at a time (see <c>CityStateSystem.Orders.cs</c>);
+    /// empty for a town that posts none.
+    /// </summary>
+    public IReadOnlyList<TownWant> Wants { get; init; } = Array.Empty<TownWant>();
+    /// <summary>Ticks from the match start, and from each order filled or run out, until the town posts its next order.</summary>
+    public int OrderEveryTicks { get; init; } = 240 * Simulation.TicksPerSecond;
+    /// <summary>Ticks an order stands before it runs out unfilled.</summary>
+    public int OrderTicks { get; init; } = 150 * Simulation.TicksPerSecond;
 }
+
+/// <summary>
+/// One thing a city-state's merchants may order (<see cref="CityStateDef.Wants"/>): <paramref name="Amount"/> of the
+/// good, brought by caravans, for <paramref name="Gold"/> gold to the first player to bring it all.
+/// </summary>
+public readonly record struct TownWant(Good Good, int Amount, int Gold);

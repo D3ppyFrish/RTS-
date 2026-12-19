@@ -4552,9 +4552,20 @@ public partial class Hud : CanvasLayer
                 ? $"Its people drive the fish to your nets: your fishing huts bring in {def.FishingBonus}% more food"
                 : $"Its people drive the fish to its holder's nets: their fishing huts bring in {def.FishingBonus}% more food") + "\n"
             : "";
+        string order = "";
+        if (town.HasOrder)
+        {
+            var want = town.Want;
+            int brought = town.BroughtBy(player), coming = _sim.Economy.OrderOnTheWay(player, town);
+            order = $"Order: {want.Amount} {Goods.Name(want.Good).ToLowerInvariant()} for {want.Gold} gold to the first to bring it all, " +
+                    $"{Seconds(town.OrderTimer)} left: you have brought {brought}" + (coming > 0 ? $" ({coming} on the way)" : "") +
+                    "; your caravans trading here bring it while you can spare it\n";
+        }
+        else if (def.Wants.Count > 0)
+            order = $"Next order in {Seconds(town.OrderTimer)}\n";
         return $"{def.Name}   (city-state)   {HolderText(town, player)}\n" +
                $"{totemText}   {guards}\n" +
-               take + "\n" + watch + fishing + tribute +
+               take + "\n" + watch + fishing + tribute + order +
                $"Caravans bring {def.Load} {Goods.Name(def.Buys).ToLowerInvariant()} and get {def.Price} {Goods.Name(def.Sells).ToLowerInvariant()} " +
                $"per 100 blocks from your storage ({def.HolderBonus}% more for its holder): {trading} of yours trading here\n" +
                $"Mercenaries for its holder: {town.Ready} of {def.Pool} ready{refill}";
