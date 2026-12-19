@@ -843,6 +843,21 @@ public partial class DetailedUnits
         return new Quaternion(c.X, c.Y, c.Z, w).Normalized();
     }
 
+    /// <summary>
+    /// Where the far end of the thing in unit <paramref name="id"/>'s weapon hand is as drawn this frame (the head of a
+    /// staff, the point of a sword); false for a unit not drawn rigged this frame, or with nothing in its hand.
+    /// </summary>
+    public bool WeaponTip(int id, out Vector3 tip)
+    {
+        if (_puppets.TryGetValue(id, out var puppet) && puppet.TipFrame == _frameNo)
+        {
+            tip = puppet.Tip;
+            return true;
+        }
+        tip = default;
+        return false;
+    }
+
     /// <summary>Draws a rigged unit (see <see cref="Add"/>).</summary>
     private void AddSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
     {
@@ -881,6 +896,8 @@ public partial class DetailedUnits
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
         PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade);
+        if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
+            (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
         // The streak its weapon leaves as it cuts, for those seen close enough to tell.
         if (!again && Streaks && level.Skinned && sk.Item[sk.Weapon] == Held.Rod && blade != Vector3.Zero)
             Streaking(puppet, in m, grip, blade, sk.ItemReach[sk.Weapon], sk.Height, fresh);

@@ -209,7 +209,17 @@ the camera there; right click to send the selected units there keeping their sha
 them, as on open ground. The land is redrawn a few rows a frame, so digging, building and the fog show within a
 fraction of a second.
 Hurt and selected units and damaged buildings have a health bar; arrows, blasts and blows are drawn as
-they land, units that have broken and are running away have a white ring under them, and your units
+they fly and land, each in its own look: an arrow, a crossbow bolt, a dart, a throwing star, a sling stone
+and a harpoon are shafts and stones that leave a faint streak and stand quivering in what they miss into; a
+spitter's gob of acid drips and leaves the ground fizzing; a mage gathers light at the head of the staff, lets
+it go as a glowing orb with a trail and it bursts in a flash, a ring running out over the ground as far as it
+hurts, sparks and a glow that lingers (violet for the Settlers' mages, fire and smoke for the Orcs', gold
+runes for a runesmith, water for a marsh shaman, pink stars for an enchanter, frost for a seer; a druid's
+bolt sheds leaves and a shadow caster's is a knot of dark that draws in on its mark); a boulder and a giant's
+fist throw up dust and broken stone, a keg and a cannonball go up in fire and smoke; a blow that wounds throws
+blood the way it went (chips off a thing of stone) and one stopped by a shield throws sparks; the brightest
+flashes light the ground and the units round them for a moment. Units that have broken and are running away
+have a white ring under them, and your units
 that can evolve, and your beaten monsters, a gold one. Each kind of monster's lair has a den of its own
 look with its pack around it, so you can tell from afar what lives there: the wolves' rock mound, the boar's
 muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
