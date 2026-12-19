@@ -227,6 +227,7 @@ public partial class Main : Node3D
     private CombatRenderer _combatRenderer = null!;
     private BloodRenderer _bloodRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
+    private GrappleRenderer _grappleRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
@@ -737,6 +738,9 @@ public partial class Main : Node3D
         _wakeRenderer = new WakeRenderer();
         _match.AddChild(_wakeRenderer);
         _wakeRenderer.Init(_sim, _fog);
+        _grappleRenderer = new GrappleRenderer();
+        _match.AddChild(_grappleRenderer);
+        _grappleRenderer.Init(_sim, _fog);
         _corruptionRenderer = new CorruptionRenderer();
         _match.AddChild(_corruptionRenderer);
         _corruptionRenderer.Init(_sim, _fog);
@@ -935,6 +939,7 @@ public partial class Main : Node3D
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
+        _grappleRenderer.UpdateFrame(alpha);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();

@@ -362,6 +362,7 @@ public sealed partial class CombatSystem
         StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
+        StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);

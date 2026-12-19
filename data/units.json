@@ -458,7 +458,7 @@
   // A ship sails open water and carries units across it (role boat, "seats" in the data; the harbor concept art). It is
   // built at a dock on the shore, never sets foot on land, and does not fight; those it carries go down with it.
   { "id": "ship", "name": "Ship", "role": "boat",
-    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Bridges and ice stop it, and whoever is aboard goes down with it.",
+    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Right-click an enemy boat to grapple it: it is held fast and your melee soldiers aboard cross over to take it. Bridges and ice stop it, and whoever is aboard goes down with it.",
     "speed": 5, "hp": 260, "model": "ship", "seats": 10, "sight": 10, "machine": true, "cover": 50, "weakTo": { "boat": 100 },
     "armor": { "head": 3, "torso": 3, "arms": 3, "legs": 3 },
     "cost": { "food": 20, "wood": 60, "planks": 40 }, "trainTime": 30, "trainedAt": "dock", "start": false },
@@ -473,7 +473,7 @@
   // ships goods between its owner's docks, carries a few soldiers, and its deck crossbow raids other small boats,
   // taking half of what a boat it sinks was carrying. Boats take double from other boats' shots (weakTo boat). First guesses.
   { "id": "schooner", "name": "Schooner", "role": "boat", "model": "schooner",
-    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers. Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
+    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers, who board an enemy boat it grapples (right-click one). Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
     "speed": 7, "hp": 140, "seats": 4, "carry": 40, "sight": 11, "machine": true, "cover": 25,
     "damage": 8, "attackTime": 1.5, "range": 7, "attack": "pierce", "weakTo": { "boat": 100 },
     "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 },

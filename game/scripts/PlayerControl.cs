@@ -783,6 +783,20 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (target > 0 && IsBoat(target) && _sim.Truces.Hostile(LocalPlayer, OwnerOf(target)))
+        {
+            // An enemy boat: your ships and schooners grapple it and send their melee soldiers over to take it.
+            var u = _sim.Units;
+            var grapplers = own.FindAll(id => id != target && IsBoat(id) && _sim.Content.Units[u.Def[u.IndexOf(id)]].Seats > 0);
+            if (grapplers.Count > 0)
+            {
+                int t = u.IndexOf(target);
+                _sim.Schedule(_sim.Tick, new GrappleCommand(LocalPlayer, grapplers.ToArray(), target));
+                _rings.ShowMarker(new Vector3(u.X[t].ToFloat(), u.Y[t], u.Z[t].ToFloat()) * bs, SelectionRenderer.Other);
+                own.RemoveAll(grapplers.Contains);
+                if (own.Count == 0) return;
+            }
+        }
         if (target > 0 && OwnerOf(target) != LocalPlayer)
         {
             var u = _sim.Units;
@@ -4550,6 +4564,9 @@ public partial class PlayerControl : Node
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
+               $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
+               $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +
+               $"boarders_crossed={_sim.Boats.BoardersCrossed} deck_blows={_sim.Combat.DeckBlows} boats_taken={_sim.Boats.BoatsTaken} " +
                $"ship_at={Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat).Select(i => $"{u.X[i].FloorToInt()},{u.Z[i].FloorToInt()}").FirstOrDefault() ?? "none"} " +
                $"fishing_boats={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsFisher)} " +
                $"boats_fishing={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Fish && u.Phase[i] == JobPhase.Working)} " +

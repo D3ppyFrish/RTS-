@@ -208,6 +208,12 @@ public enum UnitJob : byte
     /// ToStore heads for JobTarget, ToWork for JobStore.
     /// </summary>
     Ship,
+    /// <summary>
+    /// A boat with seats grapples the enemy boat <see cref="UnitStore.JobTarget"/> (see <see cref="GrappleCommand"/>,
+    /// BoatSystem.Grapple.cs): it sails alongside, throws its grapples and holds it fast while its melee soldiers cross
+    /// over to take it. <see cref="UnitStore.JobX"/> counts the ticks the grapples have held, JobRetry its tries to close.
+    /// </summary>
+    Grapple,
 }
 
 /// <summary>Where a unit is in its job's cycle.</summary>

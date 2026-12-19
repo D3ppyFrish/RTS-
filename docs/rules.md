@@ -344,6 +344,24 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   back from the deck. **Whoever is aboard a ship that is sunk goes down with it.**
 - **Putting ashore** (`UnloadCommand`, the Put ashore button, or a right-click on land): everyone aboard steps off
   onto the ground within 2 columns of the ship, nearest first, a few to a column, and stands there.
+- **Boarding actions** (`GrappleCommand`, a right-click on an enemy boat with your ships or schooners selected;
+  `UnitJob.Grapple`, `BoatSystem.Grapple.cs`, `CombatSystem.Boarding.cs`, `GrappleTests`): a boat with seats closes on
+  the enemy boat, following it, to the water 5 columns off its side nearer it, across the way it faces (else the other
+  side, else as near it as it gets; it gives up after 30 stops short of it). Alongside (no more than 2 blocks before
+  or behind it and 6 off its side, or within 2.5 blocks whichever way, and a level) it swings round to face the way the
+  enemy faces, and throws its grapples: after
+  2 seconds they hold, and from then on **the enemy boat is held fast** (it does not sail) while the grappler lies
+  alongside. Then the **melee fighters** aboard the grappler (anyone who fights and is not ranged, a machine or a boat)
+  **cross onto the enemy deck**, as many as it has seats (enemy boarders already there count); archers and the like stay
+  and shoot from their own deck. On a deck that carries both sides each melee fighter strikes the nearest enemy on it
+  whenever it is ready to strike, with its ordinary blows, wherever on the deck they stand (`CombatSystem.DeckFoe`); it
+  never strikes faster than it would on land. A boat with boarders aboard and **none of its own crew left alive is
+  taken**: it is the boarders' owner's, with whatever it carries (a schooner's cargo, a fishing boat's catch), and the
+  boarders are its crew (alerts: "Your boarders took an enemy ship", "Your ship was taken by boarders"). A boat with no
+  seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
+  hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
+  ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
+  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
