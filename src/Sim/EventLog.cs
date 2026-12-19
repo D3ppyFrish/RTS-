@@ -158,6 +158,13 @@ public enum GameEventKind : byte
     /// unit type and <see cref="GameEvent.Detail"/> how many raiders come.
     /// </summary>
     LairRaid,
+    /// <summary>
+    /// The player's boarders took an enemy boat (see BoatSystem.Grapple.cs). (x, y, z) is where it lies,
+    /// <see cref="GameEvent.Subject"/> the boat, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BoatTaken,
+    /// <summary>The player's boat was taken by enemy boarders. As <see cref="BoatTaken"/>.</summary>
+    BoatLost,
 }
 
 /// <summary>
@@ -253,6 +260,14 @@ public sealed class EventLog
     {
         Add(player, GameEventKind.TownConquered, town.X, town.Y, town.Z, town.Id, town.Def.Index);
         if (old >= 0 && old != player) Add(old, GameEventKind.TownLost, town.X, town.Y, town.Z, town.Id, town.Def.Index);
+    }
+
+    internal void BoatTaken(int boat, int player, int old)
+    {
+        var u = _sim.Units;
+        int x = u.X[boat].FloorToInt(), z = u.Z[boat].FloorToInt();
+        Add(player, GameEventKind.BoatTaken, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
+        if (old >= 0 && old != player) Add(old, GameEventKind.BoatLost, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
     }
 
     internal void TollUnpaid(CityState town, int player, int unit) =>
