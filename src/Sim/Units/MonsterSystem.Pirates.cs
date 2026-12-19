@@ -48,6 +48,11 @@ public sealed class Cove
     public long RaidEnds { get; internal set; }
     /// <summary>The tick the boarding party stops waiting for whoever is not aboard yet.</summary>
     internal long BoardBy;
+    /// <summary>
+    /// The crew and the ship have come: a cove placed with the map is manned at its first step, so that the units
+    /// spawned while a match is set up (a test-mode battle, say) keep the ids they would have without pirates.
+    /// </summary>
+    public bool Manned { get; internal set; }
     /// <summary>The boat (a unit id) the ship hunts now, or 0.</summary>
     public int TargetBoat { get; internal set; }
     /// <summary>The storage building (an id) the raiders are landed at or go for now, or 0.</summary>
@@ -146,7 +151,7 @@ public sealed partial class MonsterSystem
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                 if (t < WildTries && _sim.Map.BiomeAt(x, z) != monster.Lair.Biome) continue;
                 if (!WildSiteFits(x, z) || NearHerd(x, z) || !CoveSite(x, z, out int bx, out int bz)) continue;
-                if (PlaceCove(monster, x, z, bx, bz) is { } lair) placed.Add(lair);
+                if (PlaceCove(monster, x, z, bx, bz, man: false) is { } lair) placed.Add(lair);
                 break;
             }
         }
@@ -187,16 +192,36 @@ public sealed partial class MonsterSystem
 
     /// <summary>
     /// A pirate cove of the monster with its den at (x, z) and its ship at the berth (bx, bz) (see <see cref="Place"/>);
-    /// null if the lair cannot go there.
+    /// null if the lair cannot go there. Its pack and ship come at once, or with <paramref name="man"/> false at the
+    /// cove's first step (see <see cref="Cove.Manned"/>).
     /// </summary>
-    public Lair? PlaceCove(UnitDef monster, int x, int z, int bx, int bz)
+    public Lair? PlaceCove(UnitDef monster, int x, int z, int bx, int bz, bool man = true)
     {
-        if (monster.Lair?.Sea is not { } sea) throw new ArgumentException($"'{monster.Id}' keeps no cove", nameof(monster));
-        if (Place(monster, x, z) is not { } lair) return null;
+        if (monster.Lair?.Sea is null) throw new ArgumentException($"'{monster.Id}' keeps no cove", nameof(monster));
+        if (Place(monster, x, z, pack: false) is not { } lair) return null;
+        var sea = monster.Lair.Sea;
         var cove = new Cove(lair.Id, bx, bz) { NextRaid = Math.Max(_sim.Tick + sea.EveryTicks, sea.FirstTicks) };
         _coves.Add(cove);
-        LaunchShip(cove, sea);
+        if (man) Man(cove, lair);
         return lair;
+    }
+
+    // The cove's pack round its den (as Place puts a lair's) and its ship at the berth.
+    private void Man(Cove cove, Lair lair)
+    {
+        var def = lair.Monster.Lair!;
+        foreach (var (ox, oz) in PackSpots)
+        {
+            if (lair.PackIds.Count == def.Pack) break;
+            int px = lair.X + ox, pz = lair.Z + oz;
+            if (!World.InBounds(px, 0, pz)) continue;
+            int py = Walk.GroundLevel(World, px, pz);
+            if (py < 0 || Math.Abs(py - lair.Y) > GuardHeight) continue;
+            int id = _sim.SpawnUnit(Simulation.WildPlayer, lair.Monster.Id, px, pz, py);
+            if (id > 0) lair.PackIds.Add(id);
+        }
+        LaunchShip(cove, def.Sea!);
+        cove.Manned = true;
     }
 
     /// <summary>Seconds after it is called (in test mode) that a docked cove's ship sets out, if it has the crew and prey for it.</summary>
@@ -231,6 +256,12 @@ public sealed partial class MonsterSystem
 
     private void StepCove(Cove cove, Lair lair)
     {
+        if (!cove.Manned)
+        {
+            if (lair.Cleared) cove.Manned = true; // taken before its crew came: given up as any other
+            else Man(cove, lair);
+            return;
+        }
         var u = U;
         var sea = lair.Monster.Lair!.Sea!;
         long tick = _sim.Tick;
@@ -597,7 +628,7 @@ public sealed partial class MonsterSystem
         foreach (var c in _coves)
         {
             mix(c.Lair); mix(c.BerthX); mix(c.BerthZ); mix(c.Ship); mix((int)c.State); mix(c.NextRaid); mix(c.NextShip);
-            mix(c.RaidEnds); mix(c.BoardBy); mix(c.TargetBoat); mix(c.TargetStore); mix(c.Raids); mix(c.Done ? 1 : 0); mix(c.Stuck);
+            mix(c.RaidEnds); mix(c.BoardBy); mix(c.TargetBoat); mix(c.TargetStore); mix(c.Raids); mix(c.Done ? 1 : 0); mix(c.Stuck); mix(c.Manned ? 1 : 0);
         }
     }
 }

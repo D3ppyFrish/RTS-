@@ -55,6 +55,8 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" cove_state)" = "docked" ] || fail "the sloop is not at its berth: $(field "${UI[0]}" cove_state)"
 [ "$(field "${UI[1]}" coves)" -ge 2 ] || fail "the test panel put down no cove"
 UI[1]="${UI[2]}"
-case "$(field "${UI[1]}" cove_state)" in hunting|returning|boarding) ;; *) fail "the sloop did not set out: $(field "${UI[1]}" cove_state)";; esac
+# Out after the boat, or back already with its catch (a raid done).
+state="$(field "${UI[1]}" cove_state)"
+case "$state" in hunting|returning|boarding) ;; *) [ "$(field "${UI[1]}" cove_raids)" -ge 1 ] || fail "the sloop did not set out: $state";; esac
 [ -f "$OUT/ui-pirate-cove.png" ] && [ -f "$OUT/ui-pirate-raid.png" ] || fail "missing screenshots"
 echo "UI pirate screenshot test OK: $OUT"

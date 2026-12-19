@@ -823,7 +823,7 @@ public sealed partial class MonsterSystem
     /// the levels nearest it rather than on the highest ground (under the dusk tree's branches, say). Null if
     /// there is no ground at (x, z).
     /// </summary>
-    public Lair? Place(UnitDef monster, int x, int z, int near = -1)
+    public Lair? Place(UnitDef monster, int x, int z, int near = -1, bool pack = true)
     {
         if (monster.Lair is not { } def) throw new ArgumentException($"'{monster.Id}' keeps no lair", nameof(monster));
         if (!World.InBounds(x, 0, z)) return null;
@@ -843,7 +843,7 @@ public sealed partial class MonsterSystem
         }
         foreach (var (ox, oz) in PackSpots)
         {
-            if (lair.PackIds.Count == def.Pack) break;
+            if (!pack || lair.PackIds.Count == def.Pack) break;
             int px = x + ox, pz = z + oz;
             if (!World.InBounds(px, 0, pz)) continue;
             int py = Ground(px, pz);

@@ -124,12 +124,21 @@ public class PirateTests
         sim.SpawnLairs();
         sim.SpawnCities();
         Assert.NotEmpty(sim.Monsters.Coves);
+        // The crews come at the coves' first step, after whatever else is put down while the match is set up.
+        int setUp = sim.SpawnUnit(Settlers, "spearman", map.Starts[0].X, map.Starts[0].Z);
+        Assert.All(sim.Monsters.Coves, c => Assert.False(c.Manned));
+        Assert.All(sim.Monsters.Coves, c => Assert.Equal(0, c.Ship));
+        for (int t = 0; t < Simulation.TicksPerSecond; t++) sim.Step();
         foreach (var cove in sim.Monsters.Coves)
         {
             var lair = sim.Monsters.GetLair(cove.Lair)!;
             Assert.Equal("pirate", lair.Monster.Id);
+            Assert.True(cove.Manned);
             Assert.True(sim.Boats.Navigable(cove.BerthX, cove.BerthZ));
             Assert.True(Index(sim, cove.Ship) >= 0);
+            Assert.True(cove.Ship > setUp);
+            Assert.Equal(lair.Monster.Lair!.Pack, lair.Pack.Count);
+            Assert.All(lair.Pack, id => Assert.True(id > setUp));
             foreach (var s in map.Starts) Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap);
         }
     }

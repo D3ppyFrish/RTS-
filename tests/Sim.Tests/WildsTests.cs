@@ -156,7 +156,8 @@ public class WildsTests
         {
             var def = lair.Monster.Lair!;
             Assert.Equal(def.Biome, sim.Map.BiomeAt(lair.X, lair.Z));
-            Assert.Equal(def.Pack, lair.Pack.Count);
+            // A pirate cove's crew comes at its first step (see PirateTests).
+            Assert.Equal(def.Sea != null ? 0 : def.Pack, lair.Pack.Count);
             foreach (var s in sim.Map.Starts)
                 Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap, $"{lair.Monster.Id} lair near a start");
             foreach (var other in sim.Monsters.Lairs)
