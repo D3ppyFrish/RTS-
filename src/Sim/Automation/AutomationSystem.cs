@@ -202,6 +202,7 @@ public sealed partial class AutomationSystem
 
         StepEvolution();
         StepRebuild();
+        StepAutoCast(); // casters casting their spells on their own (AutomationSystem.AutoCast.cs)
 
         if (tick % CleanupTicks == 0) Cleanup();
     }

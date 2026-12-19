@@ -427,6 +427,25 @@ a pit's rim lands where it looks to. The half-size
 ground below is not built in this look. `--terrain=voxel` brings back the old look (half-size blocks
 near the camera), `--terrain=blocks` whole blocks everywhere.
 
+Trees, bushes and what grows on the ground go **low-poly** with it (`LowPolyFoliage`; `--plants=off` for voxel
+trees and bare ground). Trunks are six-sided posts through their blocks (`Trunks`, `Post`), flared at the foot,
+tapered at the top, fatter where wood stands side by side; crowns are one faceted clump per 4-block cell of the world
+the leaves fill (`Crowns`, `Blob`: an icosphere stretched to how far the leaves spread), pines a cone per cell
+(`Cone`), flat-shaded a facet at a time, lighter on top. Giant mushrooms keep a smoothed surface over their blocks
+(surface nets). However a tree is cut, felled or grown its shape follows the blocks. An orchard's fruit trees are a stout trunk under one round crown with red fruit on it, smaller as raiders cut it down, and saplings a stem with a tuft (`Orchards`); a felled tree's logs are eight-sided logs along their line with the cut wood at the ends (`Logs`). Blocks outside the chunks are drawn the same way (`LowPolyPieces`): a felled tree swinging down, a falling piece (its ground a rough faceted lump, `Rocks`; its trees and timber, stone and roofs as they stood) and the see-through ghosts of plans, sites and ruins, whose low-poly blocks still to come are drawn as `LowPolyBuildings` will draw them once built. The ground's vertices are
+drawn toward their neighbours, up and down as well as across, before they are nudged (`LowPolyMesher.BuildGround`),
+so a step of a block spreads into a gentle slope and steps across the block grid read as smooth banks; the land is
+smooth-shaded and coloured by vertex, so no block's square shows. It is worked out over `LowPolyMesher.Margin`
+blocks round the chunk (`ChunkRenderer.Build` copies that wider box), so chunks meet without seams. Low steps on
+grass stay green; only banks and cliffs show earth. Berry bushes are a leafy mound with red
+berries, herbs a pale clump with white flowers. Near the camera (`ChunkLod.Near` and closer) the ground gets cover
+fixed by world position: two to seven tufts of two-sided grass blades on every block of grass, anywhere on it, thicker and taller in meadows (`Meadow`, `Blade`), patches of flowers, reeds on
+shores and mud, pebbles and boulders on rock, scree and sand, sitting on the smoothed surface
+(`LowPolyMesher.TopAt`). None of it is in the rules: nothing blocks a unit. Grass, flowers, reeds and bushes sway at
+their tips (`GrassMark`, sway in UV.x) with normals tipped skyward so they are lit like the ground; crowns sway and
+turn see-through over units like leaves (`SmoothLeafMark`). The dusk tree, orchards and falling trees keep their
+voxel look.
+
 With `--terrain=voxel` the ground is drawn in **half-size blocks** (0.25 m) within 90 m of the camera, with every step of open
 natural ground split in two (`Rts.Sim.World.FineTerrain`): the top half of a ground block goes wherever
 the ground is nearer to lower ground than to higher ground, so a hillside climbs in quarter-metre steps
@@ -473,9 +492,16 @@ walls with a soffit under it. Timber walls get boards in three shades, corner po
 block, a sill and a top beam, and on the outside (not facing a room's floor) windows set back with shutters
 and glass that lights up at night. Doors are planks set back in a timber frame with iron bands. It is a look
 only, block by block, so a building still goes up course by course and is knocked apart block by block.
-Stone, walls, gates, towers, chimneys, ghosts and falling blocks keep the fine-voxel look for now.
+Stone and the defences are low-poly too (`LowPolyBuildings.Walls.cs`): house stone (`stone_brick`) is laid
+in courses of bevelled stones, with flagstones on top, arrow slits, slate roofs on its slopes, merlons on its
+battlements and chimney pots with a sooty flue; walls, gatehouses and stone towers (`rampart`) are paler
+masonry with a string course, a deck of flags half a block down and a merlon every other block, always one
+at a corner; a wooden wall's top is a deck of boards between board merlons with gaps to shoot through;
+barriers (`palisade`) are hewn stakes with pale points and a rope band; watchtowers (`trestle`) are a frame of
+posts, girts and braces with a railed deck and a ladder inside; gates are plank leaves set back between
+posts with iron bands and studs. Ghosts and falling blocks keep the fine-voxel look.
 `--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
-(with `LOOK=voxel` for the old look) photographs a row of houses by day and night.
+(with `LOOK=voxel` for the old look) photographs a row of houses and the defences by day and night.
 
 ### Detail prototype
 

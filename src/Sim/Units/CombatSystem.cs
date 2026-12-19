@@ -363,6 +363,7 @@ public sealed partial class CombatSystem
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
+        MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
@@ -907,6 +908,8 @@ public sealed partial class CombatSystem
         else
         {
             (gx, gz, gy) = (u.X[t].FloorToInt(), u.Z[t].FloorToInt(), u.Y[t]);
+            // A rider going for the enemy's archers rides round the soldiers in its way (CombatSystem.Tactics.cs).
+            if (FlankGoal(i, t, out int fx, out int fz)) (gx, gz, gy) = _sim.StandingGoal(fx, fz, u.Y[i]);
         }
         u.Order[i] = UnitOrder.Chase;
         u.OrderX[i] = gx;

@@ -135,7 +135,11 @@ public sealed class SandboxSystem
             if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r || (dx + dz) % 2 != 0) continue;
             int x = c.X + dx, z = c.Z + dz;
             if (!_sim.World.InBounds(x, 0, z)) continue;
-            if (_sim.SpawnUnit(c.Owner, def.Id, x, z) > 0) placed++;
+            int id = _sim.SpawnUnit(c.Owner, def.Id, x, z);
+            if (id <= 0) continue;
+            placed++;
+            // Casts its spells on its own as if trained (see AutomationSystem.AutoCast.cs).
+            if (_sim.Economy.HasPlayer(c.Owner)) _sim.Units.AutoCast[_sim.Units.IndexOf(id)] = _sim.Economy.Player(c.Owner).AutoCast;
         }
     }
 

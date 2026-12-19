@@ -448,8 +448,11 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   Exploring (`ExploreCommand`): it walks to the nearest point of an 8-column grid its player has never seen,
   turning off to the next as soon as it sees the one it heads for, until every point is seen; then the order
   ends. It never stops to fight, and keeps away from known danger: it never heads for a point within 12
-  columns of an enemy soldier its player sees, the one that just hit it, or an enemy tower on ground its
-  player has seen, and every 8 ticks on its way it turns off if danger has come that near its goal. With only
+  columns of an enemy soldier its player sees, the one that just hit it, an enemy tower on ground its
+  player has seen, or the den of a lair of fighting monsters its player has found and not cleared, and every 8
+  ticks on its way it turns off if danger has come that near its goal. Chased (hit, or an enemy that can fight
+  is going for it within 8 columns), it runs 20 columns straight away from the chaser, looking again every 8
+  ticks, and explores on once nothing chases it. With only
   dangerous ground left to see, it stands and looks again every 3 seconds. A point it ends its walk short of,
   still unseen, is given up for good, for its player. With the fog of war off there is nothing to explore.
   Patrolling an area (`PatrolAreaCommand`, two corners): it walks rounds of the area's corners and the middles
@@ -491,6 +494,15 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   the nearest melee soldier of its side within 6 columns that stands no further from the enemy than it does, so the
   enemy has to go through the line to follow it; with none it steps straight away as before. The numbers are first
   guesses for playtesting.
+- **Fighting as a group** (`CombatSystem.Tactics.cs`, `TacticsTests`): a player's soldiers fighting on their own work
+  together. **Focus fire**: a ranged unit (not a machine or a ship) weighing its targets (battle sense) counts an enemy
+  that another ranged unit of its side was already shooting as the tick began at half its distance, so archers bring
+  one enemy down at a time instead of spreading their arrows. **Flanking**: a melee unit of the cavalry role counts the
+  enemy's archers, casters and healers at half their distance on top of what its role is strong against, and riding at
+  one more than 4 columns off with an enemy melee soldier standing within 2 columns of the straight way, it rides
+  round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
+  Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
+  still turns it). The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
@@ -1300,6 +1312,23 @@ its commands played back ends the same. An order of the player's always comes fi
   ground (they fight only what is in reach and never move to chase), or retreat when hurt (aggressive
   until down to a third of their hit points, then they hold their ground, and when hit away from home
   they walk back to the nearest town hall).
+- **Auto-cast** (`AutoCastCommand`, J on selected casters; `AutoCastAllCommand`; `AutomationSystem.AutoCast.cs`):
+  casters cast their targeted spells on their own at good moments, through the same commands a click gives. On
+  from the start for every unit a player trains (`PlayerEconomy.AutoCast`, `UnitStore.AutoCast`); computer players
+  turn it off, since they cast their own. Every half second, for each player with a caster on auto-cast, automation
+  looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
+  open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
+  nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
+  move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
+  way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
+  are not amphibious, with nobody on it who is not amphibious and not an enemy; enchanters cast an **enchanted
+  sleep** on the spot catching the most enemy fighters, at least 3; shadow casters cast **darkness** on the spot
+  blinding the most enemy shooters, at least 2; runesmiths carve a **rune of warding** under the spot warding the
+  most of the player's soldiers in a fight, at least 3. Terrain spells are cast only by casters already in range of
+  the line (as many as are, and the mana pays for, up to a group of three), so none walks into the fight; they stop
+  the caster, so a caster walking where the player sent it, or with orders queued, is left to its walk. The rest
+  are cast where the caster stands without stopping it. Spells cost their mana and waits as when cast by hand. The
+  thresholds are the computer players' own.
 
 `AutomationTests` has the issue's check: a town hall and five workers, given orders only at the start
 (all workers automatic, train workers on repeat, research farming), grow for 10 minutes without running out
@@ -4927,6 +4956,13 @@ then what the fighting units of each kind of barracks the player has built need,
 tech that needs another gives that one first; techs of another faction, not yet discovered or already
 researched are passed over, and the cost is not checked (you may save up). The same tech is not recommended
 to the same player again within 3 minutes. Only an event comes of it, so nothing in the match changes.
+**Scout reports** (`src/Sim/EventLog.Sightings.cs`): once a second, each player hears of what their units came
+upon for the first time, once each (a `Sighted` event, shown as a gold "Scouts found ..." alert): a hostile
+rival's town hall on ground they have seen (not one hidden from them), the den of a lair of monsters that fight
+(not a deer herd; the hydra's as a boss lair), and a city-state town they do not hold. What a player sees on the
+first tick (their own start) is known already and not reported. While any of a player's units explores, every
+10 seconds the best town site they know of (see Town sites) is reported too, if it lies at least 32 columns
+from every site reported to them before. `ScoutReportTests` checks it.
 `EconomySystem.IdleWorkers` lists a player's workers with nothing to do: standing with no order and no
 job (automatic ones too, while they find no work).
 `EconomySystem.IdleBuildings` (issue #448) lists a player's buildings that train units and stand idle: finished,

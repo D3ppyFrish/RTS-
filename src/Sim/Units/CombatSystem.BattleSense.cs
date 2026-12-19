@@ -43,6 +43,9 @@ public sealed partial class CombatSystem
         if (Rules.StrongAgainst(def.Role, target.Role)) w = w * StrongWeight / 100;
         // Guarding the back line: a melee soldier peels an enemy off its side's archers, casters and healers (CombatSystem.BackLine.cs).
         if (!def.IsRanged && ThreatensBackLine(i, j)) w = w * BackLineWeight / 100;
+        // Fighting as a group (CombatSystem.Tactics.cs): archers shoot what their side already shoots, riders go for the back line.
+        if (Focuses(def) && Focused(i, j)) w = w * FocusWeight / 100;
+        if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
         if (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) w = w * HarmlessWeight / 100;
@@ -62,6 +65,8 @@ public sealed partial class CombatSystem
         if (Within(i, t, Reach(i, def, t)) && (def.IsRanged || System.Math.Abs(u.Y[i] - u.Y[t]) <= MeleeHeight)) return -1;
         int n = Nearest(i, def);
         if (n < 0 || n == t || TooClose(i, def, n)) return -1;
+        // A rider riding round the line for the enemy's archers does not stop for the soldiers it passes (CombatSystem.Tactics.cs).
+        if (Flanks(def) && InBackLine(t) && !InBackLine(n)) return -1;
         int dy = u.Y[i] - u.Y[n];
         if (!def.IsRanged && System.Math.Abs(dy) > MeleeHeight) return -1;
         return Within(i, n, Reach(i, def, n)) ? n : -1;

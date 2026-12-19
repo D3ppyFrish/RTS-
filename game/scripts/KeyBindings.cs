@@ -132,7 +132,7 @@ public static class KeyBindings
             new("patrol_area", Orders, "Patrol an area", Shift(Key.F9)),
             new("stance", Orders, "Next stance", K(Key.V)),
             new("defend_town", Orders, "Defend the town", Shift(Key.V)),
-            new("auto", Orders, "Automatic workers", K(Key.J)),
+            new("auto", Orders, "Automatic workers (casters: auto-cast)", K(Key.J)),
             new("auto_all", Orders, "All workers automatic", Shift(Key.J)),
             new("train", Orders, "Train, upgrade", K(Key.U)),
             new("upgrade", Orders, "Upgrade where U trains", Ctrl(Key.U)),

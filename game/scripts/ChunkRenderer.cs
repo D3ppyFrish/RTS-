@@ -349,10 +349,20 @@ public partial class ChunkRenderer : Node3D
         return (open, half);
     }
 
+    [ThreadStatic] private static BlockType[]? _wide;
+
     private ChunkMeshData Build((int, int, int) key, ChunkLod lod)
     {
         var (padded, half) = Copy(key, lod);
-        var data = ChunkMesher.BuildData(padded, key.Item1, key.Item2, key.Item3, lod, half);
+        BlockType[]? wide = null;
+        if (LowPoly)
+        {
+            // The low-poly ground is worked out over a margin round the chunk, so chunks meet without seams.
+            const int s = Rts.Sim.VoxelWorld.ChunkSize, m = LowPolyMesher.Margin;
+            wide = _wide ??= new BlockType[LowPolyMesher.WideLength];
+            _world.CopyBoxPadded(key.Item1 * s - m, key.Item2 * s - m, key.Item3 * s - m, s + 2 * m, wide);
+        }
+        var data = ChunkMesher.BuildData(padded, key.Item1, key.Item2, key.Item3, lod, half, wide);
         _bufferPool.Add(padded);
         if (half != null) _halfPool.Add(half);
         return data;
