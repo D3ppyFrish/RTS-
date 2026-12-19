@@ -239,6 +239,7 @@ public sealed partial class AiPlayer
         var raw = issue;
         if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
         for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p);
+        SeeRaiders(sim); // monsters out raiding its storehouses (AiPlayer.Raided.cs)
         if ((sim.Tick + Player * 5) % ArmyTicks == 0)
         {
             AnswerTruces(sim, issue);
@@ -1235,8 +1236,7 @@ public sealed partial class AiPlayer
         long bestD = (long)radius * radius + 1;
         for (int i = 0; i < u.Count; i++)
         {
-            int owner = u.Owner[i];
-            if (!Rival(owner) || u.Subdued[i]) continue;
+            if (!RaidFoe(sim, i) || u.Subdued[i]) continue; // a rival's, or a monster raiding it (AiPlayer.Raided.cs)
             if (Smart && !sim.Vision.SeesUnit(Player, i)) continue; // it plays by the fog of war
             if (soldiersOnly)
             {

@@ -431,6 +431,7 @@ public sealed class Simulation
             Monsters.PlaceHerds();
             Bands.Place();
             Monsters.PlaceRaiders();
+            Monsters.PlaceRoamers();
         }
         return towns;
     }
@@ -769,6 +770,7 @@ public sealed class Simulation
             case MarketCommand mk: Economy.Apply(mk); break;
             case BoardCommand bo: Boats.Apply(bo); break;
             case UnloadCommand ul: Boats.Apply(ul); break;
+            case GrappleCommand gr: Boats.Apply(gr); break;
             case FishCommand fi: Economy.Apply(fi); break;
             case ShipGoodsCommand sg: Economy.Apply(sg); break;
         }

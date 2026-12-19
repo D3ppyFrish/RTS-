@@ -200,7 +200,7 @@ public sealed partial class AiPlayer
             // Archers on its wall near the enemies stay up there and shoot; the rest go to meet them.
             var afoot = home.FindAll(id => !(u.IndexOf(id) is >= 0 and var p && Posted(sim, p)
                 && Dist2(u.X[p].FloorToInt(), u.Z[p].FloorToInt(), tx, tz) <= (long)KeepPostHold * KeepPostHold));
-            Defend(sim, hall, afoot, tx, tz, issue);
+            Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
             if (_wave.Count == 0) return;
         }
@@ -301,7 +301,7 @@ public sealed partial class AiPlayer
     /// them when the enemies are by a town hall of its own; by a far building, all of them to a line by the
     /// town hall if the force is a real one, or a party big enough for a few raiders.
     /// </summary>
-    private void Defend(Simulation sim, Building hall, List<int> home, int tx, int tz, Action<Command> issue)
+    private void Defend(Simulation sim, Building hall, List<int> home, int tx, int tz, long seen, Action<Command> issue)
     {
         var u = sim.Units;
         var (hx, hz) = Middle(hall);
@@ -315,6 +315,9 @@ public sealed partial class AiPlayer
             if (force * 100 >= PowerOf(sim, home) * HoldPercent) point = Toward(hx, hz, tx, tz, HoldRadius, sim.World);
             else
             {
+                // Monsters raiding it are not among the rival soldiers it has spotted: the party is sized to what it sees
+                // by its buildings too, so raiders at a far storehouse are met by enough to see them off (AiPlayer.Raided.cs).
+                if (_raiders.Count > 0) force = Math.Max(force, seen);
                 // A party for the raiders: the nearest soldiers, until they are worth enough (three at least).
                 who = new List<int>(home);
                 who.Sort((a, b) =>
@@ -412,8 +415,7 @@ public sealed partial class AiPlayer
         if (GatheringGround(sim) is var (gx, gz)) mine.Add((gx, gz, (long)HardHallRadius * HardHallRadius));
         for (int i = 0; i < u.Count; i++)
         {
-            int owner = u.Owner[i];
-            if (!Rival(owner) || u.Subdued[i] || u.Town[i] != 0) continue;
+            if (!RaidFoe(sim, i) || u.Subdued[i] || u.Town[i] != 0) continue; // monsters raiding it too (AiPlayer.Raided.cs)
             if (!sim.Vision.SeesUnit(Player, i)) continue;
             int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
             long near = long.MaxValue;

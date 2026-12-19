@@ -1066,6 +1066,17 @@ public sealed record BoardCommand(int PlayerId, int[] Units, int Boat) : UnitsCo
 }
 
 /// <summary>
+/// The player's boats with seats among the units grapple the enemy boat <see cref="Boat"/> (see BoatSystem.Grapple.cs):
+/// each sails alongside it, throws its grapples and holds it fast, and its melee soldiers aboard cross over to fight
+/// its crew on its deck and take it. Other units, and boats with no seats, ignore it.
+/// </summary>
+public sealed record GrappleCommand(int PlayerId, int[] Units, int Boat) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(GrappleCommand? other) => base.Equals(other) && Boat == other!.Boat;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boat);
+}
+
+/// <summary>
 /// The boats among the units put whoever is aboard ashore: each sails to the nearest water by land it can be put
 /// ashore on, within <see cref="Units.BoatSystem.UnloadReach"/> columns, and lands them there (see <see cref="Units.BoatSystem"/>).
 /// </summary>

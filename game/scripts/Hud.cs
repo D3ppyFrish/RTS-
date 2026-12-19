@@ -4095,7 +4095,17 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
-            if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
+            if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.Any(l => l.Sleeping && l.Pack.Contains(u.Id[i]))) heals += " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs)
+            if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
+                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                {
+                    Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
+                    Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
+                    Rts.Sim.Units.RampageState.Ravaging => " (smashing a town)",
+                    Rts.Sim.Units.RampageState.Returning => " (going home to its lair)",
+                    _ => " (resting in its lair)",
+                };
+            else if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
@@ -4554,6 +4564,14 @@ public partial class Hud : CanvasLayer
         if (u.Rout[i] > 0) return "running away (broken)";
         if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
             return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
+        if (_sim.Boats.Held(i))
+        {
+            var (crew, boarders) = _sim.Boats.Deck(i);
+            return boarders > 0 ? $"held fast by enemy grapples: {crew} of its crew against {boarders} boarders" : "held fast by enemy grapples";
+        }
+        if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is var deck and >= 0 && _sim.Truces.Hostile(u.Owner[i], u.Owner[deck]))
+            return $"boarding an enemy {_sim.Content.Units[u.Def[deck]].Name.ToLowerInvariant()}: fighting on its deck";
+        if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
@@ -4669,8 +4687,22 @@ public partial class Hud : CanvasLayer
                 : "shipping goods: sailing empty to the other dock to fetch a load",
             _ => "shipping goods: waiting for something the other dock's storage is short of",
         },
+        UnitJob.Grapple => DescribeGrapple(u, i),
         _ => null,
     };
+
+    /// <summary>A grappling boat's boarding action: closing, the grapples going over, or the fight on the enemy's deck.</summary>
+    private string DescribeGrapple(UnitStore u, int i)
+    {
+        int t = u.IndexOf(u.JobTarget[i]);
+        if (t < 0) return "grappling";
+        string name = _sim.Content.Units[u.Def[t]].Name.ToLowerInvariant();
+        if (u.JobX[i] == 0) return $"closing on an enemy {name} to board it";
+        if (u.JobX[i] < BoatSystem.GrappleTicks)
+            return $"grapples over: hauling the {name} alongside ({(BoatSystem.GrappleTicks - u.JobX[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+        var (crew, boarders) = _sim.Boats.Deck(t);
+        return boarders > 0 ? $"boarding the {name}: {boarders} of yours against {crew} of its crew" : $"holding the {name} fast with grapples";
+    }
 
     /// <summary>What the game says about the selected unit's type (a form's gains and drawbacks), if one unit is selected.</summary>
     private string DescribeUnitType()

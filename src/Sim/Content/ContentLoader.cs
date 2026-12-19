@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -656,6 +656,38 @@ public static class ContentLoader
                         o.Error($"a raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
                 }
             }
+            int hunt = o.Int("hunt", 0, 256, 0);
+            if (hunt > 0 && biome == null) o.Error("\"hunt\" needs a \"biome\": only the lairs spread across the map hunt by night");
+            if (hunt > 0 && hunt <= leash) o.Error($"\"hunt\" is {hunt}, but the pack already chases {leash} blocks from the den (its \"leash\"), so it should be more");
+            if (hunt > 0 && (lurk || roam > 0 || raid != null)) o.Error("a lair that hunts by night (\"hunt\") sleeps at its den by day: it does not \"lurk\", \"roam\" or \"raid\"");
+            RampageDef? rampage = null;
+            if (e.TryGetProperty("rampage", out var rpe))
+            {
+                var r = new Obj(_errors, unit.File, "rampage", $"{unit.Where}, lair, rampage", rpe);
+                if (rpe.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 1200, \"stay\": 60, \"rest\": 150, \"give\": 300, \"relic\": \"hydra_scale\" }");
+                else
+                {
+                    r.Keys("first", "stay", "rest", "give", "relic");
+                    var rd = new RampageDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 1200) * Simulation.TicksPerSecond,
+                        StayTicks = r.Int("stay", 5, 3600, 60) * Simulation.TicksPerSecond,
+                        RestTicks = r.Int("rest", 5, 3600, 150) * Simulation.TicksPerSecond,
+                        GiveUpTicks = r.Int("give", 10, 3600, 300) * Simulation.TicksPerSecond,
+                    };
+                    rampage = rd;
+                    if (r.Str("relic", false) is { } relicId)
+                        _resolve.Add(() =>
+                        {
+                            if (!_db.TryGetRelic(relicId, out var rr)) r.Error($"\"relic\" is \"{relicId}\", which is not in relics.json");
+                            else rd.Relic = rr;
+                        });
+                    if (biome == null) o.Error("a lair that \"rampage\"s needs a \"biome\": only the lairs spread across the map rampage");
+                    if (lurk || roam > 0 || raid != null || hunt > 0 || totemId != null || grow > 0 || spread > 0 || inPass || cave)
+                        o.Error("a roaming boss (\"rampage\") wanders from its den to the towns and back: it does not \"lurk\", \"roam\", \"raid\", \"hunt\", \"grow\", \"spread\" or keep a \"totem\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -678,6 +710,8 @@ public static class ContentLoader
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
+                Hunt = biome != null ? hunt : 0,
+                Rampage = biome != null ? rampage : null,
             };
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
@@ -3000,6 +3034,16 @@ public static class ContentLoader
                     h.Add(lair.Pass ? 1 : 0);
                     h.Add(lair.Cave ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
+                    h.Add(lair.Hunt);
+                    if (lair.Rampage is { } rampage)
+                    {
+                        h.Add(rampage.FirstTicks);
+                        h.Add(rampage.StayTicks);
+                        h.Add(rampage.RestTicks);
+                        h.Add(rampage.GiveUpTicks);
+                        h.Add(rampage.Relic?.Index ?? -1);
+                    }
+                    else h.Add(-1);
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
                     {

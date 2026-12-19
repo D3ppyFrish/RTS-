@@ -377,6 +377,30 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "board":
+            {
+                // board OWNER: that player's units that are not boats and not aboard walk aboard their newest boat with seats
+                // within 16 columns of it (a scripted crew for another side's ship, for boarding-action scenes).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var u = sim.Units;
+                int boat = 0;
+                var crew = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                {
+                    if (u.Owner[i] != owner) continue;
+                    var def = sim.Content.Units[u.Def[i]];
+                    if (def.IsBoat) { if (def.Seats > 0) boat = u.Id[i]; }
+                    else if (u.Aboard[i] == 0 && def.CanAttack) crew.Add(u.Id[i]);
+                }
+                int b = u.IndexOf(boat);
+                if (b >= 0)
+                    crew.RemoveAll(id => u.IndexOf(id) is var c && Rts.Sim.Fix64.Abs(u.X[c] - u.X[b]) + Rts.Sim.Fix64.Abs(u.Z[c] - u.Z[b]) > Rts.Sim.Fix64.FromInt(16));
+                if (boat == 0 || crew.Count == 0) GD.PrintErr($"Input script: no boat or no crew for player {owner} to board");
+                else sim.Schedule(sim.Tick, new BoardCommand(owner, crew.ToArray(), boat));
+                return true;
+            }
             case "tree":
             {
                 var sim = main.Sim;

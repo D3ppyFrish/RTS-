@@ -43,6 +43,8 @@ namespace Rts.Game;
 ///                         near the camera in blocks half the size, 0.25 m, its steps split in two: see
 ///                         Rts.Sim.World.FineTerrain) or blocks (whole blocks, 0.5 m, everywhere); the rules
 ///                         always run on whole blocks
+///   --buildings=voxel     draw timber walls, doors and roofs in fine voxels as before, not low-poly (see
+///                         LowPolyBuildings; low-poly only goes with --terrain=lowpoly)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -162,7 +164,7 @@ public partial class Main : Node3D
     private const int MaxTicksPerFrame = 8;
 
     /// <summary>Options that set a match up other than the usual start, so that its log would not replay it.</summary>
-    private static readonly string[] TestSetups = { "map", "units", "battle", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
+    private static readonly string[] TestSetups = { "map", "units", "battle", "duels", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
 
     private Dictionary<string, string> _args = new();
     private ContentDb _content = null!;
@@ -227,6 +229,7 @@ public partial class Main : Node3D
     private CombatRenderer _combatRenderer = null!;
     private BloodRenderer _bloodRenderer = null!;
     private WakeRenderer _wakeRenderer = null!;
+    private GrappleRenderer _grappleRenderer = null!;
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
@@ -651,6 +654,8 @@ public partial class Main : Node3D
         ChunkRenderer.LowPoly = terrainLook is not ("voxel" or "blocks");
         ChunkRenderer.UseFineTerrain = terrainLook == "voxel";
         _terrain.SetLowPoly(ChunkRenderer.LowPoly);
+        // Timber walls, doors and thatch and tiled roofs: low-poly with the low-poly ground, unless --buildings=voxel.
+        LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {
@@ -731,12 +736,16 @@ public partial class Main : Node3D
         _combatRenderer = new CombatRenderer();
         _match.AddChild(_combatRenderer);
         _combatRenderer.Init(_sim, _rig.Camera, _selectionRenderer.Material.Shader, _fog);
+        _combatRenderer.Follow(_unitRenderer);
         _bloodRenderer = new BloodRenderer();
         _match.AddChild(_bloodRenderer);
         _bloodRenderer.Init(_sim, _fog);
         _wakeRenderer = new WakeRenderer();
         _match.AddChild(_wakeRenderer);
         _wakeRenderer.Init(_sim, _fog);
+        _grappleRenderer = new GrappleRenderer();
+        _match.AddChild(_grappleRenderer);
+        _grappleRenderer.Init(_sim, _fog);
         _corruptionRenderer = new CorruptionRenderer();
         _match.AddChild(_corruptionRenderer);
         _corruptionRenderer.Init(_sim, _fog);
@@ -935,6 +944,7 @@ public partial class Main : Node3D
         _combatRenderer.UpdateFrame(alpha, _control.Selected);
         _bloodRenderer.UpdateFrame(alpha);
         _wakeRenderer.UpdateFrame(alpha, (float)delta);
+        _grappleRenderer.UpdateFrame(alpha);
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();
@@ -1300,6 +1310,7 @@ public partial class Main : Node3D
         if (_args.ContainsKey("lineup") && unitCount < 0) unitCount = 0;
         SpawnUnits(unitCount, fx, fz);
         if (battle > 0) SpawnBattle(battle, fx, fz);
+        if (_args.TryGetValue("duels", out var duels)) SpawnDuels(duels, fx, fz);
         if (_args.ContainsKey("lineup")) SpawnLineup(fx, fz);
         if (_args.TryGetValue("mesh-test", out var mt)) MeshTest(mt);
         if (_args.TryGetValue("goods", out var gs) && int.TryParse(gs, out var goods) && goods > 0) GiveGoods(goods);
@@ -1452,7 +1463,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1505,7 +1516,7 @@ public partial class Main : Node3D
         _unitRenderer.SetDetailSlice(y);
         _selectionRenderer.Material.SetShaderParameter("slice_y", y);
         _ghostRenderer.SetSlice(y);
-        _combatRenderer.Material.SetShaderParameter("slice_y", y);
+        _combatRenderer.SetSlice(y);
         _bloodRenderer.Material.SetShaderParameter("slice_y", y);
         _wakeRenderer.Material.SetShaderParameter("slice_y", y);
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
@@ -1816,7 +1827,7 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// --battle: n soldiers a side, every soldier type in turn, in ranks of eight two columns apart: yours
+    /// --battle: n soldiers a side, every soldier type its faction starts with in turn, in ranks of eight two columns apart: yours
     /// six columns west of the focus facing east, the enemy's six columns east of it, and an enemy house
     /// about fourteen columns north of the focus where the ground allows. Nobody moves until ordered (or
     /// attacked). Both sides get <see cref="BattleMana"/> mana, so their mages can cast without a shrine.
@@ -1824,12 +1835,13 @@ public partial class Main : Node3D
     private void SpawnBattle(int n, int fx, int fz)
     {
         for (int side = 0; side < 2; side++) _sim.Economy.Player(side).Mana = Math.Max(_sim.Economy.Player(side).Mana, BattleMana);
-        var soldiers = new List<string>();
-        foreach (var d in _sim.Content.StartUnits)
-            if (d.Role != UnitRole.Worker && d.CanAttack) soldiers.Add(d.Id);
-        if (soldiers.Count == 0) return;
         for (int side = 0; side < 2; side++)
         {
+            // Each side's own soldiers: its faction's units in place of those it replaces (--factions).
+            var soldiers = new List<string>();
+            foreach (var d in _sim.FactionOf(side).StartUnits)
+                if (d.Role != UnitRole.Worker && d.CanAttack) soldiers.Add(d.Id);
+            if (soldiers.Count == 0) continue;
             int dir = side == 0 ? -1 : 1;
             for (int k = 0, placed = 0; placed < n && k < n * 4; k++)
             {
@@ -1841,6 +1853,40 @@ public partial class Main : Node3D
         var house = _sim.Content.Building("house");
         for (int k = 0; k < 64; k++)
             if (_sim.Economy.PlaceFinished(1, house, fx - 4 + k % 8, fz - 14 - k / 8) != null) break;
+    }
+
+    /// <summary>
+    /// --duels=A:B,C:D:N,...: a pair for each entry, one behind the other from the focus southward, four columns apart:
+    /// one of A for you on the west, and one of B for the enemy on the east, standing its ground as far off as A
+    /// reaches less one (at most ten columns, or N if given; a column for one that strikes close up). So every kind of
+    /// blow, shot and spell can be seen side by side. Both sides get <see cref="BattleMana"/> mana.
+    /// </summary>
+    private void SpawnDuels(string spec, int fx, int fz)
+    {
+        for (int side = 0; side < 2; side++) _sim.Economy.Player(side).Mana = Math.Max(_sim.Economy.Player(side).Mana, BattleMana);
+        int lane = 0;
+        foreach (var entry in spec.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = entry.Split(':');
+            UnitDef? a = null, b = null;
+            foreach (var d in _sim.Content.Units)
+            {
+                if (d.Id == parts[0]) a = d;
+                if (parts.Length > 1 && d.Id == parts[1]) b = d;
+            }
+            if (a == null || b == null)
+            {
+                GD.PrintErr($"--duels: no such pair of unit types: {entry}");
+                continue;
+            }
+            int gap = parts.Length > 2 && int.TryParse(parts[2], out int given) ? given
+                : a.IsRanged ? Math.Clamp(a.Range.FloorToInt() - 1, 3, 10) : 1;
+            int z = Math.Clamp(fz + lane++ * 4, 0, WorldZ - 1);
+            int west = Math.Clamp(fx - gap / 2, 0, WorldX - 1);
+            _sim.SpawnUnit(0, a.Id, west, z);
+            int id = _sim.SpawnUnit(1, b.Id, Math.Clamp(west + gap, 0, WorldX - 1), z);
+            if (id > 0 && a.IsRanged) _sim.Units.Stance[_sim.Units.IndexOf(id)] = UnitStance.Hold;
+        }
     }
 
     /// <summary>
