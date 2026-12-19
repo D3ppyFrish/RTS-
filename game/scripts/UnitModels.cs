@@ -630,6 +630,12 @@ public static partial class UnitModels
     public const float SiegeShipScale = 4f;
 
     /// <summary>
+    /// Where the mouth of the bombard ship's gun is as drawn (see its model in <c>Make</c>): blocks ahead of the
+    /// ship's middle, over its bow, and blocks above the water it floats on.
+    /// </summary>
+    public static (float Ahead, float Up) BombardMouth => (13.5f * SiegeShipScale / 8f, (3.5f + BoatLift) * SiegeShipScale / 8f);
+
+    /// <summary>
     /// Boats are drawn this many times the size of their voxels, so a ship dwarfs the units it carries and reads as a
     /// ship from far out. Only the look is scaled: the boat is still one unit in the simulation, at its middle.
     /// </summary>

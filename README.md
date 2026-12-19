@@ -115,7 +115,13 @@ behind yours, since the start has more people than room; `--raid=N` sends N enem
 those nearest your start (to try out rebuild orders, see [Automation](docs/rules.md#automation)). `--great-work` puts your faction's great work, finished, in the deep caves' chamber nearest your start, its clock running (see [Ascendancy and great works](docs/rules.md#ascendancy-and-great-works)). `--units=N` instead spawns N of your units
 around the camera focus (all on one side, so they walk rather than fight), and `--battle=N` sets two
 armies of N soldiers each facing each other at the camera focus, with an enemy house nearby (both sides
-have 500 mana, so the mages can cast).
+have 500 mana, so the mages can cast; each side fields its own faction's soldiers, so
+`--battle=24 --factions=dwarves,reptilians` is a battle of those two). `--duels=A:B,C:D:N` is a shooting range
+for looking at one kind of strike at a time: for each pair, unit A of yours on the west and unit B of the
+enemy's east of it, as far off as A reaches less one (3 to 10 columns, or N; one column for a unit that
+fights close up), B holding its ground when A shoots; the pairs stand in lanes 4 columns apart going south
+from the camera focus (units that fight close up in neighbouring lanes go for each other, so give those a
+run each).
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
@@ -480,7 +486,18 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   on springs, and the elbows and knees are worked out from it. So feet stay planted through a lunge, a sword's
   point leads its cut, a shield comes up square, legs go round as fast as the ground goes by (a walk becoming a
   run with speed), and nothing snaps from one pose to the next. A swung blade or staff leaves a streak in the air
-  (`--streaks=off`). To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`--streaks=off`). What a strike looks like as it flies and lands is `CombatRenderer.Effects.cs` (what effects are made of) and
+  `CombatRenderer.Looks.cs` (each effect): every hit
+  the rules report (`CombatSystem.Shots`) is taken up once as an effect of its own, given a look by its unit's
+  type (`LookOf`) and drawn from its age alone as light (glows, rings, streaks and flares, added to what is
+  behind them, with the colour laid under first so it does not wash out to white by day), dust and smoke
+  (soft puffs) and small solid bits (shafts, chips, blood), with its own dice from its tick and who struck,
+  so a replay looks the same; the brightest flashes are given one of 4 lights for a moment. Casters drawn
+  close up gather light at the head of the staff before a spell and the orb leaves from there
+  (`UnitRenderer.Gathering`, `DetailedUnits.WeaponTip`), a bombard ship's ball leaves the mouth of its gun over
+  the bow in a tongue of fire and powder smoke (`UnitModels.BombardMouth`, `UnitRenderer.Facing`), and the struck
+  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  `effect_lights` and `effects_ms` (the time a frame's effects take to work out). To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
