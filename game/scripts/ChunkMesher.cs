@@ -162,6 +162,7 @@ public static class ChunkMesher
 
     [ThreadStatic] private static LowPolyMesher.Triangles? _ground;
     [ThreadStatic] private static LowPolyMesher.Triangles? _waterTris;
+    [ThreadStatic] private static BlockType[]? _cut;
 
     /// <summary>
     /// The low-poly look (see <see cref="ChunkRenderer.LowPoly"/>): the ground as one smoothed, faceted surface
@@ -177,8 +178,19 @@ public static class ChunkMesher
         ground.Clear();
         waterTris.Clear();
         bool horizon = lod == ChunkLod.Horizon;
+        // Timber walls, doors and roofs drawn low-poly (see LowPolyBuildings); the rest of the buildings in fine voxels.
+        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
         if (!horizon && StructureMesher.HasStructures(padded))
-            StructureMesher.Build(padded, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
+        {
+            var voxels = padded;
+            if (lowBuildings)
+            {
+                voxels = _cut ??= new BlockType[padded.Length];
+                LowPolyBuildings.Strip(padded, voxels);
+            }
+            StructureMesher.Build(voxels, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
+        }
+        if (lowBuildings) LowPolyBuildings.Build(padded, cx, cy, cz, ground);
         LowPolyMesher.BuildGround(padded, cx, cy, cz, ground);
         LowPolyMesher.BuildWater(padded, waterTris);
         // What is left: not ground, not water, and (but on the horizon) not drawn in fine voxels.
