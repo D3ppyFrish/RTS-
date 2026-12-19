@@ -43,6 +43,8 @@ namespace Rts.Game;
 ///                         near the camera in blocks half the size, 0.25 m, its steps split in two: see
 ///                         Rts.Sim.World.FineTerrain) or blocks (whole blocks, 0.5 m, everywhere); the rules
 ///                         always run on whole blocks
+///   --buildings=voxel     draw timber walls, doors and roofs in fine voxels as before, not low-poly (see
+///                         LowPolyBuildings; low-poly only goes with --terrain=lowpoly)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -652,6 +654,8 @@ public partial class Main : Node3D
         ChunkRenderer.LowPoly = terrainLook is not ("voxel" or "blocks");
         ChunkRenderer.UseFineTerrain = terrainLook == "voxel";
         _terrain.SetLowPoly(ChunkRenderer.LowPoly);
+        // Timber walls, doors and thatch and tiled roofs: low-poly with the low-poly ground, unless --buildings=voxel.
+        LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {

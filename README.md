@@ -462,6 +462,21 @@ ground steps up a quarter of a metre where half-size blocks give way to whole on
 To run any script that starts the game with other flags, pass them in `RTS_ARGS` (space-separated; the
 command line wins): `RTS_ARGS=--terrain=blocks scripts/ui-dig-screenshots.sh`.
 
+### Low-poly buildings
+
+With the low-poly ground, the town's common building blocks are drawn low-poly too (`LowPolyBuildings`):
+timber walls (`planks`), doors, and thatch and tiled roofs (`thatch`, `roof_tile`) become a few flat-shaded
+faces each instead of fine voxels. The stepped roof the rules lay is drawn as true slopes: each top corner of
+a roof block is high where roof goes on above it or runs on level all round it, and low otherwise, and the
+top is split along the odd corner out so hips and ridges fold the right way; the bottom course overhangs the
+walls with a soffit under it. Timber walls get boards in three shades, corner posts, a post every other
+block, a sill and a top beam, and on the outside (not facing a room's floor) windows set back with shutters
+and glass that lights up at night. Doors are planks set back in a timber frame with iron bands. It is a look
+only, block by block, so a building still goes up course by course and is knocked apart block by block.
+Stone, walls, gates, towers, chimneys, ghosts and falling blocks keep the fine-voxel look for now.
+`--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
+(with `LOOK=voxel` for the old look) photographs a row of houses by day and night.
+
 ### Detail prototype
 
 A prototype of finer buildings and units, to see how close the game can get to the moodboard's
