@@ -46,8 +46,23 @@ public sealed partial class AiPlayer
     // Lairs left alone after a party broke off, until when; in the order they were left.
     private readonly List<(int Lair, long Until)> _shunned = new();
 
-    /// <summary>What the monsters left in the lair's pack are worth (see <see cref="Power"/>), as they are now.</summary>
-    private static long PackWorth(Simulation sim, Lair lair) => PowerOf(sim, (List<int>)[.. lair.Pack]);
+    /// <summary>
+    /// What the monsters left in the lair's pack are worth (see <see cref="Power"/>), as they are now; those out raiding
+    /// (see <see cref="Lair.Raiders"/>) are not at home to meet a party, and its defence deals with them.
+    /// </summary>
+    private static long PackWorth(Simulation sim, Lair lair)
+    {
+        if (lair.Raiders.Count == 0) return PowerOf(sim, (List<int>)[.. lair.Pack]);
+        var home = new List<int>(lair.Pack.Count);
+        foreach (int id in lair.Pack)
+        {
+            bool out_ = false;
+            foreach (int r in lair.Raiders)
+                if (r == id) { out_ = true; break; }
+            if (!out_) home.Add(id);
+        }
+        return PowerOf(sim, home);
+    }
 
     /// <summary>True if soldiers worth <paramref name="force"/> are enough to send at the lair's pack (see <see cref="LairOddsPercent"/>).</summary>
     private static bool Outweighs(Simulation sim, long force, Lair lair) => force * 100 >= PackWorth(sim, lair) * LairOddsPercent;
@@ -65,7 +80,7 @@ public sealed partial class AiPlayer
         foreach (var s in _shunned)
             if (s.Lair == lair.Id && sim.Tick < s.Until) return false;
         if (KeepsOff(sim, lair.X, lair.Z)) return false; // on the corrupted ground
-        return !Smart || LairKnown(sim, lair);
+        return !Smart || LairKnown(sim, lair) || Raider(lair); // a camp that raided it is known (AiPlayer.Raided.cs)
     }
 
     /// <summary>
@@ -87,6 +102,8 @@ public sealed partial class AiPlayer
         if (sim.Tick < _huntAt || _wave.Count > 0) return;
 
         var (hx, hz) = Middle(hall);
+        // Not while its town is under attack, or just was: those it would send are needed at home.
+        if (NearestEnemy(sim, hx, hz, 2 * DefendRadius, soldiersOnly: true) >= 0 || (Hard && sim.Tick - _alarm <= AlarmTicks)) return;
         var ready = new List<int>(home);
         ready.RemoveAll(_mending.Contains);
         ready.RemoveAll(id => Hurt(sim, u.IndexOf(id), HealedPercent));
@@ -96,18 +113,21 @@ public sealed partial class AiPlayer
         long force = 0;
         foreach (int id in ready) force += PowerOf(sim, [id]);
 
-        // The nearest lair it can beat with what it can spare.
+        // The nearest lair it can beat with what it can spare; a camp that has raided it before any other within reach.
         Lair? best = null;
+        bool bestRaider = false;
         long bestD = (long)HuntReach * HuntReach + 1;
         foreach (var lair in sim.Monsters.Lairs)
         {
             if (!Huntable(sim, lair)) continue;
+            bool raider = Raider(lair);
+            if (bestRaider && !raider) continue;
             long d = Dist2(hx, hz, lair.X, lair.Z);
-            if (d >= bestD) continue;
+            if (d > (long)HuntReach * HuntReach || (d >= bestD && !(raider && !bestRaider))) continue;
             // What it can spare: all but the guard, those nearest the den first.
             SortNearest(sim, ready, lair.X, lair.Z);
             if (!Outweighs(sim, PowerOf(sim, ready.GetRange(0, spare)), lair)) continue;
-            (bestD, best) = (d, lair);
+            (bestD, best, bestRaider) = (d, lair, raider);
         }
         if (best == null) return;
 
@@ -124,7 +144,7 @@ public sealed partial class AiPlayer
         home.RemoveAll(_huntParty.Contains);
         _huntLair = best.Id;
         _huntSent = sim.Tick;
-        Note(sim, $"sends a party of {_huntParty.Count} (worth {worth / 1000}k) to clear the {best.Monster.Name} lair at {best.X},{best.Z} (worth {pack / 1000}k)");
+        Note(sim, $"sends a party of {_huntParty.Count} (worth {worth / 1000}k) to clear the {best.Monster.Name} {(bestRaider ? "camp that raids it" : "lair")} at {best.X},{best.Z} (worth {pack / 1000}k)");
         issue(new AttackMoveCommand(Player, _huntParty.ToArray(), best.X, best.Z, best.Y));
     }
 

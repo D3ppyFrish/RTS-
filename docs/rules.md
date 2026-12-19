@@ -1664,8 +1664,12 @@ areas, and Orcs who beat a wolf keep it.
   **and its whole hoard** (`Lair.Spoils` lists both), and no raid comes from it after. Either faction takes up the
   **packlord's flail** from its den (a relic: +30 hit points, +4 damage). Orcs beat gnolls as they beat any monster, and keep
   them. Computer players' hunting parties go for the totem once they are near it, gnolls or no gnolls, as for the hornets'
-  hive (`AiPlayer.Hunt.cs`). Where the camps fall is the map's luck: a town with a camp within 160 columns of its storage is
-  raided, one with none is not. All numbers are first guesses for playtesting.
+  hive (`AiPlayer.Hunt.cs`). **The camps are dealt round the starts** (`MonsterSystem.InRaidReach`): the first camp is put
+  where it is nearer the first start than any other and within 136 columns of it (the raid's range less
+  `MonsterSystem.RaidReachMargin`, 24), the second the second start's, and so on round again, so on the default map each
+  side has one camp raiding it; a camp with no such ground for its start goes anywhere in the grassland, as before.
+  Computer players fight raids off (see "Raided by monsters" under the computer players). All numbers are first guesses
+  for playtesting.
 - **Werewolves keep the hours of the moon** (`WerewolfTests`; `werewolf` in `data/units.json`, `hunt` in its lair,
   `LairDef.Hunt`, `MonsterSystem.Night.cs`): one den for each 512 by 512 blocks of map lies deep in the forest, spread like
   any lair (100 from every start), a hollow under the roots of an old oak stump. A pack of three **werewolves** lives there:
@@ -3923,7 +3927,16 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   The party goes for the pack where it sees one of them (packs roam), else the den. When what is left of the
   party is worth less than what is left of the pack it breaks off and comes home, and that lair is left
   alone for 10 minutes; it also comes home after 4 minutes. After a hunt the next may set out a minute
-  later. Its hurt go home to heal.
+  later. Its hurt go home to heal. No party sets out while it sees rival soldiers or raiders within 64 columns of
+  its town hall (Hard: nor for 20 seconds after it last defended its town).
+- **Raided by monsters** (every level; `AI/AiPlayer.Raided.cs`, tests in `AiRaidedTests`): the gnolls a war camp
+  sends at its storehouses are enemies to it like a rival's soldiers, for as long as they are out raiding it: its
+  defence meets them by its buildings (Hard: with a party sized to what it sees there, three times their worth,
+  not just the rival soldiers it has spotted) and takes back what they carry. Other monsters stay out of its
+  defence, as before. A camp that has raided it is known to it from then on wherever it lies (the raiders' trail
+  leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
+  out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
+  are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use

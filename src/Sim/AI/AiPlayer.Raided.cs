@@ -1,0 +1,49 @@
+using System.Collections.Generic;
+using Rts.Sim.Units;
+
+namespace Rts.Sim.AI;
+
+// Raided by monsters (the gnolls' war camps, see "raid" on a lair and MonsterSystem.Raids.cs), at every level. The
+// raiders a camp sends at its storehouses are enemies to it like a rival's soldiers: its defence meets them by its
+// buildings (NearestEnemy, and Threat for Hard) and takes back what they carry. A camp that has raided it is known to
+// it from then on, wherever it lies (the raiders' trail leads home), and its hunting parties go for that camp before
+// any other lair it can beat (AiPlayer.Hunt.cs), so the raids stop and the hoard comes back. Other monsters stay
+// neutral to it, as before: only those out raiding it now count.
+public sealed partial class AiPlayer
+{
+    // The monsters out raiding it now, by id, sorted; refreshed at the start of every Think.
+    private readonly List<int> _raiders = new();
+
+    // The lairs that have sent a raid at it, by id, in the order they first did.
+    private readonly List<int> _raidedBy = new();
+
+    /// <summary>The lairs that have raided it (by id), in the order they first did; its hunting parties go for these first.</summary>
+    public IReadOnlyList<int> RaidedBy => _raidedBy;
+
+    /// <summary>Refreshes the raiders out against it, and notes any lair raiding it for the first time.</summary>
+    private void SeeRaiders(Simulation sim)
+    {
+        _raiders.Clear();
+        foreach (var lair in sim.Monsters.Lairs)
+        {
+            if (lair.RaidPlayer != Player || lair.Raiders.Count == 0) continue;
+            _raiders.AddRange(lair.Raiders);
+            if (!_raidedBy.Contains(lair.Id))
+            {
+                _raidedBy.Add(lair.Id);
+                Note(sim, $"is raided by the {lair.Monster.Name} camp at {lair.X},{lair.Z}");
+            }
+        }
+        if (_raiders.Count > 1) _raiders.Sort();
+    }
+
+    /// <summary>True if unit i is a monster out raiding it now (see <see cref="SeeRaiders"/>).</summary>
+    private bool RaidingUs(Simulation sim, int i) =>
+        _raiders.Count > 0 && sim.Units.Owner[i] == Simulation.WildPlayer && _raiders.BinarySearch(sim.Units.Id[i]) >= 0;
+
+    /// <summary>True if unit i is one it fights by its town: a rival's, or a monster out raiding it.</summary>
+    private bool RaidFoe(Simulation sim, int i) => Rival(sim.Units.Owner[i]) || RaidingUs(sim, i);
+
+    /// <summary>True if the lair has raided it and still stands (see <see cref="RaidedBy"/>).</summary>
+    private bool Raider(Lair lair) => !lair.Cleared && _raidedBy.Contains(lair.Id);
+}
