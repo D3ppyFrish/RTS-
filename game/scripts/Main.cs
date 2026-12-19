@@ -223,6 +223,7 @@ public partial class Main : Node3D
     private FogOfWar _fog = null!;
     private WorldLighting _lighting = null!;
     private Ambience _ambience = null!;
+    private Atmosphere _atmosphere = null!;
     private UnitRenderer _unitRenderer = null!;
     /// <summary>Where units stand under the trees, for see-through canopies; null with --canopy=off.</summary>
     private CanopyMask? _canopy;
@@ -700,6 +701,10 @@ public partial class Main : Node3D
         _ambience = new Ambience();
         _match.AddChild(_ambience);
         _ambience.Init(_sim, _fog, _rig, _lighting, _terrain);
+        // Clouds and their shadows, rolling mist, birds and blown leaves (the look only).
+        _atmosphere = new Atmosphere();
+        _match.AddChild(_atmosphere);
+        _atmosphere.Init(_sim, _rig, _lighting, _terrain);
         // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
         if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
         _sounds = new Sound.Sounds();
@@ -934,6 +939,7 @@ public partial class Main : Node3D
         float alpha = (float)Math.Clamp(_accumulator / step, 0, 1);
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
+        _atmosphere.UpdateFrame((float)delta);
         _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)

@@ -4595,6 +4595,13 @@ day), so a replay plays back with them. With them off it is always a clear day a
 In the game (`game/scripts/DayCycle.cs`, `WorldLighting.cs`, `Ambience.cs`) the light, the sky and the
 weather follow the rules' clock and weather; see [Controls and HUD](playing.md) for how it looks.
 
+Overhead (`game/scripts/Atmosphere.cs`, a look only, no rule): low-poly clouds drift with the wind high over the
+land, a few on a clear day, more under cloud, the whole sky in rain, and their shadows slide over the ground,
+buildings and units below (cast from a picture of the clouds over the whole screen, from the sun's direction).
+Mist rolls through the low ground in banks, at dawn (gathering before sunrise, gone by 9:30), thick in fog and a
+little in the rain, never over ground not yet seen. Flocks of birds wheel overhead by day (bats at night), none
+in rain or fog, and leaves blow past on the wind, a flurry in a storm. `scripts/ui-weather-screenshots.sh`.
+
 ## Landfall
 
 `src/Sim/World/LandfallSystem.cs` (`LandfallTests`; issue #392): the design doc's first phase, Landfall ("factions land
