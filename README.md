@@ -543,8 +543,19 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   close up gather light at the head of the staff before a spell and the orb leaves from there
   (`UnitRenderer.Gathering`, `DetailedUnits.WeaponTip`), a bombard ship's ball leaves the mouth of its gun over
   the bow in a tongue of fire and powder smoke (`UnitModels.BombardMouth`, `UnitRenderer.Facing`), and the struck
-  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
-  `effect_lights` and `effects_ms` (the time a frame's effects take to work out). To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). Work throws things up the same way
+  (`CombatRenderer.Work.cs`): a worker's strokes come on a steady beat of the match's own clock
+  (`UnitRenderer.StrokeAt`; the sound of each is played in the tick it lands, `Sounds.Work`), and each stroke of
+  one drawn close up is noted a moment after it lands with where the head of its tool is (`UnitRenderer.Strokes`),
+  taken up as an effect (`TakeWork`, `MakeStroke`) on the side of the block it works at, in that block's own
+  colours (`ChunkMesher.ColorOf`): splinters, bark and leaves out of the crown for a trunk, chips, dust and a spark
+  for stone and ore, clods for earth, a knock of dust at a building site (carpentry or stonework by what the
+  building costs most of); its bits are drawn larger from further off so work reads from a town's usual distance.
+  A building finished (`GameEventKind.BuildingFinished`) gets the dust of the last of the work round its foot
+  (`DrawRaised`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  `effect_lights` and `effects_ms` (the time a frame's effects take to work out), and `work_strokes`, `work_kinds`
+  (as `Wood:3,Stone:2`) and `raised`; `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
+  digging and building close up and checks those counts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
