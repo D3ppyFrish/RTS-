@@ -491,6 +491,15 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   the nearest melee soldier of its side within 6 columns that stands no further from the enemy than it does, so the
   enemy has to go through the line to follow it; with none it steps straight away as before. The numbers are first
   guesses for playtesting.
+- **Fighting as a group** (`CombatSystem.Tactics.cs`, `TacticsTests`): a player's soldiers fighting on their own work
+  together. **Focus fire**: a ranged unit (not a machine or a ship) weighing its targets (battle sense) counts an enemy
+  that another ranged unit of its side was already shooting as the tick began at half its distance, so archers bring
+  one enemy down at a time instead of spreading their arrows. **Flanking**: a melee unit of the cavalry role counts the
+  enemy's archers, casters and healers at half their distance on top of what its role is strong against, and riding at
+  one more than 4 columns off with an enemy melee soldier standing within 2 columns of the straight way, it rides
+  round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
+  Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
+  still turns it). The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,

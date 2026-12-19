@@ -736,7 +736,8 @@ public class HardAiTests
         // Enemies come at the wall below them: the spearmen go out to meet them, the archers shoot from where they stand.
         int az = u.Z[u.IndexOf(archers[0])].FloorToInt();
         var raiders = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(1, "spearman", x1 + 8, az - 2 + k)).ToArray();
-        Assert.True(Play(sim, players, () => raiders.All(id => !u.Exists(id)), 120 * Tps), "the raiders to be beaten");
+        // Beaten: dead, or broken and running (the archers' focused fire breaks them).
+        Assert.True(Play(sim, players, () => raiders.All(id => !u.Exists(id) || u.Rout[u.IndexOf(id)] > 0), 120 * Tps), "the raiders to be beaten");
         Assert.Contains(ai.Journal, j => j.Text.StartsWith("defends its town"));
         Assert.All(archers.Where(u.Exists), id => Assert.True(OnWall(id), "an archer came down to fight"));
         Assert.True(archers.Count(u.Exists) >= 5);
