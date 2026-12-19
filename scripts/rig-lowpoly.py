@@ -573,7 +573,20 @@ def rig(name, hints=None, debug=False):
         L[m] = lut[obj][m]
         pending = left
         if not pending: break
-    for i in pending: L[obj == i] = TORSO
+    if pending:
+        # what touches nothing is hung on something too thin to show (a lantern on the crook of a staff): it goes with
+        # what is nearest it, if that is near, and with the body if not
+        gap, idx = ndi.distance_transform_edt(L == 0, return_indices=True)
+        for i in pending:
+            me = obj == i
+            k = TORSO
+            if vol[i] >= big / 8:
+                d = gap[me]
+                at = np.argmin(d)
+                if d[at] <= 0.04 * h:
+                    k = int(L[tuple(ix[me][at] for ix in idx)])
+                    if k != TORSO: R.notes.append(f'{int(vol[i])} hanging free goes with the {("leg", "leg", "body", "head", "L arm", "R arm")[k - 1]}')
+            L[me] = k
     if nod:
         # what stands on that head (ears, a mane) goes with it, cut on the same slope
         up = np.arange(Y)[None, :, None] > ny - nod * (np.arange(Z)[None, None, :] - cz)
@@ -667,8 +680,9 @@ def stage2(R, L):
             zc = np.nonzero(band.any((0, 1)))[0].mean() + off[2]
         else: zc = cz
         S = np.array([a['cut'] + side * 0.8 * ra, a['y'] + 0.7 * ra, zc])
-        def along_arm(core):
-            """How far along the arm each bit of its thick core is from the shoulder, as far as the hand."""
+        def along_arm(core, start=None):
+            """How far along the arm each bit of its thick core is from the shoulder, as far as the hand; a handle is
+            looked for from start along it (well out along the arm without)."""
             xx, yy, zz = np.nonzero(core)
             pts = np.stack([xx, yy, zz], 1) + off
             dist = np.linalg.norm(pts - S, axis=1)
@@ -682,7 +696,7 @@ def stage2(R, L):
             N = np.bincount(dcore[reached], minlength=D + 1).astype(float)
             Ns = np.convolve(N, np.ones(3) / 3, mode='same')
             # a handle: well out along the arm it thins to under half of what it was, and stays thin
-            k = int(max(0.2 * h, 2 * ra)); kh = None
+            k = int(max(0.2 * h, 2 * ra)) if start is None else int(start); kh = None
             while k <= D:
                 lev = np.median(Ns[k // 2:k]) if k >= 2 else Ns[0]
                 if Ns[k] < 0.45 * lev:
@@ -752,6 +766,16 @@ def stage2(R, L):
                 if 0.25 * h <= found[6][-1] + 0.5 * ra < seg[-1]:
                     notes.append(f"{'LR'[key == ARM_R]} arm: {(seg[-1] + 0.5 * ra) / h:.2f} long with what it holds")
                     dcore, reached, D = d2, r2, D2
+                    px, py, pz, dv, ds, pl, seg = found
+        if seg[-1] + 0.5 * ra > 0.52 * h:
+            # still: what it holds is as thick as the arm from end to end (a staff as thick as a wrist in the fist of a
+            # short arm bent up in a wide sleeve). The arm ends where it thins to that, however near the shoulder
+            d3, r3, D3 = along_arm(core, 1.5 * ra)
+            if D3 < D:
+                found = centre_line(d3, r3)
+                if 0.12 * h <= found[6][-1] + 0.5 * ra < seg[-1]:
+                    notes.append(f"{'LR'[key == ARM_R]} arm: {(seg[-1] + 0.5 * ra) / h:.2f} long with the staff in its fist")
+                    dcore, reached, D = d3, r3, D3
                     px, py, pz, dv, ds, pl, seg = found
         total = seg[-1] + 0.5 * ra
         def at(frac):
@@ -830,7 +854,13 @@ def stage2(R, L):
                 if k == HA and me.sum() > 0.00008 * h ** 3: held |= me
             todo = left
             if not todo: break
-        for i in todo: sub[ob == i] = FA
+        if todo:
+            # what touches nothing in the arm hangs from the nearest of it: from what the hand holds, or else the forearm's
+            near_ = ndi.distance_transform_edt(sub == 0, return_indices=True)[1]
+            for i in todo:
+                me = ob == i
+                k = np.bincount(sub[tuple(ix[me] for ix in near_)], minlength=14)
+                sub[me] = HA if k[HA] > k.sum() / 2 else FA
         sub[Ab & (sub == 0)] = FA
         # the thing held: its line from the grip, its reach, whether it is a plate (a shield)
         item = None
