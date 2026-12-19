@@ -261,6 +261,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.EnemyTownHallDestroyed => ("You destroyed an enemy town hall", GoodColour),
             GameEventKind.EnemyTownHallTaken => ("You captured an enemy town hall", GoodColour),
             GameEventKind.TownConquered => ($"The {Lower(content.CityStates[e.Def].Name)} is yours", GoodColour),
+            GameEventKind.BoatTaken => ($"Your boarders took an enemy {Lower(content.Units[e.Def].Name)}", GoodColour),
+            GameEventKind.BoatLost => ($"Your {Lower(content.Units[e.Def].Name)} was taken by boarders", AttackColour),
             GameEventKind.TownLost => ($"Your {Lower(content.CityStates[e.Def].Name)} was taken", AttackColour),
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),

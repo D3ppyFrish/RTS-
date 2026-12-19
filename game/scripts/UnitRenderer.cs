@@ -352,6 +352,9 @@ public partial class UnitRenderer : Node3D
                 return (b.X + b.Shape.SizeX * 0.5f - x, b.Z + b.Shape.SizeZ * 0.5f - z);
         }
         if (moving) return (dx, dz);
+        // A boat lying still faces the way it was last turned (lying alongside an enemy it grapples, say).
+        if (_sim.Content.Units[u.Def[i]].IsBoat && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
+            return (u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat());
         if (u.Formation[i] && u.Order[i] == UnitOrder.Idle && u.Target[i] == 0 && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
             return (u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat());
         return (0, 0);
