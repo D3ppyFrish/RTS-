@@ -140,6 +140,9 @@ public partial class DetailedUnits
         public Rig? Rig;
         /// <summary>Where its weapon has just been (see <see cref="Streak"/>), once it has struck a blow.</summary>
         public Streak? Streak;
+        /// <summary>Where the far end of the thing in its weapon hand was when it was last drawn rigged, and the frame that was.</summary>
+        public Vector3 Tip;
+        public int TipFrame = -10;
     }
 
     private readonly Dictionary<int, Puppet> _puppets = new();

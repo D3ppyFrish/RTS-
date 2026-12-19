@@ -120,6 +120,32 @@ public sealed class Lair
     public bool Sleeping { get; internal set; }
     /// <summary>The tick a pack woken by day lies down again if nothing more rouses it, or 0.</summary>
     public long RousedUntil { get; internal set; }
+
+    /// <summary>For a roaming boss (see <see cref="LairDef.Rampage"/>): what it is doing now.</summary>
+    public RampageState Rampage { get; internal set; }
+    /// <summary>The tick the boss next sets out (asleep or resting), gives up its march, or leaves the town it smashes; or 0.</summary>
+    public long RampageTick { get; internal set; }
+    /// <summary>The player whose town the boss is going for or smashing now, or last did; -1 before its first rampage.</summary>
+    public int RampagePlayer { get; internal set; } = -1;
+    /// <summary>The building the boss is going for or smashing now (an id), or 0.</summary>
+    public int RampageTarget { get; internal set; }
+    /// <summary>Towns the boss has reached and smashed.</summary>
+    public int Rampages { get; internal set; }
+}
+
+/// <summary>What a roaming boss is doing (see <see cref="LairDef.Rampage"/>).</summary>
+public enum RampageState : byte
+{
+    /// <summary>Asleep at its den, waiting for its first rampage; it guards the den as any pack does.</summary>
+    Asleep,
+    /// <summary>Crossing the map to a player's town, fighting whatever it meets on the way.</summary>
+    Marching,
+    /// <summary>Smashing the buildings of the town it reached.</summary>
+    Ravaging,
+    /// <summary>Going home to its den.</summary>
+    Returning,
+    /// <summary>Resting at its den between rampages, healing; it guards the den as any pack does.</summary>
+    Resting,
 }
 
 /// <summary>
@@ -272,6 +298,7 @@ public sealed partial class MonsterSystem
             foreach (var (id, g, n) in lair.LoadList) { Mix(id); Mix((int)g); Mix(n); }
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
+            Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -374,7 +401,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -825,6 +852,7 @@ public sealed partial class MonsterSystem
         }
         if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
         if (def.Raid is { } raid) lair.NextRaid = Math.Max(_sim.Tick + raid.EveryTicks, raid.FirstTicks);
+        if (def.Rampage is { } rampage) StartRampage(lair, rampage);
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -951,6 +979,7 @@ public sealed partial class MonsterSystem
                 if (!lair.Cleared && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
                 if (!lair.Cleared && lair.NextSpread > 0 && tick >= lair.NextSpread) Spread(lair);
                 if (lair.NextRaid > 0 && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Raid(lair);
+                if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
@@ -1214,6 +1243,8 @@ public sealed partial class MonsterSystem
         var def = lair.Monster.Lair!;
         // A pack that hunts by night sleeps by day and hunts by night (see MonsterSystem.Night.cs).
         if (def.Hunt > 0 && KeepHours(lair)) return;
+        // A roaming boss out on a rampage goes where the rampage drives it (see MonsterSystem.Rampage.cs), not home.
+        if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet

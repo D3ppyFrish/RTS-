@@ -344,6 +344,24 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   back from the deck. **Whoever is aboard a ship that is sunk goes down with it.**
 - **Putting ashore** (`UnloadCommand`, the Put ashore button, or a right-click on land): everyone aboard steps off
   onto the ground within 2 columns of the ship, nearest first, a few to a column, and stands there.
+- **Boarding actions** (`GrappleCommand`, a right-click on an enemy boat with your ships or schooners selected;
+  `UnitJob.Grapple`, `BoatSystem.Grapple.cs`, `CombatSystem.Boarding.cs`, `GrappleTests`): a boat with seats closes on
+  the enemy boat, following it, to the water 5 columns off its side nearer it, across the way it faces (else the other
+  side, else as near it as it gets; it gives up after 30 stops short of it). Alongside (no more than 2 blocks before
+  or behind it and 6 off its side, or within 2.5 blocks whichever way, and a level) it swings round to face the way the
+  enemy faces, and throws its grapples: after
+  2 seconds they hold, and from then on **the enemy boat is held fast** (it does not sail) while the grappler lies
+  alongside. Then the **melee fighters** aboard the grappler (anyone who fights and is not ranged, a machine or a boat)
+  **cross onto the enemy deck**, as many as it has seats (enemy boarders already there count); archers and the like stay
+  and shoot from their own deck. On a deck that carries both sides each melee fighter strikes the nearest enemy on it
+  whenever it is ready to strike, with its ordinary blows, wherever on the deck they stand (`CombatSystem.DeckFoe`); it
+  never strikes faster than it would on land. A boat with boarders aboard and **none of its own crew left alive is
+  taken**: it is the boarders' owner's, with whatever it carries (a schooner's cargo, a fishing boat's catch), and the
+  boarders are its crew (alerts: "Your boarders took an enemy ship", "Your ship was taken by boarders"). A boat with no
+  seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
+  hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
+  ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
+  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
@@ -1199,8 +1217,21 @@ its commands played back ends the same. An order of the player's always comes fi
   ground is kept for its buildings); water and buildings are stepped over, so a river leaves a gap. It pays only out of
   spare stone, 100 kept in hand, and waits for the stone rather than paving something further down the list. Nothing
   is remembered: a road cut or dug up is laid again. The numbers are first guesses for playtesting.
+  **Staffing the towns** (`AutomationSystem.Staffing.cs`, `StaffingTests`): with two or more governed towns, your
+  workers are shared out between them, so a new town is worked by its own people at once. Each governed town wants its
+  focus's workers (below), and is short by that less the workers in it (one on its way there counts for it). Every 10
+  seconds (`StaffTicks`) the town short by the most (not one with danger by its hall, nor one workers lately failed to
+  reach) takes workers from the town short by the least, while the two differ by at least 2 (`StaffGap`): half the
+  difference, at most 4 at a time (`StaffMoves`). Only automatic workers that gather or have nothing to do go (not
+  builders, farmers, haulers or those on supply duty, nor ones you hold, taking cover, called to arms or sent to work
+  yourself), nearest that town first. Each walks to the town's hall and, once within 24 columns of it, finds work there
+  as any automatic worker would. One that stops short (no way there) or is still walking after 3 minutes looks for work
+  where it is, and no worker is sent to that town for 5 minutes; one that meets danger on the way takes cover. Any order
+  of yours ends its walk. The unit panel says "on its way to work in another of your towns". With one governed town
+  nothing is sent anywhere. The numbers are first guesses for playtesting.
   The hall trains workers up to 30
-  (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
+  (Growth), 15 (Army) or 20 (Defence); with two or more governed towns, your workers may grow to what they all
+  want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
   waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
@@ -1690,6 +1721,27 @@ areas, and Orcs who beat a wolf keep it.
   With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
   60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
+  `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
+  swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
+  the swamp 100 or more from every start. It is a three-headed swamp serpent the size of a house: 2,400 hit points, slow
+  (4), a bite of 32 every 1.25 seconds at a reach of 2.5 that **hits whoever stands within 2 of its target** (`splash`),
+  sight 12, armour 3 on the body. It bears the **hydra scale** (a relic: +60 hit points, +5 damage), so it has 2,460.
+  - **Until the twentieth minute it sleeps in its swamp** (`RampageState.Asleep`, `"first": 1200`) and guards its wallow
+    as any lair does (12 columns, leash 20).
+  - **Then it marches on a town** (`Marching`): the first time on the players' storage nearest its den, after that on the
+    storage nearest it of the next player in turn who has one, so every side gets its visit. The player hears of it ("The
+    hydra has left its lair and is coming to smash your town", `GameEventKind.BossRampage`). It attack-moves there, so
+    **every army and worker in its way is fought**. A march longer than five minutes (`"give": 300`) is given up.
+  - **Within 6 columns of the storage it smashes the town** (`Ravaging`, `MonsterSystem.ArriveReach`) for a minute
+    (`"stay": 60`): it batters the storage, then the player's building nearest it within 28 columns
+    (`MonsterSystem.RavageRange`), one after another, turning on any unit that comes at it.
+  - **Then it goes home** (`Returning`), fighting on the way, and **rests in its wallow** (`Resting`) for two and a half
+    minutes (`"rest": 150`), healing as any unit out of the fight does, before it sets out for the next town.
+  With nobody's storage on the map it sleeps on. **Whoever kills it** gets 400 gold, 200 food and 100 iron in their
+  storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
+  over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
+  unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's

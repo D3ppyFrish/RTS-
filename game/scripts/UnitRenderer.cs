@@ -170,6 +170,45 @@ public partial class UnitRenderer : Node3D
         Array.Resize(ref _blowById, n);
         Array.Resize(ref _finishById, n);
         Array.Resize(ref _motionById, n);
+        Array.Resize(ref _gatherById, n);
+    }
+
+    /// <summary>Per unit id: how much light a caster has gathered at its staff for its next spell (0..1, see <see cref="Gathering"/>).</summary>
+    private float[] _gatherById = new float[1024];
+
+    /// <summary>
+    /// Where the far end of the thing in unit <paramref name="id"/>'s weapon hand is as drawn this frame; false for
+    /// one not drawn close up with a thing in its hand (see <see cref="DetailedUnits.WeaponTip"/>).
+    /// </summary>
+    public bool WeaponTip(int id, out Vector3 tip) => _detail.WeaponTip(id, out tip);
+
+    /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
+    public static bool Facing(int id, out Vector3 dir)
+    {
+        bool known = id > 0 && id < _yawById.Length;
+        float yaw = known ? _yawById[id] : 0f;
+        dir = new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
+        return known;
+    }
+
+    /// <summary>
+    /// For a caster drawn close up: where the head of its staff is, and how much light it has gathered there for
+    /// its next spell (<paramref name="charge"/>, 0..1): none after a cast, swelling as it winds the next one up,
+    /// held at half while it waits for a mark.
+    /// </summary>
+    public bool Gathering(int id, out Vector3 tip, out float charge)
+    {
+        charge = id > 0 && id < _gatherById.Length ? _gatherById[id] : 0f;
+        return _detail.WeaponTip(id, out tip) && charge > 0f;
+    }
+
+    /// <summary>How much light a caster doing <paramref name="mo"/> should have at its staff now (see <see cref="Gathering"/>).</summary>
+    private static float GatherOf(in DetailedUnits.Motion mo)
+    {
+        if (mo.Fight <= 0.02f) return 0f;
+        float wind = Math.Min(0.44f, 0.42f * Math.Max(0.3f, mo.Period));
+        float f = mo.Until <= 0f ? 0.5f : mo.Until < wind ? 1f - mo.Until / wind : 0f;
+        return f * mo.Fight;
     }
     // Per unit id: how far its shield is raised against a blow from the front (0..1, eased), and the frame it was last
     // threatened from the front. Per unit type: how its arms strike (see StrikeOf).
@@ -282,7 +321,7 @@ public partial class UnitRenderer : Node3D
             }
             if (!shot.Blocked && shot.Target != 0 && shot.Damage > 0)
             {
-                float hit = (now - shot.Tick + alpha - (shot.Ranged ? CombatRenderer.ArrowTicks : 0)) / Simulation.TicksPerSecond;
+                float hit = (now - shot.Tick + alpha - CombatRenderer.Flight(shot.Ranged, shot.Splash)) / Simulation.TicksPerSecond;
                 if (hit >= 0 && hit < FlinchSeconds)
                 {
                     float f = Envelope(hit, FlinchSeconds) * (shot.Ranged ? 0.7f : 1f);
@@ -295,7 +334,7 @@ public partial class UnitRenderer : Node3D
                 }
             }
             if (!shot.Blocked || shot.Target == 0) continue;
-            float since = (now - shot.Tick + alpha - (shot.Ranged ? CombatRenderer.ArrowTicks : 0)) / Simulation.TicksPerSecond;
+            float since = (now - shot.Tick + alpha - CombatRenderer.Flight(shot.Ranged, shot.Splash)) / Simulation.TicksPerSecond;
             if (since < 0 || since >= JoltSeconds) continue;
             float jolt = Envelope(since, JoltSeconds);
             if (!_jolts.TryGetValue(shot.Target, out float had) || had < jolt) _jolts[shot.Target] = jolt;
@@ -352,6 +391,9 @@ public partial class UnitRenderer : Node3D
                 return (b.X + b.Shape.SizeX * 0.5f - x, b.Z + b.Shape.SizeZ * 0.5f - z);
         }
         if (moving) return (dx, dz);
+        // A boat lying still faces the way it was last turned (lying alongside an enemy it grapples, say).
+        if (_sim.Content.Units[u.Def[i]].IsBoat && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
+            return (u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat());
         if (u.Formation[i] && u.Order[i] == UnitOrder.Idle && u.Target[i] == 0 && (u.FaceX[i] != Fix64.Zero || u.FaceZ[i] != Fix64.Zero))
             return (u.FaceX[i].ToFloat(), u.FaceZ[i].ToFloat());
         return (0, 0);
@@ -776,6 +818,9 @@ void fragment() {
                         && u.Hp[prey] <= def.Damage)
                         _finishById[id] = mo.Blow + 1;
                     mo.Finisher = _finishById[id] > 0 ? _finishById[id] : -1;
+                    // A caster's staff: the light is gone with the spell, and gathers again for the next.
+                    if (mo.Style == Strike.Cast)
+                        _gatherById[id] = mo.Since < 0.1f ? 0f : Mathf.MoveToward(_gatherById[id], GatherOf(in mo), delta * 5f);
                 }
                 drawn.X = x;
                 drawn.Z = z;
@@ -977,8 +1022,12 @@ void fragment() {
     }
 
     /// <summary>Seconds since death <paramref name="d"/>'s killing hit landed as drawn (a shot lands once its arrow arrives).</summary>
-    private float SinceDeath(Fallen d, float alpha) =>
-        (_sim.Tick - 1 - d.Tick + alpha - (d.Ranged ? CombatRenderer.ArrowTicks : 0)) / Simulation.TicksPerSecond;
+    private float SinceDeath(Fallen d, float alpha)
+    {
+        // A spell or a boulder takes longer to arrive than an arrow.
+        bool splash = d.Ranged && d.Killer > 0 && _sim.Units.IndexOf(d.Killer) is int k and >= 0 && _sim.Content.Units[_sim.Units.Def[k]].Splash > Fix64.Zero;
+        return (_sim.Tick - 1 - d.Tick + alpha - CombatRenderer.Flight(d.Ranged, splash)) / Simulation.TicksPerSecond;
+    }
 
     /// <summary>
     /// Takes up the units that died since last frame as corpses, forgets those that have sunk away, and finds who

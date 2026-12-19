@@ -98,6 +98,12 @@
 // by day it sleeps at its den and wakes only when one of it is hurt; by night it hunts any unit out of the light up to
 // hunt blocks from the den (more than its leash), breaking off from quarry that steps into the light. A lair that hunts
 // does not lurk, roam or raid.
+// rampage (optional, needs biome; the hydra) makes the monster a roaming boss, count of them on a map whatever its size,
+// placed after every other lair: it sleeps at its den until first (seconds), then marches on a player's storage (the
+// one nearest its den, then each player's in turn), fighting whatever it meets, smashes the town's buildings for stay
+// seconds, and goes home to rest for rest seconds before the next. A march longer than give seconds is given up. Each
+// of the pack bears relic (relics.json, optional) and drops it where it falls. It does not lurk, roam, raid, hunt,
+// grow, spread or keep a totem, pass or cave.
 // ride (optional) says which unit can climb on a beaten monster (rider) and what it becomes (becomes); a
 // recruited monster fights for its new owner as it is. tracksBlood (optional)
 // makes a wild monster follow a fresh blood trail it finds to the bleeding unit, well past its leash.
@@ -382,6 +388,18 @@
       "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1,
       "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
 
+  // The hydra: the map's roaming boss. It sleeps in its swamp until the twentieth minute, then crosses the map to each
+  // player's town in turn, fighting whatever it meets, smashes the town for a minute and goes home to rest. Its three
+  // heads bite whoever stands round its target. Whoever kills it takes its gold and the hydra scale it drops.
+  // First guesses for playtesting.
+  { "id": "hydra", "name": "Hydra", "role": "monster",
+    "description": "A three-headed swamp serpent the size of a house, scaled green and gold. It sleeps in its swamp until the twentieth minute, then wakes and crosses the map to each player's town in turn, fighting every army in its way and smashing the buildings round the storage it makes for, before it goes home to rest and heal. Its three heads bite whoever stands round what it strikes. Whoever kills it takes the hoard of its swamp and the hydra scale it drops.",
+    "speed": 4, "hp": 2400, "model": "hydra", "damage": 32, "attackTime": 1.25, "range": 2.5, "sight": 12, "splash": 2,
+    "attack": "pierce", "body": "beast", "armor": { "body": 3 },
+    "lair": { "lore": "The last head sinks into the mud and the hydra is still at last. Its wallow in the reeds is ringed with the wreckage of the towns it walked through: a cart wheel, a bell, shields of every colour, and gold, sunk in the silt where it slept on it.",
+      "pack": 1, "guard": 12, "leash": 20, "reward": { "gold": 400, "food": 200, "iron": 100 }, "biome": "swamp", "count": 1,
+      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } } },
+
   // The dark power's corrupted beasts: broods of them claw up out of the Heartscar as it wakes (see the Awakening).
   { "id": "blight_hound", "name": "Blight hound", "role": "monster",
     "description": "A hound of the dark power, lean and black with ember eyes. Packs of them claw up out of the Heartscar from its first stirring and run down on the nearest town. Each one killed leaves a little crystal.",
@@ -458,7 +476,7 @@
   // A ship sails open water and carries units across it (role boat, "seats" in the data; the harbor concept art). It is
   // built at a dock on the shore, never sets foot on land, and does not fight; those it carries go down with it.
   { "id": "ship", "name": "Ship", "role": "boat",
-    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Bridges and ice stop it, and whoever is aboard goes down with it.",
+    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Right-click an enemy boat to grapple it: it is held fast and your melee soldiers aboard cross over to take it. Bridges and ice stop it, and whoever is aboard goes down with it.",
     "speed": 5, "hp": 260, "model": "ship", "seats": 10, "sight": 10, "machine": true, "cover": 50, "weakTo": { "boat": 100 },
     "armor": { "head": 3, "torso": 3, "arms": 3, "legs": 3 },
     "cost": { "food": 20, "wood": 60, "planks": 40 }, "trainTime": 30, "trainedAt": "dock", "start": false },
@@ -473,7 +491,7 @@
   // ships goods between its owner's docks, carries a few soldiers, and its deck crossbow raids other small boats,
   // taking half of what a boat it sinks was carrying. Boats take double from other boats' shots (weakTo boat). First guesses.
   { "id": "schooner", "name": "Schooner", "role": "boat", "model": "schooner",
-    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers. Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
+    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers, who board an enemy boat it grapples (right-click one). Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
     "speed": 7, "hp": 140, "seats": 4, "carry": 40, "sight": 11, "machine": true, "cover": 25,
     "damage": 8, "attackTime": 1.5, "range": 7, "attack": "pierce", "weakTo": { "boat": 100 },
     "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 },

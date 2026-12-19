@@ -119,6 +119,7 @@ Controls:
 | Sluice button | with units of yours selected within 24 columns of a finished dam of yours: Open the dam's sluice takes the boards out of its deepest column (all but the top one, so the way across stays), and the water pours through into lower ground on the far side; Shut the dam's sluice puts them back (not while anyone is in the gap) |
 | Right click a wall, gate or tower, with a siege tower selected | the tower rolls up to its foot (anyone's, yours too) and, left standing there, lets its bridge down onto the top after 3 seconds. Then send soldiers onto the top or past it and they climb through the tower. Its panel says what it is doing: rolling, letting its bridge down, or "bridge down onto the top"; any order to move brings the bridge up (see [Siege towers](rules.md#combat)) |
 | Right click your ship | with units selected: they walk to the shore beside it and step aboard, 10 at most (see [Ships and docks](rules.md#ships-and-docks)). With a ship selected, a right click on water sails there and one on land sails to the shore by it and puts everyone aboard ashore |
+| Right click an enemy boat | with your ships or schooners selected: they close on it, throw grapples and hold it fast, and their melee soldiers cross over, fight its crew on its deck and take it; a boat with no deck (fishing boat, bombard ship) gives up as soon as the grapples hold (see [Ships and docks](rules.md#ships-and-docks)) |
 | Put ashore button | with ships of yours selected (it shows how many are aboard): they sail to the nearest land and put everyone aboard ashore |
 | Go fishing button | with fishing boats of yours selected (it shows how many are fishing): they sail out to open water, fish and bring the catch home to their nearest dock, again and again (see [Ships and docks](rules.md#ships-and-docks)). Right-click one of your docks with them selected to fish from that one |
 | Right click your dock | with schooners of yours selected: they ship goods between their nearest dock and that one, back and forth, filling the Keep stocked rules of the storage by each dock from the storage by the other (see [Ships and docks](rules.md#ships-and-docks)) |
@@ -208,7 +209,17 @@ the camera there; right click to send the selected units there keeping their sha
 them, as on open ground. The land is redrawn a few rows a frame, so digging, building and the fog show within a
 fraction of a second.
 Hurt and selected units and damaged buildings have a health bar; arrows, blasts and blows are drawn as
-they land, units that have broken and are running away have a white ring under them, and your units
+they fly and land, each in its own look: an arrow, a crossbow bolt, a dart, a throwing star, a sling stone
+and a harpoon are shafts and stones that leave a faint streak and stand quivering in what they miss into; a
+spitter's gob of acid drips and leaves the ground fizzing; a mage gathers light at the head of the staff, lets
+it go as a glowing orb with a trail and it bursts in a flash, a ring running out over the ground as far as it
+hurts, sparks and a glow that lingers (violet for the Settlers' mages, fire and smoke for the Orcs', gold
+runes for a runesmith, water for a marsh shaman, pink stars for an enchanter, frost for a seer; a druid's
+bolt sheds leaves and a shadow caster's is a knot of dark that draws in on its mark); a boulder and a giant's
+fist throw up dust and broken stone, a keg and a cannonball go up in fire and smoke; a blow that wounds throws
+blood the way it went (chips off a thing of stone) and one stopped by a shield throws sparks; the brightest
+flashes light the ground and the units round them for a moment. Units that have broken and are running away
+have a white ring under them, and your units
 that can evolve, and your beaten monsters, a gold one. Each kind of monster's lair has a den of its own
 look with its pack around it, so you can tell from afar what lives there: the wolves' rock mound, the boar's
 muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
