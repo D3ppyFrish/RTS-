@@ -225,7 +225,7 @@ look with its pack around it, so you can tell from afar what lives there: the wo
 muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
 hummock with its green lantern, the giant crabs' sandbank of molted shells, the cave crawlers' egg sacs, the
 cave wyrm's crystal mound, the shade stalkers' glowing blighted spires, and round the spiders' and hornets'
-totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. A city-state's town is four stone huts around a market, whose banner takes its ally's
+totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. Pirate coves on the coast are a driftwood lookout under a black flag, with a beached rowboat, a driftwood fire and their pickings round it, and their black-sailed sloop at its mooring; when the sloop makes for your shore, an alert says how many pirates are aboard. A city-state's town is four stone huts around a market, whose banner takes its ally's
 colour (pale while it has none).
 
 Day, night and weather (on unless switched off on the start screen; see

@@ -400,6 +400,29 @@
       "pack": 1, "guard": 12, "leash": 20, "reward": { "gold": 400, "food": 200, "iron": 100 }, "biome": "swamp", "count": 1,
       "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } } },
 
+  // Pirates: cutthroats in a hideout on the coast, round a lookout of driftwood that takes in a new hand every "grow"
+  // seconds while it stands. Their sloop lies at the cove's berth; from the "first" second on, every "every" seconds after
+  // it comes home, a cove more than "party" strong sends that many aboard (see "sea" on a lair). The sloop hunts the
+  // players' boats within "range" columns of the cove first (its swivel gun sinks them and it takes half their cargo), then
+  // lands the crew by a storage near the water: each carries off up to "carry" of the good it holds most of and the cove
+  // hoards it. A sunk sloop is built again "rebuild" seconds later. Knock the lookout down to end it, take the hoard back and
+  // take their sloop as a prize. A map with no open water big enough to sail has no cove. First guesses for playtesting.
+  { "id": "pirate", "name": "Pirate", "role": "monster",
+    "description": "A sea-roving cutthroat in a red headscarf with a cutlass and a brace of knives, living in a hideout on the coast. Their sloop sails from the cove every five minutes from the twelfth: it hunts down fishing boats, schooners and ships within 200 columns and sinks them with its swivel gun, taking half their cargo, then puts the crew ashore by a storehouse near the water to carry off what they can. Sink the sloop at sea to drown its crew; knock the hideout's lookout down to stop the raids, take back all they hoarded and claim their sloop.",
+    "speed": 6, "hp": 100, "model": "pirate", "damage": 11, "attackTime": 1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "torso": 1 },
+    "lair": { "lore": "The lookout comes down in a heap of driftwood and torn sailcloth, and the black flag on it with it. Under the cove's overhang are the pirates' pickings: casks of salt fish, bolts of cloth, timber off broken hulls and a sea chest of mixed coin from every port on the coast. Their captain's cutlass lies on the chest, and their sloop rides at its mooring with nobody to sail her.",
+      "pack": 4, "guard": 12, "leash": 18, "reward": { "gold": 120, "food": 60, "planks": 40 }, "biome": "beach", "count": 2, "totem": "pirate_cove",
+      "grow": 75, "growTo": 7,
+      "sea": { "ship": "pirate_sloop", "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 },
+      "prizes": { "orcs": { "relic": "captains_cutlass" }, "settlers": { "relic": "captains_cutlass" } } } },
+  // The pirates' sloop: nobody builds one; each pirate cove keeps one at its berth (see "sea" on the pirate's lair).
+  { "id": "pirate_sloop", "name": "Pirate sloop", "role": "boat", "model": "pirate_sloop",
+    "description": "A black-hulled, single-masted sloop under a black sail, with a swivel gun on its bow, sailing out of a pirate cove. It seats 6, holds 60 goods, and its gun hits other boats twice as hard. A boat it sinks gives up half its cargo into its hold. Knock the cove's lookout down and the sloop is yours.",
+    "speed": 6.5, "hp": 180, "seats": 6, "carry": 60, "sight": 11, "machine": true, "cover": 25,
+    "damage": 9, "attackTime": 1.5, "range": 7, "attack": "pierce", "weakTo": { "boat": 100 },
+    "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 }, "start": false },
+
   // The dark power's corrupted beasts: broods of them claw up out of the Heartscar as it wakes (see the Awakening).
   { "id": "blight_hound", "name": "Blight hound", "role": "monster",
     "description": "A hound of the dark power, lean and black with ember eyes. Packs of them claw up out of the Heartscar from its first stirring and run down on the nearest town. Each one killed leaves a little crystal.",

@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -688,6 +688,42 @@ public static class ContentLoader
                         o.Error("a roaming boss (\"rampage\") wanders from its den to the towns and back: it does not \"lurk\", \"roam\", \"raid\", \"hunt\", \"grow\", \"spread\" or keep a \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            SeaRaidDef? sea = null;
+            if (e.TryGetProperty("sea", out var se))
+            {
+                var r = new Obj(_errors, unit.File, "sea", $"{unit.Where}, lair, sea", se);
+                if (se.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"ship\": \"pirate_sloop\", \"first\": 720, \"every\": 300, \"party\": 4, \"range\": 200, \"carry\": 30 }");
+                else
+                {
+                    r.Keys("ship", "first", "every", "party", "range", "carry", "give", "rebuild");
+                    int party = r.Int("party", 1, 50, 4);
+                    var sd = new SeaRaidDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 720) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 300) * Simulation.TicksPerSecond,
+                        Party = party,
+                        Range = r.Int("range", 8, 1024, 200),
+                        Carry = r.Int("carry", 1, 1000, 30),
+                        GiveUpTicks = r.Int("give", 10, 3600, 240) * Simulation.TicksPerSecond,
+                        RebuildTicks = r.Int("rebuild", 10, 3600, 240) * Simulation.TicksPerSecond,
+                    };
+                    sea = sd;
+                    if (r.Str("ship", true) is { } shipId)
+                        _resolve.Add(() =>
+                        {
+                            if (!_db.TryGetUnit(shipId, out var ship)) r.Error($"\"ship\" is \"{shipId}\", which is not a unit");
+                            else if (!ship.IsSchooner) r.Error($"\"ship\" is \"{shipId}\", which is not a boat with seats and a hold");
+                            else if (ship.Seats < party) r.Error($"\"ship\" is \"{shipId}\", which seats {ship.Seats}, fewer than the {party} of a raiding \"party\"");
+                            else sd.Ship = ship;
+                        });
+                    if (biome == null) o.Error("a lair that raids by \"sea\" needs a \"biome\": only the lairs spread across the map raid");
+                    if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
+                        o.Error($"a sea raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                    if (raid != null || rampage != null || roam > 0 || lurk || hunt > 0 || inPass || cave || spread > 0)
+                        o.Error("a pirate cove (\"sea\") keeps to its shore and its ship: it does not \"raid\" by land, \"rampage\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -712,6 +748,7 @@ public static class ContentLoader
                 Raid = biome != null ? raid : null,
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
+                Sea = biome != null ? sea : null,
             };
             if (totemId != null && biome != null)
                 _resolve.Add(() =>

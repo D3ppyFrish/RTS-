@@ -403,6 +403,8 @@ from haulers import HAULERS
 BUILD.update(HAULERS)
 from ships import SHIPS
 BUILD.update(SHIPS)
+from pirates import PIRATES
+BUILD.update(PIRATES)
 
 if __name__ == '__main__':
     names = sys.argv[1:] or list(BUILD)

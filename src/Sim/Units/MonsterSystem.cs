@@ -302,6 +302,7 @@ public sealed partial class MonsterSystem
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
+        MixCoves(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -401,7 +402,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -984,6 +985,7 @@ public sealed partial class MonsterSystem
             }
         }
         if (_founded.Count > 0) _lairs.AddRange(_founded);
+        if (_coves.Count > 0) StepCoves();
     }
 
     // --- Spreading ---------------------------------------------------------------------------------
