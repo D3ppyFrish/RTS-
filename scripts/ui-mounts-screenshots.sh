@@ -13,8 +13,10 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 fail() { echo "UI beast mounts test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
-# Seed 1234: open grass south-east of the west town hall (152..176 x 393..412). The tuskers start 10 columns west of
-# the spearmen, so they charge in from a run; the giant rider comes behind them.
+# Seed 1234: open grass south-east of the west town hall (152..176 x 393..412). The Settler spearmen stand 16 columns
+# east of the tuskers, too far for either side to see the other; the tuskers are picked and sent at them (an attack move)
+# so they charge in from a long run, well past the 6 columns a gore needs, whatever unit numbers the map dealt out. The
+# giant rider comes behind them on its own.
 STEPS="
 wait 20
 clickui test_tab_world
@@ -25,12 +27,17 @@ camera 160,400 20 40 18
 wait 3
 print
 shot $OUT/ui-mounts-before.png
-spawn spearman 166,398 4 1
-ticks 40
+spawn spearman 172,398 4 1
+ticks 2
+clickunit 2
+clickunit 3 shift
+clickunit 4 shift
+clickworld 171,g,398 right ctrl
+ticks 70
 print
 wait 5
 shot $OUT/ui-mounts-gore.png
-camera 164,398 300 25 9
+camera 168,398 300 25 9
 wait 5
 shot $OUT/ui-mounts-close.png
 camera 158,402 240 20 14
