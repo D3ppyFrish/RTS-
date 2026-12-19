@@ -548,7 +548,8 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   A building finished (`GameEventKind.BuildingFinished`) gets the dust of the last of the work round its foot
   (`DrawRaised`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
   `effect_lights` and `effects_ms` (the time a frame's effects take to work out), and `work_strokes`, `work_kinds`
-  (as `Wood:3,Stone:2`) and `raised`. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (as `Wood:3,Stone:2`) and `raised`; `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
+  digging and building close up and checks those counts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.

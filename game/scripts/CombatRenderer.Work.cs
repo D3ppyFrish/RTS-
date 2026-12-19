@@ -424,15 +424,17 @@ public partial class CombatRenderer
 
     /// <summary>
     /// A building finished <paramref name="a"/> ticks ago: the dust of the last of the work rolls out from under its
-    /// walls and settles, and its roof catches the light for a moment.
+    /// walls, a ring of it running out over the ground, and settles; the ridge of its roof catches the light, and
+    /// sparkles drift up off it. Seen from further off it is all drawn a little larger, as a stroke's bits are.
     /// </summary>
     private void DrawRaised(in Fx fx, float a)
     {
         float bs = ChunkMesher.BlockSize, size = fx.Look.Size;
         float hx = fx.Way.X, hz = fx.Way.Z;
+        float big = Math.Clamp(_eye.DistanceTo(fx.To) / 12f, 1f, 2f);
         // Dust all along the foot of its walls, rolling outwards and thinning as it rises.
-        int n = N(Math.Clamp((int)((hx + hz) * 4f / bs), 8, 22));
-        float around = 4f * (hx + hz), grow = Ease(Math.Min(1f, a / 16f));
+        int n = N(Math.Clamp((int)((hx + hz) * 6f / bs), 10, 30));
+        float around = 4f * (hx + hz), grow = Ease(Math.Min(1f, a / 14f)), thin = 1f - 0.55f * Math.Min(1f, a / fx.Life);
         for (int k = 0; k < n; k++)
         {
             float r0 = Rand(fx.Seed, 100 + k), r1 = Rand(fx.Seed, 140 + k);
@@ -443,16 +445,23 @@ public partial class CombatRenderer
             else if (d < 2f * hx + 2f * hz) (p, outward) = (new Vector3(hx, 0, -hz + d - 2f * hx), Vector3.Right);
             else if (d < 4f * hx + 2f * hz) (p, outward) = (new Vector3(hx - (d - 2f * hx - 2f * hz), 0, hz), Vector3.Back);
             else (p, outward) = (new Vector3(-hx, 0, hz - (d - 4f * hx - 2f * hz)), Vector3.Left);
-            var q = fx.To + p + outward * ((0.15f + 0.75f * grow * (0.5f + r1)) * bs);
-            q.Y = fx.Ground + (0.12f + 0.022f * a * (0.5f + r0)) * bs;
-            Puff(q, (0.3f + 0.45f * grow) * bs * (0.7f + 0.6f * r1), With(DustTan.Lerp(RockDark, 0.25f + 0.2f * r0), 0.38f * _fade * Math.Min(1f, a / 2f)), r0);
+            var q = fx.To + p + outward * ((0.15f + 0.95f * grow * (0.5f + r1)) * bs);
+            q.Y = fx.Ground + (0.14f + 0.024f * a * (0.5f + r0)) * bs;
+            Puff(q, (0.36f + 0.55f * grow) * bs * big * (0.7f + 0.6f * r1),
+                With(DustTan.Lerp(RockDark, 0.2f + 0.2f * r0), 0.56f * thin * _fade * Math.Min(1f, a / 2f)), r0);
+        }
+        // The ring of it running out over the ground from the foot of the walls.
+        if (a < 16f)
+        {
+            float f = a / 16f, reach = Math.Max(hx, hz);
+            DustRing(new Vector3(fx.To.X, fx.Ground + 0.02f, fx.To.Z), reach * (1.25f + 0.9f * Ease(f)) + 0.3f * bs, With(DustTan, 0.5f * (1f - f)), 0.34f - 0.14f * f);
         }
         // A wink of light off the ridge of its roof, and sparkles drifting up from it.
-        if (a < 9f)
+        if (a < 12f)
         {
-            float f = 1f - a / 9f;
-            Glint(fx.From + Vector3.Up * (0.3f * bs), 1.3f * bs * size * (0.4f + 0.6f * f), With(Hot, 0.7f * f), a * 0.12f);
+            float f = 1f - a / 12f;
+            Glint(fx.From + Vector3.Up * (0.3f * bs), 1.5f * bs * size * big * (0.4f + 0.6f * f), With(Hot, 0.8f * f), a * 0.12f);
         }
-        Motes(fx.From, a / Simulation.TicksPerSecond, fx.Seed, N(7), Math.Max(hx, hz) * 0.8f, 0.06f * bs, With(Hot, 0.9f), 1.6f, 0.5f);
+        Motes(fx.From, a / Simulation.TicksPerSecond, fx.Seed, N(10), Math.Max(hx, hz) * 0.9f, 0.085f * bs * big, With(Hot, 0.9f), 1.9f, 0.6f);
     }
 }

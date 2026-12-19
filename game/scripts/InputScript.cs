@@ -48,6 +48,8 @@ namespace Rts.Game;
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
+///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
+///                        not yet started do not count)
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
 ///   waitnet away|back|caughtup   in a networked match, wait (up to 3600 frames) until a player's connection is lost,
 ///                        until no player is away, or until this PC, rejoining, has caught up with the match (issue #400)
@@ -156,6 +158,18 @@ public sealed class InputScript
             case "untilstones":
                 _untilStones = Int(parts, 1, 1);
                 _untilFrames = 3600;
+                return false;
+            case "untilbuilt":
+                // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var site in sim.Buildings.All)
+                        if (site.Owner == PlayerControl.LocalPlayer && !site.Planned && site.State == Rts.Sim.Economy.BuildingState.Site) return false;
+                    return true;
+                };
+                _untilWhat = "your building sites to be finished";
+                _untilLeft = 3600;
                 return false;
             case "waitmatch":
                 _waitForMatch = 3600;
