@@ -473,9 +473,16 @@ walls with a soffit under it. Timber walls get boards in three shades, corner po
 block, a sill and a top beam, and on the outside (not facing a room's floor) windows set back with shutters
 and glass that lights up at night. Doors are planks set back in a timber frame with iron bands. It is a look
 only, block by block, so a building still goes up course by course and is knocked apart block by block.
-Stone, walls, gates, towers, chimneys, ghosts and falling blocks keep the fine-voxel look for now.
+Stone and the defences are low-poly too (`LowPolyBuildings.Walls.cs`): house stone (`stone_brick`) is laid
+in courses of bevelled stones, with flagstones on top, arrow slits, slate roofs on its slopes, merlons on its
+battlements and chimney pots with a sooty flue; walls, gatehouses and stone towers (`rampart`) are paler
+masonry with a string course, a deck of flags half a block down and a merlon every other block, always one
+at a corner; a wooden wall's top is a deck of boards between board merlons with gaps to shoot through;
+barriers (`palisade`) are hewn stakes with pale points and a rope band; watchtowers (`trestle`) are a frame of
+posts, girts and braces with a railed deck and a ladder inside; gates are plank leaves set back between
+posts with iron bands and studs. Ghosts and falling blocks keep the fine-voxel look.
 `--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
-(with `LOOK=voxel` for the old look) photographs a row of houses by day and night.
+(with `LOOK=voxel` for the old look) photographs a row of houses and the defences by day and night.
 
 ### Detail prototype
 
