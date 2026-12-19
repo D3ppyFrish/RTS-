@@ -47,6 +47,8 @@ namespace Rts.Game;
 ///                         stones on the ground (see LowPolyFoliage)
 ///   --buildings=voxel     draw timber walls, doors and roofs in fine voxels as before, not low-poly (see
 ///                         LowPolyBuildings; low-poly only goes with --terrain=lowpoly)
+///   --dressing=off        no dressing round the low-poly buildings: the props of each one's trade, banners,
+///                         flags and scaffolding on sites (see BuildingDressing)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -237,6 +239,7 @@ public partial class Main : Node3D
     private SmokeRenderer _smokeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
+    private BuildingDressing _dressing = null!;
     private OreRenderer _oreRenderer = null!;
     private TownSiteRenderer _townSiteRenderer = null!;
     private UnitIcons _unitIcons = null!;
@@ -660,6 +663,7 @@ public partial class Main : Node3D
         LowPolyFoliage.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("plants", out var plantsArg) && plantsArg == "off");
         // Timber walls, doors and thatch and tiled roofs: low-poly with the low-poly ground, unless --buildings=voxel.
         LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
+        BuildingDressing.On = !(_args.TryGetValue("dressing", out var dressingArg) && dressingArg == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {
@@ -765,6 +769,9 @@ public partial class Main : Node3D
         _penRenderer = new PenRenderer();
         _match.AddChild(_penRenderer);
         _penRenderer.Init(_sim, _fog);
+        _dressing = new BuildingDressing();
+        _match.AddChild(_dressing);
+        _dressing.Init(_sim, _fog, _terrain.Opaque);
         _oreRenderer = new OreRenderer();
         _match.AddChild(_oreRenderer);
         _oreRenderer.Init(_sim);
@@ -954,6 +961,7 @@ public partial class Main : Node3D
         _smokeRenderer.UpdateFrame();
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
+        _dressing.UpdateFrame();
         _oreRenderer.UpdateFrame((float)delta);
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _unitIcons.UpdateFrame(alpha);

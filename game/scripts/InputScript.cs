@@ -40,6 +40,7 @@ namespace Rts.Game;
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
+///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
@@ -433,6 +434,20 @@ public sealed class InputScript
                 var xz = parts[2].Split(',');
                 int owner = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
                 sim.Schedule(sim.Tick, new SandboxBuildingCommand(PlayerControl.LocalPlayer, owner, parts[1],
+                    int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "site":
+            {
+                // site id x,z: your workers start building it there, its corner at that column (see BuildingDressing's scaffolding).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                var xz = parts[2].Split(',');
+                var u = sim.Units;
+                var workers = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role == Rts.Sim.Units.UnitRole.Worker) workers.Add(u.Id[i]);
+                sim.Schedule(sim.Tick, new BuildCommand(PlayerControl.LocalPlayer, workers.ToArray(), parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
