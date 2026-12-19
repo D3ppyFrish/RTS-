@@ -503,6 +503,13 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
   Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
   still turns it). The numbers are first guesses for playtesting.
+- **Patching up the wounded** (`CombatSystem.PatchUp.cs`, `PatchUpTests`): a player's melee soldier (not an archer,
+  caster, healer, machine, ship or worker) fighting on its own, an attack-move or a patrol, down to a third of its hit
+  points with a healer of its side in sight, pulls back: it walks to 2 columns behind the nearest such healer, on the
+  side away from the enemy that hurt it. By the healer it does not chase anyone but still strikes an enemy in reach,
+  and follows the healer if it moves off. Back at 90% of its hit points it fights on as before; with no healer left in
+  sight it fights on as it is. Holding its ground (the hold stance, a shield wall, up on a wall) it stays, and any
+  order the player gives ends it at once. An army's soldiers do the same in place of the walk home (see Armies).
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
@@ -1414,8 +1421,15 @@ give, right after automation each tick, so a replay gives the same orders again.
   and until it has 90% of its full strength, while reinforcements rallied to it walk out to it; then it goes out
   again. An army called to charge is committed and fights on whatever the odds, until it is given a new goal or called
   home. The selection panel shows "outmatched: falling back to regroup". The numbers are first guesses.
-- **Healing**: a soldier down to a third of its hit points leaves the body and walks home to the town hall
-  nearest it; once back to 90% it walks out to the army again.
+- **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
+  patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
+  home to the town hall nearest it. Once back to 90% it walks out to the army again.
+- **Taking the high ground** (`ArmySystem.Ground.cs`, `PatchUpTests`): an army holding a place, or waiting at its post
+  (defend the towns, guard the caravans, clear the lairs, take the ancient sites), stands on the best ground near the
+  spot rather than on the spot itself: within 8 columns each way, over ground it can walk to from the spot without
+  leaving that square, natural ground (no roof or tree) at least 2 levels above the spot, dry, safe and with at least
+  6 of its 8 neighbours walkable. The highest wins, then the nearest; with none it stands on the spot. It is worked out
+  once when the goal is set. Its archers then have the high ground, and the enemy must climb to reach it.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
 - **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's

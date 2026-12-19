@@ -700,8 +700,28 @@ public static class LowPolyFoliage
                 case BlockType.Soil:
                     if (rng.Next() < 0.2f) Tuft(output, x, y, z, ref rng, GrassShades[1], 3, 0.6f);
                     break;
+                // Rubble (smoothed into a heap, see LowPolyMesher.SmoothedToo): broken stones on a heap of stone,
+                // splintered beams on a heap of a wooden building.
+                case BlockType.StoneRubble or BlockType.OreRubble or BlockType.CoalRubble:
+                    Rock(output, x, y, z, ref rng, rng.Range(0.16f, 0.3f), false);
+                    if (rng.Next() < 0.5f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.2f), false);
+                    break;
+                case BlockType.WoodRubble or BlockType.Rubble:
+                    if (rng.Next() < 0.75f) Beam(output, x, y, z, ref rng);
+                    if (rng.Next() < 0.3f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.18f), false);
+                    break;
             }
         }
+    }
+
+    /// <summary>A splintered beam lying half on a heap of rubble, one end up.</summary>
+    private static void Beam(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        float fx = r.Range(0.3f, 0.7f), fz = r.Range(0.3f, 0.7f);
+        var foot = new Vector3(x + fx, LowPolyMesher.TopAt(x, y, z, fx, fz) + 0.02f, z + fz);
+        float ang = r.Next() * Mathf.Tau;
+        var tip = foot + new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang)) * r.Range(0.5f, 0.8f) + Vector3.Up * r.Range(0.1f, 0.3f);
+        Log(o, foot, tip, r.Range(0.06f, 0.09f), (uint)(r.Next() * 65535f) << 8, true, true);
     }
 
     /// <summary>Whether a block of ground has water beside it, level with its top.</summary>

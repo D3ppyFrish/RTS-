@@ -60,9 +60,10 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// True if unit i, with target t out of its reach, should stay where it is rather than chase it: a healer hanging back.
+    /// True if unit i, with target t out of its reach, should stay where it is rather than chase it: a healer hanging back,
+    /// or a wounded soldier being patched up (CombatSystem.PatchUp.cs).
     /// </summary>
-    private bool HangsBack(int i, UnitDef def) => HealerHangingBack(i, def);
+    private bool HangsBack(int i, UnitDef def) => HealerHangingBack(i, def) || U.PatchingUp[i];
 
     /// <summary>
     /// A healer hanging back (see the class notes) looks for an ally to tend, a few times a second; with nobody hurt in

@@ -440,6 +440,8 @@ public sealed partial class CombatSystem
         var def = Def(i);
         // A healer hanging back walks behind the most hurt ally it sees (CombatSystem.BackLine.cs).
         if (Tend(i, def)) return;
+        // A badly wounded soldier pulls back to a healer to be patched up (CombatSystem.PatchUp.cs).
+        if (PatchUp(i, def)) return;
         if (!def.CanAttack) return;
         if (u.Job[i] != UnitJob.None)
         {
