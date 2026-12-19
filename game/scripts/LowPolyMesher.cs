@@ -36,9 +36,20 @@ public static class LowPolyMesher
     /// </summary>
     public const float SmoothMark = 0.9375f;
 
-    /// <summary>Blocks drawn as smoothed ground: solid natural land, not buildings, trees, rubble or bushes.</summary>
+    /// <summary>
+    /// Blocks drawn as smoothed ground: solid natural land, not buildings, trees or bushes; and, though the fine
+    /// voxels draw them as detailed blocks, the heaps of rubble that falls and wrecks leave and the Deepfolk's hive
+    /// earth (see <see cref="SmoothedToo"/>), so they rise out of the land as lumps and mounds.
+    /// </summary>
     public static bool IsSmooth(BlockType t) =>
-        BlockInfo.IsSolid(t) && !StructureDetail.IsDetailed(t) && !BlockInfo.IsBush(t) && t != BlockType.CharredWood;
+        BlockInfo.IsSolid(t) && !BlockInfo.IsBush(t) && t != BlockType.CharredWood && (!StructureDetail.IsDetailed(t) || SmoothedToo(t));
+
+    /// <summary>
+    /// Detailed blocks (see <see cref="StructureDetail.IsDetailed"/>) smoothed with the ground all the same: rubble
+    /// (not felled logs, drawn as logs by <see cref="LowPolyFoliage"/>), and hive earth while buildings are low-poly.
+    /// </summary>
+    public static bool SmoothedToo(BlockType t) =>
+        BlockInfo.IsRubble(t) && t != BlockType.TreeRubble || t == BlockType.Hive && LowPolyBuildings.On;
 
     /// <summary>How far a vertex may be nudged (blocks), across and up.</summary>
     private const float JitterXz = 0.28f, JitterY = 0.17f;
@@ -329,6 +340,19 @@ public static class LowPolyMesher
         int x = Mathf.FloorToInt(w.X), z = Mathf.FloorToInt(w.Z);
         float patch = (Noise(x, z, PatchSize, 0xBEEFu) - 0.5f) * 0.14f + (Noise(x, z, 3, 0x5EEDu) - 0.5f) * 0.05f;
         var c = GroundColour(block, up, 0x80000000u, patch);
+        if (block == BlockType.Hive)
+        {
+            // Hive earth laid in lumpy bands, a little over a block each, darker and lighter by turns.
+            int band = Mathf.FloorToInt(w.Y * 0.8f + Noise(x, z, 3, 0x417Eu) * 0.9f);
+            float f = (band & 1) == 0 ? 1.05f : 0.9f;
+            c = new Color(c.R * f, c.G * f, c.B * f, c.A);
+        }
+        else if (BlockInfo.IsRubble(block))
+        {
+            // Rubble: broken pieces, each vertex a shade apart, so a heap reads as lumps, not a smooth hill.
+            float f = 0.86f + 0.24f * ((Hash(Mathf.FloorToInt(w.X * 2), Mathf.FloorToInt(w.Y * 2), Mathf.FloorToInt(w.Z * 2)) & 0xFF) / 255f);
+            c = new Color(c.R * f, c.G * f, c.B * f, c.A);
+        }
         // Ground under thick grass lies in the grass's shade (see LowPolyFoliage.Meadow, which grows it by the same noise).
         if (block == BlockType.Grass && LowPolyFoliage.On)
         {
@@ -358,6 +382,8 @@ public static class LowPolyMesher
             c = c.Lerp(new Color(0.72f, 0.62f, 0.42f), steep * 0.6f);
         else if (block is BlockType.Gloom)
             c = c.Lerp(new Color(0.3f, 0.3f, 0.32f), steep * 0.7f);
+        else if (block is BlockType.Hive)
+            c = c.Lerp(new Color(0.42f, 0.34f, 0.26f), 0.4f + steep * 0.15f); // hive earth: packed, a dull brown
         else if (up < -0.3f)
             c *= 0.85f; // overhangs and cave roofs
         float shade = 0.97f + 0.06f * ((hash >> 24) / 255f) + patch;

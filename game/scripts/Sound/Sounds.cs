@@ -212,13 +212,17 @@ public partial class Sounds : Node3D
         StartPending(blows);
     }
 
-    /// <summary>A worker's stroke at its work, about once a second each (staggered so a crew does not strike as one).</summary>
+    /// <summary>
+    /// A worker's stroke at its work, heard in the tick it is seen to land (see <see cref="UnitRenderer.StrokeAt"/>:
+    /// each worker keeps its own beat, so a crew does not strike as one).
+    /// </summary>
     private void Work(int i, Vector3 at, long tick)
     {
         var u = _sim.Units;
         if (u.Phase[i] != JobPhase.Working) return;
-        int beat = (int)((tick + u.Id[i] * 7) % 18);
-        if (beat != 0) return;
+        var work = UnitRenderer.WorkOf(u.Job[i]);
+        // This tick is drawn from the one before it up to it: the stroke that lands on the way.
+        if (UnitRenderer.StrokeAt(work, u.Id[i], tick).Stroke == UnitRenderer.StrokeAt(work, u.Id[i], tick - 1).Stroke) return;
         Sfx? s = u.Job[i] switch
         {
             UnitJob.Build or UnitJob.Ramp => Sfx.Hammer,
@@ -317,7 +321,7 @@ public partial class Sounds : Node3D
                 PlayUi(Sfx.Trained, 0.6f, minGap: 1);
                 break;
             case GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.TownLost or GameEventKind.SiteLost
-                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.LairRaid or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage:
+                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.LairRaid or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage or GameEventKind.TownNeedsHelp:
                 PlayUi(Sfx.Doom, 0.8f, minGap: 6);
                 break;
             case GameEventKind.EnemyTownHallDestroyed or GameEventKind.EnemyTownHallTaken or GameEventKind.TownConquered or GameEventKind.SiteTaken

@@ -136,6 +136,7 @@ public partial class Hud : CanvasLayer
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
     private Button _bellButton = null!;
+    private Button _townDefenceButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
     private EmpirePanel _empirePanel = null!;
     private Button _empireButton = null!;
@@ -2172,6 +2173,14 @@ public partial class Hud : CanvasLayer
         _townGuardLabel.CustomMinimumSize = new Vector2(360, 0);
         _townGuardLabel.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(_townGuardLabel);
+        _townDefenceButton = MakeToolButton("Town defence");
+        _townDefenceButton.Name = "town_defence";
+        _townDefenceButton.ToggleMode = true;
+        _townDefenceButton.TooltipText = "The governor keeps a town guard of soldiers you can spare (idle ones in the town, not in an army or holding), " +
+            "gathers it on the side enemies come from, and when they outnumber the town's soldiers calls spare soldiers nearby to help and alerts you. " +
+            "Click to turn it off or on for this town.";
+        _townDefenceButton.Pressed += () => _control.ToggleTownDefence();
+        _governorBox.AddChild(_townDefenceButton);
         _bellButton = MakeToolButton("Ring the bell (Ctrl+E)");
         _bellButton.Name = "ring_bell";
         _bellButton.Visible = false;
@@ -2198,6 +2207,11 @@ public partial class Hud : CanvasLayer
             : guard == 0
                 ? KeyBindings.Keys("Town guard: none. Select soldiers and press Shift+V (or Alt+right-click this hall) to hand them to the governor")
                 : $"Town guard: {guard} soldier{(guard == 1 ? "" : "s")}, sent after enemies you see within {CombatSystem.TownReach} columns";
+        _townDefenceButton.Visible = b.Governor != GovernorFocus.None;
+        _townDefenceButton.SetPressedNoSignal(!b.TownDefenceOff);
+        _townDefenceButton.Text = b.TownDefenceOff
+            ? "Town defence: off (click to turn on)"
+            : $"Town defence: on (guard of {AutomationSystem.GuardTarget(b.Governor)}{(b.AlarmUntil > _sim.Tick ? ", alarm raised" : "")})";
         RefreshBell(b!);
     }
 

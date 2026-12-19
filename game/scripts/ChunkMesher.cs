@@ -185,12 +185,12 @@ public static class ChunkMesher
         bool horizon = lod == ChunkLod.Horizon;
         // Buildings in fine voxels, with the trees and bushes drawn here taken out first, and timber walls,
         // doors and roofs drawn low-poly (see LowPolyBuildings).
-        var built = padded;
-        if (LowPolyFoliage.On)
+        // Rubble and hive earth go with the smoothed ground (see LowPolyMesher.SmoothedToo).
+        var built = _treeless ??= new BlockType[padded.Length];
+        for (int i = 0; i < padded.Length; i++)
         {
-            built = _treeless ??= new BlockType[padded.Length];
-            for (int i = 0; i < padded.Length; i++)
-                built[i] = LowPolyFoliage.Replaces(padded[i]) ? BlockType.Air : padded[i];
+            var b = padded[i];
+            built[i] = LowPolyFoliage.Replaces(b) || LowPolyMesher.SmoothedToo(b) ? BlockType.Air : b;
         }
         bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
         if (!horizon && StructureMesher.HasStructures(built))

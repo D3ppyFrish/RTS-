@@ -167,6 +167,8 @@ public sealed partial class AutomationSystem
             }
         }
 
+        DefendTown(hall, focus, cx, cz); // town guard, alarm and calls for help (AutomationSystem.TownDefence.cs)
+
         if (saving) return;
 
         bool guard = focus == GovernorFocus.Growth && mode == GovernorMode.On && s.Workers >= ThreatWorkers && NearestThreat(p, cx, cz) != null;

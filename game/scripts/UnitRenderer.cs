@@ -149,6 +149,8 @@ public partial class UnitRenderer : Node3D
     private long[] _hitTickById = NoHits(1024);
     private int[] _blowById = new int[1024];
     private int[] _finishById = new int[1024];
+    // Per unit id: the last stroke of its work whose chips have flown (see Struck).
+    private int[] _struckById = new int[1024];
     private DetailedUnits.Motion[] _motionById = new DetailedUnits.Motion[1024];
     private long _lastTick = -1;
 
@@ -169,6 +171,7 @@ public partial class UnitRenderer : Node3D
         Array.Fill(_hitTickById, NoHit, was, n - was);
         Array.Resize(ref _blowById, n);
         Array.Resize(ref _finishById, n);
+        Array.Resize(ref _struckById, n);
         Array.Resize(ref _motionById, n);
         Array.Resize(ref _gatherById, n);
     }
@@ -665,6 +668,7 @@ void fragment() {
 
         float bs = ChunkMesher.BlockSize;
         _time += delta;
+        Strokes.Clear();
         _detail.BeginFrame(delta);
         _frame++;
         FindBlocks(alpha);
@@ -796,13 +800,12 @@ void fragment() {
                 mo.Death = null;
                 if (work != Strike.Jab)
                 {
-                    // Work keeps its own steady beat, each worker a little out of step with the next.
-                    float beat = WorkBeat(work), strokes = _time / beat + id * 0.37f, stroke = MathF.Floor(strokes);
+                    // Work keeps a steady beat of the match's own clock, each worker a little out of step with the next.
+                    float beat = WorkBeat(work);
+                    (mo.Blow, mo.Since) = StrokeAt(work, id, _sim.Tick - 1 + (double)alpha);
                     mo.Style = work;
                     mo.Period = beat;
-                    mo.Since = (strokes - stroke) * beat;
                     mo.Until = beat - mo.Since;
-                    mo.Blow = (int)stroke;
                     mo.Finisher = -1;
                 }
                 else
@@ -835,7 +838,11 @@ void fragment() {
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
                 mo.Flourish = _flourishes.GetValueOrDefault(id);
-                if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id)) continue;
+                if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
+                {
+                    if (work is Strike.Hammer or Strike.Chop or Strike.Hoe) Struck(id, work, in mo, at, yaw, alpha);
+                    continue;
+                }
             }
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
             float tall = BridgeDown(i) is { } bridge ? bridge.Rungs * 8f / UnitModels.TowerBridgeVoxels : 1f;
@@ -979,19 +986,18 @@ void fragment() {
     /// own (hauling, trading, boarding): hammering at a building site or a repair, chopping trees and breaking stone,
     /// hoeing a field, fishing. Only models with a weapon arm show it (see <see cref="DetailedUnits.Add"/>).
     /// </summary>
-    private Strike WorkOf(int i)
+    private Strike WorkOf(int i) => WorkOf(_sim.Units.Job[i]);
+
+    /// <summary>How a unit moves at the work of <paramref name="job"/> (see <see cref="WorkOf(int)"/>).</summary>
+    public static Strike WorkOf(UnitJob job) => job switch
     {
-        var u = _sim.Units;
-        return u.Job[i] switch
-        {
-            UnitJob.Build or UnitJob.Repair or UnitJob.Salvage or UnitJob.Mend or UnitJob.Ramp or UnitJob.Dam or UnitJob.Ladder
-                or UnitJob.CutRoad or UnitJob.Sabotage => Strike.Hammer,
-            UnitJob.Gather or UnitJob.Fell or UnitJob.Quarry or UnitJob.Dig or UnitJob.Tunnel or UnitJob.Prospect or UnitJob.Clean => Strike.Chop,
-            UnitJob.Farm => Strike.Hoe,
-            UnitJob.Fish => Strike.Fish,
-            _ => Strike.Jab,
-        };
-    }
+        UnitJob.Build or UnitJob.Repair or UnitJob.Salvage or UnitJob.Mend or UnitJob.Ramp or UnitJob.Dam or UnitJob.Ladder
+            or UnitJob.CutRoad or UnitJob.Sabotage => Strike.Hammer,
+        UnitJob.Gather or UnitJob.Fell or UnitJob.Quarry or UnitJob.Dig or UnitJob.Tunnel or UnitJob.Prospect or UnitJob.Clean => Strike.Chop,
+        UnitJob.Farm => Strike.Hoe,
+        UnitJob.Fish => Strike.Fish,
+        _ => Strike.Jab,
+    };
 
     /// <summary>Seconds from one stroke of a kind of work to the next.</summary>
     public static float WorkBeat(Strike work) => work switch
@@ -1001,6 +1007,44 @@ void fragment() {
         Strike.Hoe => 1.4f,
         _ => 2.4f,
     };
+
+    /// <summary>
+    /// Which stroke of its work unit <paramref name="id"/> is on at match time <paramref name="ticks"/> (ticks, and
+    /// part of one), and the seconds since that stroke landed. Strokes come on a steady beat of the match's own
+    /// clock (<see cref="WorkBeat"/>), each worker a little out of step with the next: so work stands still while
+    /// the match is paused, and what a stroke sounds like and throws up can come as it is seen to land.
+    /// </summary>
+    public static (int Stroke, float Since) StrokeAt(Strike work, int id, double ticks)
+    {
+        double beat = WorkBeat(work) * Simulation.TicksPerSecond;
+        double strokes = ticks / beat + id * 0.37, stroke = Math.Floor(strokes);
+        return ((int)stroke, (float)((strokes - stroke) * beat / Simulation.TicksPerSecond));
+    }
+
+    /// <summary>A stroke of work as it landed: who struck, how, where it stands and faces, and where the head of its tool is (if it is drawn with one).</summary>
+    public readonly record struct WorkStroke(int Id, Strike Work, Vector3 At, float Yaw, Vector3 Tip, bool Tipped, double When);
+
+    /// <summary>
+    /// The strokes of work that landed this frame on units drawn close up, for the chips and dust they throw up (see
+    /// <c>CombatRenderer.Work.cs</c>).
+    /// </summary>
+    public List<WorkStroke> Strokes { get; } = new();
+
+    /// <summary>Seconds after a stroke lands that its chips fly: the tool, following its pose on springs, has come down by then.</summary>
+    private const float StrokeLag = 0.03f;
+
+    /// <summary>
+    /// Notes the stroke of <paramref name="mo"/> once, a moment after it lands: only one swung from the start at the
+    /// work (not the stroke a worker walks up in the middle of), and none whose moment went by while it was not drawn.
+    /// </summary>
+    private void Struck(int id, Strike work, in DetailedUnits.Motion mo, Vector3 at, float yaw, float alpha)
+    {
+        if (mo.Blow == _struckById[id] || mo.Since < StrokeLag) return;
+        _struckById[id] = mo.Blow;
+        if (mo.Fight < 0.98f || mo.Since > 0.25f) return;
+        bool tipped = _detail.WeaponTip(id, out var tip);
+        Strokes.Add(new WorkStroke(id, work, at, yaw, tip, tipped, _sim.Tick - 1 + (double)alpha));
+    }
 
     /// <summary>
     /// Which way unit i at (x, z) faces at its work: the block it gathers, fells or breaks, or the middle of the building
