@@ -174,7 +174,7 @@ public sealed partial class AutomationSystem
         for (int i = 0; i < u.Count; i++)
         {
             if (!u.Auto[i] || u.Aboard[i] != 0 || (tick + u.Id[i]) % Tps != 0) continue;
-            if (StepCover(i, tick) || u.Held[i] || !Idle(i)) continue; // taking cover (AutomationSystem.Cover.cs)
+            if (StepCover(i, tick) || StepPosting(i, tick) || u.Held[i] || !Idle(i)) continue; // taking cover (AutomationSystem.Cover.cs), on its way to another town (.Staffing.cs)
             _braving.Remove(u.Id[i]); // what the player sent it to do is done
             int id = u.Id[i];
             CheckLastJob(id, tick);
@@ -196,6 +196,7 @@ public sealed partial class AutomationSystem
         for (int p = 0; p < Economy.PlayerCount; p++)
             if ((tick + p * 7) % PlanTicks == 0 && Economy.AutoWorkers(p) && !Governed(p)) Plan(p);
         StepGovernors();
+        StepStaffing();
         StepAdvice();
         StepMarketOrders();
 
@@ -299,6 +300,7 @@ public sealed partial class AutomationSystem
         U.Held[i] = false;
         _retry.Remove(U.Id[i]);
         _cover.Remove(U.Id[i]);
+        _posting.Remove(U.Id[i]);
         if (_misses.TryGetValue(U.Id[i], out var m)) m.InARow = 0;
     }
 
@@ -329,6 +331,7 @@ public sealed partial class AutomationSystem
             U.Held[i] = held;
             _assigned.Remove(U.Id[i]);
             if (!_sheltering) _cover.Remove(U.Id[i]); // an order ends its cover
+            if (!_issuing) _posting.Remove(U.Id[i]); // and its walk to another town
             // Sent to work by the player: it keeps at that work whatever danger comes, until it is done.
             if (!_issuing && !held) _braving.Add(U.Id[i]);
             else _braving.Remove(U.Id[i]);
@@ -1025,6 +1028,8 @@ public sealed partial class AutomationSystem
             if (!U.Exists(id)) gone.Add(id);
         foreach (int id in _braving)
             if (!U.Exists(id)) gone.Add(id);
+        foreach (int id in _posting.Keys)
+            if (!U.Exists(id)) gone.Add(id);
         foreach (int id in gone)
         {
             _retry.Remove(id);
@@ -1032,6 +1037,7 @@ public sealed partial class AutomationSystem
             _misses.Remove(id);
             _cover.Remove(id);
             _braving.Remove(id);
+            _posting.Remove(id);
         }
         var expired = new List<long>();
         foreach (var (key, until) in _avoid)

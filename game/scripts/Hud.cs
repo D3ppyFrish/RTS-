@@ -4532,6 +4532,7 @@ public partial class Hud : CanvasLayer
         }
         if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is var deck and >= 0 && _sim.Truces.Hostile(u.Owner[i], u.Owner[deck]))
             return $"boarding an enemy {_sim.Content.Units[u.Def[deck]].Name.ToLowerInvariant()}: fighting on its deck";
+        if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
