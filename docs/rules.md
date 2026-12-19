@@ -1272,6 +1272,18 @@ its commands played back ends the same. An order of the player's always comes fi
   point it reaches. A guard (town guard or not) on a wall, gate or tower fights only what it can reach from there.
   If the governor steps off they stay as plain guards of the hall (8 columns);
   any other order takes a soldier out of the town guard. The hall's panel shows how many it has.
+  **Town defence** (`AutomationSystem.TownDefence.cs`, on for every governed hall until you turn it off with the
+  hall's Town defence button, `TownDefenceCommand`): the governor looks after the town's safety itself, using only
+  soldiers you can spare: fighting units standing idle with no order, not in an army, not heroes, not set to hold
+  their ground and not drawn up in a formation. While its town guard is short of 4 soldiers (8 for Defence) it hands
+  it the spare soldiers standing in the town (within 24 columns of the hall), nearest first. When it sees enemy
+  fighters (any side at war with you, monsters too) within 40 columns of the hall it raises the **alarm** for 10
+  seconds: the town guard on its rounds gathers at the point of its ring facing the nearest of them, so it meets them
+  together, and archers climb free tower posts first. When the enemies it sees outweigh your fighting units in the
+  town (a unit's weight is its hit points times the damage it deals a second, as armies size up a fight) it **calls
+  for help**, at most once every 30 seconds: spare soldiers within 64 columns of the hall, nearest first, attack-move
+  to the nearest enemy until the town's side outweighs the enemy by half again, and you get an alert saying how many
+  came (or that nobody was near). Armies set to Defend the towns answer raids on their own as before.
   **Modes** (issue #326, `GovernCommand`'s mode, `AutomationSystem.GovernorModes.cs`): a governor is Off, Zones
   or On, with its focus in both Zones and On. Everything above is how it runs a town in either mode; on top of that:
   - **Zones**: you paint zones round the town (`ZoneCommand`, a rectangle at most 64 columns on a side): homes,

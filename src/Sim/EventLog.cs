@@ -186,6 +186,13 @@ public enum GameEventKind : byte
     OrderFilled,
     /// <summary>A town's order ran out unfilled. As <see cref="OrderPosted"/>.</summary>
     OrderLapsed,
+    /// <summary>
+    /// The governor of the player's town hall sees enemies coming at the town that outmatch its defenders and calls for
+    /// help (see AutomationSystem.TownDefence.cs). (x, y, z) is the nearest enemy, <see cref="GameEvent.Subject"/> the
+    /// hall's id, <see cref="GameEvent.Def"/> the spare soldiers it sent for and <see cref="GameEvent.Detail"/> the
+    /// enemy's weight in percent of the defenders' (0 with no defenders).
+    /// </summary>
+    TownNeedsHelp,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -402,6 +409,10 @@ public sealed partial class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
+    internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
+        Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
 
     /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
     internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>

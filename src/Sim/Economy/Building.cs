@@ -174,6 +174,20 @@ public sealed class Building
     public GovernorFocus Governor { get; internal set; }
     /// <summary>A town hall's governor's mode: <see cref="GovernorMode.Off"/> exactly when <see cref="Governor"/> is none.</summary>
     public GovernorMode GovernorMode { get; internal set; }
+    /// <summary>
+    /// The player turned off the governor's town defence for this hall (see <see cref="TownDefenceCommand"/> and
+    /// AutomationSystem.TownDefence.cs): it keeps no town guard, rallies none and calls for no help. On by default.
+    /// </summary>
+    public bool TownDefenceOff { get; internal set; }
+    /// <summary>
+    /// The governor's alarm (AutomationSystem.TownDefence.cs): the column (X, Z) of the nearest enemy it saw coming at
+    /// the town, and the tick the alarm lasts until (0 for none). Its town guard gathers on that side of the town.
+    /// </summary>
+    public int AlarmX { get; internal set; }
+    public int AlarmZ { get; internal set; }
+    public long AlarmUntil { get; internal set; }
+    /// <summary>The tick the governor last called for help (AutomationSystem.TownDefence.cs), or 0.</summary>
+    public long HelpCalled { get; internal set; }
 
     /// <summary>
     /// The toughness of its placed blocks that are gone: knocked out, dug away or fallen. It collapses once
@@ -362,7 +376,7 @@ public sealed class BuildingStore
             Mix(b.Lost); Mix(b.Damage);
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY); Mix(b.RallyArmy);
-            Mix((int)b.Governor); Mix((int)b.GovernorMode);
+            Mix((int)b.Governor); Mix((int)b.GovernorMode); Mix(b.TownDefenceOff ? 1 : 0); Mix(b.AlarmX); Mix(b.AlarmZ); Mix(b.AlarmUntil); Mix(b.HelpCalled);
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
