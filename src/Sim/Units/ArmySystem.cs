@@ -72,6 +72,12 @@ public sealed class Army
     /// <summary>The goal's spot (column X, Z): the town to attack, the place to hold, the road's first end, where to lie in wait or to wait for a raid.</summary>
     public int X { get; internal set; }
     public int Z { get; internal set; }
+    /// <summary>
+    /// Where the army stands to hold its place or wait at its post (column X, Z): the best ground near the goal's spot,
+    /// high ground, if there is any (see ArmySystem.Ground.cs), otherwise the spot itself.
+    /// </summary>
+    public int StandX { get; internal set; }
+    public int StandZ { get; internal set; }
     /// <summary>The road's other end (<see cref="ArmyGoal.GuardRoad"/> only).</summary>
     public int X2 { get; internal set; }
     public int Z2 { get; internal set; }
@@ -180,6 +186,8 @@ internal struct ArmyMember
     public int Id;
     public bool InBody;
     public bool Healing;
+    /// <summary>Healing by a healer in the field (see <see cref="CombatSystem.StartPatchUp"/>) rather than at home.</summary>
+    public bool Field;
 }
 
 /// <summary>
@@ -307,6 +315,7 @@ public sealed partial class ArmySystem
         (a.X2, a.Z2) = c.Goal == ArmyGoal.GuardRoad ? (c.X2, c.Z2) : (0, 0);
         a.Target = 0;
         a.Committed = false;
+        (a.StandX, a.StandZ) = Holds(c.Goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
         Resume(a);
     }
 
@@ -417,7 +426,20 @@ public sealed partial class ArmySystem
             int i = u.IndexOf(m.Id);
             if (m.Healing)
             {
-                if (u.Hp[i] * 100 >= _sim.MaxHpOf(i) * HealedPercent) m.Healing = m.InBody = false;
+                if (u.Hp[i] * 100 >= _sim.MaxHpOf(i) * HealedPercent) m.Healing = m.InBody = m.Field = false;
+                else if (m.Field && !_sim.Combat.PatchingUp(i))
+                {
+                    // Its healer is gone (or it was given another order): home to heal after all, or back to the fight.
+                    m.Field = false;
+                    if (Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null) healing.Add(i);
+                    else m.Healing = false;
+                }
+            }
+            else if (_sim.Combat.Hurt(i) && _sim.Combat.StartPatchUp(i))
+            {
+                // A healer in sight: patched up behind the line rather than the long walk home (CombatSystem.PatchUp.cs).
+                m.Healing = m.Field = true;
+                m.InBody = false;
             }
             else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null)
             {
@@ -612,6 +634,7 @@ public sealed partial class ArmySystem
                 {
                     // Nothing of the enemy's left there: the army holds the place it took.
                     a.Goal = ArmyGoal.Hold;
+                    (a.StandX, a.StandZ) = GoodGround(a.X, a.Z);
                     Pursue(a, body);
                     return;
                 }
@@ -627,10 +650,11 @@ public sealed partial class ArmySystem
             }
             case ArmyGoal.Hold:
             {
+                // It holds the best ground by the place (ArmySystem.Ground.cs), facing on the way it came.
                 var go = new List<int>();
                 foreach (int i in body)
-                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
-                if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.StandX, a.StandZ, HoldRadius)) go.Add(i);
+                if (go.Count > 0) March(a, go, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
             case ArmyGoal.GuardRoad:
@@ -659,11 +683,11 @@ public sealed partial class ArmySystem
                     March(a, body, rx, rz, rx + rx - a.PosX, rz + rz - a.PosZ);
                     break;
                 }
-                // Every town (or caravan in reach) is clear: back to the post, as an army holding a place.
+                // Every town (or caravan in reach) is clear: back to the post, as an army holding a place, on its best ground.
                 var go = new List<int>();
                 foreach (int i in body)
-                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) go.Add(i);
-                if (go.Count > 0) March(a, go, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.StandX, a.StandZ, HoldRadius)) go.Add(i);
+                if (go.Count > 0) March(a, go, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
             case ArmyGoal.ClearLairs:
@@ -699,8 +723,8 @@ public sealed partial class ArmySystem
                 // Every lair in reach is clear: back to the post, as an army holding a place.
                 var back = new List<int>();
                 foreach (int i in body)
-                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) back.Add(i);
-                if (back.Count > 0) March(a, back, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.StandX, a.StandZ, HoldRadius)) back.Add(i);
+                if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
             case ArmyGoal.TakeSites:
@@ -728,8 +752,8 @@ public sealed partial class ArmySystem
                 // Every site in reach is held: back to the post, as an army holding a place.
                 var back = new List<int>();
                 foreach (int i in body)
-                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.X, a.Z, HoldRadius)) back.Add(i);
-                if (back.Count > 0) March(a, back, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    if (Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.StandX, a.StandZ, HoldRadius)) back.Add(i);
+                if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
             case ArmyGoal.RaidCaravans:
@@ -1100,11 +1124,11 @@ public sealed partial class ArmySystem
         Mix(_armies.Count);
         foreach (var a in _armies)
         {
-            Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2);
+            Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);
             Mix(a.Formation ? 1 : 0); Mix((int)a.Stance); Mix(a.FallBack); Mix((int)a.State);
             Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.Committed ? 1 : 0);
             Mix(a.Roll.Count);
-            foreach (var m in a.Roll) Mix(m.Id << 2 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0));
+            foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
             Mix(a.Keep ? 1 : 0);
             Mix(a.Kinds.Count);
             foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
