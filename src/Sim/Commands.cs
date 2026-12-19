@@ -550,6 +550,12 @@ public sealed record ArmyRallyCommand(int PlayerId, int Building, int Army) : Co
 /// </summary>
 public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>
+/// Turns reading the battle on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Sense.cs): on,
+/// it falls back to regroup when outmatched or losing and goes out again when the odds are better; off, it fights on.
+/// </summary>
+public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {
