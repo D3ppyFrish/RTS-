@@ -115,6 +115,10 @@ void fragment() {
         Silk,
         /// <summary>A stone dropped through a gate's murder holes.</summary>
         Stone,
+        /// <summary>A stroke of work (see <c>CombatRenderer.Work.cs</c>): no missile, what the tool knocks off what it lands on.</summary>
+        Work,
+        /// <summary>A building finished: the dust of the last of the work settling round it.</summary>
+        Raised,
     }
 
     /// <summary>What an orb is made of: what its burst throws out besides light.</summary>
@@ -213,6 +217,17 @@ void fragment() {
         public uint Seed;
         /// <summary>It wounded a unit; that unit bleeds; it killed it; it struck no unit but a building.</summary>
         public bool Hit, Bleeds, Kill, Wall;
+        /// <summary>The match time (ticks) it began at: a hit's own tick, or the moment between two ticks that a worker's stroke landed.</summary>
+        public double Born;
+        /// <summary>A stroke of work: what it landed on, the two colours of what flies off it, and the way that flies (level, length 1).</summary>
+        public Matter Matter;
+        public Color Chip, Dark;
+        public Vector3 Way;
+        /// <summary>A stroke at a standing tree: how far over the stroke its crown begins (metres; none if 0), and the colour of its leaves.</summary>
+        public float Crown;
+        public Color Leafy;
+        /// <summary>A stroke on something hard enough to strike a spark from. A building finished: half its size (metres) along x and z, in <see cref="Way"/>.</summary>
+        public bool Sparks;
     }
 
     /// <summary>A batch of the light or the dust: instances with a colour and four numbers of their own for the shader.</summary>
@@ -276,7 +291,8 @@ void fragment() {
     /// time a frame's effects take to work out.
     /// </summary>
     public string Describe() =>
-        $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3}";
+        $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
+        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised}";
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -339,6 +355,7 @@ void fragment() {
             // Wound back (a replay): nothing of what was in the air is.
             _fx.Clear();
             _fxSeen = -1;
+            _eventsSeen = 0;
         }
         _fxTick = tick;
         var shots = _sim.Combat.Shots;
@@ -373,7 +390,7 @@ void fragment() {
         float bs = ChunkMesher.BlockSize;
         var u = _sim.Units;
         var defs = _sim.Content.Units;
-        var fx = new Fx { Shot = s, Seed = Mix((uint)s.Tick * 2654435761u ^ (uint)s.Attacker * 40503u ^ (uint)k * 977u) };
+        var fx = new Fx { Shot = s, Born = s.Tick, Seed = Mix((uint)s.Tick * 2654435761u ^ (uint)s.Attacker * 40503u ^ (uint)k * 977u) };
 
         // Who struck: still standing, or among this tick's dead (a keg bomber goes up with its keg).
         UnitDef? by = null;
@@ -485,9 +502,10 @@ void fragment() {
         _lights.Count = _puffs.Count = 0;
         _flashes.Clear();
         TakeShots();
-        float now = _sim.Tick - 1 + alpha;
+        TakeWork();
+        double now = _sim.Tick - 1 + (double)alpha;
         // The match's own clock (an hour of it, round and round): what flickers stands still while the game does.
-        _time = (float)((_sim.Tick - 1 + (double)alpha) / Simulation.TicksPerSecond % 3600.0);
+        _time = (float)(now / Simulation.TicksPerSecond % 3600.0);
         // A big fight: fewer bits to each hit, so the whole stays light to draw.
         float busy = Math.Clamp(120f / Math.Max(1, _fx.Count), 0.3f, 1f);
         // Those over are dropped and the rest kept in the order they came, so which puff lies over which never changes.
@@ -495,7 +513,7 @@ void fragment() {
         for (int k = 0; k < _fx.Count; k++)
         {
             var fx = _fx[k];
-            float age = now - fx.Shot.Tick;
+            float age = (float)(now - fx.Born);
             if (age >= fx.Life || age < -1f) continue;
             _fx[kept++] = fx;
             var s = fx.Shot;
@@ -625,12 +643,15 @@ void fragment() {
         if (energy > 0.05f) _flashes.Add((p, c, energy, range));
     }
 
-    /// <summary>A box of the given size turned <paramref name="angle"/> radians about an axis picked by <paramref name="seed"/>.</summary>
-    private void Tumble(Vector3 p, float size, Color c, float angle, uint seed)
+    /// <summary>
+    /// A box of the given size turned <paramref name="angle"/> radians about an axis picked by <paramref name="seed"/>:
+    /// a cube, or (<paramref name="thin"/> under 1) a splinter that much as thick as a cube and as much longer.
+    /// </summary>
+    private void Tumble(Vector3 p, float size, Color c, float angle, uint seed, float thin = 1f)
     {
         var axis = new Vector3(Rand(seed, 91) - 0.5f, Rand(seed, 92) - 0.5f, Rand(seed, 93) - 0.5f);
         var b = new Basis(axis.LengthSquared() > 1e-4f ? axis.Normalized() : Vector3.Up, angle);
-        _shots.Add(b.X * size, b.Y * size, b.Z * size, p, c);
+        _shots.Add(b.X * (size * (2f - thin)), b.Y * (size * thin), b.Z * (size * thin), p, c);
     }
 
     /// <summary>A shaft with a head and a tail, <paramref name="length"/> blocks long, its middle at p, flying along d.</summary>
@@ -679,7 +700,7 @@ void fragment() {
     /// Chips thrown from p <paramref name="t"/> seconds ago, tumbling, that lie where they come down: on along
     /// <paramref name="dir"/>, or (<paramref name="round"/>) out all round.
     /// </summary>
-    private void Chips(Vector3 p, Vector3 dir, float t, uint seed, int n, float speed, float size, in Fx fx, Color a, Color b, bool round = false)
+    private void Chips(Vector3 p, Vector3 dir, float t, uint seed, int n, float speed, float size, in Fx fx, Color a, Color b, bool round = false, float thin = 1f)
     {
         var side = dir.Cross(Vector3.Up);
         float h = Math.Max(0.02f, p.Y - fx.Ground);
@@ -700,15 +721,15 @@ void fragment() {
             {
                 var q = p + v * t;
                 q.Y -= 0.5f * Gravity * t * t;
-                Tumble(q, sz, c, t * (9f + 10f * r1), seed + (uint)k);
+                Tumble(q, sz, c, t * (9f + 10f * r1), seed + (uint)k, thin);
             }
             else
             {
                 // A short skid, then still.
                 float skid = Math.Min(t - land, 0.25f);
                 var q = p + v * land + new Vector3(v.X, 0, v.Z) * (skid * (1f - skid * 2f));
-                q.Y = GroundAt(q.X, q.Z, fx.Level) + sz * 0.4f;
-                Tumble(q, sz * _fade, c, land * (9f + 10f * r1), seed + (uint)k);
+                q.Y = GroundAt(q.X, q.Z, fx.Level) + sz * 0.4f * thin;
+                Tumble(q, sz * _fade, c, land * (9f + 10f * r1), seed + (uint)k, thin);
             }
         }
     }

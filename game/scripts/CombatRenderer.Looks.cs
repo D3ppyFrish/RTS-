@@ -35,6 +35,8 @@ public partial class CombatRenderer
             case Missile.Blow: DrawBlow(fx, age); return;
             case Missile.Slam: DrawSlam(fx, age); return;
             case Missile.Boom: Explosion(fx, age, fx.Look.Size); return;
+            case Missile.Work: DrawStroke(fx, age); return;
+            case Missile.Raised: DrawRaised(fx, age); return;
         }
         if (age < fx.Flight) DrawMissile(fx, age);
         else DrawImpact(fx, age - fx.Flight);
