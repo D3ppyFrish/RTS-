@@ -669,6 +669,13 @@ public sealed class LairDef
     /// wounds; null for a lair that keeps to its den. <c>rampage</c> in the data.
     /// </summary>
     public RampageDef? Rampage { get; init; }
+    /// <summary>
+    /// The lair is a pirate cove on the coast (the pirates, see <see cref="MonsterSystem"/>, "Pirates"): its den is on
+    /// the shore of open water, a ship of its own lies at its berth, and from time to time it sails out with a party of
+    /// the pack to sink the players' boats and land on their harbour towns; null for a lair that keeps to the land.
+    /// <c>sea</c> in the data.
+    /// </summary>
+    public SeaRaidDef? Sea { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -701,6 +708,33 @@ public sealed class RaidDef
     public int Carry { get; init; }
     /// <summary>Ticks a raid may last before the raiders who have not reached the storage give up and go home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
+}
+
+/// <summary>
+/// How a pirate cove raids by sea (see <see cref="LairDef.Sea"/>): from <see cref="FirstTicks"/> into the match, and every
+/// <see cref="EveryTicks"/> after, a cove more than <see cref="Party"/> strong whose <see cref="Ship"/> lies at its berth
+/// sends that many of its pack aboard and sails for the players' boats within <see cref="Range"/> columns of the den, then
+/// their storage by the water, where it lands them to carry off up to <see cref="Carry"/> each. A lost ship is built again
+/// <see cref="RebuildTicks"/> later while the cove stands.
+/// </summary>
+public sealed class SeaRaidDef
+{
+    /// <summary>The cove's ship (<c>ship</c> in the data, a unit id): a boat with seats and a hold.</summary>
+    public UnitDef Ship { get; internal set; } = null!;
+    /// <summary>Ticks into the match before the first raid (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from the ship's coming home to its next raid (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>Pirates sent aboard on each raid; the cove keeps at least one more at home.</summary>
+    public int Party { get; init; }
+    /// <summary>How far from the den (columns) a boat or a storage may be and still be raided.</summary>
+    public int Range { get; init; }
+    /// <summary>The most goods each pirate carries off a storage.</summary>
+    public int Carry { get; init; }
+    /// <summary>Ticks a raid may last before the ship turns for home with whoever is aboard (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
+    /// <summary>Ticks after the ship is lost before the cove has a new one at its berth (<c>rebuild</c>, in seconds).</summary>
+    public int RebuildTicks { get; init; }
 }
 
 /// <summary>

@@ -263,8 +263,8 @@ def shield_row(m, P, cx, half, y, zs, zb, every=9, r=3):
 # ---- the ships -------------------------------------------------------------------------------------------------
 # SINK: voxels under the water line; DECK: how high (voxels) the deck is over it (UnitModels.DeckHeight, at a
 # sixteenth of a block: the old models' (deck + lift) x scale / 8 blocks).
-SINK = {'ship': 12, 'fishing_boat': 7, 'schooner': 10, 'bombard_ship': 14}
-DECK_AT = {'ship': 10, 'fishing_boat': 5, 'schooner': 10, 'bombard_ship': 16}
+SINK = {'ship': 12, 'fishing_boat': 7, 'schooner': 10, 'bombard_ship': 14, 'pirate_sloop': 9}
+DECK_AT = {'ship': 10, 'fishing_boat': 5, 'schooner': 10, 'bombard_ship': 16, 'pirate_sloop': 10}
 SINK_OF = {}
 
 
@@ -512,7 +512,115 @@ def bombard_ship():
     return m
 
 
-SHIPS = {'ship': ship, 'fishing_boat': fishing_boat, 'schooner': schooner, 'bombard_ship': bombard_ship}
+# The pirates' sloop (a cove's ship, never anyone's colour until it is taken): a tarred black hull with a red wale, one
+# tall raked mast under a black gaff sail with a bone-white skull on it, a black jib, a black flag at the masthead, a
+# swivel gun on the bow, kegs and a sea chest on deck and a lantern at the stern.
+PIR_SAIL, PIR_SAIL_D, PIR_SAIL_L = (44, 40, 42), (26, 24, 26), (64, 58, 60)
+PIR_HULL, PIR_HULL_D, PIR_HULL_L = (62, 48, 40), (40, 30, 26), (84, 66, 54)
+BONE_W, BONE_WD = (230, 222, 198), (196, 186, 160)
+PIR_RED, PIR_RED_D = (168, 30, 32), (120, 18, 22)
+SKULL = ("..XXXXX..",
+         ".XXXXXXX.",
+         "XXXXXXXXX",
+         "XX..X..XX",
+         "XX..X..XX",
+         "XXXXXXXXX",
+         ".XXX.XXX.",
+         "..X.X.X..",
+         "..XXXXX..")
+
+
+def pirate_sloop():
+    global SAIL, SAIL_D, SAIL_L, HULL, HULL_D, HULL_L
+    saved = (SAIL, SAIL_D, SAIL_L, HULL, HULL_D, HULL_L)
+    SAIL, SAIL_D, SAIL_L, HULL, HULL_D, HULL_L = PIR_SAIL, PIR_SAIL_D, PIR_SAIL_L, PIR_HULL, PIR_HULL_D, PIR_HULL_L
+    try:
+        X, Y, Z = 40, 160, 184
+        m, P, sink, deck = start('pirate_sloop', X, Y, Z, 47)
+        cx, zs, zb = X / 2, 14, 150
+        half = hull(m, P, cx, zs, zb, 16, 0, deck, deck + 4, bow=0.58, stern_w=0.74)
+        decking(m, P, half, cx, zs, zb, deck - 2, deck - 1)
+        # a red wale along both sides under the rail
+        for z in range(zs, zb + 1):
+            h = half(z, deck + 2)
+            if h <= 0: continue
+            for side in (-1, 1):
+                x = int(round(cx + side * (h - 0.5)))
+                setc(m, x, deck + 2, z, PIR_RED if z % 9 else PIR_RED_D)
+        timber(m, P, int(cx) - 1, 2, zs - 4, int(cx), deck + 3, zs - 1, 1, BEAM, BEAM_D)   # rudder
+        for k in range(30):                                                                  # bowsprit
+            y = deck + 3 + k // 5
+            m.box(int(cx) - 1, y, zb - 4 + k, int(cx), y, zb - 4 + k, WOOD_D)
+        rake = 0.08
+        top = mast(m, P, cx, 92, deck, deck + 116, r=1.8, rake=rake, bands=(deck + 50,))
+        boom_y = deck + 14
+        length = 70
+        line(m, (cx, boom_y, 91), (cx, boom_y, 92 - length), WOOD_D)
+        line(m, (cx, boom_y + 1, 91), (cx, boom_y + 1, 92 - length), WOOD)
+        head_luff, head_leech = top[1] - 16, top[1] - 6
+        line(m, (cx, head_luff, 92 - head_luff * rake + deck * rake - 1), (cx, head_leech + 6, 92 - length + 4), WOOD_D)
+        fore_aft_sail(m, P, cx, 90, 92 - length + 2, boom_y + 2, head_luff - 1, head_leech + 4, 5, rake=rake)
+        # the skull on the sail, both sides (the sail is one voxel thick): 3 voxels to a square of the pattern
+        sy, sz = boom_y + 44, 66
+        for r, row in enumerate(SKULL):
+            for c, ch in enumerate(row):
+                for dy in range(3):
+                    for dz in range(3):
+                        y, z = sy + (len(SKULL) - 1 - r) * 3 + dy, sz - 13 + c * 3 + dz
+                        for x in range(int(cx) - 6, int(cx) + 7):
+                            if 0 <= z < Z and m.c[x, y, z]:
+                                if ch == 'X': m.c[x, y, z] = m.colour(BONE_W if (dy + dz) % 3 else BONE_WD)
+                                break
+        # crossed bones under it
+        for k in range(-12, 13):
+            for (y, z) in ((sy - 6 + k // 3, sz + k), (sy - 6 - k // 3, sz + k)):
+                for x in range(int(cx) - 6, int(cx) + 7):
+                    if m.c[x, y, z]:
+                        m.c[x, y, z] = m.colour(BONE_W)
+                        break
+        jib(m, P, cx, (cx, top[1] - 22, top[2] + 2), (cx, deck + 6, 98), (cx, deck + 9, zb + 22), 3)
+        line(m, (cx, top[1] - 8, top[2]), (cx, deck + 9, zb + 24))
+        for side in (-1, 1):
+            line(m, (cx, top[1] - 20, top[2]), (cx + side * (half(84, deck + 4) - 1), deck + 4, 84))
+        # the black flag at the masthead, a small skull on it, rippling aft
+        fx, fy, fz = int(cx), int(top[1]) + 2, int(top[2])
+        m.box(fx, fy - 2, fz, fx, fy + 14, fz, WOOD_D)
+        for k in range(18):
+            ripple = int(round(1.2 * math.sin(k * 0.55)))
+            for j in range(12):
+                y = fy + 13 - j + ripple
+                skull = 5 <= k <= 11 and 3 <= j <= 9 and SKULL[min(8, (j - 3) * 9 // 7)][min(8, (k - 5) * 9 // 7)] == 'X'
+                setc(m, fx, y, fz - 1 - k, BONE_W if skull else (PIR_SAIL_D if k % 6 == 5 else PIR_SAIL))
+        pennant(m, fx, fy + 15, fz, 14, h=2)                      # a streamer in the holder's colour
+        # the swivel gun on its post at the bow
+        gz = 134
+        timber(m, P, int(cx) - 2, deck, gz - 2, int(cx) + 2, deck + 7, gz + 2, 1, BEAM, BEAM_D)
+        for k in range(18):
+            r = 2.2 if k < 4 else 1.6
+            for x in range(int(cx) - 3, int(cx) + 4):
+                for y in range(deck + 7, deck + 13):
+                    if (x + 0.5 - cx) ** 2 + (y + 0.5 - (deck + 10)) ** 2 <= r * r:
+                        setc(m, x, y, gz - 4 + k, IRON_D if k in (3, 17) else IRON)
+        setc(m, int(cx), deck + 10, gz + 14, DARK)
+        # kegs and a sea chest on deck
+        for (kx, kz) in ((-7, 52), (6, 48), (-6, 112)):
+            for y in range(deck, deck + 9):
+                for x in range(int(cx) + kx - 3, int(cx) + kx + 4):
+                    for z in range(kz - 3, kz + 4):
+                        bulge = 3.2 + 0.6 * math.sin(math.pi * (y - deck) / 8)
+                        if (x + 0.5 - cx - kx) ** 2 + (z + 0.5 - kz) ** 2 <= bulge * bulge:
+                            P.put(x, y, z, IRON_D if y in (deck + 1, deck + 7) else WOOD, WOOD_D, WOOD_L)
+        timber(m, P, int(cx) - 5, deck, 26, int(cx) + 5, deck + 6, 34, 0, PIR_RED_D, BEAM_D, PIR_RED, seams=4)
+        m.box(int(cx) - 5, deck + 6, 26, int(cx) + 5, deck + 7, 34, BEAM_D)
+        m.box(int(cx) - 1, deck + 3, 25, int(cx), deck + 4, 25, GOLD)
+        m.box(int(cx), deck + 4, zs + 2, int(cx), deck + 18, zs + 2, IRON_D)
+        lantern(m, int(cx), deck + 18, zs + 2)
+        return m
+    finally:
+        SAIL, SAIL_D, SAIL_L, HULL, HULL_D, HULL_L = saved
+
+
+SHIPS = {'ship': ship, 'fishing_boat': fishing_boat, 'schooner': schooner, 'bombard_ship': bombard_ship, 'pirate_sloop': pirate_sloop}
 
 
 def preview():

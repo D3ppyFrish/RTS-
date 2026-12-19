@@ -936,6 +936,12 @@ public static class UiIcons
             "........kk..", ".......kssk.", "......ksSSsk", "......kSsSSk", ".....kskSSk.", "....kSk.kk..",
             "...ksk......", "..kwk.......", ".kwlk.......", "kwlk........", "kwk.........", ".k..........",
         },
+        // The captain's cutlass: a curved steel blade with a gilt basket hilt.
+        ["captains_cutlass"] = new[]
+        {
+            "..........k.", ".........ksk", "........kslk", ".......kslk.", "......kslk..", ".....kslk...",
+            "..k.kslk....", ".kyksllk....", "..kyyk......", ".kyBkyk.....", "kBk..kyk....", ".k....k.....",
+        },
         // The hydra scale: a broad green scale edged in gold, shaped like a shield.
         ["hydra_scale"] = new[]
         {

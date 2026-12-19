@@ -129,6 +129,12 @@ public static partial class UnitModels
     private static readonly Color HullDark = new(0.3f, 0.19f, 0.1f);
     private static readonly Color Deck = new(0.62f, 0.47f, 0.28f);
     private static readonly Color Sailcloth = new(0.88f, 0.86f, 0.78f);
+    // The pirates: their red headscarves and stripes, their sloop's tarred hull and black sail.
+    private static readonly Color PirateRed = new(0.66f, 0.12f, 0.13f);
+    private static readonly Color PirateStripe = new(0.92f, 0.9f, 0.84f);
+    private static readonly Color PirateHull = new(0.24f, 0.19f, 0.16f);
+    private static readonly Color PirateSail = new(0.16f, 0.15f, 0.16f);
+    private static readonly Color Rope = new(0.66f, 0.55f, 0.36f);
     private static readonly Color ElfSkin = new(0.93f, 0.82f, 0.7f);
     private static readonly Color ElfHair = new(0.88f, 0.8f, 0.52f);
     private static readonly Color ElfGreen = new(0.24f, 0.4f, 0.22f);
@@ -650,7 +656,7 @@ public static partial class UnitModels
     /// <summary>The top of the deck those aboard stand on, in voxels before lifting and scaling, by boat model.</summary>
     private static int? BoatDeck(string model) => (model.Contains('/') ? model[(model.LastIndexOf('/') + 1)..] : model) switch
     {
-        "ship" or "bombard_ship" or "schooner" => 0,
+        "ship" or "bombard_ship" or "schooner" or "pirate_sloop" => 0,
         "fishing_boat" => -1,
         _ => null,
     };
@@ -1177,6 +1183,16 @@ public static partial class UnitModels
             .Box(3, 3, 1, 3, 9, 1, Bone).Box(3, 1, 2, 4, 2, 3, Iron).Box(4, 3, 2, 4, 3, 2, Dark) // the flail: haft, chain, barbed head
             .Box(-5, 4, -2, -4, 7, 0, Leather)                                                // a loot sack at its hip
             .Box(-3, 8, -2, 2, 8, 1, TeamDark),                                               // a band, once it is someone's
+        // A pirate: a cutthroat in a red headscarf knotted at the back, an eyepatch and a gold earring, a shirt striped red
+        // on white, and a curved cutlass with a gold guard held up in its right hand.
+        "pirate" => new Builder().Humanoid()
+            .Box(-2, 6, -1, 1, 6, 0, PirateRed).Box(-2, 8, -1, 1, 8, 0, PirateRed)        // the stripes
+            .Box(-3, 7, -1, -3, 7, 0, PirateRed).Box(2, 7, -1, 2, 7, 0, PirateRed)
+            .Box(-2, 13, -2, 1, 14, 1, PirateRed).Box(-1, 11, -3, 0, 13, -3, PirateRed)   // the headscarf and its knot
+            .Box(-2, 11, 1, -1, 12, 1, Dark).Box(-2, 13, 1, 1, 13, 1, Dark)               // the eyepatch and its strap
+            .Box(-3, 11, 0, -3, 11, 0, Gold)                                              // a gold earring
+            .Box(2, 6, 0, 2, 6, 1, Gold).Box(2, 7, 1, 2, 13, 1, Steel).Box(2, 13, 2, 2, 14, 2, Steel) // the cutlass
+            .Box(-2, 5, -1, 1, 5, 0, Leather),                                            // a broad belt
         // A werewolf: a hulking wolf that walks like a man, a head taller than a gnoll, hunched with its shoulders
         // humped; grey fur, darker down the back and paler on the chest and muzzle, a shaggy ruff, a long wolf's head
         // thrust forward with silver eyes and bared fangs, long arms ending in black claws, and torn breeches, all that is
@@ -1528,6 +1544,27 @@ public static partial class UnitModels
             .Box(-1, 0, 11, 0, 3, 11, Wood).Box(-2, 4, 10, 1, 4, 13, Wood)               // the crossbow on its post
             .Box(-3, 4, 12, 2, 4, 12, Steel),                                            // and its bow
 
+        // The pirates' sloop: a schooner's long, low hull tarred black with a red wale, one tall raked mast under a black
+        // fore-and-aft sail with a bone-white skull, a black flag at the masthead, a swivel gun on the bow and kegs on deck.
+        "pirate_sloop" => new Builder()
+            .Box(-3, -4, -9, 2, -1, 9, PirateHull)                                       // the hull, under the deck
+            .Box(-2, -5, -9, 1, -5, 8, Dark)                                             // the keel side, under water
+            .Box(-2, -4, 10, 1, -1, 12, PirateHull).Box(-1, -3, 13, 0, 0, 14, PirateHull) // the sharp bow
+            .Box(0, 0, 15, 0, 1, 18, Wood)                                               // the bowsprit
+            .Box(-3, -4, -11, 2, 0, -10, Dark)                                           // the stern
+            .Box(-2, -1, -9, 1, -1, 12, Deck)                                            // the deck
+            .Box(-3, 0, -9, -3, 0, 11, PirateRed).Box(2, 0, -9, 2, 0, 11, PirateRed)     // the red wale
+            .Box(-1, 0, -11, 0, 4, -11, Wood)                                            // the rudder post
+            .Box(0, 0, 1, 0, 30, 1, Wood)                                                // the mast
+            .Box(0, 5, -9, 0, 28, 0, PirateSail).Box(0, 5, -9, 0, 5, 0, Wood)            // the black mainsail and its boom
+            .Box(0, 17, -6, 0, 21, -3, Bone).Box(0, 18, -5, 0, 18, -5, PirateSail)       // the skull on it, its eyes
+            .Box(0, 18, -4, 0, 18, -4, PirateSail).Box(0, 15, -7, 0, 15, -2, Bone)       // and crossed bones
+            .Box(0, 8, 2, 0, 22, 9, PirateSail)                                          // the black jib
+            .Box(0, 28, 0, 0, 30, -4, PirateSail).Box(0, 29, -2, 0, 29, -2, Bone)        // the black flag at the masthead
+            .Box(0, 31, 1, 0, 31, 3, Team)                                               // a streamer
+            .Box(-1, 0, 10, 0, 2, 10, Wood).Box(-1, 3, 9, 0, 3, 13, Iron)                // the swivel gun on its post
+            .Box(-2, 0, -6, -1, 2, -5, Wood).Box(1, 0, 4, 2, 2, 5, Wood),                // kegs
+
         // A bombard ship: the ship's hull, broader and lower, with one mast and a square sail banded in its owner's
         // colour, and on the foredeck a squat iron bombard on a timber bed, its mouth over the bow.
         "bombard_ship" => new Builder()
@@ -1709,6 +1746,23 @@ public static partial class UnitModels
             .Box(-4, 7, -1, -3, 9, 0, Bone).Box(2, 7, -1, 3, 9, 0, Bone)                                           // ears of bone
             .Box(-1, 8, -4, 0, 11, 2, GnollMane)                                                                   // the mane crest
             .Box(-6, 1, -2, -6, 6, -2, Fire).Box(5, 1, 1, 5, 5, 1, Fire),                                          // red streamers
+
+        // The pirates' lookout: a post of lashed driftwood hung with a coil of rope, nets and a ship's lantern, kegs and a sea
+        // chest round its foot, and on top a crow's nest with a black flag on a pole, a skull on it.
+        "pirate_cove_band" => new Builder()
+            .Box(-4, 0, -4, 3, 7, 3, DeadWood).Box(-5, 2, -5, 4, 2, 4, Rope).Box(-5, 5, -5, 4, 5, 4, Rope)
+            .Box(-4, 3, -4, 3, 4, 3, Team)
+            .Box(4, 1, -2, 4, 6, 2, Reed).Box(-5, 3, 1, -5, 5, 3, Reed)                                            // nets hung on it
+            .Box(6, 0, 3, 8, 3, 5, Wood).Box(6, 1, 3, 8, 1, 5, Iron).Box(-9, 0, -5, -7, 3, -3, Wood)               // kegs
+            .Box(-8, 0, 4, -3, 2, 7, PirateRed).Box(-8, 3, 4, -3, 3, 7, Dark).Box(-6, 1, 8, -5, 1, 8, Gold),       // a sea chest
+        "pirate_cove_head" => new Builder()
+            .Box(-6, 0, -6, 5, 1, 5, Wood).Box(-6, 2, -6, 5, 4, -6, Wood).Box(-6, 2, 5, 5, 4, 5, Wood)             // the crow's nest
+            .Box(-6, 2, -5, -6, 4, 4, Wood).Box(5, 2, -5, 5, 4, 4, Wood).Box(-6, 4, -6, 5, 4, 5, Team)
+            .Box(0, 2, 0, 0, 16, 0, DeadWood)                                                                      // the flag's pole
+            .Box(1, 9, 0, 9, 15, 0, PirateSail)                                                                    // the black flag
+            .Box(4, 11, 0, 6, 13, 0, Bone).Box(4, 12, 0, 4, 12, 0, PirateSail).Box(6, 12, 0, 6, 12, 0, PirateSail) // its skull
+            .Box(3, 10, 0, 7, 10, 0, Bone)
+            .Box(-2, 5, -2, -2, 7, -2, Iron).Box(-3, 5, -3, -1, 5, -1, Iron).Box(-2, 6, -2, -2, 6, -2, Fire),     // a lantern
 
         // The merfolk's conch, over its pole of stone: bands crusted with shells and a strap of the holder's colour, and
         // on top a great spiralled conch shell, pale outside and pink in its mouth, hung with pearls.

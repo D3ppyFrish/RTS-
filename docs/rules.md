@@ -1796,6 +1796,40 @@ areas, and Orcs who beat a wolf keep it.
   With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
   60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Pirates raid from the sea** (`PirateTests`; `pirate` and `pirate_sloop` in `data/units.json`, `sea` in the pirate's
+  lair, `LairDef.Sea`/`SeaRaidDef`, `pirate_cove` in `data/buildings.json`, `MonsterSystem.Pirates.cs`): two **pirate coves**
+  for each 512 by 512 blocks of map lie on the coast (`MonsterSystem.PlaceCoves`, placed after every other lair so the rest
+  lie where they did), spread like any lair (100 from every start, 40 from every other lair and town), on the beach if they
+  can be, else on any shore. A cove needs **open water within 8 columns of its den** (`MonsterSystem.CoveShore`) that a boat
+  can be boarded from the shore and that is **joined to at least 600 columns of water** (`MinSea`): a pond or a dry map gets
+  no cove, so maps with little or no open water simply have no pirates. Each cove is a **lookout** of the wild side's (a 3 by 3
+  post of driftwood, 5 high, a crow's nest and a black flag on top) guarded by four **pirates** (100 hit points, quick (6),
+  cutlasses slashing 11 a second, sight 11, armour 1 on the torso, guarding 12 columns with a leash of 18); the lookout takes
+  in a new pirate every 60 seconds while it stands, up to seven, so only **knocking the lookout down clears the cove**. Its
+  **pirate sloop** lies at its berth, the water nearest the den: a black-hulled boat that nobody builds (180 hit points,
+  speed 6.5, 6 seats, a 60-goods hold, a swivel gun hitting 9 every 1.5 seconds at 7 columns, twice as hard on boats).
+  **Raids** (`"sea": { "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 }`,
+  `Cove`, `CoveState`): from the twelfth minute, and five minutes after each raid comes home, a cove with more than four
+  pirates, none of them fighting, and prey in reach sends four (the newest) aboard; those not aboard in 45 seconds stay
+  home. With no prey in reach it looks again every 30 seconds.
+  - **Boats first** (`Hunting`): the sloop goes after the players' boat (any: fishing boats, schooners, ships, bombard ships)
+    within 200 columns of the den that it can sail to, nearest by water, and sinks it with its gun; as a schooner does, it
+    takes **half of what a boat it sinks carried** into its hold (`CombatSystem.SeaPlunderOf`). Then the next, while its hold
+    has room.
+  - **Then the harbour towns** (`Landing`, `Ashore`): with no boat in reach, the sloop sails for the players' storage nearest
+    the den within 200 columns that has water the sloop reaches within 8 columns of its middle, and its owner hears of it ("A
+    pirate sloop is making for your shore with 4 pirates aboard", a `LairRaid` event). It puts the crew ashore; each pirate
+    that comes within 3 columns of the storage carries off up to 30 of the good it holds most of and walks back aboard, and
+    one that finds it empty batters it, as the gnolls do. A laden pirate killed pays its load to its killer's storage.
+  - **Home** (`Returning`): once every pirate still alive is back aboard, or the raid has lasted 240 seconds (those still
+    ashore 45 seconds after that are left behind to guard where they stand), the sloop sails to its berth; what it and the
+    crew carry goes on the cove's hoard and the crew is put ashore.
+  **Sinking the sloop at sea drowns whoever is aboard**, and grappling it and taking it gives you the sloop; either way the
+  cove has a new one at its berth 240 seconds later while the lookout stands. **Whoever knocks the lookout down** gets the
+  cove's reward (120 gold, 60 food, 40 planks) and its whole hoard, either faction takes up the **captain's cutlass** (a
+  relic: +20 hit points, +5 damage), and **the sloop is theirs** once no pirate is aboard (one at sea sails home and puts its
+  crew ashore first; `GameEventKind.BoatTaken`). Orcs
+  beat pirates as they beat any monster, and keep them. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
