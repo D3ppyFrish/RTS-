@@ -499,7 +499,13 @@ masonry with a string course, a deck of flags half a block down and a merlon eve
 at a corner; a wooden wall's top is a deck of boards between board merlons with gaps to shoot through;
 barriers (`palisade`) are hewn stakes with pale points and a rope band; watchtowers (`trestle`) are a frame of
 posts, girts and braces with a railed deck and a ladder inside; gates are plank leaves set back between
-posts with iron bands and studs. Ghosts and falling blocks keep the fine-voxel look.
+posts with iron bands and studs. The rest is in `LowPolyBuildings.More.cs`: a bridge's planks (a plank block
+with nothing solid under or on it) are a deck of boards across the way on two stringers with a rail on posts
+along each open side; floors are boards with butt joints; siege ladders are two rails and two rungs a block;
+the Elves' living walls are four winding trunks a block over a dark heart, crowned with leaf tufts; and a door
+in hive earth is a dark tunnel mouth with an arched lip. Hive earth itself and rubble are smoothed with the
+ground (`LowPolyMesher.SmoothedToo`), so the Deepfolk's buildings rise as banded earth mounds and wrecks and
+falls leave heaps, strewn with broken stones or splintered beams (`LowPolyFoliage.BuildCover`).
 `--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
 (with `LOOK=voxel` for the old look) photographs a row of houses and the defences by day and night.
 
