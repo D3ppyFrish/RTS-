@@ -307,6 +307,7 @@ public partial class Alerts : VBoxContainer
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
+            GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
             GameEventKind.LairRaid => ($"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"

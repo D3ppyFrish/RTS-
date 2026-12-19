@@ -106,6 +106,12 @@ public static partial class UnitModels
     private static readonly Color WereFurDark = new(0.3f, 0.3f, 0.33f);
     private static readonly Color WereFurPale = new(0.72f, 0.72f, 0.74f);
     private static readonly Color WereEye = new(0.82f, 0.92f, 1f);
+    private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
+    private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
+    private static readonly Color HydraBelly = new(0.78f, 0.7f, 0.38f);
+    private static readonly Color HydraFin = new(0.62f, 0.5f, 0.18f);
+    private static readonly Color HydraMouth = new(0.55f, 0.16f, 0.14f);
+    private static readonly Color HydraEye = new(1f, 0.86f, 0.2f);
     private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
     private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
@@ -1192,6 +1198,47 @@ public static partial class UnitModels
             .Box(-2, 21, 1, -2, 23, 2, WereFurDark).Box(1, 21, 1, 1, 23, 2, WereFurDark)        // tall pointed ears
             .Box(-1, 20, -1, 0, 21, 0, WereFurDark)                                            // mane over the crown
             .Box(-4, 8, -2, 3, 8, 1, TeamDark),                                                // a band, once it is someone's
+        // The hydra, the map's roaming boss: a squat swamp serpent the size of a house on four stubby clawed legs, scaled
+        // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
+        // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,
+        // gaping red jaws, white fangs and glowing yellow eyes. A band round the middle neck once it is someone's.
+        "hydra" => new Builder()
+            .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
+            .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs
+            .Box(-10, 0, 8, -10, 0, 8, Bone).Box(-7, 0, 8, -7, 0, 8, Bone)                     // claws
+            .Box(6, 0, 8, 6, 0, 8, Bone).Box(9, 0, 8, 9, 0, 8, Bone)
+            .Box(-10, 6, -12, 9, 14, 9, HydraScale)                                            // the great body
+            .Box(-8, 5, -10, 7, 5, 7, HydraBelly).Box(-9, 6, 9, 8, 10, 10, HydraBelly)          // pale belly and chest
+            .Box(-11, 8, -10, -11, 12, 7, HydraDark).Box(10, 8, -10, 10, 12, 7, HydraDark)      // darker flanks
+            .Box(-7, 15, -11, 6, 15, 8, HydraDark)                                             // the ridge of its back
+            .Box(-1, 16, -10, 0, 18, -9, HydraFin).Box(-1, 16, -6, 0, 18, -5, HydraFin)          // gold fins down the back
+            .Box(-1, 16, -2, 0, 18, -1, HydraFin).Box(-1, 16, 2, 0, 17, 3, HydraFin)
+            .Box(-4, 7, -17, 3, 12, -13, HydraScale).Box(-3, 7, -22, 2, 10, -18, HydraScale)    // the tail, tapering
+            .Box(-2, 7, -27, 1, 8, -23, HydraDark).Box(-1, 7, -30, 0, 7, -28, HydraDark)
+            .Box(-1, 11, -20, 0, 12, -19, HydraFin).Box(-1, 9, -25, 0, 10, -24, HydraFin)
+            // The middle neck and head: tallest, thrust forward.
+            .Box(-3, 14, 5, 2, 21, 9, HydraScale).Box(-2, 21, 7, 1, 29, 11, HydraScale)
+            .Box(-2, 14, 10, 1, 26, 10, HydraBelly)                                            // pale throat
+            .Box(-4, 29, 8, 3, 33, 15, HydraScale).Box(-3, 34, 8, 2, 34, 12, HydraDark)          // the head
+            .Box(-3, 28, 11, 2, 28, 17, HydraScale).Box(-3, 29, 15, 2, 30, 17, HydraMouth)      // gaping jaws, red inside
+            .Box(-3, 30, 17, -3, 30, 17, Bone).Box(2, 30, 17, 2, 30, 17, Bone).Box(-1, 29, 17, 0, 29, 17, Bone)
+            .Box(-4, 32, 13, -4, 32, 13, HydraEye).Box(3, 32, 13, 3, 32, 13, HydraEye)           // glowing eyes
+            .Box(-3, 35, 9, -3, 36, 10, HydraFin).Box(2, 35, 9, 2, 36, 10, HydraFin)            // horns
+            .Box(-3, 18, 6, 2, 19, 10, TeamDark)                                               // a band, once it is someone's
+            // The left neck and head, fanning out.
+            .Box(-10, 13, 3, -6, 18, 7, HydraScale).Box(-13, 18, 5, -9, 23, 9, HydraScale)
+            .Box(-15, 23, 7, -12, 26, 10, HydraScale)
+            .Box(-18, 26, 8, -12, 29, 14, HydraScale).Box(-17, 30, 8, -13, 30, 11, HydraDark)
+            .Box(-17, 25, 11, -13, 25, 16, HydraScale).Box(-17, 26, 14, -13, 26, 16, HydraMouth)
+            .Box(-17, 27, 16, -17, 27, 16, Bone).Box(-13, 27, 16, -13, 27, 16, Bone)
+            .Box(-18, 28, 12, -18, 28, 12, HydraEye).Box(-12, 28, 12, -12, 28, 12, HydraEye)
+            // The right neck and head.
+            .Box(5, 13, 3, 9, 18, 7, HydraScale).Box(8, 18, 5, 12, 23, 9, HydraScale)
+            .Box(11, 23, 7, 14, 26, 10, HydraScale)
+            .Box(11, 26, 8, 17, 29, 14, HydraScale).Box(12, 30, 8, 16, 30, 11, HydraDark)
+            .Box(12, 25, 11, 16, 25, 16, HydraScale).Box(12, 26, 14, 16, 26, 16, HydraMouth)
+            .Box(12, 27, 16, 12, 27, 16, Bone).Box(16, 27, 16, 16, 27, 16, Bone)
+            .Box(11, 28, 12, 11, 28, 12, HydraEye).Box(17, 28, 12, 17, 28, 12, HydraEye),
         // A cave crawler: a pale, segmented thing the size of a dog, low to the ground on six legs, with
         // feelers, pincer jaws and small glowing eyes.
         "cave_crawler" => new Builder()

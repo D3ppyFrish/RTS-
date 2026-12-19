@@ -663,6 +663,12 @@ public sealed class LairDef
     /// guards its den day and night. <c>hunt</c> in the data.
     /// </summary>
     public int Hunt { get; init; }
+    /// <summary>
+    /// The monster is a roaming boss (the hydra, see <see cref="MonsterSystem"/>, "Rampages"): from the rampage's first
+    /// tick it leaves its den, crosses the map to the players' towns in turn and smashes them, then goes home to lick its
+    /// wounds; null for a lair that keeps to its den. <c>rampage</c> in the data.
+    /// </summary>
+    public RampageDef? Rampage { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -695,6 +701,26 @@ public sealed class RaidDef
     public int Carry { get; init; }
     /// <summary>Ticks a raid may last before the raiders who have not reached the storage give up and go home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
+}
+
+/// <summary>
+/// How a roaming boss rampages (see <see cref="LairDef.Rampage"/>): it sleeps at its den until <see cref="FirstTicks"/>,
+/// then walks to a player's storage, fighting whatever it meets on the way, smashes the buildings round it for
+/// <see cref="StayTicks"/>, and goes home to rest for <see cref="RestTicks"/> before the next player's town. Whoever kills
+/// it finds <see cref="Relic"/> where it fell.
+/// </summary>
+public sealed class RampageDef
+{
+    /// <summary>Ticks into the match before it first wakes (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks it smashes a town once it gets there (<c>stay</c>, in seconds).</summary>
+    public int StayTicks { get; init; }
+    /// <summary>Ticks it rests at its den between rampages (<c>rest</c>, in seconds).</summary>
+    public int RestTicks { get; init; }
+    /// <summary>Ticks a march on a town may take before it gives up and goes home (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
+    /// <summary>The relic each of the pack bears and drops where it falls (<c>relic</c>, an id in relics.json), or null.</summary>
+    public Content.RelicDef? Relic { get; internal set; }
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>

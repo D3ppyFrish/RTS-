@@ -1699,6 +1699,27 @@ areas, and Orcs who beat a wolf keep it.
   With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
   60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
+  `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
+  swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
+  the swamp 100 or more from every start. It is a three-headed swamp serpent the size of a house: 2,400 hit points, slow
+  (4), a bite of 32 every 1.25 seconds at a reach of 2.5 that **hits whoever stands within 2 of its target** (`splash`),
+  sight 12, armour 3 on the body. It bears the **hydra scale** (a relic: +60 hit points, +5 damage), so it has 2,460.
+  - **Until the twentieth minute it sleeps in its swamp** (`RampageState.Asleep`, `"first": 1200`) and guards its wallow
+    as any lair does (12 columns, leash 20).
+  - **Then it marches on a town** (`Marching`): the first time on the players' storage nearest its den, after that on the
+    storage nearest it of the next player in turn who has one, so every side gets its visit. The player hears of it ("The
+    hydra has left its lair and is coming to smash your town", `GameEventKind.BossRampage`). It attack-moves there, so
+    **every army and worker in its way is fought**. A march longer than five minutes (`"give": 300`) is given up.
+  - **Within 6 columns of the storage it smashes the town** (`Ravaging`, `MonsterSystem.ArriveReach`) for a minute
+    (`"stay": 60`): it batters the storage, then the player's building nearest it within 28 columns
+    (`MonsterSystem.RavageRange`), one after another, turning on any unit that comes at it.
+  - **Then it goes home** (`Returning`), fighting on the way, and **rests in its wallow** (`Resting`) for two and a half
+    minutes (`"rest": 150`), healing as any unit out of the fight does, before it sets out for the next town.
+  With nobody's storage on the map it sleeps on. **Whoever kills it** gets 400 gold, 200 food and 100 iron in their
+  storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
+  over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
+  unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's

@@ -158,6 +158,11 @@ public enum GameEventKind : byte
     /// unit type and <see cref="GameEvent.Detail"/> how many raiders come.
     /// </summary>
     LairRaid,
+    /// <summary>
+    /// A roaming boss (see <see cref="Units.MonsterSystem"/>, rampages) set out for the player's town. (x, y, z) is the
+    /// storage it is going for, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    BossRampage,
 }
 
 /// <summary>
@@ -342,6 +347,10 @@ public sealed class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
+    internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>
+        Add(player, GameEventKind.BossRampage, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index);
 
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>
