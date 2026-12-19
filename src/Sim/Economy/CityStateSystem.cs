@@ -7,7 +7,7 @@ using Rts.Sim.World;
 namespace Rts.Sim.Economy;
 
 /// <summary>A city-state's town on the map, and who holds it (see <see cref="CityStateSystem"/>).</summary>
-public sealed class CityState
+public sealed partial class CityState
 {
     internal CityState(int id, CityStateDef def, int x, int y, int z)
     {
@@ -18,6 +18,7 @@ public sealed class CityState
         Z = z;
         Ready = def.Pool;
         GuardIds = new int[def.Guards.Count];
+        OrderTimer = def.OrderEveryTicks;
     }
 
     public int Id { get; }
@@ -146,7 +147,7 @@ public sealed class CityState
 /// straight-line distance between the storage it was loaded at and the market.
 /// All numbers are starting guesses to be tuned in playtests.
 /// </summary>
-public sealed class CityStateSystem
+public sealed partial class CityStateSystem
 {
     /// <summary>The town's square reaches this many columns from the market each way (15 by 15).</summary>
     public const int TownRadius = 7;
@@ -257,6 +258,7 @@ public sealed class CityStateSystem
             foreach (int id in town.Unpaid) Mix(id);
             foreach (int f in town.Feud) Mix(f);
             Mix(town.Tolls);
+            MixOrder(town, Mix);
         }
         return h;
     }
@@ -840,6 +842,7 @@ public sealed class CityStateSystem
             StepGuards(town);
             StepToll(town);
             StepTribute(town);
+            StepOrder(town);
             if (town.Ready >= town.Def.Pool) continue;
             if (++town.RefillTimer < town.Def.RefillTicks) continue;
             town.RefillTimer = 0;

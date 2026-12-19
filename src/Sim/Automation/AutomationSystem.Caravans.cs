@@ -9,7 +9,8 @@ namespace Rts.Sim.Automation;
 /// them, and a trade deal partner's finished town hall far enough off to pay) for which its player can spare a
 /// load (<see cref="EconomySystem.CaravanReserve"/>). Of those it takes the one with the fewest of its player's
 /// caravans already trading there, so caravans spread over the routes; ties go to the shortest route, then to
-/// towns before halls, then to the lowest id. With nowhere to go it looks again a second later.
+/// towns before halls, then to the lowest id. A town with an open order it can bring the good for (see
+/// <c>CityStateSystem.Orders.cs</c>) comes before all of those. With nowhere to go it looks again a second later.
 /// </summary>
 public sealed partial class AutomationSystem
 {
@@ -19,23 +20,26 @@ public sealed partial class AutomationSystem
         int owner = u.Owner[i];
         var cities = _sim.Cities;
 
-        int bestKind = -1, bestId = 0, bestCount = 0, bestRoute = 0;
-        void Consider(int kind, int id, int route)
+        int bestKind = -1, bestId = 0, bestCount = 0, bestRoute = 0, bestOrder = 0;
+        void Consider(int kind, int id, int route, bool order = false)
         {
             int count = Trading(owner, kind == 0 ? UnitJob.Trade : UnitJob.Market, id, u.Id[i]);
-            if (bestKind >= 0 && (count, route, kind, id).CompareTo((bestCount, bestRoute, bestKind, bestId)) >= 0) return;
-            (bestKind, bestId, bestCount, bestRoute) = (kind, id, count, route);
+            int o = order ? 0 : 1;
+            if (bestKind >= 0 && (o, count, route, kind, id).CompareTo((bestOrder, bestCount, bestRoute, bestKind, bestId)) >= 0) return;
+            (bestKind, bestId, bestCount, bestRoute, bestOrder) = (kind, id, count, route, o);
         }
 
         foreach (var town in cities.Towns)
         {
             if (!OpenTo(town, owner)) continue;
             var def = town.Def;
-            if (!Economy.CanSpare(owner, def.Buys, def.Load)) continue;
-            if (Economy.StorageHolding(owner, def.Buys, def.Load, town.X, town.Z) is not { } store) continue;
+            var good = Economy.LoadFor(i, town);
+            if (!Economy.CanSpare(owner, good, def.Load)) continue;
+            if (Economy.StorageHolding(owner, good, def.Load, town.X, town.Z) is not { } store) continue;
             int route = CityStateSystem.Route(store, town);
-            if (cities.Earnings(town, owner, route) <= 0) continue;
-            Consider(0, town.Id, route);
+            bool order = good != def.Buys;
+            if (!order && cities.Earnings(town, owner, route) <= 0) continue;
+            Consider(0, town.Id, route, order);
         }
 
         if (Economy.CanSpare(owner, Good.Food, TradeDealSystem.Load))

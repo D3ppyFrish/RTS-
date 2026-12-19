@@ -307,7 +307,7 @@ public partial class Sounds : Node3D
             case GameEventKind.UnitsAttacked or GameEventKind.BuildingAttacked:
                 PlayUi(Sfx.Alarm, 0.8f, minGap: 20);
                 break;
-            case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.TributeSent:
+            case GameEventKind.BuildingFinished or GameEventKind.GreatWorkBegun or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted:
                 PlayUi(Sfx.Built, 0.7f, minGap: 1.5);
                 break;
             case GameEventKind.ResearchDone or GameEventKind.TechDiscovered or GameEventKind.RuinSearched or GameEventKind.LairCleared:

@@ -170,6 +170,15 @@ public enum GameEventKind : byte
     /// storage it is going for, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
     /// </summary>
     BossRampage,
+    /// <summary>
+    /// A city-state town posted an order (see <c>CityStateSystem.Orders.cs</c>). (x, y, z) is its market,
+    /// <see cref="GameEvent.Subject"/> the town's id, <see cref="GameEvent.Def"/> its city-state's index.
+    /// </summary>
+    OrderPosted,
+    /// <summary>A town's order was filled. As <see cref="OrderPosted"/>; <see cref="GameEvent.Detail"/> is the player who filled it.</summary>
+    OrderFilled,
+    /// <summary>A town's order ran out unfilled. As <see cref="OrderPosted"/>.</summary>
+    OrderLapsed,
 }
 
 /// <summary>
@@ -277,6 +286,15 @@ public sealed class EventLog
 
     internal void TollUnpaid(CityState town, int player, int unit) =>
         Add(player, GameEventKind.TollUnpaid, town.X, town.Y, town.Z, unit, town.Def.Index);
+
+    internal void OrderPosted(CityState town, int player) =>
+        Add(player, GameEventKind.OrderPosted, town.X, town.Y, town.Z, town.Id, town.Def.Index, town.Order);
+
+    internal void OrderFilled(CityState town, int player, int filler) =>
+        Add(player, GameEventKind.OrderFilled, town.X, town.Y, town.Z, town.Id, town.Def.Index, filler);
+
+    internal void OrderLapsed(CityState town, int player) =>
+        Add(player, GameEventKind.OrderLapsed, town.X, town.Y, town.Z, town.Id, town.Def.Index, town.Order);
 
     internal void TributeSent(CityState town, int player) =>
         Add(player, GameEventKind.TributeSent, town.X, town.Y, town.Z, town.Id, town.Def.Index);

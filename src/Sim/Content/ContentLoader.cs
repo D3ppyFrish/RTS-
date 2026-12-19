@@ -1420,7 +1420,7 @@ public static class ContentLoader
         private void ReadCityState(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "totem", "guards", "tribute", "trade", "mercenaries", "heal", "lair", "wall", "roof", "ground", "deep", "crossing", "toll", "watch", "biome", "coast", "fishing");
+            o.Keys("id", "name", "description", "totem", "guards", "tribute", "trade", "mercenaries", "heal", "lair", "wall", "roof", "ground", "deep", "crossing", "toll", "watch", "biome", "coast", "fishing", "orders");
             if (id == null) return;
             if (_db.TryGetCityState(id, out _))
             {
@@ -1448,6 +1448,33 @@ public static class ContentLoader
             var buys = trade?.Enum("buys", Good.Food, required: false) ?? Good.Food;
             var sells = trade?.Enum("sells", Good.Iron, required: false) ?? Good.Iron;
             if (buys == sells) trade!.Error($"buys and sells the same good ({SnakeName(buys)})");
+            var orders = Part(o, "orders", "{ \"every\": 240, \"time\": 150, \"wants\": [ { \"good\": \"planks\", \"amount\": 40, \"gold\": 50 } ] }");
+            orders?.Keys("every", "time", "wants");
+            var wants = new List<TownWant>();
+            if (orders != null)
+            {
+                if (!orders.E.TryGetProperty("wants", out var list) || list.ValueKind != JsonValueKind.Array)
+                    orders.Error("needs \"wants\": a list of orders: [ { \"good\": \"planks\", \"amount\": 40, \"gold\": 50 }, ... ]");
+                else
+                {
+                    int n = 0;
+                    foreach (var e in list.EnumerateArray())
+                    {
+                        n++;
+                        var w = new Obj(_errors, orders.File, "want", $"{orders.Where}, want {n}", e);
+                        if (e.ValueKind != JsonValueKind.Object)
+                        {
+                            w.Error("should be an object: { \"good\": \"planks\", \"amount\": 40, \"gold\": 50 }");
+                            continue;
+                        }
+                        w.Keys("good", "amount", "gold");
+                        var good = w.Enum("good", Good.Planks, required: true);
+                        if (good == buys || good == sells || good == Good.Gold)
+                            w.Error($"\"good\" is {SnakeName(good)}: an order cannot be for gold or for the good the town buys or sells");
+                        wants.Add(new TownWant(good, w.Int("amount", 1, 10000, 40, required: true), w.Int("gold", 1, 10000, 50, required: true)));
+                    }
+                }
+            }
             var def = new CityStateDef
             {
                 Id = id,
@@ -1478,6 +1505,9 @@ public static class ContentLoader
                 Biome = o.Has("biome") ? o.Enum("biome", World.Biome.Grassland, required: true) : null,
                 Coast = o.Bool("coast"),
                 FishingBonus = fishing?.Int("bonus", 0, 1000, 50) ?? 0,
+                Wants = wants.ToArray(),
+                OrderEveryTicks = (orders?.Int("every", 1, MaxSeconds, 240) ?? 240) * Tps,
+                OrderTicks = (orders?.Int("time", 1, MaxSeconds, 150) ?? 150) * Tps,
             };
             if (def.Coast && (def.Deep || def.Crossing || def.Biome != null)) o.Error("a town on the coast (\"coast\") cannot be in the deep caves, at a crossing or keep to a biome");
             if (def.Biome != null && (def.Deep || def.Crossing)) o.Error("a town in the deep caves or at a crossing cannot keep to a biome (\"biome\")");
@@ -3091,6 +3121,10 @@ public static class ContentLoader
                 h.Add(c.FeudTicks);
                 h.Add((int)c.Wall);
                 h.Add((int)c.Roof);
+                h.Add(c.Wants.Count);
+                foreach (var w in c.Wants) { h.Add((int)w.Good); h.Add(w.Amount); h.Add(w.Gold); }
+                h.Add(c.OrderEveryTicks);
+                h.Add(c.OrderTicks);
             }
             var combat = db.Combat;
             h.Add(combat.Strong.Raw);

@@ -39,6 +39,12 @@
 //     those whose owner could not pay, workers and caravans too. A player whose units strike the totem or a guard
 //     is at feud with the town for feud seconds from the last blow: no toll is taken from them, and the guards
 //     fight all their units there.
+//   orders (optional): every every seconds (from the match start, and after each order is filled or runs out) the
+//     town's merchants order one of its wants, picked by the match seed: amount of the good, for gold to the first
+//     player whose caravans bring it all to the market. Caravans trading there bring the ordered good instead of the
+//     one the town buys while their player can spare it (100 kept back) and has not brought the whole amount; each
+//     load is paid as usual. An order not filled within time seconds runs out. An order cannot be for gold, nor for
+//     the good the town buys or sells. Leave it out for no orders.
 // All the numbers are first guesses for playtesting.
 [
   { "id": "goblins", "name": "Goblin town",
@@ -47,6 +53,7 @@
     "guards": { "units": ["goblin_cutthroat", "goblin_cutthroat", "goblin_cutthroat", "goblin_slinger", "goblin_slinger", "goblin_slinger"], "reach": 4, "refill": 45 },
     "tribute": { "caravan": "caravan", "good": "gold", "amount": 10, "every": 60 },
     "trade": { "buys": "food", "load": 20, "sells": "iron", "price": 5, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "wood", "amount": 60, "gold": 40 }, { "good": "planks", "amount": 40, "gold": 50 }, { "good": "stone", "amount": 60, "gold": 40 }] },
     "mercenaries": { "pool": 6, "refill": 30 },
     "heal": { "range": 6 },
     "lair": "wolf",
@@ -57,6 +64,7 @@
     "guards": { "units": ["ogre_brute", "ogre_brute", "ogre_hurler", "ogre_hurler"], "reach": 4, "refill": 60 },
     "tribute": { "caravan": "caravan", "good": "stone", "amount": 30, "every": 60 },
     "trade": { "buys": "food", "load": 20, "sells": "stone", "price": 10, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "wood", "amount": 60, "gold": 40 }, { "good": "planks", "amount": 40, "gold": 50 }, { "good": "iron", "amount": 20, "gold": 50 }] },
     "mercenaries": { "pool": 3, "refill": 60 },
     "heal": { "range": 6 },
     "lair": "stone_giant",
@@ -67,6 +75,7 @@
     "guards": { "units": ["kobold_spear", "kobold_spear", "kobold_spear", "kobold_digger", "kobold_digger"], "reach": 4, "refill": 40 },
     "tribute": { "caravan": "caravan", "good": "crystal", "amount": 8, "every": 60 },
     "trade": { "buys": "food", "load": 20, "sells": "crystal", "price": 2, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "wood", "amount": 60, "gold": 40 }, { "good": "coal", "amount": 40, "gold": 40 }, { "good": "planks", "amount": 40, "gold": 50 }] },
     "mercenaries": { "pool": 4, "refill": 40 },
     "heal": { "range": 6 },
     "wall": "stone_brick", "roof": "stone_brick", "ground": "stone" },
@@ -77,6 +86,7 @@
     "toll": { "gold": 2, "feud": 60 },
     "tribute": { "caravan": "caravan", "good": "iron", "amount": 20, "every": 60 },
     "trade": { "buys": "food", "load": 20, "sells": "iron", "price": 6, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "stone", "amount": 60, "gold": 40 }, { "good": "cut_stone", "amount": 40, "gold": 60 }, { "good": "wood", "amount": 60, "gold": 40 }] },
     "mercenaries": { "pool": 3, "refill": 60 },
     "heal": { "range": 6 },
     "wall": "stone_brick", "roof": "roof_tile", "ground": "stone" },
@@ -87,6 +97,7 @@
     "watch": { "range": 40 }, "biome": "grassland",
     "tribute": { "caravan": "caravan", "good": "food", "amount": 40, "every": 60 },
     "trade": { "buys": "wood", "load": 20, "sells": "food", "price": 12, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "stone", "amount": 60, "gold": 40 }, { "good": "iron", "amount": 20, "gold": 50 }, { "good": "planks", "amount": 40, "gold": 50 }] },
     "mercenaries": { "pool": 4, "refill": 45 },
     "heal": { "range": 6 },
     "wall": "planks", "roof": "thatch" },
@@ -97,6 +108,7 @@
     "fishing": { "bonus": 50 },
     "tribute": { "caravan": "caravan", "good": "gold", "amount": 15, "every": 60 },
     "trade": { "buys": "iron", "load": 10, "sells": "food", "price": 15, "holderBonus": 50 },
+    "orders": { "every": 240, "time": 150, "wants": [{ "good": "wood", "amount": 60, "gold": 40 }, { "good": "planks", "amount": 40, "gold": 50 }, { "good": "stone", "amount": 60, "gold": 40 }] },
     "mercenaries": { "pool": 4, "refill": 45 },
     "heal": { "range": 6 },
     "wall": "stone_brick", "roof": "thatch", "ground": "sand" }

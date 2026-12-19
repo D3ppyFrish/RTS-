@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Content;
+using Rts.Sim.Economy;
 
 namespace Rts.Game;
 
@@ -265,6 +266,11 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BoatLost => ($"Your {Lower(content.Units[e.Def].Name)} was taken by boarders", AttackColour),
             GameEventKind.TownLost => ($"Your {Lower(content.CityStates[e.Def].Name)} was taken", AttackColour),
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
+            GameEventKind.OrderPosted => (OrderText(e, "wants", "the first to bring it by caravan gets"), ResearchColour),
+            GameEventKind.OrderFilled => e.Detail == e.Player
+                ? ($"You filled the {Lower(content.CityStates[e.Def].Name)}'s order: {OrderGold(e)} gold paid into your storage", GoodColour)
+                : ($"The {Faction(e.Detail)} filled the {Lower(content.CityStates[e.Def].Name)}'s order first", Hud.PlainColour),
+            GameEventKind.OrderLapsed => ($"The {Lower(content.CityStates[e.Def].Name)}'s order ran out unfilled", Hud.PlainColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
@@ -417,6 +423,23 @@ public partial class Alerts : VBoxContainer
         if (below == BlockType.Quicksand) return "was dragged under by quicksand";
         if (Rts.Sim.World.HazardSystem.DamageAt(_sim.World, e.X, e.Y, e.Z) >= Rts.Sim.World.HazardSystem.LavaDamage) return "burned beside the lava";
         return "fell into a sinkhole";
+    }
+
+    /// <summary>A town order's alert: "The goblin town wants 40 planks: the first to bring it by caravan gets 50 gold".</summary>
+    private string OrderText(GameEvent e, string verb, string reward)
+    {
+        var def = _sim.Content.CityStates[e.Def];
+        if (e.Detail < 0 || e.Detail >= def.Wants.Count) return $"The {Lower(def.Name)} posted an order";
+        var w = def.Wants[e.Detail];
+        return $"The {Lower(def.Name)} {verb} {w.Amount} {Goods.Name(w.Good).ToLowerInvariant()}: {reward} {w.Gold} gold";
+    }
+
+    /// <summary>The reward of the town's order an <see cref="GameEventKind.OrderFilled"/> event is about (the last one it posted).</summary>
+    private int OrderGold(GameEvent e)
+    {
+        foreach (var town in _sim.Cities.Towns)
+            if (town.Id == e.Subject && town.LastOrderIndex >= 0) return town.Def.Wants[town.LastOrderIndex].Gold;
+        return 0;
     }
 
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
