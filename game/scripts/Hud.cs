@@ -4186,7 +4186,7 @@ public partial class Hud : CanvasLayer
                     : $" (healing the dusk tree, {tend * 100 / DuskTreeSystem.TendTicks}%)";
             return $"{def.Name}{staff}   ({PlayerName(u.Owner[i])})   {_sim.Content.Combat.Job(def.Role)}\n" +
                    $"HP {u.Hp[i]} / {_sim.MaxHpOf(i)}{heals}    {Activity(u, i)}{load}{morale}{rule}    height {u.Y[i]}" +
-                   DescribeExperience(u, i);
+                   DescribeRank(i) + DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
         int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
@@ -4225,6 +4225,11 @@ public partial class Hud : CanvasLayer
         if (healing > 0) parts.Add($"{healing} healing");
         if (automatic > 0) parts.Add($"{automatic} automatic");
         if (ready > 0) parts.Add($"{ready} can evolve");
+        int[] ranks = new int[CombatSystem.MaxRank + 1];
+        foreach (int id in sel)
+            if (u.IndexOf(id) is int k and >= 0) ranks[_sim.Combat.RankOf(k)]++;
+        for (int r = CombatSystem.MaxRank; r >= 1; r--)
+            if (ranks[r] > 0) parts.Add($"{ranks[r]} {(ranks[r] > 1 ? Plural(CombatSystem.RankNames[r]) : CombatSystem.RankNames[r]).ToLowerInvariant()}");
         if (beaten > 0) parts.Add($"{beaten} beaten, waiting for you");
         if (stances[(int)UnitStance.Hold] > 0) parts.Add($"{stances[(int)UnitStance.Hold]} holding");
         if (stances[(int)UnitStance.Retreat] > 0) parts.Add($"{stances[(int)UnitStance.Retreat]} retreat when hurt");
@@ -4239,6 +4244,25 @@ public partial class Hud : CanvasLayer
         }
         return text.ToString();
     }
+
+    /// <summary>
+    /// For a soldier that has fought: its veteran rank, what the rank gives and its valour toward the next (CombatSystem.Veterancy.cs).
+    /// </summary>
+    private string DescribeRank(int i)
+    {
+        var combat = _sim.Combat;
+        if (!combat.Soldier(i)) return "";
+        int rank = combat.RankOf(i), next = combat.NextRankValor(i), valor = _sim.Units.Valor[i];
+        if (valor == 0) return ""; // a fresh recruit: nothing to say yet, and the panel keeps its size
+        var text = new StringBuilder("\n").Append(RankBadge(rank)).Append(CombatSystem.RankNames[rank]);
+        if (rank > 0) text.Append($": strikes {rank * CombatSystem.RankAttack}% harder, takes {rank * CombatSystem.RankGuard}% less");
+        text.Append($"    valour {valor}");
+        if (next > 0) text.Append($" / {next} for {CombatSystem.RankNames[rank + 1]}");
+        return text.ToString();
+    }
+
+    /// <summary>The chevrons for a rank, as text: none for a recruit.</summary>
+    public static string RankBadge(int rank) => rank <= 0 ? "" : new string('^', rank) + " ";
 
     /// <summary>
     /// For a unit whose player's units earn experience: its level and experience (and what the next level

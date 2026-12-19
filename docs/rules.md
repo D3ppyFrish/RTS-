@@ -1464,6 +1464,26 @@ Armies are part of the game state. The Army rows of the selection panel (F8, iss
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
 
+## Veteran ranks
+
+`src/Sim/Units/CombatSystem.Veterancy.cs` (tests in `RankTests.cs`): every faction's soldiers grow better by
+fighting, so an army kept alive is worth more than a fresh one.
+
+- **Soldiers**: a player's unit that can attack and is not a worker, a machine (catapults, rams, siege towers) or
+  a boat. Heroes and tamed beasts count. Wild monsters and illusions do not.
+- **Valour** (`UnitStore.Valor`): a soldier earns 1 for each hit point it takes off an enemy unit (by a blow, a shot,
+  a splash or the bleeding of a wound it cut; nothing for blows on a unit already doomed) and 25 more for each enemy
+  unit it kills. Hits on buildings earn none. Valour is never lost while the soldier lives, and a Settlers unit keeps
+  it when it evolves. It is apart from the Settlers' experience: a Settlers soldier earns both.
+- **Ranks**: Veteran at 120 valour, Elite at 320, Champion at 700 (`CombatSystem.RankValor`). Each rank strikes 5%
+  harder (units and buildings alike, in `AttackOf`) and takes 5% less from every hit (after armour and every other
+  cut, in `Wound`; a hit still deals at least 1), so a Champion strikes 15% harder and takes 15% less.
+- **Rising a rank**: the soldier takes heart (its morale is full again), and its player gets an alert
+  (`GameEventKind.UnitPromoted`). A soldier that earns enough for two ranks at once rises once, to the higher.
+- In the game: gold chevrons over the head, one a rank; a gold ring and a pop of the chevrons on rising; the rank
+  and valour in the unit panel; the count of each rank in a group's panel. Test and scripted runs: `valor A,B,C` in
+  `InputScript.cs`; `veterans`, `champions`, `promotions` in `print`.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.
