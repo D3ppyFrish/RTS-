@@ -86,31 +86,34 @@ public class TownOrderTests
     }
 
     /// <summary>
-    /// Four minutes in the town posts an order and every player is told; unfilled, it runs out two and a half minutes
-    /// later (the players told again), and the next comes four minutes after that, never the same good twice running.
+    /// Four minutes in the town posts an order, and the players with a caravan are told (one without is not); unfilled,
+    /// it runs out two and a half minutes later, and the next comes four minutes after that, never the same good twice
+    /// running. The next city-state in the data posts its first order 30 seconds after the goblins.
     /// </summary>
     [Fact]
     public void ATownPostsAnOrderThatRunsOutUnfilled()
     {
         var (sim, town) = TwoTowns();
+        var ogres = sim.Cities.Place(sim.Content.CityState("ogres"), 60, 200) ?? throw new InvalidOperationException("no ground for the ogres");
+        Caravan(sim, 0);
         Assert.False(town.HasOrder);
         sim.Run(240 * Tps - 2);
         Assert.False(town.HasOrder);
         sim.Run(2);
         Assert.True(town.HasOrder);
+        Assert.False(ogres.HasOrder);
         Assert.Equal(1, town.OrdersPosted);
         Assert.Equal(150 * Tps, town.OrderTimer);
         var first = town.Order;
-        for (int p = 0; p < 2; p++)
-        {
-            var posted = Assert.Single(Events(sim, p, GameEventKind.OrderPosted));
-            Assert.Equal((town.Id, town.Def.Index, first), (posted.Subject, posted.Def, posted.Detail));
-        }
+        var posted = Assert.Single(Events(sim, 0, GameEventKind.OrderPosted));
+        Assert.Equal((town.Id, town.Def.Index, first), (posted.Subject, posted.Def, posted.Detail));
+        Assert.Empty(Events(sim, 1, GameEventKind.OrderPosted));
+        sim.Run(CityStateSystem.OrderStagger);
+        Assert.True(ogres.HasOrder);
 
-        sim.Run(150 * Tps);
+        sim.Run(150 * Tps - CityStateSystem.OrderStagger);
         Assert.False(town.HasOrder);
-        Assert.Single(Events(sim, 0, GameEventKind.OrderLapsed));
-        Assert.Single(Events(sim, 1, GameEventKind.OrderLapsed));
+        Assert.Empty(Events(sim, 0, GameEventKind.OrderLapsed)); // brought nothing, so not told
         Assert.Equal(0, sim.Cities.OrdersFilled);
 
         sim.Run(240 * Tps);
@@ -148,7 +151,7 @@ public class TownOrderTests
         Assert.Equal(1, sim.Cities.OrdersFilled);
         Assert.Equal(want.Gold, hall.Stock[(int)Good.Gold] - goldBefore);
         Assert.Equal(0, Assert.Single(Events(sim, 0, GameEventKind.OrderFilled)).Detail);
-        Assert.Equal(0, Assert.Single(Events(sim, 1, GameEventKind.OrderFilled)).Detail);
+        Assert.Empty(Events(sim, 1, GameEventKind.OrderFilled)); // brought none
         Assert.Empty(Events(sim, 0, GameEventKind.OrderLapsed));
         Assert.Equal(1000 - loads * town.Def.Load, hall.Stock[(int)want.Good]);
 
@@ -200,7 +203,7 @@ public class TownOrderTests
         Assert.Equal(want.Gold, west.Stock[(int)Good.Gold] - westGold);
         Assert.Equal(eastGold, east.Stock[(int)Good.Gold]);
         Assert.Equal(0, town.BroughtBy(1));
-        Assert.Equal(0, Assert.Single(Events(sim, 1, GameEventKind.OrderFilled)).Detail);
+        Assert.All(Events(sim, 1, GameEventKind.OrderFilled), e => Assert.Equal(0, e.Detail));
     }
 
     /// <summary>
@@ -215,7 +218,7 @@ public class TownOrderTests
             var (sim, goblins) = TwoTowns(seed);
             // The ogres stand nearer the west's hall, so without an order an automatic caravan would go there.
             var ogres = sim.Cities.Place(sim.Content.CityState("ogres"), 60, 200) ?? throw new InvalidOperationException("no ground for the ogres");
-            sim.Run(240 * Tps);
+            sim.Run(240 * Tps + CityStateSystem.OrderStagger);
             Assert.True(goblins.HasOrder && ogres.HasOrder);
             if (goblins.Want.Good == ogres.Want.Good) continue;
             var hall = Hall(sim, 0);

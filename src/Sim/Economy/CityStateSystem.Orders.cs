@@ -26,8 +26,9 @@ public sealed partial class CityState
 
 /// <summary>
 /// Town orders: every <see cref="CityStateDef.OrderEveryTicks"/> a city-state's merchants post an order for one of
-/// their <see cref="CityStateDef.Wants"/> (a good, an amount and a reward in gold), and every player still in the match
-/// is told. Caravans trading at the town bring the ordered good instead of the one the town usually buys, a load at a
+/// their <see cref="CityStateDef.Wants"/> (a good, an amount and a reward in gold), the first of each town
+/// <see cref="OrderStagger"/> after the one before it in data order; every player still in the match with a caravan
+/// is told. Those who brought some are told when it is filled (and by whom) or runs out. Caravans trading at the town bring the ordered good instead of the one the town usually buys, a load at a
 /// time, while their player can spare it (<see cref="EconomySystem.CaravanReserve"/> kept back, sent by hand or not)
 /// and has not brought (or got on the way) the whole order yet. Each load is paid for at the market as usual. The first
 /// player whose caravans have brought the whole amount gets the reward in gold at their storage nearest the market, and
@@ -37,6 +38,22 @@ public sealed partial class CityState
 /// </summary>
 public sealed partial class CityStateSystem
 {
+    /// <summary>Ticks between one city-state's first order and the next's (by data order), so the towns do not all post at once.</summary>
+    public const int OrderStagger = 30 * Simulation.TicksPerSecond;
+
+    /// <summary>
+    /// True if the player is told of orders: still in the match and with a caravan of their own, not a town's tribute caravan (anyone else can still
+    /// see the order on the town's panel).
+    /// </summary>
+    private bool HearsOfOrders(int player)
+    {
+        if (!_sim.Match.InPlay(player)) return false;
+        var u = U;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == player && u.Town[i] == 0 && _sim.Content.Units[u.Def[i]].IsTrader) return true;
+        return false;
+    }
+
     private void StepOrder(CityState town)
     {
         var def = town.Def;
@@ -45,7 +62,7 @@ public sealed partial class CityStateSystem
         if (town.HasOrder)
         {
             for (int p = 0; p < Simulation.WildPlayer; p++)
-                if (town.Brought[p] > 0 || _sim.Match.InPlay(p)) _sim.Events.OrderLapsed(town, p);
+                if (town.Brought[p] > 0) _sim.Events.OrderLapsed(town, p);
             CloseOrder(town);
             return;
         }
@@ -59,7 +76,7 @@ public sealed partial class CityStateSystem
         town.OrdersPosted++;
         Array.Clear(town.Brought);
         foreach (int p in _sim.Match.Players)
-            if (_sim.Match.InPlay(p)) _sim.Events.OrderPosted(town, p);
+            if (HearsOfOrders(p)) _sim.Events.OrderPosted(town, p);
     }
 
     /// <summary>Which of its wants the town orders next: picked from the match seed, the town and how many it has posted, never the same twice running when it has others.</summary>
@@ -97,7 +114,7 @@ public sealed partial class CityStateSystem
         if (town.Brought[player] < want.Amount) return true;
         if (Economy.NearestStorage(player, town.X, town.Z) is { } store) store.Stock[(int)Good.Gold] += want.Gold;
         for (int p = 0; p < Simulation.WildPlayer; p++)
-            if (p == player || town.Brought[p] > 0 || _sim.Match.InPlay(p)) _sim.Events.OrderFilled(town, p, player);
+            if (p == player || town.Brought[p] > 0) _sim.Events.OrderFilled(town, p, player);
         OrdersFilled++;
         CloseOrder(town);
         return true;

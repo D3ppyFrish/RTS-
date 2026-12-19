@@ -39,7 +39,8 @@
 //     those whose owner could not pay, workers and caravans too. A player whose units strike the totem or a guard
 //     is at feud with the town for feud seconds from the last blow: no toll is taken from them, and the guards
 //     fight all their units there.
-//   orders (optional): every every seconds (from the match start, and after each order is filled or runs out) the
+//   orders (optional): every every seconds (from the match start, each town 30 seconds after the one before it here,
+//     and after each order is filled or runs out) the
 //     town's merchants order one of its wants, picked by the match seed: amount of the good, for gold to the first
 //     player whose caravans bring it all to the market. Caravans trading there bring the ordered good instead of the
 //     one the town buys while their player can spare it (100 kept back) and has not brought the whole amount; each

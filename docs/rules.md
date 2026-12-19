@@ -3632,13 +3632,14 @@ the kobolds', the trolls', the centaurs' or the merfolk's section says otherwise
   nearest storage, and goes again. Anyone's caravans can trade, whoever holds the town. Caravans cannot
   fight, and a wolf lair between a start area and the map centre kills one that walks past it alone.
 - **Town orders** (`CityStateSystem.Orders.cs`, `"orders"` in `citystates.json`, `TownOrderTests`): every 4 minutes
-  (from the match start, and after each order is filled or runs out) each town's merchants post an order for one of
+  (from the match start, each town 30 seconds after the one before it in the data, and after each order is filled
+  or runs out) each town's merchants post an order for one of
   their wants, picked from the match seed and never the same good twice running: the goblins want 60 wood, 40 planks
   or 60 stone; the ogres 60 wood, 40 planks or 20 iron; the kobolds 60 wood, 40 coal or 40 planks; the trolls 60
   stone, 40 cut stone or 60 wood; the centaurs 60 stone, 20 iron or 40 planks; the merfolk 60 wood, 40 planks or 60
   stone. It pays 40 to 60 gold (an order of planks 50, cut stone 60), far more than a market gives for the goods, to
-  the **first player whose caravans bring it all** to the market. Every player in the match is told when an order
-  is posted, filled (and by whom) and runs out. While an order is open, caravans trading at the town (sent by hand
+  the **first player whose caravans bring it all** to the market. Every player in the match with a caravan is told
+  when an order is posted; those who brought some are told when it is filled (and by whom) or runs out. While an order is open, caravans trading at the town (sent by hand
   or automatic) bring the ordered good instead of the one the town buys, a load at a time, while their player can
   spare it (100 kept back, as for automatic caravans) and has not brought (or got on the way) the whole amount;
   every load is still paid for at the market as usual. The reward goes into the filler's storage nearest the market;

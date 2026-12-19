@@ -18,7 +18,7 @@ public sealed partial class CityState
         Z = z;
         Ready = def.Pool;
         GuardIds = new int[def.Guards.Count];
-        OrderTimer = def.OrderEveryTicks;
+        OrderTimer = def.OrderEveryTicks + def.Index * CityStateSystem.OrderStagger;
     }
 
     public int Id { get; }
