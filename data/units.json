@@ -413,7 +413,7 @@
     "attack": "slash", "armor": { "torso": 1 },
     "lair": { "lore": "The lookout comes down in a heap of driftwood and torn sailcloth, and the black flag on it with it. Under the cove's overhang are the pirates' pickings: casks of salt fish, bolts of cloth, timber off broken hulls and a sea chest of mixed coin from every port on the coast. Their captain's cutlass lies on the chest, and their sloop rides at its mooring with nobody to sail her.",
       "pack": 4, "guard": 12, "leash": 18, "reward": { "gold": 120, "food": 60, "planks": 40 }, "biome": "beach", "count": 2, "totem": "pirate_cove",
-      "grow": 75, "growTo": 7,
+      "grow": 60, "growTo": 7,
       "sea": { "ship": "pirate_sloop", "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 },
       "prizes": { "orcs": { "relic": "captains_cutlass" }, "settlers": { "relic": "captains_cutlass" } } } },
   // The pirates' sloop: nobody builds one; each pirate cove keeps one at its berth (see "sea" on the pirate's lair).

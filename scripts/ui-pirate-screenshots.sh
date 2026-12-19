@@ -2,7 +2,7 @@
 # Scripted-input screenshot test for the pirates (MonsterSystem.Pirates.cs), in test mode on seed 1234. The map puts a
 # pirate cove on the north beach at 344,48, its sloop at the berth at 344,42: it is shot close up first (coves >= 1,
 # cove_state=docked). Then a fishing boat of yours is put down on the open sea at 330,28 and the test panel puts a second
-# cove on the beach at 318,47, whose sloop sets out as soon as the cove has the crew for it (a fifth pirate, 75 seconds):
+# cove on the beach at 318,47, whose sloop sets out as soon as the cove has the crew for it (a fifth pirate, 60 seconds):
 # the crew walks aboard and the sloop goes after the fishing boat (cove_state=hunting), shot at sea. Saves PNGs to OUT_DIR
 # and fails if the UI state is not as expected.
 # Usage: scripts/ui-pirate-screenshots.sh [OUT_DIR]

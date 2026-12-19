@@ -1759,7 +1759,7 @@ areas, and Orcs who beat a wolf keep it.
   no cove, so maps with little or no open water simply have no pirates. Each cove is a **lookout** of the wild side's (a 3 by 3
   post of driftwood, 5 high, a crow's nest and a black flag on top) guarded by four **pirates** (100 hit points, quick (6),
   cutlasses slashing 11 a second, sight 11, armour 1 on the torso, guarding 12 columns with a leash of 18); the lookout takes
-  in a new pirate every 75 seconds while it stands, up to seven, so only **knocking the lookout down clears the cove**. Its
+  in a new pirate every 60 seconds while it stands, up to seven, so only **knocking the lookout down clears the cove**. Its
   **pirate sloop** lies at its berth, the water nearest the den: a black-hulled boat that nobody builds (180 hit points,
   speed 6.5, 6 seats, a 60-goods hold, a swivel gun hitting 9 every 1.5 seconds at 7 columns, twice as hard on boats).
   **Raids** (`"sea": { "first": 720, "every": 300, "party": 4, "range": 200, "carry": 30, "give": 240, "rebuild": 240 }`,
