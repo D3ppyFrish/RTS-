@@ -186,6 +186,11 @@ public enum GameEventKind : byte
     OrderFilled,
     /// <summary>A town's order ran out unfilled. As <see cref="OrderPosted"/>.</summary>
     OrderLapsed,
+    /// <summary>
+    /// A soldier of the player's rose to a veteran rank (see CombatSystem.Veterancy.cs). (x, y, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its new rank.
+    /// </summary>
+    UnitPromoted,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -266,6 +271,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
+    internal void UnitPromoted(int i, int rank)
+    {
+        var u = _sim.Units;
+        Add(u.Owner[i], GameEventKind.UnitPromoted, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], rank);
     }
 
     /// <summary>A unit of <paramref name="player"/>'s was hit by <paramref name="attacker"/>'s at (x, y, z).</summary>

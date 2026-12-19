@@ -391,6 +391,11 @@ public sealed class UnitStore
     // Evolution (see EvolutionSystem).
     /// <summary>Experience earned from fighting, building and staying alive, for factions whose units earn it.</summary>
     public int[] Xp = Array.Empty<int>();
+    /// <summary>
+    /// The unit's valour: what it has earned in battle toward its veteran rank (see <see cref="CombatSystem.RankOf"/>,
+    /// CombatSystem.Veterancy.cs). Every faction's soldiers earn it.
+    /// </summary>
+    public int[] Valor = Array.Empty<int>();
 
     // Monsters (see MonsterSystem).
     /// <summary>
@@ -698,6 +703,7 @@ public sealed class UnitStore
         Auto[i] = Held[i] = AutoCast[i] = false;
         Priorities[i] = 0;
         Xp[i] = 0;
+        Valor[i] = 0;
         Subdued[i] = false;
         Relic[i] = 0;
         Aboard[i] = 0;
@@ -823,7 +829,7 @@ public sealed class UnitStore
             Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
-            Mix(Xp[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            Mix(Xp[i]); Mix(Valor[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
             for (int p = 0; p < Body.Parts; p++)
                 Mix(Wounds[i * Body.Parts + p] | ExtraArmour[i * Body.Parts + p] << 8 | BleedLeft[i * Body.Parts + p] << 16);
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
@@ -864,7 +870,7 @@ public sealed class UnitStore
         ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
-        Xp[to] = Xp[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
         Array.Copy(ExtraArmour, from * Body.Parts, ExtraArmour, to * Body.Parts, Body.Parts);
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
@@ -909,7 +915,7 @@ public sealed class UnitStore
         Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
-        Array.Resize(ref Xp, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
+        Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
         Array.Resize(ref Relic, capacity);
         Array.Resize(ref Aboard, capacity);
         Array.Resize(ref Wounds, capacity * Body.Parts); Array.Resize(ref ExtraArmour, capacity * Body.Parts);

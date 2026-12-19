@@ -1202,6 +1202,7 @@ public sealed partial class CombatSystem
             damage = LowWater(def, t, damage); // the Reptilians' Low in the water, against shots (CombatSystem.LowWater.cs)
             damage = ThickHides(def, t, damage); // the Orcs' Thick hides, against shots (CombatSystem.ThickHides.cs)
             damage = Torpor(t, damage); // the Reptilians' Torpor, chilled in the cold (CombatSystem.Torpor.cs)
+            damage = RankedGuard(t, damage); // a veteran's rank (CombatSystem.Veterancy.cs)
             // A blow that would kill one of the brood takes only its tail (the Reptilians' Shed tail, CombatSystem.ShedTail.cs).
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
@@ -1214,7 +1215,9 @@ public sealed partial class CombatSystem
             if (!splash && damage > 0 && HordeOf(i) > 0) HordeBlows++;
             if (!splash && damage > 0 && VengeanceOf(i) > 0) VengefulBlows++;
             // Experience for the hit points it takes off, not for blows on a unit already doomed.
-            _sim.Evolution.Damaged(i, Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t])));
+            int taken = Math.Min(damage, Math.Max(0, u.Hp[t] - _pending[t]));
+            _sim.Evolution.Damaged(i, taken);
+            EarnValor(i, t, taken); // veteran ranks (CombatSystem.Veterancy.cs)
             _pending[t] += damage;
             int w = t * Body.Parts + (int)part;
             u.Wounds[w] = (byte)Math.Min(255, u.Wounds[w] + damage);
@@ -1300,6 +1303,7 @@ public sealed partial class CombatSystem
         if (vengeance > 0) attack = attack * (100 + vengeance) / 100;
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
+        attack = RankedAttack(i, attack); // a veteran's rank (CombatSystem.Veterancy.cs)
         return Bewitched(i, attack); // struck by a wild huntsman (CombatSystem.Bewitch.cs)
     }
 
@@ -1478,7 +1482,11 @@ public sealed partial class CombatSystem
             if (!Rules.BleedKills) bled = Math.Max(0, Math.Min(bled, u.Hp[i] - _pending[i] - 1));
             // The blood it loses is the cutter's doing: experience for it, as for a blow.
             if (bled > 0 && u.IndexOf(u.Cutter[i]) is int cutter and >= 0)
-                _sim.Evolution.Damaged(cutter, Math.Min(bled, Math.Max(0, u.Hp[i] - _pending[i])));
+            {
+                int lost = Math.Min(bled, Math.Max(0, u.Hp[i] - _pending[i]));
+                _sim.Evolution.Damaged(cutter, lost);
+                EarnValor(cutter, i, lost); // veteran ranks (CombatSystem.Veterancy.cs)
+            }
             u.Hp[i] -= _pending[i] + bled;
             if (u.Hp[i] <= 0)
             {
@@ -1520,6 +1528,7 @@ public sealed partial class CombatSystem
             PlunderAtSea(d, killer); // a schooner's plunder of a sunk boat's goods (CombatSystem.SeaPlunder.cs)
             Count(_kills, u.Owner[killer]);
             _sim.Evolution.Killed(killer);
+            ValorForKill(killer); // veteran ranks (CombatSystem.Veterancy.cs)
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
             monsters.Beaten(d, u.Owner[killer]);

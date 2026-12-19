@@ -38,6 +38,7 @@ namespace Rts.Game;
 ///   blocks X1,Y1,Z1 X2,Y2,Z2 BLOCK   test mode: set every block of the box to BLOCK (Air, Water, Stone, ...),
 ///                        as the test panel's blocks do (a Y of g+N counts from the highest solid block at X1, Z1)
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
+///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
@@ -364,6 +365,17 @@ public sealed class InputScript
                 var xz = parts[1].Split(',');
                 sim.Schedule(sim.Tick, new SandboxLightningCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "valor":
+            {
+                // valor A,B,C: your newest soldiers earn A, B, C valour, newest first (veteran ranks; scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                var amounts = parts[1].Split(',');
+                for (int i = sim.Units.Count - 1, k = 0; i >= 0 && k < amounts.Length; i--)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Combat.Soldier(i))
+                        sim.Combat.AddValor(i, int.Parse(amounts[k++], CultureInfo.InvariantCulture));
                 return true;
             }
             case "spawn":
