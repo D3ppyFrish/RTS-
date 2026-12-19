@@ -1,0 +1,877 @@
+using System;
+using Godot;
+using Rts.Sim;
+using Rts.Sim.Meshing;
+
+namespace Rts.Game;
+
+/// <summary>
+/// Trees, bushes and the plants and stones on the ground in the low-poly look (see
+/// <see cref="ChunkRenderer.LowPoly"/>), to go with the smoothed land of <see cref="LowPolyMesher"/>. A look
+/// only: the rules still run on whole blocks, and nothing here stands in anyone's way.
+///
+/// Trees: trunks are six-sided posts through their blocks, flared at the foot and tapered at the top; crowns
+/// are a few big faceted clumps of leaves, one for each 4-block cell of the world the leaves fill, as wide as
+/// they spread (pines as stacked cones), so no block of a crown shows. Giant mushrooms keep a smoothed surface
+/// over their blocks (surface nets, as the ground is). However the blocks are cut, felled or grown, the tree's
+/// shape follows.
+///
+/// On the ground: tufts of grass in meadows and thinner grass between, patches of flowers, pebbles and the odd
+/// boulder on rock, sand and scree, reeds on the shore and in the mud, all fixed by their place in the world
+/// (so chunks meet without seams and the land looks the same every time it is drawn). Berry bushes and herb
+/// plants, which are blocks the rules know, are drawn as a leafy mound with berries and a clump of pale
+/// leaves with white flowers.
+///
+/// Grass, flowers, reeds and bushes sway at their tips in the wind (<see cref="GrassMark"/>, the sway in UV.x);
+/// crowns sway as leaves do and turn see-through over units (<see cref="SmoothLeafMark"/>).
+///
+/// Thread-safe (thread-static buffers) and touches no Godot objects but plain structs.
+/// </summary>
+public static class LowPolyFoliage
+{
+    /// <summary>Draw trees, bushes and ground cover in this look. Off: trees and bushes as voxels, bare ground.</summary>
+    public static bool On = true;
+
+    /// <summary>
+    /// The mark (see <see cref="ChunkMesher.FineMark"/>) of grass, flowers, reeds and bushes: flat-shaded, swaying
+    /// in the wind by how far up they are (UV.x: 0 at the foot, 1 at the tip).
+    /// </summary>
+    public const float GrassMark = 0.21875f;
+
+    /// <summary>The mark of low-poly leaves: flat-shaded, swaying, see-through over units, as leaves are.</summary>
+    public const float SmoothLeafMark = 0.28125f;
+
+    private const int S = VoxelWorld.ChunkSize, P = VoxelWorld.PaddedSize, C = S + 1;
+
+    /// <summary>Blocks drawn as low-poly trees: trunks and crowns (not the dusk tree, orchards or charred stumps).</summary>
+    public static bool IsTree(BlockType t) => BlockInfo.IsTrunk(t) || BlockInfo.IsLeaves(t) && t != BlockType.DuskLeaves;
+
+    /// <summary>Blocks drawn here in place of their voxels: trees, berry bushes and herbs.</summary>
+    public static bool Replaces(BlockType t) => On && (IsTree(t) || BlockInfo.IsBush(t));
+
+    [ThreadStatic] private static bool[]? _solid;
+    [ThreadStatic] private static Vector3[]? _cell;
+
+    private static int Pad(int x, int y, int z) => ((y + 1) * P + (z + 1)) * P + (x + 1);
+    private static int Cell(int x, int y, int z) => ((y + 1) * C + (z + 1)) * C + (x + 1);
+
+    // ---------------------------------------------------------------------------------------------- trees
+
+    /// <summary>Appends the trees of chunk (cx, cy, cz) from its padded copy: chunk-local metres, UV.x for sway.</summary>
+    public static void BuildTrees(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output)
+    {
+        if (!On) return;
+        Trunks(padded, cx, cy, cz, output);
+        Crowns(padded, cx, cy, cz, output);
+        // Giant mushrooms keep the smoothed shape of their blocks: a cap is not a clump of leaves.
+        Nets(padded, cx, cy, cz, trunks: true, output);
+        Nets(padded, cx, cy, cz, trunks: false, output);
+    }
+
+    private static bool Part(BlockType t, bool trunks) => trunks ? t == BlockType.MushroomStem : t == BlockType.MushroomCap;
+
+    /// <summary>Wood drawn as a round post (not a giant mushroom's stem).</summary>
+    private static bool IsWood(BlockType t) => BlockInfo.IsTrunk(t) && t != BlockType.MushroomStem;
+
+    /// <summary>Leaves drawn as clumps (not a giant mushroom's cap).</summary>
+    private static bool IsCrown(BlockType t) => IsTree(t) && !BlockInfo.IsTrunk(t) && t != BlockType.MushroomCap;
+
+    /// <summary>Blocks a side of the cells a crown is gathered in: each cell with leaves in it is one clump.</summary>
+    private const int Clump = 4;
+
+    /// <summary>
+    /// Trunks and branches: a six-sided post through each block of wood, its rings shared with the blocks above
+    /// and below (by their place in the world), slimmer than the block, flared at the foot and tapered at the top.
+    /// Wood with wood beside it on its own level (a thick trunk) is drawn fatter, so the posts close up into one.
+    /// </summary>
+    private static void Trunks(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o)
+    {
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        for (int y = 0; y < S; y++)
+        for (int z = 0; z < S; z++)
+        for (int x = 0; x < S; x++)
+        {
+            var b = padded[Pad(x, y, z)];
+            if (!IsWood(b)) continue;
+            bool up = BlockInfo.IsTrunk(padded[Pad(x, y + 1, z)]), down = BlockInfo.IsTrunk(padded[Pad(x, y - 1, z)]);
+            bool ex = IsWood(padded[Pad(x + 1, y, z)]) || IsWood(padded[Pad(x - 1, y, z)]);
+            bool ez = IsWood(padded[Pad(x, y, z + 1)]) || IsWood(padded[Pad(x, y, z - 1)]);
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            float r = b switch { BlockType.PineWood => 0.27f, BlockType.BirchWood => 0.23f, _ => 0.3f };
+            uint col = LowPolyMesher.Hash(wx, 0x51D, wz);
+            float spin = (col & 0xFFF) / 4096f * Mathf.Tau;
+            if (!up && !down && (ex || ez))
+            {
+                // A branch: a post along it, from this block's middle out to the wood beside it.
+                bool alongX = ex;
+                var mid = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
+                var half = alongX ? new Vector3(0.5f, 0, 0) : new Vector3(0, 0, 0.5f);
+                Post(o, mid - half, mid + half, r * 0.6f, r * 0.6f, spin, b, LowPolyMesher.Hash(wx, wy, wz), capA: false, capB: false);
+                continue;
+            }
+            bool thick = ex || ez;
+            float rr = thick ? 0.62f : r;
+            var a = Ring(x, y, z, wx, wy, wz);
+            var c = Ring(x, y + 1, z, wx, wy + 1, wz);
+            float ra = down ? rr : rr * 1.45f;
+            float rb = up ? rr : rr * 0.7f;
+            Post(o, a, c, ra, rb, spin, b, LowPolyMesher.Hash(wx, wy, wz), capA: false, capB: !up);
+        }
+    }
+
+    /// <summary>The middle of a trunk's ring at the foot of block level <paramref name="y"/>: off the block's middle a little, by its place.</summary>
+    private static Vector3 Ring(int x, int y, int z, int wx, int wy, int wz)
+    {
+        uint h = LowPolyMesher.Hash(wx, wy ^ 0x2B7, wz);
+        return new Vector3(x + 0.5f + ((h & 0xFF) / 255f - 0.5f) * 0.12f, y, z + 0.5f + ((h >> 8 & 0xFF) / 255f - 0.5f) * 0.12f);
+    }
+
+    /// <summary>A six-sided post from <paramref name="a"/> (radius <paramref name="ra"/>) to <paramref name="b"/> (radius <paramref name="rb"/>).</summary>
+    private static void Post(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, float ra, float rb, float spin, BlockType wood, uint h, bool capA, bool capB)
+    {
+        const int n = 6;
+        var axis = (b - a).Normalized();
+        var side = Mathf.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up;
+        var u = axis.Cross(side).Normalized();
+        var v = axis.Cross(u);
+        Span<Vector3> pa = stackalloc Vector3[n];
+        Span<Vector3> pb = stackalloc Vector3[n];
+        for (int k = 0; k < n; k++)
+        {
+            float ang = spin + k * Mathf.Tau / n;
+            var d = u * Mathf.Cos(ang) + v * Mathf.Sin(ang);
+            pa[k] = a + d * ra;
+            pb[k] = b + d * rb;
+        }
+        var mid = (a + b) * 0.5f;
+        for (int k = 0; k < n; k++)
+        {
+            int j = (k + 1) % n;
+            uint hk = h * 0x9E3779B1u + (uint)k * 0x85EBCA6Bu;
+            WoodTri(o, pa[k], pa[j], pb[j], mid, wood, hk);
+            WoodTri(o, pa[k], pb[j], pb[k], mid, wood, hk);
+            if (capB) WoodTri(o, pb[k], pb[j], b + axis * rb * 0.4f, mid, wood, hk ^ 0x77u);
+            if (capA) WoodTri(o, pa[j], pa[k], a - axis * ra * 0.4f, mid, wood, hk ^ 0x99u);
+        }
+    }
+
+    private static void WoodTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType wood, uint h)
+    {
+        var outward = Out(inside, a, b, c);
+        var cross = (b - a).Cross(c - a);
+        if (cross.LengthSquared() < 1e-10f) return;
+        if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
+        var normal = (-cross).Normalized();
+        float s = ChunkMesher.BlockSize;
+        // Bark all over: the pale cut face is for stumps, not the tip of a living tree.
+        o.Add(a * s, b * s, c * s, normal, BarkColour(wood, Mathf.Min(normal.Y, 0.5f), h), 0, 0, 0);
+    }
+
+    /// <summary>
+    /// Crowns: the leaves of each <see cref="Clump"/>-block cell of the world drawn as one big, faceted clump
+    /// round their middle, as wide as they spread, so a crown reads as a few soft heaps of leaves and not as the
+    /// blocks it is made of. Pine needles are drawn as a cone instead, so pines stand as stacked spires.
+    /// The cells line up with the chunks, so each clump is drawn by exactly one chunk.
+    /// </summary>
+    private static void Crowns(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o)
+    {
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        Span<int> kinds = stackalloc int[8];
+        for (int by = 0; by < S; by += Clump)
+        for (int bz = 0; bz < S; bz += Clump)
+        for (int bx = 0; bx < S; bx += Clump)
+        {
+            int n = 0;
+            var sum = Vector3.Zero;
+            var sq = Vector3.Zero;
+            float top = -1;
+            float lowest = 1e9f;
+            kinds.Clear();
+            BlockType kind = BlockType.Leaves;
+            int best = 0;
+            for (int y = by; y < by + Clump; y++)
+            for (int z = bz; z < bz + Clump; z++)
+            for (int x = bx; x < bx + Clump; x++)
+            {
+                var t = padded[Pad(x, y, z)];
+                if (!IsCrown(t)) continue;
+                var p = new Vector3(x + 0.5f, y + 0.5f, z + 0.5f);
+                sum += p;
+                sq += p * p;
+                n++;
+                top = Mathf.Max(top, y + 1);
+                lowest = Mathf.Min(lowest, y);
+                int k = KindSlot(t);
+                if (++kinds[k] > best) { best = kinds[k]; kind = t; }
+            }
+            if (n < 3) continue;
+            var c = sum / n;
+            var spread = sq / n - c * c;
+            var r = new Vector3(Mathf.Sqrt(Mathf.Max(spread.X, 0)), Mathf.Sqrt(Mathf.Max(spread.Y, 0)), Mathf.Sqrt(Mathf.Max(spread.Z, 0)));
+            uint h = LowPolyMesher.Hash(wx0 + bx, wy0 + by ^ 0xC10, wz0 + bz);
+            var rng = new Rng(h);
+            float fill = Mathf.Clamp(n / 40f, 0.45f, 1f);
+            if (kind == BlockType.PineNeedles)
+            {
+                float w = Mathf.Clamp(Mathf.Max(r.X, r.Z) * 2.1f + 0.5f, 0.9f, 2.9f);
+                Cone(o, new Vector3(c.X, lowest - 0.1f, c.Z), top + 0.5f + rng.Range(0f, 0.6f) - lowest, w, kind, ref rng);
+                continue;
+            }
+            var radii = new Vector3(
+                Mathf.Clamp(r.X * 2f + 0.6f, 0.9f, 2.7f),
+                Mathf.Clamp(r.Y * 1.8f + 0.6f, 0.8f, 2.4f),
+                Mathf.Clamp(r.Z * 2f + 0.6f, 0.9f, 2.7f)) * (0.75f + 0.25f * fill);
+            Blob(o, c, radii, kind, ref rng, n >= 10);
+        }
+    }
+
+    private static int KindSlot(BlockType t) => t switch
+    {
+        BlockType.Leaves => 0, BlockType.PineNeedles => 1, BlockType.BirchLeaves => 2, BlockType.WillowLeaves => 3,
+        BlockType.GloomLeaves => 4, _ => 5,
+    };
+
+    private static readonly Vector3[] IcoVerts = MakeIco(out IcoFaces);
+    private static readonly int[] IcoFaces;
+    private static readonly Vector3[] Ico2Verts = Subdivide(IcoVerts, IcoFaces, out Ico2Faces);
+    private static readonly int[] Ico2Faces;
+
+    private static Vector3[] MakeIco(out int[] faces)
+    {
+        float t = (1f + Mathf.Sqrt(5f)) / 2f;
+        var v = new Vector3[]
+        {
+            new(-1, t, 0), new(1, t, 0), new(-1, -t, 0), new(1, -t, 0), new(0, -1, t), new(0, 1, t),
+            new(0, -1, -t), new(0, 1, -t), new(t, 0, -1), new(t, 0, 1), new(-t, 0, -1), new(-t, 0, 1),
+        };
+        for (int i = 0; i < v.Length; i++) v[i] = v[i].Normalized();
+        faces = new[]
+        {
+            0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+            3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+        };
+        return v;
+    }
+
+    private static Vector3[] Subdivide(Vector3[] verts, int[] faces, out int[] outFaces)
+    {
+        var list = new System.Collections.Generic.List<Vector3>(verts);
+        var mids = new System.Collections.Generic.Dictionary<long, int>();
+        int Mid(int a, int b)
+        {
+            long key = a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a;
+            if (mids.TryGetValue(key, out int i)) return i;
+            list.Add(((list[a] + list[b]) * 0.5f).Normalized());
+            return mids[key] = list.Count - 1;
+        }
+        var f = new System.Collections.Generic.List<int>();
+        for (int i = 0; i < faces.Length; i += 3)
+        {
+            int a = faces[i], b = faces[i + 1], c = faces[i + 2];
+            int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+            f.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+        }
+        outFaces = f.ToArray();
+        return list.ToArray();
+    }
+
+    /// <summary>A faceted clump of leaves: a sphere of 20 (or 80) facets stretched to <paramref name="radii"/>, its points pushed about.</summary>
+    private static void Blob(LowPolyMesher.Triangles o, Vector3 centre, Vector3 radii, BlockType kind, ref Rng r, bool fine)
+    {
+        var verts = fine ? Ico2Verts : IcoVerts;
+        var faces = fine ? Ico2Faces : IcoFaces;
+        Span<Vector3> p = stackalloc Vector3[verts.Length];
+        float spin = r.Next() * Mathf.Tau;
+        float cs = Mathf.Cos(spin), sn = Mathf.Sin(spin);
+        for (int i = 0; i < verts.Length; i++)
+        {
+            var d = verts[i];
+            d = new Vector3(d.X * cs - d.Z * sn, d.Y, d.X * sn + d.Z * cs);
+            float push = r.Range(0.86f, 1.1f);
+            // Flatter underneath, as a crown is.
+            float under = d.Y < 0 ? 0.75f : 1f;
+            p[i] = centre + new Vector3(d.X * radii.X, d.Y * radii.Y * under, d.Z * radii.Z) * push;
+        }
+        for (int i = 0; i < faces.Length; i += 3)
+        {
+            var a = p[faces[i]];
+            var b = p[faces[i + 1]];
+            var c = p[faces[i + 2]];
+            LeafTri(o, a, b, c, centre, kind, (uint)(r.Next() * 16777216f) << 8 | (uint)i, centre.Y - radii.Y * 0.75f, centre.Y + radii.Y);
+        }
+    }
+
+    /// <summary>A pine's spire: seven sides from a wide, ragged foot to a point, with a shallow underside.</summary>
+    private static void Cone(LowPolyMesher.Triangles o, Vector3 foot, float height, float radius, BlockType kind, ref Rng r)
+    {
+        const int n = 7;
+        Span<Vector3> ring = stackalloc Vector3[n];
+        float spin = r.Next() * Mathf.Tau;
+        for (int k = 0; k < n; k++)
+        {
+            float a = spin + k * Mathf.Tau / n;
+            ring[k] = foot + new Vector3(Mathf.Cos(a) * radius * r.Range(0.85f, 1.1f), r.Range(-0.15f, 0.2f), Mathf.Sin(a) * radius * r.Range(0.85f, 1.1f));
+        }
+        var tip = foot + new Vector3(r.Range(-0.1f, 0.1f), height, r.Range(-0.1f, 0.1f));
+        var under = foot + Vector3.Up * height * 0.18f;
+        var inside = foot + Vector3.Up * height * 0.3f;
+        for (int k = 0; k < n; k++)
+        {
+            int j = (k + 1) % n;
+            uint h = (uint)(r.Next() * 16777216f) << 8 | (uint)k;
+            LeafTri(o, ring[k], ring[j], tip, inside, kind, h, foot.Y, tip.Y);
+            LeafTri(o, ring[j], ring[k], under, under + Vector3.Up, kind, h ^ 0x55u, foot.Y, tip.Y);
+        }
+    }
+
+    /// <summary>
+    /// A facet of leaves, darker toward the foot of its clump (<paramref name="low"/>) and lighter toward its top
+    /// (<paramref name="high"/>): the shade a crown casts inside itself, which the sun's shadows are too coarse to show.
+    /// </summary>
+    private static void LeafTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType kind, uint h, float low, float high)
+    {
+        var outward = Out(inside, a, b, c);
+        var cross = (b - a).Cross(c - a);
+        if (cross.LengthSquared() < 1e-10f) return;
+        if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
+        var normal = (-cross).Normalized();
+        float s = ChunkMesher.BlockSize;
+        var colour = LeafColour(kind, normal.Y, h);
+        float span = Mathf.Max(high - low, 0.01f);
+        Color At(Vector3 p) => Tint(colour, Mathf.Lerp(0.68f, 1.08f, Mathf.Clamp((p.Y - low) / span, 0f, 1f)));
+        o.Add(a * s, b * s, c * s, normal, normal, normal, At(a), At(b), At(c));
+        o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero); o.Uvs.Add(Vector2.Zero);
+    }
+
+    /// <summary>One smoothed surface over the trunks (or the crowns) of a chunk, as <see cref="LowPolyMesher.BuildGround"/> does the land.</summary>
+    private static void Nets(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, bool trunks, LowPolyMesher.Triangles output)
+    {
+        var solid = _solid ??= new bool[P * P * P];
+        var cell = _cell ??= new Vector3[C * C * C];
+        bool any = false;
+        for (int i = 0; i < P * P * P; i++)
+        {
+            solid[i] = Part(padded[i], trunks);
+            any |= solid[i];
+        }
+        if (!any) return;
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        uint salt = trunks ? 0x7A11u : 0x1EAFu;
+        for (int y = -1; y < S; y++)
+        for (int z = -1; z < S; z++)
+        for (int x = -1; x < S; x++)
+        {
+            int mask = 0;
+            for (int k = 0; k < 8; k++)
+                if (solid[Pad(x + (k & 1), y + (k >> 2 & 1), z + (k >> 1 & 1))]) mask |= 1 << k;
+            if (mask == 0 || mask == 0xFF) continue;
+            var sum = Vector3.Zero;
+            var inside = Vector3.Zero;
+            int n = 0, m = 0;
+            for (int e = 0; e < 12; e++)
+            {
+                int a = EdgeA[e], b = EdgeB[e];
+                if (((mask >> a) & 1) == ((mask >> b) & 1)) continue;
+                sum += (Corner(a) + Corner(b)) * 0.5f;
+                n++;
+            }
+            for (int k = 0; k < 8; k++)
+                if ((mask >> k & 1) != 0) { inside += Corner(k); m++; }
+            var p = sum / n;
+            inside /= m;
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            uint h = LowPolyMesher.Hash(wx, wy ^ (int)salt, wz);
+            if (trunks)
+            {
+                // Slimmer than the blocks, and a little crooked.
+                p.X = Mathf.Lerp(p.X, inside.X, 0.35f) + ((h & 0xFF) / 255f - 0.5f) * 0.1f;
+                p.Z = Mathf.Lerp(p.Z, inside.Z, 0.35f) + ((h >> 8 & 0xFF) / 255f - 0.5f) * 0.1f;
+            }
+            else
+            {
+                // Crowns: pushed about, so they break into broad facets of leaves.
+                p.X += ((h & 0xFF) / 255f - 0.5f) * 0.3f;
+                p.Y += ((h >> 8 & 0xFF) / 255f - 0.5f) * 0.3f;
+                p.Z += ((h >> 16 & 0xFF) / 255f - 0.5f) * 0.3f;
+            }
+            p = p.Clamp(new Vector3(0.04f, 0.04f, 0.04f), new Vector3(0.96f, 0.96f, 0.96f));
+            cell[Cell(x, y, z)] = new Vector3(x + 0.5f + p.X, y + 0.5f + p.Y, z + 0.5f + p.Z);
+        }
+
+        Span<int> c = stackalloc int[3];
+        Span<Vector3> q = stackalloc Vector3[4];
+        for (int a = 0; a < 3; a++)
+        {
+            int u = (a + 1) % 3, v = (a + 2) % 3;
+            int ox = a == 0 ? 1 : 0, oy = a == 1 ? 1 : 0, oz = a == 2 ? 1 : 0;
+            for (int y = 0; y < S; y++)
+            for (int z = 0; z < S; z++)
+            for (int x = 0; x < S; x++)
+            {
+                int ip = Pad(x, y, z), iq = Pad(x + ox, y + oy, z + oz);
+                bool sp = solid[ip], sq = solid[iq];
+                if (sp == sq) continue;
+                var block = sp ? padded[ip] : padded[iq];
+                var other = sp ? padded[iq] : padded[ip];
+                // Nothing to see where a trunk stands on the ground or a crown lies on it.
+                if (LowPolyMesher.IsSmooth(other)) continue;
+                var outward = new Vector3(ox, oy, oz) * (sp ? 1 : -1);
+                for (int k = 0; k < 4; k++)
+                {
+                    int du = k == 1 || k == 2 ? 0 : -1, dv = k >= 2 ? 0 : -1;
+                    c[0] = x; c[1] = y; c[2] = z;
+                    c[u] += du;
+                    c[v] += dv;
+                    q[k] = cell[Cell(c[0], c[1], c[2])];
+                }
+                int wx = wx0 + (sp ? x : x + ox), wy = wy0 + (sp ? y : y + oy), wz = wz0 + (sp ? z : z + oz);
+                uint h = LowPolyMesher.Hash(wx, wy, wz) ^ (uint)a * 0x9E37u;
+                if ((q[0] - q[2]).LengthSquared() <= (q[1] - q[3]).LengthSquared())
+                {
+                    TreeTri(output, q[0], q[1], q[2], outward, block, h, trunks);
+                    TreeTri(output, q[0], q[2], q[3], outward, block, h * 0x2C1B3C6Du + 1, trunks);
+                }
+                else
+                {
+                    TreeTri(output, q[0], q[1], q[3], outward, block, h, trunks);
+                    TreeTri(output, q[1], q[2], q[3], outward, block, h * 0x2C1B3C6Du + 1, trunks);
+                }
+            }
+        }
+    }
+
+    private static void TreeTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, BlockType block, uint h, bool trunk)
+    {
+        var cross = (b - a).Cross(c - a);
+        if (cross.LengthSquared() < 1e-8f) return;
+        if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
+        var normal = (-cross).Normalized();
+        var colour = trunk ? BarkColour(block, normal.Y, h) : LeafColour(block, normal.Y, h);
+        float s = ChunkMesher.BlockSize;
+        o.Add(a * s, b * s, c * s, normal, colour, 0, 0, 0);
+    }
+
+    /// <summary>A facet of bark: the trunk's own wood, birch with dark marks, and pale heartwood where it was cut.</summary>
+    public static Color BarkColour(BlockType block, float up, uint h)
+    {
+        bool alt = (h >> 20 & 1) != 0;
+        byte p = block switch
+        {
+            BlockType.PineWood => alt ? StructurePalette.PineBarkA : StructurePalette.PineBarkB,
+            BlockType.BirchWood => (h >> 21) % 9 == 0 ? StructurePalette.BirchMark : alt ? StructurePalette.BirchA : StructurePalette.BirchB,
+            BlockType.MushroomStem => alt ? StructurePalette.StemA : StructurePalette.StemB,
+            _ => alt ? StructurePalette.BarkA : StructurePalette.BarkB,
+        };
+        if (up > 0.8f && block != BlockType.MushroomStem) p = StructurePalette.Heartwood;
+        return Shade(ChunkMesher.PaletteColor(p), h, 0.1f, LowPolyMesher.SmoothMark);
+    }
+
+    /// <summary>A facet of a crown: lighter on top as the sun catches it, darker underneath, each a shade apart.</summary>
+    public static Color LeafColour(BlockType block, float up, uint h)
+    {
+        var top = ChunkMesher.HorizonColor(block, 2);
+        var side = ChunkMesher.HorizonColor(block, 0);
+        var c = side.Lerp(top * 1.08f, Mathf.Clamp(up * 0.6f + 0.4f, 0f, 1f));
+        if (up < -0.3f) c *= 0.8f;
+        if (block == BlockType.MushroomCap)
+        {
+            c = ChunkMesher.PaletteColor(up > 0.3f && (h >> 22) % 6 == 0 ? StructurePalette.CapSpot
+                : up < -0.3f ? StructurePalette.Gills : StructurePalette.CapA);
+            return Shade(c, h, 0.1f, LowPolyMesher.SmoothMark);
+        }
+        return Shade(c, h, 0.12f, SmoothLeafMark);
+    }
+
+    private static Color Shade(Color c, uint h, float spread, float mark)
+    {
+        float f = 1f - spread * 0.5f + spread * ((h >> 24) / 255f);
+        return new Color(c.R * f, c.G * f, c.B * f, mark);
+    }
+
+    // Cell corners: bit 0 is x, bit 1 is z, bit 2 is y.
+    private static Vector3 Corner(int k) => new(k & 1, k >> 2 & 1, k >> 1 & 1);
+    private static readonly int[] EdgeA = { 0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3 };
+    private static readonly int[] EdgeB = { 1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7 };
+
+    // ---------------------------------------------------------------------------------------------- ground cover
+
+    private static readonly Color[] GrassShades =
+    {
+        new(0.37f, 0.57f, 0.24f), new(0.32f, 0.51f, 0.22f), new(0.44f, 0.61f, 0.26f), new(0.29f, 0.47f, 0.21f),
+        new(0.5f, 0.6f, 0.27f),
+    };
+
+    private static readonly Color[] FlowerShades =
+    {
+        new(0.96f, 0.95f, 0.88f), new(0.98f, 0.8f, 0.24f), new(0.64f, 0.46f, 0.86f), new(0.88f, 0.27f, 0.24f),
+        new(0.95f, 0.6f, 0.72f),
+    };
+
+    /// <summary>
+    /// Appends what grows and lies on the ground of chunk (cx, cy, cz): bushes and herbs always, and, when
+    /// <paramref name="cover"/> (near the camera), grass, flowers, reeds and stones. Run right after
+    /// <see cref="LowPolyMesher.BuildGround"/> for the same chunk, whose smoothed surface it stands on.
+    /// </summary>
+    public static void BuildCover(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output, bool cover)
+    {
+        if (!On) return;
+        int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
+        for (int y = 0; y < S; y++)
+        for (int z = 0; z < S; z++)
+        for (int x = 0; x < S; x++)
+        {
+            var b = padded[Pad(x, y, z)];
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            if (BlockInfo.IsBush(b))
+            {
+                var r = new Rng(LowPolyMesher.Hash(wx, wy, wz) ^ 0xB005u);
+                if (b == BlockType.BerryBush) BerryBush(output, x, y, z, ref r);
+                else Herb(output, x, y, z, ref r);
+                continue;
+            }
+            if (!cover || !LowPolyMesher.IsSmooth(b) || padded[Pad(x, y + 1, z)] != BlockType.Air) continue;
+            var rng = new Rng(LowPolyMesher.Hash(wx, wy, wz) ^ 0x6A55u);
+            switch (b)
+            {
+                case BlockType.Grass:
+                    Meadow(padded, output, x, y, z, wx, wz, ref rng);
+                    break;
+                case BlockType.Gloom:
+                    if (rng.Next() < 0.5f) Tuft(output, x, y, z, ref rng, new Color(0.2f, 0.3f, 0.32f), 3, 0.6f);
+                    break;
+                case BlockType.Mud:
+                    if (rng.Next() < 0.3f) Reeds(output, x, y, z, ref rng);
+                    else if (rng.Next() < 0.4f) Tuft(output, x, y, z, ref rng, new Color(0.34f, 0.42f, 0.2f), 3, 0.8f);
+                    break;
+                case BlockType.Stone:
+                    if (rng.Next() < 0.025f) Rock(output, x, y, z, ref rng, rng.Range(0.35f, 0.6f), true);
+                    else if (rng.Next() < 0.12f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.2f), false);
+                    break;
+                case BlockType.Scree:
+                    if (rng.Next() < 0.35f) Rock(output, x, y, z, ref rng, rng.Range(0.1f, 0.22f), false);
+                    break;
+                case BlockType.Sand:
+                    if (Shore(padded, x, y, z) && rng.Next() < 0.25f) Reeds(output, x, y, z, ref rng);
+                    else if (rng.Next() < 0.04f) Rock(output, x, y, z, ref rng, rng.Range(0.08f, 0.15f), false);
+                    break;
+                case BlockType.Soil:
+                    if (rng.Next() < 0.2f) Tuft(output, x, y, z, ref rng, GrassShades[1], 3, 0.6f);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Whether a block of ground has water beside it, level with its top.</summary>
+    private static bool Shore(ReadOnlySpan<BlockType> padded, int x, int y, int z) =>
+        padded[Pad(x + 1, y, z)] == BlockType.Water || padded[Pad(x - 1, y, z)] == BlockType.Water
+        || padded[Pad(x, y, z + 1)] == BlockType.Water || padded[Pad(x, y, z - 1)] == BlockType.Water;
+
+    /// <summary>Grass: thick in meadows, thin between, flowers in patches, reeds by the water, a stone here and there.</summary>
+    private static void Meadow(ReadOnlySpan<BlockType> padded, LowPolyMesher.Triangles o, int x, int y, int z, int wx, int wz, ref Rng r)
+    {
+        if (Shore(padded, x, y, z) && r.Next() < 0.45f)
+        {
+            Reeds(o, x, y, z, ref r);
+            return;
+        }
+        float meadow = LowPolyMesher.Noise(wx, wz, 11, 0xA11u);
+        float tone = LowPolyMesher.Noise(wx, wz, 7, 0x70Eu);
+        // Grass all over, thicker and taller in the meadows: tufts anywhere on the block, not one in its middle,
+        // and single blades between them, so no block's worth of grass looks like the next.
+        int tufts = 2 + (int)(meadow * 4.5f + r.Next());
+        float tall = 0.55f + meadow * 0.75f;
+        for (int t = 0; t < tufts; t++)
+        {
+            var shade = GrassShades[(int)(tone * 3.99f + r.Next() * 1.5f) % GrassShades.Length];
+            Tuft(o, x, y, z, ref r, shade, 2 + (int)(r.Next() * 3.2f), tall * r.Range(0.7f, 1.2f));
+        }
+        float flowers = LowPolyMesher.Noise(wx, wz, 6, 0xF10u);
+        if (flowers > 0.66f && r.Next() < (flowers - 0.66f) * 3.5f)
+        {
+            var colour = FlowerShades[(int)(LowPolyMesher.Noise(wx, wz, 13, 0xC01u) * 4.99f)];
+            int n = 1 + (r.Next() < 0.5f ? 1 : 0);
+            for (int i = 0; i < n; i++) Flower(o, x, y, z, ref r, colour);
+        }
+        if (r.Next() < 0.015f) Rock(o, x, y, z, ref r, r.Range(0.1f, 0.18f), false);
+    }
+
+    /// <summary>A tuft of grass: a few thin, three-sided blades leaning out from a point on the ground.</summary>
+    private static void Tuft(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, Color colour, int blades, float tall)
+    {
+        float fx = r.Range(0.02f, 0.98f), fz = r.Range(0.02f, 0.98f);
+        float gy = LowPolyMesher.TopAt(x, y, z, fx, fz) - 0.05f;
+        var foot = new Vector3(x + fx, gy, z + fz);
+        float spin = r.Next() * Mathf.Tau;
+        for (int i = 0; i < blades; i++)
+        {
+            float ang = spin + i * Mathf.Tau / blades + r.Range(-0.5f, 0.5f);
+            var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+            var b = foot + dir * r.Range(0.01f, 0.08f);
+            var tip = b + dir * r.Range(0.05f, 0.22f) + Vector3.Up * r.Range(0.25f, 0.6f) * tall;
+            var c = colour * r.Range(0.9f, 1.12f);
+            c.A = GrassMark;
+            Blade(o, b, tip, r.Range(0.035f, 0.06f), ang, c);
+        }
+    }
+
+    /// <summary>A flower: a thin stem and a small faceted head of petals.</summary>
+    private static void Flower(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, Color colour)
+    {
+        float fx = r.Range(0.15f, 0.85f), fz = r.Range(0.15f, 0.85f);
+        float gy = LowPolyMesher.TopAt(x, y, z, fx, fz) - 0.02f;
+        var foot = new Vector3(x + fx, gy, z + fz);
+        var head = foot + new Vector3(r.Range(-0.05f, 0.05f), r.Range(0.3f, 0.5f), r.Range(-0.05f, 0.05f));
+        var stem = new Color(0.3f, 0.5f, 0.2f, GrassMark);
+        Spike(o, foot, head + Vector3.Up * 0.03f, 0.022f, r.Next() * Mathf.Tau, stem, 0f, 1f);
+        var c = colour * r.Range(0.92f, 1.06f);
+        c.A = GrassMark;
+        Gem(o, head, r.Range(0.07f, 0.1f), 0.05f, 5, r.Next() * Mathf.Tau, c, 1f);
+        var eye = new Color(0.95f, 0.78f, 0.2f, GrassMark);
+        if (colour.R < 0.9f || colour.B > 0.7f) Gem(o, head + Vector3.Up * 0.04f, 0.03f, 0.025f, 3, 0f, eye, 1f);
+    }
+
+    /// <summary>Reeds: tall, dark blades, some with a brown head.</summary>
+    private static void Reeds(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        float fx = r.Range(0.2f, 0.8f), fz = r.Range(0.2f, 0.8f);
+        float gy = LowPolyMesher.TopAt(x, y, z, fx, fz) - 0.05f;
+        var foot = new Vector3(x + fx, gy, z + fz);
+        int n = 4 + (int)(r.Next() * 3);
+        for (int i = 0; i < n; i++)
+        {
+            float ang = r.Next() * Mathf.Tau;
+            var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+            var b = foot + dir * r.Range(0f, 0.12f);
+            float h = r.Range(0.8f, 1.4f);
+            var tip = b + dir * r.Range(0.03f, 0.14f) + Vector3.Up * h;
+            var c = new Color(0.3f, 0.45f, 0.2f) * r.Range(0.85f, 1.1f);
+            c.A = GrassMark;
+            Spike(o, b, tip, 0.04f, ang, c, 0f, 1f);
+            if (r.Next() < 0.35f)
+            {
+                var at = b.Lerp(tip, 0.78f);
+                var head = new Color(0.42f, 0.27f, 0.14f, GrassMark);
+                Spike(o, at, at + (tip - b).Normalized() * 0.18f, 0.06f, ang, head, 0.78f, 0.9f);
+            }
+        }
+    }
+
+    /// <summary>A stone: a few rough facets on the ground; a boulder has a second ring, so it stands higher and rounder.</summary>
+    private static void Rock(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r, float size, bool boulder)
+    {
+        float fx = r.Range(0.25f, 0.75f), fz = r.Range(0.25f, 0.75f);
+        float gy = LowPolyMesher.TopAt(x, y, z, fx, fz) - size * 0.2f;
+        var foot = new Vector3(x + fx, gy, z + fz);
+        float grey = r.Range(0.44f, 0.6f);
+        var colour = new Color(grey, grey * 0.98f, grey * 0.95f, LowPolyMesher.SmoothMark);
+        const int n = 5;
+        float spin = r.Next() * Mathf.Tau;
+        Span<Vector3> low = stackalloc Vector3[n];
+        Span<Vector3> mid = stackalloc Vector3[n];
+        for (int i = 0; i < n; i++)
+        {
+            float a = spin + i * Mathf.Tau / n;
+            low[i] = foot + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * size * r.Range(0.8f, 1.15f);
+            float b = a + Mathf.Pi / n;
+            mid[i] = foot + new Vector3(Mathf.Cos(b) * size * r.Range(0.6f, 0.8f), size * r.Range(0.45f, 0.65f), Mathf.Sin(b) * size * r.Range(0.6f, 0.8f));
+        }
+        var top = foot + new Vector3(r.Range(-0.15f, 0.15f) * size, size * (boulder ? r.Range(0.9f, 1.15f) : r.Range(0.45f, 0.7f)), r.Range(-0.15f, 0.15f) * size);
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n;
+            var c = Tint(colour, r.Range(0.9f, 1.08f));
+            if (boulder)
+            {
+                Tri(o, low[i], low[j], mid[i], Out(foot, low[i], low[j], mid[i]), c, 0, 0, 0);
+                Tri(o, low[j], mid[j], mid[i], Out(foot, low[j], mid[j], mid[i]), Tint(c, 0.95f), 0, 0, 0);
+                Tri(o, mid[i], mid[j], top, Out(foot, mid[i], mid[j], top), Tint(c, 1.06f), 0, 0, 0);
+            }
+            else
+            {
+                Tri(o, low[i], low[j], top, Out(foot, low[i], low[j], top), c, 0, 0, 0);
+            }
+        }
+    }
+
+    /// <summary>A berry bush: a leafy mound filling its block, red berries on it.</summary>
+    private static void BerryBush(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        var centre = new Vector3(x + 0.5f, y + 0.4f, z + 0.5f);
+        var leaves = new Color(0.22f, 0.42f, 0.18f);
+        Span<Vector3> surface = stackalloc Vector3[12];
+        Mound(o, centre, new Vector3(0.52f, 0.46f, 0.52f), y, ref r, leaves, surface);
+        var berry = new Color(0.8f, 0.13f, 0.2f, GrassMark);
+        for (int i = 0; i < surface.Length; i += 2)
+        {
+            var p = surface[i] + (surface[i] - centre).Normalized() * 0.03f;
+            Gem(o, p, 0.06f, 0.05f, 4, r.Next(), Tint(berry, r.Range(0.9f, 1.1f)), Sway(p.Y, y));
+        }
+    }
+
+    /// <summary>A herb plant: a clump of pale leaves and a few white flowers.</summary>
+    private static void Herb(LowPolyMesher.Triangles o, int x, int y, int z, ref Rng r)
+    {
+        var foot = new Vector3(x + 0.5f, y, z + 0.5f);
+        var pale = ChunkMesher.ColorOf(BlockType.Herb);
+        int n = 6 + (int)(r.Next() * 3);
+        for (int i = 0; i < n; i++)
+        {
+            float ang = i * Mathf.Tau / n + r.Range(-0.3f, 0.3f);
+            var dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+            var b = foot + dir * r.Range(0.02f, 0.12f);
+            var tip = b + dir * r.Range(0.2f, 0.35f) + Vector3.Up * r.Range(0.35f, 0.7f);
+            var c = pale * r.Range(0.8f, 1.05f);
+            c.A = GrassMark;
+            Spike(o, b, tip, 0.08f, ang, c, 0f, 0.8f);
+        }
+        var white = new Color(0.97f, 0.97f, 0.92f, GrassMark);
+        for (int i = 0; i < 3; i++)
+        {
+            var p = foot + new Vector3(r.Range(-0.2f, 0.2f), r.Range(0.55f, 0.8f), r.Range(-0.2f, 0.2f));
+            Spike(o, foot + (p - foot) * 0.2f, p, 0.02f, 0f, new Color(0.4f, 0.6f, 0.3f, GrassMark), 0f, 0.8f);
+            Gem(o, p, 0.07f, 0.04f, 5, r.Next() * Mathf.Tau, white, 0.8f);
+        }
+    }
+
+    /// <summary>
+    /// A faceted mound round <paramref name="centre"/>: a top, two rings of six and a foot on the ground at
+    /// <paramref name="ground"/>; the rings' points are written to <paramref name="points"/> (twelve).
+    /// </summary>
+    private static void Mound(LowPolyMesher.Triangles o, Vector3 centre, Vector3 radii, float ground, ref Rng r, Color colour, Span<Vector3> points)
+    {
+        const int n = 6;
+        Span<Vector3> up = points[..n];
+        Span<Vector3> down = points[n..];
+        for (int i = 0; i < n; i++)
+        {
+            float a = i * Mathf.Tau / n + r.Range(-0.2f, 0.2f);
+            up[i] = centre + new Vector3(Mathf.Cos(a) * radii.X * 0.78f, radii.Y * r.Range(0.35f, 0.55f), Mathf.Sin(a) * radii.Z * 0.78f);
+            float b = a + Mathf.Pi / n;
+            down[i] = centre + new Vector3(Mathf.Cos(b) * radii.X * r.Range(0.9f, 1.05f), -radii.Y * r.Range(0.1f, 0.35f), Mathf.Sin(b) * radii.Z * r.Range(0.9f, 1.05f));
+        }
+        var top = centre + new Vector3(r.Range(-0.08f, 0.08f), radii.Y * r.Range(0.95f, 1.1f), r.Range(-0.08f, 0.08f));
+        var foot = new Vector3(centre.X, ground + 0.02f, centre.Z);
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n;
+            Leafy(o, top, up[j], up[i], centre, colour, ref r, ground);
+            Leafy(o, up[i], up[j], down[i], centre, colour, ref r, ground);
+            Leafy(o, up[j], down[j], down[i], centre, colour, ref r, ground);
+            // Skirt to the ground, a little in from the lower ring.
+            var skirt = foot + (down[i] - foot) * new Vector3(0.85f, 0f, 0.85f);
+            var skirtJ = foot + (down[j] - foot) * new Vector3(0.85f, 0f, 0.85f);
+            Leafy(o, down[i], down[j], skirt, centre, colour * 0.8f, ref r, ground);
+            Leafy(o, down[j], skirtJ, skirt, centre, colour * 0.8f, ref r, ground);
+        }
+    }
+
+    private static void Leafy(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 centre, Color colour, ref Rng r, float ground)
+    {
+        var col = colour * r.Range(0.85f, 1.15f);
+        col.A = GrassMark;
+        Tri(o, a, b, c, Out(centre, a, b, c), col, Sway(a.Y, ground), Sway(b.Y, ground), Sway(c.Y, ground), lift: 0.4f, root: 0.5f, top: 0.4f);
+    }
+
+    /// <summary>How much a point of a bush sways: nothing at the foot, a little at the top.</summary>
+    private static float Sway(float y, float ground) => Mathf.Clamp((y - ground) * 0.4f, 0f, 0.5f);
+
+    /// <summary>A colour made lighter or darker by <paramref name="f"/>, its mark kept.</summary>
+    private static Color Tint(Color c, float f) => new(c.R * f, c.G * f, c.B * f, c.A);
+
+    /// <summary>The outward direction of a triangle from a point inside the thing it is part of.</summary>
+    private static Vector3 Out(Vector3 inside, Vector3 a, Vector3 b, Vector3 c) => (a + b + c) / 3f - inside;
+
+    /// <summary>A thin, tapering spike from <paramref name="foot"/> to <paramref name="tip"/>: three sides and no base.</summary>
+    private static void Spike(LowPolyMesher.Triangles o, Vector3 foot, Vector3 tip, float radius, float spin, Color colour, float swayFoot, float swayTip)
+    {
+        Span<Vector3> b = stackalloc Vector3[3];
+        for (int k = 0; k < 3; k++)
+        {
+            float a = spin + k * Mathf.Tau / 3;
+            b[k] = foot + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * radius;
+        }
+        for (int k = 0; k < 3; k++)
+        {
+            int j = (k + 1) % 3;
+            var c = Tint(colour, 0.9f + 0.05f * k + (k == 0 ? 0.1f : 0f));
+            Tri(o, b[k], b[j], tip, (b[k] + b[j]) * 0.5f - foot, c, swayFoot, swayFoot, swayTip, lift: 1.6f, root: swayFoot > 0 ? 1f : 0.5f, top: swayTip);
+        }
+    }
+
+    /// <summary>A blade of grass: one flat triangle, drawn from both sides, its foot across the way it leans.</summary>
+    private static void Blade(LowPolyMesher.Triangles o, Vector3 foot, Vector3 tip, float width, float ang, Color colour)
+    {
+        var across = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang)) * width;
+        var a = foot - across;
+        var b = foot + across;
+        var face = (b - a).Cross(tip - a);
+        // Both sides lit nearly as the ground is (normals tipped well up), so a blade is never black against the light.
+        Tri(o, a, b, tip, face, colour, 0f, 0f, 1f, lift: 4f, root: 0.68f);
+        Tri(o, a, b, tip, -face, colour, 0f, 0f, 1f, lift: 4f, root: 0.68f);
+    }
+
+    /// <summary>A small double pyramid (a flower's head, a berry): <paramref name="sides"/> sides, as wide as <paramref name="radius"/>.</summary>
+    private static void Gem(LowPolyMesher.Triangles o, Vector3 centre, float radius, float height, int sides, float spin, Color colour, float sway)
+    {
+        var top = centre + Vector3.Up * height;
+        var bottom = centre - Vector3.Up * height;
+        for (int k = 0; k < sides; k++)
+        {
+            float a0 = spin + k * Mathf.Tau / sides, a1 = spin + (k + 1) * Mathf.Tau / sides;
+            var p0 = centre + new Vector3(Mathf.Cos(a0), 0, Mathf.Sin(a0)) * radius;
+            var p1 = centre + new Vector3(Mathf.Cos(a1), 0, Mathf.Sin(a1)) * radius;
+            var c = Tint(colour, k % 2 == 0 ? 1f : 0.9f);
+            Tri(o, p0, p1, top, Out(centre, p0, p1, top), c, sway, sway, sway);
+            var d = Tint(c, 0.75f);
+            Tri(o, p1, p0, bottom, Out(centre, p1, p0, bottom), d, sway, sway, sway);
+        }
+    }
+
+    /// <summary>One flat-shaded triangle (block coordinates) wound to face <paramref name="outward"/>, with its sway marks.</summary>
+    /// <remarks>
+    /// <paramref name="lift"/> tips the normal toward the sky: thin blades and stems are then lit as the ground
+    /// under them is, not dark as their steep sides would be.
+    /// </remarks>
+    private static void Tri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, Color colour, float ma, float mb, float mc,
+        float lift = 0f, float root = 1f, float top = 1f)
+    {
+        var cross = (b - a).Cross(c - a);
+        if (cross.LengthSquared() < 1e-10f) return;
+        // Godot draws clockwise triangles (seen from the front) as front faces.
+        if (cross.Dot(outward) > 0) { (b, c) = (c, b); (mb, mc) = (mc, mb); cross = -cross; }
+        float s = ChunkMesher.BlockSize;
+        var normal = (-cross).Normalized();
+        if (lift > 0) normal = (normal + Vector3.Up * lift).Normalized();
+        if (root >= 1f)
+        {
+            o.Add(a * s, b * s, c * s, normal, colour, ma, mb, mc);
+            return;
+        }
+        // Shaded toward the foot, by how far up each point is (its sway mark against the mark of the top): the
+        // plant's own shadow in the thick of it, and where it meets the ground.
+        o.Add(a * s, b * s, c * s, normal, normal, normal,
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(ma / top, 0f, 1f))),
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(mb / top, 0f, 1f))),
+            Tint(colour, Mathf.Lerp(root, 1f, Mathf.Clamp(mc / top, 0f, 1f))));
+        var uv = o.Uvs;
+        uv.Add(new Vector2(ma, 0)); uv.Add(new Vector2(mb, 0)); uv.Add(new Vector2(mc, 0));
+    }
+
+    /// <summary>A small, fixed run of numbers from a hash: the same plants in the same place every time.</summary>
+    private struct Rng
+    {
+        private uint _s;
+        public Rng(uint seed) => _s = seed | 1u;
+
+        /// <summary>0 (inclusive) to 1 (exclusive).</summary>
+        public float Next()
+        {
+            _s ^= _s << 13;
+            _s ^= _s >> 17;
+            _s ^= _s << 5;
+            return (_s >> 8) / 16777216f;
+        }
+
+        public float Range(float a, float b) => a + (b - a) * Next();
+    }
+}

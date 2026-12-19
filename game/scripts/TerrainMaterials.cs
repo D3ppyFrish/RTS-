@@ -51,6 +51,10 @@ varying vec3 v_world;
 bool is_leaf(float mark) { return mark > 0.25 && mark < 0.5; }
 // Low-poly ground (LowPolyMesher.SmoothMark): smoothed, faceted, lit as it is (no voxel steps or block grid).
 bool is_smooth(float mark) { return mark > 0.91 && mark < 0.96; }
+// Low-poly grass, flowers, reeds and bushes (LowPolyFoliage.GrassMark): flat-shaded, swaying at the tips (UV.x).
+bool is_grass(float mark) { return mark > 0.2 && mark < 0.24; }
+// Everything flat-shaded: low-poly ground, plants and leaves (LowPolyFoliage.SmoothLeafMark).
+bool is_flat(float mark) { return is_smooth(mark) || is_grass(mark) || (mark > 0.27 && mark < 0.295); }
 // How far a leaf vertex moves: the same for every face meeting at a point, so the crown stays closed.
 vec3 sway(vec3 world, float time) {
     float amp = block_size * (0.025 + 0.11 * wind);
@@ -74,7 +78,7 @@ vec3 block_look(vec3 c, float mark) {
     c = linear_of(c);
     if (mark > 0.5 && mark < 0.6) return c * 0.3; // lava: dark under its glow
     if (mark > 0.6 && mark < 0.66) return c; // crystal
-    if (is_smooth(mark)) return c; // low-poly ground: flat colour per facet, set in the mesh
+    if (is_flat(mark)) return c; // low-poly ground, plants and leaves: flat colour per facet, set in the mesh
     float voxels = 8.0 * v_scale;
     vec3 inside = v_world / (block_size * v_scale) - v_world_normal * 0.02;
     // Each fine voxel (an eighth of a block) a slightly different shade: the grain of the voxel style.
@@ -172,11 +176,12 @@ void vertex() {
     v_fog_xz = v_world.xz;
     v_scale = scale_of(UV);
     if (is_leaf(COLOR.a)) VERTEX += sway(v_world, TIME);
+    else if (is_grass(COLOR.a)) VERTEX += sway(v_world, TIME * 1.4) * UV.x * 1.5;
 }
 void fragment() {
     if (canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     vec2 fog = fog_at(v_fog_xz);
-    if (!is_smooth(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
+    if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
     float wet_top = wet * smoothstep(0.5, 0.9, v_world_normal.y);
     vec3 base = block_look(COLOR.rgb, COLOR.a);
     // Mud: only plain blocks of soft ground (greenish grass or darker brown soil, not pale sand, grey stone or roads).
@@ -212,13 +217,14 @@ void vertex() {
     v_fog_xz = v_world.xz;
     v_scale = scale_of(UV);
     if (is_leaf(COLOR.a)) VERTEX += sway(v_world, TIME);
+    else if (is_grass(COLOR.a)) VERTEX += sway(v_world, TIME * 1.4) * UV.x * 1.5;
 }
 void fragment() {
     if (v_world_y > slice_y + 0.002 || (v_world_y > slice_y - 0.002 && v_normal_y < -0.5)) discard;
     if (FRONT_FACING && canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
     if (FRONT_FACING) {
         vec2 fog = fog_at(v_fog_xz);
-        if (!is_smooth(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
+        if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
         ALBEDO = fogged(block_look(COLOR.rgb, COLOR.a), fog);
         SPECULAR = 0.3 * fog.x;
         ROUGHNESS = 0.9;

@@ -120,7 +120,7 @@ public static class ChunkMesher
     /// blocks (changed here), which the ground is meshed from; the whole blocks then only give the buildings and trees.
     /// </summary>
     public static ChunkMeshData BuildData(BlockType[] padded, int cx = 0, int cy = 0, int cz = 0,
-        ChunkLod lod = ChunkLod.Near, BlockType[]? half = null)
+        ChunkLod lod = ChunkLod.Near, BlockType[]? half = null, BlockType[]? wide = null)
     {
         var opaque = _opaque ??= new List<Quad>(1024);
         var water = _water ??= new List<Quad>(256);
@@ -128,7 +128,7 @@ public static class ChunkMesher
         opaque.Clear();
         water.Clear();
         fine.Clear();
-        if (ChunkRenderer.LowPoly) return BuildLowPoly(padded, cx, cy, cz, lod);
+        if (ChunkRenderer.LowPoly) return BuildLowPoly(padded, wide ?? throw new ArgumentException("The low-poly look needs the wide copy", nameof(wide)), cx, cy, cz, lod);
         if (lod == ChunkLod.Horizon)
         {
             GreedyMesher.Build(padded, opaque, water, ao: false);
@@ -162,81 +162,106 @@ public static class ChunkMesher
 
     [ThreadStatic] private static LowPolyMesher.Triangles? _ground;
     [ThreadStatic] private static LowPolyMesher.Triangles? _waterTris;
+    [ThreadStatic] private static LowPolyMesher.Triangles? _plants;
+    [ThreadStatic] private static BlockType[]? _treeless;
     [ThreadStatic] private static BlockType[]? _cut;
 
     /// <summary>
     /// The low-poly look (see <see cref="ChunkRenderer.LowPoly"/>): the ground as one smoothed, faceted surface
-    /// and the water a triangle pair to a block (see <see cref="LowPolyMesher"/>); buildings and trees as ever,
-    /// and the few other blocks (bushes, stumps) as whole blocks with every face drawn.
+    /// and the water a triangle pair to a block (see <see cref="LowPolyMesher"/>); trees, bushes and what grows
+    /// and lies on the ground as low-poly shapes too (see <see cref="LowPolyFoliage"/>; grass and stones only
+    /// near the camera); buildings as ever, and the few other blocks (stumps) as whole blocks with every face drawn.
     /// </summary>
-    private static ChunkMeshData BuildLowPoly(BlockType[] padded, int cx, int cy, int cz, ChunkLod lod)
+    private static ChunkMeshData BuildLowPoly(BlockType[] padded, BlockType[] wide, int cx, int cy, int cz, ChunkLod lod)
     {
         var opaque = _opaque!;
         var fine = _fine!;
         var ground = _ground ??= new LowPolyMesher.Triangles();
         var waterTris = _waterTris ??= new LowPolyMesher.Triangles();
+        var plants = _plants ??= new LowPolyMesher.Triangles();
         ground.Clear();
         waterTris.Clear();
+        plants.Clear();
         bool horizon = lod == ChunkLod.Horizon;
-        // Timber walls, doors and roofs drawn low-poly (see LowPolyBuildings); the rest of the buildings in fine voxels.
-        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
-        if (!horizon && StructureMesher.HasStructures(padded))
+        // Buildings in fine voxels, with the trees and bushes drawn here taken out first, and timber walls,
+        // doors and roofs drawn low-poly (see LowPolyBuildings).
+        var built = padded;
+        if (LowPolyFoliage.On)
         {
-            var voxels = padded;
+            built = _treeless ??= new BlockType[padded.Length];
+            for (int i = 0; i < padded.Length; i++)
+                built[i] = LowPolyFoliage.Replaces(padded[i]) ? BlockType.Air : padded[i];
+        }
+        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
+        if (!horizon && StructureMesher.HasStructures(built))
+        {
+            var voxels = built;
             if (lowBuildings)
             {
                 voxels = _cut ??= new BlockType[padded.Length];
-                LowPolyBuildings.Strip(padded, voxels);
+                LowPolyBuildings.Strip(built, voxels);
             }
             StructureMesher.Build(voxels, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
         }
         if (lowBuildings) LowPolyBuildings.Build(padded, cx, cy, cz, ground);
-        LowPolyMesher.BuildGround(padded, cx, cy, cz, ground);
+        LowPolyMesher.BuildGround(wide, cx, cy, cz, ground);
+        LowPolyFoliage.BuildCover(padded, cx, cy, cz, plants, cover: lod <= ChunkLod.Near);
+        LowPolyFoliage.BuildTrees(padded, cx, cy, cz, plants);
         LowPolyMesher.BuildWater(padded, waterTris);
-        // What is left: not ground, not water, and (but on the horizon) not drawn in fine voxels.
+        // What is left: not ground, not water, not drawn above, and (but on the horizon) not drawn in fine voxels.
         var rest = _stripped ??= new BlockType[padded.Length];
         bool any = false;
         for (int i = 0; i < padded.Length; i++)
         {
             var b = padded[i];
-            bool keep = b != BlockType.Water && !LowPolyMesher.IsSmooth(b) && (horizon || !StructureDetail.IsDetailed(b));
+            bool keep = b != BlockType.Water && !LowPolyMesher.IsSmooth(b) && !LowPolyFoliage.Replaces(b)
+                && (horizon || !StructureDetail.IsDetailed(b));
             rest[i] = keep ? b : BlockType.Air;
             any |= keep;
         }
         if (any) GreedyMesher.Build(rest, opaque, _water!, ao: !horizon);
         var blocks = ToArrays(opaque, fine, 1f, BlockSize, horizon: horizon);
-        return new ChunkMeshData { Opaque = Merge(blocks, ground), Water = Merge(null, waterTris, uvs: true) };
+        return new ChunkMeshData { Opaque = Merge(blocks, ground, plants), Water = Merge(null, waterTris, null, uvs: true) };
     }
 
-    /// <summary>Block quads and fine voxels (if any) with flat-shaded triangles after them, in one surface.</summary>
-    private static SurfaceData? Merge(SurfaceData? quads, LowPolyMesher.Triangles tris, bool uvs = false)
+    /// <summary>
+    /// Block quads and fine voxels (if any) with flat-shaded triangles after them, in one surface:
+    /// <paramref name="tris"/> without UVs (or with, if <paramref name="uvs"/>), then <paramref name="marked"/>
+    /// with theirs (the sway of plants). Every vertex without a UV of its own gets (0, 0).
+    /// </summary>
+    private static SurfaceData? Merge(SurfaceData? quads, LowPolyMesher.Triangles tris, LowPolyMesher.Triangles? marked, bool uvs = false)
     {
-        if (tris.Count == 0) return quads;
-        int q = quads?.Vertices.Length ?? 0, n = q + tris.Count;
+        int m = marked?.Count ?? 0;
+        if (tris.Count == 0 && m == 0) return quads;
+        int q = quads?.Vertices.Length ?? 0, n = q + tris.Count + m;
         var verts = new Vector3[n];
         var normals = new Vector3[n];
         var colors = new Color[n];
-        var indices = new int[(quads?.Indices.Length ?? 0) + tris.Count];
-        Vector2[]? uv = uvs ? new Vector2[n] : null;
+        var indices = new int[(quads?.Indices.Length ?? 0) + tris.Count + m];
+        Vector2[]? uv = uvs || m > 0 || quads?.Uvs != null ? new Vector2[n] : null;
         if (quads != null)
         {
             Array.Copy(quads.Vertices, verts, q);
             Array.Copy(quads.Normals, normals, q);
             Array.Copy(quads.Colors, colors, q);
             Array.Copy(quads.Indices, indices, quads.Indices.Length);
+            if (quads.Uvs != null) Array.Copy(quads.Uvs, uv!, q);
         }
         tris.Vertices.CopyTo(verts, q);
         tris.Normals.CopyTo(normals, q);
         tris.Colors.CopyTo(colors, q);
-        if (uv != null) tris.Uvs.CopyTo(uv, q);
-        int i0 = quads?.Indices.Length ?? 0;
-        // Already wound as Godot wants them (see LowPolyMesher).
-        for (int t = 0; t < tris.Count; t += 3)
+        if (uvs) tris.Uvs.CopyTo(uv!, q);
+        if (m > 0)
         {
-            indices[i0 + t] = q + t;
-            indices[i0 + t + 1] = q + t + 1;
-            indices[i0 + t + 2] = q + t + 2;
+            int at = q + tris.Count;
+            marked!.Vertices.CopyTo(verts, at);
+            marked.Normals.CopyTo(normals, at);
+            marked.Colors.CopyTo(colors, at);
+            marked.Uvs.CopyTo(uv!, at);
         }
+        int i0 = quads?.Indices.Length ?? 0;
+        // Already wound as Godot wants them (see LowPolyMesher), three vertices to a triangle.
+        for (int t = 0; t < tris.Count + m; t++) indices[i0 + t] = q + t;
         return new SurfaceData { Vertices = verts, Normals = normals, Colors = colors, Indices = indices, Uvs = uv };
     }
 
