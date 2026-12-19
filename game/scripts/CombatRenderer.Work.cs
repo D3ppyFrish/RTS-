@@ -314,34 +314,34 @@ public partial class CombatRenderer
         float bs = ChunkMesher.BlockSize, t = a / Simulation.TicksPerSecond;
         var at = fx.To;
         var way = fx.Way;
-        float big = Math.Clamp(_eye.DistanceTo(at) / 9f, 1f, 2.5f), unit = bs * big;
+        float big = Math.Clamp(_eye.DistanceTo(at) / 8f, 1f, 2.5f), unit = bs * big;
         switch (fx.Matter)
         {
             case Matter.Wood:
                 // The bite of the axe: splinters and bark sprayed back out of the cut, sawdust hanging a moment.
-                Chips(at, way, t, fx.Seed, N(5), 1.7f, 0.085f * unit, fx, fx.Chip, fx.Dark, false, 0.4f);
-                if (a < 9f) Puff(at + way * (0.025f * bs * a) + Vector3.Up * (0.012f * bs * a), (0.14f + 0.04f * a) * unit, With(Sawdust, 0.55f * (1f - a / 9f)), fx.Seed % 16);
+                Chips(at, way, t, fx.Seed, N(6), 2.5f, 0.13f * unit, fx, fx.Chip, fx.Dark, false, 0.45f);
+                if (a < 11f) Puff(at + way * (0.03f * bs * a) + Vector3.Up * (0.015f * bs * a), (0.2f + 0.06f * a) * unit, With(Sawdust, 0.6f * (1f - a / 11f)), fx.Seed % 16);
                 if (fx.Crown > 0f) Leaves(fx, t, big);
                 break;
             case Matter.Stone:
             case Matter.Ice:
             {
-                Chips(at, way, t, fx.Seed, N(4), 2.0f, 0.075f * unit, fx, fx.Chip, fx.Dark);
+                Chips(at, way, t, fx.Seed, N(5), 2.7f, 0.11f * unit, fx, fx.Chip, fx.Dark);
                 var dust = fx.Matter == Matter.Ice ? IceWhite : DustTan.Lerp(fx.Chip, 0.45f);
-                if (a < 10f) Puff(at + way * (0.02f * bs * a) + Vector3.Up * (0.015f * bs * a), (0.14f + 0.045f * a) * unit, With(dust, 0.55f * (1f - a / 10f)), fx.Seed % 16);
+                if (a < 12f) Puff(at + way * (0.025f * bs * a) + Vector3.Up * (0.018f * bs * a), (0.2f + 0.065f * a) * unit, With(dust, 0.6f * (1f - a / 12f)), fx.Seed % 16);
                 // Iron on stone: a spark where it lands, and now and then a few thrown off.
                 if (fx.Sparks && a < 2.2f)
                 {
                     float f = 1f - a / 2.2f, size = fx.Look.Size;
-                    Glint(at, 0.42f * unit * size * (0.5f + 0.5f * f), With(fx.Look.Tint, 0.9f * f), fx.Seed % 6);
-                    Glow(at, 0.12f * unit * size, With(fx.Look.Tint, 0.85f * f), 1f, 1.3f);
+                    Glint(at, 0.6f * unit * size * (0.5f + 0.5f * f), With(fx.Look.Tint, 0.95f * f), fx.Seed % 6);
+                    Glow(at, 0.16f * unit * size, With(fx.Look.Tint, 0.9f * f), 1f, 1.3f);
                 }
-                if (fx.Sparks && Rand(fx.Seed, 7) < 0.6f) Shards(at + way * (0.03f * bs), t, fx.Seed, N(4), 2.4f, 0.04f * unit, With(Spark, 0.95f), 0.22f, 6f);
-                if (fx.Matter == Matter.Ice && a < 3f) Glint(at, 0.36f * unit * (1f - a / 3f), With(Frost, 0.8f * (1f - a / 3f)), fx.Seed % 6);
+                if (fx.Sparks && Rand(fx.Seed, 7) < 0.7f) Shards(at + way * (0.03f * bs), t, fx.Seed, N(5), 3.0f, 0.05f * unit, With(Spark, 0.95f), 0.26f, 6f);
+                if (fx.Matter == Matter.Ice && a < 3f) Glint(at, 0.5f * unit * (1f - a / 3f), With(Frost, 0.85f * (1f - a / 3f)), fx.Seed % 6);
                 break;
             }
             case Matter.Plant:
-                Leafing(at, way, t, fx.Seed, N(4), 1.1f, 0.075f * unit, fx);
+                Leafing(at, way, t, fx.Seed, N(5), 1.5f, 0.12f * unit, fx);
                 break;
             case Matter.Timber:
             case Matter.Masonry:
@@ -350,18 +350,18 @@ public partial class CombatRenderer
                 if (a < 1.8f)
                 {
                     float f = 1f - a / 1.8f;
-                    Glint(at, 0.28f * unit * (0.5f + 0.5f * f), With(Blow, (fx.Sparks ? 0.85f : 0.6f) * f), fx.Seed % 6);
+                    Glint(at, 0.4f * unit * (0.5f + 0.5f * f), With(Blow, (fx.Sparks ? 0.9f : 0.7f) * f), fx.Seed % 6);
                 }
                 var dust = fx.Matter == Matter.Masonry ? DustTan.Lerp(fx.Chip, 0.4f) : Sawdust;
-                if (a < 8f) Puff(at + Vector3.Up * (0.012f * bs * a), (0.1f + 0.035f * a) * unit, With(dust, 0.45f * (1f - a / 8f)), fx.Seed % 16);
-                if (fx.Matter == Matter.Timber) Chips(at, way, t, fx.Seed, N(2), 1.3f, 0.07f * unit, fx, fx.Chip, fx.Dark, false, 0.4f);
-                else Chips(at, way, t, fx.Seed, N(2), 1.4f, 0.06f * unit, fx, fx.Chip, fx.Dark);
+                if (a < 9f) Puff(at + Vector3.Up * (0.015f * bs * a), (0.15f + 0.05f * a) * unit, With(dust, 0.5f * (1f - a / 9f)), fx.Seed % 16);
+                if (fx.Matter == Matter.Timber) Chips(at, way, t, fx.Seed, N(3), 1.9f, 0.1f * unit, fx, fx.Chip, fx.Dark, false, 0.45f);
+                else Chips(at, way, t, fx.Seed, N(3), 2.0f, 0.09f * unit, fx, fx.Chip, fx.Dark);
                 break;
             }
             default:
                 // Earth: clods thrown up and back, and the dust of it.
-                Chips(at, way, t, fx.Seed, N(4), 1.5f, 0.085f * unit, fx, fx.Chip, fx.Dark, false, 0.8f);
-                if (a < 10f) Puff(at + way * (0.015f * bs * a) + Vector3.Up * (0.02f * bs * a), (0.15f + 0.05f * a) * unit, With(fx.Chip.Lerp(DustTan, 0.5f), 0.5f * (1f - a / 10f)), fx.Seed % 16);
+                Chips(at, way, t, fx.Seed, N(5), 2.3f, 0.13f * unit, fx, fx.Chip, fx.Dark, false, 0.85f);
+                if (a < 12f) Puff(at + way * (0.02f * bs * a) + Vector3.Up * (0.022f * bs * a), (0.22f + 0.065f * a) * unit, With(fx.Chip.Lerp(DustTan, 0.7f), 0.65f * (1f - a / 12f)), fx.Seed % 16);
                 break;
         }
     }
@@ -372,7 +372,7 @@ public partial class CombatRenderer
         float bs = ChunkMesher.BlockSize;
         // Round the trunk, a little beyond the stroke.
         var trunk = fx.To - fx.Way * (0.5f * bs);
-        for (int k = 0; k < N(3); k++)
+        for (int k = 0; k < N(4); k++)
         {
             float r0 = Rand(fx.Seed, k * 4 + 61), r1 = Rand(fx.Seed, k * 4 + 62), r2 = Rand(fx.Seed, k * 4 + 63), r3 = Rand(fx.Seed, k * 4 + 64);
             float s = t - (0.08f + 0.6f * r0);
@@ -380,7 +380,7 @@ public partial class CombatRenderer
             float turn = r1 * MathF.Tau, far = (0.5f + 1.3f * r2) * bs, sink = 0.5f + 0.35f * r3;
             var p = trunk + new Vector3(Mathf.Cos(turn) * far, fx.Crown - sink * s, Mathf.Sin(turn) * far);
             float floor = fx.Ground + 0.01f;
-            float size = 0.1f * bs * big * (0.7f + 0.6f * r3);
+            float size = 0.15f * bs * big * (0.7f + 0.6f * r3);
             var c = r2 > 0.5f ? fx.Leafy : Darker(fx.Leafy, 0.2f);
             if (p.Y > floor)
             {
@@ -445,7 +445,7 @@ public partial class CombatRenderer
             else (p, outward) = (new Vector3(-hx, 0, hz - (d - 4f * hx - 2f * hz)), Vector3.Left);
             var q = fx.To + p + outward * ((0.15f + 0.75f * grow * (0.5f + r1)) * bs);
             q.Y = fx.Ground + (0.12f + 0.022f * a * (0.5f + r0)) * bs;
-            Puff(q, (0.3f + 0.45f * grow) * bs * (0.7f + 0.6f * r1), With(DustTan.Lerp(RockDark, 0.2f * r0), 0.4f * _fade * Math.Min(1f, a / 2f)), r0);
+            Puff(q, (0.3f + 0.45f * grow) * bs * (0.7f + 0.6f * r1), With(DustTan.Lerp(RockDark, 0.25f + 0.2f * r0), 0.38f * _fade * Math.Min(1f, a / 2f)), r0);
         }
         // A wink of light off the ridge of its roof, and sparkles drifting up from it.
         if (a < 9f)
