@@ -26,7 +26,8 @@ namespace Rts.Sim.Automation;
 ///    and once the wall is laid strengthens it a tier at a time (see AutomationSystem.GovernorStrengthen.cs). Any
 ///    governor with nothing else wanted also upgrades its town's buildings one at a time (see
 ///    AutomationSystem.GovernorUpgrades.cs).
-/// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/>.
+/// 3. The hall trains a worker while the player has fewer than the focus's <see cref="WorkerTarget"/> (with more
+///    than one governed town, while its own town is short: see AutomationSystem.Staffing.cs).
 ///    With Army or Defence, each barracks in the settlement with nothing queued trains a soldier: Army the
 ///    fighting type the player has fewest of, Defence the ranged type they have fewest of (or else line
 ///    infantry). Soldiers wait while a wanted building is waiting for goods, so the town keeps up with its
@@ -151,10 +152,12 @@ public sealed partial class AutomationSystem
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) Refresh();
             else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) Refresh(); // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) Refresh(); // issue #423
+            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) Refresh(); // roads (GovernorRoads)
         }
 
-        // A worker at the hall, while the player has fewer than the focus wants.
-        if (hall.Queue.Count == 0 && s.Workers + WorkersQueued(p) < WorkerTarget(focus) && HasRoom(s))
+        // A worker at the hall, while the player has fewer than the focus wants (with more governed towns, while
+        // this town is short: see AutomationSystem.Staffing.cs).
+        if (hall.Queue.Count == 0 && WantsWorker(hall, s) && HasRoom(s))
         {
             var worker = TrainableAt(hall, p, d => d.Role == UnitRole.Worker);
             if (worker != null && CanPay(s, worker.Cost))

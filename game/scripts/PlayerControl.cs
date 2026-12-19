@@ -783,6 +783,20 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (target > 0 && IsBoat(target) && _sim.Truces.Hostile(LocalPlayer, OwnerOf(target)))
+        {
+            // An enemy boat: your ships and schooners grapple it and send their melee soldiers over to take it.
+            var u = _sim.Units;
+            var grapplers = own.FindAll(id => id != target && IsBoat(id) && _sim.Content.Units[u.Def[u.IndexOf(id)]].Seats > 0);
+            if (grapplers.Count > 0)
+            {
+                int t = u.IndexOf(target);
+                _sim.Schedule(_sim.Tick, new GrappleCommand(LocalPlayer, grapplers.ToArray(), target));
+                _rings.ShowMarker(new Vector3(u.X[t].ToFloat(), u.Y[t], u.Z[t].ToFloat()) * bs, SelectionRenderer.Other);
+                own.RemoveAll(grapplers.Contains);
+                if (own.Count == 0) return;
+            }
+        }
         if (target > 0 && OwnerOf(target) != LocalPlayer)
         {
             var u = _sim.Units;
@@ -2188,6 +2202,21 @@ public partial class PlayerControl : Node
         SetTool(ToolMode.Select);
     }
 
+    /// <summary>What the last roaming boss put on the map (the hydra; in test mode the one placed) is doing, lower case, or "none".</summary>
+    private string HydraState() =>
+        _sim.Monsters.Lairs.LastOrDefault(l => l.Monster.Lair!.Rampage != null && !l.Cleared) is { } l ? l.Rampage.ToString().ToLowerInvariant() : "none";
+
+    /// <summary>Monsters of the lairs that hunt by night (the werewolves) going after someone now.</summary>
+    private int NightHunters()
+    {
+        int n = 0;
+        foreach (var lair in _sim.Monsters.Lairs)
+            if (lair.Monster.Lair!.Hunt > 0)
+                foreach (int id in lair.Pack)
+                    if (_sim.Units.IndexOf(id) is int i and >= 0 && _sim.Units.Target[i] != 0) n++;
+        return n;
+    }
+
     /// <summary>Units of anyone's asleep under an enchanted sleep (the Fey's).</summary>
     private int Sleeping()
     {
@@ -3127,6 +3156,17 @@ public partial class PlayerControl : Node
         if (SelectedArmy() is not { } a) return;
         int k = Array.IndexOf(FallBackSteps, a.FallBack);
         SetArmySetup(a.Formation, a.Stance, FallBackSteps[(k + 1) % FallBackSteps.Length]);
+    }
+
+    /// <summary>
+    /// Keeps the selected army up to strength, or stops (issue #444, see <see cref="ArmyStrengthCommand"/>): the buildings
+    /// rallied to it train its losses again.
+    /// </summary>
+    public void SetArmyKeep(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyStrengthCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
     }
 
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
@@ -4454,7 +4494,7 @@ public partial class PlayerControl : Node
                $"supply={(supply.Count > 0 ? string.Join(',', supply) : "none")} on_supply={onSupply} carts={carts} carts_on_supply={cartsOnSupply} cart_load={cartLoad} " +
                $"ponies={ponies} ponies_bringing={poniesBringing} pony_load={ponyLoad} due={due} " +
                $"food={stock[(int)Good.Food]} food_rate={_sim.Economy.FoodPerMinute(LocalPlayer)} wood={stock[(int)Good.Wood]} stone={stock[(int)Good.Stone]} iron={stock[(int)Good.Iron]} " +
-               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
+               $"{EncyclopediaPanel.Describe()} techtree={(TechTreeOpen ? 1 : 0)} picked_tech={PickedTech?.Id ?? "none"} priorities_menu={(PrioritiesOpen ? 1 : 0)} empire={(EmpireOpen ? 1 : 0)} town_sites={(ShowsTownSites ? TownSitesNow().Count : 0)} town_site_goods={(ShowsTownSites && TownSitesNow().Count > 0 ? string.Join(',', TownSitesNow()[0].Goods.Select(TownSites.Name)) : "none")} towns={_sim.Automation.Towns(LocalPlayer).Count} town_roads={TownRoads()} town_foci={string.Join(',', _sim.Automation.Towns(LocalPlayer).Select(t => t.Focus.ToString().ToLowerInvariant()))} " +
                $"default_priorities={WorkPriorities.ToLog(_sim.Automation.DefaultPriorities(LocalPlayer))} " +
                $"priorities={(first >= 0 && _sim.Content.Units[u.Def[first]].Role == UnitRole.Worker ? WorkPriorities.ToLog(u.Priorities[first]) : "none")} " +
                $"research={_sim.Economy.Researching(LocalPlayer)?.Id ?? "none"} techs={techs} research_queue={(_sim.Economy.ResearchQueue(LocalPlayer).Count > 0 ? string.Join(',', _sim.Economy.ResearchQueue(LocalPlayer).Select(t => t.Id)) : "none")} " +
@@ -4466,7 +4506,7 @@ public partial class PlayerControl : Node
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
                $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} bloodlusts={_sim.Combat.Bloodlusts} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} returned_to_wood={_sim.Combat.ReturnedToWood} starlit_shots={_sim.Combat.StarlitShots} giant_slayer_hits={_sim.Combat.GiantSlayerHits} roofs_brought={_sim.Combat.RoofsBrought} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} marchers={OwnMarchers().Count} marching={OwnUnits(i => _sim.Units.Marching[i] > 0)} winded={OwnUnits(i => _sim.Units.Winded[i] > 0)} forced_marches={_sim.Combat.ForcedMarches} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} run_down_hits={_sim.Combat.RunDownHits} hide_hits={_sim.Combat.HideHits} hide_turned={_sim.Combat.HideTurned} torpid={OwnUnits(i => _sim.Combat.TorporOf(i) > 0)} torpor_hits={_sim.Combat.TorporHits} torpor_turned={_sim.Combat.TorporTurned} gnawed_hits={_sim.Combat.GnawedHits} gnawed_more={_sim.Combat.GnawedMore} trophies={_sim.Combat.TrophiesTaken} feasts={_sim.Combat.Feasts} tithes={_sim.Combat.TithesTaken} tithe_mana={_sim.Combat.TitheMana} feast_healed={_sim.Combat.FeastHealed} plundered={_sim.Combat.Plundered} plunder_goods={_sim.Combat.PlunderGoods} larder_eaten={_sim.Combat.LarderEaten} larder_food={_sim.Combat.LarderFood} bequests={_sim.Evolution.Bequests} bequeathed_xp={_sim.Evolution.BequeathedXp} glory_kills={_sim.Evolution.GloryKills} glory_xp={_sim.Evolution.GloryXp} teeming_hatched={_sim.Economy.TeemingHatched} acid_bursts={_sim.Combat.AcidBursts} acid_blood_splashes={_sim.Combat.AcidBloodSplashes} terror_bursts={_sim.Combat.TerrorBursts} terrified={_sim.Combat.Terrified} rollers={RollingUnits()} trailing={TrailingUnits()} trails_laid={_sim.Combat.TrailsLaid} striding={StridingUnits()} night_running={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunning(i))} licking={OwnUnits(i => _sim.Combat.LickingWounds(i))} wounds_licked={_sim.Combat.WoundsLicked} striking_alone={OwnUnits(i => _sim.Combat.StrikingAlone(i))} lone_blows={_sim.Combat.LoneBlows} shadow_dances={_sim.Combat.ShadowDances} watching={OwnUnits(i => _sim.Combat.Watching(i))} combined_arms={OwnUnits(i => _sim.Combat.InCombinedArms(i))} combined_blows={_sim.Combat.CombinedBlows} in_horde={OwnUnits(i => _sim.Combat.InHorde(i))} horde_blows={_sim.Combat.HordeBlows} avenging={OwnUnits(i => _sim.Combat.VengeanceOf(i) > 0)} avengings={_sim.Combat.Avengings} vengeful_blows={_sim.Combat.VengefulBlows} ring_dancing={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.Dancing)} death_rolls={_sim.Combat.DeathRolls} scented={ScentedUnits()} scentings={_sim.Combat.Scentings} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} staggered={StaggeredUnits()} staggers={_sim.Combat.Staggers} braced={OwnUnits(i => _sim.Combat.IsBraced(i))} braced_shots={_sim.Combat.BracedShots} far_shots={_sim.Combat.FarShots} barked={OwnUnits(i => _sim.Combat.Barked(i))} bark_hits={_sim.Combat.BarkHits} bark_turned={_sim.Combat.BarkTurned} heartwood={OwnUnits(i => _sim.Combat.InHeartwood(i))} heartwood_healed={_sim.Combat.HeartwoodHealed} at_hearth={OwnUnits(i => _sim.Combat.AtHearth(i))} hearth_hits={_sim.Combat.HearthHits} hearth_turned={_sim.Combat.HearthTurned} mischiefs={_sim.Combat.Mischiefs} quarry_blows={_sim.Combat.QuarryBlows} wisp_shots={_sim.Combat.WispShots} tunnel_fighters={OwnUnits(i => _sim.Combat.TunnelFightOf(i) > 0)} tunnel_hits={_sim.Combat.TunnelHits} stone_hits={_sim.Combat.StoneHits} stone_turned={_sim.Combat.StoneTurned} sun_warmed={OwnUnits(i => _sim.Combat.SunWarmed(i))} sun_warmed_blows={_sim.Combat.SunWarmedBlows} low_in_water={OwnUnits(i => _sim.Combat.LowInWater(i))} low_water_hits={_sim.Combat.LowWaterHits} low_water_turned={_sim.Combat.LowWaterTurned} swimming={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.Swimming(i))} entangled={EntangledUnits()} entanglements={_sim.Combat.Entanglements} glowing={GlowingUnits()} faerie_fires={_sim.Combat.FaerieFires} numbings={_sim.Combat.Numbings} numbed={NumbedUnits()} tails_shed={_sim.Combat.TailsShed} dashing={OwnUnits(i => _sim.Units.Dashing[i] > 0)} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
-               $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} " +
+               $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} dens_asleep={_sim.Monsters.Lairs.Count(l => l.Sleeping)} night_hunters={NightHunters()} hydra_state={HydraState()} hydra_rampages={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Rampage != null).Sum(l => l.Rampages)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +
                $"climbers={OwnClimbers().Count} climbing={Jobs(UnitJob.Climb)} climbs={_sim.Economy.Climbs} on_walls={OnWalls()} " +
@@ -4528,6 +4568,9 @@ public partial class PlayerControl : Node
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
+               $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
+               $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +
+               $"boarders_crossed={_sim.Boats.BoardersCrossed} deck_blows={_sim.Combat.DeckBlows} boats_taken={_sim.Boats.BoatsTaken} " +
                $"ship_at={Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat).Select(i => $"{u.X[i].FloorToInt()},{u.Z[i].FloorToInt()}").FirstOrDefault() ?? "none"} " +
                $"fishing_boats={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsFisher)} " +
                $"boats_fishing={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Fish && u.Phase[i] == JobPhase.Working)} " +
@@ -4775,7 +4818,7 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} " +
-               $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} " +
+               $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0}";
@@ -4866,5 +4909,24 @@ public partial class PlayerControl : Node
             (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
         }
         return $"{x0},{z0},{x1},{z1}";
+    }
+
+    /// <summary>Road blocks on top of the ground within 64 columns of the local player's town halls (for scripted checks).</summary>
+    private int TownRoads()
+    {
+        var w = _sim.World;
+        int n = 0;
+        var seen = new HashSet<(int, int)>();
+        foreach (var t in _sim.Automation.Towns(LocalPlayer))
+        {
+            int cx = t.Hall.X + t.Hall.Def.SizeX / 2, cz = t.Hall.Z + t.Hall.Def.SizeZ / 2;
+            for (int x = Math.Max(0, cx - 64); x < Math.Min(w.SizeX, cx + 64); x++)
+                for (int z = Math.Max(0, cz - 64); z < Math.Min(w.SizeZ, cz + 64); z++)
+                {
+                    int y = Rts.Sim.Units.Walk.GroundLevel(w, x, z);
+                    if (y >= 1 && w.Get(x, y - 1, z) == BlockType.Road && seen.Add((x, z))) n++;
+                }
+        }
+        return n;
     }
 }

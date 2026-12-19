@@ -344,6 +344,24 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   back from the deck. **Whoever is aboard a ship that is sunk goes down with it.**
 - **Putting ashore** (`UnloadCommand`, the Put ashore button, or a right-click on land): everyone aboard steps off
   onto the ground within 2 columns of the ship, nearest first, a few to a column, and stands there.
+- **Boarding actions** (`GrappleCommand`, a right-click on an enemy boat with your ships or schooners selected;
+  `UnitJob.Grapple`, `BoatSystem.Grapple.cs`, `CombatSystem.Boarding.cs`, `GrappleTests`): a boat with seats closes on
+  the enemy boat, following it, to the water 5 columns off its side nearer it, across the way it faces (else the other
+  side, else as near it as it gets; it gives up after 30 stops short of it). Alongside (no more than 2 blocks before
+  or behind it and 6 off its side, or within 2.5 blocks whichever way, and a level) it swings round to face the way the
+  enemy faces, and throws its grapples: after
+  2 seconds they hold, and from then on **the enemy boat is held fast** (it does not sail) while the grappler lies
+  alongside. Then the **melee fighters** aboard the grappler (anyone who fights and is not ranged, a machine or a boat)
+  **cross onto the enemy deck**, as many as it has seats (enemy boarders already there count); archers and the like stay
+  and shoot from their own deck. On a deck that carries both sides each melee fighter strikes the nearest enemy on it
+  whenever it is ready to strike, with its ordinary blows, wherever on the deck they stand (`CombatSystem.DeckFoe`); it
+  never strikes faster than it would on land. A boat with boarders aboard and **none of its own crew left alive is
+  taken**: it is the boarders' owner's, with whatever it carries (a schooner's cargo, a fishing boat's catch), and the
+  boarders are its crew (alerts: "Your boarders took an enemy ship", "Your ship was taken by boarders"). A boat with no
+  seats (a fishing boat, a bombard ship) has no deck to fight on: it **strikes its colours** as soon as the grapples
+  hold, if the grappler has a melee fighter aboard; an empty grappler only holds it fast. Enemy boarders are never put
+  ashore by the boat's owner, a grappling schooner does not shoot its crossbow while it hauls on the lines, and any
+  order to the grappler casts the grapples off. Computer players do not board yet. All numbers are first guesses.
 - **The bombard ship** (`BombardShipTests`; `"sails": true` in `data/units.json`, `UnitDef.Sails`,
   `BoatSystem.Chase`): the dock also builds the **bombard ship** (60 planks, 60 wood, 20 iron, 40 food, 45
   seconds, needs Smelting), a siege engine of the siege role that sails like a ship, but only on the sea (deep-draft: see the two-tier navy below), and carries nobody (no seats:
@@ -461,6 +479,27 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   attack-move or patrol goes on afterwards). It does not step down or up more than a block, and does not skirmish
   on a wall or tower, holding its ground, guarding or in a shield wall. Riders are faster, so archers stand and shoot
   at them. The numbers are first guesses for playtesting.
+- **Keeping the back line** (`CombatSystem.BackLine.cs`, `BackLineTests`): a player's soldiers fighting on their own keep
+  their archers, casters and healers behind the fighting and look after them. A melee healer of the caster role (the
+  healer and its faction forms; not the druid, who fights from range with its bolts) on its own, an attack-move or a patrol does not walk into a fight: it strikes only an enemy it can reach from
+  where it stands, and stops where it is rather than chase. A few times a second, with nobody hurt within its healing
+  reach, it walks to the most hurt ally it sees (a bleeding one first) and stands 3 columns behind it, on the side away
+  from the enemy that ally fights (or the one that hit it), then heals it; an attack-move goes on once the fight is over.
+  An attack order sends it in as before, and a guard order, holding its ground or a plain move are left as they are. A
+  melee soldier weighing its targets (battle sense) counts an enemy attacking one of its side's archers, casters or
+  healers at half its distance, so it peels attackers off them. A skirmisher stepping back (above) steps 2 columns behind
+  the nearest melee soldier of its side within 6 columns that stands no further from the enemy than it does, so the
+  enemy has to go through the line to follow it; with none it steps straight away as before. The numbers are first
+  guesses for playtesting.
+- **Fighting as a group** (`CombatSystem.Tactics.cs`, `TacticsTests`): a player's soldiers fighting on their own work
+  together. **Focus fire**: a ranged unit (not a machine or a ship) weighing its targets (battle sense) counts an enemy
+  that another ranged unit of its side was already shooting as the tick began at half its distance, so archers bring
+  one enemy down at a time instead of spreading their arrows. **Flanking**: a melee unit of the cavalry role counts the
+  enemy's archers, casters and healers at half their distance on top of what its role is strong against, and riding at
+  one more than 4 columns off with an enemy melee soldier standing within 2 columns of the straight way, it rides
+  round that soldier, 4 columns out to the side of the way it does not stand on, then straight at its target once past.
+  Riding at the back line it does not turn on the soldiers it passes (an enemy archer, caster or healer it can hit
+  still turns it). The numbers are first guesses for playtesting.
 - **Damage**: each unit's damage, attack time, range, sight and splash are in `data/units.json`. The role
   table in `data/roles.json` (from the design doc) doubles an attack on a role it is strong against: line
   infantry beats cavalry, ranged beats line infantry and workers, cavalry beats ranged units and casters,
@@ -1136,9 +1175,13 @@ its commands played back ends the same. An order of the player's always comes fi
   workers, then a smelter once you have 20 iron ore; Army wants a barracks; Defence wants a barracks, then a
   watchtower at each of the four corners 9 columns out from the hall, the corners that face the most dry land
   (out to 32 columns) first, since enemies on foot come that way and not across water. The governor (and the
-  houses and farms put up for all-automatic workers) leaves buildings room to grow: it puts nothing where, once
-  both had grown, the two would not keep the column's gap a growing upgrade needs. A town hall is given room for
-  every upgrade (a great hall, then a castle keep), anything else for its next one (a house for a large house).
+  houses and farms put up for all-automatic workers) plans its town so it never boxes itself in or gets in your
+  way (issue #51, `AutomationSystem.TownPlan.cs`). Every building is given room for every upgrade (a hall to a
+  castle keep, a house to a manor), on ground level enough to grow onto (not on a cliff's edge or a slope), with a
+  street 2 columns wide between buildings once both have grown (1 column beside a farm, which is walked across, or
+  a wall or tower). It never builds over a road, anyone's. And it keeps the town open: once everything has grown,
+  every door that could be walked to from the town's other doors still can be, and so can the new building's own
+  (units step a block up or down at most), so nothing it puts up shuts in a door, blocks a gate or closes a pass.
   **Walls** (issue #317, `AutomationSystem.GovernorWalls.cs`): once a Defence governor wants nothing else
   (its barracks and watchtowers are up) and you have 12 workers, it walls the town: a square 28 columns out
   from the hall's middle, just outside the town, so nothing it builds stands in the way. It lays a side at a
@@ -1172,8 +1215,32 @@ its commands played back ends the same. An order of the player's always comes fi
   nothing grows onto a keep-clear zone. It pays only out of what you can spare, as for strengthening the wall: 100
   wood, and 60 stone when it takes stone, stay in hand after paying. The automatic workers build it like any
   upgrade. All numbers are first guesses for playtesting.
+  **Roads** (`AutomationSystem.GovernorRoads.cs`, `GovernorRoadTests`): once you have the Roads tech, a governor (Zones
+  or On) paves its town, every 20 seconds (`RoadTicks`) when nothing else was ordered that turn and you have 8 workers,
+  one road at a time, as your road tool would (1 stone a block). First a road from the hall to each finished storehouse
+  of the town, then from the town's nearest storage to each quarry, mine and smelter, nearest the hall first; then a
+  **link road** to your nearest other finished town hall within 192 columns (`LinkFar`), straight from hall to hall in
+  stretches of at most 60 columns, laid from the hall with the lower id, so the governors of both towns lay the same
+  road and never two. A road that would lay fewer than 6 new blocks is left, and none is laid over a wall or tower of
+  yours (a gate is fine), a hazard, bog or quicksand, or a homes, farms, industry or military zone you painted (that
+  ground is kept for its buildings); water and buildings are stepped over, so a river leaves a gap. It pays only out of
+  spare stone, 100 kept in hand, and waits for the stone rather than paving something further down the list. Nothing
+  is remembered: a road cut or dug up is laid again. The numbers are first guesses for playtesting.
+  **Staffing the towns** (`AutomationSystem.Staffing.cs`, `StaffingTests`): with two or more governed towns, your
+  workers are shared out between them, so a new town is worked by its own people at once. Each governed town wants its
+  focus's workers (below), and is short by that less the workers in it (one on its way there counts for it). Every 10
+  seconds (`StaffTicks`) the town short by the most (not one with danger by its hall, nor one workers lately failed to
+  reach) takes workers from the town short by the least, while the two differ by at least 2 (`StaffGap`): half the
+  difference, at most 4 at a time (`StaffMoves`). Only automatic workers that gather or have nothing to do go (not
+  builders, farmers, haulers or those on supply duty, nor ones you hold, taking cover, called to arms or sent to work
+  yourself), nearest that town first. Each walks to the town's hall and, once within 24 columns of it, finds work there
+  as any automatic worker would. One that stops short (no way there) or is still walking after 3 minutes looks for work
+  where it is, and no worker is sent to that town for 5 minutes; one that meets danger on the way takes cover. Any order
+  of yours ends its walk. The unit panel says "on its way to work in another of your towns". With one governed town
+  nothing is sent anywhere. The numbers are first guesses for playtesting.
   The hall trains workers up to 30
-  (Growth), 15 (Army) or 20 (Defence). Under Army or Defence each barracks in the town with nothing queued
+  (Growth), 15 (Army) or 20 (Defence); with two or more governed towns, your workers may grow to what they all
+  want together, and each governed hall trains only while its own town is short. Under Army or Defence each barracks in the town with nothing queued
   trains a soldier: Army the fighting type (line, heavy, ranged or cavalry; none that costs clan honour) you have fewest of, Defence the
   ranged type you have fewest of, or spearmen until it has archers. Soldiers wait while a wanted building
   waits for goods. No governor researches, in any mode: research stays your decision, and the techs its
@@ -1331,6 +1398,16 @@ give, right after automation each tick, so a replay gives the same orders again.
   nearest it; once back to 90% it walks out to the army again.
 - **Reinforcements** (`ArmyRallyCommand`): a building rallied to an army sends the soldiers it trains to join it,
   wherever it is (in place of a rally point; a rally point set later takes its place).
+- **Keep strength** (issue #444, `ArmyStrengthCommand`, `ArmySystem.Strength.cs`): turning it on records the army's
+  makeup, how many soldiers of each kind it has (heroes left out: they are one of a kind). Soldiers the player adds to
+  the army later add to it, and soldiers the player takes out take from it; losses do not. Once a second, while the army
+  has fewer soldiers than its makeup (counting those queued at the buildings rallied to it), each finished building of
+  the player's rallied to it with nothing queued trains one, of the kind it can train that the army is shortest of, while
+  the player can pay and has room in the houses, through the same command a click gives. A soldier that evolves still
+  counts, so evolving is no loss. Where it is trained stays the player's choice: nothing is trained without a building
+  rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
+  soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
+  its goal again. Turning it off forgets the makeup.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and
@@ -1606,6 +1683,74 @@ areas, and Orcs who beat a wolf keep it.
   (a relic: +2 damage, and each blow of its bearer's that lands takes 8 morale from whom it strikes). Orcs beat hornets
   as they beat any monster, and keep them. Computer players' hunting parties go for the hive once they are near it,
   hornets or no hornets (`AiPlayer.Hunt.cs`), since the swarm comes back. All numbers are first guesses for playtesting.
+- **Gnoll war camps raid the towns** (`GnollTests`; `gnoll` in `data/units.json`, `raid` in its lair, `gnoll_camp` in
+  `data/buildings.json`, `MonsterSystem.Raids.cs`): one camp for each 512 by 512 blocks of map (two on the default map) lies in
+  the grassland, spread like any lair (100 from every start, 40 from every other lair and town), round a **war totem** of the
+  wild side's (a 3 by 3 pole hung with hides and bones, a hyena's skull on top, 4 high). A pack of four **gnolls** guards it:
+  hyena-headed raiders, 120 hit points, quick (6), slashing flails (10 every 1.1 seconds), sight 11, guarding 12 columns round
+  the totem with a leash of 18. **The totem takes in a new gnoll every 60 seconds** while it stands (`"grow": 60`), up to seven
+  (`"growTo": 7`), even once every one of them is dead, so killing gnolls never clears the camp: **knocking the totem down
+  does**, as the hornets' hive. **Raids** (`"raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25,
+  "give": 180 }`, `LairDef.Raid`): from the fifteenth minute, and every five minutes after, a camp with more than four gnolls,
+  none of them fighting, sends four of them (the newest) at the players' storage (a town hall, storehouse or the like) nearest
+  the camp within 160 columns, and that storage's owner hears of it ("4 gnolls from a war camp are coming to raid your town",
+  a `LairRaid` event). The raiders fight whatever they meet on the way, and the leash no longer holds them. Each one that comes
+  within 3 columns of the storage (`MonsterSystem.StealReach`) **carries off up to 25 of the good it holds most of** (the first
+  in the list of goods on a tie) and runs home with it, turning to fight nobody; one that finds the storage empty batters it. A
+  storage knocked down or taken sends the raid to the same player's next one within range; with none, or once the raid has
+  lasted 180 seconds, the raiders still on their way go home empty-handed. Brought home, the goods go on the camp's **hoard**
+  (`Lair.Hoard`). **A laden gnoll killed or beaten on its way home pays its load** into its killer's storage nearest it, so
+  chasing raiders down gets the goods back; whoever knocks the totem down gets the camp's reward (120 food, 40 wood, 40 gold)
+  **and its whole hoard** (`Lair.Spoils` lists both), and no raid comes from it after. Either faction takes up the
+  **packlord's flail** from its den (a relic: +30 hit points, +4 damage). Orcs beat gnolls as they beat any monster, and keep
+  them. Computer players' hunting parties go for the totem once they are near it, gnolls or no gnolls, as for the hornets'
+  hive (`AiPlayer.Hunt.cs`). **The camps are dealt round the starts** (`MonsterSystem.InRaidReach`): the first camp is put
+  where it is nearer the first start than any other and within 136 columns of it (the raid's range less
+  `MonsterSystem.RaidReachMargin`, 24), the second the second start's, and so on round again, so on the default map each
+  side has one camp raiding it; a camp with no such ground for its start goes anywhere in the grassland, as before.
+  Computer players fight raids off (see "Raided by monsters" under the computer players). All numbers are first guesses
+  for playtesting.
+- **Werewolves keep the hours of the moon** (`WerewolfTests`; `werewolf` in `data/units.json`, `hunt` in its lair,
+  `LairDef.Hunt`, `MonsterSystem.Night.cs`): one den for each 512 by 512 blocks of map lies deep in the forest, spread like
+  any lair (100 from every start), a hollow under the roots of an old oak stump. A pack of three **werewolves** lives there:
+  hulking grey wolves that walk like men, 160 hit points, quick (7), slashing claws (14 a second), sight 12, armour 1 on the
+  body, guarding 10 columns round the den with a leash of 16; they follow blood trails, and **their wounds close by night**
+  (3 hit points a second out of the daylight, `nightRegen`, as the trolls'). With day and night on:
+  - **By day the pack sleeps at its den** (`Lair.Sleeping`; each lies asleep as under the Fey's enchanted sleep,
+    `UnitStore.Asleep`): it does not stir for whoever walks past, so a den can be found and crept up on in daylight and the
+    first blows struck at sleepers. **Anything that hurts one rouses all of it**, and it guards its den as any pack does until
+    it has had nobody to fight for 15 seconds (`MonsterSystem.RouseTicks`) and all of it is back home, then lies down again.
+  - At dawn and dusk the pack is awake and guards its den.
+  - **By night it hunts** (`"hunt": 80`): each of the pack with nothing to do goes after the unit nearest the den within 80
+    blocks (and 16 levels, `MonsterSystem.HuntHeight`) that **stands out of the light** (`Lights.Lit`: lanterns, torches, lit
+    houses and halls, lava), workers too, unless the player has Beast lore. **The pack shuns the light**: one whose quarry
+    steps into the light breaks off and looks for other prey, and one further than 96 blocks from the den (hunt plus leash)
+    goes home. So the woodcutters out in the dark woods are its prey, and a town's lights are its shelter: build lanterns by
+    the far woodlots, call the workers in at dusk, or go and burn the den out by day.
+  With day and night off the pack guards its den as any pack does, day and night. Whoever clears a den takes 60 food and
+  60 gold, and either faction takes up the **moonfang** from it (a relic: +25 hit points, +4 damage). Orcs beat werewolves
+  as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
+  `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
+  swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
+  the swamp 100 or more from every start. It is a three-headed swamp serpent the size of a house: 2,400 hit points, slow
+  (4), a bite of 32 every 1.25 seconds at a reach of 2.5 that **hits whoever stands within 2 of its target** (`splash`),
+  sight 12, armour 3 on the body. It bears the **hydra scale** (a relic: +60 hit points, +5 damage), so it has 2,460.
+  - **Until the twentieth minute it sleeps in its swamp** (`RampageState.Asleep`, `"first": 1200`) and guards its wallow
+    as any lair does (12 columns, leash 20).
+  - **Then it marches on a town** (`Marching`): the first time on the players' storage nearest its den, after that on the
+    storage nearest it of the next player in turn who has one, so every side gets its visit. The player hears of it ("The
+    hydra has left its lair and is coming to smash your town", `GameEventKind.BossRampage`). It attack-moves there, so
+    **every army and worker in its way is fought**. A march longer than five minutes (`"give": 300`) is given up.
+  - **Within 6 columns of the storage it smashes the town** (`Ravaging`, `MonsterSystem.ArriveReach`) for a minute
+    (`"stay": 60`): it batters the storage, then the player's building nearest it within 28 columns
+    (`MonsterSystem.RavageRange`), one after another, turning on any unit that comes at it.
+  - **Then it goes home** (`Returning`), fighting on the way, and **rests in its wallow** (`Resting`) for two and a half
+    minutes (`"rest": 150`), healing as any unit out of the fight does, before it sets out for the next town.
+  With nobody's storage on the map it sleeps on. **Whoever kills it** gets 400 gold, 200 food and 100 iron in their
+  storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
+  over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
+  unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's
@@ -1651,6 +1796,7 @@ The den is gone from the map either way.
 | Giant crab | a fighting unit takes up a crab shell shield | crab pots |
 | Giant spider | a fighting unit takes up the spider silk | the same: the spider silk |
 | Giant hornet | a fighting unit takes up the queen's sting | the same: the queen's sting |
+| Gnoll | a fighting unit takes up the packlord's flail | the same: the packlord's flail |
 | Cave crawler | none | none |
 | Cave wyrm | a fighting unit takes up the wyrm crystal | the same: the wyrm crystal (and they keep the beaten wyrm) |
 | Dusk Warden | the Dusk Staff, by healing the tree (see "Dusk tree") | the beaten warden itself |
@@ -1675,7 +1821,7 @@ The den is gone from the map either way.
   no relic yet takes it up at once. The giant's heart, a boss's prize, gives its bearer 150 more hit points (it gets them
   at once too) and 3 more armour on every part. A unit bears one relic at most, keeps it when it evolves,
   and drops it where it falls when it dies (see "Dropped relics and the Dusk Staff"). The bog lantern adds 4 damage to each
-  hit, the crab shell shield 3 armour on every part, the spider silk 1 damage and webs whom its bearer strikes, the queen's sting 2 damage and takes 8 morale from whom its bearer strikes, and the wyrm crystal 40 hit points, 6 damage a hit and
+  hit, the crab shell shield 3 armour on every part, the spider silk 1 damage and webs whom its bearer strikes, the queen's sting 2 damage and takes 8 morale from whom its bearer strikes, the packlord's flail 30 hit points and 4 damage, and the wyrm crystal 40 hit points, 6 damage a hit and
   1 armour on every part.
 - **Orcs: crab pots.** At a cleared crab den the Orcs' workers set crab pots (20 wood, 10 seconds): they
   house 2 and bring in 6 food every 15 seconds.
@@ -3842,7 +3988,16 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   The party goes for the pack where it sees one of them (packs roam), else the den. When what is left of the
   party is worth less than what is left of the pack it breaks off and comes home, and that lair is left
   alone for 10 minutes; it also comes home after 4 minutes. After a hunt the next may set out a minute
-  later. Its hurt go home to heal.
+  later. Its hurt go home to heal. No party sets out while it sees rival soldiers or raiders within 64 columns of
+  its town hall (Hard: nor for 20 seconds after it last defended its town).
+- **Raided by monsters** (every level; `AI/AiPlayer.Raided.cs`, tests in `AiRaidedTests`): the gnolls a war camp
+  sends at its storehouses are enemies to it like a rival's soldiers, for as long as they are out raiding it: its
+  defence meets them by its buildings (Hard: with a party sized to what it sees there, three times their worth,
+  not just the rival soldiers it has spotted) and takes back what they carry. Other monsters stay out of its
+  defence, as before. A camp that has raided it is known to it from then on wherever it lies (the raiders' trail
+  leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
+  out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
+  are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
@@ -4094,6 +4249,17 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   where the towns are about 700 apart; the default map's are about 520) is not called home at all, and races the enemy at its town
   rather than walk back too late (`PressOnFar`). It fights with Normal's focus fire, sends totem parties and hires as the others do. It does not raid
   yet, and in a long match it runs short of wood once the trees near its town are gone.
+- Hard **hits where the enemy is weak** (`AI/AiPlayer.Forays.cs`, tests in `AiForayTests`). What it reckons guards
+  a place is the worth of the enemy soldiers it has seen within 36 columns of it in the last 3 minutes, and three of
+  its own average soldiers for each enemy tower it knows of within 14. Its waves go for the enemy town hall it knows
+  of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
+  while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
+  **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
+  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
+  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
+  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
+  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers
   are played **balanced**: a walled town, and attacks that leave a good part of the army at home behind

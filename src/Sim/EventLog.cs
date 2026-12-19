@@ -152,6 +152,24 @@ public enum GameEventKind : byte
     /// <see cref="EventLog.AdviceBuilding"/>). (x, y, z) is the player's town hall.
     /// </summary>
     ResearchRecommended,
+    /// <summary>
+    /// A monster lair sent a raiding party at the player's storage (see <see cref="Units.MonsterSystem"/>, raids).
+    /// (x, y, z) is the storage, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's
+    /// unit type and <see cref="GameEvent.Detail"/> how many raiders come.
+    /// </summary>
+    LairRaid,
+    /// <summary>
+    /// The player's boarders took an enemy boat (see BoatSystem.Grapple.cs). (x, y, z) is where it lies,
+    /// <see cref="GameEvent.Subject"/> the boat, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BoatTaken,
+    /// <summary>The player's boat was taken by enemy boarders. As <see cref="BoatTaken"/>.</summary>
+    BoatLost,
+    /// <summary>
+    /// A roaming boss (see <see cref="Units.MonsterSystem"/>, rampages) set out for the player's town. (x, y, z) is the
+    /// storage it is going for, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    BossRampage,
 }
 
 /// <summary>
@@ -249,6 +267,14 @@ public sealed class EventLog
         if (old >= 0 && old != player) Add(old, GameEventKind.TownLost, town.X, town.Y, town.Z, town.Id, town.Def.Index);
     }
 
+    internal void BoatTaken(int boat, int player, int old)
+    {
+        var u = _sim.Units;
+        int x = u.X[boat].FloorToInt(), z = u.Z[boat].FloorToInt();
+        Add(player, GameEventKind.BoatTaken, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
+        if (old >= 0 && old != player) Add(old, GameEventKind.BoatLost, x, u.Y[boat], z, u.Id[boat], u.Def[boat]);
+    }
+
     internal void TollUnpaid(CityState town, int player, int unit) =>
         Add(player, GameEventKind.TollUnpaid, town.X, town.Y, town.Z, unit, town.Def.Index);
 
@@ -332,6 +358,14 @@ public sealed class EventLog
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>
         Add(player, GameEventKind.OmenCame, omen.X, omen.Y, omen.Z, omen.Index, omen.Def.Index, omen.Strength);
+
+    /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
+    internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
+    internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>
+        Add(player, GameEventKind.BossRampage, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index);
 
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>

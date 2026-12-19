@@ -25,7 +25,7 @@ namespace Rts.Sim.Units;
 /// <item><b>Sinking</b>: whoever is aboard a boat that is gone goes down with it.</item>
 /// </list>
 /// </summary>
-public sealed class BoatSystem
+public sealed partial class BoatSystem
 {
     /// <summary>How far (blocks, across) from a boat a unit steps aboard it, and how many levels above or below it.</summary>
     public static readonly Fix64 BoardReach = Fix64.FromRatio(17, 10);
@@ -271,13 +271,15 @@ public sealed class BoatSystem
             }
             _load[b]++;
         }
+        StepGrapples(); // boarding actions: grapples, boarders crossing and boats taken (BoatSystem.Grapple.cs)
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Job[i] == UnitJob.Board) { StepBoarding(i); continue; }
             if (!Def(i).IsBoat) continue;
             any = true;
             Float(i);
-            if (u.Order[i] != UnitOrder.Idle) StepSailing(i);
+            // A boat held fast by an enemy's grapples does not sail.
+            if (u.Order[i] != UnitOrder.Idle && !_held[i]) StepSailing(i);
         }
         if (!any) return;
         // Passengers ride: each in its seat, along the boat from its bow.
@@ -339,7 +341,7 @@ public sealed class BoatSystem
         var u = U;
         bool landing = u.Job[i] == UnitJob.Land, deep = Def(i).Deep;
         var field = landing ? LandField(u.JobX[i], u.JobZ[i], deep)
-            : u.Order[i] == UnitOrder.Chase ? ReachField(u.OrderX[i], u.OrderZ[i], ReachOf(Def(i)), deep)
+            : u.Order[i] == UnitOrder.Chase ? ReachField(u.OrderX[i], u.OrderZ[i], u.Job[i] == UnitJob.Grapple ? GrappleSail : ReachOf(Def(i)), deep)
             : SailField(u.OrderX[i], u.OrderZ[i], deep);
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         int c = z * SizeX + x;
@@ -410,7 +412,7 @@ public sealed class BoatSystem
         var u = U;
         u.Order[i] = UnitOrder.Idle;
         // A fishing boat's or a schooner's job goes on: it sees for itself whether it got where it was going.
-        if (u.Job[i] is not (UnitJob.Fish or UnitJob.Ship)) u.ClearJob(i);
+        if (u.Job[i] is not (UnitJob.Fish or UnitJob.Ship or UnitJob.Grapple)) u.ClearJob(i);
         u.Blocked[i] = 0;
     }
 
@@ -612,7 +614,8 @@ public sealed class BoatSystem
         int k = 0;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Aboard[i] != id) continue;
+            // Enemy boarders on its deck are not put ashore: they fight on (BoatSystem.Grapple.cs).
+            if (u.Aboard[i] != id || _sim.Truces.Hostile(u.Owner[i], u.Owner[b])) continue;
             var s = spots[k++ % spots.Count];
             u.Aboard[i] = 0;
             u.X[i] = Fix64.FromInt(s.X) + Fix64.Half;

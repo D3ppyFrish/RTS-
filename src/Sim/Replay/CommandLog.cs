@@ -60,6 +60,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 58 army-setup 0 1 formation hold 30 (army 1 marches in formation (or loose), holds its ground, falls back at 30%)
 /// 58 army-call 0 1 charge           (a battle call to army 1: charge, retreat or abilities)
 /// 58 army-rally 0 4 1               (building 4's trained units join army 1; 0: none)
+/// 58 army-strength 0 1 on          (army 1 is kept up to strength: its rallied buildings train its losses again; off: not)
 /// 59 shieldwall 0 on 1,2,3          (a shield wall raised; off: lowered)
 /// 59 molt 0 1,2,3                    (badly hurt units molt)
 /// 59 charge 1 7                     (player 1's war drummer 7 beats the charge)
@@ -358,6 +359,7 @@ public sealed class CommandLog
                 PostCommand po => string.Create(ci, $"{tick} post {po.PlayerId} {po.Building} {Ids(po.Units)}"),
                 BoardCommand bo => string.Create(ci, $"{tick} board {bo.PlayerId} {bo.Boat} {Ids(bo.Units)}"),
                 UnloadCommand ul => string.Create(ci, $"{tick} unload {ul.PlayerId} {Ids(ul.Units)}"),
+                GrappleCommand gr => string.Create(ci, $"{tick} grapple {gr.PlayerId} {gr.Boat} {Ids(gr.Units)}"),
                 FishCommand fi => string.Create(ci, $"{tick} fish {fi.PlayerId} {fi.Dock} {Ids(fi.Units)}"),
                 ShipGoodsCommand sg => string.Create(ci, $"{tick} shipgoods {sg.PlayerId} {sg.Dock} {Ids(sg.Units)}"),
                 RoadCommand r => string.Create(ci, $"{tick} road {r.PlayerId} {r.X1} {r.Z1} {r.X2} {r.Z2}"),
@@ -431,6 +433,7 @@ public sealed class CommandLog
                 ArmySetupCommand asu => string.Create(ci, $"{tick} army-setup {asu.PlayerId} {asu.Army} {(asu.Formation ? "formation" : "loose")} {StanceName(asu.Stance)} {asu.FallBack}"),
                 ArmyCallCommand ac => string.Create(ci, $"{tick} army-call {ac.PlayerId} {ac.Army} {ac.Call.ToString().ToLowerInvariant()}"),
                 ArmyRallyCommand ar => string.Create(ci, $"{tick} army-rally {ar.PlayerId} {ar.Building} {ar.Army}"),
+                ArmyStrengthCommand ak => string.Create(ci, $"{tick} army-strength {ak.PlayerId} {ak.Army} {OnOff(ak.On)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
@@ -594,6 +597,7 @@ public sealed class CommandLog
                             "post" => new PostCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "board" => new BoardCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "unload" => new UnloadCommand(Int(f[2]), ParseIds(f[3])),
+                            "grapple" => new GrappleCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "fish" => new FishCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "shipgoods" => new ShipGoodsCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "road" => new RoadCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
@@ -679,6 +683,7 @@ public sealed class CommandLog
                             }, ParseStance(f[5]), Int(f[6])),
                             "army-call" => new ArmyCallCommand(Int(f[2]), Int(f[3]), ParseCall(f[4])),
                             "army-rally" => new ArmyRallyCommand(Int(f[2]), Int(f[3]), Int(f[4])),
+                            "army-strength" => new ArmyStrengthCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),

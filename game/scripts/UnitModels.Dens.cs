@@ -133,6 +133,48 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Gnolls: round their war totem, a ring of hide lean-tos, a fire pit of cracked bones and stolen sacks heaped up.
+        "gnoll" => new Builder()
+            .Box(-19, 0, -18, -13, 5, -13, Hide).Box(-18, 6, -17, -14, 6, -14, Leather)                // lean-tos of hide
+            .Box(13, 0, 12, 19, 5, 17, Hide).Box(14, 6, 13, 18, 6, 16, Leather)
+            .Box(-19, 0, 10, -14, 4, 15, Hide)
+            .Box(13, 0, -17, 16, 0, -14, DarkRock).Box(14, 1, -16, 15, 1, -15, Fire)                   // the fire pit
+            .Box(12, 0, -13, 13, 1, -12, Bone).Box(16, 0, -18, 18, 0, -18, Bone)                       // cracked bones
+            .Box(-4, 0, 15, 3, 2, 18, Leather).Box(-2, 3, 16, 1, 3, 17, Leather)                      // stolen sacks
+            .Box(4, 0, 16, 9, 1, 18, Wood)                                                              // and timber
+            .Box(-12, 0, -19, -9, 0, -16, Mud),
+        // Werewolves: a hollow under the roots of an old oak stump, the way in dark between two roots, a traveller's
+        // torn pack and scattered bones before it, and claw marks raked down the bark.
+        "werewolf" => new Builder()
+            .Box(-11, 0, -11, 10, 0, 11, Mud)
+            .Box(-7, 1, -8, 6, 12, 2, Bark).Box(-6, 13, -7, 5, 14, 1, BarkDark)                // the stump
+            .Box(-5, 15, -6, 4, 15, 0, Moss)                                                   // moss on its top
+            .Box(-11, 1, -3, -8, 3, 0, Bark).Box(7, 1, -2, 10, 3, 1, Bark)                     // spreading roots
+            .Box(-9, 1, -11, -6, 2, -9, Bark).Box(5, 1, -11, 8, 2, -9, Bark)
+            .Box(-5, 1, 3, -4, 3, 9, BarkDark).Box(3, 1, 3, 4, 3, 9, BarkDark)                 // the two roots round the way in
+            .Clear(-3, 0, 0, 2, 6, 4).Box(-3, 0, -1, 2, 6, -1, Dark)                           // the way in
+            .Box(-6, 6, 3, -6, 10, 3, BarkDark).Box(-5, 7, 3, -5, 11, 3, BarkDark)             // claw marks down the bark
+            .Box(5, 6, 3, 5, 10, 3, BarkDark)
+            .Box(4, 1, 11, 7, 3, 13, Leather).Box(5, 4, 12, 6, 4, 12, Leather)                 // a traveller's torn pack
+            .Box(-8, 1, 12, -5, 1, 12, Bone).Box(-7, 1, 14, -7, 1, 16, Bone).Box(0, 1, 13, 2, 1, 13, Bone)
+            .Box(-10, 1, 6, -10, 1, 9, Bone),
+
+        // The hydra: a great wallow trampled into the swamp's mud, a dark pool in its middle where it sleeps, reeds round
+        // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.
+        "hydra" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-9, 0, -8, 8, 0, 8, MudWet)
+            .Box(-6, 0, -5, 5, 0, 5, BogPool)                                                  // the pool it sleeps in
+            .Box(-12, 1, -12, -9, 2, 12, BogMud).Box(9, 1, -12, 11, 2, 12, BogMud)              // the churned rim
+            .Box(-12, 1, -12, 11, 2, -10, BogMud)
+            .Box(-12, 3, -11, -12, 12, -11, Reed).Box(-11, 3, -4, -11, 10, -4, Reed).Box(-12, 3, 6, -12, 11, 6, Reed)
+            .Box(11, 3, -10, 11, 13, -10, Reed).Box(10, 3, 0, 10, 9, 0, Reed).Box(11, 3, 9, 11, 12, 9, Reed)
+            .Box(-12, 13, -11, -12, 14, -11, Hide).Box(11, 14, -10, 11, 15, -10, Hide)          // bulrush heads
+            .Box(6, 1, 9, 6, 5, 13, BarkDark).Box(6, 3, 11, 6, 3, 11, Wood)                    // a broken cart wheel
+            .Box(-8, 1, 9, -6, 3, 11, Iron).Box(-7, 4, 10, -7, 4, 10, Iron)                     // a fallen town bell
+            .Box(-3, 1, 10, -1, 1, 12, Gold).Box(2, 1, 11, 3, 1, 11, Gold).Box(-10, 3, -1, -10, 3, 0, Gold) // spilled gold
+            .Box(8, 3, -6, 8, 5, -4, CrabShell).Box(-10, 3, 2, -10, 5, 4, MerScale)                     // shields of every colour
+            .Box(3, 1, -9, 6, 1, -9, Bone).Box(-6, 1, -8, -6, 1, -6, Bone),
+
         _ => null,
     };
 }

@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1915,6 +1915,14 @@ public partial class Hud : CanvasLayer
                                           $"fighting, and goes out again at {ArmySystem.ResumePercent}%. A soldier down to a third goes home to heal on its own either way.";
         _armyFallBackButton.Pressed += () => _control.CycleArmyFallBack();
         setup.AddChild(_armyFallBackButton);
+        _armyKeepButton = MakeToolButton("Keep strength");
+        _armyKeepButton.Name = "army_keep";
+        _armyKeepButton.CustomMinimumSize = new Vector2(130, 0);
+        _armyKeepButton.TooltipText = "On: the army is kept at the soldiers it has now. The buildings you rally to it (Reinforce army on a barracks) train " +
+                                      "each one it loses again, the same kind, one at a time while you can pay and have room in the houses, and send them out " +
+                                      "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
+        _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
+        setup.AddChild(_armyKeepButton);
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
@@ -2006,7 +2014,8 @@ public partial class Hud : CanvasLayer
         };
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
-                          (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "");
+                          (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
+                          KeepText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2020,6 +2029,22 @@ public partial class Hud : CanvasLayer
             _ => "aggressive",
         };
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
+        _armyKeepButton.SetPressedNoSignal(army.Keep);
+        _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+    }
+
+    /// <summary>For an army kept up to strength (issue #444): what it is kept at, and what is being trained for it, or why not.</summary>
+    private string KeepText(Army a)
+    {
+        if (!a.Keep) return "";
+        var (manned, training) = _sim.Armies.Manned(a);
+        bool rallied = _sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id);
+        string kinds = string.Join(", ", a.Makeup.Select(k => $"{_sim.Content.Units[k.Def].Name.ToLowerInvariant()} {k.Count}"));
+        string state = !rallied ? "rally a building to it to train its losses"
+            : manned >= a.KeptAt ? "up to strength"
+            : training > 0 ? $"{training} training, {a.KeptAt - manned} more wanted"
+            : $"{a.KeptAt - manned} short, waiting for goods or houses";
+        return $"\nKept at {a.KeptAt} ({kinds}): {state}";
     }
 
     private void RefreshRallyArmy(Building? b)
@@ -4040,7 +4065,17 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
-            if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
+            if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.Any(l => l.Sleeping && l.Pack.Contains(u.Id[i]))) heals += " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs)
+            if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
+                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                {
+                    Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
+                    Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
+                    Rts.Sim.Units.RampageState.Ravaging => " (smashing a town)",
+                    Rts.Sim.Units.RampageState.Returning => " (going home to its lair)",
+                    _ => " (resting in its lair)",
+                };
+            else if (u.Asleep[i] > 0) heals += $" (asleep under a fey spell, {(u.Asleep[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)"; // the Fey's Enchanted sleep
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
@@ -4499,6 +4534,14 @@ public partial class Hud : CanvasLayer
         if (u.Rout[i] > 0) return "running away (broken)";
         if (_sim.Automation.TakingCover(u.Id[i], out int shelter))
             return $"taking cover at the {_sim.Buildings.Get(shelter)?.Def.Name.ToLowerInvariant() ?? "town"} until it is safe";
+        if (_sim.Boats.Held(i))
+        {
+            var (crew, boarders) = _sim.Boats.Deck(i);
+            return boarders > 0 ? $"held fast by enemy grapples: {crew} of its crew against {boarders} boarders" : "held fast by enemy grapples";
+        }
+        if (u.Aboard[i] != 0 && u.IndexOf(u.Aboard[i]) is var deck and >= 0 && _sim.Truces.Hostile(u.Owner[i], u.Owner[deck]))
+            return $"boarding an enemy {_sim.Content.Units[u.Def[deck]].Name.ToLowerInvariant()}: fighting on its deck";
+        if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
@@ -4614,8 +4657,22 @@ public partial class Hud : CanvasLayer
                 : "shipping goods: sailing empty to the other dock to fetch a load",
             _ => "shipping goods: waiting for something the other dock's storage is short of",
         },
+        UnitJob.Grapple => DescribeGrapple(u, i),
         _ => null,
     };
+
+    /// <summary>A grappling boat's boarding action: closing, the grapples going over, or the fight on the enemy's deck.</summary>
+    private string DescribeGrapple(UnitStore u, int i)
+    {
+        int t = u.IndexOf(u.JobTarget[i]);
+        if (t < 0) return "grappling";
+        string name = _sim.Content.Units[u.Def[t]].Name.ToLowerInvariant();
+        if (u.JobX[i] == 0) return $"closing on an enemy {name} to board it";
+        if (u.JobX[i] < BoatSystem.GrappleTicks)
+            return $"grapples over: hauling the {name} alongside ({(BoatSystem.GrappleTicks - u.JobX[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
+        var (crew, boarders) = _sim.Boats.Deck(t);
+        return boarders > 0 ? $"boarding the {name}: {boarders} of yours against {crew} of its crew" : $"holding the {name} fast with grapples";
+    }
 
     /// <summary>What the game says about the selected unit's type (a form's gains and drawbacks), if one unit is selected.</summary>
     private string DescribeUnitType()

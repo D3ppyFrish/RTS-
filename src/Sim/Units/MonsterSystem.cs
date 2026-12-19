@@ -90,6 +90,62 @@ public sealed class Lair
     /// </summary>
     public IReadOnlyList<(int X, int Y, int Z)> Pools => PoolSpots;
     internal readonly List<(int X, int Y, int Z)> PoolSpots = new();
+
+    /// <summary>
+    /// For a lair that raids (see <see cref="LairDef.Raid"/>): the tick it next sends a raiding party out, or 0 if it
+    /// never does.
+    /// </summary>
+    public long NextRaid { get; internal set; }
+    /// <summary>The tick the raid out now gives up (its raiders still on their way turn for home), or 0 with none out.</summary>
+    public long RaidEnds { get; internal set; }
+    /// <summary>The player the raid out now is after, or -1.</summary>
+    public int RaidPlayer { get; internal set; } = -1;
+    /// <summary>The storage building the raid out now is after, or 0.</summary>
+    public int RaidTarget { get; internal set; }
+    /// <summary>The pack's monsters (ids) out on a raid, in the order they were sent; the lair's guarding leaves them be.</summary>
+    public IReadOnlyList<int> Raiders => RaiderIds;
+    internal readonly List<int> RaiderIds = new();
+    /// <summary>What each raider carries home (raider id, good, amount), by raider id.</summary>
+    public IReadOnlyList<(int Id, Good Good, int Amount)> Loads => LoadList;
+    internal readonly List<(int Id, Good Good, int Amount)> LoadList = new();
+    /// <summary>
+    /// Goods the raiders brought home, by <see cref="Good"/>: whoever clears the lair takes them back with its reward.
+    /// </summary>
+    public int[] Hoard { get; } = new int[Goods.Count];
+
+    /// <summary>
+    /// For a lair that hunts by night (see <see cref="LairDef.Hunt"/>): its pack lies asleep at the den now (by day, with
+    /// nobody having hurt it since it lay down).
+    /// </summary>
+    public bool Sleeping { get; internal set; }
+    /// <summary>The tick a pack woken by day lies down again if nothing more rouses it, or 0.</summary>
+    public long RousedUntil { get; internal set; }
+
+    /// <summary>For a roaming boss (see <see cref="LairDef.Rampage"/>): what it is doing now.</summary>
+    public RampageState Rampage { get; internal set; }
+    /// <summary>The tick the boss next sets out (asleep or resting), gives up its march, or leaves the town it smashes; or 0.</summary>
+    public long RampageTick { get; internal set; }
+    /// <summary>The player whose town the boss is going for or smashing now, or last did; -1 before its first rampage.</summary>
+    public int RampagePlayer { get; internal set; } = -1;
+    /// <summary>The building the boss is going for or smashing now (an id), or 0.</summary>
+    public int RampageTarget { get; internal set; }
+    /// <summary>Towns the boss has reached and smashed.</summary>
+    public int Rampages { get; internal set; }
+}
+
+/// <summary>What a roaming boss is doing (see <see cref="LairDef.Rampage"/>).</summary>
+public enum RampageState : byte
+{
+    /// <summary>Asleep at its den, waiting for its first rampage; it guards the den as any pack does.</summary>
+    Asleep,
+    /// <summary>Crossing the map to a player's town, fighting whatever it meets on the way.</summary>
+    Marching,
+    /// <summary>Smashing the buildings of the town it reached.</summary>
+    Ravaging,
+    /// <summary>Going home to its den.</summary>
+    Returning,
+    /// <summary>Resting at its den between rampages, healing; it guards the den as any pack does.</summary>
+    Resting,
 }
 
 /// <summary>
@@ -123,7 +179,7 @@ public sealed class Lair
 /// heart). The den is gone from the map either way.
 /// All numbers are starting guesses to be tuned in playtests.
 /// </summary>
-public sealed class MonsterSystem
+public sealed partial class MonsterSystem
 {
     /// <summary>Ticks between a lair's looks at its pack and the units near it (spread over lairs by id).</summary>
     public const int GuardInterval = 4;
@@ -235,6 +291,14 @@ public sealed class MonsterSystem
             foreach (int id in lair.TrackerIds) Mix(id);
             Mix(lair.PoolSpots.Count);
             foreach (var (px, py, pz) in lair.PoolSpots) { Mix(px); Mix(py); Mix(pz); }
+            Mix(lair.NextRaid); Mix(lair.RaidEnds); Mix(lair.RaidPlayer); Mix(lair.RaidTarget);
+            Mix(lair.RaiderIds.Count);
+            foreach (int id in lair.RaiderIds) Mix(id);
+            Mix(lair.LoadList.Count);
+            foreach (var (id, g, n) in lair.LoadList) { Mix(id); Mix((int)g); Mix(n); }
+            foreach (int n in lair.Hoard) Mix(n);
+            Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
+            Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -319,7 +383,16 @@ public sealed class MonsterSystem
     /// <see cref="WildTries"/> tries is left out. Call after placing the starts' lairs and the city-states.
     /// Returns the lairs placed.
     /// </summary>
-    public List<Lair> PlaceWild()
+    public List<Lair> PlaceWild() => PlaceWild(raiders: false);
+
+    /// <summary>
+    /// Match setup, last of all (after the herds and the lost bands, so they are put where they were before raiding camps
+    /// came): the lairs that raid (<see cref="LairDef.Raid"/>, the gnolls' war camps), spread as <see cref="PlaceWild()"/>
+    /// spreads the rest, and <see cref="WildGap"/> from the herds too. Returns the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceRaiders() => PlaceWild(raiders: true);
+
+    private List<Lair> PlaceWild(bool raiders)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -328,25 +401,57 @@ public sealed class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
+            if ((def.Raid != null) != raiders || def.Rampage != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
             if (def.Cave && PlaceInCaves(monster, count, placed) > 0) continue;
+            var starts = _sim.Map.Starts;
             for (int n = 0; n < count; n++)
-            for (int t = 0; t < WildTries; t++)
             {
-                int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
-                if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z)) continue;
-                if (Place(monster, x, z) is { } lair)
+                // A raiding camp is put in reach of each start in turn (the n-th camp the n-th start's, round again), so
+                // every side is raided alike; with no ground in reach of that start it goes anywhere in its biome.
+                int aim = raiders && def.Raid != null && starts.Count > 0 ? n % starts.Count : -1;
+                if (aim >= 0 && TryWild(aim)) continue;
+                TryWild(-1);
+            }
+
+            bool TryWild(int aim)
+            {
+                for (int t = 0; t < WildTries; t++)
                 {
-                    placed.Add(lair);
-                    if (def.Roam > 0) StartRoaming(lair);
-                    if (def.SpreadTicks > 0) StartSpreading(lair);
+                    int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
+                    if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
+                    if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
+                    if (Place(monster, x, z) is { } lair)
+                    {
+                        placed.Add(lair);
+                        if (def.Roam > 0) StartRoaming(lair);
+                        if (def.SpreadTicks > 0) StartSpreading(lair);
+                    }
+                    return true;
                 }
-                break;
+                return false;
             }
         }
         return placed;
+    }
+
+    /// <summary>How far inside a raiding camp's range (blocks) the start it is put for lies, so the start's storage is in reach.</summary>
+    public const int RaidReachMargin = 24;
+
+    /// <summary>
+    /// True if column (x, z) is nearer start <paramref name="k"/> than any other start, and no further from it than the
+    /// raid's range less <see cref="RaidReachMargin"/>: a camp there raids that start.
+    /// </summary>
+    private bool InRaidReach(int x, int z, int k, RaidDef raid)
+    {
+        var starts = _sim.Map.Starts;
+        int d = IntMath.Distance(x, z, starts[k].X, starts[k].Z);
+        if (d > raid.Range - RaidReachMargin) return false;
+        for (int j = 0; j < starts.Count; j++)
+            if (j != k && IntMath.Distance(x, z, starts[j].X, starts[j].Z) <= d) return false;
+        return true;
     }
 
     /// <summary>
@@ -690,6 +795,14 @@ public sealed class MonsterSystem
         return World.Get(x, y - 1, z) is not (BlockType.Water or BlockType.Lava or BlockType.Bog or BlockType.Crust or BlockType.Quicksand or BlockType.Scree or BlockType.LooseRock);
     }
 
+    // True if column (x, z) is nearer than WildGap to a herd of wild game.
+    private bool NearHerd(int x, int z)
+    {
+        foreach (var herd in _herds)
+            if (IntMath.Distance(x, z, herd.X, herd.Z) < WildGap) return true;
+        return false;
+    }
+
     /// <summary>True if column (x, z) is <see cref="WildStartGap"/> from every start and <see cref="WildGap"/> from every lair and town on the land.</summary>
     private bool WildGapsFit(int x, int z)
     {
@@ -738,6 +851,8 @@ public sealed class MonsterSystem
             if (id > 0) lair.PackIds.Add(id);
         }
         if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
+        if (def.Raid is { } raid) lair.NextRaid = Math.Max(_sim.Tick + raid.EveryTicks, raid.FirstTicks);
+        if (def.Rampage is { } rampage) StartRampage(lair, rampage);
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -863,6 +978,8 @@ public sealed class MonsterSystem
                 if (lair.Monster.Lair!.Ambush > 0) LieInWait(lair);
                 if (!lair.Cleared && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
                 if (!lair.Cleared && lair.NextSpread > 0 && tick >= lair.NextSpread) Spread(lair);
+                if (lair.NextRaid > 0 && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Raid(lair);
+                if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
@@ -1099,15 +1216,19 @@ public sealed class MonsterSystem
     {
         lair.Cleared = true;
         lair.ClearedBy = lair.Totem != 0 ? lair.TotemHitBy : lair.LastBeatenBy;
+        // No more raids: those out now are plain guards again, and keep what they carry till they fall (see Raid).
+        lair.NextRaid = 0;
+        lair.RaiderIds.Clear();
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
         if (p < 0 || p == Simulation.WildPlayer) return;
-        var reward = lair.Monster.Lair!.Reward;
+        var reward = WithHoard(lair);
         if (!Economy.Faction(p).TamesMonsters && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
             foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
             lair.Spoils = reward;
+            Array.Clear(lair.Hoard);
         }
         _sim.Events.LairCleared(p, lair);
     }
@@ -1120,6 +1241,10 @@ public sealed class MonsterSystem
     {
         var u = U;
         var def = lair.Monster.Lair!;
+        // A pack that hunts by night sleeps by day and hunts by night (see MonsterSystem.Night.cs).
+        if (def.Hunt > 0 && KeepHours(lair)) return;
+        // A roaming boss out on a rampage goes where the rampage drives it (see MonsterSystem.Rampage.cs), not home.
+        if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet
@@ -1128,6 +1253,8 @@ public sealed class MonsterSystem
         for (int k = 0; k < lair.PackIds.Count; k++)
         {
             int id = lair.PackIds[k];
+            // Out on a raid: the raid drives it (see Raid), not the leash.
+            if (lair.RaiderIds.Count > 0 && lair.RaiderIds.Contains(id)) continue;
             int i = u.IndexOf(id);
             Fix64 d2 = Distance2(i, lair);
             bool goingHome = u.Order[i] == UnitOrder.Move && !u.FightsOnTheWay(i)
@@ -1334,7 +1461,10 @@ public sealed class MonsterSystem
             && Economy.NearestStorage(player, U.X[i].FloorToInt(), U.Z[i].FloorToInt()) is { } store)
             foreach (var g in bounty) store.Stock[(int)g.Good] += g.Amount;
         foreach (var lair in _lairs)
+        {
             if (!lair.Cleared && lair.PackIds.Contains(id)) lair.LastBeatenBy = player;
+            if (lair.LoadList.Count > 0) TakeBack(lair, i, player);
+        }
     }
 
     /// <summary>True if the blow that kills unit <paramref name="dead"/> beats it instead: it is a wild monster and the killer's faction tames monsters.</summary>

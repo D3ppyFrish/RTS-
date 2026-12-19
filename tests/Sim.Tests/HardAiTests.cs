@@ -203,6 +203,36 @@ public class HardAiTests
     }
 
     [Fact]
+    public void AScoutWithNoWayToTheGuessDoesNotKeepTheWaveAtHome()
+    {
+        // The point across the map from Hard's town hall, its first guess at where player 1's stands, is well out in a
+        // deep lake, further than a rider sees from the shore. Hard's scout, sent for a look before the wave sets out,
+        // stops on the shore and gives the place up: that is all the look it gets, and the wave sets out rather than
+        // wait at home while the scout tries ground it cannot reach. (Player 1's town is by the lake, out of sight.)
+        var w = TestWorlds.Flat(192, 16, 192, Ground);
+        TestWorlds.Box(w, 150, 1, 60, 191, Ground, 116, BlockType.Water);
+        var sim = TestWorlds.Sim(w);
+        sim.Map.Starts.Add(new StartArea(0, 20, Ground + 1, 96));
+        sim.Map.Starts.Add(new StartArea(1, 140, Ground + 1, 170));
+        sim.PlaceStartingBuildings();
+        sim.Fog = true;
+        int rider = sim.SpawnUnit(0, "rider", 24, 104);
+        for (int k = 0; k < 19; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var players = new[] { ai };
+        Play(sim, players, () => false, 60 * Tps);
+        Assert.Equal(0, ai.Waves);
+        for (int k = 0; k < 24; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 110 + k / 10);
+        Assert.True(Play(sim, players, () => ai.Scout == rider, 10 * Tps), "the scout to set out");
+        Assert.True(Play(sim, players, () => ai.Waves == 1, 4 * 60 * Tps), "the wave to set out");
+        Assert.False(ai.KnowsEnemyHall);
+        var texts = ai.Journal.Select(j => j.Text).ToList();
+        int gaveUp = texts.FindIndex(t => t.Contains("gives the place up")), sent = texts.FindIndex(t => t.StartsWith("sends a wave of"));
+        Assert.True(gaveUp >= 0 && gaveUp < sent, "the wave sets out once the scout has given its place up");
+        Assert.Equal(1, texts.Count(t => t.Contains("gives the place up")));
+    }
+
+    [Fact]
     public void AWaveWithNothingItKnowsOfToGoForSearchesUntilItFindsTheEnemy()
     {
         // No rider to scout with, and the enemy town hall is thirty columns off the guess: the wave goes to
@@ -706,7 +736,8 @@ public class HardAiTests
         // Enemies come at the wall below them: the spearmen go out to meet them, the archers shoot from where they stand.
         int az = u.Z[u.IndexOf(archers[0])].FloorToInt();
         var raiders = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(1, "spearman", x1 + 8, az - 2 + k)).ToArray();
-        Assert.True(Play(sim, players, () => raiders.All(id => !u.Exists(id)), 120 * Tps), "the raiders to be beaten");
+        // Beaten: dead, or broken and running (the archers' focused fire breaks them).
+        Assert.True(Play(sim, players, () => raiders.All(id => !u.Exists(id) || u.Rout[u.IndexOf(id)] > 0), 120 * Tps), "the raiders to be beaten");
         Assert.Contains(ai.Journal, j => j.Text.StartsWith("defends its town"));
         Assert.All(archers.Where(u.Exists), id => Assert.True(OnWall(id), "an archer came down to fight"));
         Assert.True(archers.Count(u.Exists) >= 5);

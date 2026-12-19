@@ -247,6 +247,20 @@ public class GovernorModeTests
     }
 
     [Fact]
+    public void AMonsterDenIsNoEnemyTownToWallAgainst()
+    {
+        var (sim, hall, cx, cz) = Town(AutomationSystem.ThreatWorkers);
+        Place(sim, 0, "storehouse", cx - 3, cz - 20);
+        for (int k = 0; k < 4; k++) Place(sim, 0, "house", cx - 22 + 6 * k, cz + 14);
+        var lair = sim.Monsters.Place(sim.Content.Unit("gnoll"), 112, 62)!; // a gnoll camp east of the town, in sight with no fog
+        Assert.Contains(sim.Buildings.All, b => b.Id == lair.Totem && b.Owner == Simulation.WildPlayer);
+        sim.Schedule(0, new GovernCommand(0, hall.Id, GovernorFocus.Growth));
+        sim.Run(6 * 60 * Tps);
+        Assert.Empty(Of(sim, BuildingKind.ListeningPost));
+        Assert.DoesNotContain(sim.Buildings.All, b => b.Owner == 0 && b.Def.IsWall);
+    }
+
+    [Fact]
     public void ZonesModeGamesReplayTheSame()
     {
         (Simulation, List<(long, Command)>) Play(List<(long, Command)>? replay)

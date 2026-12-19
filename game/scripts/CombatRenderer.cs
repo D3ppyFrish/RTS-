@@ -7,10 +7,10 @@ using Rts.Sim.Units;
 namespace Rts.Game;
 
 /// <summary>
-/// Draws the fighting: a health bar over every hurt or selected unit and every damaged building, arrows
-/// and blasts in flight and the flash of blows (from <see cref="CombatSystem.Shots"/>), a white ring
-/// under units that have broken and are running away, and a wider gold ring under your units that wait
-/// for a choice: those that can evolve (see <see cref="EvolutionSystem"/>) and the monsters you beat (see
+/// Draws the fighting: a health bar over every hurt or selected unit and every damaged building, what flies
+/// and what a hit throws up (from <see cref="CombatSystem.Shots"/>; the looks are in CombatRenderer.Effects.cs),
+/// a white ring under units that have broken and are running away, and a wider gold ring under your units that
+/// wait for a choice: those that can evolve (see <see cref="EvolutionSystem"/>) and the monsters you beat (see
 /// <see cref="MonsterSystem"/>). Bars face the camera.
 /// </summary>
 public partial class CombatRenderer : Node3D
@@ -23,17 +23,15 @@ public partial class CombatRenderer : Node3D
     private static readonly Color Dying = new(0.95f, 0.25f, 0.2f);
     private static readonly Color Arrow = new(0.95f, 0.9f, 0.75f);
     private static readonly Color Silk = new(0.92f, 0.92f, 0.9f);
-    private static readonly Color Blast = new(0.75f, 0.45f, 1f);
-    // A stone dropped through a gate's murder holes, and the dust where it lands.
+    // A stone dropped through a gate's murder holes.
     private static readonly Color Stone = new(0.55f, 0.53f, 0.5f);
-    private static readonly Color Dust = new(0.72f, 0.66f, 0.56f, 0.8f);
     private static readonly Color Blow = new(1f, 1f, 0.8f);
     private static readonly Color Routing = new(0.95f, 0.95f, 0.95f);
     private static readonly Color Evolvable = new(1f, 0.78f, 0.2f);
 
-    /// <summary>Ticks an arrow and a blast take to fly, and that a blast's burst and a blow's flash last.</summary>
+    /// <summary>Ticks an arrow, a spell or a boulder, and a stone dropped from a gate take to fly (see <see cref="Flight"/>).</summary>
     public const float ArrowTicks = 4;
-    private const float BlastTicks = 6, BurstTicks = 3, FlashTicks = 2, DropTicks = 5, SparkTicks = 3;
+    private const float BlastTicks = 6, DropTicks = 5;
     /// <summary>The sparks off a shield that stops a hit.</summary>
     private static readonly Color Spark = new(1f, 0.85f, 0.4f);
 
@@ -90,15 +88,16 @@ public partial class CombatRenderer : Node3D
         _material = new ShaderMaterial { Shader = shader };
         var worldBox = new Aabb(new Vector3(-8, -8, -8),
             new Vector3(sim.World.SizeX + 16, sim.World.SizeY + 16, sim.World.SizeZ + 16) * ChunkMesher.BlockSize);
-        Batch Make(Mesh mesh)
+        InitEffects(worldBox);
+        Batch Make(Mesh mesh, ShaderMaterial? material = null)
         {
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh };
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _material, CustomAabb = worldBox, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material ?? _material, CustomAabb = worldBox, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             return new Batch { Mesh = mm };
         }
         _bars = Make(Quad());
         _fills = Make(Quad());
-        _shots = Make(new BoxMesh { Size = Vector3.One });
+        _shots = Make(new BoxMesh { Size = Vector3.One }, _solidMaterial);
         _rings = Make(SelectionRenderer.Ring(0.32f, 0.42f, 24));
         _ready = Make(SelectionRenderer.Ring(0.47f, 0.55f, 32)); // outside the selection ring, so both show
     }
@@ -147,53 +146,7 @@ public partial class CombatRenderer : Node3D
             Bar(top, Math.Max(2f, b.Def.SizeX * 0.8f) * bs, 0.22f * bs, (float)b.Health / b.MaxHealth, right, up, back);
         }
 
-        long now = _sim.Tick - 1; // the tick that last ran
-        foreach (var shot in _sim.Combat.Shots)
-        {
-            if (!_fog.Sees(shot.FromX.FloorToInt(), shot.FromZ.FloorToInt()) && !_fog.Sees(shot.ToX.FloorToInt(), shot.ToZ.FloorToInt())) continue;
-            float age = now - shot.Tick + alpha;
-            var from = new Vector3(shot.FromX.ToFloat(), shot.FromY + 1.3f, shot.FromZ.ToFloat()) * bs;
-            var to = new Vector3(shot.ToX.ToFloat(), shot.ToY + 1f, shot.ToZ.ToFloat()) * bs;
-            if (shot.Dropped)
-            {
-                // Straight down out of the gate's roof, faster as it falls, and a puff of dust where it lands.
-                if (age < DropTicks)
-                {
-                    float t = age / DropTicks;
-                    Cube(from.Lerp(to, t * t), 0.55f * bs, Stone);
-                }
-                else if (age < DropTicks + BurstTicks)
-                    Cube(to, Mathf.Lerp(0.6f, 1.6f, (age - DropTicks) / BurstTicks) * bs, Dust);
-                continue;
-            }
-            if (!shot.Ranged)
-            {
-                if (shot.Blocked) Sparks(from, to, age, shot.Tick);
-                else if (age < FlashTicks) Cube(from.Lerp(to, 0.7f), 0.45f * bs * (1 - age / FlashTicks / 2), Blow);
-                continue;
-            }
-            // An arrow a shield stopped glances off it in sparks.
-            if (shot.Blocked && !shot.Splash && age >= ArrowTicks) Sparks(from, to, age - ArrowTicks, shot.Tick);
-            float flight = shot.Splash ? BlastTicks : ArrowTicks;
-            if (age < flight)
-            {
-                // Along a shallow arc, pointing the way it flies.
-                float t = age / flight, h = 0.08f * from.DistanceTo(to);
-                var p = from.Lerp(to, t) + new Vector3(0, 4 * h * t * (1 - t), 0);
-                var dir = to - from + new Vector3(0, 4 * h * (1 - 2 * t), 0);
-                if (shot.Splash) Cube(p, 0.5f * bs, Blast);
-                else if (shot.Web) Cube(p, 0.35f * bs, Silk); // a gob of web
-                else Stick(p, dir, 1.4f * bs, 0.14f * bs, Arrow);
-            }
-            else if (shot.Web && age < flight + BurstTicks)
-            {
-                Cube(to, Mathf.Lerp(0.6f, 1.4f, (age - flight) / BurstTicks) * bs, Silk); // the web bursting over its mark
-            }
-            else if (shot.Splash && age < flight + BurstTicks)
-            {
-                Cube(to, Mathf.Lerp(0.8f, 2.2f, (age - flight) / BurstTicks) * bs, Blast);
-            }
-        }
+        DrawEffects(alpha);
 
         _bars.Upload();
         _fills.Upload();
@@ -211,28 +164,6 @@ public partial class CombatRenderer : Node3D
         var color = f > 0.6f ? Healthy : f > 0.3f ? Hurt : Dying;
         var fill = p - right * (width * (1 - f) / 2) + back * 0.01f;
         _fills.Add(right * (width * f), up * height, back, fill, color);
-    }
-
-    /// <summary>
-    /// Sparks off the shield of the unit at <paramref name="to"/> struck from <paramref name="from"/>, <paramref name="age"/>
-    /// ticks after the hit: a bright flash on the shield's face and a few sparks flying off it, scattering and shrinking.
-    /// </summary>
-    private void Sparks(Vector3 from, Vector3 to, float age, long seed)
-    {
-        if (age < 0 || age >= SparkTicks) return;
-        float bs = ChunkMesher.BlockSize, t = age / SparkTicks;
-        var dir = to - from;
-        dir.Y = 0;
-        dir = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector3.Forward;
-        var side = dir.Cross(Vector3.Up);
-        var face = to - dir * 0.4f * bs + Vector3.Up * 0.15f * bs; // the shield's face, in front of the struck unit
-        if (age < 1.2f) Cube(face, 0.3f * bs * (1 - age / 1.2f), Colors.White);
-        for (int k = 0; k < 5; k++)
-        {
-            float a = (seed * 7 + k * 13) % 11 / 11f - 0.5f, b = (seed * 3 + k * 5) % 7 / 7f;
-            var fly = (-dir * 0.6f + side * a * 1.4f + Vector3.Up * (0.3f + b)) * bs;
-            Cube(face + fly * t * 1.6f - Vector3.Up * 0.5f * bs * t * t, 0.12f * bs * (1 - t), Spark);
-        }
     }
 
     private void Cube(Vector3 p, float size, Color c) =>

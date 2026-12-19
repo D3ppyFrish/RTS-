@@ -261,6 +261,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.EnemyTownHallDestroyed => ("You destroyed an enemy town hall", GoodColour),
             GameEventKind.EnemyTownHallTaken => ("You captured an enemy town hall", GoodColour),
             GameEventKind.TownConquered => ($"The {Lower(content.CityStates[e.Def].Name)} is yours", GoodColour),
+            GameEventKind.BoatTaken => ($"Your boarders took an enemy {Lower(content.Units[e.Def].Name)}", GoodColour),
+            GameEventKind.BoatLost => ($"Your {Lower(content.Units[e.Def].Name)} was taken by boarders", AttackColour),
             GameEventKind.TownLost => ($"Your {Lower(content.CityStates[e.Def].Name)} was taken", AttackColour),
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),
@@ -307,6 +309,8 @@ public partial class Alerts : VBoxContainer
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
+            GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
+            GameEventKind.LairRaid => ($"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),

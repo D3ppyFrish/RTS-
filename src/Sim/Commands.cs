@@ -524,6 +524,12 @@ public sealed record ArmyCallCommand(int PlayerId, int Army, Units.ArmyCall Call
 /// </summary>
 public sealed record ArmyRallyCommand(int PlayerId, int Building, int Army) : Command(PlayerId);
 
+/// <summary>
+/// Keeps the player's army up to strength (issue #444), or stops: on records how many soldiers of each kind it has, and the
+/// buildings rallied to it then train its losses again, in kind (see <see cref="Units.ArmySystem"/>).
+/// </summary>
+public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {
@@ -1043,6 +1049,17 @@ public sealed record SandboxClearCommand(int PlayerId, int X, int Z, int Radius)
 public sealed record BoardCommand(int PlayerId, int[] Units, int Boat) : UnitsCommand(PlayerId, Units)
 {
     public bool Equals(BoardCommand? other) => base.Equals(other) && Boat == other!.Boat;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boat);
+}
+
+/// <summary>
+/// The player's boats with seats among the units grapple the enemy boat <see cref="Boat"/> (see BoatSystem.Grapple.cs):
+/// each sails alongside it, throws its grapples and holds it fast, and its melee soldiers aboard cross over to fight
+/// its crew on its deck and take it. Other units, and boats with no seats, ignore it.
+/// </summary>
+public sealed record GrappleCommand(int PlayerId, int[] Units, int Boat) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(GrappleCommand? other) => base.Equals(other) && Boat == other!.Boat;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boat);
 }
 

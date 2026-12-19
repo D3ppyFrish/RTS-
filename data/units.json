@@ -94,6 +94,16 @@
 // near the den that can take that form (one with "fromDen") take it, and { "relic": id } has the nearest
 // fighting unit near it without a relic take up that relic (relics.json). Two factions can share a prize.
 // Without prizes, a cleared lair leaves no den.
+// hunt (optional, blocks, needs biome; the werewolves) makes the pack keep the hours of the moon, with day and night on:
+// by day it sleeps at its den and wakes only when one of it is hurt; by night it hunts any unit out of the light up to
+// hunt blocks from the den (more than its leash), breaking off from quarry that steps into the light. A lair that hunts
+// does not lurk, roam or raid.
+// rampage (optional, needs biome; the hydra) makes the monster a roaming boss, count of them on a map whatever its size,
+// placed after every other lair: it sleeps at its den until first (seconds), then marches on a player's storage (the
+// one nearest its den, then each player's in turn), fighting whatever it meets, smashes the town's buildings for stay
+// seconds, and goes home to rest for rest seconds before the next. A march longer than give seconds is given up. Each
+// of the pack bears relic (relics.json, optional) and drops it where it falls. It does not lurk, roam, raid, hunt,
+// grow, spread or keep a totem, pass or cave.
 // ride (optional) says which unit can climb on a beaten monster (rider) and what it becomes (becomes); a
 // recruited monster fights for its new owner as it is. tracksBlood (optional)
 // makes a wild monster follow a fresh blood trail it finds to the bleeding unit, well past its leash.
@@ -352,6 +362,44 @@
       "grow": 20, "growTo": 5,
       "prizes": { "orcs": { "relic": "queens_sting" }, "settlers": { "relic": "queens_sting" } } } },
 
+  // Gnolls: hyena-headed raiders in war camps out in the grassland, round a totem of hides and skulls that takes in a
+  // new gnoll every "grow" seconds while it stands. A camp more than "party" strong sends that many at the nearest town's
+  // storage every "every" seconds from the "first" on (see "raid" on a lair): each gnoll that gets there carries off up to
+  // "carry" of the good it holds most of, and the camp hoards it, so whoever knocks the camp down takes it back. First
+  // guesses for playtesting.
+  { "id": "gnoll", "name": "Gnoll", "role": "monster",
+    "description": "A lean, hyena-headed raider with a spotted hide and a barbed flail, living in war camps out in the grassland. Once a camp is more than four strong it sends four at the nearest town every five minutes: they cut down whoever is in the way, snatch an armful from the storehouse and run home with it. Kill a laden gnoll to get its load back; knock the camp's totem down to stop the raids and take back all it hoarded.",
+    "speed": 6, "hp": 120, "model": "gnoll", "damage": 10, "attackTime": 1.1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "torso": 1 },
+    "lair": { "lore": "The totem of hides and skulls topples and the last of the pack scatters yipping into the long grass. The camp is a ring of lean-tos round a fire pit of cracked bones, and heaped behind them is everything the raiders carried off: sacks of grain, bundles of timber, stone and coin, tossed together with no thought of who it belonged to. On top of the heap lies the packlord's flail.",
+      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp",
+      "grow": 60, "growTo": 7,
+      "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
+      "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
+
+  // Werewolves: a pack of three dens deep in the forests. By day it sleeps at its den and wakes only when hurt; by night
+  // (not at dawn or dusk) it hunts whoever stands out of the light within "hunt" blocks of the den, and shuns the light:
+  // lanterns and lit buildings keep a town safe. Their wounds close by night. First guesses for playtesting.
+  { "id": "werewolf", "name": "Werewolf", "role": "monster",
+    "description": "A hulking wolf that walks like a man, grey-furred with silver eyes, denning in threes deep in the forests. By day the pack sleeps at its den and wakes only when one of it is hurt, so a den can be crept up on in daylight. By night it hunts anyone out of the light up to 80 blocks from the den, but shuns the light: woodcutters out in the dark woods are its prey, and lanterns and lit buildings keep them safe. Its wounds close by night. Whoever clears a den takes up the moonfang.",
+    "speed": 7, "hp": 160, "model": "werewolf", "damage": 14, "attackTime": 1, "range": 1.5, "sight": 12,
+    "attack": "slash", "body": "beast", "armor": { "body": 1 }, "regen": 3, "nightRegen": true, "tracksBlood": true,
+    "lair": { "lore": "The last of the pack falls, and as the light touches it the grey fur seems thinner, the shape under it almost a man's. Their den is a hollow under the roots of an old oak, strewn with the packs and purses of travellers who walked the forest road after dark. On a cord among the bones hangs a fang that gleams like silver.",
+      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1,
+      "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
+
+  // The hydra: the map's roaming boss. It sleeps in its swamp until the twentieth minute, then crosses the map to each
+  // player's town in turn, fighting whatever it meets, smashes the town for a minute and goes home to rest. Its three
+  // heads bite whoever stands round its target. Whoever kills it takes its gold and the hydra scale it drops.
+  // First guesses for playtesting.
+  { "id": "hydra", "name": "Hydra", "role": "monster",
+    "description": "A three-headed swamp serpent the size of a house, scaled green and gold. It sleeps in its swamp until the twentieth minute, then wakes and crosses the map to each player's town in turn, fighting every army in its way and smashing the buildings round the storage it makes for, before it goes home to rest and heal. Its three heads bite whoever stands round what it strikes. Whoever kills it takes the hoard of its swamp and the hydra scale it drops.",
+    "speed": 4, "hp": 2400, "model": "hydra", "damage": 32, "attackTime": 1.25, "range": 2.5, "sight": 12, "splash": 2,
+    "attack": "pierce", "body": "beast", "armor": { "body": 3 },
+    "lair": { "lore": "The last head sinks into the mud and the hydra is still at last. Its wallow in the reeds is ringed with the wreckage of the towns it walked through: a cart wheel, a bell, shields of every colour, and gold, sunk in the silt where it slept on it.",
+      "pack": 1, "guard": 12, "leash": 20, "reward": { "gold": 400, "food": 200, "iron": 100 }, "biome": "swamp", "count": 1,
+      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } } },
+
   // The dark power's corrupted beasts: broods of them claw up out of the Heartscar as it wakes (see the Awakening).
   { "id": "blight_hound", "name": "Blight hound", "role": "monster",
     "description": "A hound of the dark power, lean and black with ember eyes. Packs of them claw up out of the Heartscar from its first stirring and run down on the nearest town. Each one killed leaves a little crystal.",
@@ -428,7 +476,7 @@
   // A ship sails open water and carries units across it (role boat, "seats" in the data; the harbor concept art). It is
   // built at a dock on the shore, never sets foot on land, and does not fight; those it carries go down with it.
   { "id": "ship", "name": "Ship", "role": "boat",
-    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Bridges and ice stop it, and whoever is aboard goes down with it.",
+    "description": "A two-masted ship of planks and sailcloth, built at a dock. Right-click it with units selected and they walk aboard, 10 at most. Right-click water to sail; right-click land to sail to the nearest shore there and put them ashore. Archers aboard shoot from the deck. Right-click an enemy boat to grapple it: it is held fast and your melee soldiers aboard cross over to take it. Bridges and ice stop it, and whoever is aboard goes down with it.",
     "speed": 5, "hp": 260, "model": "ship", "seats": 10, "sight": 10, "machine": true, "cover": 50, "weakTo": { "boat": 100 },
     "armor": { "head": 3, "torso": 3, "arms": 3, "legs": 3 },
     "cost": { "food": 20, "wood": 60, "planks": 40 }, "trainTime": 30, "trainedAt": "dock", "start": false },
@@ -443,7 +491,7 @@
   // ships goods between its owner's docks, carries a few soldiers, and its deck crossbow raids other small boats,
   // taking half of what a boat it sinks was carrying. Boats take double from other boats' shots (weakTo boat). First guesses.
   { "id": "schooner", "name": "Schooner", "role": "boat", "model": "schooner",
-    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers. Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
+    "description": "A fast, narrow two-masted schooner with a deck crossbow, built at a dock. Light enough for the rivers and coast channels. Right-click another of your docks and it ships goods between the two, 40 a load, filling the Keep stocked rules of the storage by each dock from the storage by the other. Carries 4 soldiers, who board an enemy boat it grapples (right-click one). Its crossbow hits other boats twice as hard, and a boat it sinks gives up half its cargo into its hold.",
     "speed": 7, "hp": 140, "seats": 4, "carry": 40, "sight": 11, "machine": true, "cover": 25,
     "damage": 8, "attackTime": 1.5, "range": 7, "attack": "pierce", "weakTo": { "boat": 100 },
     "armor": { "head": 1, "torso": 1, "arms": 1, "legs": 1 },

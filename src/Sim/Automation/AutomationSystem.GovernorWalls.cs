@@ -221,7 +221,7 @@ public sealed partial class AutomationSystem
         long best = long.MaxValue;
         foreach (var b in Buildings.All)
         {
-            if (b.Owner < 0 || b.Owner >= Economy.PlayerCount || b.Planned || !_sim.Truces.Hostile(p, b.Owner)) continue;
+            if (b.Owner < 0 || b.Owner >= Economy.PlayerCount || b.Owner == Simulation.WildPlayer || b.Planned || !_sim.Truces.Hostile(p, b.Owner)) continue;
             int bx = b.X + b.Def.SizeX / 2, bz = b.Z + b.Def.SizeZ / 2;
             if (_sim.Vision.At(p, bx, bz) == Sight.Unseen) continue;
             long d = (long)(bx - cx) * (bx - cx) + (long)(bz - cz) * (bz - cz);

@@ -164,6 +164,7 @@ public static class ChunkMesher
     [ThreadStatic] private static LowPolyMesher.Triangles? _waterTris;
     [ThreadStatic] private static LowPolyMesher.Triangles? _plants;
     [ThreadStatic] private static BlockType[]? _treeless;
+    [ThreadStatic] private static BlockType[]? _cut;
 
     /// <summary>
     /// The low-poly look (see <see cref="ChunkRenderer.LowPoly"/>): the ground as one smoothed, faceted surface
@@ -182,7 +183,8 @@ public static class ChunkMesher
         waterTris.Clear();
         plants.Clear();
         bool horizon = lod == ChunkLod.Horizon;
-        // Buildings in fine voxels, with the trees and bushes drawn here taken out first.
+        // Buildings in fine voxels, with the trees and bushes drawn here taken out first, and timber walls,
+        // doors and roofs drawn low-poly (see LowPolyBuildings).
         var built = padded;
         if (LowPolyFoliage.On)
         {
@@ -190,8 +192,18 @@ public static class ChunkMesher
             for (int i = 0; i < padded.Length; i++)
                 built[i] = LowPolyFoliage.Replaces(padded[i]) ? BlockType.Air : padded[i];
         }
+        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
         if (!horizon && StructureMesher.HasStructures(built))
-            StructureMesher.Build(built, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
+        {
+            var voxels = built;
+            if (lowBuildings)
+            {
+                voxels = _cut ??= new BlockType[padded.Length];
+                LowPolyBuildings.Strip(built, voxels);
+            }
+            StructureMesher.Build(voxels, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
+        }
+        if (lowBuildings) LowPolyBuildings.Build(padded, cx, cy, cz, ground);
         LowPolyMesher.BuildGround(wide, cx, cy, cz, ground);
         LowPolyFoliage.BuildCover(padded, cx, cy, cz, plants, cover: lod <= ChunkLod.Near);
         LowPolyFoliage.BuildTrees(padded, cx, cy, cz, plants);

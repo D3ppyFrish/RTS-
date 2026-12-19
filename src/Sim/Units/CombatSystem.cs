@@ -17,6 +17,15 @@ public readonly record struct Shot(long Tick, int Attacker, Fix64 FromX, int Fro
     BodyPart? Part = null, int Damage = 0, bool Blocked = false, bool Dropped = false, bool Web = false, int Target = 0);
 
 /// <summary>
+/// A unit that died on <see cref="Tick"/>, for drawing it falling: its id, type and owner, where it stood, and who
+/// killed it (<see cref="Killer"/>, 0 for none) and from where (<see cref="FromX"/>, <see cref="FromZ"/>: the
+/// killer's position, or the dead unit's own if none), whether the killing hit was a shot from range, the part of
+/// the body it landed on (null if it bled to death or nothing struck it), and whether it bled out. Not part of the game state.
+/// </summary>
+public readonly record struct Fallen(long Tick, int Id, int Def, int Owner, Fix64 X, int Y, Fix64 Z, int Killer, Fix64 FromX, Fix64 FromZ,
+    bool Ranged, BodyPart? Part, bool Bled);
+
+/// <summary>
 /// Fighting, once per tick after the economy and before pathfinding and movement.
 ///
 /// A soldier that stands still fights the nearest enemy within its sight, or one that hits it; an attack
@@ -155,6 +164,7 @@ public sealed partial class CombatSystem
     private readonly List<Building> _homes = new();
     private bool _homesFound;
     private readonly List<Shot> _shots = new();
+    private readonly List<Fallen> _deaths = new();
     // Units each player has lost in fights, and enemy units each player's units have killed.
     private readonly List<int> _losses = new();
     private readonly List<int> _kills = new();
@@ -175,6 +185,12 @@ public sealed partial class CombatSystem
 
     /// <summary>The hits of the last <see cref="ShotTicks"/> ticks, oldest first, for drawing.</summary>
     public IReadOnlyList<Shot> Shots => _shots;
+
+    /// <summary>Ticks a death stays in <see cref="Deaths"/>.</summary>
+    public const int DeathTicks = 40;
+
+    /// <summary>The units that died in the last <see cref="DeathTicks"/> ticks, oldest first, for drawing them fall.</summary>
+    public IReadOnlyList<Fallen> Deaths => _deaths;
 
     /// <summary>Units the player has lost in fights.</summary>
     public int Losses(int player) => player >= 0 && player < _losses.Count ? _losses[player] : 0;
@@ -299,6 +315,9 @@ public sealed partial class CombatSystem
         int old = 0;
         while (old < _shots.Count && _shots[old].Tick <= tick - ShotTicks) old++;
         _shots.RemoveRange(0, old);
+        old = 0;
+        while (old < _deaths.Count && _deaths[old].Tick <= tick - DeathTicks) old++;
+        _deaths.RemoveRange(0, old);
 
         StepBleeding();
         StepPoison();
@@ -343,6 +362,8 @@ public sealed partial class CombatSystem
         StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
+        StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
+        MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
@@ -417,6 +438,8 @@ public sealed partial class CombatSystem
             return;
         }
         var def = Def(i);
+        // A healer hanging back walks behind the most hurt ally it sees (CombatSystem.BackLine.cs).
+        if (Tend(i, def)) return;
         if (!def.CanAttack) return;
         if (u.Job[i] != UnitJob.None)
         {
@@ -463,6 +486,11 @@ public sealed partial class CombatSystem
         {
             // Holding its ground: it waits for the enemy to come within reach (or a clear line) and never chases.
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
+        }
+        else if (HangsBack(i, def))
+        {
+            // A healer keeps out of the fighting: it stops where it is, behind the line (CombatSystem.BackLine.cs).
+            if (u.Order[i] != UnitOrder.Idle) Halt(i);
         }
         else
         {
@@ -880,6 +908,8 @@ public sealed partial class CombatSystem
         else
         {
             (gx, gz, gy) = (u.X[t].FloorToInt(), u.Z[t].FloorToInt(), u.Y[t]);
+            // A rider going for the enemy's archers rides round the soldiers in its way (CombatSystem.Tactics.cs).
+            if (FlankGoal(i, t, out int fx, out int fz)) (gx, gz, gy) = _sim.StandingGoal(fx, fz, u.Y[i]);
         }
         u.Order[i] = UnitOrder.Chase;
         u.OrderX[i] = gx;
@@ -1468,6 +1498,7 @@ public sealed partial class CombatSystem
             }
             // The nearest blow of the tick, or for a unit that bled to death, whoever cut it. Still there: the dead are removed below.
             int killer = u.IndexOf(_hitBy[d] != 0 ? _hitBy[d] : u.Cutter[d]);
+            NoteDeath(d, killer);
             int trophy = TrophyOf(d, killer); // the Orcs' Grisly trophies (CombatSystem.Trophies.cs)
             if (trophy > 0) TrophiesTaken++;
             Mourn(d, trophy);
@@ -1510,8 +1541,23 @@ public sealed partial class CombatSystem
                 u.RemoveAt(_dead[k]);
             }
         foreach (var (id, player) in _tamed) monsters.Subdue(u.IndexOf(id), player);
+        // A beaten monster that is tamed lives on, on its new side: it did not die.
+        if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
         return true;
+    }
+
+    /// <summary>Notes unit d's death at the hands of unit <paramref name="killer"/> (an index, or -1), for drawing (<see cref="Deaths"/>).</summary>
+    private void NoteDeath(int d, int killer)
+    {
+        var u = U;
+        int id = u.Id[d];
+        Shot? blow = null;
+        for (int k = _shots.Count - 1; k >= 0 && _shots[k].Tick == _sim.Tick; k--)
+            if (_shots[k].Target == id && !_shots[k].Blocked) { blow = _shots[k]; break; }
+        bool bled = _pending[d] == 0;
+        _deaths.Add(new Fallen(_sim.Tick, id, u.Def[d], u.Owner[d], u.X[d], u.Y[d], u.Z[d], killer >= 0 ? u.Id[killer] : 0,
+            killer >= 0 ? u.X[killer] : u.X[d], killer >= 0 ? u.Z[killer] : u.Z[d], blow?.Ranged ?? false, bled ? null : blow?.Part, bled));
     }
 
     private bool Tamed(int id)

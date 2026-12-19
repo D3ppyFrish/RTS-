@@ -49,6 +49,19 @@ public static class LowPolyMesher
     /// <summary>How far below the top of its block the water's surface lies (blocks), so its waves do not poke through the shore.</summary>
     public const float WaterDrop = 0.1f;
 
+    /// <summary>
+    /// How far (blocks) the smoothed ground drawn at (x, z) swells above or sinks below where the rules have flat
+    /// ground: near enough for laying a mark on it (a ring, a splash), not exact beside a cliff or a building.
+    /// </summary>
+    public static float SwellAt(float x, float z)
+    {
+        int ix = Mathf.FloorToInt(x), iz = Mathf.FloorToInt(z);
+        float fx = x - ix, fz = z - iz;
+        // The vertex at whole (x, z) belongs to the cell one down from it.
+        static float At(int cx, int cz) => (Noise(cx - 1, cz - 1, SwellSize, 0x1234u) - 0.5f) * 2f * JitterY;
+        return Mathf.Lerp(Mathf.Lerp(At(ix, iz), At(ix + 1, iz), fx), Mathf.Lerp(At(ix, iz + 1), At(ix + 1, iz + 1), fx), fz);
+    }
+
     [ThreadStatic] private static bool[]? _solid;
     [ThreadStatic] private static bool[]? _pinned;
     [ThreadStatic] private static Vector3[]? _cell;

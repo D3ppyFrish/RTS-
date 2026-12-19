@@ -41,6 +41,8 @@ namespace Rts.Game;
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
+///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
+///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
@@ -375,6 +377,30 @@ public sealed class InputScript
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
             }
+            case "board":
+            {
+                // board OWNER: that player's units that are not boats and not aboard walk aboard their newest boat with seats
+                // within 16 columns of it (a scripted crew for another side's ship, for boarding-action scenes).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int owner = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                var u = sim.Units;
+                int boat = 0;
+                var crew = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < u.Count; i++)
+                {
+                    if (u.Owner[i] != owner) continue;
+                    var def = sim.Content.Units[u.Def[i]];
+                    if (def.IsBoat) { if (def.Seats > 0) boat = u.Id[i]; }
+                    else if (u.Aboard[i] == 0 && def.CanAttack) crew.Add(u.Id[i]);
+                }
+                int b = u.IndexOf(boat);
+                if (b >= 0)
+                    crew.RemoveAll(id => u.IndexOf(id) is var c && Rts.Sim.Fix64.Abs(u.X[c] - u.X[b]) + Rts.Sim.Fix64.Abs(u.Z[c] - u.Z[b]) > Rts.Sim.Fix64.FromInt(16));
+                if (boat == 0 || crew.Count == 0) GD.PrintErr($"Input script: no boat or no crew for player {owner} to board");
+                else sim.Schedule(sim.Tick, new BoardCommand(owner, crew.ToArray(), boat));
+                return true;
+            }
             case "tree":
             {
                 var sim = main.Sim;
@@ -418,6 +444,12 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lab":
+                // lab YAW PITCH DISTANCE [SLOT [HEIGHT]]: the camera on the lab's row (--lab), see Main.LookAtLab.
+                main.LookAtLab(Float(parts[1]), Float(parts[2]), Float(parts[3]), parts.Length > 4 ? Float(parts[4]) : -1f,
+                    parts.Length > 5 ? Float(parts[5]) : 0.5f);
+                _waitFrames = 2;
+                return false;
             case "shot":
                 _pendingShot = parts.Length > 1 ? parts[1] : main.ScreenshotPath ?? "user://shot.png";
                 _waitFrames = ShotFrames;

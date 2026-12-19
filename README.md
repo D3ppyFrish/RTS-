@@ -115,7 +115,13 @@ behind yours, since the start has more people than room; `--raid=N` sends N enem
 those nearest your start (to try out rebuild orders, see [Automation](docs/rules.md#automation)). `--great-work` puts your faction's great work, finished, in the deep caves' chamber nearest your start, its clock running (see [Ascendancy and great works](docs/rules.md#ascendancy-and-great-works)). `--units=N` instead spawns N of your units
 around the camera focus (all on one side, so they walk rather than fight), and `--battle=N` sets two
 armies of N soldiers each facing each other at the camera focus, with an enemy house nearby (both sides
-have 500 mana, so the mages can cast).
+have 500 mana, so the mages can cast; each side fields its own faction's soldiers, so
+`--battle=24 --factions=dwarves,reptilians` is a battle of those two). `--duels=A:B,C:D:N` is a shooting range
+for looking at one kind of strike at a time: for each pair, unit A of yours on the west and unit B of the
+enemy's east of it, as far off as A reaches less one (3 to 10 columns, or N; one column for a unit that
+fights close up), B holding its ground when A shoots; the pairs stand in lanes 4 columns apart going south
+from the camera focus (units that fight close up in neighbouring lanes go for each other, so give those a
+run each).
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
@@ -346,7 +352,11 @@ PNGs and each script's output (`logs/`) as the `ui-screenshots-...` artifact, on
 `scripts/ci-ui-shard.sh` runs a shard: three scripts at a time (`UI_SCRIPT_JOBS`), each with its own Godot user
 folder and a time limit. A script with a `# CI: alone` line in its header (the ones that play a networked match
 across several game windows) runs after the others with the runner to itself. A script that failed is run once
-more, alone: one that then passes is reported as flaky, not as a failure. `UI_SCRIPT_JOBS=3
+more, alone: one that then passes is reported as flaky, not as a failure. The scripts keep only the lines of a
+game's output that they check, so after the output of a try that failed the runner prints what its game runs last
+wrote to their error streams (a crash's backtrace), the end of the game's own log (`user://logs/godot.log`) and the
+machine's memory, and keeps those logs whole in `logs/NAME.N.game`: a flaky warning names the first try's exit code,
+and 134 is the game crashing. `UI_SCRIPT_JOBS=3
 scripts/ci-ui-shard.sh OUT_DIR --shard 3/8` runs a shard as CI does, and `scripts/ci-ui-shard.sh --list 3/8` says
 which scripts are in it. A new `scripts/ui-*.sh` is picked up by CI automatically; put a `# CI: skip` line in its
 header to leave it out.
@@ -471,6 +481,21 @@ ground steps up a quarter of a metre where half-size blocks give way to whole on
 To run any script that starts the game with other flags, pass them in `RTS_ARGS` (space-separated; the
 command line wins): `RTS_ARGS=--terrain=blocks scripts/ui-dig-screenshots.sh`.
 
+### Low-poly buildings
+
+With the low-poly ground, the town's common building blocks are drawn low-poly too (`LowPolyBuildings`):
+timber walls (`planks`), doors, and thatch and tiled roofs (`thatch`, `roof_tile`) become a few flat-shaded
+faces each instead of fine voxels. The stepped roof the rules lay is drawn as true slopes: each top corner of
+a roof block is high where roof goes on above it or runs on level all round it, and low otherwise, and the
+top is split along the odd corner out so hips and ridges fold the right way; the bottom course overhangs the
+walls with a soffit under it. Timber walls get boards in three shades, corner posts, a post every other
+block, a sill and a top beam, and on the outside (not facing a room's floor) windows set back with shutters
+and glass that lights up at night. Doors are planks set back in a timber frame with iron bands. It is a look
+only, block by block, so a building still goes up course by course and is knocked apart block by block.
+Stone, walls, gates, towers, chimneys, ghosts and falling blocks keep the fine-voxel look for now.
+`--buildings=voxel` brings it back for these blocks too; `scripts/ui-lowpoly-buildings-screenshots.sh`
+(with `LOOK=voxel` for the old look) photographs a row of houses by day and night.
+
 ### Detail prototype
 
 A prototype of finer buildings and units, to see how close the game can get to the moodboard's
@@ -484,6 +509,32 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the attack cooldown). Each part is a MultiMesh, so any crowd is 18 draw calls; only units within
   `--detail-distance` (40 m) of the camera are drawn this way, the rest with their usual model. On by
   default; `--detail=off` or F7 turns them off.
+- **Rigged units** (`Sculpted.Rigged`, `DetailedUnits.Skeleton`): a low-poly unit with a rig file beside its meshes
+  (`game/models/lowpoly/NAME.rig.gz`) has bones: hips, chest and head, each arm as upper arm, forearm and hand
+  (with what it holds), each leg as thigh and shin, and its skin bends at the joints rather than opening.
+  `scripts/rig-lowpoly.py NAME` makes the file from the model's shape alone (needs numpy and scipy; `--all` for
+  every model without one, `--map=OUT.png` to draw each part in its own colour, with Pillow); run it again whenever
+  a model is made again, and list a model that does not stand like a person in `Unlimbed` (`Sculpted.Limbs.cs`)
+  instead. A rigged unit is moved by where things go, not by joint angles: each motion says where the hands and
+  the weapon's point are, where the feet stand and how the hips, chest and head are turned, the pose follows that
+  on springs, and the elbows and knees are worked out from it. So feet stay planted through a lunge, a sword's
+  point leads its cut, a shield comes up square, legs go round as fast as the ground goes by (a walk becoming a
+  run with speed), and nothing snaps from one pose to the next. A swung blade or staff leaves a streak in the air
+  (`--streaks=off`). What a strike looks like as it flies and lands is `CombatRenderer.Effects.cs` (what effects are made of) and
+  `CombatRenderer.Looks.cs` (each effect): every hit
+  the rules report (`CombatSystem.Shots`) is taken up once as an effect of its own, given a look by its unit's
+  type (`LookOf`) and drawn from its age alone as light (glows, rings, streaks and flares, added to what is
+  behind them, with the colour laid under first so it does not wash out to white by day), dust and smoke
+  (soft puffs) and small solid bits (shafts, chips, blood), with its own dice from its tick and who struck,
+  so a replay looks the same; the brightest flashes are given one of 4 lights for a moment. Casters drawn
+  close up gather light at the head of the staff before a spell and the orb leaves from there
+  (`UnitRenderer.Gathering`, `DetailedUnits.WeaponTip`), a bombard ship's ball leaves the mouth of its gun over
+  the bow in a tongue of fire and powder smoke (`UnitModels.BombardMouth`, `UnitRenderer.Facing`), and the struck
+  flinch, block and fall as the thing arrives (`CombatRenderer.Flight`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  `effect_lights` and `effects_ms` (the time a frame's effects take to work out). To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
+  a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
+  `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
   stone golem with an orc on its back are modelled in shapes (balls, tapered limbs, boxes with bevelled
   edges, armour plates with a raised rim and rivets, straps) in units of a thirty-second of a block
@@ -573,6 +624,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   cracks with crystal shards and ember eyes (the horror's heart burning), and the dusk warden a husk of bark with lit
   cyan veins, a bone skull and ribs and a crown of antlers in violet leaves; `scripts/ui-restyle-monsters-screenshots.sh`
   stands them in a row.
+  The monsters met most are now low-poly instead (`game/models/lowpoly`, designed with Meshy AI and run through
+  `scripts/meshy-lowpoly.py` with `NOTEAM=1`, so a wild beast's red eyes are not taken for an owner's colour, and
+  `WARM` to keep orange coats from reading red): the gnoll (cut into limbs, so its flail swings), wolf, wild boar, red
+  deer, giant spider, giant hornet (made from its lowest point up and drawn 11 voxels over the ground, `Low(lift:)`),
+  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute. The cave wyrm, blight horror and
+  dusk warden keep their sculpted voxels.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

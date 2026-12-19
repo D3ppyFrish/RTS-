@@ -418,7 +418,8 @@ public sealed class Simulation
     /// Match setup: a town for each city-state, about as far from every start area as from the others, each
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
-    /// <see cref="MonsterSystem.PlaceWild"/>), and then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>).
+    /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -429,6 +430,8 @@ public sealed class Simulation
             Monsters.PlaceCavern();
             Monsters.PlaceHerds();
             Bands.Place();
+            Monsters.PlaceRaiders();
+            Monsters.PlaceRoamers();
         }
         return towns;
     }
@@ -658,6 +661,7 @@ public sealed class Simulation
             case PatrolAreaCommand pr: Combat.Apply(pr); break;
             case RallyCommand ra: Economy.Apply(ra); break;
             case ArmyRallyCommand ar: Economy.Apply(ar); break;
+            case ArmyStrengthCommand ak: Armies.Apply(ak); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;
@@ -764,6 +768,7 @@ public sealed class Simulation
             case MarketCommand mk: Economy.Apply(mk); break;
             case BoardCommand bo: Boats.Apply(bo); break;
             case UnloadCommand ul: Boats.Apply(ul); break;
+            case GrappleCommand gr: Boats.Apply(gr); break;
             case FishCommand fi: Economy.Apply(fi); break;
             case ShipGoodsCommand sg: Economy.Apply(sg); break;
         }

@@ -317,11 +317,11 @@ public partial class Sounds : Node3D
                 PlayUi(Sfx.Trained, 0.6f, minGap: 1);
                 break;
             case GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured or GameEventKind.TownLost or GameEventKind.SiteLost
-                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.UnitLostToHazard:
+                or GameEventKind.AwakeningStage or GameEventKind.BroodRising or GameEventKind.LairRaid or GameEventKind.UnitLostToHazard or GameEventKind.BoatLost or GameEventKind.BossRampage:
                 PlayUi(Sfx.Doom, 0.8f, minGap: 6);
                 break;
             case GameEventKind.EnemyTownHallDestroyed or GameEventKind.EnemyTownHallTaken or GameEventKind.TownConquered or GameEventKind.SiteTaken
-                or GameEventKind.GreatWorkFinished:
+                or GameEventKind.GreatWorkFinished or GameEventKind.BoatTaken:
                 PlayUi(Sfx.Fanfare, 0.8f, minGap: 4);
                 break;
         }

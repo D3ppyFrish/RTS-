@@ -58,13 +58,13 @@ public static partial class Sculpted
         ["spearman"] = Low("spearman"),
         ["pathfinder"] = Low("pathfinder"),
         ["archer"] = Low("archer"),
-        ["rider"] = Low("rider", stride: 1.6f, bob: 1.5f),
+        ["rider"] = Low("rider", stride: 5f, bob: 1.5f),
         ["mage"] = Low("mage"),
         ["battle_mage"] = Low("battle_mage"),
         ["longbowman"] = Low("longbowman"),
         ["ranger"] = Low("ranger"),
-        ["lancer"] = Low("lancer", stride: 1.6f, bob: 1.5f),
-        ["outrider"] = Low("outrider", stride: 1.8f, bob: 1.5f),
+        ["lancer"] = Low("lancer", stride: 5f, bob: 1.5f),
+        ["outrider"] = Low("outrider", stride: 5.5f, bob: 1.5f),
         ["tunneller"] = Low("tunneller"),
         ["demolisher"] = Low("demolisher"),
         ["battle_priest"] = Low("battle_priest"),
@@ -76,7 +76,7 @@ public static partial class Sculpted
         ["master_builder"] = Low("master_builder"),
         ["marshal"] = Low("marshal"),
         ["bowmaster"] = Low("bowmaster"),
-        ["horselord"] = Low("horselord", stride: 1.6f, bob: 1.5f),
+        ["horselord"] = Low("horselord", stride: 5f, bob: 1.5f),
         ["breachmaster"] = Low("breachmaster"),
         ["archmage"] = Low("archmage"),
         // The other factions, low-poly as the Settlers are (designed with Meshy AI, scripts/meshy-lowpoly.py). The
@@ -154,23 +154,28 @@ public static partial class Sculpted
         ["merfolk_harpooner"] = ImportedRig("res://models/merfolk_harpooner.vox.gz"),
         ["centaur_archer"] = ImportedRig("res://models/centaur_archer.vox.gz", 1.8f, 1.2f),
         ["centaur_lancer"] = ImportedRig("res://models/centaur_lancer.vox.gz", 1.8f, 1.2f),
-        // The wild monsters (issue #303, scripts/restyle/monsters.py), sculpted at the Meshy models' scale in their noisy,
-        // hand-painted way: the wolf and boar the Orcs' mounts bare, the deer after the fey's stag, the shade stalker and
-        // blight hound bigger wolves of the wilds and the dark power, spiders, hornets, crawlers, crabs, the bog horror,
-        // the cave wyrm, the blight brute and horror and the dusk tree's warden. Their eyes, the bog horror's lure, the
-        // dark power's cracks and crystals, the wyrm's crystals and the warden's veins and specks lit; the hornet hovers.
-        ["wolf"] = LitImportedRig("res://models/wolf.vox.gz", 1.1f, 1f, WolfAmber),
-        ["boar"] = LitImportedRig("res://models/boar.vox.gz", 1.2f, 1f, BoarRed),
-        ["deer"] = ImportedRig("res://models/deer.vox.gz", 1.3f, 1f),
-        ["shade_stalker"] = LitImportedRig("res://models/shade_stalker.vox.gz", 1.3f, 1f, Color.Color8(178, 235, 255)),
-        ["blight_hound"] = LitImportedRig("res://models/blight_hound.vox.gz", 1.3f, 1f, BlightEye, BlightVein, BlightVeinLight),
-        ["giant_spider"] = LitImportedRig("res://models/giant_spider.vox.gz", 1.6f, 0.5f, Color.Color8(242, 46, 26)),
-        ["giant_hornet"] = HoverImportedRig("res://models/giant_hornet.vox.gz"),
-        ["cave_crawler"] = LitImportedRig("res://models/cave_crawler.vox.gz", 1.1f, 0.5f, Color.Color8(102, 230, 255)),
-        ["giant_crab"] = ImportedRig("res://models/giant_crab.vox.gz", 1.4f, 0.8f),
-        ["bog_horror"] = LitImportedRig("res://models/bog_horror.vox.gz", 1.6f, 1.5f, Color.Color8(140, 255, 115)),
+        // The wild monsters most often met, low-poly as the factions are (designed with Meshy AI, scripts/meshy-lowpoly.py
+        // with NOTEAM=1: a wild beast has no owner's colour to wear): a grey wolf and a tusked boar, a red deer stag, a
+        // black and orange spider, a yellow-jacket hornet, an orange crab, a slate cave crawler, a mud and root bog horror,
+        // a blue-black shade stalker, the blight's hound and brute, and the gnolls, hyena-headed raiders with a flail (cut
+        // into limbs as a person is). Eyes lit (the boar's, spider's, stalker's and the blight's, and its purple cracks);
+        // the hornet hovers a third of its height over the ground.
+        ["wolf"] = Low("wolf", 1.1f, 1f),
+        ["boar"] = Low("boar", 1.2f, 1f),
+        ["deer"] = Low("deer", 1.3f, 1f),
+        ["shade_stalker"] = Low("shade_stalker", 1.3f, 1f),
+        ["blight_hound"] = Low("blight_hound", 1.3f, 1f),
+        ["giant_spider"] = Low("giant_spider", 1.6f, 0.5f),
+        ["giant_hornet"] = Low("giant_hornet", 1.2f, 2f, lift: 11),
+        ["cave_crawler"] = Low("cave_crawler", 1.1f, 0.5f),
+        ["giant_crab"] = Low("giant_crab", 1.4f, 0.8f),
+        ["bog_horror"] = Low("bog_horror", 1.6f, 1.5f),
+        ["blight_brute"] = Low("blight_brute", 2f, 2f),
+        ["gnoll"] = Low("gnoll"),
+        // The rarer ones still sculpted (issue #303, scripts/restyle/monsters.py) at the Meshy models' scale in their noisy,
+        // hand-painted way: the cave wyrm, the blight horror and the dusk tree's warden; the wyrm's crystals and the
+        // warden's veins and specks lit.
         ["cave_wyrm"] = LitImportedRig("res://models/cave_wyrm.vox.gz", 3f, 1.5f, Color.Color8(180, 120, 255), Color.Color8(226, 196, 255)),
-        ["blight_brute"] = LitImportedRig("res://models/blight_brute.vox.gz", 2f, 2f, BlightEye, BlightVein, BlightVeinLight),
         ["blight_horror"] = LitImportedRig("res://models/blight_horror.vox.gz", 3.2f, 2.6f, BlightEye, BlightVein, BlightVeinLight),
         ["dusk_warden"] = LitImportedRig("res://models/dusk_warden.vox.gz", 3.2f, 2.6f, Color.Color8(77, 230, 242), Color.Color8(214, 150, 240)),
         // The siege engines (issue #303, scripts/restyle/siege.py): sculpted at the Meshy models' scale in their
@@ -205,8 +210,6 @@ public static partial class Sculpted
     };
 
     private static readonly Color GoblinEye = Color.Color8(255, 220, 40);
-    private static readonly Color WolfAmber = Color.Color8(255, 190, 60);
-    private static readonly Color BoarRed = Color.Color8(255, 70, 30);
     private static readonly Color BlightEye = Color.Color8(255, 82, 26);
     private static readonly Color BlightVein = Color.Color8(170, 70, 232), BlightVeinLight = Color.Color8(214, 150, 255);
 

@@ -182,7 +182,8 @@ public sealed class SandboxSystem
     private void Lair(SandboxLairCommand c)
     {
         if (!_sim.Content.TryGetUnit(c.Monster, out var def) || def.Lair == null) return;
-        _sim.Monsters.Place(def, c.X, c.Z);
+        // A roaming boss placed in test mode wakes at once (see MonsterSystem.Rouse), so its rampage can be watched.
+        if (_sim.Monsters.Place(def, c.X, c.Z) is { } lair && def.Lair.Rampage != null) _sim.Monsters.Rouse(lair);
     }
 
     private void Blood(SandboxBloodCommand c)
