@@ -4232,13 +4232,14 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
-    /// For a soldier: its veteran rank, what the rank gives and its valour toward the next (CombatSystem.Veterancy.cs).
+    /// For a soldier that has fought: its veteran rank, what the rank gives and its valour toward the next (CombatSystem.Veterancy.cs).
     /// </summary>
     private string DescribeRank(int i)
     {
         var combat = _sim.Combat;
         if (!combat.Soldier(i)) return "";
         int rank = combat.RankOf(i), next = combat.NextRankValor(i), valor = _sim.Units.Valor[i];
+        if (valor == 0) return ""; // a fresh recruit: nothing to say yet, and the panel keeps its size
         var text = new StringBuilder("\n").Append(RankBadge(rank)).Append(CombatSystem.RankNames[rank]);
         if (rank > 0) text.Append($": strikes {rank * CombatSystem.RankAttack}% harder, takes {rank * CombatSystem.RankGuard}% less");
         text.Append($"    valour {valor}");
