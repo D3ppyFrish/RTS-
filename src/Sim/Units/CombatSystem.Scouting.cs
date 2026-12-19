@@ -36,6 +36,12 @@ public sealed partial class CombatSystem
     /// <summary>How often (ticks) an exploring scout with only dangerous ground left to see looks again.</summary>
     public const int ExploreWaitTicks = 60;
 
+    /// <summary>An exploring scout runs from an enemy that hit it, or one this close (columns) that is going for it.</summary>
+    public const int ChaseReach = 8;
+
+    /// <summary>How far (columns) an exploring scout runs from whoever chases it before it looks again.</summary>
+    public const int ScoutFleeDistance = 20;
+
     // Explore goals each player's scouts gave up on (they could not get there): player << 32 | z << 16 | x, sorted.
     private readonly SortedSet<long> _exploreGivenUp = new();
 
@@ -121,6 +127,13 @@ public sealed partial class CombatSystem
         var u = U;
         int player = u.Owner[i];
         bool hit = u.HitBy[i] != 0;
+        // Chased (hit, or an enemy close by is going for it): it runs straight away from the chaser, and looks
+        // again on the way; it explores on once nothing chases it.
+        if ((hit || (_sim.Tick + u.Id[i]) % ExploreCheckTicks == 0) && Chaser(i) is var chaser && chaser >= 0)
+        {
+            Flee(i, chaser);
+            return;
+        }
         if (u.Order[i] == UnitOrder.Move)
         {
             // On its way: it looks now and then (at once when hit) whether it has seen its goal from afar already,
@@ -158,6 +171,42 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
+    /// The enemy scout i runs from (an index), or -1: the one that just hit it, else the nearest enemy that can fight,
+    /// within <see cref="ChaseReach"/> columns and in its player's sight, that is going for it.
+    /// </summary>
+    private int Chaser(int i)
+    {
+        var u = U;
+        if (u.HitBy[i] != 0 && u.IndexOf(u.HitBy[i]) is var by && by >= 0) return by;
+        int player = u.Owner[i], x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt(), best = -1;
+        long bestD = (long)ChaseReach * ChaseReach + 1;
+        for (int j = 0; j < u.Count; j++)
+        {
+            if (u.Target[j] != u.Id[i] || u.Owner[j] == player || u.Subdued[j] || !Hostile(player, u.Owner[j])) continue;
+            if (!_sim.Content.Units[u.Def[j]].CanAttack || !_sim.Vision.SeesUnit(player, j)) continue;
+            long d = Dist2(x, z, u.X[j].FloorToInt(), u.Z[j].FloorToInt());
+            if (d < bestD) (bestD, best) = (d, j);
+        }
+        return best;
+    }
+
+    /// <summary>Scout i runs <see cref="ScoutFleeDistance"/> columns straight away from the chaser (index), as far as the map goes.</summary>
+    private void Flee(int i, int chaser)
+    {
+        var u = U;
+        int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        int dx = x - u.X[chaser].FloorToInt(), dz = z - u.Z[chaser].FloorToInt();
+        if (dx == 0 && dz == 0) dx = x < World.SizeX / 2 ? -1 : 1; // on top of it: away from the middle of the map
+        int far = Math.Max(Math.Abs(dx), Math.Abs(dz));
+        int gx = Math.Clamp(x + dx * ScoutFleeDistance / far, 0, World.SizeX - 1);
+        int gz = Math.Clamp(z + dz * ScoutFleeDistance / far, 0, World.SizeZ - 1);
+        u.Target[i] = u.TargetBuilding[i] = 0;
+        var (sx, sz, sy) = _sim.StandingGoal(gx, gz, -1);
+        _sim.SendUnit(i, sx, sz, sy);
+        (u.DestX[i], u.DestZ[i], u.DestY[i]) = (-1, -1, 0); // no explore goal while it runs
+    }
+
+    /// <summary>
     /// The nearest point of the explore grid that scout i's player has never seen, has not given up on, and that
     /// lies clear of known danger. False if there is none; <paramref name="anyLeft"/> then says whether any unseen
     /// point is left at all (danger aside).
@@ -185,7 +234,8 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// Known danger to the player's scout i, as columns: enemy soldiers the player sees (and the one that just hit
-    /// it, seen or not), and enemy towers standing on ground the player has seen.
+    /// it, seen or not), enemy towers standing on ground the player has seen, and the dens of lairs of fighting
+    /// monsters the player has found and not cleared.
     /// </summary>
     private List<(int X, int Z)> Dangers(int player, int i)
     {
@@ -206,6 +256,9 @@ public sealed partial class CombatSystem
             if (_sim.Vision.At(player, bx, bz) == Rts.Sim.Sight.Unseen || _sim.Vision.HiddenFrom(player, b)) continue;
             list.Add((bx, bz));
         }
+        foreach (var l in _sim.Monsters.Lairs)
+            if (!l.Cleared && !l.Used && l.Monster.CanAttack && _sim.Vision.At(player, l.X, l.Z) != Rts.Sim.Sight.Unseen)
+                list.Add((l.X, l.Z));
         return list;
     }
 

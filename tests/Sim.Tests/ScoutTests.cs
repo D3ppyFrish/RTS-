@@ -82,6 +82,31 @@ public class ScoutTests
     }
 
     [Fact]
+    public void AnExploringScoutRunsFromWhatChasesItAndKeepsClearOfTheLairItFound()
+    {
+        // Wolves are faster than a pathfinder: before it ran, the pack hunted it down as it explored on past the den.
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 64, 3));
+        sim.Fog = true;
+        int scout = sim.SpawnUnit(0, "pathfinder", 6, 32);
+        var wolves = sim.Monsters.Place(sim.Content.Unit("wolf"), 64, 8) ?? throw new InvalidOperationException("no lair");
+        sim.Schedule(0, new ExploreCommand(0, new[] { scout }));
+        long reach2 = (long)CombatSystem.DangerReach * CombatSystem.DangerReach;
+        bool found = false;
+        for (int t = 0; t < 90 * Tps; t++)
+        {
+            sim.Step();
+            Assert.True(sim.Units.Exists(scout), $"the scout was killed at tick {sim.Tick}");
+            int i = Index(sim, scout);
+            found |= sim.Vision.At(0, wolves.X, wolves.Z) != Sight.Unseen;
+            if (!found || sim.Units.Combat[i] != CombatOrder.Explore || sim.Units.DestX[i] < 0) continue;
+            int gx = sim.Units.DestX[i], gz = sim.Units.DestZ[i];
+            long d2 = (long)(gx - wolves.X) * (gx - wolves.X) + (long)(gz - wolves.Z) * (gz - wolves.Z);
+            Assert.True(d2 > reach2, $"headed for ({gx}, {gz}), {Math.Sqrt(d2):0.0} columns from the wolves' den");
+        }
+        Assert.True(found);
+    }
+
+    [Fact]
     public void AnExploringScoutDoesNotStopToFight()
     {
         var sim = Flat(96);
