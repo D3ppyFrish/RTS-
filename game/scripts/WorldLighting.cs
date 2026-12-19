@@ -28,9 +28,9 @@ public partial class WorldLighting : Node3D
     private FogOfWar _fog = null!;
     private CameraRig _rig = null!;
     private Godot.Environment _env = null!;
-    private ProceduralSkyMaterial _sky = null!;
     private DirectionalLight3D _sun = null!;
     private readonly List<OmniLight3D> _lights = new();
+    private Outlines _outlines = null!;
     private MultiMeshInstance3D _lanterns = null!;
     private StandardMaterial3D _lanternMaterial = null!;
     private float _lastSkyHour = -100f;
@@ -58,22 +58,21 @@ public partial class WorldLighting : Node3D
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         (_sim, _fog, _rig) = (sim, fog, rig);
-        _sky = new ProceduralSkyMaterial { SunAngleMax = 20f, SunCurve = 0.1f, GroundCurve = 0.04f };
         _env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = _sky, RadianceSize = Sky.RadianceSizeEnum.Size64 },
+            Sky = MakeSky(),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 1.1f,
-            TonemapWhite = 6f,
+            TonemapExposure = 1f,
+            TonemapWhite = 4f,
             // Glow: lanterns, crystals and sunlit water bloom a little.
             GlowEnabled = true,
             GlowIntensity = 0.6f,
             GlowStrength = 1.0f,
             GlowBloom = 0.02f,
-            GlowHdrThreshold = 1.1f,
+            GlowHdrThreshold = 1.5f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
             // Haze: far land fades into the sky's colour, which gives depth when zoomed out.
             FogEnabled = true,
@@ -89,9 +88,10 @@ public partial class WorldLighting : Node3D
             SsaoDetail = 0.6f,
             AdjustmentEnabled = true,
             AdjustmentSaturation = 1f,
-            AdjustmentContrast = 1.04f,
+            AdjustmentContrast = 1.06f,
         };
         AddChild(new WorldEnvironment { Environment = _env });
+        MakeAir();
 
         _sun = new DirectionalLight3D
         {
@@ -105,7 +105,9 @@ public partial class WorldLighting : Node3D
         };
         AddChild(_sun);
         ApplyShadows();
+        ApplyLighting();
         GameSettings.Changed += ApplyShadows;
+        GameSettings.Changed += ApplyLighting;
 
         _sunTexture = Pixels(SunGlyph);
         _moonTexture = Pixels(MoonGlyph);
@@ -155,11 +157,16 @@ public partial class WorldLighting : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(_lanterns);
-        _rig.Camera.AddChild(new Outlines { Position = new Vector3(0, 0, -1f) });
+        _outlines = new Outlines { Position = new Vector3(0, 0, -1f) };
+        _rig.Camera.AddChild(_outlines);
         UpdateFrame(0f);
     }
 
-    public override void _ExitTree() => GameSettings.Changed -= ApplyShadows;
+    public override void _ExitTree()
+    {
+        GameSettings.Changed -= ApplyShadows;
+        GameSettings.Changed -= ApplyLighting;
+    }
 
     /// <summary>
     /// The sun's shadows as the Options panel sets them (issue #398): high is the full look, low draws them on a
@@ -188,7 +195,7 @@ public partial class WorldLighting : Node3D
         var (pitch, yaw) = DayCycle.Direction(Hour);
         _sun.RotationDegrees = new Vector3(pitch, yaw, 0);
         _sun.LightColor = light.Sun;
-        _sun.LightEnergy = light.SunEnergy;
+        _sun.LightEnergy = light.SunEnergy * (Traced ? T("sun", Mathf.Lerp(1.2f, 1.15f, light.Lanterns)) : 1f);
         _sun.ShadowOpacity = Mathf.Clamp(light.SunEnergy * 1.2f, 0.4f, 1f);
         PlaceDisc(light);
 
@@ -198,19 +205,19 @@ public partial class WorldLighting : Node3D
         // Rain and fog close the distance in.
         _env.FogDensity = 0.0011f + 0.004f * Look.Mist + 0.0025f * Look.Rain;
         // Colours fade by moonlight, as they do to the eye at night.
-        _env.AdjustmentSaturation = Mathf.Lerp(1f, 0.6f, light.Lanterns) * (1f - 0.3f * Look.Cloud);
+        _env.AdjustmentSaturation = Mathf.Lerp(T("sat", 1.18f), 0.68f, light.Lanterns) * (1f - 0.3f * Look.Cloud);
+        // The eye stops down in the full light of day: without it noon washes out to pastel.
+        float bright = (1f - light.Lanterns) * Mathf.Clamp((light.SunEnergy - 0.75f) / 0.4f, 0f, 1f);
+        _env.TonemapExposure = Mathf.Lerp(T("exp_dim", 1.02f), T("exp_noon", 0.82f), bright);
         _env.FogSunScatter = DayCycle.IsNight(Hour) ? 0f : 0.15f;
         // The sky only shows at a low camera; changing it re-renders it, so it follows in small steps.
         float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f + Eclipse * 10000f;
         if (Mathf.Abs(skyKey - _lastSkyHour) > 0.1f)
         {
             _lastSkyHour = skyKey;
-            _sky.SkyTopColor = light.SkyTop;
-            _sky.SkyHorizonColor = light.SkyHorizon;
-            _sky.GroundHorizonColor = light.SkyHorizon.Darkened(0.2f);
-            _sky.GroundBottomColor = light.SkyTop.Darkened(0.5f);
-            _sky.SunAngleMax = DayCycle.IsNight(Hour) ? 4f : 20f;
+            SetSky(light, _sun.GlobalTransform.Basis.Z.Normalized());
         }
+        UpdateAir(light);
         UpdateLanterns(light.Lanterns);
     }
 

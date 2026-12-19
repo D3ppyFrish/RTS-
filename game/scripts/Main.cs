@@ -35,6 +35,10 @@ namespace Rts.Game;
 ///   --draw=all           with --input: draw every frame, as a played game does. Without it a scripted run draws
 ///                        only the frames its screenshots are taken from and keeps a steady pace (see HoldFrame)
 ///   --cam-yaw=DEG --cam-pitch=DEG --cam-distance=M   starting camera view
+///   --lighting=LEVEL     how much the lighting does for this run: low, medium, high (the default) or ultra (see
+///                        LightingQuality); all but low only show with the Forward+ renderer
+///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
+///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
 ///   --benchmark-out=PATH  file the benchmark result line is appended to (default user://benchmark.txt)
 ///   --world=NxHxN         world size in blocks (default 768x128x768; the start screen picks 768 or 1024 across)
@@ -258,6 +262,8 @@ public partial class Main : Node3D
 
     /// <summary>The match's simulation, or null while the start screen shows.</summary>
     public Simulation? Sim => _match != null ? _sim : null;
+    /// <summary>The match's lighting, for scripted runs.</summary>
+    public WorldLighting? Lighting => _match != null ? _lighting : null;
     /// <summary>The match being played is over for you (see <see cref="EndMatch"/>).</summary>
     public bool MatchEnded => _match != null && _ended;
     /// <summary>A replay being watched has played to the end of its match.</summary>
@@ -297,6 +303,10 @@ public partial class Main : Node3D
         // and save nothing, so what they show doesn't depend on what a player picked.
         GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
         GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
+        if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
+            GameSettings.ForceLighting(lightingQuality);
+        if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
+            GetViewport().DebugDraw = debugMode;
         // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.
         KeyBindings.Init(GameSettings.UseSaved);
         AddChild(new KeyRemap { Name = "KeyRemap" });
@@ -2137,6 +2147,14 @@ public partial class Main : Node3D
     }
 
     /// <summary>Camera focus from --focus: centre, start0, start1, cavern, swamp, lava, or X,Z in blocks.</summary>
+    /// <summary>The block column of a place by name (as --focus takes), or of the camera's focus for "here"; for scripted runs.</summary>
+    public Vector2 NamedFocus(string where)
+    {
+        if (where == "here") return new Vector2(Mathf.Floor(_rig.Position.X / ChunkMesher.BlockSize), Mathf.Floor(_rig.Position.Z / ChunkMesher.BlockSize));
+        var (x, z) = FocusPoint(where);
+        return new Vector2(x, z);
+    }
+
     private (int X, int Z) FocusPoint(string focus)
     {
         var map = _sim.Map;

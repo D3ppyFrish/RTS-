@@ -247,12 +247,19 @@ void fragment() {
 
     // Water: deep and clear, more opaque where it is seen at a low angle. Its surface (vertices marked in UV.x,
     // see LowPolyMesher.BuildWater) rolls in slow, soft waves, and each triangle is lit flat, as a facet of
-    // low-poly water: the facets catch the sun (and the moon) in turn as the waves pass.
+    // low-poly water: the facets catch the sun (and the moon) in turn as the waves pass. Each facet mirrors the
+    // sky, the more the lower it is seen from: the sky as it is drawn (sky_top, sky_horizon, from WorldLighting),
+    // not the engine's own reflection of it, which is the sky as it lights the world (see WorldLighting.SetSky)
+    // and at night far brighter than the one seen. So the engine's ambient light is off here and added by hand.
     private const string WaterCode = @"
 shader_type spatial;
-render_mode blend_mix, cull_back, depth_draw_opaque;
+render_mode blend_mix, cull_back, depth_draw_opaque, ambient_light_disabled;
 uniform float slice_y = 100000.0;
 uniform float wave_height = 0.07;
+uniform vec3 sky_top : source_color = vec3(0.28, 0.5, 0.86);
+uniform vec3 sky_horizon : source_color = vec3(0.74, 0.84, 0.94);
+uniform vec3 ambient : source_color = vec3(0.68, 0.76, 0.88);
+uniform float ambient_energy = 0.55;
 varying float v_world_y;
 varying float v_normal_y;
 varying vec3 v_world;
@@ -287,12 +294,17 @@ void fragment() {
         vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
         c *= 0.92 + 2.5 * clamp(wn.x * 0.6 + wn.z * 0.4, -0.08, 0.12);
     }
-    float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+    float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+    float fresnel = pow(1.0 - facing, 4.0);
+    // The sky in the water: where the view, mirrored in the facet, meets the sky.
+    vec3 mirrored = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+    vec3 sky = mix(sky_horizon, sky_top, 1.0 - pow(1.0 - clamp(mirrored.y, 0.0, 1.0), 4.0));
+    float mirror = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
     ALBEDO = fogged(c, fog);
     ROUGHNESS = 0.25;
     METALLIC = 0.0;
     SPECULAR = 0.45 * fog.x;
-    EMISSION = UNSEEN * (1.0 - fog.x);
+    EMISSION = UNSEEN * (1.0 - fog.x) + fogged(c * ambient * ambient_energy * (1.0 - mirror) + sky * mirror, fog);
     ALPHA = mix(min(1.0, COLOR.a + 0.1), 1.0, fresnel * 0.5);
 }
 ";
@@ -367,6 +379,20 @@ void fragment() {
         Opaque.SetShaderParameter("wet", wet);
         Opaque.SetShaderParameter("mud", mud);
     }
+
+    /// <summary>The sky the water mirrors and the light it lies in (see <see cref="WorldLighting"/>).</summary>
+    public void SetSky(Color top, Color horizon, Color ambient, float ambientEnergy)
+    {
+        if (top == _skyTop && horizon == _skyHorizon && ambient == _ambient && Mathf.IsEqualApprox(ambientEnergy, _ambientEnergy)) return;
+        (_skyTop, _skyHorizon, _ambient, _ambientEnergy) = (top, horizon, ambient, ambientEnergy);
+        Water.SetShaderParameter("sky_top", top);
+        Water.SetShaderParameter("sky_horizon", horizon);
+        Water.SetShaderParameter("ambient", ambient);
+        Water.SetShaderParameter("ambient_energy", ambientEnergy);
+    }
+
+    private Color _skyTop, _skyHorizon, _ambient;
+    private float _ambientEnergy = -1f;
 
     /// <summary>How much windows glow with lamplight (0 by day, 1 at night).</summary>
     public void SetNight(float glow)

@@ -66,6 +66,8 @@ public partial class CombatRenderer : Node3D
 
         public void Upload()
         {
+            // Nothing was ever added: there is no buffer yet, and the Forward+ renderer logs an error for setting none.
+            if (Mesh.InstanceCount == 0) return;
             RenderingServer.MultimeshSetBuffer(Mesh.GetRid(), Buffer);
             Mesh.VisibleInstanceCount = Count;
         }

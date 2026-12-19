@@ -13,6 +13,20 @@ public enum ShadowQuality
 }
 
 /// <summary>
+/// How much the lighting does (see <see cref="WorldLighting"/>). Low: the sun's shadows, soft corner shading and glow.
+/// Medium adds light shafts and glowing haze, light bleeding between nearby surfaces and shadows from the nearest
+/// lanterns and fires. High (the default) adds traced global illumination: light bounces off the land and buildings,
+/// and the sky's light is shut out under trees, roofs and overhangs. Ultra traces more rays, further and finer.
+/// </summary>
+public enum LightingQuality
+{
+    Low,
+    Medium,
+    High,
+    Ultra,
+}
+
+/// <summary>
 /// The player's options (issue #398; the Options panel, <see cref="OptionsPanel"/>): graphics and camera, kept
 /// between sessions in user://settings.cfg. The volume lives with the rest of the sound, in
 /// <see cref="Sound.SoundSettings"/>. Nothing here touches the simulation, so matches, replays and networked play are
@@ -35,6 +49,7 @@ public static class GameSettings
     /// <summary>The 3D world is drawn at this percent of the window's size and scaled up; the HUD stays sharp.</summary>
     public static int RenderScale { get; private set; } = 100;
     public static ShadowQuality Shadows { get; private set; } = ShadowQuality.High;
+    public static LightingQuality Lighting { get; private set; } = LightingQuality.High;
     /// <summary>How fast the keys and the screen edge pan the camera, in percent of the usual speed.</summary>
     public static int PanSpeed { get; private set; } = 100;
     /// <summary>How fast Q, E, R, F and the middle mouse turn the camera, in percent of the usual speed.</summary>
@@ -67,6 +82,7 @@ public static class GameSettings
             MaxFps = Nearest(FpsCaps, (int)cfg.GetValue("graphics", "max_fps", MaxFps));
             RenderScale = Nearest(RenderScales, (int)cfg.GetValue("graphics", "render_scale", RenderScale));
             Shadows = (ShadowQuality)Math.Clamp((int)cfg.GetValue("graphics", "shadows", (int)Shadows), 0, 2);
+            Lighting = (LightingQuality)Math.Clamp((int)cfg.GetValue("graphics", "lighting", (int)Lighting), 0, 3);
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
@@ -79,9 +95,17 @@ public static class GameSettings
     public static void SetMaxFps(int fps) { MaxFps = Nearest(FpsCaps, fps); Done(window: true); }
     public static void SetRenderScale(int percent) { RenderScale = Nearest(RenderScales, percent); Done(window: true); }
     public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
+    public static void SetLighting(LightingQuality q) { Lighting = q; Done(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
+
+    /// <summary>The lighting for this run whatever is saved (<c>--lighting=low|medium|high|ultra</c>), for screenshots.</summary>
+    public static void ForceLighting(LightingQuality q)
+    {
+        Lighting = q;
+        Changed?.Invoke();
+    }
 
     /// <summary>Back to how the game starts with no options saved.</summary>
     public static void ResetDefaults()
@@ -91,6 +115,7 @@ public static class GameSettings
         MaxFps = 0;
         RenderScale = 100;
         Shadows = ShadowQuality.High;
+        Lighting = LightingQuality.High;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
         Done(window: true);
@@ -121,6 +146,7 @@ public static class GameSettings
         cfg.SetValue("graphics", "max_fps", MaxFps);
         cfg.SetValue("graphics", "render_scale", RenderScale);
         cfg.SetValue("graphics", "shadows", (int)Shadows);
+        cfg.SetValue("graphics", "lighting", (int)Lighting);
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
@@ -156,6 +182,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
         $"volume={Sound.SoundSettings.Volume}");
 }

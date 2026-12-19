@@ -16,7 +16,7 @@ public partial class OptionsPanel : CanvasLayer
     private static OptionsPanel? _open;
 
     private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!;
-    private OptionButton _fps = null!, _scale = null!, _shadows = null!;
+    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
     private bool _filling;
@@ -90,6 +90,8 @@ public partial class OptionsPanel : CanvasLayer
         Row(column, "Render scale", _scale, "Draw the world at fewer pixels and stretch it to the window: faster, a little softer. The HUD stays sharp.", withValue: false);
         _shadows = Choice("options_shadows", new[] { 0, 1, 2 }, q => ((ShadowQuality)q).ToString(), i => GameSettings.SetShadows((ShadowQuality)i));
         Row(column, "Shadows", _shadows, "High: sharp shadows far out. Low: softer and nearer, faster. Off: no shadows from the sun or moon, fastest.", withValue: false);
+        _lighting = Choice("options_lighting", new[] { 0, 1, 2, 3 }, q => ((LightingQuality)q).ToString(), i => GameSettings.SetLighting((LightingQuality)i));
+        Row(column, "Lighting", _lighting, "High: traced light that bounces off the land and buildings, with shade under trees and roofs. Ultra: more rays, finer and further. Medium: light shafts, glowing haze and shadows from lanterns and fires, no bounced light. Low: the sun's light and shadows only, fastest.", withValue: false);
 
         Heading(column, "Camera");
         _pan = Slider("options_pan", 25, 300, 25, GameSettings.SetPanSpeed);
@@ -311,6 +313,7 @@ public partial class OptionsPanel : CanvasLayer
         _fps.Select(Array.IndexOf(GameSettings.FpsCaps, GameSettings.MaxFps));
         _scale.Select(Array.IndexOf(GameSettings.RenderScales, GameSettings.RenderScale));
         _shadows.Select((int)GameSettings.Shadows);
+        _lighting.Select((int)GameSettings.Lighting);
         _pan.Value = GameSettings.PanSpeed;
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;
