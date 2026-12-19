@@ -23,7 +23,7 @@ namespace Rts.Game;
 /// <item>Doors: a plank door set back in a timber frame, with iron bands.</item>
 /// </list>
 ///
-/// Stone, walls, gates, towers and the rest still use fine voxels (<see cref="Rts.Sim.Meshing.StructureMesher"/>).
+/// Bridges, floors, ladders, living walls and hive mouths are in LowPolyBuildings.More.cs. Anything else still uses fine voxels (<see cref="Rts.Sim.Meshing.StructureMesher"/>).
 /// Thread-safe and touches no Godot objects but plain structs.
 /// </summary>
 public static partial class LowPolyBuildings
@@ -41,7 +41,8 @@ public static partial class LowPolyBuildings
 
     /// <summary>Blocks drawn here rather than in fine voxels.</summary>
     public static bool IsLowPoly(BlockType t) => t is BlockType.Planks or BlockType.Door or BlockType.Thatch or BlockType.RoofTile
-        or BlockType.StoneBrick or BlockType.Rampart or BlockType.Palisade or BlockType.Trestle or BlockType.Gate;
+        or BlockType.StoneBrick or BlockType.Rampart or BlockType.Palisade or BlockType.Trestle or BlockType.Gate
+        or BlockType.Floor or BlockType.Ladder or BlockType.Livewood;
 
     private static bool IsRoof(BlockType t) => t is BlockType.Thatch or BlockType.RoofTile;
     private static bool IsTimberWall(BlockType t) => t is BlockType.Planks or BlockType.Door;
@@ -92,8 +93,13 @@ public static partial class LowPolyBuildings
             switch (b)
             {
                 case BlockType.Thatch or BlockType.RoofTile: Roof(ref at, x, y, z, b); break;
+                case BlockType.Door when InHive(ref at, x, y, z): HiveMouth(ref at, x, y, z); break;
                 case BlockType.Door: Door(ref at, x, y, z); break;
+                case BlockType.Planks when IsDeck(ref at, x, y, z): Deck(ref at, x, y, z); break;
                 case BlockType.Planks: Wall(ref at, x, y, z); break;
+                case BlockType.Floor: FloorBoards(ref at, x, y, z); break;
+                case BlockType.Ladder: Rungs(ref at, x, y, z); break;
+                case BlockType.Livewood: Livewood(ref at, x, y, z); break;
                 case BlockType.StoneBrick: Stone(ref at, x, y, z); break;
                 case BlockType.Rampart: Rampart(ref at, x, y, z); break;
                 case BlockType.Palisade: Stakes(ref at, x, y, z); break;
