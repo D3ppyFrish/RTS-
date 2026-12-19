@@ -168,6 +168,8 @@ GOT_BEFORE=$(( $(field "${UI[5]}" iron) + $(field "${UI[5]}" gold) ))
 GOT_AFTER=$(( $(field "${UI[6]}" iron) + $(field "${UI[6]}" gold) ))
 [ "$(field "${UI[6]}" holder)" -eq 0 ] && [ "$(field "${UI[6]}" caravans)" -eq 1 ] && [ "$GOT_AFTER" -gt "$GOT_BEFORE" ] \
   || fail "no tribute or trade came in from the goblins: ${UI[6]}"
+# Town orders: by then (over 4 minutes in) the goblins have posted at least one.
+[ "$(field "${UI[6]}" orders_posted)" -ge 1 ] || fail "the goblins posted no order: ${UI[6]}"
 [ "$(field "${UI[7]}" city)" = ogres ] && [ "$(field "${UI[7]}" holder)" -eq -1 ] && [ "$(field "${UI[7]}" totem_owner)" -eq 7 ] \
   && [ "$(field "${UI[7]}" guards)" -eq 4 ] || fail "the ogres' hold is not selected, or it is not neutral with its idol and guards: ${UI[7]}"
 [ "$(field "${UI[8]}" city)" = kobolds ] && [ "$(field "${UI[8]}" holder)" -eq -1 ] && [ "$(field "${UI[8]}" totem_owner)" -eq 7 ] \

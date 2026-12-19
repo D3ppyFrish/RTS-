@@ -192,11 +192,16 @@ public partial class FallingRenderer : Node3D
             _live.Add(t.Id);
             if (!_trees.TryGetValue(t.Id, out var node))
             {
-                var st = new SurfaceTool();
-                st.Begin(Mesh.PrimitiveType.Triangles);
-                AddDetail(st, t.Blocks, terrain: true);
+                Mesh? mesh = LowPoly ? LowPolyTree(t.Blocks) : null;
+                if (mesh == null)
+                {
+                    var st = new SurfaceTool();
+                    st.Begin(Mesh.PrimitiveType.Triangles);
+                    AddDetail(st, t.Blocks, terrain: true);
+                    mesh = st.Commit();
+                }
                 // Drawn with the terrain's own material, so it looks as it did standing.
-                node = new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = _treeMaterial };
+                node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _treeMaterial };
                 AddChild(node);
                 _trees[t.Id] = node;
             }
@@ -215,6 +220,20 @@ public partial class FallingRenderer : Node3D
             _trees[id].QueueFree();
             _trees.Remove(id);
         }
+    }
+
+    /// <summary>Falling trees and pieces drawn in the low-poly look, as the chunks draw what stands (see <see cref="LowPolyPieces"/>).</summary>
+    private static bool LowPoly => ChunkRenderer.LowPoly && LowPolyFoliage.On;
+
+    /// <summary>A felled tree's trunk and crown as the low-poly chunks drew it standing, or null if it has none.</summary>
+    private ArrayMesh? LowPolyTree(IReadOnlyList<SectionBlock> blocks)
+    {
+        var inTree = new Dictionary<(int, int, int), BlockType>();
+        foreach (var b in blocks) inTree[(b.X, b.Y, b.Z)] = b.Block;
+        var plain = new LowPolyMesher.Triangles();
+        var marked = new LowPolyMesher.Triangles();
+        LowPolyPieces.Build(inTree, plain, marked);
+        return LowPolyPieces.ToMesh(plain, marked, _treeMaterial);
     }
 
     /// <summary>
@@ -236,6 +255,29 @@ public partial class FallingRenderer : Node3D
         centre /= s.Blocks.Count;
 
         bool half = ChunkRenderer.UseFineTerrain;
+        bool low = LowPoly && !half;
+        // In the low-poly look, ground, trees and low-poly building blocks are drawn as they stood, in a mesh of
+        // their own with the terrain's material; only the rest keeps its fine voxels.
+        MeshInstance3D? lowNode = null;
+        var voxelBlocks = s.Blocks;
+        var lowChips = new List<Color>();
+        if (low)
+        {
+            var plain = new LowPolyMesher.Triangles();
+            var marked = new LowPolyMesher.Triangles();
+            LowPolyPieces.Rocks(inPiece, plain);
+            LowPolyPieces.Build(inPiece, plain, marked);
+            if (LowPolyPieces.ToMesh(plain, marked, _treeMaterial) is { } lowMesh)
+                lowNode = new MeshInstance3D { Mesh = lowMesh, MaterialOverride = _treeMaterial };
+            var rest = new List<SectionBlock>();
+            foreach (var b in s.Blocks)
+            {
+                if (!LowPolyPieces.Draws(b.Block)) rest.Add(b);
+                else if (StructureDetail.IsDetailed(b.Block) && lowChips.Count < 3 && !lowChips.Contains(ChunkMesher.ColorOf(b.Block)))
+                    lowChips.Add(ChunkMesher.ColorOf(b.Block));
+            }
+            voxelBlocks = rest;
+        }
         // The steps of its ground that were lowered as it broke off (a piece that broke from another in the
         // air is whole blocks: it has just been knocked about).
         Dictionary<(int, int, int), int>? cut = null;
@@ -257,7 +299,10 @@ public partial class FallingRenderer : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         st.SetUV(Vector2.Zero); // fine voxels are an eighth of a block
-        var chips = AddDetail(st, s.Blocks, terrain: true);
+        var chips = AddDetail(st, voxelBlocks, terrain: true);
+        // Nothing left in fine voxels or blocks: the low-poly mesh is the whole piece.
+        bool anyVoxels = !low || chips.Length > 0;
+        if (chips.Length == 0 && lowChips.Count > 0) chips = lowChips.ToArray();
         // The ground is in half-size blocks (see TerrainMaterials: marked in the UV), or in whole ones.
         st.SetUV(new Vector2(half ? 1f : 0f, 0f));
         foreach (var b in s.Blocks)
@@ -270,7 +315,7 @@ public partial class FallingRenderer : Node3D
                 var n = Normals[f];
                 if (inPiece.ContainsKey((b.X + (int)n.X, b.Y + (int)n.Y, b.Z + (int)n.Z))) continue;
                 surface?.Add((new Vector3(b.X + 0.5f, b.Y + 0.5f, b.Z + 0.5f) + n * 0.5f, n, colour));
-                if (!detailed && !half) AddFace(st, new Vector3(b.X, b.Y, b.Z), f, Shaded(b.Block, f));
+                if (!detailed && !half && !low) AddFace(st, new Vector3(b.X, b.Y, b.Z), f, Shaded(b.Block, f));
             }
             if (detailed || !half) continue;
             for (int k = 0; k < 8; k++)
@@ -285,8 +330,9 @@ public partial class FallingRenderer : Node3D
                 }
             }
         }
-        var node = new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = _pieceMaterial };
+        var node = new MeshInstance3D { Mesh = anyVoxels ? st.Commit() : null, MaterialOverride = _pieceMaterial };
         AddChild(node);
+        if (lowNode != null) node.AddChild(lowNode);
         // Tips over away from the side it broke from, or a way of its own for a piece with no lean.
         float a = (s.Id * 2.3999632f) % Mathf.Tau;
         var axis = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));

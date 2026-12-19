@@ -4617,6 +4617,7 @@ public partial class PlayerControl : Node
                $"guards_owner={(town != null && town.Guards.Any() ? u.Owner[u.IndexOf(town.Guards.First())] : -1)} tribute={town?.Caravans.Count ?? 0} " +
                $"pool={town?.Ready ?? 0} caravans={caravans} auto_caravans={autoCaravans} trading={trading} markets={markets} mercs={mercs} " +
                $"bridge={(town?.HasBridge == true ? 1 : 0)} tolls={town?.Tolls ?? 0} feud={town?.FeudWith(LocalPlayer) ?? 0} " +
+               $"orders_posted={town?.OrdersPosted ?? 0} orders_filled={_sim.Cities.OrdersFilled} order={(town?.HasOrder == true ? Goods.Name(town.Want.Good).ToLowerInvariant().Replace(' ', '_') : "none")} " +
                $"idle={_sim.Economy.IdleWorkers(LocalPlayer).Count} idle_buildings={_sim.Economy.IdleBuildings(LocalPlayer).Count} army={_sim.Combat.ArmyUnits(LocalPlayer).Count} defenders={_sim.Combat.TownDefenders(LocalPlayer).Count} " +
                $"scouts={_sim.Combat.Scouts(LocalPlayer).Count} exploring={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.Explore)} " +
                $"patrolling_area={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Combat[i] == CombatOrder.PatrolArea)} area_preview={_areaPreview.Count} selected_scouts={own.Count(id => _sim.Combat.Scouting(u.IndexOf(id)))} " +

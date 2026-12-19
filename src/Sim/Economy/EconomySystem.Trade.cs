@@ -94,7 +94,7 @@ public sealed partial class EconomySystem
     {
         var u = U;
         var def = town.Def;
-        if (u.Carry[i] == def.Buys && u.CarryAmount[i] >= def.Load && u.JobX[i] > 0)
+        if (u.JobX[i] > 0 && u.CarryAmount[i] >= def.Load && (u.Carry[i] == def.Buys || town.Wants(u.Carry[i])))
         {
             SetPhase(i, JobPhase.ToWork);
             return;
@@ -104,7 +104,8 @@ public sealed partial class EconomySystem
             GoToStorage(i);
             return;
         }
-        var store = MayLoad(i, def.Buys, def.Load) ? StorageHolding(u.Owner[i], def.Buys, def.Load, town.X, town.Z) : null;
+        var good = LoadFor(i, town);
+        var store = MayLoad(i, good, def.Load) ? StorageHolding(u.Owner[i], good, def.Load, town.X, town.Z) : null;
         if (store == null)
         {
             Wait(i);
@@ -114,13 +115,41 @@ public sealed partial class EconomySystem
         SetPhase(i, JobPhase.Fetch);
     }
 
+    /// <summary>
+    /// The good caravan i takes to the town on its next trip: the town's open order's good (see
+    /// <c>CityStateSystem.Orders.cs</c>) while its player can spare a load of it (<see cref="CanSpare"/>, sent by hand
+    /// or not) and has not brought the whole order, counting loads already on the way; otherwise what the town buys.
+    /// </summary>
+    public Good LoadFor(int i, CityState town)
+    {
+        var def = town.Def;
+        if (!town.HasOrder) return def.Buys;
+        var want = town.Want;
+        int owner = U.Owner[i];
+        if (!CanSpare(owner, want.Good, def.Load) || StorageHolding(owner, want.Good, def.Load, town.X, town.Z) == null) return def.Buys;
+        return town.BroughtBy(owner) + OrderOnTheWay(owner, town, i) < want.Amount ? want.Good : def.Buys;
+    }
+
+    /// <summary>How much of the town's ordered good the player's caravans (other than unit <paramref name="except"/>) are carrying there now.</summary>
+    public int OrderOnTheWay(int player, CityState town, int except = -1)
+    {
+        var u = U;
+        var good = town.Want.Good;
+        int n = 0;
+        for (int k = 0; k < u.Count; k++)
+            if (k != except && u.Owner[k] == player && u.Job[k] == UnitJob.Trade && u.JobTarget[k] == town.Id && u.Carry[k] == good && u.JobX[k] > 0)
+                n += u.CarryAmount[k];
+        return n;
+    }
+
     /// <summary>Walks to storage <see cref="UnitStore.JobStore"/> and takes a load there, noting the route's length.</summary>
     private void StepLoad(int i, CityState town)
     {
         var u = U;
         var def = town.Def;
+        var good = LoadFor(i, town);
         var s = Buildings.Get(u.JobStore[i]);
-        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)def.Buys] < def.Load || !MayLoad(i, def.Buys, def.Load))
+        if (s == null || s.Owner != u.Owner[i] || !s.Active || !s.Def.Storage || s.Stock[(int)good] < def.Load || !MayLoad(i, good, def.Load))
         {
             DecideTrade(i, town);
             return;
@@ -128,8 +157,8 @@ public sealed partial class EconomySystem
         switch (Approach(i, AtBuilding(i, s)))
         {
             case Travel.Arrived:
-                s.Stock[(int)def.Buys] -= def.Load;
-                u.Carry[i] = def.Buys;
+                s.Stock[(int)good] -= def.Load;
+                u.Carry[i] = good;
                 u.CarryAmount[i] = def.Load;
                 u.JobX[i] = Math.Max(1, CityStateSystem.Route(s, town));
                 SetPhase(i, JobPhase.ToWork);
@@ -144,11 +173,19 @@ public sealed partial class EconomySystem
         }
     }
 
-    /// <summary>At the market: the load is sold for the town's good (more for its holder), and the caravan heads home.</summary>
+    /// <summary>
+    /// At the market: the load is sold for the town's good (more for its holder), and the caravan heads home. A load of
+    /// the ordered good counts toward the town's order too; one of a good the town no longer wants goes home unsold.
+    /// </summary>
     private void Sell(int i, CityState town)
     {
         var u = U;
         int owner = u.Owner[i], route = u.JobX[i];
+        if (u.Carry[i] != town.Def.Buys && !_sim.Cities.Bring(town, owner, u.Carry[i], u.CarryAmount[i]))
+        {
+            GoToStorage(i);
+            return;
+        }
         int gain = _sim.Cities.Earnings(town, owner, route);
         Player(owner).Spent[(int)u.Carry[i]] += u.CarryAmount[i];
         u.Carry[i] = town.Def.Sells;

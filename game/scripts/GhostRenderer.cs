@@ -224,11 +224,19 @@ void fragment() {
         var near = new BlockType[27];
         var shape = new byte[StructureDetail.Volume];
         bool any = false;
+        // In the low-poly look, timber, roofs, stone and walls are drawn as the chunks draw them (see
+        // LowPolyBuildings), the rest in fine voxels as ever.
+        bool low = ChunkRenderer.LowPoly && LowPolyBuildings.On;
+        bool LowPoly(BlockType b) => low && LowPolyBuildings.IsLowPoly(b);
         for (int k = 0; k < blocks.Count; k++)
         {
             var t = blocks[k];
             int ox = (t.X - x0) * f, oy = (t.Y - y0) * f, oz = (t.Z - z0) * f;
-            if (k < from || !StructureDetail.IsDetailed(t.Block))
+            if (k >= from && LowPoly(t.Block))
+            {
+                Array.Fill(shape, StructurePalette.Empty);
+            }
+            else if (k < from || !StructureDetail.IsDetailed(t.Block))
             {
                 Array.Fill(shape, StructurePalette.Occluder);
             }
@@ -238,7 +246,7 @@ void fragment() {
                 for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
                     near[StructureDetail.NeighbourIndex(dx, dy, dz)] =
-                        all.TryGetValue((t.X + dx, t.Y + dy, t.Z + dz), out int n) ? blocks[n].Block : BlockType.Air;
+                        all.TryGetValue((t.X + dx, t.Y + dy, t.Z + dz), out int n) && !LowPoly(blocks[n].Block) ? blocks[n].Block : BlockType.Air;
                 StructureDetail.Fill(near, t.X, t.Y, t.Z, shape);
                 any = true;
             }
@@ -246,12 +254,24 @@ void fragment() {
             for (int z = 0; z < f; z++)
                 Array.Copy(shape, StructureDetail.VoxelIndex(0, y, z), grid, ((oy + y) * nz + oz + z) * nx + ox, f);
         }
-        if (!any) return null;
         var quads = new List<FineQuad>();
-        StructureMesher.Mesh(grid, nx, ny, nz, x0 * f, y0 * f, z0 * f, quads);
-        if (quads.Count == 0) return null;
+        if (any) StructureMesher.Mesh(grid, nx, ny, nz, x0 * f, y0 * f, z0 * f, quads);
+        var plain = new LowPolyMesher.Triangles();
+        if (low)
+        {
+            var placed = new Dictionary<(int X, int Y, int Z), BlockType>();
+            foreach (var t in blocks) placed[(t.X, t.Y, t.Z)] = t.Block;
+            LowPolyPieces.Build(placed, plain, new LowPolyMesher.Triangles(), (x, y, z) => all[(x, y, z)] >= from);
+        }
+        if (quads.Count == 0 && plain.Count == 0) return null;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < plain.Count; i++)
+        {
+            st.SetNormal(plain.Normals[i]);
+            st.SetColor(plain.Colors[i]);
+            st.AddVertex(plain.Vertices[i]);
+        }
         foreach (var q in quads)
         {
             st.SetNormal(QuadNormals[q.Face]);

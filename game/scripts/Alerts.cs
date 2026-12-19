@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Content;
+using Rts.Sim.Economy;
 
 namespace Rts.Game;
 
@@ -32,6 +33,8 @@ public partial class Alerts : VBoxContainer
     private static readonly Color ResearchColour = new(0.22f, 0.36f, 0.62f);
     /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
+    // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
+    private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
 
     private sealed class Alert
     {
@@ -265,6 +268,11 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BoatLost => ($"Your {Lower(content.Units[e.Def].Name)} was taken by boarders", AttackColour),
             GameEventKind.TownLost => ($"Your {Lower(content.CityStates[e.Def].Name)} was taken", AttackColour),
             GameEventKind.TollUnpaid => (TollUnpaid(e), AttackColour),
+            GameEventKind.OrderPosted => (OrderText(e, "wants", "the first to bring it by caravan gets"), ResearchColour),
+            GameEventKind.OrderFilled => e.Detail == e.Player
+                ? ($"You filled the {Lower(content.CityStates[e.Def].Name)}'s order: {OrderGold(e)} gold paid into your storage", GoodColour)
+                : ($"The {Faction(e.Detail)} filled the {Lower(content.CityStates[e.Def].Name)}'s order first", Hud.PlainColour),
+            GameEventKind.OrderLapsed => ($"The {Lower(content.CityStates[e.Def].Name)}'s order ran out unfilled", Hud.PlainColour),
             GameEventKind.TributeSent => ($"Tribute is on its way from the {Lower(content.CityStates[e.Def].Name)}", Hud.PlainColour),
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
@@ -314,6 +322,7 @@ public partial class Alerts : VBoxContainer
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
+            GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
             _ => (null, Hud.PlainColour),
@@ -332,6 +341,23 @@ public partial class Alerts : VBoxContainer
     }
 
     private string GreatWork(GameEvent e) => e.Def >= 0 ? _sim.Content.Buildings[e.Def].Name : "great work";
+
+    /// <summary>A scout report: what your units came upon.</summary>
+    private string Sighted(GameEvent e)
+    {
+        var content = _sim.Content;
+        return (Sighting)e.Detail switch
+        {
+            Sighting.EnemyTown => _sim.Buildings.Get(e.Subject) is { } hall
+                ? $"Scouts found an enemy town: the {Faction(hall.Owner)}"
+                : "Scouts found an enemy town",
+            Sighting.Lair => $"Scouts found a {Lower(content.Units[e.Def].Name)} lair",
+            Sighting.BossLair => $"Scouts found the {Lower(content.Units[e.Def].Name)}'s lair: keep clear until you are strong",
+            Sighting.CityState => $"Scouts found the {Lower(content.CityStates[e.Def].Name)}",
+            Sighting.TownSite => "Scouts found good ground for a new town",
+            _ => "Scouts found something",
+        };
+    }
 
     private string Faction(int player) => _sim.Economy.Player(player).Faction.Name;
 
@@ -419,6 +445,23 @@ public partial class Alerts : VBoxContainer
         if (below == BlockType.Quicksand) return "was dragged under by quicksand";
         if (Rts.Sim.World.HazardSystem.DamageAt(_sim.World, e.X, e.Y, e.Z) >= Rts.Sim.World.HazardSystem.LavaDamage) return "burned beside the lava";
         return "fell into a sinkhole";
+    }
+
+    /// <summary>A town order's alert: "The goblin town wants 40 planks: the first to bring it by caravan gets 50 gold".</summary>
+    private string OrderText(GameEvent e, string verb, string reward)
+    {
+        var def = _sim.Content.CityStates[e.Def];
+        if (e.Detail < 0 || e.Detail >= def.Wants.Count) return $"The {Lower(def.Name)} posted an order";
+        var w = def.Wants[e.Detail];
+        return $"The {Lower(def.Name)} {verb} {w.Amount} {Goods.Name(w.Good).ToLowerInvariant()}: {reward} {w.Gold} gold";
+    }
+
+    /// <summary>The reward of the town's order an <see cref="GameEventKind.OrderFilled"/> event is about (the last one it posted).</summary>
+    private int OrderGold(GameEvent e)
+    {
+        foreach (var town in _sim.Cities.Towns)
+            if (town.Id == e.Subject && town.LastOrderIndex >= 0) return town.Def.Wants[town.LastOrderIndex].Gold;
+        return 0;
     }
 
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
