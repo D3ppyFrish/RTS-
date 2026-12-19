@@ -432,7 +432,7 @@ trees and bare ground). Trunks are six-sided posts through their blocks (`Trunks
 tapered at the top, fatter where wood stands side by side; crowns are one faceted clump per 4-block cell of the world
 the leaves fill (`Crowns`, `Blob`: an icosphere stretched to how far the leaves spread), pines a cone per cell
 (`Cone`), flat-shaded a facet at a time, lighter on top. Giant mushrooms keep a smoothed surface over their blocks
-(surface nets). However a tree is cut, felled or grown its shape follows the blocks. The ground's vertices are
+(surface nets). However a tree is cut, felled or grown its shape follows the blocks. An orchard's fruit trees are a stout trunk under one round crown with red fruit on it, smaller as raiders cut it down, and saplings a stem with a tuft (`Orchards`); a felled tree's logs are eight-sided logs along their line with the cut wood at the ends (`Logs`). Blocks outside the chunks are drawn the same way (`LowPolyPieces`): a felled tree swinging down, a falling piece (its ground a rough faceted lump, `Rocks`; its trees and timber, stone and roofs as they stood) and the see-through ghosts of plans, sites and ruins, whose low-poly blocks still to come are drawn as `LowPolyBuildings` will draw them once built. The ground's vertices are
 drawn toward their neighbours, up and down as well as across, before they are nudged (`LowPolyMesher.BuildGround`),
 so a step of a block spreads into a gentle slope and steps across the block grid read as smooth banks; the land is
 smooth-shaded and coloured by vertex, so no block's square shows. It is worked out over `LowPolyMesher.Margin`
