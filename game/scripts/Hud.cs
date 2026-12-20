@@ -1942,14 +1942,6 @@ public partial class Hud : CanvasLayer
                                       "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
         _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
         setup.AddChild(_armyKeepButton);
-        _armySenseButton = MakeToolButton("Read the battle");
-        _armySenseButton.Name = "army_sense";
-        _armySenseButton.CustomMinimumSize = new Vector2(150, 0);
-        _armySenseButton.TooltipText = "On: the army sizes up the fight as it goes. Outmatched two to one, or losing the fight, it falls back in good order " +
-                                       "(together, keeping its shape, dropping caltrops and smoke if it has them) to the nearest safe town hall, tower or healer, " +
-                                       $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
-        _armySenseButton.Toggled += on => _control.SetArmySense(on);
-        setup.AddChild(_armySenseButton);
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
@@ -1973,6 +1965,14 @@ public partial class Hud : CanvasLayer
             button.Pressed += () => _control.CallArmy(c);
             calls.AddChild(button);
         }
+        _armySenseButton = MakeToolButton("Reads battle");
+        _armySenseButton.Name = "army_sense";
+        _armySenseButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySenseButton.TooltipText = "On: the army sizes up the fight as it goes. Outmatched two to one, or losing the fight, it falls back in good order " +
+                                       "(together, keeping its shape, dropping caltrops and smoke if it has them) to the nearest safe town hall, tower or healer, " +
+                                       $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
+        _armySenseButton.Toggled += on => _control.SetArmySense(on);
+        calls.AddChild(_armySenseButton);
     }
 
     private string GoalText(Army a) => a.Goal switch
@@ -2059,7 +2059,7 @@ public partial class Hud : CanvasLayer
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
-        _armySenseButton.Text = army.ReadsBattle ? "Reads the battle" : "Fights on";
+        _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
     }
 
     /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>
