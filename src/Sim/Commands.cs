@@ -1079,6 +1079,18 @@ public sealed record BoardCommand(int PlayerId, int[] Units, int Boat) : UnitsCo
 }
 
 /// <summary>
+/// Sea watch (see Units/BoatSystem.Watch.cs): the player's warships among the units (boats that fight) are left to act on
+/// their own, on <paramref name="Duty"/>: keeping station where they are, patrolling from where they are to the water nearest
+/// (<paramref name="X"/>, <paramref name="Z"/>) and back, or escorting the player's boat <paramref name="Unit"/>; or, with
+/// <see cref="Units.SeaDuty.None"/>, no longer. Other units ignore it.
+/// </summary>
+public sealed record SeaWatchCommand(int PlayerId, int[] Units, Units.SeaDuty Duty, int X = -1, int Z = -1, int Unit = 0) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(SeaWatchCommand? other) => base.Equals(other) && Duty == other!.Duty && X == other.X && Z == other.Z && Unit == other.Unit;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Duty, X, Z, Unit);
+}
+
+/// <summary>
 /// The player's boats with seats among the units grapple the enemy boat <see cref="Boat"/> (see BoatSystem.Grapple.cs):
 /// each sails alongside it, throws its grapples and holds it fast, and its melee soldiers aboard cross over to fight
 /// its crew on its deck and take it. Other units, and boats with no seats, ignore it.

@@ -615,6 +615,7 @@ public sealed class Simulation
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
+        ^ (Boats.Watching > 0 || Boats.PullBacks > 0 ? Boats.ComputeHash() * 0x9FB21C651E98DF27UL : 0)
         ^ Spells.ComputeHash() * 0x2127599BF4325C37UL ^ Items.ComputeHash() * 0x5851F42D4C957F2DUL
         ^ (_fog ? Vision.ComputeHash() * 0xBF58476D1CE4E5B9UL : 0)
         ^ (_testMode ? 0x7A3E1C5B9D2F4E61UL ^ Sandbox.ComputeHash() * 0xE7037ED1A0B428DBUL : 0)
@@ -640,6 +641,9 @@ public sealed class Simulation
         // Any other order to go somewhere calls off a beast's way into a pen (see CombatSystem.Stampede.cs).
         if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Combat.CallOffPen(unpenned);
+        // Any other order to a warship ends its sea watch (Units/BoatSystem.Watch.cs).
+        if (command is UnitsCommand watched and not (SeaWatchCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
+            Boats.CallOffWatch(watched);
         switch (command)
         {
             case DigCommand d when BlockInfo.IsDiggable(World.Get(d.X, d.Y, d.Z)):
@@ -656,9 +660,11 @@ public sealed class Simulation
                 ApplyMove(am, am.X, am.Z, am.Y, attack: true);
                 break;
             case PatrolCommand pa:
-                ApplyMove(pa, pa.X, pa.Z, pa.Y, attack: true, patrol: true);
+                // Warships go on a sea patrol (Units/BoatSystem.Watch.cs); the rest patrol on foot.
+                ApplyMove(Boats.Patrol(pa), pa.X, pa.Z, pa.Y, attack: true, patrol: true);
                 break;
-            case GuardCommand gd: Combat.Apply(gd); break;
+            case GuardCommand gd: Combat.Apply(Boats.Escort(gd)); break; // warships guarding a boat escort it
+            case SeaWatchCommand sw: Boats.Apply(sw); break;
             case ExploreCommand ex: Combat.Apply(ex); break;
             case PatrolAreaCommand pr: Combat.Apply(pr); break;
             case RallyCommand ra: Economy.Apply(ra); break;
