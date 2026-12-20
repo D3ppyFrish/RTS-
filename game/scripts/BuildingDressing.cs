@@ -182,12 +182,23 @@ public partial class BuildingDressing : Node3D
             return g != null;
         }
 
-        /// <summary>The top of the roof over the middle of the building (blocks above its base), or -1 if it is gone.</summary>
-        public int RoofTop()
+        /// <summary>
+        /// The top of the roof as drawn over the middle of the building (blocks above its base), or -1 if it is gone:
+        /// a thatch or tiled roof an odd number of blocks across comes to its peak half a block up its top course, and
+        /// a building with a look of its own has its roof drawn steeper (see <see cref="LowPolyBuildings.DrawnRoof"/>).
+        /// </summary>
+        public float RoofTop()
         {
             int cx = (W - 1) / 2, cz = (D - 1) / 2;
             for (int y = H + Math.Max(W, D); y >= H; y--)
-                if (Has(cx, y, cz)) return y + 1;
+                if (Has(cx, y, cz))
+                {
+                    var roof = B.Def.Roof;
+                    if (roof is not (BlockType.Thatch or BlockType.RoofTile)) return y + 1;
+                    float peak = Math.Min(W, D) % 2 == 1 ? y + 0.5f : y + 1;
+                    bool styled = BuildingStyles.On && B.Look == BuildingLook.Standard && BuildingStyles.Of(B.Def.Id) != BuildingStyle.Plain;
+                    return LowPolyBuildings.DrawnRoof(peak, H, styled);
+                }
             return -1;
         }
 

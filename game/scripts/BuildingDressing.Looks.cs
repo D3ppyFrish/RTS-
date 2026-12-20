@@ -90,7 +90,7 @@ public partial class BuildingDressing
     /// <summary>A flag in the owner's colour flying from the top of the roof.</summary>
     private static void RoofFlag(Place p, float height = 2.2f)
     {
-        int top = p.RoofTop();
+        float top = p.RoofTop();
         if (top < 0) return;
         float cx = (p.W - 1) / 2 + 0.5f, cz = (p.D - 1) / 2 + 0.5f;
         p.K.Flagpole(new Vector3(cx, top - 0.35f, cz), height, p.Team);
@@ -99,7 +99,7 @@ public partial class BuildingDressing
     /// <summary>A small open belfry on the roof's top, with a bell and a pyramid cap.</summary>
     private static void Belfry(Place p, Color cap)
     {
-        int top = p.RoofTop();
+        float top = p.RoofTop();
         if (top < 0) return;
         float cx = (p.W - 1) / 2 + 0.5f, cz = (p.D - 1) / 2 + 0.5f;
         var k = p.K;
@@ -580,7 +580,7 @@ public partial class BuildingDressing
         Step(p);
         var k = p.K;
         // A glowing crystal on the roof's peak, candles on the step, standing stones round about.
-        int top = p.RoofTop();
+        float top = p.RoofTop();
         if (top > 0)
         {
             float cx = (p.W - 1) / 2 + 0.5f, cz = (p.D - 1) / 2 + 0.5f;
@@ -617,7 +617,7 @@ public partial class BuildingDressing
     private static void Lens(Place p)
     {
         Step(p);
-        int top = p.RoofTop();
+        float top = p.RoofTop();
         if (top < 0) return;
         float cx = (p.W - 1) / 2 + 0.5f, cz = (p.D - 1) / 2 + 0.5f;
         var k = p.K;

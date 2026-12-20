@@ -80,9 +80,9 @@ public static partial class LowPolyBuildings
     /// shape their neighbours (a building ghost's blocks already put up, see <see cref="GhostRenderer"/>).
     /// </remarks>
     public static void Build(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output,
-        Func<int, int, int, bool>? draw = null)
+        Func<int, int, int, bool>? draw = null, bool styled = false)
     {
-        var at = new Chunk(padded, cx * S, cy * S, cz * S, output);
+        var at = new Chunk(padded, cx * S, cy * S, cz * S, output, styled);
         for (int y = 0; y < S; y++)
         for (int z = 0; z < S; z++)
         for (int x = 0; x < S; x++)
@@ -107,6 +107,14 @@ public static partial class LowPolyBuildings
                 case BlockType.Gate: Gate(ref at, x, y, z); break;
             }
         }
+        if (at.Styled && BuildingStyles.GableIn(cx, cy, cz))
+            for (int z = 0; z < S; z++)
+            for (int x = 0; x < S; x++)
+            {
+                if (!BuildingStyles.At(at.Wx + x, at.Wz + z, out var e) || !e.Style.Gable) continue;
+                for (int y = 0; y < S; y++)
+                    if (Filled(ref at, x, y, z, out var roof)) Roof(ref at, x, y, z, roof);
+            }
     }
 
     /// <summary>The chunk being built and where its triangles go.</summary>
@@ -115,10 +123,14 @@ public static partial class LowPolyBuildings
         public readonly ReadOnlySpan<BlockType> Padded;
         public readonly int Wx, Wy, Wz;
         public readonly LowPolyMesher.Triangles Out;
+        /// <summary>Whether buildings are drawn in their own looks (<see cref="BuildingStyles"/>): the world's chunks, not ghosts.</summary>
+        public readonly bool Styled;
+        /// <summary>Whether this is a chunk of the world (roofs drawn in rows), not a ghost or falling pieces.</summary>
+        public readonly bool World;
 
-        public Chunk(ReadOnlySpan<BlockType> padded, int wx, int wy, int wz, LowPolyMesher.Triangles output)
+        public Chunk(ReadOnlySpan<BlockType> padded, int wx, int wy, int wz, LowPolyMesher.Triangles output, bool world = false)
         {
-            Padded = padded; Wx = wx; Wy = wy; Wz = wz; Out = output;
+            Padded = padded; Wx = wx; Wy = wy; Wz = wz; Out = output; World = world; Styled = world && BuildingStyles.On;
         }
 
         public BlockType At(int x, int y, int z) => Padded[Pad(x, y, z)];
@@ -134,20 +146,31 @@ public static partial class LowPolyBuildings
         Span<bool> high = stackalloc bool[4];
         Span<bool> pushedX = stackalloc bool[4];
         Span<bool> pushedZ = stackalloc bool[4];
+        Span<Vector3> atWall = stackalloc Vector3[4];
+        // A gable-roofed building's roof (see LowPolyBuildings.Styles.cs).
+        bool styled = StyleAt(ref c, x, z, out var style);
+        bool g = styled && style.Style.Gable && c.Wy + y >= style.Y + style.H;
+        var palette = styled ? style.Style.Roof : RoofPalette.Standard;
         for (int k = 0; k < 4; k++)
         {
             int ox = k & 1, oz = k >> 1;
             int dx = ox == 1 ? 1 : -1, dz = oz == 1 ? 1 : -1;
             // High where anything stands on the block or the blocks round that corner, or the roof runs on level
             // all round it (the middle of a top course).
-            bool h = c.Solid(x, y + 1, z) || c.Solid(x + dx, y + 1, z) || c.Solid(x, y + 1, z + dz) || c.Solid(x + dx, y + 1, z + dz)
-                || (c.Solid(x + dx, y, z) && c.Solid(x, y, z + dz) && c.Solid(x + dx, y, z + dz));
+            bool h = RoofSolid(ref c, g, x, y + 1, z) || RoofSolid(ref c, g, x + dx, y + 1, z) || RoofSolid(ref c, g, x, y + 1, z + dz)
+                || RoofSolid(ref c, g, x + dx, y + 1, z + dz)
+                || (RoofOn(ref c, g, x + dx, y, z) && RoofOn(ref c, g, x, y, z + dz) && RoofOn(ref c, g, x + dx, y, z + dz));
             high[k] = h;
             var p = new Vector3(x + ox, y + (h ? 1 : 0), z + oz);
             // The eaves: a low corner of a course that stands on a wall reaches out over the side it is open to.
-            bool eaves = !h && c.Solid(x, y - 1, z);
-            bool px = eaves && !c.Solid(x + dx, y, z) && !c.Solid(x + dx, y - 1, z);
-            bool pz = eaves && !c.Solid(x, y, z + dz) && !c.Solid(x, y - 1, z + dz);
+            bool eaves = !h && RoofSolid(ref c, g, x, y - 1, z);
+            bool px = eaves && !RoofSolid(ref c, g, x + dx, y, z) && !RoofSolid(ref c, g, x + dx, y - 1, z);
+            bool pz = eaves && !RoofSolid(ref c, g, x, y, z + dz) && !RoofSolid(ref c, g, x, y - 1, z + dz);
+            // At a gable end the roof reaches out level along the ridge instead of dropping.
+            bool endX = g && GableEnd(ref c, style, x, z, dx > 0 ? 0 : 1) && !RoofSolid(ref c, g, x + dx, y, z);
+            bool endZ = g && GableEnd(ref c, style, x, z, dz > 0 ? 4 : 5) && !RoofSolid(ref c, g, x, y, z + dz);
+            if (endX) px = false;
+            if (endZ) pz = false;
             pushedX[k] = px; pushedZ[k] = pz;
             if (px) p.X += dx * Overhang;
             if (pz) p.Z += dz * Overhang;
@@ -157,8 +180,19 @@ public static partial class LowPolyBuildings
                 uint hash = LowPolyMesher.Hash(c.Wx + x + ox, c.Wy + (int)p.Y, c.Wz + z + oz);
                 p.Y += ((hash & 0xFF) / 255f - 0.5f) * 2f * RoofJitter;
             }
+            atWall[k] = new Vector3(x + ox, Mathf.Max(p.Y, y), z + oz);
+            if (endX) p.X += dx * GableOut;
+            if (endZ) p.Z += dz * GableOut;
             top[k] = p;
         }
+        // A styled building's roof is drawn steeper than the blocks it stands on (see Pitch).
+        float roofBase = styled ? style.Y + style.H - c.Wy : float.NaN;
+        if (styled)
+            for (int k = 0; k < 4; k++)
+            {
+                top[k] = Steep(top[k], roofBase);
+                atWall[k] = Steep(atWall[k], roofBase);
+            }
 
         uint seed = LowPolyMesher.Hash(c.Wx + x, c.Wy + y, c.Wz + z);
         // The top: split along the diagonal through the odd corner out, so a hip or valley folds along it.
@@ -171,40 +205,60 @@ public static partial class LowPolyBuildings
             alongMain = high[0] == odd || high[3] == odd;
         }
         else alongMain = true;
-        if (highs > 0 || !c.Solid(x, y + 1, z))
+        // (Its top course may stand over the room, on nothing: the rules lay each course as only the ring the next does not cover.)
+        bool summit = highs == 0 && !RoofSolid(ref c, g, x, y + 1, z)
+            && !pushedX[0] && !pushedX[1] && !pushedX[2] && !pushedX[3] && !pushedZ[0] && !pushedZ[1] && !pushedZ[2] && !pushedZ[3];
+        if (summit)
+        {
+            // The top course of a roof an odd number of blocks across: a ridge (or a point) half a block up, so the
+            // roof comes to a peak instead of a flat strip.
+            Summit(ref c, g, style, x, y, z, top, atWall, self, seed, palette, roofBase);
+            if (!RoofSolid(ref c, g, x, y - 1, z))
+                Quad(c.Out, new Vector3(x, y, z), new Vector3(x + 1, y, z), new Vector3(x + 1, y, z + 1), new Vector3(x, y, z + 1),
+                    Vector3.Down, Shaded(Soffit(self), seed, 0.05f));
+            return;
+        }
+        if (highs > 0 || !RoofSolid(ref c, g, x, y + 1, z))
         {
             if (alongMain)
             {
-                RoofTri(ref c, top[0], top[1], top[3], self, seed);
-                RoofTri(ref c, top[0], top[3], top[2], self, seed >> 8);
+                RoofTri(ref c, top[0], top[1], top[3], self, seed, palette);
+                RoofTri(ref c, top[0], top[3], top[2], self, seed >> 8, palette);
             }
             else
             {
-                RoofTri(ref c, top[0], top[1], top[2], self, seed);
-                RoofTri(ref c, top[1], top[3], top[2], self, seed >> 8);
+                RoofTri(ref c, top[0], top[1], top[2], self, seed, palette);
+                RoofTri(ref c, top[1], top[3], top[2], self, seed >> 8, palette);
             }
+            if (!RoofSolid(ref c, g, x, y + 1, z)) RidgeCaps(ref c, g, x, y, z, high, top, self, palette);
         }
 
         // The sides: open sides up to the corners' heights, or under the eaves a soffit back to the wall.
         foreach (int d in Sides)
         {
             int dx = DX(d), dz = DZ(d);
-            if (c.Solid(x + dx, y, z + dz)) continue;
+            if (RoofSolid(ref c, g, x + dx, y, z + dz)) continue;
             var (k1, k2) = SideCorners(d);
             var out3 = new Vector3(dx, 0, dz);
-            var b1 = BottomCorner(x, y, z, k1);
-            var b2 = BottomCorner(x, y, z, k2);
+            var b1 = Steep(BottomCorner(x, y, z, k1), roofBase);
+            var b2 = Steep(BottomCorner(x, y, z, k2), roofBase);
+            if (g && GableEnd(ref c, style, x, z, d))
+            {
+                GableFace(ref c, style, x, y, z, d, b1, b2, atWall[k1], atWall[k2], top[k1], top[k2], self, seed);
+                continue;
+            }
             bool p1 = d < 2 ? pushedX[k1] : pushedZ[k1], p2 = d < 2 ? pushedX[k2] : pushedZ[k2];
             var under = Shaded(Soffit(self), seed, 0.06f);
             if (p1 && p2)
             {
                 Quad(c.Out, top[k1], top[k2], b2, b1, out3 + Vector3.Down, under);
+                if (c.World) Fascia(ref c, top[k1], top[k2], out3, self, seed);
                 continue;
             }
             var col = Shaded(Gable(self), seed >> 4, 0.08f);
             Quad(c.Out, b1, b2, top[k2], top[k1], out3, col);
         }
-        if (!c.Solid(x, y - 1, z))
+        if (!RoofSolid(ref c, g, x, y - 1, z))
             Quad(c.Out, new Vector3(x, y, z), new Vector3(x + 1, y, z), new Vector3(x + 1, y, z + 1), new Vector3(x, y, z + 1),
                 Vector3.Down, Shaded(Soffit(self), seed, 0.05f));
     }
@@ -220,14 +274,16 @@ public static partial class LowPolyBuildings
 
     private static Vector3 BottomCorner(int x, int y, int z, int k) => new(x + (k & 1), y, z + (k >> 1));
 
-    private static void RoofTri(ref Chunk c, Vector3 a, Vector3 b, Vector3 d, BlockType roof, uint hash)
+    private static void RoofTri(ref Chunk c, Vector3 a, Vector3 b, Vector3 d, BlockType roof, uint hash, RoofPalette palette = RoofPalette.Standard)
     {
-        // Lower facets a shade darker, as weathered thatch and tiles are at the eaves.
-        float lowness = Mathf.Clamp((Mathf.Floor((a.Y + b.Y + d.Y) / 3f) + 1f - (a.Y + b.Y + d.Y) / 3f), 0f, 1f);
-        var col = RoofColour(roof, hash);
-        col = Shaded(col, hash >> 12, 0.07f) * (1f - 0.12f * lowness);
-        col.A = LowPolyMesher.SmoothMark;
-        Tri(c.Out, a, b, d, Vector3.Up, col);
+        if (!c.World)
+        {
+            // Building ghosts and falling pieces: one colour a facet.
+            var plain = Shaded(RoofColour(roof, hash, palette), hash >> 12, 0.04f);
+            Tri(c.Out, a, b, d, Vector3.Up, plain);
+            return;
+        }
+        RoofRows(ref c, a, b, d, roof, palette);
     }
 
     private static Color RoofColour(BlockType roof, uint hash)
@@ -287,6 +343,8 @@ public static partial class LowPolyBuildings
     {
         int wx = c.Wx + x, wy = c.Wy + y, wz = c.Wz + z;
         bool below = IsTimberWall(c.At(x, y - 1, z)), above = IsTimberWall(c.At(x, y + 1, z));
+        var finish = StyleAt(ref c, x, z, out var style) ? style.Style.Finish : WallFinish.Boards;
+        var shades = ShadesOf(finish);
         int open = 0;
         foreach (int d in Sides)
             if (!c.Solid(x + DX(d), y, z + DZ(d))) open++;
@@ -301,7 +359,7 @@ public static partial class LowPolyBuildings
             var f = new Face(x, y, z, d);
             if (Inside(ref c, x, y, z, d))
             {
-                f.Rect(c.Out, 0, 1, 0, 1, 0, Shaded(Boards[1], LowPolyMesher.Hash(wx, wy, wz) ^ (uint)d, 0.05f) * 0.85f);
+                f.Rect(c.Out, 0, 1, 0, 1, 0, Shaded(shades[1], LowPolyMesher.Hash(wx, wy, wz) ^ (uint)d, 0.05f) * 0.85f);
                 continue;
             }
             int gu = d < 2 ? wz : wx;
@@ -318,9 +376,9 @@ public static partial class LowPolyBuildings
             {
                 // Boards round the opening, the glass set back, a frame, a bar across, and shutters either side.
                 const float u0 = 0.3f, u1 = 0.7f, v0 = 0.28f, v1 = 0.74f, back = 0.1f;
-                var board = BoardColour(wy, 1, gu, d);
+                var board = BoardColour(wy, 1, gu, d, shades);
                 f.Rect(c.Out, 0, 1, 0, v0, 0, board);
-                f.Rect(c.Out, 0, 1, v1, 1, 0, BoardColour(wy, 2, gu, d));
+                f.Rect(c.Out, 0, 1, v1, 1, 0, BoardColour(wy, 2, gu, d, shades));
                 f.Rect(c.Out, 0, u0, v0, v1, 0, board);
                 f.Rect(c.Out, u1, 1, v0, v1, 0, board);
                 f.Recess(c.Out, u0, u1, v0, v1, back, Shaded(Timber, (uint)gu, 0.05f) * 0.7f);
@@ -331,19 +389,24 @@ public static partial class LowPolyBuildings
                 f.Box(c.Out, u0 - 0.05f, u1 + 0.05f, v1, v1 + 0.05f, -0.02f, 0.05f, Timber);
                 f.Box(c.Out, u0, u1, 0.49f, 0.53f, -back, -back + 0.03f, TimberDark);
                 f.Box(c.Out, 0.5f - 0.02f, 0.5f + 0.02f, v0, v1, -back, -back + 0.03f, TimberDark);
-                f.Box(c.Out, u0 - 0.2f, u0 - 0.03f, v0, v1, 0f, 0.035f, ShutterColour);
-                f.Box(c.Out, u1 + 0.03f, u1 + 0.2f, v0, v1, 0f, 0.035f, ShutterColour);
+                var shutter = ShutterOf(finish, style);
+                f.Box(c.Out, u0 - 0.2f, u0 - 0.03f, v0, v1, 0f, 0.035f, shutter);
+                f.Box(c.Out, u1 + 0.03f, u1 + 0.2f, v0, v1, 0f, 0.035f, shutter);
+                if (finish == WallFinish.Plaster) f.Box(c.Out, 0, 0.09f, 0, vt, 0, 0.04f, BuildingStyles.FrameColour);
             }
+            else if (finish == WallFinish.Plaster) PlasterFace(ref c, f, gu, wy, d, vt, below, above);
+            else if (finish == WallFinish.Logs) LogFace(ref c, f, gu, wy, d, vt);
             else
             {
                 // Boards in three bands of shade.
                 for (int band = 0; band < 3; band++)
-                    f.Rect(c.Out, 0, 1, band / 3f * vt, (band + 1) / 3f * vt, 0, BoardColour(wy, band, gu, d));
+                    f.Rect(c.Out, 0, 1, band / 3f * vt, (band + 1) / 3f * vt, 0, BoardColour(wy, band, gu, d, shades));
             }
             // The frame: a post at every other block, a sill under the bottom course, a beam along the top.
-            if ((gu & 1) == 0) f.Box(c.Out, 0, 0.1f, 0, vt, 0, 0.04f, Timber);
-            if (!below) f.Box(c.Out, 0, 1, 0, 0.13f, 0, 0.05f, Timber);
-            if (!above) f.Box(c.Out, 0, 1, vt - 0.13f, vt, 0, 0.05f, Timber);
+            var timber = finish == WallFinish.Plaster ? BuildingStyles.FrameColour : Timber;
+            if ((gu & 1) == 0 && finish is not (WallFinish.Plaster or WallFinish.Logs)) f.Box(c.Out, 0, 0.1f, 0, vt, 0, 0.04f, Timber);
+            if (!below) f.Box(c.Out, 0, 1, 0, 0.13f, 0, 0.05f, timber);
+            if (!above) f.Box(c.Out, 0, 1, vt - 0.13f, vt, 0, 0.05f, timber);
         }
         // Corner posts where two outer sides meet.
         for (int k = 0; k < 4; k++)
@@ -352,9 +415,10 @@ public static partial class LowPolyBuildings
             if (c.Solid(x + dx, y, z) || c.Solid(x, y, z + dz)) continue;
             float x0 = dx > 0 ? x + 0.85f : x - 0.06f, x1 = dx > 0 ? x + 1.06f : x + 0.15f;
             float z0 = dz > 0 ? z + 0.85f : z - 0.06f, z1 = dz > 0 ? z + 1.06f : z + 0.15f;
-            BoxAt(c.Out, new Vector3(x0, y, z0), new Vector3(x1, y + vt, z1), TimberDark, !c.Solid(x, y - 1, z), !IsTimberWall(c.At(x, y + 1, z)));
+            var post = finish == WallFinish.Plaster ? BuildingStyles.FrameColour : finish == WallFinish.Logs ? BuildingStyles.LogShades[1] * 0.85f : TimberDark;
+            BoxAt(c.Out, new Vector3(x0, y, z0), new Vector3(x1, y + vt, z1), post, !c.Solid(x, y - 1, z), !IsTimberWall(c.At(x, y + 1, z)));
         }
-        var plain = Shaded(Boards[0], LowPolyMesher.Hash(wx, wy, wz), 0.05f);
+        var plain = Shaded(shades[0], LowPolyMesher.Hash(wx, wy, wz), 0.05f);
         if (deck)
         {
             // Deck boards running along the wall, two to a block.
@@ -375,10 +439,10 @@ public static partial class LowPolyBuildings
     }
 
     /// <summary>A band of boards: each band of each block a little different, staggered course to course.</summary>
-    private static Color BoardColour(int wy, int band, int gu, int d)
+    private static Color BoardColour(int wy, int band, int gu, int d, Color[]? shades = null)
     {
         uint h = LowPolyMesher.Hash(wy * 3 + band, (gu + band * 5) >> 1, d >> 1);
-        return Shaded(Boards[h % 3], h >> 8, 0.04f);
+        return Shaded((shades ?? Boards)[h % 3], h >> 8, 0.04f);
     }
 
     // --- Doors -------------------------------------------------------------------------------------------
@@ -496,6 +560,18 @@ public static partial class LowPolyBuildings
             if (up.Dot(_v) < 0) up = -up;
             Quad(o, At(u0, v0 + h, off0), At(u1, v1 + h, off0), At(u1, v1 + h, off1), At(u0, v0 + h, off1), up, edge);
             Quad(o, At(u0, v0 - h, off0), At(u1, v1 - h, off0), At(u1, v1 - h, off1), At(u0, v0 - h, off1), -up, edge * 0.9f);
+        }
+
+        /// <summary>A round log lying along the side over (u0..u1, v0..v1), standing <paramref name="depth"/> out at its middle: two bevelled faces.</summary>
+        public void Log(LowPolyMesher.Triangles o, float u0, float u1, float v0, float v1, float depth, Color col)
+        {
+            float m = (v0 + v1) / 2;
+            var upper = col * 1.04f;
+            upper.A = col.A;
+            var lower = col * 0.82f;
+            lower.A = col.A;
+            Quad(o, At(u0, m, depth), At(u1, m, depth), At(u1, v1, 0), At(u0, v1, 0), _n + _v, upper);
+            Quad(o, At(u0, v0, 0), At(u1, v0, 0), At(u1, m, depth), At(u0, m, depth), _n - _v * 0.6f, lower);
         }
 
         /// <summary>The four sides of an opening cut <paramref name="depth"/> into the side, facing into it.</summary>
