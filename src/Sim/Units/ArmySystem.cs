@@ -154,6 +154,30 @@ public sealed class Army
     public int FledZ { get; internal set; }
     /// <summary>The army's and the enemy's weight at its last look at how the fight goes, and when that was.</summary>
     internal long StockOurs, StockTheirs, StockTick;
+    /// <summary>
+    /// Plans its way into a walled town when attacking one (see <c>ArmySystem.Siege.cs</c>): picks a breach, sets its rams,
+    /// catapults, sappers, ladders and siege towers to it, covers them, and pours through once it opens. On unless the
+    /// player turns it off (<see cref="ArmySiegeCommand"/>).
+    /// </summary>
+    public bool Siege { get; internal set; } = true;
+    /// <summary>Where the army stands with getting into the town it attacks (see <see cref="SiegeStep"/>).</summary>
+    public SiegeStep Step { get; internal set; }
+    /// <summary>The wall section or gate it is breaking through (building id), or 0.</summary>
+    public int Breach { get; internal set; }
+    /// <summary>Its siege tower rolling up to the wall (unit id), or 0.</summary>
+    public int Tower { get; internal set; }
+    /// <summary>The foot of the ladder its sappers raise (column X, Z), or -1.</summary>
+    public int LadderX { get; internal set; } = -1;
+    public int LadderZ { get; internal set; } = -1;
+    /// <summary>When its ladder was ordered (or when another may be), and how many it has raised in this siege.</summary>
+    internal long LadderAt;
+    internal int LaddersRaised;
+    /// <summary>Until when it shows that it is pouring through.</summary>
+    internal long PourUntil;
+    /// <summary>The last look at whether it can walk to its target: when, at what target and walk graph version, and the answer.</summary>
+    internal long WalledTick = -1;
+    internal int WalledTarget, WalledVersion;
+    internal bool WalledResult;
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -281,7 +305,7 @@ public sealed partial class ArmySystem
     public bool CanServe(int i)
     {
         var def = _sim.Content.Units[U.Def[i]];
-        return def.CanAttack && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) && !def.IsBoat;
+        return (def.CanAttack || def.SiegeTower) && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) && !def.IsBoat;
     }
 
     // --- Commands ----------------------------------------------------------------------------------
@@ -331,6 +355,7 @@ public sealed partial class ArmySystem
         (a.X2, a.Z2) = c.Goal == ArmyGoal.GuardRoad ? (c.X2, c.Z2) : (0, 0);
         a.Target = 0;
         a.Committed = false;
+        EndSiege(a);
         (a.StandX, a.StandZ) = Holds(c.Goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
         Resume(a);
     }
@@ -558,11 +583,13 @@ public sealed partial class ArmySystem
         var body = new List<int>();
         foreach (int i in fit)
         {
+            if (u.Id[i] == a.Tower && a.Tower != 0) continue; // a siege tower at the wall stays there (ArmySystem.Siege.cs)
             if (a.InBody(u.Id[i])) { if (fresh || Idle(i)) body.Add(i); }
             else if (fresh || Idle(i) || Far(u.DestX[i], u.DestZ[i], a.PosX, a.PosZ, GatherRadius / 2)) join.Add(i);
         }
         if (join.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(join), a.PosX, a.PosZ));
-        if (body.Count > 0) Pursue(a, body);
+        // The siege plan looks every second, busy soldiers or not (ArmySystem.Siege.cs).
+        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege) Pursue(a, body);
     }
 
     /// <summary>The army's soldiers (indexes) that are not off healing.</summary>
@@ -661,16 +688,19 @@ public sealed partial class ArmySystem
                 {
                     // Nothing of the enemy's left there: the army holds the place it took.
                     a.Goal = ArmyGoal.Hold;
+                    EndSiege(a);
                     (a.StandX, a.StandZ) = GoodGround(a.X, a.Z);
                     Pursue(a, body);
                     return;
                 }
+                // Walled out: the siege plan works out how to get in (ArmySystem.Siege.cs).
+                if (Besiege(a, target, body)) break;
                 int tx = (target.X + target.MaxX) / 2, tz = (target.Z + target.MaxZ) / 2;
                 var (sx, sz) = Stage(a.PosX, a.PosZ, tx, tz, StageDistance);
                 var attack = new List<int>();
                 var march = new List<int>();
                 foreach (int i in body)
-                    (target.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius ? attack : march).Add(i);
+                    (target.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= StageDistance + HoldRadius && !_sim.Content.Units[u.Def[i]].SiegeTower ? attack : march).Add(i);
                 if (attack.Count > 0) Issue(new AttackBuildingCommand(a.Owner, Ids(attack), target.Id));
                 if (march.Count > 0) March(a, march, sx, sz, tx, tz);
                 break;
@@ -1156,6 +1186,7 @@ public sealed partial class ArmySystem
             Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.Committed ? 1 : 0);
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
+            Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
             Mix(a.Keep ? 1 : 0);

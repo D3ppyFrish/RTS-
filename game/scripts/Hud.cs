@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1862,7 +1862,7 @@ public partial class Hud : CanvasLayer
         var goalTitle = MakeLabel("Goal (click it on the map):", 13);
         goalTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(goalTitle);
-        HBoxContainer? goalRow = null;
+        HBoxContainer? goalRow = null, firstGoalRow = null;
         int n = 0;
         foreach (var (goal, label, tip) in new[]
         {
@@ -1884,7 +1884,11 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
-            if (n++ % 3 == 0) goalRow = Row(_armyOrders);
+            if (n++ % 3 == 0)
+            {
+                goalRow = Row(_armyOrders);
+                firstGoalRow ??= goalRow;
+            }
             var g = goal;
             var button = MakeToolButton(label);
             button.Name = "army_goal_" + (g == ArmyGoal.None ? "none" : g switch
@@ -1905,6 +1909,17 @@ public partial class Hud : CanvasLayer
             goalRow!.AddChild(button);
             _armyGoalButtons.Add((button, g));
         }
+        // The siege plan sits by Attack the town: it is how the army gets into a walled one (ArmySystem.Siege.cs).
+        _armySiegeButton = MakeToolButton("Siege plan");
+        _armySiegeButton.Name = "army_siege";
+        _armySiegeButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySiegeButton.TooltipText = "On: attacking a walled town, the army works out how to get in. With a way round it simply goes in. Walled out, it picks one " +
+                                       "breach (the most damaged section on the shortest way, a gate if it has rams, away from towers) and breaks it together: " +
+                                       "rams and sappers at it, catapults on the towers covering it first, a few soldiers screening the engines, archers covering " +
+                                       "from behind. Its siege towers roll up beside the breach, or its sappers raise a ladder, and soldiers climb over. Once the " +
+                                       "breach falls the whole army pours through. Off: each soldier finds its own way in.";
+        _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
+        firstGoalRow!.AddChild(_armySiegeButton);
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(setupTitle);
@@ -2042,7 +2057,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army);
+                          KeepText(army) + SiegeText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2058,8 +2073,26 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armySiegeButton.SetPressedNoSignal(army.Siege);
+        _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+    }
+
+    /// <summary>For an army attacking a town with its siege plan on: how it is getting in (see ArmySystem.Siege.cs).</summary>
+    private string SiegeText(Army a)
+    {
+        if (a.Goal != ArmyGoal.AttackTown || a.State != ArmyState.Advancing) return "";
+        var breach = a.Breach != 0 ? _sim.Buildings.Get(a.Breach) : null;
+        string what = breach == null ? "the wall" : breach.Def.Kind == BuildingKind.Gate ? $"the gate at {breach.X},{breach.Z}" : $"the wall at {breach.X},{breach.Z}";
+        return a.Step switch
+        {
+            SiegeStep.WayIn => "\nSiege: a way in is open, going straight in",
+            SiegeStep.Breaching => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            SiegeStep.Escalade => $"\nSiege: over the wall by {(a.Tower != 0 ? "the siege tower" : "the ladder")}, still breaking {what}",
+            SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
+            _ => "",
+        };
     }
 
     /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>

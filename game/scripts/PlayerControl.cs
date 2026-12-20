@@ -3221,6 +3221,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns the siege plan on or off for the selected army (see <see cref="ArmySiegeCommand"/>).</summary>
+    public void SetArmySiege(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmySiegeCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns reading the battle on or off for the selected army (see <see cref="ArmySenseCommand"/>).</summary>
     public void SetArmySense(bool on)
     {
@@ -4880,7 +4888,7 @@ public partial class PlayerControl : Node
         string Lower(object o) => o.ToString()!.ToLowerInvariant();
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
-               $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} " +
+               $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +

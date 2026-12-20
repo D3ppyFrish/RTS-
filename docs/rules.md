@@ -1449,6 +1449,37 @@ give, right after automation each tick, so a replay gives the same orders again.
     committed and fights on whatever the odds, until it is given a new goal or called home; a Retreat call ends a
     regroup. The selection panel shows where it is regrouping and its odds ("outmatched: regrouping at a tower (at 80%
     of the enemy it fled, back in at 150%)"). The numbers are first guesses.
+- **Siege plan** (`ArmySystem.Siege.cs`, `ArmySiegeTests`): an army attacking a town, once its main body is within 32 columns
+  of the building it is after (`SiegeReach`), looks whether it can walk there at all: a search over the walk graph from its
+  soldier nearest its middle to a column beside the target, within 16 columns round the two, someone else's gates shut, done
+  again every 3 seconds (`WalledSeconds`) or at once when the ground changes. With a way in (no wall, a gap, a way round, a
+  ladder up) it attacks as before. Walled out, it works out how to get in with what it has, instead of each soldier hacking at
+  whatever wall it bumps into:
+  - **One breach** (`PickBreach`, `Army.Breach`): a wall section or gate of the town's owner within 24 columns of the target
+    that the player has seen, one the main body can get at from its side. The shortest way from the main body through it to the
+    target wins (columns), where every 10% of its health lost counts 2 columns nearer (`DamageColumnsPer10`), a gate counts 12
+    nearer when the army has rams (`GateBonus`, a ram breaks one twice as fast) and every enemy tower within 8 of it counts 10
+    further (`TowerCover`, `TowerPenalty`); ties to the straighter way. It keeps to that breach while it stands; when it falls
+    into a thick wall, the next section on the way is picked.
+  - **Breaking it**: rams, sappers, siege soldiers and the melee all strike that one breach.
+  - **Catapults** (busy or not) shoot the enemy tower within 8 of the breach that is within 4 columns past their range first
+    (`CoveringTower`, `SiegeLook`), then the breach; one with an enemy soldier in its dead ground backs off 8 columns.
+  - **The screen**: enemy soldiers within 9 columns of a siege machine are fought by up to 4 of the army's melee
+    (`ScreenRadius`, `ScreenSoldiers`).
+  - **Cover**: archers and casters stand back from the breach, 7 columns on the army's side or a column inside their range if
+    that is shorter (`CoverDistance`), shooting the defenders on the wall rather than the stone.
+  - **Over the wall**: siege towers now serve in armies. An army's siege tower (in the main body or still rolling up) is pushed to
+    the wall section within 6 columns of the breach nearest it that it can get at (`TowerReach`) and lowers its bridge; with no
+    siege tower and no ram, up to 2 of its idle sappers raise a ladder against a section within 6 of the breach, from the side
+    nearest the main body (`LadderSpot`; at most 2 ladders a siege, one not up after 40 seconds or thrown down given up and
+    another tried 15 seconds later). Once a bridge or ladder of its own is up its idle melee climb onto the wall, and any soldier
+    of its on an enemy wall goes on at the target, climbing down inside, while the breach goes on.
+  - **Pouring through**: when the target can be walked to again (the breach fell, a ladder or a way round opened), the whole
+    army, not only the idle, is sent at it at once.
+  - **On or off** (`ArmySiegeCommand`, `Army.Siege`, the Siege plan button beside Attack a town): on for a new army. Off, it
+    attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
+    66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and
+    only on soldiers with nothing to do (and the whole army when the breach changes). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
