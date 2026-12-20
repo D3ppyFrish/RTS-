@@ -102,6 +102,7 @@ public partial class Hud : CanvasLayer
     private Button _salvageButton = null!;
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
+    private Button _seaWatchButton = null!;
     private Button _digButton = null!;
     private readonly List<(Button Button, UnitDef Unit)> _trainButtons = new();
     private readonly List<(Button Button, CityState Town)> _cityButtons = new();
@@ -1417,6 +1418,14 @@ public partial class Hud : CanvasLayer
         _fishButton.Visible = false;
         _fishButton.Pressed += () => _control.GoFishing();
         column.AddChild(_fishButton);
+
+        _seaWatchButton = MakeToolButton("Sea watch");
+        _seaWatchButton.Name = "sea_watch";
+        _seaWatchButton.Icon = UiIcons.Get("ship");
+        _seaWatchButton.ToggleMode = false;
+        _seaWatchButton.Visible = false;
+        _seaWatchButton.Pressed += () => _control.ToggleSeaWatch();
+        column.AddChild(_seaWatchButton);
 
         _bloomButton = MakeToolButton("Dusk Bloom [,]");
         _bloomButton.Name = "dusk_bloom";
@@ -3528,6 +3537,20 @@ public partial class Hud : CanvasLayer
                 " columns from the shore, within " + EconomySystem.FishReach + " of their nearest dock, fish there and bring the catch " +
                 "home to the dock, again and again. Right-click one of your docks to fish from it. Sending them anywhere stops them.";
         }
+        var (warships, watching, mending) = _control.SelectedWarships();
+        _seaWatchButton.Visible = warships > 0;
+        if (warships > 0)
+        {
+            _seaWatchButton.Text = watching == 0 ? "Sea watch: off" : mending > 0 ? $"Sea watch: on ({watching}/{warships}, {mending} at the dock)"
+                : $"Sea watch: on ({watching}/{warships})";
+            _seaWatchButton.TooltipText = watching == warships
+                ? "Turn the sea watch off: your selected warships stop acting on their own."
+                : "Your selected warships act on their own: they keep the water where they are, go after enemy boats within " +
+                  BoatSystem.WatchRange + " columns (pirates too), answer whoever hits them, and give up a chase more than " +
+                  BoatSystem.WatchLeash + " columns out. Badly hurt (" + BoatSystem.WatchRetreatPercent + "% or less) they pull back to " +
+                  "your nearest dock to be mended, then go back. Alt+right-click water to patrol there and back, or one of your boats " +
+                  "to escort it. Any other order ends the watch.";
+        }
         var (ships, aboard, seats) = _control.SelectedShips();
         _unloadButton.Visible = ships > 0;
         if (ships == 0) return;
@@ -4650,6 +4673,7 @@ public partial class Hud : CanvasLayer
             return $"boarding an enemy {_sim.Content.Units[u.Def[deck]].Name.ToLowerInvariant()}: fighting on its deck";
         if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
+        if (SeaWatchActivity(u, i) is { } watch) return watch;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
         if (u.Order[i] == UnitOrder.Chase) return u.TargetBuilding[i] != 0 ? "going to attack a building" : $"chasing {enemy}";
@@ -4667,6 +4691,24 @@ public partial class Hud : CanvasLayer
         if (u.Combat[i] == CombatOrder.Guard) return GuardActivity(u, i);
         if (u.Combat[i] == CombatOrder.Explore) return "exploring";
         return "idle";
+    }
+
+    /// <summary>What a warship on sea watch is doing (see BoatSystem.Watch.cs), or null if it keeps none.</summary>
+    private string? SeaWatchActivity(UnitStore u, int i)
+    {
+        var duty = _sim.Boats.DutyOf(i);
+        if (duty == SeaDuty.None) return null;
+        if (_sim.Boats.PullingBack(i))
+            return _sim.Economy.YardFor(i) != null ? "sea watch: being mended at the dock" : "sea watch: badly hurt, pulling back to the dock";
+        int t = u.IndexOf(u.Target[i]);
+        if (t >= 0) return $"sea watch: going after a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}";
+        int w = u.IndexOf(_sim.Boats.EscortOf(i));
+        return duty switch
+        {
+            SeaDuty.Patrol => "sea watch: patrolling",
+            SeaDuty.Escort when w >= 0 => $"sea watch: escorting a {_sim.Content.Units[u.Def[w]].Name.ToLowerInvariant()}",
+            _ => "sea watch: keeping station",
+        };
     }
 
     /// <summary>"guarding" and what: a unit by its kind, or a building by its name.</summary>

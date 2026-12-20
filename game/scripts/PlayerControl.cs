@@ -4244,6 +4244,36 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Your selected warships (boats that fight), how many are on sea watch and how many of those are pulling back to a dock.</summary>
+    public (int Warships, int Watching, int Mending) SelectedWarships()
+    {
+        int ships = 0, watching = 0, mending = 0;
+        foreach (int id in OwnSelected())
+        {
+            int i = _sim.Units.IndexOf(id);
+            if (i < 0 || !BoatSystem.Warship(_sim.Content.Units[_sim.Units.Def[i]])) continue;
+            ships++;
+            if (_sim.Boats.DutyOf(i) != SeaDuty.None) watching++;
+            if (_sim.Boats.PullingBack(i)) mending++;
+        }
+        return (ships, watching, mending);
+    }
+
+    /// <summary>
+    /// Sea watch on or off for your selected warships (see <see cref="SeaWatchCommand"/>): off when every one is on watch,
+    /// else those not yet on watch keep station where they are.
+    /// </summary>
+    public void ToggleSeaWatch()
+    {
+        var u = _sim.Units;
+        var ships = OwnSelected().FindAll(id => u.IndexOf(id) is int i and >= 0 && BoatSystem.Warship(_sim.Content.Units[u.Def[i]]));
+        if (ships.Count == 0) return;
+        var idle = ships.FindAll(id => _sim.Boats.DutyOf(u.IndexOf(id)) == SeaDuty.None);
+        if (idle.Count == 0) _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), SeaDuty.None));
+        else _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, idle.ToArray(), SeaDuty.Station));
+        Changed?.Invoke();
+    }
+
     /// <summary>Your selected ships that carry units (not fishing boats), how many units are aboard them and how many seats they have in all.</summary>
     public (int Ships, int Aboard, int Seats) SelectedShips()
     {
@@ -4617,6 +4647,7 @@ public partial class PlayerControl : Node
                $"bombers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].Keg != null)} kegs={_sim.Combat.KegsBlown} " +
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
+               $"sea_watch={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) != SeaDuty.None)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
                $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +

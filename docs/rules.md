@@ -418,6 +418,28 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
       boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
       more of the same good if it already carries one).
   - Computer players do not build schooners yet. All numbers are first guesses.
+- **Sea watch** (fleet automation; `SeaWatchTests`, `SeaWatchCommand`, `SeaDuty`, `Units/BoatSystem.Watch.cs`): a **warship** (a
+  boat that fights: the schooner, the bombard ship, a taken pirate sloop) can be left to act on its own. Boats that do not
+  fight ignore these orders.
+  - **Turning it on**: the **Sea watch** button puts the selected warships on watch where they are (**station**); pressed
+    again with all of them on watch, it turns it off. A **patrol order** (Alt+right-click) on the water puts a warship on a
+    **sea patrol** from where it is to the water it floats on nearest the click (within 8 columns) and back; a **guard
+    order** on one of your boats makes it that boat's **escort**. Any other order ends the watch (not a stance).
+  - **Station** keeps the water where it was put on watch and goes back there with nothing to fight. **Patrol** sails back and
+    forth between the two ends. **Escort** keeps within 3 columns of its charge (2 columns astern where it can), wherever it
+    sails; with its charge sunk or taken it keeps station where it is.
+  - **Threats**: twice a second it looks for **enemy boats it sees within 14 columns of its post** (its station, the patrol
+    line with room for half its length, its charge) on water it floats on, pirate sloops too, and for **whoever hits it or
+    its charge** within 22 columns of its post, and goes for the one that matters most: those hitting it or its charge count
+    as four times nearer, a boat down to a third of its hit points as twice. It does not go looking for a fight with a fleet
+    whose warships within 10 columns have **more than twice the hit points** of its own side's warships within 10 of it, but
+    always answers whoever hits it or its charge. A chase that takes it (or its target) **more than 22 columns from its
+    post** is given up: it goes back and leaves fights alone for 2 seconds.
+  - **Pulling back**: down to **35% of its hit points** it breaks off, sails for its owner's nearest dock that mends it (the
+    dock's yard, see Field repairs and yards) it can reach by water, and fights nothing on the way or while it lies there;
+    once mended whole it goes back to its watch. With no such dock in reach (a taken pirate sloop has none) it fights on.
+  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "pulling back to the dock",
+    "being mended at the dock"). Computer players do not use it yet. All numbers are first guesses.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat
