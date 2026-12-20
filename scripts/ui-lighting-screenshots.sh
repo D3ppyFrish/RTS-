@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Screenshots of the lighting on the full renderer (Forward+, the one the game is played on; the other screenshot
+# scripts use the compatibility renderer, which draws Low whatever is picked): see game/scripts/WorldLighting.cs
+# and its Quality, Sky and Traced parts. The west start with a few houses and torches, at each Lighting quality
+# of the Options panel in turn:
+#   dawn    looking low toward the rising sun: its shafts in the haze, the mist in the hollows
+#   noon    from the usual height: bounced light, shade under the trees that the sky does not reach
+#   dusk    the lit windows and torches in the last of the light
+#   night   moonlight, the glow of the town in the haze
+# and, at High, a stone wall put up beside the town in test mode, before and after: the traced light draws its
+# field of the land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and
+# wall-field.png, the engine's picture of that field).
+# Saves PNGs to OUT_DIR as TIME-QUALITY.png (dawn-low.png, dawn-medium.png, dawn-high.png, ...) and fails if a
+# screenshot is missing. QUALITIES picks the qualities ("low high" by default; "low medium high ultra" for all),
+# RES the picture size (1280x720).
+# Needs a Vulkan driver. Without a graphics card, a software one does (slowly, a second or more a frame):
+# Mesa's lavapipe, found by itself in /opt/lavapipe or through VK_ICD_FILENAMES.
+# Usage: scripts/ui-lighting-screenshots.sh [OUT_DIR]
+# CI: skip (CI's machines have no Vulkan driver; run by hand when the lighting changes)
+set -euo pipefail
+OUT="$(realpath -m "${1:-screenshots/lighting}")"
+mkdir -p "$OUT"
+cd "$(dirname "$0")/.."
+dotnet build game/Game.csproj -v q -nologo >/dev/null
+[ -d game/.godot ] || godot --headless --path game --import >/dev/null 2>&1 || true
+if [ -z "${VK_ICD_FILENAMES:-}" ] && [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; fi
+
+fail() { echo "Lighting test failed: $1" >&2; exit 1; }
+
+QUALITIES="${QUALITIES:-low high}"
+RES="${RES:-1280x720}"
+LOG="$OUT/lighting.log"
+: > "$LOG"
+game() {
+  xvfb-run -a -s "-screen 0 1600x900x24" \
+    timeout 3000 godot --path game --rendering-driver vulkan --resolution "$RES" -- --seed=1234 --focus=start0 \
+      --houses=6 --lights=8 --hud=off --draw=all "$@" 2>&1 | grep -E "^(Saved|Input script)" | tee -a "$LOG"
+}
+
+# Each time of day at each quality, in one run: the light is given time to gather after every change.
+steps=""
+count=0
+for q in $QUALITIES; do
+  steps+="lighting $q
+hour 6.6
+camera start0 60 16 34
+wait 30
+shot $OUT/dawn-$q.png
+hour 13
+camera start0 45 48 60
+wait 24
+shot $OUT/noon-$q.png
+hour 18.6
+camera start0 60 16 34
+wait 24
+shot $OUT/dusk-$q.png
+hour 22.5
+camera start0 45 40 45
+wait 24
+shot $OUT/night-$q.png
+"
+  count=$((count + 4))
+done
+game --time-of-day=6.6 --input="$steps"
+
+# A wall going up: the traced light follows it.
+game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
+key f1
+wait 30
+shot $OUT/wall-before.png
+blocks 140,g+1,376 143,g+12,394 Stone
+wait 16
+shot $OUT/wall-after.png
+debugdraw Sdfgi
+wait 3
+shot $OUT/wall-field.png
+"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 3)) ] || fail "missing screenshots"
+! grep -q '^Input script:' "$LOG" || fail "a step went wrong: $(grep '^Input script:' "$LOG" | head -1)"
+echo "Lighting screenshots OK: $OUT"

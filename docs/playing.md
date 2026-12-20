@@ -249,7 +249,10 @@ Day, night and weather (on unless switched off on the start screen; see
 starts in the morning, and a whole day and night take 20 minutes of game time (faster at a higher game
 speed, still while paused). The sun crosses the sky, mornings and evenings are golden, dusk is orange,
 and the night is lit by a cool blue moon and stars, with a lantern glowing at the door of every building
-you can see, flames on torches and campfires, and lava glowing in the hills. A pixel sun hangs in the
+you can see, flames on torches and campfires, and lava glowing in the hills. A thin haze lies on the land,
+thicker in the morning, at dusk and at night: look out across the land toward a low sun and its light stands in
+shafts between the trees, and the lanterns and fires of a town glow in it at night (with the Lighting option
+at Medium or above, see Options). A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
@@ -306,8 +309,20 @@ user://). The match goes on behind the panel.
 - **Sound:** a volume slider, under F12's on, quiet and off.
 - **Graphics:** full screen or a window; vertical sync; a frame cap (none, 30, 60, 120 or 144 a second); render
   scale (the world drawn at 50% to 100% of the window's pixels and stretched to fit, faster on a weak graphics
-  card, while the HUD stays sharp); and shadows: high (the usual look), low (a smaller shadow map out to 90
-  metres) or off.
+  card, while the HUD stays sharp); shadows: high (the usual look), low (a smaller shadow map out to 90
+  metres) or off; and **lighting**: how much the light does.
+  - *High* (the usual look) traces the light through the land: sunlight bounces (a sunlit wall lights the ground
+    beside it, lava, crystal and lit windows light what is round them), and the sky's light no longer lies flat
+    on everything, so it is dim under the trees, under roofs and in caves. It follows the land as it changes: a
+    moment after a wall goes up, a wood comes down or a tunnel is dug, the light is as it should be there.
+  - *Ultra* traces it finer and steadier, for a strong graphics card.
+  - *Medium* has no traced light, but keeps the light in the air (the sun's shafts through the morning haze, the
+    glow of lanterns and fires in it) and the light that bleeds between things close together.
+  - *Low* is the plain look: the sun's shadows, soft shading in corners and glow.
+
+  Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
+  under 24 frames a second for a quarter of a minute, turns the lighting down a step for the rest of that run
+  and says so. What you pick is kept and never changed for you.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every
