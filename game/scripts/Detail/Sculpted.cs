@@ -172,6 +172,9 @@ public static partial class Sculpted
         ["bog_horror"] = Low("bog_horror", 1.6f, 1.5f),
         ["blight_brute"] = Low("blight_brute", 2f, 2f),
         ["gnoll"] = Low("gnoll"),
+        // The barrow wight (scripts/restyle/wight.py, no Meshy model): the knight's low-poly model and rig repainted as a
+        // dead knight in rusted mail and grave cloth, its eyes lit a cold blue (cut into limbs as a person is).
+        ["barrow_wight"] = Low("barrow_wight"),
         // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
         // striped shirt, a cutlass in the fist (cut into limbs as a person is).
         ["pirate"] = ImportedRig("res://models/pirate.vox.gz"),

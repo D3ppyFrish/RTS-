@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -724,6 +724,27 @@ public static class ContentLoader
                         o.Error("a pirate cove (\"sea\") keeps to its shore and its ship: it does not \"raid\" by land, \"rampage\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"pass\" or \"cave\"");
                 }
             }
+            BarrowDef? barrow = null;
+            if (e.TryGetProperty("barrow", out var be))
+            {
+                var r = new Obj(_errors, unit.File, "barrow", $"{unit.Where}, lair, barrow", be);
+                if (be.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 600, \"range\": 160, \"rite\": 20 }");
+                else
+                {
+                    r.Keys("first", "range", "rite");
+                    barrow = new BarrowDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 600) * Simulation.TicksPerSecond,
+                        Range = r.Int("range", 8, 1024, 160),
+                        RiteTicks = r.Int("rite", 1, 600, 20) * Simulation.TicksPerSecond,
+                    };
+                    if (biome == null) o.Error("a \"barrow\" needs a \"biome\": only the lairs spread across the map are barrows");
+                    if (grow == 0) o.Error("a \"barrow\" raises its dead again: it needs a \"grow\" (seconds between risings)");
+                    if (raid != null || rampage != null || sea != null || roam > 0 || lurk || hunt > 0 || totemId != null || inPass || cave || spread > 0)
+                        o.Error("a \"barrow\" keeps its own hours and is laid to rest by a rite: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"totem\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -749,6 +770,7 @@ public static class ContentLoader
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
+                Barrow = biome != null ? barrow : null,
             };
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
@@ -1071,7 +1093,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1126,6 +1148,7 @@ public static class ContentLoader
                 Shield = o.Int("shield", 0, 90, 0),
                 Bleeds = o.Has("bleeds") ? o.Bool("bleeds") : !o.Bool("machine"),
                 TracksBlood = o.Bool("tracksBlood"),
+                Undead = o.Bool("undead"),
                 Pennable = o.Bool("pen"),
                 Blast = o.Bool("blast"),
                 EarthWall = o.Bool("earthWall"),
@@ -2983,6 +3006,7 @@ public static class ContentLoader
                 foreach (int a in u.Armour) h.Add(a);
                 h.Add(u.Shield);
                 h.Add(u.Bleeds ? 1 : 0);
+                h.Add(u.Undead ? 1 : 0);
                 h.Add(u.TracksBlood ? 1 : 0);
                 h.Add(u.Blast ? 1 : 0);
                 h.Add(u.EarthWall ? 1 : 0);
@@ -3111,6 +3135,12 @@ public static class ContentLoader
                         h.Add(rampage.Relic?.Index ?? -1);
                     }
                     else h.Add(-1);
+                    if (lair.Barrow is { } barrowDef)
+                    {
+                        h.Add(barrowDef.FirstTicks);
+                        h.Add(barrowDef.Range);
+                        h.Add(barrowDef.RiteTicks);
+                    }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)
                     {

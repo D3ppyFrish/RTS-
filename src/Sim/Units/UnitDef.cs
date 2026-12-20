@@ -133,6 +133,11 @@ public sealed class UnitDef
     public int Shield { get; init; }
     /// <summary>Whether its slash and pierce wounds bleed (see <see cref="CombatSystem"/>); off for bodies with no blood in them.</summary>
     public bool Bleeds { get; init; } = true;
+    /// <summary>
+    /// One of the undead (the barrow wights, see <see cref="MonsterSystem"/>, "Barrows"): a faction that tames monsters
+    /// cannot tame it, so its blow kills it as anyone's does. <c>undead</c> in the data.
+    /// </summary>
+    public bool Undead { get; init; }
     /// <summary>A wild monster that picks up a fresh blood trail follows it to the bleeding unit (see <see cref="MonsterSystem"/>).</summary>
     public bool TracksBlood { get; init; }
     /// <summary>
@@ -676,6 +681,12 @@ public sealed class LairDef
     /// <c>sea</c> in the data.
     /// </summary>
     public SeaRaidDef? Sea { get; init; }
+    /// <summary>
+    /// The lair is a barrow of the walking dead (the barrow wights, see <see cref="MonsterSystem"/>, "Barrows"): by day
+    /// its pack lies still in it, by night it walks on the nearest town, it raises its dead again however often they are
+    /// killed, and only a rite of a unit that heals, said at it, clears it; null for any other lair. <c>barrow</c> in the data.
+    /// </summary>
+    public BarrowDef? Barrow { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -755,6 +766,21 @@ public sealed class RampageDef
     public int GiveUpTicks { get; init; }
     /// <summary>The relic each of the pack bears and drops where it falls (<c>relic</c>, an id in relics.json), or null.</summary>
     public Content.RelicDef? Relic { get; internal set; }
+}
+
+/// <summary>
+/// How a barrow's dead walk and how it is laid to rest (see <see cref="LairDef.Barrow"/>): from <see cref="FirstTicks"/>
+/// into the match its pack walks by night on the players' storage nearest the barrow within <see cref="Range"/> columns,
+/// and a unit that heals standing at it for <see cref="RiteTicks"/> lays it to rest.
+/// </summary>
+public sealed class BarrowDef
+{
+    /// <summary>Ticks into the match before the dead first walk (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>How far from the barrow (columns) a storage may be and still be walked on.</summary>
+    public int Range { get; init; }
+    /// <summary>Ticks a unit that heals has to stand at the barrow to lay it to rest (<c>rite</c>, in seconds).</summary>
+    public int RiteTicks { get; init; }
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>

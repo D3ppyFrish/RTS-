@@ -44,5 +44,8 @@
     "damage": 2, "fear": 8 },
   { "id": "sunstone_circlet", "name": "Sunstone circlet", "icon": "sunstone_circlet",
     "description": "A warden's circlet of the old builders, found in a ruin, its stone still warm. Its bearer stands and strikes like one who has seen worse.",
-    "hp": 30, "damage": 2, "armor": 1 }
+    "hp": 30, "damage": 2, "armor": 1 },
+  { "id": "barrow_blade", "name": "Barrow blade", "icon": "barrow_blade",
+    "description": "A chieftain's bronze sword from a consecrated barrow, still bright after a thousand years in the dark. Its bearer is harder to fell and cuts deeper.",
+    "hp": 20, "damage": 4 }
 ]
