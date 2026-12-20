@@ -2,6 +2,8 @@
 # Scripted-input screenshot test for what work throws up (CombatRenderer.Work.cs), in test mode: workers of yours
 # are put to felling a birch, working a quarry, digging a pit and putting up a house, each watched close up, and
 # every stroke they are seen to land is counted by what it landed on: wood, stone, earth, a building's timber.
+# Every stroke of the axe also drives the cut in the birch's trunk deeper (TreeCuts.cs): the cuts are counted too,
+# and the stump the birch leaves when it breaks off at its cut and goes over.
 # The house finished stands for a moment in the dust of the last of the work. Saves PNGs to OUT_DIR and fails if
 # the UI state is not as expected.
 # Usage: scripts/ui-work-screenshots.sh [OUT_DIR]
@@ -133,6 +135,14 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" selected_workers)" -eq 2 ] || fail "the two woodcutters are not selected: ${UI[0]}"
 [ "$(field "${UI[0]}" work_strokes)" -eq 0 ] || fail "strokes counted before any work: ${UI[0]}"
 [ "$(strokes "${UI[1]}" Wood)" -ge 2 ] || fail "no strokes of the axe in the birch: ${UI[1]}"
+[ "$(field "${UI[0]}" tree_cuts)" -eq 0 ] || fail "a tree is cut before any work: ${UI[0]}"
+[ "$(field "${UI[1]}" tree_cuts)" -eq 1 ] || fail "the birch has no cut in its trunk: ${UI[1]}"
+[ "$(field "${UI[1]}" cuts_begun)" -ge 1 ] && [ "$(field "${UI[1]}" cuts_begun)" -le 2 ] || fail "the two woodcutters did not begin a cut each, or one between them: ${UI[1]}"
+[ "$(field "${UI[1]}" cuts_deepened)" -ge 3 ] || fail "the strokes of the axe did not drive the cut deeper: ${UI[1]}"
+[ "$(field "${UI[3]}" tree_cuts)" -eq 0 ] || fail "the felled birch's cut was not forgotten: ${UI[3]}"
+[ "$(field "${UI[0]}" stumps)" -eq 0 ] || fail "a stump before any tree is felled: ${UI[0]}"
+[ "$(field "${UI[3]}" stumps)" -eq 1 ] || fail "the felled birch did not break at its cut and leave a stump: ${UI[3]}"
+[ "$(field "${UI[3]}" stumps_standing)" -eq 0 ] || fail "the birch's stump still stands under its logs: ${UI[3]}"
 [ "$(field "${UI[2]}" selected_workers)" -eq 3 ] || fail "the three quarrymen are not selected: ${UI[2]}"
 [ "$(strokes "${UI[3]}" Stone)" -ge 2 ] || fail "no strokes of the pick at the quarry: ${UI[3]}"
 [ "$(field "${UI[4]}" selected_workers)" -eq 3 ] || fail "the three diggers are not selected: ${UI[4]}"

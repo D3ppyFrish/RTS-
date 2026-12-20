@@ -185,6 +185,9 @@ public partial class UnitRenderer : Node3D
     /// </summary>
     public bool WeaponTip(int id, out Vector3 tip) => _detail.WeaponTip(id, out tip);
 
+    /// <summary>The arrows, bolts and darts the shooters drawn close up this frame have in hand or laid ready (see <see cref="DetailedUnits.Shafts"/>).</summary>
+    public List<DetailedUnits.Loaded> Shafts => _detail.Shafts;
+
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
     {
@@ -840,8 +843,21 @@ void fragment() {
                 mo.Flourish = _flourishes.GetValueOrDefault(id);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
-                    if (work is Strike.Hammer or Strike.Chop or Strike.Hoe) Struck(id, work, in mo, at, yaw, alpha);
+                    // A stroke of an axe at a tree bites into the trunk where its head comes down.
+                    if (work is Strike.Hammer or Strike.Chop or Strike.Hoe && Struck(id, work, in mo, at, yaw, alpha) && work == Strike.Chop)
+                        CutTree(i, Strokes[^1].Tipped ? Strokes[^1].Tip.Y / bs : float.NaN, coarse: false);
                     continue;
+                }
+            }
+            // Chopping at a tree too far off to see the strokes of: the cut in the trunk still grows, on the same beat.
+            if (work == Strike.Chop)
+            {
+                Room(id);
+                int beat = StrokeAt(work, id, _sim.Tick - 1 + (double)alpha).Stroke;
+                if (beat != _struckById[id])
+                {
+                    _struckById[id] = beat;
+                    CutTree(i, float.NaN, coarse: true);
                 }
             }
             // A siege tower with its bridge down is drawn as tall as the wall it reaches, the bridge level with the top.
@@ -1036,14 +1052,28 @@ void fragment() {
     /// <summary>
     /// Notes the stroke of <paramref name="mo"/> once, a moment after it lands: only one swung from the start at the
     /// work (not the stroke a worker walks up in the middle of), and none whose moment went by while it was not drawn.
+    /// True if it noted one.
     /// </summary>
-    private void Struck(int id, Strike work, in DetailedUnits.Motion mo, Vector3 at, float yaw, float alpha)
+    private bool Struck(int id, Strike work, in DetailedUnits.Motion mo, Vector3 at, float yaw, float alpha)
     {
-        if (mo.Blow == _struckById[id] || mo.Since < StrokeLag) return;
+        if (mo.Blow == _struckById[id] || mo.Since < StrokeLag) return false;
         _struckById[id] = mo.Blow;
-        if (mo.Fight < 0.98f || mo.Since > 0.25f) return;
+        if (mo.Fight < 0.98f || mo.Since > 0.25f) return false;
         bool tipped = _detail.WeaponTip(id, out var tip);
         Strokes.Add(new WorkStroke(id, work, at, yaw, tip, tipped, _sim.Tick - 1 + (double)alpha));
+        return true;
+    }
+
+    /// <summary>
+    /// Unit i's axe has come down on the tree it is cutting: the cut on its side of the trunk goes as deep as it is
+    /// through the tree (see <see cref="TreeCuts"/>), begun at the height the axe landed (<paramref name="strokeY"/>,
+    /// world blocks, or NaN). Does nothing for a unit that is not at a trunk.
+    /// </summary>
+    private void CutTree(int i, float strokeY, bool coarse)
+    {
+        var u = _sim.Units;
+        if (u.Job[i] is not (UnitJob.Gather or UnitJob.Fell) || !_sim.Economy.Felling(i, out int done, out int needed)) return;
+        TreeCuts.Chop(_sim.World, u.JobX[i], u.JobY[i], u.JobZ[i], u.X[i].ToFloat(), u.Z[i].ToFloat(), u.Y[i], (done + 1f) / needed, strokeY, coarse);
     }
 
     /// <summary>

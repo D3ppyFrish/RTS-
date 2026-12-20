@@ -112,6 +112,32 @@ public class ToolsTests
     }
 
     [Fact]
+    public void AFellerSaysHowFarThroughTheTreeItIs()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(96, 40, 96, Ground));
+        sim.World.TreeScale = 2;
+        Assert.True(Rts.Sim.World.Trees.Grow(sim.World, 30, Ground, 30, 5, 0, TreeKind.Broadleaf, 1));
+        int militia = sim.SpawnUnit(0, "militia", 26, 31);
+        Tools(sim, 0);
+        sim.Schedule(0, new FellCommand(0, new[] { militia }, 30, 30, 1, 0));
+        int i = sim.Units.IndexOf(militia);
+        RunUntil(sim, () => sim.Economy.Felling(i, out _, out _), 20 * Tps, "the feller to start on the trunk");
+
+        // A trunk two blocks square takes twice the work of a usual one; the tree comes down as the last of it is done.
+        int last = -1;
+        while (sim.Physics.FallingTrees.Count == 0)
+        {
+            Assert.True(sim.Economy.Felling(i, out int done, out int needed));
+            Assert.Equal(sim.Economy.FellTicksOf(i) * 2, needed);
+            Assert.Equal(last + 1, done);
+            last = done;
+            sim.Step();
+        }
+        Assert.Equal(sim.Economy.FellTicksOf(i) * 2 - 1, last);
+        Assert.False(sim.Economy.Felling(i, out _, out _));
+    }
+
+    [Fact]
     public void ATreeFelledOntoABuildingDamagesIt()
     {
         var sim = Flat();

@@ -171,7 +171,24 @@ public partial class DetailedUnits : Node3D
         public bool OnePiece;
         /// <summary>Its bones, if it is rigged: it then moves as <see cref="PlaceSkel"/> has it rather than <see cref="Place"/>.</summary>
         public Skel? Skel;
+        /// <summary>What it shoots, loading as a crossbow is loaded, is a dart put in a pipe, not a bolt laid on a stock.</summary>
+        public bool Pipe;
     }
+
+    /// <summary>What a shooter has ready for its next shot; and a stretch of a bow's string.</summary>
+    public enum Shaft { Arrow, Bolt, Dart, String }
+
+    /// <summary>
+    /// An arrow, bolt or dart in a shooter's hand, on its string or laid on its stock, or a stretch of bowstring: its
+    /// middle (metres), the way its head points and how long it is (metres).
+    /// </summary>
+    public readonly record struct Loaded(Vector3 At, Vector3 Dir, float Length, Shaft Kind);
+
+    /// <summary>
+    /// What the shooters drawn rigged this frame have ready (see <see cref="Ready"/>): drawn by
+    /// <see cref="CombatRenderer"/> in the colours of what then flies.
+    /// </summary>
+    public readonly List<Loaded> Shafts = new();
 
     private readonly Dictionary<string, Rig?> _rigs = new();
     private ShaderMaterial _material = null!;
@@ -331,6 +348,7 @@ public partial class DetailedUnits : Node3D
             if (weapon >= 0) rig.WeaponSide = rig.Pivots[weapon].X >= 0f ? 1f : -1f;
             else if (free >= 0) rig.WeaponSide = rig.Pivots[free].X >= 0f ? -1f : 1f;
             rig.OnePiece = rig.Roles.Length == 1;
+            rig.Pipe = model.Contains("blowpipe");
             // How tall it stands, from its parts' meshes at the middle level.
             float tall = 0f;
             foreach (var mesh in rig.Levels[Math.Min(1, rig.Levels.Length - 1)].Meshes)
@@ -377,6 +395,7 @@ public partial class DetailedUnits : Node3D
         DrawnFine = 0;
         _delta = Math.Clamp(delta, 0.0001f, 0.1f);
         _frameNo++;
+        Shafts.Clear();
         // Now and then, forget the units not drawn for a while.
         if (_frameNo % 600 == 0)
         {

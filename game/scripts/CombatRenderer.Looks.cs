@@ -94,7 +94,7 @@ public partial class CombatRenderer
                 Trail(fx, t, 0.32f, 0.11f * bs, With(Colors.White, 0.2f), 0.2f);
                 break;
             case Missile.Bolt:
-                Shafted(p, d, 0.85f, 0.09f, RockDark, Steel, Shaft);
+                Shafted(p, d, 0.85f, 0.09f, BoltWood, Steel, Arrow);
                 Trail(fx, t, 0.4f, 0.12f * bs, With(Colors.White, 0.26f), 0.3f);
                 break;
             case Missile.Dart:
@@ -457,7 +457,7 @@ public partial class CombatRenderer
         float keep = _fade;
         switch (fx.Look.Kind)
         {
-            case Missile.Bolt: Shafted(fx.To - d * (0.3f * bs), d, 0.85f * keep, 0.09f, RockDark, Steel, Shaft); break;
+            case Missile.Bolt: Shafted(fx.To - d * (0.3f * bs), d, 0.85f * keep, 0.09f, BoltWood, Steel, Arrow); break;
             case Missile.Dart: Shafted(fx.To - d * (0.2f * bs), d, 0.55f * keep, 0.05f, Arrow, AcidGreen, new Color(0, 0, 0, 0)); break;
             case Missile.Harpoon: Shafted(fx.To - d * (0.7f * bs), d, 1.9f * keep, 0.08f, Shaft, Steel, new Color(0, 0, 0, 0)); break;
             default: Shafted(fx.To - d * (0.45f * bs), d, 1.3f * keep, 0.07f, Shaft, fx.Look.Kind == Missile.Flame ? Iron : Steel, Arrow); break;
@@ -714,6 +714,46 @@ public partial class CombatRenderer
                 Glow(tip + d * ((1f - phase) * (1f - phase) * 0.85f * bs), 0.055f * bs, With(look.Tint, phase * Math.Min(1f, charge * 1.6f)), 0.9f, 1.5f);
             }
             if (charge > 0.3f) Lamp(tip, look.Tint, 1.1f * charge, 3f * bs);
+        }
+    }
+
+    /// <summary>A bowstring's pale cord, and the wood of a crossbow bolt: darker than an arrow's, pale enough to show on the stock.</summary>
+    private static readonly Color Bowstring = new(0.82f, 0.78f, 0.66f), BoltWood = new(0.5f, 0.38f, 0.26f);
+
+    /// <summary>
+    /// How many times each kind of thing a shooter has ready has been drawn so far, one a frame it shows (see
+    /// <see cref="DrawLoaded"/>; a bowstring is two stretches): for scripted tests.
+    /// </summary>
+    private readonly long[] _held = new long[4];
+
+    /// <summary>
+    /// The arrow in a bowman's draw hand and on its string, the bolt a crossbowman lays on its stock, the dart a
+    /// blowpiper loads, and the bowstring itself: what each shooter drawn close up has ready (see
+    /// <see cref="UnitRenderer.Shafts"/>), in the colours of what then flies, as slim as a hand holds.
+    /// </summary>
+    private void DrawLoaded()
+    {
+        if (_units == null) return;
+        foreach (var s in _units.Shafts)
+        {
+            _held[(int)s.Kind]++;
+            if (s.Kind == Detail.DetailedUnits.Shaft.String)
+            {
+                Stick(s.At, s.Dir, s.Length, 0.009f, Bowstring);
+                continue;
+            }
+            var (thick, shaft, head, tail) = s.Kind switch
+            {
+                Detail.DetailedUnits.Shaft.Bolt => (0.03f, BoltWood, Steel, Arrow),
+                Detail.DetailedUnits.Shaft.Dart => (0.016f, Arrow, AcidGreen, default(Color)),
+                _ => (0.024f, Shaft, Steel, Arrow),
+            };
+            // Its head and its feathers of a size with the shaft, not with how much of it is out of the quiver yet.
+            float whole = s.Length;
+            Stick(s.At, s.Dir, whole, thick, shaft);
+            float tip = Math.Min(whole * 0.5f, thick * 3.2f);
+            Stick(s.At + s.Dir * (whole * 0.5f), s.Dir, tip, thick * 1.9f, head);
+            if (tail.A > 0f) Stick(s.At - s.Dir * (whole * 0.5f - thick * 3f), s.Dir, Math.Min(whole * 0.5f, thick * 5f), thick * 2.4f, tail);
         }
     }
 }

@@ -27,10 +27,12 @@ public static class LowPolyPieces
     /// The trees, logs, orchards and low-poly building blocks among <paramref name="blocks"/> (by place in the
     /// world), drawn as the chunks would draw them, in world metres, into <paramref name="plain"/> (building
     /// blocks) and <paramref name="marked"/> (trees, with their sway in UV.x). <paramref name="draw"/>, if given,
-    /// picks which building blocks are drawn; the others only shape their neighbours.
+    /// picks which building blocks are drawn; the others only shape their neighbours. Of a tree that broke at its
+    /// cut (<paramref name="broken"/>) only <paramref name="part"/> is drawn (see <see cref="LowPolyFoliage.CutPart"/>).
     /// </summary>
     public static void Build(IReadOnlyDictionary<(int X, int Y, int Z), BlockType> blocks, LowPolyMesher.Triangles plain,
-        LowPolyMesher.Triangles marked, Func<int, int, int, bool>? draw = null)
+        LowPolyMesher.Triangles marked, Func<int, int, int, bool>? draw = null,
+        LowPolyFoliage.CutPart part = LowPolyFoliage.CutPart.Whole, TreeCuts.Notch? broken = null)
     {
         var chunks = new SortedSet<(int, int, int)>();
         foreach (var ((x, y, z), b) in blocks)
@@ -48,7 +50,7 @@ public static class LowPolyPieces
             var origin = new Vector3(cx, cy, cz) * S * ChunkMesher.BlockSize;
             int p0 = plain.Count, m0 = marked.Count;
             if (LowPolyBuildings.On) LowPolyBuildings.Build(padded, cx, cy, cz, plain, draw);
-            LowPolyFoliage.BuildTrees(padded, cx, cy, cz, marked);
+            LowPolyFoliage.BuildTrees(padded, cx, cy, cz, marked, part, broken);
             for (int i = p0; i < plain.Count; i++) plain.Vertices[i] += origin;
             for (int i = m0; i < marked.Count; i++) marked.Vertices[i] += origin;
         }
