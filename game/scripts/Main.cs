@@ -1497,7 +1497,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
     }
 

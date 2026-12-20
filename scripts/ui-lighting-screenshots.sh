@@ -7,9 +7,15 @@
 #   noon    from the usual height: bounced light, shade under the trees that the sky does not reach
 #   dusk    the lit windows and torches in the last of the light
 #   night   moonlight, the glow of the town in the haze
-# and, at High, a stone wall put up beside the town in test mode, before and after: the traced light draws its
-# field of the land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and
-# wall-field.png, the engine's picture of that field).
+# and, at High:
+#   torchlight.png   the town's torches, campfire and door lanterns by night, from close: the soldiers and the
+#                    torch posts throw shadows away from each flame (WorldLighting.Lamps.cs; the run fails if no
+#                    lamp casts a shadow)
+#   lightning.png    a flash of lightning held in a storm at night: stark, cold, every tree's shadow with it
+#   lava.png         the lava field by night, its glow on the rock round it
+#   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
+#   land afresh, so the wall shades the ground beside it (wall-before.png, wall-after.png, and wall-field.png,
+#   the engine's picture of that field; the run fails if the field was not drawn afresh).
 # Saves PNGs to OUT_DIR as TIME-QUALITY.png (dawn-low.png, dawn-medium.png, dawn-high.png, ...) and fails if a
 # screenshot is missing. QUALITIES picks the qualities ("low high" by default; "low medium high ultra" for all),
 # RES the picture size (1280x720).
@@ -26,6 +32,7 @@ dotnet build game/Game.csproj -v q -nologo >/dev/null
 if [ -z "${VK_ICD_FILENAMES:-}" ] && [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; fi
 
 fail() { echo "Lighting test failed: $1" >&2; exit 1; }
+field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 QUALITIES="${QUALITIES:-low high}"
 RES="${RES:-1280x720}"
@@ -34,7 +41,7 @@ LOG="$OUT/lighting.log"
 game() {
   xvfb-run -a -s "-screen 0 1600x900x24" \
     timeout 3000 godot --path game --rendering-driver vulkan --resolution "$RES" -- --seed=1234 --focus=start0 \
-      --houses=6 --lights=8 --hud=off --draw=all "$@" 2>&1 | grep -E "^(Saved|Input script)" | tee -a "$LOG"
+      --houses=6 --lights=8 --hud=off --draw=all "$@" 2>&1 | grep -E "^(UI|Saved|Input script)" | tee -a "$LOG" | grep -v "^UI" || true
 }
 
 # Each time of day at each quality, in one run: the light is given time to gather after every change.
@@ -63,6 +70,29 @@ shot $OUT/night-$q.png
 done
 game --time-of-day=6.6 --input="$steps"
 
+# Lamplight by night (the match's clock stays at noon, only the look is night's): the campfire --lights puts south
+# of the town hall from close, a held flash of lightning, the lava field.
+game --lighting=high --input="
+hour 23
+camera 133,393 30 35 7
+wait 30
+print
+shot $OUT/torchlight.png
+sky storm
+camera start0 45 35 30
+wait 20
+flash 1
+wait 3
+shot $OUT/lightning.png
+flash off
+sky off
+camera lava 30 28 16
+wait 30
+shot $OUT/lava.png
+"
+LAMPS="$(grep '^UI' "$LOG" | tail -1)"
+[ "$(field "$LAMPS" lamp_shadows)" -gt 0 ] || fail "no lamp casts a shadow: lamps=$(field "$LAMPS" lamps) lamp_shadows=$(field "$LAMPS" lamp_shadows)"
+
 # A wall going up: the traced light follows it.
 game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
 key f1
@@ -71,10 +101,13 @@ shot $OUT/wall-before.png
 blocks 140,g+1,376 143,g+12,394 Stone
 wait 16
 shot $OUT/wall-after.png
+print
 debugdraw Sdfgi
 wait 3
 shot $OUT/wall-field.png
 "
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 3)) ] || fail "missing screenshots"
+WALL="$(grep '^UI' "$LOG" | tail -1)"
+[ "$(field "$WALL" trace_refreshes)" -gt 0 ] || fail "the traced light did not draw its field afresh for the wall"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq $((count + 6)) ] || fail "missing screenshots"
 ! grep -q '^Input script:' "$LOG" || fail "a step went wrong: $(grep '^Input script:' "$LOG" | head -1)"
 echo "Lighting screenshots OK: $OUT"

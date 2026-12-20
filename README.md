@@ -141,8 +141,9 @@ saved from it), and `--debug-draw=MODE` draws one of the renderer's debug views 
 light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The lighting beyond Low needs the full
 renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
 (`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
-one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, and the traced light
-following a wall put up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
+one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, torchlight throwing the
+soldiers' shadows, a held flash of lightning, the lava field by night, and the traced light following a wall put
+up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
 second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
 trunk two blocks square; `--trees=1` grows the first, smaller trees and `--trees=3` bigger ones still, and
@@ -322,7 +323,8 @@ between two blocks; `waitmatch` waits for a match started from the start screen;
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
 and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
-world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `env PROPERTY VALUE`
+world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
+a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`
 sets a property of the world's Environment by its engine name, `debugdraw MODE` draws a debug view, and `camera`
 takes a place by name (`start0`, `lava`, ...) or `here` in place of `X,Z`).
 `scripts/ui-screenshots.sh` uses it to box-select the starting units, order them to move, pause, and

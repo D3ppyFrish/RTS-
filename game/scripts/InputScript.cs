@@ -50,6 +50,7 @@ namespace Rts.Game;
 ///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
 ///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
 ///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
+///   flash LEVEL|off      hold a flash of lightning at LEVEL (0 to 1) so that it can be looked at, the look only
 ///   env PROPERTY VALUE   set a property of the world's Environment (glow_intensity 0.4, sdfgi_enabled false, ...)
 ///   debugdraw MODE       draw one of the renderer's debug views (Sdfgi, SdfgiProbes, Ssao, Ssil, ...), or Disabled
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
@@ -511,6 +512,10 @@ public sealed class InputScript
                 // sky WEATHER|off: show that weather's sky and light whatever the match's weather is (the look only).
                 if (main.Lighting != null)
                     main.Lighting.Cycle.WeatherOverride = Enum.TryParse<Weather>(parts[1], ignoreCase: true, out var skyWeather) ? skyWeather : null;
+                return true;
+            case "flash":
+                // flash LEVEL|off: hold a flash of lightning at that strength (the look only).
+                if (main.Lighting != null) main.Lighting.FlashHeld = parts[1] == "off" ? null : Float(parts[1]);
                 return true;
             case "env":
                 // env PROPERTY VALUE: set one of the world's Environment properties (a number or true/false), to try a look.
