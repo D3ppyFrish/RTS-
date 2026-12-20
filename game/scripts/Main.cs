@@ -1539,6 +1539,7 @@ public partial class Main : Node3D
     {
         var cut = _slice.CutHeight;
         _terrain.SetSlice(cut);
+        _lighting.LandChanged();
         float y = cut ?? 100000f;
         _unitRenderer.Material.SetShaderParameter("slice_y", y);
         _unitRenderer.SetDetailSlice(y);

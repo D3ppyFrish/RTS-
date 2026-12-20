@@ -30,6 +30,11 @@ vec3 fogged(vec3 c, vec2 fog) {
     vec3 dim = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.4) * 0.5;
     return mix(dim, c, fog.y) * fog.x;
 }
+// Whether this is not the camera's picture but the land drawn for the lighting, straight on (orthographic): the
+// sun's shadows, and the field the traced light is cast through (WorldLighting). That field keeps the land's own
+// colours, whatever the fog of war hides just now: it is not drawn again as the fog moves.
+bool for_light(mat4 projection) { return projection[3][3] > 0.5; }
+vec2 fog_seen(vec2 xz, mat4 projection) { return for_light(projection) ? vec2(1.0) : fog_at(xz); }
 ";
 
     // The look of blocks, shared by the shaders. Vertex colours are picked as on screen (sRGB), so they are
@@ -180,7 +185,7 @@ void vertex() {
 }
 void fragment() {
     if (canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
-    vec2 fog = fog_at(v_fog_xz);
+    vec2 fog = fog_seen(v_fog_xz, PROJECTION_MATRIX);
     if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
     float wet_top = wet * smoothstep(0.5, 0.9, v_world_normal.y);
     vec3 base = block_look(COLOR.rgb, COLOR.a);
@@ -222,8 +227,10 @@ void vertex() {
 void fragment() {
     if (v_world_y > slice_y + 0.002 || (v_world_y > slice_y - 0.002 && v_normal_y < -0.5)) discard;
     if (FRONT_FACING && canopy_clear(COLOR.a, v_world, CAMERA_POSITION_WORLD, FRAGCOORD.xy, PROJECTION_MATRIX)) discard;
-    if (FRONT_FACING) {
-        vec2 fog = fog_at(v_fog_xz);
+    // The cut surface is only for the camera: the traced light sees the land as it is, cut open (it is drawn
+    // from every side, so half of it would count as the cut and glow).
+    if (FRONT_FACING || for_light(PROJECTION_MATRIX)) {
+        vec2 fog = fog_seen(v_fog_xz, PROJECTION_MATRIX);
         if (!is_flat(COLOR.a)) LIGHT_VERTEX = voxel_light_vertex(VIEW_MATRIX);
         ALBEDO = fogged(block_look(COLOR.rgb, COLOR.a), fog);
         SPECULAR = 0.3 * fog.x;

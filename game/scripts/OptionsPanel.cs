@@ -91,7 +91,7 @@ public partial class OptionsPanel : CanvasLayer
         _shadows = Choice("options_shadows", new[] { 0, 1, 2 }, q => ((ShadowQuality)q).ToString(), i => GameSettings.SetShadows((ShadowQuality)i));
         Row(column, "Shadows", _shadows, "High: sharp shadows far out. Low: softer and nearer, faster. Off: no shadows from the sun or moon, fastest.", withValue: false);
         _lighting = Choice("options_lighting", new[] { 0, 1, 2, 3 }, q => ((LightingQuality)q).ToString(), i => GameSettings.SetLighting((LightingQuality)i));
-        Row(column, "Lighting", _lighting, "High: traced light that bounces off the land and buildings, with shade under trees and roofs. Ultra: more rays, finer and further. Medium: light shafts, glowing haze and shadows from lanterns and fires, no bounced light. Low: the sun's light and shadows only, fastest.", withValue: false);
+        Row(column, "Lighting", _lighting, "High: traced light that bounces off the land and buildings, with shade under trees and roofs. Ultra: more rays, finer and steadier. Medium: the sun's shafts and the glow of lanterns in the haze, no bounced light. Low: the sun's light and shadows only, fastest. Until you pick one, it is turned down by itself if the game runs slowly.", withValue: false);
 
         Heading(column, "Camera");
         _pan = Slider("options_pan", 25, 300, 25, GameSettings.SetPanSpeed);

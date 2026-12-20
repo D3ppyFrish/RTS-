@@ -59,7 +59,9 @@ void sky() {
         bool night = DayCycle.IsNight(Hour);
         _skyMaterial.SetShaderParameter("top", light.SkyTop);
         _skyMaterial.SetShaderParameter("horizon", light.SkyHorizon);
-        _skyMaterial.SetShaderParameter("ground", light.SkyTop.Darkened(0.5f));
+        // Under the horizon: a dim deep blue, as the sea beyond the edge of the map, and dull enough to stand for
+        // solid rock where the height slice cuts the land open and there is nothing drawn inside it.
+        _skyMaterial.SetShaderParameter("ground", light.SkyTop.Darkened(0.7f).Lerp(new Color(0.04f, 0.05f, 0.07f), 0.4f));
         _skyMaterial.SetShaderParameter("sun_dir", towardLight);
         // The lower the sun, the wider and warmer its glow; the moon's is faint and cold. None behind thick cloud.
         float lowSun = 1f - Mathf.Clamp(towardLight.Y / 0.6f, 0f, 1f);
@@ -71,12 +73,6 @@ void sky() {
         _skyMaterial.SetShaderParameter("light_top", light.Ambient);
         _skyMaterial.SetShaderParameter("light_horizon", light.Ambient.Lerp(light.Haze, 0.35f));
         _skyMaterial.SetShaderParameter("light_ground", light.Ambient.Lerp(new Color(0.3f, 0.26f, 0.2f), 0.6f).Darkened(0.55f));
-        _skyMaterial.SetShaderParameter("light_energy", light.AmbientEnergy * T("sky", Mathf.Lerp(0.6f, 0.85f, light.Lanterns)));
+        _skyMaterial.SetShaderParameter("light_energy", light.AmbientEnergy * Mathf.Lerp(0.6f, 0.85f, light.Lanterns));
     }
-
-    /// <summary>
-    /// How bright the sky's light is drawn for the traced lighting, against the flat ambient light it stands in for:
-    /// set so that open ground is lit as brightly either way.
-    /// </summary>
-    private const float SkyLightScale = 1f;
 }

@@ -136,6 +136,14 @@ ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the 
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
 torches and a campfire around your town hall, and `--focus=swamp` or `--focus=lava` looks at the swamp
 or the first pool of lava (see [Day, night and weather](docs/rules.md#day-night-and-weather)).
+`--lighting=low|medium|high|ultra` sets the Options panel's Lighting for the run, whatever is saved (nothing is
+saved from it), and `--debug-draw=MODE` draws one of the renderer's debug views (`Sdfgi`, the field the traced
+light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The lighting beyond Low needs the full
+renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
+(`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
+one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, and the traced light
+following a wall put up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
+second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
 trunk two blocks square; `--trees=1` grows the first, smaller trees and `--trees=3` bigger ones still, and
 `scripts/ui-bigtree-screenshots.sh` shows the same views at each size. Match logs keep the size ("trees N");
@@ -312,7 +320,11 @@ in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does).
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
+world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `env PROPERTY VALUE`
+sets a property of the world's Environment by its engine name, `debugdraw MODE` draws a debug view, and `camera`
+takes a place by name (`start0`, `lava`, ...) or `here` in place of `X,Z`).
 `scripts/ui-screenshots.sh` uses it to box-select the starting units, order them to move, pause, and
 cut a hill with the height slice; `scripts/ui-economy-screenshots.sh` sends the workers to dig the
 stone outcrop, researches roads from the tech tree, places and builds a house, queues a worker at the

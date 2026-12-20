@@ -20,28 +20,18 @@ public partial class WorldLighting
     /// <summary>Whether there is light in the air (shafts, glowing haze): Medium and up, on the Forward+ renderer.</summary>
     public bool Volumetric { get; private set; }
 
-    /// <summary>How many lanterns and fires may cast shadows at once at this quality.</summary>
-    public static int ShadowedLights => GameSettings.Lighting switch
-    {
-        LightingQuality.Low => 0,
-        LightingQuality.Medium => 4,
-        LightingQuality.High => 8,
-        _ => 12,
-    };
-
     private void ApplyLighting()
     {
         var q = GameSettings.Lighting;
-        bool forward = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
         bool medium = q >= LightingQuality.Medium, high = q >= LightingQuality.High, ultra = q == LightingQuality.Ultra;
-        Traced = high && forward;
-        Volumetric = medium && forward;
+        Traced = high && _full;
+        Volumetric = medium && _full;
 
         // Traced global illumination. The camera looks down from far off, so the cells are half a block at the
         // camera and the cascades reach well past what it looks at.
         _env.SdfgiEnabled = high;
         _env.SdfgiCascades = ultra ? 6 : 5;
-        _env.SdfgiMinCellSize = ChunkMesher.BlockSize * 0.5f;
+        _env.SdfgiMinCellSize = TraceCell * (_flip ? 1.0004f : 1f);
         _env.SdfgiUseOcclusion = true;
         _env.SdfgiReadSkyLight = true;
         _env.SdfgiBounceFeedback = 0.45f;
@@ -84,6 +74,9 @@ public partial class WorldLighting
         }
     }
 
+    /// <summary>The traced light's finest cells, at the camera: half a block.</summary>
+    private const float TraceCell = ChunkMesher.BlockSize * 0.5f;
+
     private FogVolume _haze = null!;
     private FogMaterial _hazeMaterial = null!;
     private float _hazeLevel = float.NaN;
@@ -103,13 +96,17 @@ public partial class WorldLighting
     /// <summary>How fast the haze thins with height: half as thick every 4 metres up.</summary>
     private const float HazeFalloff = 0.25f;
 
-    /// <summary>How thick the haze on the land is (0 to 1 and beyond) at <paramref name="hour"/> under a clear sky: morning mist that the sun burns off, a little at dusk and by night.</summary>
+    /// <summary>
+    /// How thick the haze on the land is (0 to 1 and beyond) at <paramref name="hour"/> under a clear sky: a little more
+    /// in the morning (the mist itself is <see cref="Atmosphere"/>'s, rolling in banks; this is the air the sun's
+    /// shafts show in), at dusk and by night.
+    /// </summary>
     private static float HazeAt(float hour)
     {
         float dawn = Mathf.SmoothStep(4.5f, 6f, hour) * (1f - Mathf.SmoothStep(7.5f, 10f, hour));
         float dusk = Mathf.SmoothStep(17.5f, 19.5f, hour) * (1f - Mathf.SmoothStep(21f, 22.5f, hour));
         bool night = DayCycle.IsNight(hour);
-        return 0.14f + 0.75f * dawn + 0.4f * dusk + (night ? 0.3f : 0f);
+        return 0.14f + 0.3f * dawn + 0.4f * dusk + (night ? 0.3f : 0f);
     }
 
     /// <summary>The light in the air this frame: thin by day, thicker in the morning, in mist and rain.</summary>
@@ -124,7 +121,7 @@ public partial class WorldLighting
         _env.VolumetricFogLength = Mathf.Clamp(_rig.Distance * 2.5f, 90f, 420f);
         _env.VolumetricFogDensity = 0.0004f + 0.003f * Look.Mist;
         _env.VolumetricFogAlbedo = light.Haze.Lerp(Colors.White, 0.6f);
-        _hazeMaterial.Density = 0.03f * thick * T("vfog", 1f);
+        _hazeMaterial.Density = 0.03f * thick;
         _hazeMaterial.Albedo = light.Haze.Lerp(Colors.White, 0.6f);
         // It lies on the ground the camera looks at, following it up hill and down dale without a jump.
         float ground = _rig.Position.Y + 1f;
@@ -145,9 +142,4 @@ public partial class WorldLighting
         if (before.VariantType == Variant.Type.Int && v.VariantType == Variant.Type.Float) v = (int)v.AsSingle();
         _env.Set(property, v);
     }
-
-    // TUNING SCAFFOLD (removed before merging): named numbers a scripted run's "tune" step sets.
-    internal static readonly System.Collections.Generic.Dictionary<string, float> Tuned = new();
-    internal static float T(string name, float fallback) => Tuned.TryGetValue(name, out float v) ? v : fallback;
-    public void Tune(string name, float value) { Tuned[name] = value; _lastSkyHour = -100f; ApplyLighting(); }
 }

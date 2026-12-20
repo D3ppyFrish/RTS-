@@ -31,6 +31,8 @@ public partial class WorldLighting : Node3D
     private DirectionalLight3D _sun = null!;
     private readonly List<OmniLight3D> _lights = new();
     private Outlines _outlines = null!;
+    /// <summary>Whether the world is drawn by the full renderer (Forward+), not the compatibility one.</summary>
+    private bool _full;
     private MultiMeshInstance3D _lanterns = null!;
     private StandardMaterial3D _lanternMaterial = null!;
     private float _lastSkyHour = -100f;
@@ -58,21 +60,25 @@ public partial class WorldLighting : Node3D
     public void Init(Simulation sim, FogOfWar fog, CameraRig rig)
     {
         (_sim, _fog, _rig) = (sim, fog, rig);
+        // The full renderer and the compatibility one (what the screenshot scripts draw with) turn the same light
+        // into different pictures: on the full one the day came out pale and washed, so it has its own tone
+        // (FullTone, and the exposure and saturation in UpdateFrame); the compatibility renderer keeps the look it had.
+        _full = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
         _env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = MakeSky(),
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            ReflectedLightSource = Godot.Environment.ReflectionSource.Sky,
+            ReflectedLightSource = _full ? Godot.Environment.ReflectionSource.Sky : Godot.Environment.ReflectionSource.Disabled,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
-            TonemapExposure = 1f,
-            TonemapWhite = 4f,
+            TonemapExposure = 1.1f,
+            TonemapWhite = _full ? 4f : 6f,
             // Glow: lanterns, crystals and sunlit water bloom a little.
             GlowEnabled = true,
             GlowIntensity = 0.6f,
             GlowStrength = 1.0f,
             GlowBloom = 0.02f,
-            GlowHdrThreshold = 1.5f,
+            GlowHdrThreshold = _full ? 1.5f : 1.1f,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Screen,
             // Haze: far land fades into the sky's colour, which gives depth when zoomed out.
             FogEnabled = true,
@@ -88,7 +94,7 @@ public partial class WorldLighting : Node3D
             SsaoDetail = 0.6f,
             AdjustmentEnabled = true,
             AdjustmentSaturation = 1f,
-            AdjustmentContrast = 1.06f,
+            AdjustmentContrast = _full ? 1.06f : 1.04f,
         };
         AddChild(new WorldEnvironment { Environment = _env });
         MakeAir();
@@ -108,6 +114,7 @@ public partial class WorldLighting : Node3D
         ApplyLighting();
         GameSettings.Changed += ApplyShadows;
         GameSettings.Changed += ApplyLighting;
+        WatchTheLand();
 
         _sunTexture = Pixels(SunGlyph);
         _moonTexture = Pixels(MoonGlyph);
@@ -166,6 +173,7 @@ public partial class WorldLighting : Node3D
     {
         GameSettings.Changed -= ApplyShadows;
         GameSettings.Changed -= ApplyLighting;
+        StopWatching();
     }
 
     /// <summary>
@@ -195,7 +203,9 @@ public partial class WorldLighting : Node3D
         var (pitch, yaw) = DayCycle.Direction(Hour);
         _sun.RotationDegrees = new Vector3(pitch, yaw, 0);
         _sun.LightColor = light.Sun;
-        _sun.LightEnergy = light.SunEnergy * (Traced ? T("sun", Mathf.Lerp(1.2f, 1.15f, light.Lanterns)) : 1f);
+        // With traced light the shade is darker (the sky no longer lies flat on everything), so the sun is a little
+        // stronger to keep the day as bright.
+        _sun.LightEnergy = light.SunEnergy * (Traced ? Mathf.Lerp(1.2f, 1.15f, light.Lanterns) : 1f);
         _sun.ShadowOpacity = Mathf.Clamp(light.SunEnergy * 1.2f, 0.4f, 1f);
         PlaceDisc(light);
 
@@ -205,10 +215,13 @@ public partial class WorldLighting : Node3D
         // Rain and fog close the distance in.
         _env.FogDensity = 0.0011f + 0.004f * Look.Mist + 0.0025f * Look.Rain;
         // Colours fade by moonlight, as they do to the eye at night.
-        _env.AdjustmentSaturation = Mathf.Lerp(T("sat", 1.18f), 0.68f, light.Lanterns) * (1f - 0.3f * Look.Cloud);
-        // The eye stops down in the full light of day: without it noon washes out to pastel.
-        float bright = (1f - light.Lanterns) * Mathf.Clamp((light.SunEnergy - 0.75f) / 0.4f, 0f, 1f);
-        _env.TonemapExposure = Mathf.Lerp(T("exp_dim", 1.02f), T("exp_noon", 0.82f), bright);
+        _env.AdjustmentSaturation = (_full ? Mathf.Lerp(1.18f, 0.68f, light.Lanterns) : Mathf.Lerp(1f, 0.6f, light.Lanterns)) * (1f - 0.3f * Look.Cloud);
+        if (_full)
+        {
+            // The eye stops down in the full light of day: without it noon washes out to pastel.
+            float bright = (1f - light.Lanterns) * Mathf.Clamp((light.SunEnergy - 0.75f) / 0.4f, 0f, 1f);
+            _env.TonemapExposure = Mathf.Lerp(1.02f, 0.82f, bright);
+        }
         _env.FogSunScatter = DayCycle.IsNight(Hour) ? 0f : 0.15f;
         // The sky only shows at a low camera; changing it re-renders it, so it follows in small steps.
         float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f + Eclipse * 10000f;
@@ -219,6 +232,9 @@ public partial class WorldLighting : Node3D
         }
         UpdateAir(light);
         UpdateLanterns(light.Lanterns);
+        double delta = GetProcessDeltaTime();
+        KeepTraceFresh(delta, light);
+        WatchFrameRate(delta);
     }
 
     /// <summary>How far into an eclipse (an omen of the waking) the sky is: 0 not at all, 1 the sun wholly dark.</summary>

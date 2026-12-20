@@ -521,9 +521,6 @@ public sealed class InputScript
                 if (Enum.TryParse<Viewport.DebugDrawEnum>(parts[1], ignoreCase: true, out var debugMode)) main.GetViewport().DebugDraw = debugMode;
                 else GD.PrintErr($"Input script: no debug view '{parts[1]}'");
                 return true;
-            case "tune":
-                main.Lighting?.Tune(parts[1], Float(parts[2]));
-                return true;
             case "shot":
                 _pendingShot = parts.Length > 1 ? parts[1] : main.ScreenshotPath ?? "user://shot.png";
                 _waitFrames = ShotFrames;

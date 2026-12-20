@@ -14,9 +14,9 @@ public enum ShadowQuality
 
 /// <summary>
 /// How much the lighting does (see <see cref="WorldLighting"/>). Low: the sun's shadows, soft corner shading and glow.
-/// Medium adds light shafts and glowing haze, light bleeding between nearby surfaces and shadows from the nearest
-/// lanterns and fires. High (the default) adds traced global illumination: light bounces off the land and buildings,
-/// and the sky's light is shut out under trees, roofs and overhangs. Ultra traces more rays, further and finer.
+/// Medium adds light shafts and glowing haze, and light bleeding between nearby surfaces. High (the default) adds
+/// traced global illumination: light bounces off the land and buildings, and the sky's light is shut out under trees,
+/// roofs and overhangs. Ultra traces more rays, further and finer.
 /// </summary>
 public enum LightingQuality
 {
@@ -74,6 +74,7 @@ public static class GameSettings
         _loaded = true;
         UseSaved = useSaved;
         if (!useSaved) return;
+        Lighting = SuitedLighting();
         var cfg = new ConfigFile();
         if (cfg.Load(File) == Error.Ok)
         {
@@ -82,7 +83,11 @@ public static class GameSettings
             MaxFps = Nearest(FpsCaps, (int)cfg.GetValue("graphics", "max_fps", MaxFps));
             RenderScale = Nearest(RenderScales, (int)cfg.GetValue("graphics", "render_scale", RenderScale));
             Shadows = (ShadowQuality)Math.Clamp((int)cfg.GetValue("graphics", "shadows", (int)Shadows), 0, 2);
-            Lighting = (LightingQuality)Math.Clamp((int)cfg.GetValue("graphics", "lighting", (int)Lighting), 0, 3);
+            if (cfg.HasSectionKey("graphics", "lighting"))
+            {
+                Lighting = (LightingQuality)Math.Clamp((int)cfg.GetValue("graphics", "lighting", (int)Lighting), 0, 3);
+                LightingChosen = true;
+            }
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
@@ -95,7 +100,7 @@ public static class GameSettings
     public static void SetMaxFps(int fps) { MaxFps = Nearest(FpsCaps, fps); Done(window: true); }
     public static void SetRenderScale(int percent) { RenderScale = Nearest(RenderScales, percent); Done(window: true); }
     public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
-    public static void SetLighting(LightingQuality q) { Lighting = q; Done(); }
+    public static void SetLighting(LightingQuality q) { Lighting = q; LightingChosen = true; _lightingForced = false; Done(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
@@ -104,7 +109,33 @@ public static class GameSettings
     public static void ForceLighting(LightingQuality q)
     {
         Lighting = q;
+        _lightingForced = true;
         Changed?.Invoke();
+    }
+
+    private static bool _lightingForced;
+
+    /// <summary>
+    /// Whether the player picked the Lighting themselves (in the Options panel, now or in a run before). Until they
+    /// do it starts at what suits the graphics card (<see cref="SuitedLighting"/>) and is turned down a step when the
+    /// game runs slowly (<see cref="TurnDownLighting"/>, from <see cref="WorldLighting"/>); nothing of that is saved.
+    /// </summary>
+    public static bool LightingChosen { get; private set; }
+
+    /// <summary>The lighting a machine starts with: High, or Medium on graphics built into the processor, which traced light is too much for.</summary>
+    private static LightingQuality SuitedLighting() => RenderingServer.GetVideoAdapterType() switch
+    {
+        RenderingDevice.DeviceType.IntegratedGpu or RenderingDevice.DeviceType.Cpu => LightingQuality.Medium,
+        _ => LightingQuality.High,
+    };
+
+    /// <summary>One step less lighting for the rest of this run, because the game ran slowly; false at Low or where the player chose.</summary>
+    public static bool TurnDownLighting()
+    {
+        if (LightingChosen || _lightingForced || Lighting == LightingQuality.Low) return false;
+        Lighting--;
+        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Back to how the game starts with no options saved.</summary>
@@ -115,7 +146,8 @@ public static class GameSettings
         MaxFps = 0;
         RenderScale = 100;
         Shadows = ShadowQuality.High;
-        Lighting = LightingQuality.High;
+        Lighting = UseSaved ? SuitedLighting() : LightingQuality.High;
+        LightingChosen = false;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
         Done(window: true);
@@ -146,7 +178,7 @@ public static class GameSettings
         cfg.SetValue("graphics", "max_fps", MaxFps);
         cfg.SetValue("graphics", "render_scale", RenderScale);
         cfg.SetValue("graphics", "shadows", (int)Shadows);
-        cfg.SetValue("graphics", "lighting", (int)Lighting);
+        if (LightingChosen && !_lightingForced) cfg.SetValue("graphics", "lighting", (int)Lighting);
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
