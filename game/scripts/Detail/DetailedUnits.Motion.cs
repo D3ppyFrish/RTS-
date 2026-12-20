@@ -143,6 +143,11 @@ public partial class DetailedUnits
         /// <summary>Where the far end of the thing in its weapon hand was when it was last drawn rigged, and the frame that was.</summary>
         public Vector3 Tip;
         public int TipFrame = -10;
+        /// <summary>
+        /// A shooter's next arrow or bolt (see <see cref="Ready"/>): how much of it is out of the quiver (0 for none in
+        /// hand), and how far it has come round from there onto the string or the stock (0..1).
+        /// </summary>
+        public float ShaftOut, ShaftSet;
     }
 
     private readonly Dictionary<int, Puppet> _puppets = new();

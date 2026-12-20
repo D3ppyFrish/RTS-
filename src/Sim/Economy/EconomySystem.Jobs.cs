@@ -129,9 +129,7 @@ public sealed partial class EconomySystem
             SetPhase(i, JobPhase.ToWork);
             return;
         }
-        int work = WorkTicks(u.Owner[i], block) * (topY - baseY + 1);
-        if (BlockInfo.IsTrunk(block) && _sim.Conditions.Weather == Weather.Storm) work = work * (100 + Conditions.StormFelling) / 100; // felling in the wind
-        if (++u.JobTimer[i] < ByWork(i, work)) return;
+        if (++u.JobTimer[i] < ByWork(i, GatherWork(u.Owner[i], block, baseY, topY))) return;
         u.JobTimer[i] = 0;
         if (BlockInfo.IsTrunk(block))
         {
@@ -688,6 +686,44 @@ public sealed partial class EconomySystem
 
     /// <summary>Ticks of work that take unit i, at its work speed, what take others <paramref name="ticks"/>.</summary>
     private int ByWork(int i, int ticks) => Math.Max(1, ticks * 100 / WorkOf(i));
+
+    /// <summary>
+    /// Ticks of work at a usual worker's pace to gather a block of a player's: a trunk the whole of it at once, from
+    /// <paramref name="baseY"/> to <paramref name="topY"/>, and longer in a storm's wind.
+    /// </summary>
+    private int GatherWork(int player, BlockType block, int baseY, int topY)
+    {
+        int work = WorkTicks(player, block) * (topY - baseY + 1);
+        if (BlockInfo.IsTrunk(block) && _sim.Conditions.Weather == Weather.Storm) work = work * (100 + Conditions.StormFelling) / 100; // felling in the wind
+        return work;
+    }
+
+    /// <summary>
+    /// How far unit i is through the tree it is cutting down: the ticks of work it has put in at the trunk
+    /// (<paramref name="done"/>) of those the tree takes it (<paramref name="needed"/>), gathering its wood or
+    /// felling it the way it was told to (see <see cref="FellCommand"/>). The tree comes down on the tick after
+    /// <paramref name="done"/> is one short of <paramref name="needed"/>. False while it is not at a trunk, working.
+    /// Changes nothing: it is for showing the cut (each worker at a tree counts its own).
+    /// </summary>
+    public bool Felling(int i, out int done, out int needed)
+    {
+        done = needed = 0;
+        var u = U;
+        if (u.Phase[i] != JobPhase.Working || u.Job[i] is not (UnitJob.Gather or UnitJob.Fell)) return false;
+        int x = u.JobX[i], y = u.JobY[i], z = u.JobZ[i];
+        var block = World.Get(x, y, z);
+        if (!BlockInfo.IsTrunk(block)) return false;
+        if (u.Job[i] == UnitJob.Gather)
+        {
+            if (!Harvest.Matches(u.JobBlock[i], block)) return false;
+            var (baseY, topY) = Harvest.Span(World, x, y, z);
+            needed = ByWork(i, GatherWork(u.Owner[i], block, baseY, topY));
+        }
+        else needed = FellTicksOf(i) * Rts.Sim.World.Trees.Footprint(World, x, z).Size;
+        if (needed <= 0) return false;
+        done = Math.Min(u.JobTimer[i], needed);
+        return true;
+    }
 
     /// <summary>
     /// Unit i's work speed in percent: its own (<see cref="UnitDef.WorkPercent"/>), driven faster near a hero that

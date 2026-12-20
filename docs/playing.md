@@ -221,9 +221,16 @@ runes for a runesmith, water for a marsh shaman, pink stars for an enchanter, fr
 bolt sheds leaves and a shadow caster's is a knot of dark that draws in on its mark); a boulder and a giant's
 fist throw up dust and broken stone, a keg and a cannonball go up in fire and smoke; a blow that wounds throws
 blood the way it went (chips off a thing of stone) and one stopped by a shield throws sparks; the brightest
-flashes light the ground and the units round them for a moment. Work shows as it is done, on the workers
+flashes light the ground and the units round them for a moment. Seen close up, an archer takes each arrow
+from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
+goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
+Work shows as it is done, on the workers
 near enough to be drawn moving: an axe sends pale splinters and bark flying out of the trunk and shakes leaves
-down out of the crown, a pick strikes a spark and chips of the stone or the ore it is in (gold winks gold),
+down out of the crown, and leaves its cut in the tree: a notch of pale wood on the side the worker stands, that
+every stroke opens wider and drives deeper until the tree goes over on the little that is left, tears off at the
+cut and drops from its stump, which stands until the logs lie where the tree stood (two workers at one tree cut
+it from two sides; a worker called away leaves the cut as it was); a pick strikes a spark and chips
+of the stone or the ore it is in (gold winks gold),
 a spade and a hoe turn up clods, a hammer knocks dust and a splinter out of a building site, and a building
 finished stands for a moment in the dust of the last of the work; each stroke is heard as it lands, and work
 stands still while the match is paused. Units that have broken and are running away

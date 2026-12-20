@@ -568,10 +568,31 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   for stone and ore, clods for earth, a knock of dust at a building site (carpentry or stonework by what the
   building costs most of); its bits are drawn larger from further off so work reads from a town's usual distance.
   A building finished (`GameEventKind.BuildingFinished`) gets the dust of the last of the work round its foot
-  (`DrawRaised`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
-  `effect_lights` and `effects_ms` (the time a frame's effects take to work out), and `work_strokes`, `work_kinds`
-  (as `Wood:3,Stone:2`) and `raised`; `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
-  digging and building close up and checks those counts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`DrawRaised`). An axe also leaves its cut in the tree (`TreeCuts.cs`): the rules say how far through a tree each
+  worker is (`EconomySystem.Felling`: ticks of work done of those needed, for gathering and for aimed felling), and
+  each stroke (`UnitRenderer.CutTree`; for a worker too far off to be drawn moving, a fifth of the way at a time)
+  drives the cut on that worker's side of the trunk that deep: a notch of two flat faces of pale wood meeting at
+  the height the axe lands, kept by the trunk's place in the world and sliced out of the trunk's posts where they
+  are drawn (`LowPolyFoliage.Notched`, `Slice`; the chunk is drawn again by `ChunkRenderer.Redraw`). A cut never
+  closes; cuts from two sides stop short of meeting; a tree that is gone has its cuts forgotten (`Sweep`). A tree
+  that comes down (`TreeCuts.Felled`, from `FallingRenderer.UpdateTrees`) breaks at its cut: it is drawn from
+  there up (`LowPolyFoliage.CutPart.Fallen`), going over on the last of the wood across from the cut until that
+  tears (a burst of pale chips) and its butt drops off the stump, and the stump (`CutPart.Stump`,
+  `FallingRenderer.LeaveStump`, with `LowPolyFoliage.Splinters` where it tore) is left standing until the logs
+  land where it stood, or else 8 seconds and then sinks into the ground (`UpdateStumps`). The stump is drawing
+  only: the rules take the whole tree. What a shooter holds is drawn the same way as
+  the shafts in flight: `DetailedUnits.Nock` works out, from where the posed hands and the bow or stock are, the
+  arrow an archer takes from the quiver, lays on the bow and draws (and the bowstring, between the tips of the
+  bow found in the model by `FindBow`, bent back to the drawing hand and humming after the shot; within 16 m
+  only), the bolt a crossbowman takes from the belt and lays on the stock, and a blowpiper's dart, as
+  `DetailedUnits.Shafts`, which `CombatRenderer.DrawLoaded` draws. `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  `effect_lights` and `effects_ms` (the time a frame's effects take to work out), `work_strokes`, `work_kinds`
+  (as `Wood:3,Stone:2`) and `raised`, `held_arrows`, `held_bolts`, `held_darts` and `bowstrings` (each drawn, a
+  frame at a time), and `tree_cuts` (trees with a cut in them now), `cuts_begun` and `cuts_deepened`, `stumps` (left so far) and
+  `stumps_standing`;
+  `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
+  digging and building close up and checks those counts, and `scripts/ui-archery-screenshots.sh` has an archer
+  and a crossbowman shoot at a knight each and checks that they held arrows and bolts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.

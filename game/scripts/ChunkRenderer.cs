@@ -147,6 +147,7 @@ public partial class ChunkRenderer : Node3D
         }
         _world.BlockChanged += OnBlockChanged;
         _current = this;
+        TreeCuts.Clear();
     }
 
     /// <summary>Meshes every chunk in parallel and blocks until all are on screen. Returns milliseconds taken.</summary>
@@ -498,6 +499,9 @@ public partial class ChunkRenderer : Node3D
 
     /// <summary>Forgets the blocks <see cref="LoweredWhenTaken"/> tells of: what fell has been drawn.</summary>
     public static void ForgetTaken() => _current?._taken.Clear();
+
+    /// <summary>Has the chunk a block is in drawn again though no block changed: what is drawn of it did (see <see cref="TreeCuts"/>).</summary>
+    public static void Redraw(int x, int y, int z) => _current?.MarkBlockDirty(x, y, z);
 
     /// <summary>True if whole block (x, y, z) is drawn in half-size blocks now: it is near enough to the camera.</summary>
     public static bool ShownFine(int x, int y, int z)
