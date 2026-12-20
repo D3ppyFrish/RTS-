@@ -1846,6 +1846,28 @@ areas, and Orcs who beat a wolf keep it.
   relic: +20 hit points, +5 damage), and **the sloop is theirs** once no pirate is aboard (one at sea sails home and puts its
   crew ashore first; `GameEventKind.BoatTaken`). Orcs
   beat pirates as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Barrow wights walk by night** (`BarrowTests`; `barrow_wight` in `data/units.json`, `barrow` in its lair,
+  `LairDef.Barrow`/`BarrowDef`, `UnitDef.Undead`, `MonsterSystem.Barrows.cs`): one **barrow** for each 512 by 512 blocks of
+  map lies in the grassland (`MonsterSystem.PlaceBarrows`, placed after every other lair, its dead rising at the first step,
+  so the rest lie where they did and every unit keeps its number), spread like any lair, a long grassy burial mound with a
+  stone doorway. Four **barrow wights** lie in it: dead knights in rusted mail, 80 hit points, slow (4.5), a rusted sword (9
+  every 1.25 seconds), armour 1 on the body, sight 10, guarding 10 columns round the barrow with a leash of 16. **Their
+  touch chills the heart**: every blow that lands takes 4 morale (`fear`). They **do not bleed**, and **the undead cannot
+  be tamed**, not even by Orcs, who beat them and take the reward instead. **The barrow raises its dead again**: one every
+  60 seconds, up to 6, even once all are cut down, so killing them is never enough. With day and night on:
+  - **By day they lie still in the barrow** (as the werewolves sleep, `Lair.Sleeping`), roused only by harm, and **the sun
+    burns any caught out in daylight** more than 8 columns from it (3 a second, `SunBurn`).
+  - **By night they walk on the nearest town**: from the tenth minute (`"first": 600`), each night the wights go for the
+    players' storage nearest the barrow within 160 columns (`"range"`), fighting whatever they meet on the way, and batter
+    it till dawn sends them home (`Lair.WalkTarget`, `Walks`; the owner gets an alert, `GameEventKind.LairRaid`).
+  - **Only a rite lays them to rest**: a unit that heals (a healer, priest, druid and the like) **standing within 4 columns
+    of the barrow for 20 seconds** (`"rite"`, `Lair.Rite`, `RiteBy`, `MonsterSystem.RiteSayer`) consecrates it. The rite
+    rouses the dead, so the healer needs an escort; it starts over if the healer leaves or falls, or another player's healer
+    takes it up. Consecrated, the barrow is cleared for good (`Lair.Consecrated`): the dead in it fall, none rise again,
+    whoever said the rite takes 150 gold and 40 iron, and its den gives the **barrow blade** (a relic: +20 hit points, +4
+    damage). Computer players hunt a barrow only when they have a healer to bring along (`AiPlayer.Huntable`, `Healer`).
+  With day and night off (as in AI matches) the wights only guard their barrow and rise again. All numbers are first guesses
+  for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in

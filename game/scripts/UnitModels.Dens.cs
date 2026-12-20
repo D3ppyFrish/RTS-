@@ -19,6 +19,9 @@ public static partial class UnitModels
     private static readonly Color BogPool = new(0.16f, 0.22f, 0.14f);
     private static readonly Color CrystalPale = new(0.86f, 0.74f, 1f);
     private static readonly Color Husk = new(0.66f, 0.62f, 0.52f);
+    private static readonly Color BarrowGrass = new(0.36f, 0.46f, 0.26f);
+    private static readonly Color BarrowGrassDark = new(0.28f, 0.37f, 0.2f);
+    private static readonly Color BarrowStone = new(0.55f, 0.54f, 0.5f);
 
     private static Builder? Den(string monster) => monster switch
     {
@@ -171,6 +174,21 @@ public static partial class UnitModels
             .Box(4, 1, 11, 7, 3, 13, Leather).Box(5, 4, 12, 6, 4, 12, Leather)                 // a traveller's torn pack
             .Box(-8, 1, 12, -5, 1, 12, Bone).Box(-7, 1, 14, -7, 1, 16, Bone).Box(0, 1, 13, 2, 1, 13, Bone)
             .Box(-10, 1, 6, -10, 1, 9, Bone),
+
+        // Barrow wights: a long grassy burial mound, its way in a dark doorway under a stone lintel facing the open, two
+        // standing stones flanking it, a ring of smaller stones round the foot, old bones and a rusted helm before it.
+        "barrow_wight" => new Builder()
+            .Box(-11, 0, -11, 10, 0, 11, BarrowGrass)
+            .Box(-9, 1, -8, 8, 5, 4, BarrowGrass).Box(-7, 6, -7, 6, 8, 3, BarrowGrass)        // the mound
+            .Box(-5, 9, -5, 4, 9, 1, BarrowGrassDark)                                          // its crown
+            .Box(-3, 1, 5, 2, 5, 5, BarrowStone).Box(-4, 6, 4, 3, 6, 6, BarrowStone)           // the stone doorway and lintel
+            .Clear(-2, 1, 5, 1, 4, 6).Box(-2, 1, 4, 1, 4, 4, Dark)                              // the dark way in
+            .Box(-8, 1, 7, -7, 9, 8, BarrowStone).Box(6, 1, 7, 7, 8, 8, BarrowStone)            // standing stones
+            .Box(-8, 10, 7, -8, 10, 7, Moss)
+            .Box(-11, 1, -3, -10, 2, -2, BarrowStone).Box(9, 1, -5, 10, 2, -4, BarrowStone)    // a ring of smaller stones
+            .Box(-6, 1, -11, -5, 2, -10, BarrowStone).Box(4, 1, -11, 5, 1, -10, BarrowStone)
+            .Box(-10, 1, 9, -9, 2, 10, BarrowStone).Box(9, 1, 10, 10, 1, 11, BarrowStone)
+            .Box(-1, 1, 9, 1, 2, 10, Iron).Box(2, 1, 11, 4, 1, 11, Bone).Box(-5, 1, 12, -5, 1, 14, Bone), // a rusted helm, bones
 
         // The hydra: a great wallow trampled into the swamp's mud, a dark pool in its middle where it sleeps, reeds round
         // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.

@@ -106,6 +106,9 @@ public static partial class UnitModels
     private static readonly Color WereFurDark = new(0.3f, 0.3f, 0.33f);
     private static readonly Color WereFurPale = new(0.72f, 0.72f, 0.74f);
     private static readonly Color WereEye = new(0.82f, 0.92f, 1f);
+    private static readonly Color WightRust = new(0.42f, 0.27f, 0.17f);
+    private static readonly Color WightCloth = new(0.24f, 0.3f, 0.24f);
+    private static readonly Color WightEye = new(0.6f, 0.86f, 1f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
     private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
     private static readonly Color HydraBelly = new(0.78f, 0.7f, 0.38f);
@@ -1220,6 +1223,20 @@ public static partial class UnitModels
             .Box(-2, 21, 1, -2, 23, 2, WereFurDark).Box(1, 21, 1, 1, 23, 2, WereFurDark)        // tall pointed ears
             .Box(-1, 20, -1, 0, 21, 0, WereFurDark)                                            // mane over the crown
             .Box(-4, 8, -2, 3, 8, 1, TeamDark),                                                // a band, once it is someone's
+        // A barrow wight: a dead knight risen from its mound, rusted mail over bare bone, a rag of green grave cloth for a
+        // cloak, a notched sword, a dented helm and cold blue eyes burning in its dark.
+        "barrow_wight" => new Builder()
+            .Box(-2, 0, -1, -1, 5, 0, Iron).Box(1, 0, -1, 2, 5, 0, Iron)                       // legs in rusted greaves
+            .Box(-2, 1, 0, -1, 2, 0, WightRust).Box(1, 3, 0, 2, 3, 0, WightRust)
+            .Box(-3, 6, -1, 2, 11, 1, Iron).Box(-2, 7, 1, 1, 9, 1, WightRust)                  // the mail, rust breaking through
+            .Box(-2, 10, 1, 1, 10, 1, Bone)                                                    // bare ribs at the neck
+            .Box(-3, 2, -2, 2, 11, -2, WightCloth).Box(-2, 1, -2, 1, 1, -2, WightCloth)        // the grave cloth cloak
+            .Box(-4, 6, -1, -4, 10, 0, Iron).Box(3, 6, -1, 3, 10, 0, Iron)                     // arms
+            .Box(-4, 5, 0, -4, 5, 0, Bone).Box(3, 5, 0, 3, 5, 0, Bone)                         // bony hands
+            .Box(3, 5, 1, 3, 11, 1, Steel).Box(3, 8, 1, 3, 8, 1, WightRust)                    // the notched sword
+            .Box(-2, 12, -1, 1, 14, 1, Iron).Box(-2, 15, -1, 1, 15, 0, WightRust)              // the dented helm
+            .Box(-1, 13, 2, 0, 13, 2, Dark).Box(-1, 13, 2, -1, 13, 2, WightEye).Box(0, 13, 2, 0, 13, 2, WightEye)
+            .Box(-3, 11, -1, 2, 11, 0, TeamDark),                                              // a band, once it is someone's
         // The hydra, the map's roaming boss: a squat swamp serpent the size of a house on four stubby clawed legs, scaled
         // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
         // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,

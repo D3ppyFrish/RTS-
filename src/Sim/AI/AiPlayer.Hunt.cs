@@ -80,6 +80,9 @@ public sealed partial class AiPlayer
         foreach (var s in _shunned)
             if (s.Lair == lair.Id && sim.Tick < s.Until) return false;
         if (KeepsOff(sim, lair.X, lair.Z)) return false; // on the corrupted ground
+        // A barrow's dead rise again however often they are killed: only a party with a unit that heals, to say the rite at
+        // it, goes (see MonsterSystem.Barrows.cs).
+        if (def.Barrow != null && !HasHealer(sim)) return false;
         return !Smart || LairKnown(sim, lair) || Raider(lair); // a camp that raided it is known (AiPlayer.Raided.cs)
     }
 
@@ -131,8 +134,14 @@ public sealed partial class AiPlayer
         }
         if (best == null) return;
 
-        // Just enough of them: the nearest to the den until the party outweighs the pack.
+        // Just enough of them: the nearest to the den until the party outweighs the pack. A barrow's party takes a unit
+        // that heals along, to say the rite.
         SortNearest(sim, ready, best.X, best.Z);
+        if (best.Monster.Lair!.Barrow != null && Healer(sim) is int priest and > 0)
+        {
+            _huntParty.Add(priest);
+            ready.Remove(priest);
+        }
         long worth = 0, pack = PackWorth(sim, best);
         foreach (int id in ready)
         {
@@ -187,7 +196,8 @@ public sealed partial class AiPlayer
             seen = true;
             break;
         }
-        bool hatches = lair.Monster.Lair!.GrowTicks > 0 && lair.Totem != 0;
+        // A nest that hatches again while its totem stands, or a barrow that raises its dead: the party goes to the den.
+        bool hatches = lair.Monster.Lair!.GrowTicks > 0 && (lair.Totem != 0 || lair.Monster.Lair.Barrow != null);
         if (hatches) (gx, gy, gz) = (lair.X, lair.Y, lair.Z);
         var idle = Unordered(sim, _huntParty, gx, gz);
         if (idle.Count == 0) return;
@@ -213,6 +223,27 @@ public sealed partial class AiPlayer
         _huntParty.Clear();
         _huntLair = 0;
         _huntAt = sim.Tick + HuntRetryTicks;
+    }
+
+    /// <summary>True if the player has a unit that heals (see <see cref="Healer"/>).</summary>
+    private bool HasHealer(Simulation sim) => Healer(sim) > 0;
+
+    /// <summary>
+    /// The player's unit (an id) that heals, lowest id first, not in a party already and not mending; 0 if none: the one
+    /// a barrow's hunting party takes along to say the rite (see <see cref="Units.MonsterSystem.RiteSayer"/>).
+    /// </summary>
+    private int Healer(Simulation sim)
+    {
+        var u = sim.Units;
+        int best = 0;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != Player || u.Subdued[i] || sim.Content.Units[u.Def[i]].Heal <= 0) continue;
+            int id = u.Id[i];
+            if (_huntParty.Contains(id) || _mending.Contains(id)) continue;
+            if (best == 0 || id < best) best = id;
+        }
+        return best;
     }
 
     /// <summary>Sorts the units by id nearest (x, z) first (ties by id).</summary>

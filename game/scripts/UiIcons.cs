@@ -954,6 +954,12 @@ public static class UiIcons
             "..kk....kk..", "..kBk..kBk..", "...kBkkBk...", "....kBBk....", "....kwwk....", "...kwllwk...",
             "...kwlwlk...", "...kwllwk...", "....kwlk....", "....kwlk....", ".....kwk....", "......k.....",
         },
+        // The barrow blade: an old notched sword, rust on its blade and a green-bronze hilt.
+        ["barrow_blade"] = new[]
+        {
+            "..........kk", ".........ksk", "........kslk", ".......ksuk.", "......kslk..", ".....kulk...",
+            "..k.kslk....", ".kgkslk.....", "..kggk......", ".kgkkgk.....", "kgk..kgk....", ".k....k.....",
+        },
         // The queen's sting: a long black and amber sting, a bead of venom at its tip.
         ["queens_sting"] = new[]
         {

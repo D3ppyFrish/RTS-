@@ -131,6 +131,24 @@ public sealed class Lair
     public int RampageTarget { get; internal set; }
     /// <summary>Towns the boss has reached and smashed.</summary>
     public int Rampages { get; internal set; }
+
+    /// <summary>For a barrow (see <see cref="LairDef.Barrow"/>): the storage building (an id) its dead walk on tonight, or 0.</summary>
+    public int WalkTarget { get; internal set; }
+    /// <summary>For a barrow: the player whose storage its dead walk on tonight, or last did; -1 before they first walk.</summary>
+    public int WalkPlayer { get; internal set; } = -1;
+    /// <summary>For a barrow: nights its dead have set out on a town.</summary>
+    public int Walks { get; internal set; }
+    /// <summary>For a barrow: the player whose unit is saying the rite at it now, or -1.</summary>
+    public int RiteBy { get; internal set; } = -1;
+    /// <summary>For a barrow: ticks of the rite said so far without a break (see <see cref="BarrowDef.RiteTicks"/>).</summary>
+    public int Rite { get; internal set; }
+    /// <summary>For a barrow: the rite was said to the end and it is laid to rest; it is cleared, and its dead crumble.</summary>
+    public bool Consecrated { get; internal set; }
+    /// <summary>For a barrow: the tick from which its dead walk by night (its <see cref="BarrowDef.FirstTicks"/>, sooner in test mode).</summary>
+    public long WalkFrom { get; internal set; }
+    // A barrow placed with the map raises its dead at its first step (see MonsterSystem.Barrows.cs), so the units spawned
+    // while a match is set up keep the ids they would have without barrows.
+    internal bool Unrisen;
 }
 
 /// <summary>What a roaming boss is doing (see <see cref="LairDef.Rampage"/>).</summary>
@@ -299,6 +317,11 @@ public sealed partial class MonsterSystem
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
+            if (lair.Monster.Lair!.Barrow != null)
+            {
+                Mix(lair.WalkTarget); Mix(lair.WalkPlayer); Mix(lair.Walks); Mix(lair.RiteBy); Mix(lair.Rite);
+                Mix(lair.Consecrated ? 1 : 0); Mix(lair.Unrisen ? 1 : 0); Mix(lair.WalkFrom);
+            }
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -402,7 +425,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -854,6 +877,7 @@ public sealed partial class MonsterSystem
         if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
         if (def.Raid is { } raid) lair.NextRaid = Math.Max(_sim.Tick + raid.EveryTicks, raid.FirstTicks);
         if (def.Rampage is { } rampage) StartRampage(lair, rampage);
+        if (def.Barrow is { } barrow) lair.WalkFrom = barrow.FirstTicks;
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -968,12 +992,17 @@ public sealed partial class MonsterSystem
         {
             // A lair cleared by knocking its totem down (see LairDef.Totem) still guards its den while any of its pack is left.
             if (lair.Cleared && lair.PackIds.Count == 0) continue;
+            if (lair.Unrisen) Rise(lair); // a barrow placed with the map raises its dead (see MonsterSystem.Barrows.cs)
             lair.PackIds.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i)));
             // A tracker that lost its quarry (it died, or the tracker gave up the fight) is a plain guard again.
             lair.TrackerIds.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i) || U.Target[i] == 0));
-            if (!lair.Cleared && (lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
-            // A nest whose totem stands (the giant hornets' hive) hatches its swarm again even once every one of it is dead.
-            if (lair.PackIds.Count == 0 && !lair.Cleared && lair.Totem != 0 && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
+            var barrow = lair.Monster.Lair!.Barrow;
+            // A barrow is cleared only by the rite (see MonsterSystem.Barrows.cs), however often its dead are killed.
+            if (barrow != null && !lair.Cleared && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Barrow(lair, barrow);
+            if (!lair.Cleared && (barrow != null ? lair.Consecrated : lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
+            // A nest whose totem stands (the giant hornets' hive) hatches its swarm again even once every one of it is dead,
+            // and a barrow raises its dead.
+            if (lair.PackIds.Count == 0 && !lair.Cleared && (lair.Totem != 0 || barrow != null) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
             if (lair.PackIds.Count > 0)
             {
                 if (lair.Monster.Lair!.Ambush > 0) LieInWait(lair);
@@ -1217,7 +1246,7 @@ public sealed partial class MonsterSystem
     private void Clear(Lair lair)
     {
         lair.Cleared = true;
-        lair.ClearedBy = lair.Totem != 0 ? lair.TotemHitBy : lair.LastBeatenBy;
+        lair.ClearedBy = lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
         // No more raids: those out now are plain guards again, and keep what they carry till they fall (see Raid).
         lair.NextRaid = 0;
         lair.RaiderIds.Clear();
@@ -1226,7 +1255,8 @@ public sealed partial class MonsterSystem
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
-        if (!Economy.Faction(p).TamesMonsters && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
+        // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
+        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
             foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
             lair.Spoils = reward;
@@ -1245,6 +1275,8 @@ public sealed partial class MonsterSystem
         var def = lair.Monster.Lair!;
         // A pack that hunts by night sleeps by day and hunts by night (see MonsterSystem.Night.cs).
         if (def.Hunt > 0 && KeepHours(lair)) return;
+        // A barrow's dead lie still by day and walk on a town by night (see MonsterSystem.Barrows.cs).
+        if (def.Barrow != null && KeepBarrowHours(lair, def.Barrow)) return;
         // A roaming boss out on a rampage goes where the rampage drives it (see MonsterSystem.Rampage.cs), not home.
         if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
@@ -1471,7 +1503,7 @@ public sealed partial class MonsterSystem
 
     /// <summary>True if the blow that kills unit <paramref name="dead"/> beats it instead: it is a wild monster and the killer's faction tames monsters.</summary>
     internal bool Tames(int dead, int killer) =>
-        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters;
+        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !Def(dead).Undead && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters;
 
     /// <summary>Unit i, a wild monster, is beaten: it is the player's now, with 1 hit point, and waits for their choice.</summary>
     internal void Subdue(int i, int player)
