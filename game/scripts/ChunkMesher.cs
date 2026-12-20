@@ -192,7 +192,7 @@ public static class ChunkMesher
             var b = padded[i];
             built[i] = LowPolyFoliage.Replaces(b) || LowPolyMesher.SmoothedToo(b) ? BlockType.Air : b;
         }
-        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.Has(padded);
+        bool lowBuildings = !horizon && LowPolyBuildings.On && LowPolyBuildings.HasStyled(padded, cx, cy, cz);
         if (!horizon && StructureMesher.HasStructures(built))
         {
             var voxels = built;
@@ -203,7 +203,7 @@ public static class ChunkMesher
             }
             StructureMesher.Build(voxels, cx, cy, cz, fine, ao: true, step: lod == ChunkLod.Far ? 4 : 1);
         }
-        if (lowBuildings) LowPolyBuildings.Build(padded, cx, cy, cz, ground);
+        if (lowBuildings) LowPolyBuildings.Build(padded, cx, cy, cz, ground, styled: true);
         LowPolyMesher.BuildGround(wide, cx, cy, cz, ground);
         LowPolyFoliage.BuildCover(padded, cx, cy, cz, plants, cover: lod <= ChunkLod.Near);
         LowPolyFoliage.BuildTrees(padded, cx, cy, cz, plants);

@@ -49,6 +49,8 @@ namespace Rts.Game;
 ///                         LowPolyBuildings; low-poly only goes with --terrain=lowpoly)
 ///   --dressing=off        no dressing round the low-poly buildings: the props of each one's trade, banners,
 ///                         flags and scaffolding on sites (see BuildingDressing)
+///   --styles=off          every low-poly building in plain boards under a hipped roof: no gable roofs, half-
+///                         timbering, log walls or roof colours of each kind's own (see BuildingStyles)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -665,6 +667,7 @@ public partial class Main : Node3D
         // Timber walls, doors and thatch and tiled roofs: low-poly with the low-poly ground, unless --buildings=voxel.
         LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
         BuildingDressing.On = !(_args.TryGetValue("dressing", out var dressingArg) && dressingArg == "off");
+        BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {
@@ -853,6 +856,8 @@ public partial class Main : Node3D
             else if (_sim.Recording == null) _testPanel.Say($"This match cannot be saved as a scenario: {_noReplay}.");
         }
 
+        BuildingStyles.Clear();
+        BuildingStyles.Update(_sim, (_, _, _) => { });
         double meshMs = _chunks.LoadAll();
         GD.Print($"Loaded {WorldX}x{WorldY}x{WorldZ} world: generate {generateMs:F0} ms, mesh {meshMs:F0} ms, " +
                  $"total {loadTimer.Elapsed.TotalMilliseconds:F0} ms, {_chunks.ChunkNodeCount} chunk meshes; {_chunks.Describe()}");
@@ -968,6 +973,7 @@ public partial class Main : Node3D
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
         _dressing.UpdateFrame();
+        BuildingStyles.Update(_sim, _chunks.MarkDirty);
         _oreRenderer.UpdateFrame((float)delta);
         _townSiteRenderer.UpdateFrame(_control, (float)delta);
         _unitIcons.UpdateFrame(alpha);

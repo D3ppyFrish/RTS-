@@ -510,6 +510,17 @@ falls leave heaps, strewn with broken stones or splintered beams (`LowPolyFoliag
 (with `LOOK=voxel` for the old look) photographs a row of houses, the defences, and the workshops with a site
 going up (`SCENES="town walls trades"` picks which) by day and night.
 
+Each kind of building also has its own walls and roof (`BuildingStyles.cs`, drawn by
+`LowPolyBuildings.Styles.cs` and `LowPolyBuildings.Roofs.cs`; `--styles=off` draws them all plain): houses, halls,
+the market and the hospital half-timbered (whitewashed plaster in a dark frame of posts, rails and braces), barracks,
+lodges and the sawmill of logs, the dock and fishing huts in weathered grey boards, the warehouse, siege workshop and
+moonless shrine stained near black; roofs of mossy thatch, slate, copper gone green, ochre or black tiles; and most
+under a gable roof whose ridge runs the length of the building to upright gable ends (the rules' stepped roof is
+filled out to the ends with blocks that are only drawn). Every thatch and tiled roof is laid in rows running unbroken
+across it, with thick edges, a peak (not a flat strip) along the top of a roof an odd number of blocks across and a
+ridge cap; a styled building's roof is drawn 1.6 times as steep as the blocks it stands on (`Pitch`), which the
+dressing's roof flags and belfries follow (`RoofTop`).
+
 Each kind of finished building is then dressed with the things of its trade (`BuildingDressing.cs`, the
 pieces in `BuildingDressing.Kit.cs`, a recipe per building id in `BuildingDressing.Looks.cs`): a stone step
 and a lantern over the door (lit at night), a house's firewood, barrel and planters, a large house's porch, a
