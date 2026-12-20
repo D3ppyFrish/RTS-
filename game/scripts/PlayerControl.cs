@@ -3209,6 +3209,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns reading the battle on or off for the selected army (see <see cref="ArmySenseCommand"/>).</summary>
+    public void SetArmySense(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmySenseCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
     public void CallArmy(ArmyCall call)
     {

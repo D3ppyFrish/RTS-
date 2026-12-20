@@ -61,6 +61,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 58 army-call 0 1 charge           (a battle call to army 1: charge, retreat or abilities)
 /// 58 army-rally 0 4 1               (building 4's trained units join army 1; 0: none)
 /// 58 army-strength 0 1 on          (army 1 is kept up to strength: its rallied buildings train its losses again; off: not)
+/// 58 army-sense 0 1 off            (army 1 stops reading the battle: it fights on whatever the odds; on: falls back to regroup)
 /// 59 shieldwall 0 on 1,2,3          (a shield wall raised; off: lowered)
 /// 59 molt 0 1,2,3                    (badly hurt units molt)
 /// 59 charge 1 7                     (player 1's war drummer 7 beats the charge)
@@ -437,6 +438,7 @@ public sealed class CommandLog
                 ArmyCallCommand ac => string.Create(ci, $"{tick} army-call {ac.PlayerId} {ac.Army} {ac.Call.ToString().ToLowerInvariant()}"),
                 ArmyRallyCommand ar => string.Create(ci, $"{tick} army-rally {ar.PlayerId} {ar.Building} {ar.Army}"),
                 ArmyStrengthCommand ak => string.Create(ci, $"{tick} army-strength {ak.PlayerId} {ak.Army} {OnOff(ak.On)}"),
+                ArmySenseCommand ase => string.Create(ci, $"{tick} army-sense {ase.PlayerId} {ase.Army} {OnOff(ase.On)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
@@ -690,6 +692,7 @@ public sealed class CommandLog
                             "army-call" => new ArmyCallCommand(Int(f[2]), Int(f[3]), ParseCall(f[4])),
                             "army-rally" => new ArmyRallyCommand(Int(f[2]), Int(f[3]), Int(f[4])),
                             "army-strength" => new ArmyStrengthCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-sense" => new ArmySenseCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),

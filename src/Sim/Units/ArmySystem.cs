@@ -138,6 +138,22 @@ public sealed class Army
     public int Regroups { get; internal set; }
     /// <summary>Called to charge by the player: it fights on whatever the odds, until it is given a new goal or called home.</summary>
     public bool Committed { get; internal set; }
+    /// <summary>
+    /// Reads the battle (see <c>ArmySystem.Sense.cs</c>): falls back to regroup when outmatched or losing, and goes out
+    /// again when the odds are better. On unless the player turns it off (<see cref="ArmySenseCommand"/>).
+    /// </summary>
+    public bool ReadsBattle { get; internal set; } = true;
+    /// <summary>Where an army regrouping regroups (column X, Z), and what is there.</summary>
+    public int RallyX { get; internal set; }
+    public int RallyZ { get; internal set; }
+    public RallyKind Rally { get; internal set; }
+    /// <summary>The enemy weight an army regrouping fled from, as it last saw it (see <see cref="ArmySystem.Power"/>).</summary>
+    public long Threat { get; internal set; }
+    /// <summary>Where the army stood when it fell back to regroup (column X, Z).</summary>
+    public int FledX { get; internal set; }
+    public int FledZ { get; internal set; }
+    /// <summary>The army's and the enemy's weight at its last look at how the fight goes, and when that was.</summary>
+    internal long StockOurs, StockTheirs, StockTick;
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -346,6 +362,8 @@ public sealed partial class ArmySystem
             case ArmyCall.Retreat:
                 a.State = ArmyState.Retreating;
                 a.Committed = false;
+                a.RegroupUntil = 0;
+                a.Rally = RallyKind.None;
                 GoHome(a, fit);
                 break;
             case ArmyCall.Abilities:
@@ -383,6 +401,9 @@ public sealed partial class ArmySystem
         a.RegroupUntil = 0;
         a.Fresh = true;
         a.Peak = Strength(a).Full;
+        a.Rally = RallyKind.None;
+        a.Threat = 0;
+        a.StockOurs = a.StockTheirs = a.StockTick = 0;
     }
 
     private void Leave(Army a, int id)
@@ -467,16 +488,22 @@ public sealed partial class ArmySystem
                 GoHome(a, fit);
                 return;
             }
-            // Reading the battle: outmatched where it stands, it falls back to regroup (ArmySystem.Sense.cs).
-            if (Outmatched(a))
+            // Reading the battle: outmatched or losing where it stands, it falls back to regroup (ArmySystem.Sense.cs).
+            if (ReadBattle(a, fit)) return;
+        }
+        else if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
+        {
+            // Regrouping: out again once the odds are better, otherwise on to the rally point.
+            if (Regrouped(a)) Resume(a);
+            else
             {
-                Regroup(a, fit);
+                Withdraw(a, fit);
                 return;
             }
         }
         else
         {
-            if (a.State == ArmyState.FallingBack && now * 100 >= full * ResumePercent && _sim.Tick >= a.RegroupUntil)
+            if (a.State == ArmyState.FallingBack && now * 100 >= full * ResumePercent)
             {
                 Resume(a);
             }
@@ -1127,6 +1154,8 @@ public sealed partial class ArmySystem
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);
             Mix(a.Formation ? 1 : 0); Mix((int)a.Stance); Mix(a.FallBack); Mix((int)a.State);
             Mix(a.PosX); Mix(a.PosZ); Mix(a.Target); Mix(a.Peak); Mix(a.Fresh ? 1 : 0); Mix(a.RegroupUntil); Mix(a.Regroups); Mix(a.Committed ? 1 : 0);
+            Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
+            Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
             Mix(a.Keep ? 1 : 0);
