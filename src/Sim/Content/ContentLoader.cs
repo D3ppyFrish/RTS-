@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -745,6 +745,35 @@ public static class ContentLoader
                         o.Error("a \"barrow\" keeps its own hours and is laid to rest by a rite: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            WaylayDef? waylay = null;
+            if (e.TryGetProperty("waylay", out var we))
+            {
+                var r = new Obj(_errors, unit.File, "waylay", $"{unit.Where}, lair, waylay", we);
+                if (we.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 600, \"every\": 180, \"party\": 4, \"range\": 160, \"wait\": 150, \"spring\": 10, \"escort\": 8, \"carry\": 40, \"strike\": 50 }");
+                else
+                {
+                    r.Keys("first", "every", "party", "range", "wait", "spring", "escort", "carry", "strike");
+                    int party = r.Int("party", 1, 50, 4);
+                    waylay = new WaylayDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 600) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 180) * Simulation.TicksPerSecond,
+                        Party = party,
+                        Range = r.Int("range", 8, 1024, 160),
+                        WaitTicks = r.Int("wait", 10, 3600, 150) * Simulation.TicksPerSecond,
+                        Spring = r.Int("spring", 1, 64, 10),
+                        Escort = r.Int("escort", 1, 64, 8),
+                        Carry = r.Int("carry", 1, 1000, 40),
+                        Strike = r.Int("strike", 0, 1000, 50),
+                    };
+                    if (biome == null) o.Error("a lair that \"waylay\"s needs a \"biome\": only the lairs spread across the map waylay the roads");
+                    if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
+                        o.Error($"a waylaying \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                    if (raid != null || rampage != null || sea != null || barrow != null || roam > 0 || lurk || hunt > 0 || inPass || cave || spread > 0)
+                        o.Error("a bandit hideout (\"waylay\") lies hidden and waylays the roads: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"barrow\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -771,6 +800,7 @@ public static class ContentLoader
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
                 Barrow = biome != null ? barrow : null,
+                Waylay = biome != null ? waylay : null,
             };
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
@@ -3140,6 +3170,18 @@ public static class ContentLoader
                         h.Add(barrowDef.FirstTicks);
                         h.Add(barrowDef.Range);
                         h.Add(barrowDef.RiteTicks);
+                    }
+                    if (lair.Waylay is { } waylayDef)
+                    {
+                        h.Add(waylayDef.FirstTicks);
+                        h.Add(waylayDef.EveryTicks);
+                        h.Add(waylayDef.Party);
+                        h.Add(waylayDef.Range);
+                        h.Add(waylayDef.WaitTicks);
+                        h.Add(waylayDef.Spring);
+                        h.Add(waylayDef.Escort);
+                        h.Add(waylayDef.Carry);
+                        h.Add(waylayDef.Strike);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)

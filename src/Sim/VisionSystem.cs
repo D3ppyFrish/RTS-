@@ -108,7 +108,7 @@ public sealed partial class VisionSystem
         if (_sim.Combat.Scents(player, i)) return true; // blood in the water (the Reptilians' Blood in the water)
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         if (Underground(i)) return Hears(player, x, z);
-        if (_sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
+        if (_sim.Monsters.Hidden(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
         return Sees(player, x, z);
     }
 

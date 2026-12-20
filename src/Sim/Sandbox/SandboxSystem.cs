@@ -197,6 +197,8 @@ public sealed class SandboxSystem
         // A roaming boss placed in test mode wakes at once (see MonsterSystem.Rouse), so its rampage can be watched.
         if (_sim.Monsters.Place(def, c.X, c.Z) is not { } lair) return;
         if (def.Lair.Rampage != null) _sim.Monsters.Rouse(lair);
+        // A bandit hideout placed in test mode is strong enough to waylay the roads at once (see MonsterSystem.Bandits.cs).
+        if (def.Lair.Waylay != null) _sim.Monsters.ReadyAmbush(lair);
         // A barrow placed in test mode walks from the first night on (see MonsterSystem.Barrows.cs), so it can be watched.
         if (def.Lair.Barrow != null) _sim.Monsters.RouseBarrow(lair);
     }
