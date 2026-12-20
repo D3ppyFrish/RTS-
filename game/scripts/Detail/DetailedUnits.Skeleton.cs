@@ -406,6 +406,23 @@ public partial class DetailedUnits
                     hit = G(-0.45f, 0.26f, A(-1.3f, 0.08f, -0.40f, 1f, -1.75f), A(-0.2f, 0.75f, 0.50f, 0.8f), 0.42f, 0.11f, 0f, 0.1f);
                 }
                 return;
+            case Strike.Tend:
+                // At rest: the staff upright at its side, the other hand low.
+                ready = G(0.04f, 0.02f, A(-0.85f, 0.30f, 0.15f, 0.55f, -3.05f), A(-0.5f, 0.22f, 0.0f, 0.55f), 0.12f);
+                if (stroke % 2 == 0)
+                {
+                    // The staff lifted high, its head to the sky, the other hand to the heart; then lowered towards the one
+                    // it heals as the open hand is held out to them.
+                    wound = G(0.16f, -0.12f, A(-2.35f, 0.38f, 0.15f, 0.85f, -3.2f), A(-1.15f, 0.02f, -0.55f, 0.42f, float.NaN, 0f, 0.4f), 0.12f, -0.02f, 0.03f, -0.22f);
+                    hit = G(-0.22f, 0.14f, A(-1.25f, 0.42f, 0.25f, 0.8f, -2.75f), A(-1.3f, 0.06f, -0.2f, 0.97f), 0.24f, 0.05f, 0f, 0.1f);
+                }
+                else
+                {
+                    // Both hands to the staff and up, then it is set down before it and bowed over.
+                    wound = G(0.0f, -0.14f, A(-2.5f, 0.2f, 0.0f, 0.75f, -3.14f), A(-2.35f, 0.08f, -0.4f, 0.7f), 0.12f, -0.02f, 0.035f, -0.25f);
+                    hit = G(0.0f, 0.2f, A(-1.2f, 0.12f, -0.12f, 0.8f, -2.95f), A(-1.1f, 0.05f, -0.42f, 0.72f), 0.2f, 0.04f, -0.01f, 0.22f);
+                }
+                return;
             case Strike.Hammer:
                 // Bent over the work, the other hand steadying it.
                 ready = G(0.15f, 0.30f, A(-1.1f, 0.20f, 0.05f, 0.6f, -2.6f), A(-0.9f, 0.20f, -0.35f, 0.65f), 0.36f, 0f, 0f, 0.25f);
@@ -431,6 +448,12 @@ public partial class DetailedUnits
                 return;
         }
     }
+
+    /// <summary>
+    /// A healer tending (<see cref="Strike.Tend"/>): seconds before a heal that it starts to lift its staff, and to give
+    /// it; seconds after it that its hand stays held out, and that it then takes to come back to rest.
+    /// </summary>
+    public const float TendWind = 0.7f, TendLead = 0.1f, TendHold = 0.45f, TendBack = 0.55f;
 
     /// <summary>The upper body of a rigged unit fighting or working as <paramref name="m"/> says, now.</summary>
     private static Guard2 Striking(in Motion m, bool shield, float time, int id, ref Feel feel)
@@ -489,6 +512,25 @@ public partial class DetailedUnits
                 var s = Guard2.Between(hold, jig, up);
                 s.W = s.W with { Blade = s.W.Blade + 0.04f * beat };
                 return s;
+            }
+            case Strike.Tend:
+            {
+                // Unhurried, nothing like a blow: the staff lifted while the light gathers, the heal given and the hand
+                // held out a while after it, then back to rest. The next is lifted from wherever the arms have got to.
+                bool given = m.Since < TendHold + TendBack;
+                Strokes(Strike.Tend, (given ? m.Blow : m.Blow + 1) + id, false, out var rest, out var lift, out var give);
+                (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp) = (11f, 0.85f, 9f, 0.9f, 9f, 0.8f);
+                rest.Y += 0.006f * beat;
+                rest.W = rest.W with { Blade = rest.W.Blade + 0.03f * beat };
+                var now = m.Since < TendHold ? give : given ? Guard2.Between(give, rest, Ease(Seg(m.Since, TendHold, TendHold + TendBack))) : rest;
+                if (m.Until <= 0f || m.Until > TendWind) return now;
+                if (m.Until <= TendLead)
+                {
+                    feel.Arms = 16f;
+                    return give;
+                }
+                if (given) Strokes(Strike.Tend, m.Blow + 1 + id, false, out _, out lift, out _);
+                return Guard2.Between(now, lift, Ease(Seg(TendWind - m.Until, 0f, (TendWind - TendLead) * 0.8f)));
             }
         }
         float wind = Math.Min(0.44f, 0.42f * period), follow = Math.Min(0.42f, 0.42f * period);

@@ -26,6 +26,14 @@ public readonly record struct Fallen(long Tick, int Id, int Def, int Owner, Fix6
     bool Ranged, BodyPart? Part, bool Bled);
 
 /// <summary>
+/// One heal by a healer (see <see cref="UnitDef.Heal"/>), kept for a few ticks so the game can draw it: who
+/// healed whom (unit ids) on <see cref="Tick"/>, where each of them stood, the hit points it gave back and
+/// whether it left the healed unit whole. Not part of the game state.
+/// </summary>
+public readonly record struct Healing(long Tick, int Healer, int Target, Fix64 FromX, int FromY, Fix64 FromZ, Fix64 ToX, int ToY, Fix64 ToZ,
+    int Amount, bool Whole);
+
+/// <summary>
 /// Fighting, once per tick after the economy and before pathfinding and movement.
 ///
 /// A soldier that stands still fights the nearest enemy within its sight, or one that hits it; an attack
@@ -165,6 +173,7 @@ public sealed partial class CombatSystem
     private bool _homesFound;
     private readonly List<Shot> _shots = new();
     private readonly List<Fallen> _deaths = new();
+    private readonly List<Healing> _heals = new();
     // Units each player has lost in fights, and enemy units each player's units have killed.
     private readonly List<int> _losses = new();
     private readonly List<int> _kills = new();
@@ -191,6 +200,12 @@ public sealed partial class CombatSystem
 
     /// <summary>The units that died in the last <see cref="DeathTicks"/> ticks, oldest first, for drawing them fall.</summary>
     public IReadOnlyList<Fallen> Deaths => _deaths;
+
+    /// <summary>Ticks a heal stays in <see cref="Heals"/>.</summary>
+    public const int HealingTicks = 10;
+
+    /// <summary>The healers' heals of the last <see cref="HealingTicks"/> ticks, oldest first, for drawing.</summary>
+    public IReadOnlyList<Healing> Heals => _heals;
 
     /// <summary>Units the player has lost in fights.</summary>
     public int Losses(int player) => player >= 0 && player < _losses.Count ? _losses[player] : 0;
@@ -318,6 +333,9 @@ public sealed partial class CombatSystem
         old = 0;
         while (old < _deaths.Count && _deaths[old].Tick <= tick - DeathTicks) old++;
         _deaths.RemoveRange(0, old);
+        old = 0;
+        while (old < _heals.Count && _heals[old].Tick <= tick - HealingTicks) old++;
+        _heals.RemoveRange(0, old);
 
         StepBleeding();
         StepPoison();
@@ -1618,6 +1636,8 @@ public sealed partial class CombatSystem
             Cure(best); // and the plague (CombatSystem.Plague.cs)
             u.Hp[best] = Math.Min(bestMax, u.Hp[best] + HealGiven(i)); // twice as much with herbs in storage (CombatSystem.Herbs.cs)
             Mend(best, u.Hp[best] - was, u.Hp[best] >= bestMax);
+            _heals.Add(new Healing(tick, u.Id[i], u.Id[best], u.X[i], u.Y[i], u.Z[i], u.X[best], u.Y[best], u.Z[best], u.Hp[best] - was,
+                u.Hp[best] >= bestMax));
         }
     }
 

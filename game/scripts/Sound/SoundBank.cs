@@ -33,6 +33,8 @@ public enum Sfx
     Alarm,
     Doom,
     Fanfare,
+    // In the world again (after the rest, so their takes stay as they were made): a healer's heal, where the healed stands.
+    Heal,
 }
 
 /// <summary>The loops under everything, louder or quieter with the time of day, the weather and the camera (see <see cref="Sounds"/>).</summary>
@@ -97,6 +99,7 @@ public static class SoundBank
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => 0.55f,
         Sfx.ArrowHit or Sfx.BowRelease => 0.6f,
         Sfx.Death => 0.6f,
+        Sfx.Heal => 0.5f,
         Sfx.Trained => 0.5f,
         Sfx.Built or Sfx.Researched => 0.55f,
         Sfx.Alarm or Sfx.Doom or Sfx.Fanfare => 0.6f,
@@ -276,6 +279,15 @@ public static class SoundBank
                 var b = Synth.Buffer(1.5f);
                 float[] notes = { 523.3f, 659.3f, 784f, 1046.5f };
                 for (int k = 0; k < notes.Length; k++) Synth.Bell(b, k * 0.11f, notes[k], 0.4f, 0.5f, 1f, 2.76f);
+                return b;
+            }
+            case Sfx.Heal:
+            {
+                // A soft chime rising a fifth, with a breath of air under it.
+                var b = Synth.Buffer(0.9f);
+                Synth.Bell(b, 0, 784f * v, 0.3f, 0.45f, 1f, 2f);
+                Synth.Bell(b, 0.09f, 1174.7f * v, 0.26f, 0.55f, 1f, 2f, 3f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.5f, 0, 0.12f, 0.3f), 2400 * v, 1.5f), 0.08f);
                 return b;
             }
             case Sfx.Trained:

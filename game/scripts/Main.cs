@@ -1638,7 +1638,8 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), die,
+    /// idle, walk, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// healer's heal every two seconds), die,
     /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.
     /// </summary>
@@ -1650,8 +1651,8 @@ public partial class Main : Node3D
         if (mode == "cut") (mode, Detail.DetailedUnits.Splay) = ("idle", 0.7f);
         // bend: put through their joints with each part tinted, to see what goes with which bone (rigged models).
         if (mode == "bend") (mode, Detail.DetailedUnits.Bend) = ("idle", true);
-        bool work = mode == "work";
-        if (work) mode = "strike";
+        bool work = mode == "work", tend = mode == "tend";
+        if (work || tend) mode = "strike";
         var wanted = bits.Length > 1 ? bits[1].Split(',', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
         var byModel = new Dictionary<string, UnitDef>();
         foreach (var def in _sim.Content.Units)
@@ -1679,6 +1680,7 @@ public partial class Main : Node3D
             float period = def != null ? def.AttackTicks / (float)Simulation.TicksPerSecond : UnitRenderer.PoseSeconds;
             // work: hammering, chopping, hoeing and fishing, one after another along the row.
             if (work) (style, period) = (Works[n % Works.Length], UnitRenderer.WorkBeat(Works[n % Works.Length]));
+            if (tend) (style, period) = (Detail.Strike.Tend, 2f);
             _unitRenderer.Posers.Add(new UnitRenderer.Poser(model, new Vector3(x, y, z) * bs, 0f, team, style, def is { Shield: > 0 }, mode, period, n % 4));
             n++;
         }
@@ -1894,22 +1896,31 @@ public partial class Main : Node3D
     /// --duels=A:B,C:D:N,...: a pair for each entry, one behind the other from the focus southward, four columns apart:
     /// one of A for you on the west, and one of B for the enemy on the east, standing its ground as far off as A
     /// reaches less one (at most ten columns, or N if given; a column for one that strikes close up). So every kind of
-    /// blow, shot and spell can be seen side by side. Both sides get <see cref="BattleMana"/> mana.
+    /// blow, shot and spell can be seen side by side. Either may be given company, as A+E: an E of its side two columns
+    /// behind it and one to the south (a healer to tend it, say), the two of them standing their ground.
+    /// Both sides get <see cref="BattleMana"/> mana.
     /// </summary>
     private void SpawnDuels(string spec, int fx, int fz)
     {
         for (int side = 0; side < 2; side++) _sim.Economy.Player(side).Mana = Math.Max(_sim.Economy.Player(side).Mana, BattleMana);
+        UnitDef? Find(string id)
+        {
+            foreach (var d in _sim.Content.Units)
+                if (d.Id == id) return d;
+            return null;
+        }
+        void Hold(int id)
+        {
+            if (id > 0) _sim.Units.Stance[_sim.Units.IndexOf(id)] = UnitStance.Hold;
+        }
         int lane = 0;
         foreach (var entry in spec.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = entry.Split(':');
-            UnitDef? a = null, b = null;
-            foreach (var d in _sim.Content.Units)
-            {
-                if (d.Id == parts[0]) a = d;
-                if (parts.Length > 1 && d.Id == parts[1]) b = d;
-            }
-            if (a == null || b == null)
+            var west = parts[0].Split('+');
+            var east = parts.Length > 1 ? parts[1].Split('+') : Array.Empty<string>();
+            UnitDef? a = Find(west[0]), b = east.Length > 0 ? Find(east[0]) : null;
+            if (a == null || b == null || (west.Length > 1 && Find(west[1]) == null) || (east.Length > 1 && Find(east[1]) == null))
             {
                 GD.PrintErr($"--duels: no such pair of unit types: {entry}");
                 continue;
@@ -1917,10 +1928,16 @@ public partial class Main : Node3D
             int gap = parts.Length > 2 && int.TryParse(parts[2], out int given) ? given
                 : a.IsRanged ? Math.Clamp(a.Range.FloorToInt() - 1, 3, 10) : 1;
             int z = Math.Clamp(fz + lane++ * 4, 0, WorldZ - 1);
-            int west = Math.Clamp(fx - gap / 2, 0, WorldX - 1);
-            _sim.SpawnUnit(0, a.Id, west, z);
-            int id = _sim.SpawnUnit(1, b.Id, Math.Clamp(west + gap, 0, WorldX - 1), z);
-            if (id > 0 && a.IsRanged) _sim.Units.Stance[_sim.Units.IndexOf(id)] = UnitStance.Hold;
+            int x = Math.Clamp(fx - gap / 2, 0, WorldX - 1);
+            int mine = _sim.SpawnUnit(0, a.Id, x, z);
+            int theirs = _sim.SpawnUnit(1, b.Id, Math.Clamp(x + gap, 0, WorldX - 1), z);
+            if (a.IsRanged || east.Length > 1) Hold(theirs);
+            if (west.Length > 1)
+            {
+                Hold(mine);
+                Hold(_sim.SpawnUnit(0, west[1], Math.Clamp(x - 2, 0, WorldX - 1), Math.Clamp(z + 1, 0, WorldZ - 1)));
+            }
+            if (east.Length > 1) Hold(_sim.SpawnUnit(1, east[1], Math.Clamp(x + gap + 2, 0, WorldX - 1), Math.Clamp(z + 1, 0, WorldZ - 1)));
         }
     }
 

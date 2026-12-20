@@ -151,6 +151,16 @@ public partial class UnitRenderer : Node3D
     private int[] _finishById = new int[1024];
     // Per unit id: the last stroke of its work whose chips have flown (see Struck).
     private int[] _struckById = new int[1024];
+    // Per healer's id: the tick of its last heal and how many it has given (from CombatSystem.Heals), whom it healed
+    // last or will heal next (unit id, 0 for nobody), the tick that was last worked out on, and whether it was drawn
+    // tending this frame.
+    private long[] _healTickById = NoHits(1024);
+    private int[] _healsById = new int[1024];
+    private int[] _tendById = new int[1024];
+    private long[] _tendTickById = new long[1024];
+    private int[] _tendingById = new int[1024];
+    private bool[] _tendNextById = new bool[1024];
+    private long _healsSeen = -1;
     private DetailedUnits.Motion[] _motionById = new DetailedUnits.Motion[1024];
     private long _lastTick = -1;
 
@@ -172,6 +182,13 @@ public partial class UnitRenderer : Node3D
         Array.Resize(ref _blowById, n);
         Array.Resize(ref _finishById, n);
         Array.Resize(ref _struckById, n);
+        Array.Resize(ref _healTickById, n);
+        Array.Fill(_healTickById, NoHit, was, n - was);
+        Array.Resize(ref _healsById, n);
+        Array.Resize(ref _tendById, n);
+        Array.Resize(ref _tendTickById, n);
+        Array.Resize(ref _tendingById, n);
+        Array.Resize(ref _tendNextById, n);
         Array.Resize(ref _motionById, n);
         Array.Resize(ref _gatherById, n);
     }
@@ -311,8 +328,24 @@ public partial class UnitRenderer : Node3D
         _flinches.Clear();
         long now = _sim.Tick - 1;
         // Played back from the start again (a replay rewound): forget the blows of the later ticks.
-        if (now < _lastTick) Array.Fill(_hitTickById, NoHit);
+        if (now < _lastTick)
+        {
+            Array.Fill(_hitTickById, NoHit);
+            Array.Fill(_healTickById, NoHit);
+            _healsSeen = -1;
+        }
         _lastTick = now;
+        // Each healer's latest heal, how many it has given, and whom the last was for.
+        var heals = _sim.Combat.Heals;
+        foreach (var heal in heals)
+        {
+            if (heal.Tick <= _healsSeen) continue;
+            Room(heal.Healer);
+            _healTickById[heal.Healer] = heal.Tick;
+            _healsById[heal.Healer]++;
+            _tendById[heal.Healer] = heal.Target;
+        }
+        if (heals.Count > 0) _healsSeen = Math.Max(_healsSeen, heals[^1].Tick);
         foreach (var shot in _sim.Combat.Shots)
         {
             // Each attacker's latest blow, and how many it has struck.
@@ -715,20 +748,31 @@ void fragment() {
             if (id >= _fightById.Length) Array.Resize(ref _fightById, _yawById.Length);
             bool fighting = (u.Target[i] != 0 || u.TargetBuilding[i] != 0) && (u.Cooldown[i] > 0 || dx * dx + dz * dz < 1e-5f);
             // Closing on the unit it is after, it has its weapon up before it gets there.
-            bool closing = false;
-            if (!fighting && u.Target[i] != 0 && u.IndexOf(u.Target[i]) is int foe and >= 0)
+            bool closing = false, inReach = false;
+            if (u.Target[i] != 0 && u.IndexOf(u.Target[i]) is int foe and >= 0)
             {
                 float ex = u.X[foe].ToFloat() - cx, ez = u.Z[foe].ToFloat() - cz, near = defs[u.Def[i]].Range.ToFloat() + ClosingBlocks;
-                closing = ex * ex + ez * ez < near * near;
+                inReach = ex * ex + ez * ez < near * near;
+                closing = !fighting && inReach;
             }
             // Working (building, chopping, mining, farming, fishing) at its job: the same blend into the work's motion.
             var work = !fighting && u.Phase[i] == JobPhase.Working && dx * dx + dz * dz < 1e-5f ? WorkOf(i) : Strike.Jab;
-            bool stance = fighting || closing || work != Strike.Jab;
+            // A healer with someone to tend (and no blows or work of its own): its staff comes up before each heal. Behind
+            // the line with an enemy only in sight it is tending, not fighting; trading blows itself, it fights.
+            float healIn = 0f;
+            bool tending = (!fighting || (u.Cooldown[i] == 0 && !inReach && u.TargetBuilding[i] == 0)) && !closing && work == Strike.Jab
+                && defs[u.Def[i]].Heal > 0 && detailed
+                && new Vector3(x * bs, y * bs, z * bs).DistanceSquaredTo(eye) < DetailedUnits.Distance * DetailedUnits.Distance
+                && Tends(i, defs[u.Def[i]], alpha, out healIn);
+            bool stance = fighting || closing || work != Strike.Jab || tending;
             _fightById[id] = Mathf.MoveToward(_fightById[id], stance ? 1f : 0f, delta * (stance ? FightInPerSecond : FightOutPerSecond));
             float fight = Mathf.SmoothStep(0f, 1f, _fightById[id]);
             // It turns towards where it wants to face, easing in and never faster than a steady turning speed, so a
             // sudden new heading is a quick turn instead of a snap.
             var (fx, fz) = work != Strike.Jab ? WorkFacing(i, x, z) : FaceTowards(u, i, x, z, dx, dz);
+            // Standing, it turns to the one it tends.
+            if (tending && dx * dx + dz * dz < 1e-5f && u.IndexOf(_tendById[id]) is int tended and >= 0)
+                (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
             if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
@@ -810,6 +854,20 @@ void fragment() {
                     mo.Period = beat;
                     mo.Until = beat - mo.Since;
                     mo.Finisher = -1;
+                }
+                else if (tending)
+                {
+                    // Its heals as the rules give them, and the next as its time comes round.
+                    mo.Style = Strike.Tend;
+                    mo.Period = def.HealTicks / (float)Simulation.TicksPerSecond;
+                    mo.Since = Math.Max(0f, (_sim.Tick - 1 - _healTickById[id] + alpha) / Simulation.TicksPerSecond);
+                    mo.Until = healIn;
+                    mo.Blow = _healsById[id];
+                    mo.Finisher = -1;
+                    // The light it will give gathers at its staff as that is lifted, and goes with the heal.
+                    float gather = mo.Since < 0.1f || healIn <= 0f || healIn > DetailedUnits.TendWind ? 0f : (1f - healIn / DetailedUnits.TendWind) * fight;
+                    _gatherById[id] = mo.Since < 0.1f ? 0f : Mathf.MoveToward(_gatherById[id], gather, delta * 5f);
+                    _tendingById[id] = _frame;
                 }
                 else
                 {
@@ -1030,6 +1088,66 @@ void fragment() {
     /// clock (<see cref="WorkBeat"/>), each worker a little out of step with the next: so work stands still while
     /// the match is paused, and what a stroke sounds like and throws up can come as it is seen to land.
     /// </summary>
+    /// <summary>
+    /// Whether healer i (of type <paramref name="def"/>) is tending someone now: it has just given a heal, or one
+    /// is about to come round with somebody in its reach to give it to. <paramref name="healIn"/> is the seconds
+    /// until that heal, 0 if none is coming. Whom it tends is kept in <c>_tendById</c>.
+    /// </summary>
+    private bool Tends(int i, UnitDef def, float alpha, out float healIn)
+    {
+        var u = _sim.Units;
+        int id = u.Id[i];
+        Room(id);
+        healIn = 0f;
+        if (u.Rout[i] > 0 || u.Asleep[i] > 0) return false;
+        // The rules give healer id a heal on every tick t with (t + id) a multiple of its heal time: the next of them.
+        long next = _sim.Tick + (def.HealTicks - (_sim.Tick + id) % def.HealTicks) % def.HealTicks;
+        float until = (next - (_sim.Tick - 1) - alpha) / Simulation.TicksPerSecond;
+        float since = (_sim.Tick - 1 - _healTickById[id] + alpha) / Simulation.TicksPerSecond;
+        bool given = since < DetailedUnits.TendHold + DetailedUnits.TendBack;
+        if (until <= DetailedUnits.TendWind + 0.3f)
+        {
+            // Coming up: whom it would be for, looked for once a tick.
+            if (_tendTickById[id] != _sim.Tick)
+            {
+                _tendTickById[id] = _sim.Tick;
+                int would = WouldHeal(i, def);
+                if (would != 0 || !given) _tendById[id] = would;
+                _tendNextById[id] = would != 0;
+            }
+            if (_tendNextById[id]) healIn = until;
+        }
+        return given || healIn > 0f;
+    }
+
+    /// <summary>
+    /// Whom healer i would heal if its heal came now (unit id, 0 for nobody): the most hurt of its own side in its
+    /// reach, picked as the rules pick (<c>CombatSystem.StepHeals</c>), so that its staff is up before the heal
+    /// and not after it.
+    /// </summary>
+    private int WouldHeal(int i, UnitDef def)
+    {
+        var u = _sim.Units;
+        int best = 0;
+        long bestShare = long.MaxValue;
+        Fix64 reach = def.HealRange * def.HealRange;
+        for (int j = 0; j < u.Count; j++)
+        {
+            if (j == i || u.Owner[j] != u.Owner[i] || Math.Abs(u.Y[j] - u.Y[i]) > CombatSystem.HealHeight) continue;
+            Fix64 hx = u.X[j] - u.X[i], hz = u.Z[j] - u.Z[i];
+            if (Fix64.Abs(hx) > def.HealRange || Fix64.Abs(hz) > def.HealRange || hx * hx + hz * hz > reach) continue;
+            int max = _sim.MaxHpOf(j);
+            if (u.Hp[j] >= max) continue;
+            long share = (long)u.Hp[j] * 1000 / max + (u.Bleeding[j] != 0 ? 0 : 1000);
+            if (share > bestShare || (share == bestShare && best != 0 && u.Id[j] > best)) continue;
+            (best, bestShare) = (u.Id[j], share);
+        }
+        return best;
+    }
+
+    /// <summary>Whether unit <paramref name="id"/> was drawn this frame as a healer tending someone (see <see cref="Strike.Tend"/>).</summary>
+    public bool Tending(int id) => id > 0 && id < _tendingById.Length && _tendingById[id] == _frame;
+
     public static (int Stroke, float Since) StrokeAt(Strike work, int id, double ticks)
     {
         double beat = WorkBeat(work) * Simulation.TicksPerSecond;
