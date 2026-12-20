@@ -4,9 +4,11 @@
 # photographed by day and by night (lit windows) from two sides. A second match puts the defences down there
 # (LowPolyBuildings.Walls.cs): a stone wall with its gate and a stone tower, a wooden wall turning a corner with its
 # gate, a watchtower, a barrier with its gate, a smelter and a house, photographed from three sides. LOOK=voxel takes
-# the same shots with the old fine-voxel buildings, for comparing. Saves PNGs to OUT_DIR and fails if the buildings
+# the same shots with the old fine-voxel buildings, for comparing. A third (trades) puts down a market, smelter,
+# sawmill, mason's yard, barracks, field hospital and forester's and hunter's lodges to see each one's dressing
+# (BuildingDressing.cs), and has the workers start a house to see its scaffolding. SCENES picks the scenes. Saves PNGs to OUT_DIR and fails if the buildings
 # are not all there.
-# Usage: [LOOK=voxel] scripts/ui-lowpoly-buildings-screenshots.sh [OUT_DIR]
+# Usage: [LOOK=voxel] [SCENES="town walls trades"] scripts/ui-lowpoly-buildings-screenshots.sh [OUT_DIR]
 # CI: skip (close-up look checks, run by hand when the looks change)
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/lowpoly-buildings}")"
@@ -24,7 +26,17 @@ LOOK="${LOOK:-lowpoly}"
 steps() {
   echo "wait 20"
   echo "clickui test_tab_world"
-  if [ "$1" = town ]; then
+  if [ "$1" = trades ]; then
+    echo "building market 153,394"
+    echo "building smelter 160,394"
+    echo "building sawmill 165,394"
+    echo "building mason_yard 171,394"
+    echo "building barracks 153,402"
+    echo "building field_hospital 161,402"
+    echo "building forester_lodge 167,402"
+    echo "building hunting_lodge 172,402"
+    echo "site house 160,408"
+  elif [ "$1" = town ]; then
     echo "building house 153,394"
     echo "building house 159,394"
     echo "building large_house 165,393"
@@ -44,11 +56,18 @@ steps() {
     echo "building smelter 166,404"
     echo "building house 166,396"
   fi
-  echo "ticks 40"
+  if [ "$1" = trades ]; then echo "ticks 650"; else echo "ticks 40"; fi
   echo "print"
   echo "key f1"
   echo "key f5"
-  if [ "$1" = town ]; then
+  if [ "$1" = trades ]; then
+    echo "camera 163,402 10 40 22"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-trades.png"
+    echo "camera 159,398 5 50 11"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-trades-row1.png"
+    echo "camera 170,398 5 50 11"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-trades-row1b.png"
+    echo "camera 158,405 5 28 11"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-trades-row2.png"
+    echo "camera 170,405 5 28 11"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-trades-row2b.png"
+    echo "camera 162,410 30 30 9"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-site.png"
+  elif [ "$1" = town ]; then
     echo "camera 162,400 20 35 14"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-town.png"
     echo "camera 158,398 160 30 8"; echo "wait 5"; echo "shot $OUT/$LOOK-$TIME-houses.png"
   else
@@ -58,10 +77,10 @@ steps() {
   fi
 }
 
-for SCENE in town walls; do
+for SCENE in ${SCENES:-town walls trades}; do
   for TIME in day night; do
     HOUR=10; [ "$TIME" = night ] && HOUR=22
-    SHOTS=2; [ "$SCENE" = walls ] && SHOTS=3
+    SHOTS=2; [ "$SCENE" = walls ] && SHOTS=3; [ "$SCENE" = trades ] && SHOTS=6
     STEPS="$(steps $SCENE)"
     LOG="$OUT/$LOOK-$TIME-$SCENE.log"
     xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -69,7 +88,9 @@ for SCENE in town walls; do
       | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG" | cut -c1-120
     ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
     UI="$(grep '^UI ' "$LOG" | head -1)"
-    if [ "$SCENE" = town ]; then
+    if [ "$SCENE" = trades ]; then
+      [ "$LOOK" = voxel ] || [ "$(field "$UI" dressed)" -ge 8 ] || fail "the buildings are not all dressed: dressed=$(field "$UI" dressed)"
+    elif [ "$SCENE" = town ]; then
       [ "$(field "$UI" houses)" -ge 3 ] || fail "the houses are not all there: houses=$(field "$UI" houses)"
     else
       [ "$(field "$UI" walls)" -ge 5 ] && [ "$(field "$UI" gates)" -ge 2 ] \

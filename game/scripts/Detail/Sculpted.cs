@@ -172,6 +172,9 @@ public static partial class Sculpted
         ["bog_horror"] = Low("bog_horror", 1.6f, 1.5f),
         ["blight_brute"] = Low("blight_brute", 2f, 2f),
         ["gnoll"] = Low("gnoll"),
+        // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
+        // striped shirt, a cutlass in the fist (cut into limbs as a person is).
+        ["pirate"] = ImportedRig("res://models/pirate.vox.gz"),
         // The rarer ones still sculpted (issue #303, scripts/restyle/monsters.py) at the Meshy models' scale in their noisy,
         // hand-painted way: the cave wyrm, the blight horror and the dusk tree's warden; the wyrm's crystals and the
         // warden's veins and specks lit.
@@ -189,6 +192,8 @@ public static partial class Sculpted
         ["fishing_boat"] = ShipImportedRig("res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
         ["schooner"] = ShipImportedRig("res://models/schooner.vox.gz", 10, 2, ShipLamp),
         ["bombard_ship"] = ShipImportedRig("res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
+        // The pirates' sloop (scripts/restyle/ships.py): tarred black, a black sail with a bone-white skull.
+        ["pirate_sloop"] = ShipImportedRig("res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
         // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
         // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
         // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.
