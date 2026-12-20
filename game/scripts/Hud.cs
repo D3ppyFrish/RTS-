@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1965,6 +1965,14 @@ public partial class Hud : CanvasLayer
             button.Pressed += () => _control.CallArmy(c);
             calls.AddChild(button);
         }
+        _armySenseButton = MakeToolButton("Reads battle");
+        _armySenseButton.Name = "army_sense";
+        _armySenseButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySenseButton.TooltipText = "On: the army sizes up the fight as it goes. Outmatched two to one, or losing the fight, it falls back in good order " +
+                                       "(together, keeping its shape, dropping caltrops and smoke if it has them) to the nearest safe town hall, tower or healer, " +
+                                       $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
+        _armySenseButton.Toggled += on => _control.SetArmySense(on);
+        calls.AddChild(_armySenseButton);
     }
 
     private string GoalText(Army a) => a.Goal switch
@@ -2026,7 +2034,7 @@ public partial class Hud : CanvasLayer
         int body = army.Members.Count(army.InBody), healing = army.Members.Count(army.Healing);
         string state = army.State switch
         {
-            ArmyState.FallingBack when army.RegroupUntil > 0 => ", outmatched: falling back to regroup",
+            ArmyState.FallingBack when army.RegroupUntil > 0 => RegroupText(army),
             ArmyState.FallingBack => ", falling back to heal",
             ArmyState.Retreating => ", retreated home",
             _ => "",
@@ -2050,6 +2058,23 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
+        _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+    }
+
+    /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>
+    private string RegroupText(Army a)
+    {
+        string where = a.Rally switch
+        {
+            RallyKind.Tower => "a tower",
+            RallyKind.Healer => "a healer",
+            RallyKind.Away => "away from the enemy",
+            _ => "a town hall",
+        };
+        var (ours, threat) = _sim.Armies.RegroupOdds(a);
+        string odds = threat == 0 ? "the enemy is gone" : $"at {ours * 100 / threat}% of the enemy it fled, back in at {ArmySystem.ReengagePercent}%";
+        return $", outmatched: regrouping at {where} ({odds})";
     }
 
     /// <summary>For an army kept up to strength (issue #444): what it is kept at, and what is being trained for it, or why not.</summary>

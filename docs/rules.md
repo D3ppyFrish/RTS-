@@ -1425,14 +1425,30 @@ give, right after automation each tick, so a replay gives the same orders again.
   (aggressive, hold or retreat), and when to fall back: once its hit points are down to that many percent of the
   most it has had since its goal was set (0, the default, never), it walks home to its nearest town hall without
   fighting, and goes out again once it has 90% of its (new) full strength.
-- **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`): once a second an army going about a goal sizes up
-  the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters, beaten or
-  running units, workers, caravans or carts) against its main body, each unit weighing its hit points times the damage
-  it deals a second (`Power`). Outmatched two to one or worse (`OutmatchedPercent`), it does not throw its soldiers
-  away: it falls back home without fighting, as on a fall back, and waits there at least 30 seconds (`RegroupSeconds`)
-  and until it has 90% of its full strength, while reinforcements rallied to it walk out to it; then it goes out
-  again. An army called to charge is committed and fights on whatever the odds, until it is given a new goal or called
-  home. The selection panel shows "outmatched: falling back to regroup". The numbers are first guesses.
+- **Reading the battle** (`ArmySystem.Sense.cs`, `ArmySenseTests`, `ArmyRegroupTests`): once a second an army going about a
+  goal sizes up the enemy soldiers the player sees within 20 columns of its main body (`SizeUpRadius`; not wild monsters,
+  beaten or running units, workers, caravans or carts) against its main body, each unit weighing its hit points times
+  the damage it deals a second (`Power`). It falls back to regroup when it is outmatched two to one or worse
+  (`OutmatchedPercent`), or when the fight is going against it (`Losing`): the enemy is at least 120% of it
+  (`LosingPercent`) and, since it last took stock (every 5 seconds, `StockSeconds`), it has lost at least 15% of its
+  weight (`LossPercent`) and at least twice the share the enemy lost.
+  - **Falling back in good order**: it picks a rally point (`PickRally`, `Army.Rally`/`RallyX`/`RallyZ`): the nearest to
+    its main body of the player's finished town halls and towers and the player's healers not in the army, leaving out
+    any with as much enemy weight as the army's within 20 columns of it, and any past the enemy (the enemy's middle
+    within 10 columns of the way there). With none, the nearest town hall even so; with no town hall either, 28 columns
+    straight away from the enemy (`BackOff`). Its soldiers walk there without fighting, in formation if it marches in
+    one (keeping its shape, at the pace of the slowest), and those that have caltrops or smoke bombs ready drop them as
+    they go.
+  - **Regrouping**: it remembers the enemy weight it fled from (`Army.Threat`) and where (`FledX`/`FledZ`), and looks again
+    whenever the player sees that place. It goes out again once it has waited 30 seconds (`RegroupSeconds`) and the
+    weight of all its soldiers not off healing (healed soldiers and reinforcements walking out to it count) is at least
+    150% of that (`ReengagePercent`); an enemy that has gone counts as nothing. Until then it waits at the rally point,
+    and its hurt soldiers heal as usual.
+  - **On or off** (`ArmySenseCommand`, `Army.ReadsBattle`, the Read the battle button): on for a new army. Off, the army
+    fights on whatever the odds; turned off while regrouping, it goes out again at once. An army called to charge is
+    committed and fights on whatever the odds, until it is given a new goal or called home; a Retreat call ends a
+    regroup. The selection panel shows where it is regrouping and its odds ("outmatched: regrouping at a tower (at 80%
+    of the enemy it fled, back in at 150%)"). The numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
