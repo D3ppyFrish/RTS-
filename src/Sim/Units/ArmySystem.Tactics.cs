@@ -48,8 +48,9 @@ public readonly record struct EnemyMix(
 /// <item><see cref="ArmyTactic.Spread"/>: area attackers are at least <see cref="SpreadPercent"/> of the enemy weight; the
 /// army's marches stand each soldier <see cref="SpreadGap"/> columns from the next instead of shoulder to shoulder.</item>
 /// <item><see cref="ArmyTactic.Brace"/>: riders are at least <see cref="BracePercent"/> of the enemy and one is charging it
-/// within <see cref="BraceRadius"/>, and the army is not mostly riders itself; it stops, its main body forms a line facing
-/// the riders, and those that can lock shields once they stand in it. It holds there until the charge is over.</item>
+/// within <see cref="BraceRadius"/> (none yet within <see cref="BraceNear"/>, and the army not already at grips), and the army
+/// is not mostly riders itself; it stops, its main body forms a line facing
+/// the riders, and those that can lock shields once they stand in it. It holds there until the riders strike home or turn away.</item>
 /// <item><see cref="ArmyTactic.Hunt"/>: the enemy has casters, healers or siege engines in sight and the army has riders;
 /// each rider attacks the nearest of them.</item>
 /// <item><see cref="ArmyTactic.Rush"/>: the enemy is at least <see cref="RushPercent"/> ranged and the army at least
@@ -77,7 +78,12 @@ public sealed partial class ArmySystem
     public const int BracePercent = 30;
 
     /// <summary>How near (columns) a charging enemy rider has to be for an army to brace.</summary>
-    public const int BraceRadius = 14;
+    public const int BraceRadius = 20;
+
+    /// <summary>
+    /// A rider this near (columns) has struck home: the charge is over and the army fights it as it comes, braced no longer.
+    /// </summary>
+    public const int BraceNear = 4;
 
     /// <summary>How near (columns) the riders have to be before an army's soldiers in the brace line lock shields.</summary>
     public const int WallRadius = 10;
@@ -109,8 +115,11 @@ public sealed partial class ArmySystem
     /// <summary>Soldiers (ids) a tactic gave orders to at this step: the goal leaves them be.</summary>
     private readonly HashSet<int> _taken = new();
 
-    /// <summary>True if the army adapts its tactics now: the player has not turned it off.</summary>
-    private static bool AdaptsNow(Army a) => a.Adapts && a.State == ArmyState.Advancing;
+    /// <summary>
+    /// True if the army adapts its tactics now: it is going about a goal (an army standing down only gathers and waits, as
+    /// for reading the battle) and the player has not turned it off.
+    /// </summary>
+    private static bool AdaptsNow(Army a) => a.Adapts && a.Goal != ArmyGoal.None && a.State == ArmyState.Advancing;
 
     /// <summary>
     /// What the army makes of the enemy round its main body (see the class notes): the weight of the enemy soldiers and
@@ -124,8 +133,8 @@ public sealed partial class ArmySystem
         long total = 0, area = 0, riders = 0, ranged = 0, slow = 0, rx = 0, rz = 0, gx = 0, gz = 0;
         int soft = 0, nr = 0, ng = 0, big = -1;
         long bigP = 0;
-        bool charging = false;
-        long r2 = (long)SizeUpRadius * SizeUpRadius, b2 = (long)BraceRadius * BraceRadius;
+        bool charging = false, home = false;
+        long r2 = (long)SizeUpRadius * SizeUpRadius, b2 = (long)BraceRadius * BraceRadius, n2 = (long)BraceNear * BraceNear;
         for (int t = 0; t < u.Count; t++)
         {
             if (u.Rout[t] > 0 || !Raider(a.Owner, t)) continue;
@@ -153,12 +162,13 @@ public sealed partial class ArmySystem
                 rz += tz;
                 nr++;
                 if (d <= b2 && Charges(a, t)) charging = true;
+                if (d <= n2) home = true;
             }
             else if (def.Speed < slowerThan && !def.BuildingsOnly && !def.Machine) slow += p;
         }
         // A great foe: much of the enemy's weight in one, and far tougher than the army's soldiers.
         if (big >= 0 && (bigP * 100 < total * BigPercent || _sim.MaxHpOf(big) < BigHpTimes * AverageHp(a))) big = -1;
-        return new EnemyMix(total, area, riders, ranged, slow, soft, big, charging,
+        return new EnemyMix(total, area, riders, ranged, slow, soft, big, charging && !home,
             nr > 0 ? (int)(rx / nr) : a.PosX, nr > 0 ? (int)(rz / nr) : a.PosZ,
             ng > 0 ? (int)(gx / ng) : a.PosX, ng > 0 ? (int)(gz / ng) : a.PosZ);
     }
@@ -232,11 +242,17 @@ public sealed partial class ArmySystem
             }
         }
         var mix = ReadEnemy(a, archers > 0 ? archerSpeed : Fix64.Zero);
+        // Already at grips (half its main body fighting a foe within a few columns): too late to brace for anything.
+        int fighting = 0;
+        foreach (int i in body)
+            if (u.Target[i] != 0 && u.IndexOf(u.Target[i]) is var f && f >= 0
+                && !Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), u.X[f].FloorToInt(), u.Z[f].FloorToInt(), BraceNear)) fighting++;
+        bool engaged = fighting * 2 >= body.Count && body.Count > 0;
         var t = ArmyTactic.None;
         if (mix.Total > 0 && ours > 0)
         {
             if (mix.Area * 100 >= mix.Total * SpreadPercent) t |= ArmyTactic.Spread;
-            if (!a.Committed && mix.Charging && mix.Riders * 100 >= mix.Total * BracePercent && riders * 2 < ours) t |= ArmyTactic.Brace;
+            if (!a.Committed && !engaged && mix.Charging && mix.Riders * 100 >= mix.Total * BracePercent && riders * 2 < ours) t |= ArmyTactic.Brace;
             if (mix.Soft > 0 && riders > 0) t |= ArmyTactic.Hunt;
             if ((t & ArmyTactic.Brace) == 0 && mix.Ranged * 100 >= mix.Total * RushPercent && melee * 100 >= ours * RushMeleePercent) t |= ArmyTactic.Rush;
             if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;

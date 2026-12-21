@@ -83,16 +83,21 @@ public class ArmyTacticsTests
     public void AgainstChargingRidersItStopsAndFacesThem()
     {
         var sim = World();
-        // It holds a place far to the north, through where the riders come from.
-        var (army, men) = Raise(sim, Many("spearman", 8), hx: 40, hz: 100);
-        sim.Run(2 * Tps);
-        var riders = Foes(sim, "rider", 4, 40, 64);
+        // It holds a place to the north, beyond where the riders come from.
+        var (army, men) = Raise(sim, Many("spearman", 8), hx: 40, hz: 44);
+        sim.Run(3 * Tps);
+        var riders = Foes(sim, "rider", 4, 40, 76);
         sim.Schedule(sim.Tick, new AttackMoveCommand(1, riders, 40, 40));
         RunUntil(sim, () => (army.Tactics & ArmyTactic.Brace) != 0, 6 * Tps);
         Assert.True((army.Tactics & ArmyTactic.Brace) != 0);
-        int z0 = army.PosZ;
-        sim.Run(2 * Tps);
-        Assert.True(army.PosZ - z0 <= 4, "it holds where it is instead of marching on into the charge");
+        // It forms up where it stands, facing them, instead of marching on to its place through the charge.
+        var u = sim.Units;
+        foreach (int id in men)
+        {
+            int i = u.IndexOf(id);
+            Assert.True(u.OrderZ[i] <= army.PosZ + 6, $"soldier sent on to {u.OrderX[i]},{u.OrderZ[i]} while bracing at {army.PosX},{army.PosZ}");
+        }
+        Assert.Equal(ArmyTactic.None, army.Tactics & ArmyTactic.Rush);
     }
 
     [Fact]
