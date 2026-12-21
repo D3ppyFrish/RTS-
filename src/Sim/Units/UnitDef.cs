@@ -693,6 +693,13 @@ public sealed class LairDef
     /// the next one that passes without a strong escort and carry its load home; null for any other lair. <c>waylay</c>.
     /// </summary>
     public WaylayDef? Waylay { get; init; }
+    /// <summary>
+    /// The lair is a necromancer's (see <see cref="MonsterSystem"/>, "Necromancers"): its pack is the necromancer alone, who
+    /// from time to time walks out to the place nearby where most blood was spilled and raises the dead there, sending them
+    /// on the nearest town; killing the necromancer clears it and every one of the dead it raised falls; null for any other
+    /// lair. <c>necro</c> in the data.
+    /// </summary>
+    public NecroDef? Necro { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -818,6 +825,41 @@ public sealed class WaylayDef
     public int Carry { get; init; }
     /// <summary>How many percent harder each bandit's first blow out of the ambush is.</summary>
     public int Strike { get; init; }
+}
+
+/// <summary>
+/// How a necromancer raises the dead (see <see cref="LairDef.Necro"/>): from <see cref="FirstTicks"/> into the match, and
+/// <see cref="EveryTicks"/> after each raising, the necromancer looks for the battlefield within <see cref="Range"/> columns
+/// of the lair: the spot with the most blood on the ground within <see cref="Field"/> columns of it, at least
+/// <see cref="Blood"/>. He walks there, stands over it for <see cref="CastTicks"/>, and raises one of <see cref="Risen"/> for
+/// each <see cref="Units.MonsterSystem.RisenBlood"/> of blood, up to <see cref="Party"/> at a time and <see cref="Most"/> of
+/// them standing at once; the blood is gone. The first <see cref="Guards"/> keep by him; the rest march on the players'
+/// storage nearest the battlefield within <see cref="March"/> columns.
+/// </summary>
+public sealed class NecroDef
+{
+    /// <summary>Ticks into the match before the first raising (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from one raising to the next (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>How far from the lair (columns) a battlefield may be.</summary>
+    public int Range { get; init; }
+    /// <summary>The least blood on the ground within <see cref="Field"/> of a spot for it to be a battlefield worth raising.</summary>
+    public int Blood { get; init; }
+    /// <summary>Columns from a battlefield's middle whose blood counts, and whose dead rise.</summary>
+    public int Field { get; init; }
+    /// <summary>Ticks the necromancer stands over the battlefield before the dead rise (<c>cast</c>, in seconds).</summary>
+    public int CastTicks { get; init; }
+    /// <summary>The most dead raised at one time.</summary>
+    public int Party { get; init; }
+    /// <summary>The most dead of the necromancer's standing at once; at that many he raises no more.</summary>
+    public int Most { get; init; }
+    /// <summary>How many of the dead keep by the necromancer as his guard (and rise with him at the start); the rest march.</summary>
+    public int Guards { get; init; }
+    /// <summary>How far from the battlefield (columns) a storage may be and still be marched on.</summary>
+    public int March { get; init; }
+    /// <summary>What the dead rise as (<c>risen</c>, a unit id): a monster with no lair.</summary>
+    public UnitDef Risen { get; internal set; } = null!;
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>

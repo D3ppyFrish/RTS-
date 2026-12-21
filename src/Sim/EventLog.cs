@@ -210,6 +210,13 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Detail"/> how many lie there.
     /// </summary>
     AmbushSpotted,
+    /// <summary>
+    /// A necromancer is raising the dead of a battlefield, and they will march on the player's town, or are setting out
+    /// for it (see <see cref="Units.MonsterSystem"/>, necromancers). (x, y, z) is the battlefield, <see cref="GameEvent.Subject"/>
+    /// the lair's id, <see cref="GameEvent.Def"/> the risen's unit type and <see cref="GameEvent.Detail"/> how many march
+    /// (0 while they are still being raised).
+    /// </summary>
+    DeadRaised,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -444,6 +451,10 @@ public sealed partial class EventLog
     /// <summary>The player's units spotted <paramref name="count"/> of the lair's bandits lying in wait.</summary>
     internal void AmbushSpotted(int player, Units.Lair lair, int count) =>
         Add(player, GameEventKind.AmbushSpotted, lair.WaylayX, lair.WaylayY, lair.WaylayZ, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The lair's necromancer raises the dead of his battlefield against the player's town: <paramref name="count"/> march (0: rising now).</summary>
+    internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
+        Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
 
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>

@@ -20,6 +20,9 @@ public static partial class UnitModels
     private static readonly Color CrystalPale = new(0.86f, 0.74f, 1f);
     private static readonly Color Husk = new(0.66f, 0.62f, 0.52f);
     private static readonly Color BarrowGrass = new(0.36f, 0.46f, 0.26f);
+    private static readonly Color GraveStone = new(0.6f, 0.6f, 0.62f);
+    private static readonly Color GraveMoss = new(0.25f, 0.33f, 0.2f);
+    private static readonly Color Candle = new(0.45f, 1f, 0.5f);
     private static readonly Color BarrowGrassDark = new(0.28f, 0.37f, 0.2f);
     private static readonly Color BarrowStone = new(0.55f, 0.54f, 0.5f);
 
@@ -192,6 +195,25 @@ public static partial class UnitModels
 
         // The hydra: a great wallow trampled into the swamp's mud, a dark pool in its middle where it sleeps, reeds round
         // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.
+        // A necromancer: a ring of old grave-stones leaning every way on the swamp's mud, a black altar slab in the middle
+        // with green candles burning at its corners, a dead tree hung with bones, and skulls set out along the way in.
+        "necromancer" => new Builder()
+            .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-7, 0, -6, 6, 0, 6, MudWet)
+            .Box(-3, 1, -2, 2, 2, 1, Dark).Box(-4, 3, -3, 3, 3, 2, Dark)                       // the altar slab
+            .Box(-4, 4, -3, -4, 5, -3, Candle).Box(3, 4, -3, 3, 5, -3, Candle)                 // green candles at its corners
+            .Box(-4, 4, 2, -4, 4, 2, Candle).Box(3, 4, 2, 3, 4, 2, Candle)
+            .Box(-1, 4, -1, 0, 5, 0, Bone)                                                     // a skull on it
+            .Box(-11, 1, -4, -10, 6, -3, GraveStone).Box(-11, 7, -4, -11, 7, -3, GraveMoss)    // the ring of grave-stones
+            .Box(9, 1, -5, 10, 5, -4, GraveStone).Box(-8, 1, -11, -7, 7, -10, GraveStone)
+            .Box(5, 1, -11, 6, 6, -10, GraveStone).Box(6, 7, -11, 6, 7, -11, GraveMoss)
+            .Box(-11, 1, 6, -10, 5, 7, GraveStone).Box(10, 1, 5, 11, 6, 6, GraveStone)
+            .Box(-2, 1, -12, 1, 4, -11, GraveStone).Box(-1, 5, -12, 0, 5, -11, GraveStone)     // the tallest, a cross-headed one
+            .Box(-9, 1, 8, -9, 14, 8, BarkDark).Box(-9, 10, 8, -6, 10, 8, BarkDark)            // the dead tree
+            .Box(-12, 12, 8, -9, 12, 8, BarkDark).Box(-6, 7, 8, -6, 9, 8, Bone)                // bones hung from it
+            .Box(-3, 1, 9, -3, 1, 9, Bone).Box(2, 1, 9, 2, 1, 9, Bone)                         // skulls along the way in
+            .Box(-3, 1, 12, -3, 1, 12, Bone).Box(2, 1, 12, 2, 1, 12, Bone)
+            .Box(6, 1, 9, 8, 1, 9, Bone).Box(-6, 1, 3, -6, 1, 5, Bone),
+
         "hydra" => new Builder()
             .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-9, 0, -8, 8, 0, 8, MudWet)
             .Box(-6, 0, -5, 5, 0, 5, BogPool)                                                  // the pool it sleeps in

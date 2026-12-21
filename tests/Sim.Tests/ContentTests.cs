@@ -556,6 +556,7 @@ public class ContentTests
         Assert.Contains("units.json: unit 'pirate', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
         Assert.Contains("units.json: unit 'barrow_wight', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
         Assert.Contains("units.json: unit 'bandit', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
+        Assert.Contains("units.json: unit 'necromancer', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
         Assert.Contains(e.Errors, m => m.StartsWith("buildings.json: building 'crab_pots': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains(e.Errors, m => m.StartsWith("buildings.json: building 'beast_pen': \"faction\" is \"orcs\", which is not a faction"));
         Assert.Contains("units.json: unit 'cave_wyrm', lair, prizes, orcs: \"orcs\" is not a faction", e.Errors);
@@ -580,7 +581,7 @@ public class ContentTests
         Assert.Contains(e.Errors, m => m.StartsWith("units.json: unit 'giant_rider': \"faction\" is \"orcs\", which is not a faction"));
         // And the achievement for winning as the Orcs.
         Assert.Contains(e.Errors, m => m.StartsWith("achievements.json: achievement 'win_orcs': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(40, e.Errors.Count);
+        Assert.Equal(41, e.Errors.Count);
     }
 
     [Fact]

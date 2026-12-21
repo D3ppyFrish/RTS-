@@ -66,9 +66,9 @@ public class BarrowTests
         var blade = db.Relic("barrow_blade");
         Assert.Same(blade, lair.PrizeFor(db.Faction("settlers"))!.Relic);
         Assert.Same(blade, lair.PrizeFor(db.Faction("orcs"))!.Relic);
-        // No other lair is a barrow, and no other monster is undead.
+        // No other lair is a barrow, and no other monster is undead but the necromancer and his risen (NecromancerTests).
         Assert.All(db.WildMonsters.Where(u => u != wight), u => Assert.Null(u.Lair!.Barrow));
-        Assert.All(db.Units.Where(u => u != wight), u => Assert.False(u.Undead));
+        Assert.All(db.Units.Where(u => u != wight && u.Id is not ("necromancer" or "risen_dead")), u => Assert.False(u.Undead));
     }
 
     [Fact]

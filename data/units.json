@@ -787,5 +787,27 @@
       "pack": 4, "guard": 10, "leash": 16, "reward": { "gold": 100, "food": 60, "wood": 40 }, "biome": "forest", "count": 1, "totem": "bandit_hideout",
       "grow": 60, "growTo": 7,
       "waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10, "escort": 8, "carry": 40, "strike": 50 },
-      "prizes": { "orcs": { "relic": "bandit_hood" }, "settlers": { "relic": "bandit_hood" } } } }
+      "prizes": { "orcs": { "relic": "bandit_hood" }, "settlers": { "relic": "bandit_hood" } } } },
+
+  // Necromancers: a sorcerer of the dead alone in a ring of grave-stones in the swamp, with a guard of "guards" of the dead
+  // he raised. From "first" seconds, and "every" seconds after each raising, he looks for the place within "range" of his
+  // lair where most blood lies on the ground within "field" columns (where the battles were), at least "blood" of it (a
+  // body leaves 160), walks there with his guard, and stands over it "cast" seconds: one of the dead rises for each body's
+  // worth of blood, up to "party", and at most "most" of them standing at once. The blood is gone, so a field rises once.
+  // They fill his guard, and the rest march on the players' storage nearest the field within "march". Hurt to half, he
+  // flees home. Killing him clears the lair and every one of his dead falls. First guesses for playtesting.
+  { "id": "necromancer", "name": "Necromancer", "role": "monster",
+    "description": "A gaunt sorcerer in a tattered black robe, more dead than alive, with a skull-topped staff and green witch-light burning in his eyes. He keeps a ring of grave-stones out in the swamps and goes out to the places where battles were fought to raise the fallen: every body's worth of blood spilled on a field is one more corpse that gets up and marches on your town. Clean up after your battles, or keep them far from his swamp. Hurt him badly and he runs home; kill him and every one of the dead he raised falls with him. His bolts of grave-cold chill the heart. He is undead himself and cannot be tamed.",
+    "speed": 5, "hp": 220, "model": "necromancer", "damage": 12, "attackTime": 2, "range": 8, "sight": 11,
+    "attack": "crush", "armor": { "torso": 1 }, "fear": 8, "bleeds": false, "undead": true,
+    "lair": { "lore": "The necromancer falls among his grave-stones and the green light goes out of his eyes. All across the swamp the dead he raised drop where they stand, only bones again. In the ring, under a slab carved with names nobody can read, lies what he gathered from the battlefields: the purses and rings of the fallen. His staff lies where he dropped it, the skull's eyes still faintly glowing.",
+      "pack": 1, "guard": 10, "leash": 16, "reward": { "gold": 180, "crystal": 20 }, "biome": "swamp", "count": 1,
+      "necro": { "first": 480, "every": 120, "range": 160, "blood": 480, "field": 8, "cast": 6, "party": 6, "most": 12, "guards": 2, "march": 160, "risen": "risen_dead" },
+      "prizes": { "orcs": { "relic": "necro_staff" }, "settlers": { "relic": "necro_staff" } } } },
+  // The risen dead: what a necromancer raises from the battlefields (see "necro" above). Slow, tireless and fearless; they do
+  // not bleed, so their own fall raises nothing, and they fall when he does.
+  { "id": "risen_dead", "name": "Risen dead", "role": "monster",
+    "description": "A corpse off an old battlefield, raised by a necromancer: grey flesh and bare bone in the rags and rusted gear it died in, shambling on whatever town he sends it at. Slow and weak alone, but never tired and never afraid, and they come in numbers wherever much blood was spilled. They do not bleed. Kill the necromancer and they all fall.",
+    "speed": 4, "hp": 70, "model": "risen_dead", "damage": 7, "attackTime": 1.5, "range": 1.5, "sight": 9,
+    "attack": "slash", "bleeds": false, "undead": true }
 ]

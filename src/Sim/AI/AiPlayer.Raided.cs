@@ -26,8 +26,10 @@ public sealed partial class AiPlayer
         _raiders.Clear();
         foreach (var lair in sim.Monsters.Lairs)
         {
-            if (lair.RaidPlayer != Player || lair.Raiders.Count == 0) continue;
-            _raiders.AddRange(lair.Raiders);
+            // A necromancer's dead marching on it count as raiders too, and his lair is hunted first (MonsterSystem.Necromancers.cs).
+            bool marching = lair.MarchPlayer == Player && lair.Marching.Count > 0;
+            if ((lair.RaidPlayer != Player || lair.Raiders.Count == 0) && !marching) continue;
+            _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
             if (!_raidedBy.Contains(lair.Id))
             {
                 _raidedBy.Add(lair.Id);

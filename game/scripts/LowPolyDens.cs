@@ -45,7 +45,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra,
+        ["hydra"] = Hydra, ["necromancer"] = Necromancer,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -379,6 +379,35 @@ public static class LowPolyDens
         BoneAt(k, V(-7, 0.8f, 14), V(-6.8f, 0.8f, 16.5f));
         BoneAt(k, V(0, 0.8f, 13), V(2.5f, 0.8f, 13.2f));
         BoneAt(k, V(-10, 0.8f, 6), V(-9.8f, 0.8f, 9));
+    }
+
+    private static readonly Color GraveStone = C(0.62f, 0.62f, 0.64f), Candle = C(0.45f, 1f, 0.5f);
+
+    private static void Necromancer(LowPolyKit k)
+    {
+        k.Plate(V(-0.5f, 0, 0), 11.8f, 11.8f, 0.6f, BogMud, 10);
+        k.Plate(V(-0.5f, 0.4f, 0), 6.5f, 6f, 0.3f, MudWet, 9);
+        // The black altar slab, green candles at its corners and a skull on it.
+        k.Block(V(-3.2f, 0.5f, -2.2f), V(2.2f, 2.8f, 1.2f), Dark, 0.2f, 0.05f, rough: 0.05f);
+        k.Block(V(-4.2f, 2.8f, -3.2f), V(3.2f, 3.6f, 2.2f), Dark, 0.15f);
+        foreach (var (x, z) in new[] { (-3.8f, -2.8f), (2.8f, -2.8f), (-3.8f, 1.8f), (2.8f, 1.8f) })
+            k.Stick(V(x, 3.6f, z), V(x, 5.2f, z), 0.3f, 0.25f, Candle, 5);
+        k.Blob(V(-0.5f, 4.3f, -0.5f), V(0.9f, 0.8f, 0.9f), Bone, sides: 7);
+        // The ring of grave-stones, leaning every way.
+        foreach (var (x, z, h, lx, lz) in new[] { (-10.5f, -3.5f, 6.5f, -0.5f, 0.2f), (9.5f, -4.5f, 5.5f, 0.6f, -0.1f), (-7.5f, -10.5f, 7f, -0.2f, -0.5f),
+                     (5.5f, -10.5f, 6f, 0.3f, -0.4f), (-10.5f, 6.5f, 5f, -0.6f, 0.1f), (10.5f, 5.5f, 6.5f, 0.2f, 0.4f) })
+            k.Pillar(V(x, 0, z), h, 1.1f, 0.8f, GraveStone, V(lx, 0, lz), 4, 0.1f, Moss);
+        // The tallest, cross-headed.
+        k.Block(V(-1.4f, 0, -11.9f), V(0.6f, 7.5f, -10.9f), GraveStone, 0.2f, rough: 0.08f);
+        k.Block(V(-3f, 5f, -11.9f), V(2.2f, 6.2f, -10.9f), GraveStone, 0.2f, rough: 0.08f);
+        // The dead tree hung with bones.
+        k.Path(new[] { V(-9, 0, 8), V(-9.3f, 7f, 8.2f), V(-8.6f, 11f, 8f), V(-6f, 12.5f, 8f) }, 0.7f, 0.3f, DeadWood, 5);
+        k.Stick(V(-9f, 9.5f, 8f), V(-12f, 12f, 8.2f), 0.35f, 0.2f, DeadWood, 4);
+        BoneAt(k, V(-6f, 11.8f, 8f), V(-6f, 9f, 8.1f), 0.28f);
+        foreach (var (x, z) in new[] { (-3f, 9f), (2f, 9f), (-3f, 12f), (2f, 12f) })
+            k.Blob(V(x, 0.8f, z), V(0.7f, 0.6f, 0.7f), Bone, sides: 6);
+        BoneAt(k, V(6, 0.7f, 9), V(8.5f, 0.7f, 9.3f));
+        BoneAt(k, V(-6, 0.7f, 3), V(-5.8f, 0.7f, 5.5f));
     }
 
     private static void Barrow(LowPolyKit k)
