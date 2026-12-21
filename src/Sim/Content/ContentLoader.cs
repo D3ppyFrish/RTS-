@@ -578,7 +578,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -774,6 +774,39 @@ public static class ContentLoader
                         o.Error("a bandit hideout (\"waylay\") lies hidden and waylays the roads: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\" or keep a \"barrow\", \"pass\" or \"cave\"");
                 }
             }
+            NecroDef? necro = null;
+            string? risenId = null;
+            if (e.TryGetProperty("necro", out var ne))
+            {
+                var r = new Obj(_errors, unit.File, "necro", $"{unit.Where}, lair, necro", ne);
+                if (ne.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 480, \"every\": 120, \"range\": 160, \"blood\": 480, \"field\": 8, \"cast\": 6, \"party\": 6, \"most\": 12, \"guards\": 2, \"march\": 160, \"risen\": \"risen_dead\" }");
+                else
+                {
+                    r.Keys("first", "every", "range", "blood", "field", "cast", "party", "most", "guards", "march", "risen");
+                    int most = r.Int("most", 1, 100, 12);
+                    int guards = r.Int("guards", 0, 50, 2);
+                    necro = new NecroDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 480) * Simulation.TicksPerSecond,
+                        EveryTicks = r.Int("every", 10, 3600, 120) * Simulation.TicksPerSecond,
+                        Range = r.Int("range", 8, 1024, 160),
+                        Blood = r.Int("blood", 1, 100000, 480),
+                        Field = r.Int("field", 1, 32, 8),
+                        CastTicks = r.Int("cast", 1, 600, 6) * Simulation.TicksPerSecond,
+                        Party = r.Int("party", 1, 50, 6),
+                        Most = most,
+                        Guards = guards,
+                        March = r.Int("march", 8, 1024, 160),
+                    };
+                    risenId = r.Str("risen", true);
+                    if (guards > most) r.Error($"\"guards\" is {guards}, but at most {most} of the dead stand at once (\"most\")");
+                    if (biome == null) o.Error("a necromancer's lair (\"necro\") needs a \"biome\": only the lairs spread across the map are necromancers'");
+                    if (pack != 1 || grow > 0) o.Error("a necromancer's lair (\"necro\") is the necromancer alone: its \"pack\" is 1 and it does not \"grow\", so killing him ends it");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || roam > 0 || lurk || hunt > 0 || totemId != null || inPass || cave || spread > 0)
+                        o.Error("a necromancer's lair (\"necro\") raises the dead: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\" or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -801,7 +834,16 @@ public static class ContentLoader
                 Sea = biome != null ? sea : null,
                 Barrow = biome != null ? barrow : null,
                 Waylay = biome != null ? waylay : null,
+                Necro = biome != null ? necro : null,
             };
+            if (def.Necro is { } necroDef && risenId != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(risenId, out var risen)) o.Error($"a necromancer's \"risen\" is \"{risenId}\", which is not a unit");
+                    else if (risen.Role != UnitRole.Monster || risen.Lair != null || risen.Bleeds)
+                        o.Error($"a necromancer's \"risen\" is \"{risenId}\": the dead he raises are monsters with no \"lair\" that do not bleed");
+                    else necroDef.Risen = risen;
+                });
             if (totemId != null && biome != null)
                 _resolve.Add(() =>
                 {
@@ -3182,6 +3224,20 @@ public static class ContentLoader
                         h.Add(waylayDef.Escort);
                         h.Add(waylayDef.Carry);
                         h.Add(waylayDef.Strike);
+                    }
+                    if (lair.Necro is { } necroHash)
+                    {
+                        h.Add(necroHash.FirstTicks);
+                        h.Add(necroHash.EveryTicks);
+                        h.Add(necroHash.Range);
+                        h.Add(necroHash.Blood);
+                        h.Add(necroHash.Field);
+                        h.Add(necroHash.CastTicks);
+                        h.Add(necroHash.Party);
+                        h.Add(necroHash.Most);
+                        h.Add(necroHash.Guards);
+                        h.Add(necroHash.March);
+                        h.Add(necroHash.Risen?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)

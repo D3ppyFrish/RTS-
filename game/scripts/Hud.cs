@@ -4196,6 +4196,17 @@ public partial class Hud : CanvasLayer
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Sleeping && l.Pack.Contains(u.Id[i])) is { } den)
                 heals += den.Monster.Lair!.Barrow != null ? " (lying still in its barrow till nightfall)" : " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs), barrow wights (MonsterSystem.Barrows.cs)
             if (_sim.Monsters.WalkingDead(i)) heals += " (walking on a town in the dark)";
+            // Necromancers and the dead they raise (MonsterSystem.Necromancers.cs).
+            if (_sim.Monsters.NecromancerLair(i) is { } necro)
+                heals += necro.Necro switch
+                {
+                    Rts.Sim.Units.NecroState.Going => " (walking to an old battlefield to raise its dead)",
+                    Rts.Sim.Units.NecroState.Raising => $" (raising the dead, {Math.Clamp(100 - (int)((necro.RaiseTick - _sim.Tick) * 100 / Math.Max(1, necro.Monster.Lair!.Necro!.CastTicks)), 0, 100)}%)",
+                    Rts.Sim.Units.NecroState.Returning => " (going back to his grave-stones)",
+                    _ => $" ({necro.Risen.Count} of the dead at his call)",
+                };
+            else if (_sim.Monsters.RaisedDead(i, out bool marching))
+                heals += marching ? " (marching on a town)" : " (guarding the necromancer)";
             if (_sim.Monsters.LyingInWait(i)) heals += " (lying in wait by the road)"; // bandits (MonsterSystem.Bandits.cs)
             else if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Waylay != null && l.Raiders.Contains(u.Id[i])) is { } hideout)
                 heals += hideout.Loads.Any(ld => ld.Id == u.Id[i]) ? " (running for the hideout with stolen goods)"

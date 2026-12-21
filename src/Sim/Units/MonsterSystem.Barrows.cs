@@ -86,6 +86,8 @@ public sealed partial class MonsterSystem
             int id = _sim.SpawnUnit(Simulation.WildPlayer, lair.Monster.Id, px, pz, py);
             if (id > 0) lair.PackIds.Add(id);
         }
+        // A necromancer placed with the map rises with his guard of the dead (see MonsterSystem.Necromancers.cs).
+        if (def.Necro is { } necro) RaiseGuards(lair, necro);
     }
 
     /// <summary>Once a second for a barrow not yet laid to rest: the rite said at it, and the sun on its dead.</summary>

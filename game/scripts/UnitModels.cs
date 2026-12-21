@@ -112,6 +112,12 @@ public static partial class UnitModels
     private static readonly Color BanditGreenDark = new(0.16f, 0.24f, 0.14f);
     private static readonly Color BanditScarf = new(0.2f, 0.16f, 0.13f);
     private static readonly Color WightEye = new(0.6f, 0.86f, 1f);
+    private static readonly Color NecroRobe = new(0.17f, 0.13f, 0.22f);
+    private static readonly Color NecroRobeLight = new(0.32f, 0.24f, 0.4f);
+    private static readonly Color NecroSkin = new(0.66f, 0.68f, 0.6f);
+    private static readonly Color NecroGreen = new(0.45f, 1f, 0.5f);
+    private static readonly Color RisenFlesh = new(0.64f, 0.68f, 0.55f);
+    private static readonly Color RisenRag = new(0.52f, 0.44f, 0.32f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
     private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
     private static readonly Color HydraBelly = new(0.78f, 0.7f, 0.38f);
@@ -1246,6 +1252,39 @@ public static partial class UnitModels
             .Box(-2, 12, -1, 1, 14, 1, Iron).Box(-2, 15, -1, 1, 15, 0, WightRust)              // the dented helm
             .Box(-1, 13, 2, 0, 13, 2, Dark).Box(-1, 13, 2, -1, 13, 2, WightEye).Box(0, 13, 2, 0, 13, 2, WightEye)
             .Box(-3, 11, -1, 2, 11, 0, TeamDark),                                              // a band, once it is someone's
+        // A necromancer: a gaunt sorcerer in a tattered black robe trailing to the ground, a deep hood over a grey, sunken
+        // face with green witch-light for eyes, a bone necklace, and a tall blackened staff crowned with a skull whose eyes
+        // burn green.
+        "necromancer" => new Builder()
+            .Box(-3, 0, -2, 2, 9, 1, NecroRobe).Box(-2, 0, 2, 1, 1, 2, NecroRobe)              // the robe to the ground
+            .Box(-3, 0, -2, -3, 1, -2, NecroRobeLight).Box(2, 0, 1, 2, 2, 1, NecroRobeLight)    // tattered hem
+            .Box(-1, 2, 2, 0, 8, 2, NecroRobeLight)                                            // a paler stripe down the front
+            .Box(-3, 10, -1, 2, 11, 1, NecroRobe)                                              // shoulders
+            .Box(-2, 9, 2, 1, 9, 2, Bone).Box(-1, 8, 2, 0, 8, 2, Bone)                         // the bone necklace
+            .Box(-4, 6, -1, -4, 10, 0, NecroRobe).Box(3, 6, -1, 3, 10, 0, NecroRobe)           // sleeves
+            .Box(-4, 5, 0, -4, 5, 0, NecroSkin).Box(3, 5, 1, 3, 5, 1, NecroSkin)               // bony hands
+            .Box(-2, 12, -1, 1, 14, 1, NecroSkin)                                              // the sunken face
+            .Box(-1, 13, 2, -1, 13, 2, NecroGreen).Box(0, 13, 2, 0, 13, 2, NecroGreen)         // green eyes
+            .Box(-3, 12, -2, 2, 15, -2, NecroRobe).Box(-3, 15, -1, 2, 16, 1, NecroRobe)        // the deep hood
+            .Box(-3, 12, -1, -3, 15, 1, NecroRobe).Box(2, 12, -1, 2, 15, 1, NecroRobe)
+            .Box(-1, 16, -2, 0, 17, -1, NecroRobe)                                             // its point
+            .Box(4, 0, 1, 4, 16, 1, Dark)                                                      // the blackened staff
+            .Box(3, 17, 0, 5, 19, 2, Bone).Box(3, 18, 2, 3, 18, 2, NecroGreen).Box(5, 18, 2, 5, 18, 2, NecroGreen) // its skull
+            .Box(-3, 9, -1, 2, 9, 0, TeamDark),                                                // a band, once it is someone's
+        // The risen dead: a shambling corpse off an old battlefield, grey flesh and bare bone in rags and a rusted helm, one
+        // arm reaching out ahead of it, the other trailing a broken blade, faint green in its eye sockets.
+        "risen_dead" => new Builder()
+            .Box(-2, 0, -1, -1, 5, 0, RisenFlesh).Box(1, 0, -1, 2, 4, 0, Bone)                 // legs, one bare bone
+            .Box(-2, 3, 0, -1, 3, 0, Bone)
+            .Box(-3, 6, -1, 2, 10, 1, RisenRag).Box(-2, 7, 1, 1, 9, 1, Bone)                   // rags over bare ribs
+            .Box(-1, 8, 1, 0, 8, 1, RisenRag)
+            .Box(-4, 9, 0, -4, 9, 3, RisenFlesh).Box(-4, 9, 4, -4, 9, 4, Bone)                 // the arm reaching out
+            .Box(3, 5, -1, 3, 10, 0, RisenFlesh).Box(3, 4, 0, 3, 4, 0, Bone)                   // the other trailing
+            .Box(3, 1, 1, 3, 4, 1, Iron)                                                       // a broken blade
+            .Box(-2, 11, 0, 1, 14, 2, RisenFlesh).Box(-2, 11, 2, 1, 12, 2, Bone)               // the head hung forward, jaw bared
+            .Box(-1, 13, 3, -1, 13, 3, NecroGreen).Box(0, 13, 3, 0, 13, 3, Dark)               // one eye lit, one dark
+            .Box(-2, 15, 0, 1, 15, 2, WightRust).Box(-3, 14, 0, -3, 14, 1, WightRust)          // a rusted helm, askew
+            .Box(-3, 10, -1, 2, 10, 0, TeamDark),                                              // a band, once it is someone's
         // A bandit: a hooded outlaw in a patched green cloak, a dark scarf drawn up over the face so only the eyes show,
         // leather-wrapped legs and wrists, and a long knife held low in the right hand.
         "bandit" => new Builder().Humanoid()

@@ -201,6 +201,8 @@ public sealed class SandboxSystem
         if (def.Lair.Waylay != null) _sim.Monsters.ReadyAmbush(lair);
         // A barrow placed in test mode walks from the first night on (see MonsterSystem.Barrows.cs), so it can be watched.
         if (def.Lair.Barrow != null) _sim.Monsters.RouseBarrow(lair);
+        // A necromancer placed in test mode looks for a battlefield at once (see MonsterSystem.Necromancers.cs).
+        if (def.Lair.Necro != null) _sim.Monsters.RouseNecromancer(lair);
     }
 
     private void Blood(SandboxBloodCommand c)

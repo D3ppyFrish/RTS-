@@ -180,6 +180,21 @@ public sealed class InputScript
                 _untilWhat = "your building sites to be finished";
                 _untilLeft = 3600;
                 return false;
+            case "untilnecro" when parts.Length > 1:
+            {
+                // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var l in sim.Monsters.Lairs)
+                        if (l.Monster.Lair!.Necro != null && !l.Cleared && l.Necro.ToString().ToLowerInvariant() == state) return true;
+                    return false;
+                };
+                _untilWhat = $"a necromancer to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
@@ -477,6 +492,31 @@ public sealed class InputScript
                 var omen = main.Sim.Omens.Past[^1];
                 if (omen.X < 0) return true;
                 main.FocusCamera(omen.X, omen.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "looknecro":
+            {
+                // looknecro [YAW PITCH DISTANCE]: the camera on the newest necromancer's marching dead (their middle), else on him.
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Lairs)
+                    if (l.Monster.Lair!.Necro != null && !l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                var ids = last.Marching.Count > 0 ? last.Marching : last.Pack;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (int id in ids)
+                {
+                    int i = sim.Units.IndexOf(id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

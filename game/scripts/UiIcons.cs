@@ -960,6 +960,12 @@ public static class UiIcons
             "..........kk", ".........ksk", "........kslk", ".......ksuk.", "......kslk..", ".....kulk...",
             "..k.kslk....", ".kgkslk.....", "..kggk......", ".kgkkgk.....", "kgk..kgk....", ".k....k.....",
         },
+        // The necromancer's staff: a blackened staff crowned with a skull, its eyes burning green.
+        ["necro_staff"] = new[]
+        {
+            "......kkkk..", ".....kwwwwk.", ".....kgwgwk.", ".....kwwwwk.", "......kwwk..", "......kBk...",
+            ".....kBk....", "....kBk.....", "...kBk......", "..kBk.......", ".kBk........", "kBk.........",
+        },
         // The bandit chief's hood: a green hood with a dark opening, a long knife crossed behind it.
         ["bandit_hood"] = new[]
         {

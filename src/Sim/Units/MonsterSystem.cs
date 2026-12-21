@@ -160,6 +160,30 @@ public sealed class Lair
     public int Robbed { get; internal set; }
     // For a bandit hideout: the players (one bit each) told of the party lying in wait now.
     internal int Warned;
+    /// <summary>For a necromancer's lair: what the necromancer is doing now (see <see cref="LairDef.Necro"/>).</summary>
+    public NecroState Necro { get; internal set; }
+    /// <summary>For a necromancer's lair: the tick he next looks for a battlefield to raise, while at home.</summary>
+    public long NextRaise { get; internal set; }
+    /// <summary>For a necromancer's lair: the battlefield he is going to or raising, or last did.</summary>
+    public int FieldX { get; internal set; }
+    public int FieldY { get; internal set; }
+    public int FieldZ { get; internal set; }
+    /// <summary>For a necromancer's lair: the tick the dead rise while he raises them, or he gives up going to the battlefield.</summary>
+    public long RaiseTick { get; internal set; }
+    /// <summary>For a necromancer's lair: the dead he raised still standing (ids), in the order they rose.</summary>
+    public IReadOnlyList<int> Risen => RisenIds;
+    internal readonly List<int> RisenIds = new();
+    /// <summary>For a necromancer's lair: those of <see cref="Risen"/> marching on a town (ids), in the order they rose; the rest guard him.</summary>
+    public IReadOnlyList<int> Marching => MarchIds;
+    internal readonly List<int> MarchIds = new();
+    /// <summary>For a necromancer's lair: the storage building (an id) his marching dead go for, or 0.</summary>
+    public int MarchTarget { get; internal set; }
+    /// <summary>For a necromancer's lair: the player whose storage his dead march on, or last did; -1 before they first march.</summary>
+    public int MarchPlayer { get; internal set; } = -1;
+    /// <summary>For a necromancer's lair: how many times he has raised the dead.</summary>
+    public int Raisings { get; internal set; }
+    /// <summary>For a necromancer's lair: how many of the dead he has raised, in all.</summary>
+    public int Raised { get; internal set; }
     // A barrow placed with the map raises its dead at its first step (see MonsterSystem.Barrows.cs), so the units spawned
     // while a match is set up keep the ids they would have without barrows.
     internal bool Unrisen;
@@ -341,6 +365,15 @@ public sealed partial class MonsterSystem
                 Mix(lair.WalkTarget); Mix(lair.WalkPlayer); Mix(lair.Walks); Mix(lair.RiteBy); Mix(lair.Rite);
                 Mix(lair.Consecrated ? 1 : 0); Mix(lair.Unrisen ? 1 : 0); Mix(lair.WalkFrom);
             }
+            if (lair.Monster.Lair!.Necro != null)
+            {
+                Mix((int)lair.Necro); Mix(lair.NextRaise); Mix(lair.FieldX); Mix(lair.FieldY); Mix(lair.FieldZ); Mix(lair.RaiseTick);
+                Mix(lair.RisenIds.Count);
+                foreach (int id in lair.RisenIds) Mix(id);
+                Mix(lair.MarchIds.Count);
+                foreach (int id in lair.MarchIds) Mix(id);
+                Mix(lair.MarchTarget); Mix(lair.MarchPlayer); Mix(lair.Raisings); Mix(lair.Raised); Mix(lair.Unrisen ? 1 : 0);
+            }
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -446,7 +479,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -901,6 +934,11 @@ public sealed partial class MonsterSystem
         if (def.Rampage is { } rampage) StartRampage(lair, rampage);
         if (def.Barrow is { } barrow) lair.WalkFrom = barrow.FirstTicks;
         if (def.Waylay is { } waylay) lair.NextRaid = Math.Max(_sim.Tick + waylay.EveryTicks, waylay.FirstTicks);
+        if (def.Necro is { } necro)
+        {
+            lair.NextRaise = Math.Max(_sim.Tick + necro.EveryTicks, necro.FirstTicks);
+            if (pack) RaiseGuards(lair, necro);
+        }
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -1017,6 +1055,8 @@ public sealed partial class MonsterSystem
         _founded.Clear();
         foreach (var lair in _lairs)
         {
+            // A necromancer's dead that fell are forgotten, his lair cleared or not (see MonsterSystem.Necromancers.cs).
+            if (lair.RisenIds.Count > 0) ForgetRisen(lair);
             // A lair cleared by knocking its totem down (see LairDef.Totem) still guards its den while any of its pack is left.
             if (lair.Cleared && lair.PackIds.Count == 0) continue;
             if (lair.Unrisen) Rise(lair); // a barrow placed with the map raises its dead (see MonsterSystem.Barrows.cs)
@@ -1042,6 +1082,7 @@ public sealed partial class MonsterSystem
                     else Raid(lair);
                 }
                 if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
+                if (!lair.Cleared && lair.Monster.Lair!.Necro is { } necro && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Necromance(lair, necro);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
@@ -1285,6 +1326,8 @@ public sealed partial class MonsterSystem
         lair.RaiderIds.Clear();
         lair.Waylay = WaylayState.Home;
         lair.WaylayPrey = 0;
+        // The necromancer is dead: the dead he raised fall where they stand (see MonsterSystem.Necromancers.cs).
+        if (lair.Monster.Lair!.Necro != null) Unraise(lair);
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
@@ -1312,6 +1355,8 @@ public sealed partial class MonsterSystem
         if (def.Hunt > 0 && KeepHours(lair)) return;
         // A barrow's dead lie still by day and walk on a town by night (see MonsterSystem.Barrows.cs).
         if (def.Barrow != null && KeepBarrowHours(lair, def.Barrow)) return;
+        // A necromancer out raising the dead goes where that takes him (see MonsterSystem.Necromancers.cs), not home.
+        if (def.Necro != null && lair.Necro != NecroState.Home) return;
         // A roaming boss out on a rampage goes where the rampage drives it (see MonsterSystem.Rampage.cs), not home.
         if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);

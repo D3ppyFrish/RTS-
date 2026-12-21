@@ -1958,6 +1958,38 @@ areas, and Orcs who beat a wolf keep it.
   caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
   test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
+  `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
+  blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
+  after every other lair, rising at the first step, so the rest lie where they did and every unit keeps its number), spread
+  like any lair. He is alone: a gaunt sorcerer in a black robe, 220 hit points, speed 5, bolts of grave-cold of 12 every 2
+  seconds at range 8 that take 8 morale (`fear`), armour 1, sight 11, undead (no bleeding, no taming). Two of the
+  **risen dead** guard him (70 hit points, slow (4), a slash of 7 every 1.5 seconds, undead): at home they go after
+  intruders within 10 columns (leash 16), and wherever he walks they keep by him.
+  - **Looking for a battlefield** (`"necro": { "first": 480, "every": 120, "range": 160, "blood": 480, "field": 8, "cast": 6,
+    "party": 6, "most": 12, "guards": 2, "march": 160, "risen": "risen_dead" }`): from the eighth minute, and two minutes after
+    each raising, he looks at the blood on the ground (see "Bleeding and blood on the ground") within 160 columns of his lair,
+    summed in squares of 8 columns (`MonsterSystem.FindField`, `FieldCell`); the square that with the eight round it holds the
+    most is the battlefield, its middle the stain with the most blood. **At least 480 must lie within 8 columns of it** (a
+    body leaves 160, so about three bodies); with less, or with 12 of his dead already standing, he looks again 15 seconds
+    later.
+  - **Raising** (`NecroState`): he walks there with his guard (given up after 2 minutes, or if the blood is gone first: rain
+    and cleaners wash it away), and within 3 columns of it he stands over it for 6 seconds. The player whose storage is
+    nearest the battlefield within 160 hears of it ("A necromancer is raising the dead of an old battlefield near your
+    town", `GameEventKind.DeadRaised`). Then **one of the dead rises for each 160 of blood** there (`RisenBlood`), at least
+    one, at most 6 at a time and 12 of his standing, on the stains themselves; **the blood there is gone**, so a field rises
+    once, and the dead do not bleed, so their own fall raises nothing.
+  - **The march**: the first of them make his guard whole again; the rest **march on the players' storage nearest the
+    battlefield** within 160 (the player hears how many: "6 risen dead raised by a necromancer are marching on your town"),
+    attack-moving so they fight whatever they meet, and batter it; one knocked down sends them to the next. With none in
+    reach they come to guard him. Computer players fight the marching dead as raiders and hunt his lair first (see "Raided by
+    monsters").
+  - **Hurt to half his hit points** while out, he gives up and flees home (`Returning`), and starts again two minutes later.
+  **Killing the necromancer clears the lair and every one of the dead he raised falls** where it stands (`MonsterSystem.Unraise`).
+  His killer gets 180 gold and 20 crystal, and either faction takes up the **necromancer's staff** from his ring (a relic: +25
+  hit points, +4 damage, blows taking 3 morale). So clean up after a battle near the swamps, or fight it far from them, and
+  hunt him down before the dead pile up. A necromancer placed in test mode looks for a battlefield at once. All numbers
+  are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in
