@@ -42,6 +42,8 @@ public partial class BuildingDressing : Node3D
     public static int Count { get; private set; }
     public static int Triangles { get; private set; }
     public static int Scaffolds { get; private set; }
+    /// <summary>Buildings drawn as their sculpted model (see <see cref="BuildingModels"/>), for <c>print</c>.</summary>
+    public static int Modelled { get; private set; }
 
     public void Init(Simulation sim, FogOfWar fog, Material material)
     {
@@ -54,7 +56,7 @@ public partial class BuildingDressing : Node3D
     {
         if (!On || !LowPolyBuildings.On || !ChunkRenderer.LowPoly) return;
         _seen.Clear();
-        int count = 0, tris = 0, scaffolds = 0;
+        int count = 0, tris = 0, scaffolds = 0, modelledCount = 0;
         foreach (var b in _sim.Buildings.All)
         {
             bool site = b.State == BuildingState.Site && b.Placed > 0;
@@ -62,18 +64,20 @@ public partial class BuildingDressing : Node3D
             if (b.Look != BuildingLook.Standard) continue;
             if (!_fog.HasSeen(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2) || _fog.Hidden(b)) continue;
             _seen.Add(b.Id);
-            long key = KeyOf(b, site);
+            bool modelled = !site && BuildingModels.Shows(b);
+            long key = KeyOf(b, site) * 3 + (modelled ? 1 : 0);
             if (!_dressed.TryGetValue(b.Id, out var d)) _dressed[b.Id] = d = new Dressed { Key = key - 1 };
             if (d.Key != key)
             {
                 d.Key = key;
-                Rebuild(b, site, d);
+                Rebuild(b, site, modelled, d);
             }
             if (d.Mesh != null)
             {
                 count++;
                 tris += d.Triangles;
                 if (site) scaffolds++;
+                if (modelled) modelledCount++;
             }
         }
         // Buildings gone, hidden or no longer seen.
@@ -86,7 +90,7 @@ public partial class BuildingDressing : Node3D
                 _dressed[id].Mesh?.QueueFree();
                 _dressed.Remove(id);
             }
-        (Count, Triangles, Scaffolds) = (count, tris, scaffolds);
+        (Count, Triangles, Scaffolds, Modelled) = (count, tris, scaffolds, modelledCount);
     }
 
     /// <summary>What a building's dressing depends on: when it changes, the dressing is made again.</summary>
@@ -103,13 +107,14 @@ public partial class BuildingDressing : Node3D
         }
     }
 
-    private void Rebuild(Building b, bool site, Dressed d)
+    private void Rebuild(Building b, bool site, bool modelled, Dressed d)
     {
         d.Mesh?.QueueFree();
         d.Mesh = null;
         var kit = new DressingKit();
         var at = new Place(_fog.World, b, kit);
         if (site) Scaffold(at, b);
+        else if (modelled) BuildingModels.Draw(kit, b.Def.Id, at.Team);
         else Dress(at, b.Def.Id);
         if (kit.Out.Count == 0) return;
         var mesh = LowPolyPieces.ToMesh(kit.Out, new LowPolyMesher.Triangles(), _material);

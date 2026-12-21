@@ -55,6 +55,7 @@ namespace Rts.Game;
 ///                         flags and scaffolding on sites (see BuildingDressing)
 ///   --styles=off          every low-poly building in plain boards under a hipped roof: no gable roofs, half-
 ///                         timbering, log walls or roof colours of each kind's own (see BuildingStyles)
+///   --models=off          every building in low-poly blocks, none drawn as its sculpted model (see BuildingModels)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -678,6 +679,7 @@ public partial class Main : Node3D
         LowPolyBuildings.On = ChunkRenderer.LowPoly && !(_args.TryGetValue("buildings", out var buildingsArg) && buildingsArg == "voxel");
         BuildingDressing.On = !(_args.TryGetValue("dressing", out var dressingArg) && dressingArg == "off");
         BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
+        BuildingModels.On = !(_args.TryGetValue("models", out var modelsArg) && modelsArg == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {

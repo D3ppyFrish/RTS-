@@ -90,6 +90,7 @@ public static partial class LowPolyBuildings
             var b = padded[Pad(x, y, z)];
             if (!IsLowPoly(b)) continue;
             if (draw != null && !draw(cx * S + x, cy * S + y, cz * S + z)) continue;
+            if (at.Styled && BuildingStyles.Modelled(at.Wx + x, at.Wy + y, at.Wz + z)) continue;
             switch (b)
             {
                 case BlockType.Thatch or BlockType.RoofTile: Roof(ref at, x, y, z, b); break;
@@ -111,7 +112,7 @@ public static partial class LowPolyBuildings
             for (int z = 0; z < S; z++)
             for (int x = 0; x < S; x++)
             {
-                if (!BuildingStyles.At(at.Wx + x, at.Wz + z, out var e) || !e.Style.Gable) continue;
+                if (!BuildingStyles.At(at.Wx + x, at.Wz + z, out var e) || !e.Style.Gable || e.Modelled) continue;
                 for (int y = 0; y < S; y++)
                     if (Filled(ref at, x, y, z, out var roof)) Roof(ref at, x, y, z, roof);
             }

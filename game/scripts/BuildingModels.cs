@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using Godot;
+using Rts.Sim;
+using Rts.Sim.Economy;
+
+namespace Rts.Game;
+
+/// <summary>
+/// Sculpted building models (issue #481): a kind of building with a model in <c>game/models/buildings</c> (made in
+/// Blender by <c>scripts/restyle/buildings.py</c>) is drawn as that model once it is finished and whole, in place of
+/// its low-poly blocks: a fat thatch sagging along its ridge, bowed timbers, a leaning chimney, shutters in the
+/// owner's colour. The blocks come back while it is a site, once a block of it is knocked out (so the damage shows
+/// where it is) and while it is taken down.
+///
+/// A look only, as the dressing is (see <see cref="BuildingDressing"/>, which draws the model): the rules still see
+/// the blocks. <see cref="BuildingStyles"/> marks the modelled buildings so the chunk meshers leave out their blocks.
+///
+/// MSHC: "MSHC", an int32 triangle count, then per corner three float32 (x, y up, z in blocks from the building's
+/// corner at its base level) and four bytes R, G, B, A: A 255 a plain colour, A 0 the owner's colour (R its shade),
+/// A 128 glass that lights up at night. Corners go counter-clockwise seen from outside.
+/// </summary>
+public static class BuildingModels
+{
+    /// <summary>Draw the models (--models=off keeps every building in blocks).</summary>
+    public static bool On = true;
+
+    private sealed record Model(Vector3[] Corners, Color[] Colours);
+
+    private static readonly Dictionary<string, Model?> _models = new();
+    private static readonly object _lock = new();
+
+    /// <summary>Whether <paramref name="b"/> is drawn as its model: finished, whole, of the standard look, with a model.</summary>
+    public static bool Shows(Building b) =>
+        On && BuildingDressing.On && BuildingStyles.On && LowPolyBuildings.On && ChunkRenderer.LowPoly && b.Active && b.Lost == 0 && !b.Salvaging
+        && b.Look == BuildingLook.Standard && Get(b.Def.Id) != null;
+
+    /// <summary>Kinds of building with a model, for <c>print</c>.</summary>
+    public static int Kinds
+    {
+        get
+        {
+            lock (_lock)
+            {
+                int n = 0;
+                foreach (var m in _models.Values) if (m != null) n++;
+                return n;
+            }
+        }
+    }
+
+    private static Model? Get(string id)
+    {
+        lock (_lock)
+        {
+            if (_models.TryGetValue(id, out var m)) return m;
+            m = Load($"res://models/buildings/{id}.msh.gz");
+            _models[id] = m;
+            return m;
+        }
+    }
+
+    private static Model? Load(string path)
+    {
+        if (!Godot.FileAccess.FileExists(path)) return null;
+        var bytes = Godot.FileAccess.GetFileAsBytes(path);
+        if (bytes.Length == 0) return null;
+        byte[] data;
+        using (var gz = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress))
+        using (var all = new MemoryStream())
+        {
+            gz.CopyTo(all);
+            data = all.ToArray();
+        }
+        if (data.Length < 8 || data[0] != 'M' || data[1] != 'S' || data[2] != 'H' || data[3] != 'C')
+        {
+            GD.PrintErr($"Building model {path} is not an MSHC file");
+            return null;
+        }
+        int n = BitConverter.ToInt32(data, 4) * 3;
+        const int corner = 16;
+        if (n <= 0 || data.Length < 8 + n * corner) return null;
+        var corners = new Vector3[n];
+        var colours = new Color[n];
+        for (int i = 0; i < n; i++)
+        {
+            int o = 8 + i * corner;
+            corners[i] = new Vector3(BitConverter.ToSingle(data, o), BitConverter.ToSingle(data, o + 4), BitConverter.ToSingle(data, o + 8));
+            colours[i] = Color.Color8(data[o + 12], data[o + 13], data[o + 14], data[o + 15]);
+        }
+        return new Model(corners, colours);
+    }
+
+    /// <summary>Adds the model of building kind <paramref name="id"/> to <paramref name="kit"/>, its owner's colour <paramref name="team"/>.</summary>
+    public static void Draw(DressingKit kit, string id, Color team)
+    {
+        var m = Get(id);
+        if (m == null) return;
+        var c = m.Corners;
+        for (int i = 0; i + 2 < c.Length; i += 3)
+        {
+            var (a, b, d) = (c[i], c[i + 1], c[i + 2]);
+            var outward = (b - a).Cross(d - a);
+            var raw = m.Colours[i];
+            var col = raw.A8 switch
+            {
+                0 => new Color(team.R * raw.R, team.G * raw.R, team.B * raw.R),
+                128 => DressingKit.NightGlow(new Color(raw.R, raw.G, raw.B)),
+                _ => new Color(raw.R, raw.G, raw.B),
+            };
+            kit.Tri(a, b, d, outward, col);
+        }
+    }
+}
