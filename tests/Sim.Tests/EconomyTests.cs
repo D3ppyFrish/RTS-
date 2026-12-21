@@ -117,6 +117,43 @@ public class EconomyTests
     }
 
     [Fact]
+    public void AWorkerAtATrunkSaysHowFarThroughTheTreeItIs()
+    {
+        var sim = Flat();
+        Place(sim, 0, "storehouse", 10, 10);
+        Tree(sim.World, 30, 30, 4);
+        int w = Worker(sim, 0, 26, 30);
+        sim.Schedule(0, new GatherCommand(0, new[] { w }, 30, Ground + 1, 30));
+
+        // Walking up to it, it has cut nothing.
+        sim.Run(2);
+        Assert.False(sim.Economy.Felling(Index(sim, w), out int none, out int nothing));
+        Assert.Equal((0, 0), (none, nothing));
+        RunUntil(sim, () => sim.Economy.Felling(Index(sim, w), out _, out _), 400, "the worker to start on the trunk");
+
+        // A tick of work at a time, the whole trunk's worth, and the tree comes down as the last is done.
+        int whole = sim.Economy.WorkTicks(0, BlockType.Wood) * 4 * 100 / sim.Economy.WorkOf(Index(sim, w));
+        int last = -1;
+        while (sim.Physics.FallingTrees.Count == 0)
+        {
+            Assert.True(sim.Economy.Felling(Index(sim, w), out int done, out int needed), $"not felling after {last} ticks of work");
+            Assert.Equal(whole, needed);
+            Assert.Equal(last + 1, done);
+            last = done;
+            sim.Step();
+        }
+        Assert.Equal(whole - 1, last);
+        Assert.False(sim.Economy.Felling(Index(sim, w), out _, out _)); // the tree is down
+
+        // Stone is not felled.
+        sim.World.Set(40, Ground + 1, 40, BlockType.Stone);
+        int digger = Worker(sim, 0, 38, 40);
+        sim.Schedule(sim.Tick, new GatherCommand(0, new[] { digger }, 40, Ground + 1, 40));
+        RunUntil(sim, () => sim.Units.Phase[Index(sim, digger)] == JobPhase.Working, 400, "the other worker to start on the stone");
+        Assert.False(sim.Economy.Felling(Index(sim, digger), out _, out _));
+    }
+
+    [Fact]
     public void AFelledTreeGivesTwiceItsTrunkInWoodAndTheWorkerMovesOnToTheNextTree()
     {
         var sim = Flat();

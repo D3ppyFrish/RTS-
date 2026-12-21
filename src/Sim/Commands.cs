@@ -556,6 +556,12 @@ public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Comm
 /// </summary>
 public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>
+/// Turns the siege plan on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Siege.cs): on, an
+/// army attacking a walled town picks a breach and sets its engines, ladders and soldiers to it; off, it attacks as before.
+/// </summary>
+public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {
@@ -1076,6 +1082,18 @@ public sealed record BoardCommand(int PlayerId, int[] Units, int Boat) : UnitsCo
 {
     public bool Equals(BoardCommand? other) => base.Equals(other) && Boat == other!.Boat;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boat);
+}
+
+/// <summary>
+/// Sea watch (see Units/BoatSystem.Watch.cs): the player's warships among the units (boats that fight) are left to act on
+/// their own, on <paramref name="Duty"/>: keeping station where they are, patrolling from where they are to the water nearest
+/// (<paramref name="X"/>, <paramref name="Z"/>) and back, or escorting the player's boat <paramref name="Unit"/>; or, with
+/// <see cref="Units.SeaDuty.None"/>, no longer. Other units ignore it.
+/// </summary>
+public sealed record SeaWatchCommand(int PlayerId, int[] Units, Units.SeaDuty Duty, int X = -1, int Z = -1, int Unit = 0) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(SeaWatchCommand? other) => base.Equals(other) && Duty == other!.Duty && X == other.X && Z == other.Z && Unit == other.Unit;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Duty, X, Z, Unit);
 }
 
 /// <summary>

@@ -26,6 +26,8 @@ public sealed class DayCycle
     public bool AlwaysDay { get; set; }
     /// <summary>The hour shown while <see cref="AlwaysDay"/>, or with day and night off: late morning.</summary>
     public const float DayHour = 11f;
+    /// <summary>The hour the world is lit for whatever the match's clock says (for screenshots), or null for the match's.</summary>
+    public float? HourOverride { get; set; }
     /// <summary>The weather shown whatever the match's weather (for screenshots), or null for the match's.</summary>
     public Weather? WeatherOverride { get; set; }
 
@@ -35,6 +37,7 @@ public sealed class DayCycle
     /// <summary>Hour of the day (0 to 24) the world looks lit for at <paramref name="tick"/>, with <paramref name="alpha"/> of the next.</summary>
     public float Hour(long tick, float alpha = 0)
     {
+        if (HourOverride is float shown) return Mathf.PosMod(shown, 24f);
         if (AlwaysDay || !On) return DayHour;
         return TrueHour(tick, alpha);
     }

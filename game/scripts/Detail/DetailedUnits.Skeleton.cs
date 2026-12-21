@@ -58,6 +58,12 @@ public partial class DetailedUnits
         public RigBone[] BoneOf = Array.Empty<RigBone>();
         /// <summary>Half the distance between its feet as it stands.</summary>
         public float Stance;
+        /// <summary>
+        /// For a bowman, once looked for (see <see cref="FindBow"/>): the two ends of the bow in its weapon hand, from
+        /// that hand's joint as the model stands (metres).
+        /// </summary>
+        public bool BowSought, HasBow;
+        public Vector3 BowTop, BowBottom;
     }
 
     private static float SideOf(int side) => side == 0 ? -1f : 1f;
@@ -458,8 +464,20 @@ public partial class DetailedUnits
                 if (m.Until <= raise) return Guard2.Between(load, aim, Ease(Seg(raise - m.Until, 0f, raise * 0.8f)));
                 float lower = Seg(m.Since, 0.12f, 0.12f + 0.2f * period);
                 var s = Guard2.Between(aim, load, Ease(lower));
+                // Cranked, the free hand goes to the belt for a bolt and lays it on the stock (see Nock).
+                float place = Math.Min(0.45f, 0.3f * period);
+                float fetch = 1f - (m.Until - raise) / place;
                 // Cranking: the free hand pumps.
-                s.F = s.F with { Pitch = s.F.Pitch + 0.3f * lower * Mathf.Sin(time * 11f + id), Reach = s.F.Reach + 0.12f * lower * Mathf.Cos(time * 11f + id) };
+                float crank = lower * (1f - Seg(fetch, -0.15f, 0.1f));
+                s.F = s.F with { Pitch = s.F.Pitch + 0.3f * crank * Mathf.Sin(time * 11f + id), Reach = s.F.Reach + 0.12f * crank * Mathf.Cos(time * 11f + id) };
+                if (fetch > 0f)
+                {
+                    var belt = A(-0.2f, 0.28f, 0.1f, 0.6f);
+                    var stock = A(-0.8f, 0.08f, -0.5f, 0.6f);
+                    s.F = fetch < BoltTaken
+                        ? ArmAt.Between(s.F, belt, Ease(Seg(fetch, 0f, BoltTaken - 0.06f)))
+                        : ArmAt.Between(belt, stock, Ease(Seg(fetch, BoltTaken + 0.04f, 0.95f)));
+                }
                 return s;
             }
             case Strike.Fish:
@@ -843,6 +861,161 @@ public partial class DetailedUnits
         return new Quaternion(c.X, c.Y, c.Z, w).Normalized();
     }
 
+    /// <summary>How far on from the wrist the middle of a fist is, in the model's heights.</summary>
+    private const float FistAlong = 0.04f;
+
+    /// <summary>
+    /// Where <see cref="PlaceSkel"/> put a unit's fists (the weapon hand's and the other's), and how its chest and
+    /// its weapon hand are turned, in the world.
+    /// </summary>
+    private struct Hands
+    {
+        public Vector3 Weapon, Free;
+        public M3 Chest, Held;
+    }
+
+    /// <summary>
+    /// Finds the two ends of the bow in <paramref name="sk"/>'s weapon hand: the corners of that hand's mesh furthest
+    /// each way along what it holds. The models' bows have no string; one is drawn between these (see <see cref="Nock"/>).
+    /// </summary>
+    private static void FindBow(Rig rig, Skel sk)
+    {
+        sk.BowSought = true;
+        int hand = sk.HasArm[sk.Weapon] ? sk.Arm[sk.Weapon].Hand : -1;
+        Level? level = null;
+        foreach (var l in rig.Levels)
+            if (l.Skinned) level = l;
+        if (hand < 0 || level == null || sk.Item[sk.Weapon] != Held.Rod) return;
+        var axis = sk.ItemAxis[sk.Weapon];
+        float top = float.MinValue, bottom = float.MaxValue;
+        var mesh = level.Meshes[hand];
+        for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            foreach (var v in mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+            {
+                float along = v.Dot(axis);
+                if (along > top) (top, sk.BowTop) = (along, v);
+                if (along < bottom) (bottom, sk.BowBottom) = (along, v);
+            }
+        // A bow is long both ways from the hand.
+        sk.HasBow = top > 0.1f * sk.Height && bottom < -0.1f * sk.Height;
+    }
+
+    /// <summary>How long a bowman's arrow is in its hand, and a crossbowman's bolt and a blowpiper's dart, in the model's heights.</summary>
+    private const float ArrowLength = 0.5f, BoltLength = 0.26f, DartLength = 0.15f;
+
+    /// <summary>
+    /// The arrow, bolt or dart a shooter doing <paramref name="m"/> has ready, added to <see cref="Shafts"/>, in step
+    /// with the arms <see cref="Striking"/> gives it. A bowman's arrow comes up out of the quiver on its back in the
+    /// draw hand, tail first, is swung round onto the bow and lies from that hand across the bow hand as the string
+    /// is drawn; a crossbowman's bolt is taken from the belt once the bow is cranked and laid on the stock, where it
+    /// lies until it is shot; a blowpiper's dart goes from the belt into the pipe. Gone with the shot, and none in
+    /// the hands of a shooter not at its mark.
+    /// </summary>
+    private void Nock(Rig rig, Skel sk, Puppet puppet, in Motion m, Vector3 grip, Vector3 blade, in Hands hands, float yaw, bool fresh, bool near)
+    {
+        float period = Math.Max(0.3f, m.Period);
+        bool bow = m.Style == Strike.Bow;
+        float want = 0f, set = 0f;
+        float h = sk.Height;
+        var ahead = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+        Vector3 top = default, bottom = default;
+        bool strung = false;
+        if (bow && near)
+        {
+            if (!sk.BowSought) FindBow(rig, sk);
+            strung = sk.HasBow;
+            (top, bottom) = (grip + hands.Held.Of(sk.BowTop), grip + hands.Held.Of(sk.BowBottom));
+        }
+        if (m.Fight >= 0.3f)
+        {
+            if (bow)
+            {
+                float pull = Math.Min(0.55f, 0.45f * period), take = Math.Min(0.3f, 0.25f * period);
+                // In the hand once it is at the quiver, round onto the bow as the hand comes down to the string.
+                if (m.Since >= 0.1f + take * 0.75f)
+                    (want, set) = (1f, m.Until <= pull ? 1f : Ease(Seg(m.Since, 0.1f + take, 0.1f + take * 2f)));
+            }
+            else
+            {
+                float raise = Math.Min(0.35f, 0.3f * period), place = Math.Min(0.45f, 0.3f * period);
+                float fetch = m.Until <= raise ? 1f : 1f - (m.Until - raise) / place;
+                // In the hand once it is at the belt, onto the stock as the hand comes up to it.
+                if (m.Since >= 0.09f + raise && fetch >= BoltTaken) (want, set) = (1f, Ease(Seg(fetch, BoltTaken + 0.05f, 0.95f)));
+            }
+        }
+        if (want <= 0f)
+        {
+            puppet.ShaftOut = 0f;
+            if (strung)
+            {
+                // The string straight from end to end, humming for a moment after a shot.
+                var mid = (top + bottom) * 0.5f;
+                if (m.Fight > 0.5f && m.Since < 0.3f) mid += ahead * (0.03f * h * MathF.Sin(m.Since * 95f) * MathF.Exp(-m.Since * 16f));
+                String(top, mid);
+                String(mid, bottom);
+            }
+            return;
+        }
+        // It comes out over a tenth of a second, and is never swung round faster than a hand could swing it.
+        bool first = fresh || puppet.ShaftOut <= 0f;
+        puppet.ShaftOut = fresh ? 1f : Mathf.MoveToward(puppet.ShaftOut, 1f, _delta * 9f);
+        puppet.ShaftSet = first ? set : Mathf.MoveToward(puppet.ShaftSet, set, _delta * 6f);
+        set = puppet.ShaftSet;
+        float shown = puppet.ShaftOut * Mathf.SmoothStep(0.3f, 0.7f, m.Fight);
+        int free = 1 - sk.Weapon;
+        float x = SideOf(free);
+        if (bow)
+        {
+            // In the quiver its head is down and across the back, its tail up over the draw hand's shoulder.
+            var quiver = hands.Chest.Of(new Vector3(-x * 0.3f, -0.9f, -0.3f).Normalized());
+            // On the bow it lies from the draw hand over the bow hand, towards the mark.
+            var across = (hands.Weapon + blade * (0.035f * h) - hands.Free + ahead * (0.1f * h)).Normalized();
+            var d = quiver.Slerp(across, set).Normalized();
+            float length = ArrowLength * h * shown;
+            Shafts.Add(new Loaded(hands.Free + d * (length * 0.5f - 0.03f * h), d, length, Shaft.Arrow));
+            if (strung)
+            {
+                // The string goes back with the hand once the arrow is on it, as far as the hand is behind it.
+                var mid = (top + bottom) * 0.5f;
+                float back = (hands.Free - mid).Dot(-across);
+                var nock = mid.Lerp(hands.Free, Seg(set, 0.8f, 1f) * Seg(back, 0f, 0.04f * h) * shown);
+                String(top, nock);
+                String(nock, bottom);
+            }
+            return;
+        }
+        {
+            // At the belt its head is down; on the stock it lies along it, ahead of the hand that holds the bow.
+            var belt = hands.Chest.Of(new Vector3(x * 0.2f, -0.95f, 0.2f).Normalized());
+            var d = belt.Slerp(blade, Ease(Seg(set, 0f, 0.7f))).Normalized();
+            float length = (rig.Pipe ? DartLength : BoltLength) * h * shown;
+            var up = Vector3.Up - blade * blade.Y;
+            up = up.LengthSquared() > 0.01f ? up.Normalized() : hands.Chest.Of(0f, 0f, -1f);
+            var seat = rig.Pipe
+                ? grip - blade * (0.02f * h)
+                : grip + blade * (sk.ItemReach[sk.Weapon] * BoltSeat) + up * (BoltRise * h);
+            // A dart is gone into the pipe as it gets there.
+            if (rig.Pipe) length *= 1f - Seg(set, 0.8f, 1f);
+            if (length <= 0f) return;
+            var at = (hands.Free + d * (length * 0.2f)).Lerp(seat, Ease(Seg(set, 0.35f, 1f)));
+            Shafts.Add(new Loaded(at, d, length, rig.Pipe ? Shaft.Dart : Shaft.Bolt));
+        }
+    }
+
+    /// <summary>A stretch of bowstring from <paramref name="a"/> to <paramref name="b"/>.</summary>
+    private void String(Vector3 a, Vector3 b)
+    {
+        var d = b - a;
+        float length = d.Length();
+        if (length > 1e-4f) Shafts.Add(new Loaded((a + b) * 0.5f, d / length, length, Shaft.String));
+    }
+
+    /// <summary>
+    /// How far through fetching a bolt a crossbowman has it in its hand (the hand is at its belt), and where on the
+    /// stock it is laid: how far along what the weapon hand holds its middle is, and how high over it (in heights).
+    /// </summary>
+    private const float BoltTaken = 0.42f, BoltSeat = 0.5f, BoltRise = 0.035f;
+
     /// <summary>
     /// Where the far end of the thing in unit <paramref name="id"/>'s weapon hand is as drawn this frame (the head of a
     /// staff, the point of a sword); false for a unit not drawn rigged this frame, or with nothing in its hand.
@@ -895,9 +1068,16 @@ public partial class DetailedUnits
             var add = MemoryMarshal.CreateSpan(ref stride.FootAX, Pose.Count);
             for (int k = 0; k < Pose.Count; k++) to[k] += add[k] * alive;
         }
-        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade);
+        PlaceSkel(rig, sk, level, pos, yaw, team, in pose, in puppet.Pose, m.Death, out var grip, out var blade, out var hands);
         if (!again && blade != Vector3.Zero && sk.Item[sk.Weapon] == Held.Rod)
             (puppet.Tip, puppet.TipFrame) = (grip + blade * sk.ItemReach[sk.Weapon], _frameNo);
+        // The arrow or bolt it has ready.
+        if (!again)
+        {
+            if (m.Style is Strike.Bow or Strike.Crossbow && m.Death == null && blade != Vector3.Zero)
+                Nock(rig, sk, puppet, in m, grip, blade, in hands, yaw, fresh, level.Near);
+            else puppet.ShaftOut = 0f;
+        }
         // The streak its weapon leaves as it cuts, for those seen close enough to tell.
         if (!again && Streaks && level.Skinned && sk.Item[sk.Weapon] == Held.Rod && blade != Vector3.Zero)
             Streaking(puppet, in m, grip, blade, sk.ItemReach[sk.Weapon], sk.Height, fresh);
@@ -910,12 +1090,13 @@ public partial class DetailedUnits
     /// to keep both feet on the ground (a wide stance, a lunge), so the stride's own rise and fall is as it was made,
     /// and a foot the stride carries out of reach behind leaves the ground heel first. Gives back where the thing in
     /// its weapon hand is held (<paramref name="grip"/>) and the way it points (<paramref name="blade"/>, zero for
-    /// nothing held), in the world.
+    /// nothing held), in the world, and where its fists and its chest are (<paramref name="hands"/>).
     /// </summary>
     private void PlaceSkel(Rig rig, Skel sk, Level level, Vector3 pos, float yaw, Color team, in Pose j, in Pose stand, Death? death,
-        out Vector3 grip, out Vector3 blade)
+        out Vector3 grip, out Vector3 blade, out Hands hands)
     {
-        (grip, blade) = (default, default);
+        (grip, blade, hands) = (default, default, default);
+        Span<Vector3> fist = stackalloc Vector3[2];
         var heading = M3.Heading(yaw + j.Yaw);
         var root = heading;
         var at = pos;
@@ -1070,6 +1251,10 @@ public partial class DetailedUnits
             joint[arm.Upper] = shoulder;
             turn[arm.Lower] = fore;
             joint[arm.Lower] = elbow;
+            // The middle of its fist: on from the wrist the way the forearm runs, or the hand once it is turned.
+            var wrist = elbow + fore.Of(arm.End - arm.Mid);
+            var palm = (arm.End - arm.Mid).Normalized() * (FistAlong * sk.Height);
+            fist[side] = wrist + fore.Of(palm);
             if (arm.Hand < 0) continue;
             var hand = fore;
             if (aim > 0.001f)
@@ -1094,13 +1279,16 @@ public partial class DetailedUnits
                 hand = chest.Times(M3.FromQuat(q).Times(foreIn));
             }
             turn[arm.Hand] = hand;
-            joint[arm.Hand] = elbow + fore.Of(arm.End - arm.Mid);
+            joint[arm.Hand] = wrist;
+            fist[side] = wrist + hand.Of(palm);
         }
         if (sk.HasArm[sk.Weapon] && sk.Arm[sk.Weapon].Hand is >= 0 and var held)
         {
             grip = at + root.Of(joint[held]);
             blade = root.Of(turn[held].Of(sk.ItemAxis[sk.Weapon]));
+            hands.Held = root.Times(turn[held]);
         }
+        (hands.Weapon, hands.Free, hands.Chest) = (at + root.Of(fist[sk.Weapon]), at + root.Of(fist[1 - sk.Weapon]), root.Times(chest));
         // Each part about its joint, and, for its skin, how it is turned from the part above it.
         for (int p = 0; p < parts; p++)
         {

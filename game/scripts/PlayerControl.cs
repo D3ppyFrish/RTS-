@@ -3221,6 +3221,14 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns the siege plan on or off for the selected army (see <see cref="ArmySiegeCommand"/>).</summary>
+    public void SetArmySiege(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmySiegeCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns reading the battle on or off for the selected army (see <see cref="ArmySenseCommand"/>).</summary>
     public void SetArmySense(bool on)
     {
@@ -4256,6 +4264,36 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Your selected warships (boats that fight), how many are on sea watch and how many of those are pulling back to a dock.</summary>
+    public (int Warships, int Watching, int Mending) SelectedWarships()
+    {
+        int ships = 0, watching = 0, mending = 0;
+        foreach (int id in OwnSelected())
+        {
+            int i = _sim.Units.IndexOf(id);
+            if (i < 0 || !BoatSystem.Warship(_sim.Content.Units[_sim.Units.Def[i]])) continue;
+            ships++;
+            if (_sim.Boats.DutyOf(i) != SeaDuty.None) watching++;
+            if (_sim.Boats.PullingBack(i)) mending++;
+        }
+        return (ships, watching, mending);
+    }
+
+    /// <summary>
+    /// Sea watch on or off for your selected warships (see <see cref="SeaWatchCommand"/>): off when every one is on watch,
+    /// else those not yet on watch keep station where they are.
+    /// </summary>
+    public void ToggleSeaWatch()
+    {
+        var u = _sim.Units;
+        var ships = OwnSelected().FindAll(id => u.IndexOf(id) is int i and >= 0 && BoatSystem.Warship(_sim.Content.Units[u.Def[i]]));
+        if (ships.Count == 0) return;
+        var idle = ships.FindAll(id => _sim.Boats.DutyOf(u.IndexOf(id)) == SeaDuty.None);
+        if (idle.Count == 0) _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), SeaDuty.None));
+        else _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, idle.ToArray(), SeaDuty.Station));
+        Changed?.Invoke();
+    }
+
     /// <summary>Your selected ships that carry units (not fishing boats), how many units are aboard them and how many seats they have in all.</summary>
     public (int Ships, int Aboard, int Seats) SelectedShips()
     {
@@ -4629,6 +4667,7 @@ public partial class PlayerControl : Node
                $"bombers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].Keg != null)} kegs={_sim.Combat.KegsBlown} " +
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
+               $"sea_watch={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) != SeaDuty.None)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
                $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +
@@ -4880,7 +4919,7 @@ public partial class PlayerControl : Node
         string Lower(object o) => o.ToString()!.ToLowerInvariant();
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
-               $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} " +
+               $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +

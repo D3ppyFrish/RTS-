@@ -159,6 +159,7 @@ public partial class Ambience : Node3D
         _mud = Mathf.MoveToward(_mud, mudTarget, delta * 0.05f);
         _terrain.SetWeather(look.Wind, _wet, _mud);
         _terrain.SetNight(_lighting.Light.Lanterns);
+        _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy);
 
         var wind = new Vector3(WindTo.X, 0, WindTo.Y);
         foreach (var m in new[] { _smokeMat, _rainMat, _flameMat })
@@ -845,7 +846,7 @@ void fragment() {
     // Stars: small squares on the sky far past the world, twinkling; not hazed by the fog.
     private const string StarCode = @"
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float amount = 0.0;
 varying float v_twinkle;
 void vertex() {

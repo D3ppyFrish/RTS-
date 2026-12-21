@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -102,6 +102,7 @@ public partial class Hud : CanvasLayer
     private Button _salvageButton = null!;
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
+    private Button _seaWatchButton = null!;
     private Button _digButton = null!;
     private readonly List<(Button Button, UnitDef Unit)> _trainButtons = new();
     private readonly List<(Button Button, CityState Town)> _cityButtons = new();
@@ -1418,6 +1419,14 @@ public partial class Hud : CanvasLayer
         _fishButton.Pressed += () => _control.GoFishing();
         column.AddChild(_fishButton);
 
+        _seaWatchButton = MakeToolButton("Sea watch");
+        _seaWatchButton.Name = "sea_watch";
+        _seaWatchButton.Icon = UiIcons.Get("ship");
+        _seaWatchButton.ToggleMode = false;
+        _seaWatchButton.Visible = false;
+        _seaWatchButton.Pressed += () => _control.ToggleSeaWatch();
+        column.AddChild(_seaWatchButton);
+
         _bloomButton = MakeToolButton("Dusk Bloom [,]");
         _bloomButton.Name = "dusk_bloom";
         _bloomButton.Icon = UiIcons.Get("dusk_bloom");
@@ -1862,7 +1871,7 @@ public partial class Hud : CanvasLayer
         var goalTitle = MakeLabel("Goal (click it on the map):", 13);
         goalTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(goalTitle);
-        HBoxContainer? goalRow = null;
+        HBoxContainer? goalRow = null, firstGoalRow = null;
         int n = 0;
         foreach (var (goal, label, tip) in new[]
         {
@@ -1884,7 +1893,11 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
-            if (n++ % 3 == 0) goalRow = Row(_armyOrders);
+            if (n++ % 3 == 0)
+            {
+                goalRow = Row(_armyOrders);
+                firstGoalRow ??= goalRow;
+            }
             var g = goal;
             var button = MakeToolButton(label);
             button.Name = "army_goal_" + (g == ArmyGoal.None ? "none" : g switch
@@ -1905,6 +1918,17 @@ public partial class Hud : CanvasLayer
             goalRow!.AddChild(button);
             _armyGoalButtons.Add((button, g));
         }
+        // The siege plan sits by Attack the town: it is how the army gets into a walled one (ArmySystem.Siege.cs).
+        _armySiegeButton = MakeToolButton("Siege plan");
+        _armySiegeButton.Name = "army_siege";
+        _armySiegeButton.CustomMinimumSize = new Vector2(118, 0);
+        _armySiegeButton.TooltipText = "On: attacking a walled town, the army works out how to get in. With a way round it simply goes in. Walled out, it picks one " +
+                                       "breach (the most damaged section on the shortest way, a gate if it has rams, away from towers) and breaks it together: " +
+                                       "rams and sappers at it, catapults on the towers covering it first, a few soldiers screening the engines, archers covering " +
+                                       "from behind. Its siege towers roll up beside the breach, or its sappers raise a ladder, and soldiers climb over. Once the " +
+                                       "breach falls the whole army pours through. Off: each soldier finds its own way in.";
+        _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
+        firstGoalRow!.AddChild(_armySiegeButton);
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(setupTitle);
@@ -2042,7 +2066,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army);
+                          KeepText(army) + SiegeText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2058,8 +2082,26 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armySiegeButton.SetPressedNoSignal(army.Siege);
+        _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+    }
+
+    /// <summary>For an army attacking a town with its siege plan on: how it is getting in (see ArmySystem.Siege.cs).</summary>
+    private string SiegeText(Army a)
+    {
+        if (a.Goal != ArmyGoal.AttackTown || a.State != ArmyState.Advancing) return "";
+        var breach = a.Breach != 0 ? _sim.Buildings.Get(a.Breach) : null;
+        string what = breach == null ? "the wall" : breach.Def.Kind == BuildingKind.Gate ? $"the gate at {breach.X},{breach.Z}" : $"the wall at {breach.X},{breach.Z}";
+        return a.Step switch
+        {
+            SiegeStep.WayIn => "\nSiege: a way in is open, going straight in",
+            SiegeStep.Breaching => $"\nSiege: walled out, breaking through {what}" + (a.Tower != 0 ? ", siege tower rolling up" : a.LadderX >= 0 ? ", raising a ladder" : ""),
+            SiegeStep.Escalade => $"\nSiege: over the wall by {(a.Tower != 0 ? "the siege tower" : "the ladder")}, still breaking {what}",
+            SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
+            _ => "",
+        };
     }
 
     /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>
@@ -3528,6 +3570,20 @@ public partial class Hud : CanvasLayer
                 " columns from the shore, within " + EconomySystem.FishReach + " of their nearest dock, fish there and bring the catch " +
                 "home to the dock, again and again. Right-click one of your docks to fish from it. Sending them anywhere stops them.";
         }
+        var (warships, watching, mending) = _control.SelectedWarships();
+        _seaWatchButton.Visible = warships > 0;
+        if (warships > 0)
+        {
+            _seaWatchButton.Text = watching == 0 ? "Sea watch: off" : mending > 0 ? $"Sea watch: on ({watching}/{warships}, {mending} at the dock)"
+                : $"Sea watch: on ({watching}/{warships})";
+            _seaWatchButton.TooltipText = watching == warships
+                ? "Turn the sea watch off: your selected warships stop acting on their own."
+                : "Your selected warships act on their own: they keep the water where they are, go after enemy boats within " +
+                  BoatSystem.WatchRange + " columns (pirates too), answer whoever hits them, and give up a chase more than " +
+                  BoatSystem.WatchLeash + " columns out. Badly hurt (" + BoatSystem.WatchRetreatPercent + "% or less) they pull back to " +
+                  "your nearest dock to be mended, then go back. Alt+right-click water to patrol there and back, or one of your boats " +
+                  "to escort it. Any other order ends the watch.";
+        }
         var (ships, aboard, seats) = _control.SelectedShips();
         _unloadButton.Visible = ships > 0;
         if (ships == 0) return;
@@ -4654,6 +4710,7 @@ public partial class Hud : CanvasLayer
             return $"boarding an enemy {_sim.Content.Units[u.Def[deck]].Name.ToLowerInvariant()}: fighting on its deck";
         if (_sim.Automation.OnWayToTown(u.Id[i], out _)) return "on its way to work in another of your towns";
         if (DescribeJob(u, i) is { } job) return job;
+        if (SeaWatchActivity(u, i) is { } watch) return watch;
         int t = u.IndexOf(u.Target[i]);
         string enemy = t >= 0 ? $"a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}" : "an enemy";
         if (u.Order[i] == UnitOrder.Chase) return u.TargetBuilding[i] != 0 ? "going to attack a building" : $"chasing {enemy}";
@@ -4671,6 +4728,24 @@ public partial class Hud : CanvasLayer
         if (u.Combat[i] == CombatOrder.Guard) return GuardActivity(u, i);
         if (u.Combat[i] == CombatOrder.Explore) return "exploring";
         return "idle";
+    }
+
+    /// <summary>What a warship on sea watch is doing (see BoatSystem.Watch.cs), or null if it keeps none.</summary>
+    private string? SeaWatchActivity(UnitStore u, int i)
+    {
+        var duty = _sim.Boats.DutyOf(i);
+        if (duty == SeaDuty.None) return null;
+        if (_sim.Boats.PullingBack(i))
+            return _sim.Economy.YardFor(i) != null ? "sea watch: being mended at the dock" : "sea watch: badly hurt, pulling back to the dock";
+        int t = u.IndexOf(u.Target[i]);
+        if (t >= 0) return $"sea watch: going after a {_sim.Content.Units[u.Def[t]].Name.ToLowerInvariant()}";
+        int w = u.IndexOf(_sim.Boats.EscortOf(i));
+        return duty switch
+        {
+            SeaDuty.Patrol => "sea watch: patrolling",
+            SeaDuty.Escort when w >= 0 => $"sea watch: escorting a {_sim.Content.Units[u.Def[w]].Name.ToLowerInvariant()}",
+            _ => "sea watch: keeping station",
+        };
     }
 
     /// <summary>"guarding" and what: a unit by its kind, or a building by its name.</summary>

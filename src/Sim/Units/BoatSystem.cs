@@ -272,6 +272,7 @@ public sealed partial class BoatSystem
             _load[b]++;
         }
         StepGrapples(); // boarding actions: grapples, boarders crossing and boats taken (BoatSystem.Grapple.cs)
+        StepWatches(); // warships on sea watch: station, patrol, escort, pulling back to a dock (BoatSystem.Watch.cs)
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Job[i] == UnitJob.Board) { StepBoarding(i); continue; }
