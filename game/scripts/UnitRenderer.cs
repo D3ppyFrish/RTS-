@@ -590,15 +590,15 @@ void fragment() {
         AddChild(new MultiMeshInstance3D { Multimesh = loads, MaterialOverride = _material, CustomAabb = worldBox });
         _loads = new Batch { Mesh = loads };
         _batches["load"] = _loads;
-        // City-state totems: a carved band per block of the pole, and a head on the top one.
-        Batch Totem(string model)
+        // City-state totems: a carved band per block of the pole, and a head on the top one (hewn faces in the low-poly look).
+        Batch Totem(string model, bool carved = false)
         {
             var mesh = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseColors = true,
                 UseCustomData = true,
-                Mesh = UnitModels.Build(model),
+                Mesh = carved ? UnitModels.BuildCarved(model) : UnitModels.Build(model),
             };
             AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = _material, CustomAabb = worldBox });
             var batch = new Batch { Mesh = mesh };
@@ -608,10 +608,10 @@ void fragment() {
         _staff = Totem("dusk_staff_bearer");
         _towerDown = Totem("siege_tower_down");
         foreach (var city in sim.Content.CityStates)
-            if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
+            if (city.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band", true), Totem(t.Id + "_head", true));
         // The wild lairs' totems (the giant spiders' at the bottom of their hill caves).
         foreach (var monster in sim.Content.WildMonsters)
-            if (monster.Lair?.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band"), Totem(t.Id + "_head"));
+            if (monster.Lair?.Totem is { } t && !_totems.ContainsKey(t.Id)) _totems[t.Id] = (Totem(t.Id + "_band", true), Totem(t.Id + "_head", true));
 
         AddDens();
     }
@@ -650,7 +650,12 @@ void fragment() {
             if (lair.Monster.Lair!.DuskTree) continue;
             string id = lair.Monster.Id;
             if (!_denMeshes.TryGetValue(id, out var mesh))
-                _denMeshes[id] = mesh = UnitModels.Build(UnitModels.Has("den_" + id) ? "den_" + id : "den");
+            {
+                string look = UnitModels.Has("den_" + id) ? id : "den";
+                // The low-poly look draws each den in faceted shapes (LowPolyDens); the voxel looks keep the voxel dens.
+                mesh = ChunkRenderer.LowPoly && LowPolyDens.Has(look) ? LowPolyDens.Build(look) : null;
+                _denMeshes[id] = mesh ??= UnitModels.Build(look == "den" ? "den" : "den_" + id);
+            }
             var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _material, Position = new Vector3(lair.X + 0.5f, lair.Y, lair.Z + 0.5f) * bs };
             AddChild(node);
             _dens.Add((node, lair));

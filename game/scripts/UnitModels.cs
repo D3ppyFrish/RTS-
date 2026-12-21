@@ -173,9 +173,13 @@ public static partial class UnitModels
     private sealed partial class Builder
     {
         public readonly Dictionary<Vector3I, Color> Voxels = new();
+        /// <summary>The boxes laid down, in order, for the low-poly look (<see cref="LowPoly"/>); and whether any was cut into.</summary>
+        public readonly List<(Vector3I Lo, Vector3I Hi, Color C)> Boxes = new();
+        public bool Cut;
 
         public Builder Box(int x0, int y0, int z0, int x1, int y1, int z1, Color c)
         {
+            Boxes.Add((new Vector3I(x0, y0, z0), new Vector3I(x1, y1, z1), c));
             for (int x = x0; x <= x1; x++)
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
@@ -186,6 +190,7 @@ public static partial class UnitModels
         /// <summary>Paints every voxel of one colour another.</summary>
         public Builder Recolor(Color from, Color to)
         {
+            for (int i = 0; i < Boxes.Count; i++) if (Boxes[i].C == from) Boxes[i] = (Boxes[i].Lo, Boxes[i].Hi, to);
             foreach (var key in new List<Vector3I>(Voxels.Keys))
                 if (Voxels[key] == from) Voxels[key] = to;
             return this;
@@ -194,6 +199,7 @@ public static partial class UnitModels
         /// <summary>Removes the voxels in a box.</summary>
         public Builder Clear(int x0, int y0, int z0, int x1, int y1, int z1)
         {
+            Cut = true;
             for (int x = x0; x <= x1; x++)
             for (int y = y0; y <= y1; y++)
             for (int z = z0; z <= z1; z++)
