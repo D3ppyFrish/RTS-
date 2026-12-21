@@ -94,7 +94,7 @@ public sealed partial class MonsterSystem
             for (int t = 0; t < WildTries; t++)
             {
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
-                if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || NearHerd(x, z)) continue;
+                if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || NearHerd(x, z) || NearTown(x, z)) continue;
                 if (Place(monster, x, z, pack: false) is { } lair)
                 {
                     lair.Unrisen = true;
@@ -105,6 +105,25 @@ public sealed partial class MonsterSystem
         }
         return placed;
     }
+
+    /// <summary>
+    /// How near a city-state or a player's start bandits keep their hideout, in columns: far enough that its guards are
+    /// not met on the first roads out of a town, so the bandits come to the traffic by their ambushes.
+    /// </summary>
+    public const int HideoutTownGap = 72;
+
+    // True if column (x, z) is within HideoutTownGap of a city-state or of any building standing (the players' starts).
+    private bool NearTown(int x, int z)
+    {
+        long gap2 = (long)HideoutTownGap * HideoutTownGap;
+        foreach (var town in _sim.Cities.Towns)
+            if (Dist2(x, z, town.X, town.Z) < gap2) return true;
+        foreach (var b in _sim.Buildings.All)
+            if ((uint)b.Owner < Simulation.WildPlayer && Dist2(x, z, b.X, b.Z) < gap2) return true;
+        return false;
+    }
+
+    private static long Dist2(int ax, int az, int bx, int bz) => (long)(ax - bx) * (ax - bx) + (long)(az - bz) * (az - bz);
 
     /// <summary>True if unit c is a caravan or cart of a player's on land, alive: what bandits waylay.</summary>
     private bool Waylayable(int c)

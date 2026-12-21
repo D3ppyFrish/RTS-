@@ -284,7 +284,7 @@ public class BanditTests
         RunUntil(sim, () => lair.Waylay == WaylayState.Going, 7 * Tps, "the hideout sends a party");
     }
 
-    /// <summary>The default map has bandit hideouts in the forest, the same for the same seed.</summary>
+    /// <summary>The default map has bandit hideouts in the forest, well away from the towns, the same for the same seed.</summary>
     [Fact]
     public void TheDefaultMapHasBanditHideoutsInTheForest()
     {
@@ -304,6 +304,11 @@ public class BanditTests
         {
             Assert.Equal(Biome.Forest, a.Map.BiomeAt(l.X, l.Z));
             Assert.NotNull(a.Monsters.TotemOf(l));
+            // Well away from the towns: a city-state or a player's start.
+            long gap2 = (long)MonsterSystem.HideoutTownGap * MonsterSystem.HideoutTownGap;
+            Assert.All(a.Cities.Towns, t => Assert.True((long)(t.X - l.X) * (t.X - l.X) + (long)(t.Z - l.Z) * (t.Z - l.Z) >= gap2));
+            Assert.All(a.Buildings.All.Where(b => b.Owner < Simulation.WildPlayer),
+                b => Assert.True((long)(b.X - l.X) * (b.X - l.X) + (long)(b.Z - l.Z) * (b.Z - l.Z) >= gap2));
         }
         a.Step();
         Assert.All(camps, l => Assert.Equal(4, l.Pack.Count));

@@ -1923,7 +1923,7 @@ areas, and Orcs who beat a wolf keep it.
   for playtesting.
 - **Bandits waylay the roads** (`BanditTests`; `bandit` in `data/units.json`, `waylay` in its lair, `LairDef.Waylay`/`WaylayDef`,
   `bandit_hideout` in `data/buildings.json`, `MonsterSystem.Bandits.cs`): one **bandit hideout** for each 512 by 512 blocks of
-  map lies in the forest (`MonsterSystem.PlaceHideouts`, placed after every other lair, its outlaws coming at the first step,
+  map lies in the forest, at least 72 columns from every city-state and every start (`MonsterSystem.PlaceHideouts`, `HideoutTownGap`, placed after every other lair, its outlaws coming at the first step,
   so the rest lie where they did and every unit keeps its number), spread like any lair, round a lookout platform of lashed
   poles hung with green cloaks. **No glade is cleared round it**, so the trees hide it from afar (forests screen sight): it is
   found by walking into the woods or looking down from high ground. Four **bandits** keep it: hooded outlaws in green
