@@ -37,6 +37,7 @@ public partial class CombatRenderer
             case Missile.Boom: Explosion(fx, age, fx.Look.Size); return;
             case Missile.Work: DrawStroke(fx, age); return;
             case Missile.Raised: DrawRaised(fx, age); return;
+            case Missile.Heal: DrawHeal(fx, age); return;
         }
         if (age < fx.Flight) DrawMissile(fx, age);
         else DrawImpact(fx, age - fx.Flight);
@@ -696,10 +697,13 @@ public partial class CombatRenderer
         for (int i = 0; i < u.Count; i++)
         {
             var def = defs[u.Def[i]];
-            if (def.Role != UnitRole.Caster || !def.IsRanged) continue;
-            var look = LookOf(def, u.Owner[i]);
-            if (look.Kind is not (Missile.Orb or Missile.Leaf or Missile.Shade)) continue;
+            // A healer tending gathers the light of its heal; a caster in a fight, of its spell.
+            bool tends = def.Heal > 0 && _units.Tending(u.Id[i]);
+            if (!tends && (def.Role != UnitRole.Caster || !def.IsRanged)) continue;
+            var look = tends ? new Look(Missile.Heal, HealLight) : LookOf(def, u.Owner[i]);
+            if (look.Kind is not (Missile.Orb or Missile.Leaf or Missile.Shade or Missile.Heal)) continue;
             if (!_units.Gathering(u.Id[i], out var tip, out float charge) || charge <= 0.02f || !_fog.Shows(i)) continue;
+            if (tends) _gathered++;
             uint seed = Mix((uint)u.Id[i] * 7919u);
             float size = look.Size, flick = 0.9f + 0.1f * Mathf.Sin(_time * 17f + seed % 9);
             Glow(tip, (0.3f + 0.6f * charge) * bs * size, With(look.Tint, 0.25f * charge), 0f, 2f, 2f);

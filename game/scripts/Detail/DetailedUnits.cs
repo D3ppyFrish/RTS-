@@ -48,6 +48,8 @@ public enum Strike
     Hoe,
     /// <summary>Work: fishing, the rod held out and jigged now and then.</summary>
     Fish,
+    /// <summary>A healer tending the hurt: the staff lifted as the light gathers, then an open hand held out to the one it heals.</summary>
+    Tend,
 }
 
 /// <summary>

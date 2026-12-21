@@ -316,6 +316,7 @@ public partial class DetailedUnits
                 hit = St(-0.70f, 0.34f, -0.55f, 0.10f, -0.50f, -0.20f, 0.50f, 0.40f, 0.44f, 0.13f, 0f, 0.1f);
                 return;
             case Strike.Cast:
+            case Strike.Tend: // a healer with no rig of its own tends as a caster casts
                 ready = St(0.05f, 0.02f, -0.95f, 0.35f, 0.15f, -0.95f, 0.35f, 0.15f, 0.12f);
                 if (stroke % 2 == 0)
                 {

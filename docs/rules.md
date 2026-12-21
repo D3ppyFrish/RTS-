@@ -1951,6 +1951,43 @@ areas, and Orcs who beat a wolf keep it.
     damage). Computer players hunt a barrow only when they have a healer to bring along (`AiPlayer.Huntable`, `Healer`).
   With day and night off (as in AI matches) the wights only guard their barrow and rise again. All numbers are first guesses
   for playtesting.
+- **Bandits waylay the roads** (`BanditTests`; `bandit` in `data/units.json`, `waylay` in its lair, `LairDef.Waylay`/`WaylayDef`,
+  `bandit_hideout` in `data/buildings.json`, `MonsterSystem.Bandits.cs`): one **bandit hideout** for each 512 by 512 blocks of
+  map lies in the forest, at least 72 columns from every city-state and every start (`MonsterSystem.PlaceHideouts`, `HideoutTownGap`, placed after every other lair, its outlaws coming at the first step,
+  so the rest lie where they did and every unit keeps its number), spread like any lair, round a lookout platform of lashed
+  poles hung with green cloaks. **No glade is cleared round it**, so the trees hide it from afar (forests screen sight): it is
+  found by walking into the woods or looking down from high ground. Four **bandits** keep it: hooded outlaws in green
+  cloaks, 90 hit points, quick (6.5), long knives slashing 9 a second, armour 1 on the torso, sight 11, guarding 10 columns
+  with a leash of 16; the hideout takes in a new bandit every 60 seconds while it stands, up to seven, so only **knocking the
+  hideout down clears it**.
+  - **Lying in wait** (`"waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10,
+    "escort": 8, "carry": 40, "strike": 50 }`): from the tenth minute, and three minutes after each ambush ends, a hideout more
+    than four strong with none of it fighting looks at the players' caravans and carts on the move within 160 columns. On each
+    one's straight way from where it is to where it is going it takes the column nearest the hideout, and of those the one
+    nearest the hideout, on dry ground at least 20 columns from every player's building (`MonsterSystem.AmbushSpot`,
+    `AmbushTownGap`): bandits waylay the roads, not the towns. With nothing on the move it looks again 5 seconds later. Four
+    of the newest go there and lie in wait (`WaylayState`). **Lying in wait they are hidden** as a bog horror in its pool is
+    (`MonsterSystem.LyingInWait`, `Hidden`): with fog of war on, players see them only within 3 columns of one of their units,
+    nobody's units go after them on their own from further, and they go for nobody on their own either. The game draws them
+    crouched. A player with a caravan or cart within the range whose unit comes close enough to see them is warned once
+    ("Your scouts spotted 4 bandits lying in wait by the road", `GameEventKind.AmbushSpotted`).
+  - **The ambush**: the first caravan or cart of a player's to come within 10 columns of them is fallen on, **unless it has
+    an escort**: at least as many of its owner's fighting units (not workers, caravans, carts or boats) within 8 columns of it
+    as there are bandits lying in wait. An escorted one is let pass and the bandits stay hidden. Each bandit's first blow out
+    of the ambush lands 50% harder (`MonsterSystem.Spring`), and the owner hears of it ("Bandits ambushed your caravan on the
+    road", `GameEventKind.Ambushed`). From then on the hideout counts as raiding that player (`Lair.RaidPlayer`), so
+    computer players fight the bandits like raiders and hunt the hideout first (see "Raided by monsters").
+  - **Robbing**: each bandit that comes within 2.5 blocks of the caravan or cart takes up to 40 of what it carries and makes
+    for the hideout with it, fighting nobody; the rest cut it down. A caravan robbed bare fetches a new load before it trades
+    again (`EconomySystem.Robbed`). Once it is down, robbed bare, or after 30 seconds, the party goes home; one that waits
+    150 seconds with nothing passing goes home empty-handed, and one that cannot reach its spot in 90 seconds gives it up.
+    Brought home, the goods go on the hideout's **hoard**; **a laden bandit killed on the way pays its load** into its killer's
+    storage nearest it, as the gnolls do.
+  **Whoever knocks the hideout down** gets 100 gold, 60 food and 40 wood and its whole hoard, no ambush comes from it after,
+  and either faction takes up the **bandit chief's hood** from its den (a relic: +20 hit points, +4 damage). Guard the
+  caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
+  test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
+  as they beat any monster, and keep them. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in

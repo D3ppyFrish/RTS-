@@ -26,6 +26,14 @@ public readonly record struct Fallen(long Tick, int Id, int Def, int Owner, Fix6
     bool Ranged, BodyPart? Part, bool Bled);
 
 /// <summary>
+/// One heal by a healer (see <see cref="UnitDef.Heal"/>), kept for a few ticks so the game can draw it: who
+/// healed whom (unit ids) on <see cref="Tick"/>, where each of them stood, the hit points it gave back and
+/// whether it left the healed unit whole. Not part of the game state.
+/// </summary>
+public readonly record struct Healing(long Tick, int Healer, int Target, Fix64 FromX, int FromY, Fix64 FromZ, Fix64 ToX, int ToY, Fix64 ToZ,
+    int Amount, bool Whole);
+
+/// <summary>
 /// Fighting, once per tick after the economy and before pathfinding and movement.
 ///
 /// A soldier that stands still fights the nearest enemy within its sight, or one that hits it; an attack
@@ -165,6 +173,7 @@ public sealed partial class CombatSystem
     private bool _homesFound;
     private readonly List<Shot> _shots = new();
     private readonly List<Fallen> _deaths = new();
+    private readonly List<Healing> _heals = new();
     // Units each player has lost in fights, and enemy units each player's units have killed.
     private readonly List<int> _losses = new();
     private readonly List<int> _kills = new();
@@ -191,6 +200,12 @@ public sealed partial class CombatSystem
 
     /// <summary>The units that died in the last <see cref="DeathTicks"/> ticks, oldest first, for drawing them fall.</summary>
     public IReadOnlyList<Fallen> Deaths => _deaths;
+
+    /// <summary>Ticks a heal stays in <see cref="Heals"/>.</summary>
+    public const int HealingTicks = 10;
+
+    /// <summary>The healers' heals of the last <see cref="HealingTicks"/> ticks, oldest first, for drawing.</summary>
+    public IReadOnlyList<Healing> Heals => _heals;
 
     /// <summary>Units the player has lost in fights.</summary>
     public int Losses(int player) => player >= 0 && player < _losses.Count ? _losses[player] : 0;
@@ -318,6 +333,9 @@ public sealed partial class CombatSystem
         old = 0;
         while (old < _deaths.Count && _deaths[old].Tick <= tick - DeathTicks) old++;
         _deaths.RemoveRange(0, old);
+        old = 0;
+        while (old < _heals.Count && _heals[old].Tick <= tick - HealingTicks) old++;
+        _heals.RemoveRange(0, old);
 
         StepBleeding();
         StepPoison();
@@ -575,7 +593,8 @@ public sealed partial class CombatSystem
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
         if (by >= 0 && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
-        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0)
+        // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
+        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i))
         {
             t = Nearest(i, def);
             if (guarding && t >= 0 && !NearCharge(i, t, RangeOf(i))) t = -1;
@@ -662,7 +681,7 @@ public sealed partial class CombatSystem
                     if (d > s * s || d < closest) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
-                    if (d > Spot2 && (lying || _sim.Monsters.Submerged(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
+                    if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
                     if (smoke && InSmoke(j)) continue;
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
@@ -1618,6 +1637,8 @@ public sealed partial class CombatSystem
             Cure(best); // and the plague (CombatSystem.Plague.cs)
             u.Hp[best] = Math.Min(bestMax, u.Hp[best] + HealGiven(i)); // twice as much with herbs in storage (CombatSystem.Herbs.cs)
             Mend(best, u.Hp[best] - was, u.Hp[best] >= bestMax);
+            _heals.Add(new Healing(tick, u.Id[i], u.Id[best], u.X[i], u.Y[i], u.Z[i], u.X[best], u.Y[best], u.Z[best], u.Hp[best] - was,
+                u.Hp[best] >= bestMax));
         }
     }
 

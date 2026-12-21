@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 using Rts.Sim.World;
 using Xunit;
 
@@ -165,6 +166,39 @@ public class HealingTests
         sim.Run(60 * Tps); // and up to full, never past it
         Assert.Equal(max, Hp(sim, friend));
         Assert.True(Hp(sim, alone) < max);
+    }
+
+    /// <summary>Each heal is noted for a few ticks, so the game can draw it: who healed whom, from where, how much, and whether it left them whole.</summary>
+    [Fact]
+    public void AHealIsNotedForAFewTicksToBeDrawn()
+    {
+        var sim = Flat();
+        var def = sim.Content.Unit("healer");
+        int max = sim.Content.Unit("spearman").MaxHp;
+        int healer = sim.SpawnUnit(0, "healer", 40, 40);
+        int friend = Wounded(sim, 0, "spearman", 43, 40, max - def.Heal - 2);
+        Assert.Empty(sim.Combat.Heals);
+
+        for (int k = 0; k < def.HealTicks && sim.Combat.Heals.Count == 0; k++) sim.Run(1); // up to its first heal
+        var heal = Assert.Single(sim.Combat.Heals);
+        var u = sim.Units;
+        int h = u.IndexOf(healer), f = u.IndexOf(friend);
+        Assert.Equal((sim.Tick - 1, healer, friend, def.Heal, false), (heal.Tick, heal.Healer, heal.Target, heal.Amount, heal.Whole));
+        Assert.Equal((u.X[h], u.Y[h], u.Z[h], u.X[f], u.Y[f], u.Z[f]), (heal.FromX, heal.FromY, heal.FromZ, heal.ToX, heal.ToY, heal.ToZ));
+        Assert.Equal(max - 2, Hp(sim, friend));
+
+        sim.Run(CombatSystem.HealingTicks - 1); // kept a few ticks
+        Assert.Single(sim.Combat.Heals);
+        sim.Run(1); // and then forgotten
+        Assert.Empty(sim.Combat.Heals);
+
+        sim.Run(def.HealTicks - CombatSystem.HealingTicks); // the next heal: only what was still missing, and whole again
+        heal = Assert.Single(sim.Combat.Heals);
+        Assert.Equal((healer, friend, 2, true), (heal.Healer, heal.Target, heal.Amount, heal.Whole));
+        Assert.Equal(max, Hp(sim, friend));
+
+        sim.Run(2 * def.HealTicks); // nobody hurt: no heal, no note
+        Assert.Empty(sim.Combat.Heals);
     }
 
     /// <summary>Issue #42: healers are only trained; matches start with four of every other trained type, as before.</summary>

@@ -159,6 +159,7 @@ public partial class Ambience : Node3D
         _mud = Mathf.MoveToward(_mud, mudTarget, delta * 0.05f);
         _terrain.SetWeather(look.Wind, _wet, _mud);
         _terrain.SetNight(_lighting.Light.Lanterns);
+        _terrain.SetGlowGain(_lighting.GlowGain);
         _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy);
 
         var wind = new Vector3(WindTo.X, 0, WindTo.Y);
@@ -494,16 +495,20 @@ public partial class Ambience : Node3D
     private void UpdateFireLights(float dark)
     {
         var focus = _rig.GlobalPosition;
+        // On the full renderer lava throws its glow further up the rock round it.
+        bool hot = _lighting.GlowGain > 1f;
         _nearFires.Clear();
         if (dark > 0.02f)
         {
+            // A torch's or a fire pit's light hangs over its flame: where lamps cast shadows (see WorldLighting's
+            // lamps), what holds the fire then shades only the ground right under it, not the whole town.
             foreach (var (at, size, seed) in _fires)
-                _nearFires.Add((at.DistanceSquaredTo(focus), at + new Vector3(0, 0.25f, 0), size > 0.6f ? 6.5f : 5.2f, seed, false));
+                _nearFires.Add((at.DistanceSquaredTo(focus), at + new Vector3(0, size > 0.9f ? 0.25f : 0.7f, 0), size > 0.6f ? 6.5f : 5.2f, seed, false));
             foreach (var at in _lava)
             {
                 float d = at.DistanceSquaredTo(focus);
                 if (d < 120f * 120f && _fog.Sees((int)(at.X / Bs), (int)(at.Z / Bs)))
-                    _nearFires.Add((d, at, (Lights.LavaLight + 2) * Bs * 2f, at.X * 0.37f % 1f, true));
+                    _nearFires.Add((d, at + new Vector3(0, hot ? 0.5f : 0f, 0), (Lights.LavaLight + 2) * Bs * (hot ? 3f : 2f), at.X * 0.37f % 1f, true));
             }
             _nearFires.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         }
@@ -520,7 +525,9 @@ public partial class Ambience : Node3D
                 ? 0.9f + 0.1f * Mathf.Sin(t * 1.3f + f.Seed * 20f)
                 : 0.8f + 0.12f * Mathf.Sin(t * 13f + f.Seed * 40f) + 0.08f * Mathf.Sin(t * 7.3f + f.Seed * 9f);
             l.LightColor = f.Lava ? new Color(1f, 0.38f, 0.12f) : new Color(1f, 0.58f, 0.24f);
-            l.LightEnergy = (f.Lava ? 1.3f : 1.8f) * dark * flicker;
+            // On the full renderer, where the lamps cast shadows and much of a fire's light is stopped by what stands
+            // round it, fires burn brighter, a fire pit more than a torch.
+            l.LightEnergy = (f.Lava ? hot ? 2.6f : 1.3f : !hot ? 1.8f : f.Range > 6f ? 3f : 2.4f) * dark * flicker;
         }
     }
 

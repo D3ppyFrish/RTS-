@@ -225,6 +225,9 @@ blood the way it went (chips off a thing of stone) and one stopped by a shield t
 flashes light the ground and the units round them for a moment. Seen close up, an archer takes each arrow
 from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
 goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
+A healer with someone to tend turns to them and lifts its staff, light gathering at its head; the heal crosses to
+them as a soft green light, a ring opens on the ground under them and motes wind up round them, with a wink of
+gold over the head of one left whole again and a soft chime.
 Work shows as it is done, on the workers
 near enough to be drawn moving: an axe sends pale splinters and bark flying out of the trunk and shakes leaves
 down out of the crown, and leaves its cut in the tree: a notch of pale wood on the side the worker stands, that
@@ -241,7 +244,7 @@ look with its pack around it, so you can tell from afar what lives there: the wo
 muddy wallow under a lean-to of roots, the stone giant's ring of standing stones, the bog horrors' reedy
 hummock with its green lantern, the giant crabs' sandbank of molted shells, the cave crawlers' egg sacs, the
 cave wyrm's crystal mound, the shade stalkers' glowing blighted spires, and round the spiders' and hornets'
-totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. Pirate coves on the coast are a driftwood lookout under a black flag, with a beached rowboat, a driftwood fire and their pickings round it, and their black-sailed sloop at its mooring; when the sloop makes for your shore, an alert says how many pirates are aboard. A city-state's town is four stone huts around a market, whose banner takes its ally's
+totems, silk-wrapped prey or dead stumps and chewed paper, and round the gnolls' war totem of hides and a hyena's skull, lean-tos, a bone-strewn fire pit and heaps of stolen sacks and timber. When a gnoll camp sends a raid at your town, an alert says how many are coming. Pirate coves on the coast are a driftwood lookout under a black flag, with a beached rowboat, a driftwood fire and their pickings round it, and their black-sailed sloop at its mooring; when the sloop makes for your shore, an alert says how many pirates are aboard. Bandit hideouts are a lookout platform of poles and green cloaks hidden under the forest's trees; their bandits crouch by the roads your caravans and carts use, unseen until you are close. Alerts say when your scouts spot them lying in wait and when they ambush a caravan; send four soldiers with a caravan and they let it pass, and the unit panel says what a bandit is doing (lying in wait, robbing a caravan, running for the hideout with stolen goods). A city-state's town is four stone huts around a market, whose banner takes its ally's
 colour (pale while it has none).
 
 Day, night and weather (on unless switched off on the start screen; see
@@ -252,7 +255,10 @@ and the night is lit by a cool blue moon and stars, with a lantern glowing at th
 you can see, flames on torches and campfires, and lava glowing in the hills. A thin haze lies on the land,
 thicker in the morning, at dusk and at night: look out across the land toward a low sun and its light stands in
 shafts between the trees, and the lanterns and fires of a town glow in it at night (with the Lighting option
-at Medium or above, see Options). A pixel sun hangs in the
+at Medium or above, see Options). With it there too, the lamps nearest where you look cast shadows: soldiers
+round a campfire throw long shadows across the grass, a wall shuts a torch's light off from the ground behind it,
+a fireball lights one side of whatever it passes, and a flash of lightning in a storm throws every tree's shadow
+for an instant. A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
@@ -273,7 +279,7 @@ the Dusk Staff), or, as the Orcs, with fighters to hack it down.
 starts, so there are no sound files. You hear what you can see, from where it happens: sounds pan left and
 right with the camera and fade the further off they are and the higher you zoom out. Blades clash, spears
 stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
-fall from murder holes. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
+fall from murder holes, and a heal lands with a soft chime. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
 hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
 thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
@@ -315,9 +321,12 @@ user://). The match goes on behind the panel.
     beside it, lava, crystal and lit windows light what is round them), and the sky's light no longer lies flat
     on everything, so it is dim under the trees, under roofs and in caves. It follows the land as it changes: a
     moment after a wall goes up, a wood comes down or a tunnel is dug, the light is as it should be there.
-  - *Ultra* traces it finer and steadier, for a strong graphics card.
+    The 8 lamps that matter most to the picture (lanterns, torches, campfires, lava, the flashes of spells and
+    blasts: the strong ones near where you look) cast shadows.
+  - *Ultra* traces it finer and steadier, for a strong graphics card, and 12 lamps cast shadows.
   - *Medium* has no traced light, but keeps the light in the air (the sun's shafts through the morning haze, the
-    glow of lanterns and fires in it) and the light that bleeds between things close together.
+    glow of lanterns and fires in it), the light that bleeds between things close together, and the shadows of
+    4 lamps.
   - *Low* is the plain look: the sun's shadows, soft shading in corners and glow.
 
   Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs

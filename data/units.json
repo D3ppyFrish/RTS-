@@ -771,5 +771,21 @@
     "lair": { "lore": "The last words of the rite are said and the cold goes out of the air. Under the capstone the barrow is only an old grave again: a chieftain's bones on a bier of rotted oak, and round him the grave goods his people buried with him, bronze and gold green with age. In his folded hands lies a sword that has not rusted.",
       "pack": 4, "guard": 10, "leash": 16, "grow": 60, "growTo": 6, "reward": { "gold": 150, "iron": 40 }, "biome": "grassland", "count": 1,
       "barrow": { "first": 600, "range": 160, "rite": 20 },
-      "prizes": { "orcs": { "relic": "barrow_blade" }, "settlers": { "relic": "barrow_blade" } } } }
+      "prizes": { "orcs": { "relic": "barrow_blade" }, "settlers": { "relic": "barrow_blade" } } } },
+
+  // Bandits: outlaws whose hideout lies hidden under the trees of the forest (no glade round it). From the tenth minute,
+  // three minutes after each ambush, a hideout more than four strong sends four to lie in wait, hidden, by the road of a
+  // player's caravan or cart within "range" of it. The first caravan or cart within "spring" of them with fewer than four
+  // fighting units of its owner's within "escort" of it is fallen on (first blows "strike" percent harder); each bandit that
+  // reaches it takes up to "carry" of its load home to the hoard. Knocking the hideout down ends the ambushes and pays
+  // the hoard. First guesses for playtesting.
+  { "id": "bandit", "name": "Bandit", "role": "monster",
+    "description": "A hooded outlaw in a green cloak with a scarf over the face and a long knife, living in hideouts hidden deep in the forests. From the tenth minute bandits lie in wait by the roads your caravans and carts travel, unseen until you are close, and fall on the first that passes without a strong escort: each grabs what it can carry and runs for the hideout. Send four soldiers with a caravan and they let it pass. Kill a laden bandit to get its load back; find the hideout under the trees and knock it down to end the ambushes and take back all it hoarded.",
+    "speed": 6.5, "hp": 90, "model": "bandit", "damage": 9, "attackTime": 1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "torso": 1 },
+    "lair": { "lore": "The hideout's lookout platform comes down in a crash of branches and the last of the outlaws melt away into the trees. Under the canopy is a camp of brush shelters round a smokeless fire, and stacked in a dug-out store behind them is the take of a hundred ambushes: bolts of cloth, sacks of grain, crates still stamped with the marks of the towns they were bound for, and a strongbox of coin. Hung on a peg above it is the bandit chief's hood.",
+      "pack": 4, "guard": 10, "leash": 16, "reward": { "gold": 100, "food": 60, "wood": 40 }, "biome": "forest", "count": 1, "totem": "bandit_hideout",
+      "grow": 60, "growTo": 7,
+      "waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10, "escort": 8, "carry": 40, "strike": 50 },
+      "prizes": { "orcs": { "relic": "bandit_hood" }, "settlers": { "relic": "bandit_hood" } } } }
 ]
