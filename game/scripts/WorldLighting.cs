@@ -54,6 +54,8 @@ public partial class WorldLighting : Node3D
     public DayCycle.WeatherLook Look { get; private set; }
     /// <summary>A flash of lightning, 0 to 1, set by <see cref="Ambience"/> in a storm.</summary>
     public float Flash { get; set; }
+    /// <summary>A flash held for a scripted run to look at (the <c>flash</c> step), or null.</summary>
+    public float? FlashHeld { get; set; }
     /// <summary>The light this frame, after the weather.</summary>
     public DayCycle.Light Light { get; private set; }
 
@@ -210,7 +212,8 @@ public partial class WorldLighting : Node3D
         PlaceDisc(light);
 
         _env.AmbientLightColor = light.Ambient;
-        _env.AmbientLightEnergy = light.AmbientEnergy + Flash * 2.5f;
+        _env.AmbientLightEnergy = light.AmbientEnergy;
+        Lightning(light);
         _env.FogLightColor = light.Haze;
         // Rain and fog close the distance in.
         _env.FogDensity = 0.0011f + 0.004f * Look.Mist + 0.0025f * Look.Rain;
@@ -233,8 +236,29 @@ public partial class WorldLighting : Node3D
         UpdateAir(light);
         UpdateLanterns(light.Lanterns);
         double delta = GetProcessDeltaTime();
+        UpdateLamps((float)delta);
         KeepTraceFresh(delta, light);
         WatchFrameRate(delta);
+    }
+
+    /// <summary>
+    /// A flash of lightning (<see cref="Flash"/>) lights the land as the sun or moon does, only stark and cold: it
+    /// comes down the same way, so every tree and wall throws its shadow for the instant of the flash. With the
+    /// sun's shadows turned off it is the plain white flash it used to be.
+    /// </summary>
+    private void Lightning(DayCycle.Light light)
+    {
+        float flash = FlashHeld ?? Flash;
+        if (flash <= 0f) return;
+        if (!_sun.ShadowEnabled)
+        {
+            _env.AmbientLightEnergy += flash * 2.5f;
+            return;
+        }
+        _sun.LightColor = light.Sun.Lerp(new Color(0.8f, 0.87f, 1f), Mathf.Min(1f, flash * 1.5f));
+        _sun.LightEnergy += flash * 2.4f;
+        _sun.ShadowOpacity = Mathf.Max(_sun.ShadowOpacity, 0.92f);
+        _env.AmbientLightEnergy += flash * 0.7f;
     }
 
     /// <summary>How far into an eclipse (an omen of the waking) the sky is: 0 not at all, 1 the sun wholly dark.</summary>
@@ -367,13 +391,16 @@ public partial class WorldLighting : Node3D
         _lanternMaterial.AlbedoColor = new Color(1f, 0.75f, 0.4f) * (0.5f + 3.5f * glow);
 
         float range = LanternLightRange * LanternLightRange;
+        float now = Time.GetTicksMsec() / 1000f;
         for (int i = 0; i < _lights.Count; i++)
         {
             var l = _lights[i];
             l.Visible = i < _doors.Count && _doors[i].Distance < range;
             if (!l.Visible) continue;
             l.Position = _doors[i].At + new Vector3(0, 0, 0.3f);
-            l.LightEnergy = 1.6f * glow;
+            // A lantern's flame is steadier than a torch's, but it breathes.
+            float seed = _doors[i].At.X * 1.7f + _doors[i].At.Z * 2.3f;
+            l.LightEnergy = 1.6f * glow * (0.93f + 0.05f * Mathf.Sin(now * 7.1f + seed) + 0.03f * Mathf.Sin(now * 12.7f + seed * 1.9f));
             l.OmniRange = _doors[i].Range;
         }
     }

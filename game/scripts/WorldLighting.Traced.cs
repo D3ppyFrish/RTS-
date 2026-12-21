@@ -42,13 +42,16 @@ public partial class WorldLighting
         _sim.World.BlockChanged += OnBlockChanged;
         var tree = GetTree();
         tree.NodeAdded += KeepOutOfTrace;
+        tree.NodeAdded += NoteLamp;
         foreach (var node in GetParent().FindChildren("*", "GeometryInstance3D", true, false)) KeepOutOfTrace(node);
     }
 
     private void StopWatching()
     {
         if (_sim != null) _sim.World.BlockChanged -= OnBlockChanged;
-        if (IsInsideTree()) GetTree().NodeAdded -= KeepOutOfTrace;
+        if (!IsInsideTree()) return;
+        GetTree().NodeAdded -= KeepOutOfTrace;
+        GetTree().NodeAdded -= NoteLamp;
     }
 
     /// <summary>Only the land casts traced light: anything else drawn is lit by it and left out of its field.</summary>

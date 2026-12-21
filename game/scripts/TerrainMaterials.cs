@@ -51,6 +51,7 @@ uniform float wind = 0.2;
 uniform float wet = 0.0;
 uniform float mud = 0.0;
 uniform float night_glow = 0.0;
+uniform float glow_gain = 1.0;
 uniform float low_poly = 0.0;
 varying vec3 v_world;
 bool is_leaf(float mark) { return mark > 0.25 && mark < 0.5; }
@@ -117,13 +118,13 @@ vec3 block_glow(vec3 c, float mark) {
         float flow = sin(p.x * 2.3 + sin(p.y * 1.9 + TIME * 0.5) * 2.0 + TIME * 0.7);
         flow += sin(p.y * 2.1 - sin(p.x * 1.6 - TIME * 0.35) * 2.0 - TIME * 0.4);
         float crust = smoothstep(1.1, 1.8, abs(flow));
-        return linear_of(c) * mix(0.95, 0.2, crust);
+        return linear_of(c) * mix(0.95, 0.2, crust) * glow_gain;
     }
     // Windows: dark glass by day, warm lamplight from inside by night.
     if (mark > 0.66) return vec3(1.0, 0.5, 0.17) * 3.2 * night_glow;
     // Crystal pulses slowly.
     float pulse = 0.85 + 0.15 * sin(TIME * 1.4 + v_world.x * 0.7 + v_world.z * 0.5);
-    return linear_of(c) * 2.2 * pulse;
+    return linear_of(c) * 2.2 * pulse * mix(1.0, glow_gain, 0.5);
 }
 ";
 
@@ -410,7 +411,19 @@ void fragment() {
         Piece.SetShaderParameter("night_glow", glow);
     }
 
-    private float _night = -1f;
+    /// <summary>
+    /// How much brighter than drawn lava glows, and crystal by half as much: 1 on the compatibility renderer, more on
+    /// the full one, where what is brighter than white blooms and, with traced light, lights the rock round it.
+    /// </summary>
+    public void SetGlowGain(float gain)
+    {
+        if (Mathf.IsEqualApprox(gain, _glowGain)) return;
+        _glowGain = gain;
+        Opaque.SetShaderParameter("glow_gain", gain);
+        Piece.SetShaderParameter("glow_gain", gain);
+    }
+
+    private float _night = -1f, _glowGain = 1f;
     private float _wind = -1f, _wet = -1f, _mud = -1f;
     private readonly System.Collections.Generic.List<ShaderMaterial> _tracked = new();
 
@@ -431,6 +444,7 @@ void fragment() {
             Opaque.SetShaderParameter("mud", _mud);
         }
         if (_night >= 0) Opaque.SetShaderParameter("night_glow", _night);
+        Opaque.SetShaderParameter("glow_gain", _glowGain);
         Opaque.SetShaderParameter("low_poly", _lowPoly ? 1f : 0f);
         if (_canopy != null) SetCanopy(_canopy, _canopyOrigin);
         float y = sliceY ?? 100000f;

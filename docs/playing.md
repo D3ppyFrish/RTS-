@@ -255,7 +255,10 @@ and the night is lit by a cool blue moon and stars, with a lantern glowing at th
 you can see, flames on torches and campfires, and lava glowing in the hills. A thin haze lies on the land,
 thicker in the morning, at dusk and at night: look out across the land toward a low sun and its light stands in
 shafts between the trees, and the lanterns and fires of a town glow in it at night (with the Lighting option
-at Medium or above, see Options). A pixel sun hangs in the
+at Medium or above, see Options). With it there too, the lamps nearest where you look cast shadows: soldiers
+round a campfire throw long shadows across the grass, a wall shuts a torch's light off from the ground behind it,
+a fireball lights one side of whatever it passes, and a flash of lightning in a storm throws every tree's shadow
+for an instant. A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
@@ -318,9 +321,12 @@ user://). The match goes on behind the panel.
     beside it, lava, crystal and lit windows light what is round them), and the sky's light no longer lies flat
     on everything, so it is dim under the trees, under roofs and in caves. It follows the land as it changes: a
     moment after a wall goes up, a wood comes down or a tunnel is dug, the light is as it should be there.
-  - *Ultra* traces it finer and steadier, for a strong graphics card.
+    The 8 lamps that matter most to the picture (lanterns, torches, campfires, lava, the flashes of spells and
+    blasts: the strong ones near where you look) cast shadows.
+  - *Ultra* traces it finer and steadier, for a strong graphics card, and 12 lamps cast shadows.
   - *Medium* has no traced light, but keeps the light in the air (the sun's shafts through the morning haze, the
-    glow of lanterns and fires in it) and the light that bleeds between things close together.
+    glow of lanterns and fires in it), the light that bleeds between things close together, and the shadows of
+    4 lamps.
   - *Low* is the plain look: the sun's shadows, soft shading in corners and glow.
 
   Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
