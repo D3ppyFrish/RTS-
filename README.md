@@ -725,8 +725,18 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `scripts/meshy-lowpoly.py` with `NOTEAM=1`, so a wild beast's red eyes are not taken for an owner's colour, and
   `WARM` to keep orange coats from reading red): the gnoll (cut into limbs, so its flail swings), wolf, wild boar, red
   deer, giant spider, giant hornet (made from its lowest point up and drawn 11 voxels over the ground, `Low(lift:)`),
-  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute. The cave wyrm, blight horror and
-  dusk warden keep their sculpted voxels.
+  giant crab, cave crawler, bog horror, shade stalker, blight hound and blight brute.
+  Every unit with no Meshy model is low-poly too, made from its voxels by `python3 scripts/voxel-lowpoly.py --all`
+  (or `NAME ...`): the voxels smoothed a little (taken twice as fine for a model under 120 voxels, so faces keep their
+  edges), their surface taken and cut down to about 4000 faceted triangles, painted from a palette of 16 of the model's
+  own colours, the owner's magenta and the lit colours kept (each lit speck keeps at least its nearest triangle). The
+  voxel copy (`game/models/lowpoly/NAME.vox.gz`) stays as it is, cut into limbs as before and drawn far away; `MODELS`
+  in the script lists what each needs (lit colours, glowing boxes, triangles, smoothing). These are the pirate, the
+  city-states' twelve troops, the delver, the catapult and battering ram, the caravan, pack pony and cart, the cave
+  wyrm, blight horror, dusk warden, stone giant and the hydra (`scripts/restyle/boxmodels.py` reads its boxes out of
+  `UnitModels.cs` into a voxel copy four times finer first). The werewolf is the low-poly gnoll made over by
+  `scripts/restyle/werewolf.py` (a third as tall again, the flail gone, grey fur, a dark mane, lit silver eyes) and
+  rigged as the gnoll is. Run `voxel-lowpoly.py` again whenever one of those voxel copies is made again.
   The siege engines (every faction's catapult and battering ram) come from `scripts/restyle/siege.py`, sculpted at the
   Meshy scale with the same Painter: planked timbers with grain, iron-shod spoked wheels, rope and riveted iron; the
   catapult's arm drawn back in its torsion bundle with a stone in the cup and spares in a crate, the ram's iron-headed

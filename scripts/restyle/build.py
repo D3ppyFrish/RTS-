@@ -411,6 +411,9 @@ if __name__ == '__main__':
     built = []
     for n in names:
         m = BUILD[n]()
-        m.save(M + n + '.vox.gz')
+        # Models made low-poly from their voxels (scripts/voxel-lowpoly.py) keep the voxel copy beside the meshes: run
+        # voxel-lowpoly.py on them again after.
+        low = M + 'lowpoly' + os.sep + n + '.vox.gz'
+        m.save(low if os.path.exists(low) else M + n + '.vox.gz')
         built.append((n, m))
     kb.sheet(built, os.environ.get('PREVIEW', '/tmp/restyle-preview.png'), sides=('front', 'left', 'back'), scale=5)

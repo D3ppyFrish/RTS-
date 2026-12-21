@@ -332,7 +332,7 @@ def giant_rider():
     """Sawyer's Meshy stone giant, beaten and saddled: a blood-red hide cloth across its upper back with a bone-studded
     hem, iron chains hung from its shoulders, a red rag about its brow, and the Orcs' spearman perched behind its
     head, goading it with his spear."""
-    m = kb.Model(M + 'stone_giant.vox.gz').grow(ny1=62, nz0=4)
+    m = kb.Model(M + 'lowpoly/stone_giant.vox.gz').grow(ny1=62, nz0=4)
     X, Y, Z = m.shape
     P = Painter(m, 53)
     xs, ys, zs = np.indices(m.shape)
