@@ -1502,6 +1502,36 @@ give, right after automation each tick, so a replay gives the same orders again.
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and
     only on soldiers with nothing to do (and the whole army when the breach changes). All numbers are first guesses.
+- **Adapting to the enemy** (`ArmySystem.Tactics.cs`, `ArmyTacticsTests`): once a second an army going about a goal reads the
+  enemy soldiers and monsters the player sees within 20 columns of its main body (`ReadEnemy`; wild monsters count here, beaten
+  and running units, workers, caravans and wild game do not), weighing each by `Power`, against its own main body, and picks the
+  tactics that suit (`Army.Tactics`, several at once). Each acts only through commands a player could give, and the soldiers it
+  gives orders to are left alone by the goal that step:
+  - *Spread out* (`Spread`): area attackers (anything with splash, bar keg bombers: mages, catapults, giants, the hydra) are at
+    least 20% of the enemy weight (`SpreadPercent`). Its marches send each soldier to its own place of the line, 3 columns from
+    the next and between ranks (`SpreadGap`, `MarchSpread`) instead of shoulder to shoulder; it spreads out at once when it
+    starts.
+  - *Brace for the charge* (`Brace`): riders are at least 30% of the enemy (`BracePercent`), one within 20 columns is charging
+    it (fighting one of the player's units or bound for its main body), none has yet struck home within 4 columns
+    (`BraceNear`), the army is not already at grips (half its main body fighting a foe within 4) and is not mostly riders
+    itself. It stops: its main body but its riders forms a line where it stands facing the riders, and once they are within 10
+    columns (`WallRadius`) those that can lock shields do. It holds until the riders strike home or turn away, then lowers the
+    shields it raised and takes up its goal again.
+  - *Hunt casters and engines* (`Hunt`): the enemy has casters, healers or siege engines in sight and the army has riders; each
+    rider not already on one attacks the nearest.
+  - *Rush the archers* (`Rush`, not while bracing): the enemy is at least 60% ranged (`RushPercent`) and the army at least 50%
+    melee (`RushMeleePercent`). Its soldiers not yet at grips attack-move straight at the archers' middle, loose (spread out if
+    it is spreading), and when it starts they beat war drums and set off on a forced march if they have them ready.
+  - *Keep away* (`Kite`): the enemy is at least 60% melee slower than the army's slowest archer (`KitePercent`) and archers are
+    at least 30% of the army (`KiteRangedPercent`). An archer such a foe comes within 5 columns of (`KiteRadius`) steps 5
+    columns straight away from it (`KiteBack`), then shoots again.
+  - *Gang up* (`GangUp`): one foe is at least 40% of the enemy weight (`BigPercent`) with at least 4 times the army's average
+    hit points (`BigHpTimes`): every soldier of the main body not hunting attacks it (`Army.BigFoe`).
+  - Breaking into a walled town under its siege plan it does not rush, brace or keep away. An army called to charge does not
+    brace or keep away. An army standing down (no goal) does not adapt, as it does not read the battle.
+  - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
+    on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
+    fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -1921,6 +1951,43 @@ areas, and Orcs who beat a wolf keep it.
     damage). Computer players hunt a barrow only when they have a healer to bring along (`AiPlayer.Huntable`, `Healer`).
   With day and night off (as in AI matches) the wights only guard their barrow and rise again. All numbers are first guesses
   for playtesting.
+- **Bandits waylay the roads** (`BanditTests`; `bandit` in `data/units.json`, `waylay` in its lair, `LairDef.Waylay`/`WaylayDef`,
+  `bandit_hideout` in `data/buildings.json`, `MonsterSystem.Bandits.cs`): one **bandit hideout** for each 512 by 512 blocks of
+  map lies in the forest, at least 72 columns from every city-state and every start (`MonsterSystem.PlaceHideouts`, `HideoutTownGap`, placed after every other lair, its outlaws coming at the first step,
+  so the rest lie where they did and every unit keeps its number), spread like any lair, round a lookout platform of lashed
+  poles hung with green cloaks. **No glade is cleared round it**, so the trees hide it from afar (forests screen sight): it is
+  found by walking into the woods or looking down from high ground. Four **bandits** keep it: hooded outlaws in green
+  cloaks, 90 hit points, quick (6.5), long knives slashing 9 a second, armour 1 on the torso, sight 11, guarding 10 columns
+  with a leash of 16; the hideout takes in a new bandit every 60 seconds while it stands, up to seven, so only **knocking the
+  hideout down clears it**.
+  - **Lying in wait** (`"waylay": { "first": 600, "every": 180, "party": 4, "range": 160, "wait": 150, "spring": 10,
+    "escort": 8, "carry": 40, "strike": 50 }`): from the tenth minute, and three minutes after each ambush ends, a hideout more
+    than four strong with none of it fighting looks at the players' caravans and carts on the move within 160 columns. On each
+    one's straight way from where it is to where it is going it takes the column nearest the hideout, and of those the one
+    nearest the hideout, on dry ground at least 20 columns from every player's building (`MonsterSystem.AmbushSpot`,
+    `AmbushTownGap`): bandits waylay the roads, not the towns. With nothing on the move it looks again 5 seconds later. Four
+    of the newest go there and lie in wait (`WaylayState`). **Lying in wait they are hidden** as a bog horror in its pool is
+    (`MonsterSystem.LyingInWait`, `Hidden`): with fog of war on, players see them only within 3 columns of one of their units,
+    nobody's units go after them on their own from further, and they go for nobody on their own either. The game draws them
+    crouched. A player with a caravan or cart within the range whose unit comes close enough to see them is warned once
+    ("Your scouts spotted 4 bandits lying in wait by the road", `GameEventKind.AmbushSpotted`).
+  - **The ambush**: the first caravan or cart of a player's to come within 10 columns of them is fallen on, **unless it has
+    an escort**: at least as many of its owner's fighting units (not workers, caravans, carts or boats) within 8 columns of it
+    as there are bandits lying in wait. An escorted one is let pass and the bandits stay hidden. Each bandit's first blow out
+    of the ambush lands 50% harder (`MonsterSystem.Spring`), and the owner hears of it ("Bandits ambushed your caravan on the
+    road", `GameEventKind.Ambushed`). From then on the hideout counts as raiding that player (`Lair.RaidPlayer`), so
+    computer players fight the bandits like raiders and hunt the hideout first (see "Raided by monsters").
+  - **Robbing**: each bandit that comes within 2.5 blocks of the caravan or cart takes up to 40 of what it carries and makes
+    for the hideout with it, fighting nobody; the rest cut it down. A caravan robbed bare fetches a new load before it trades
+    again (`EconomySystem.Robbed`). Once it is down, robbed bare, or after 30 seconds, the party goes home; one that waits
+    150 seconds with nothing passing goes home empty-handed, and one that cannot reach its spot in 90 seconds gives it up.
+    Brought home, the goods go on the hideout's **hoard**; **a laden bandit killed on the way pays its load** into its killer's
+    storage nearest it, as the gnolls do.
+  **Whoever knocks the hideout down** gets 100 gold, 60 food and 40 wood and its whole hoard, no ambush comes from it after,
+  and either faction takes up the **bandit chief's hood** from its den (a relic: +20 hit points, +4 damage). Guard the
+  caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
+  test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
+  as they beat any monster, and keep them. All numbers are first guesses for playtesting.
 - **The hydra roams the map** (`HydraTests`; `hydra` in `data/units.json`, `rampage` in its lair, `LairDef.Rampage`,
   `RampageDef`, `MonsterSystem.Rampage.cs`): the map's roaming boss. **One hydra lives on every map** big enough for a
   swamp lair (`MonsterSystem.PlaceRoamers`, placed after every other lair so the rest lie where they did), in a wallow in

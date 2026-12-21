@@ -960,6 +960,12 @@ public static class UiIcons
             "..........kk", ".........ksk", "........kslk", ".......ksuk.", "......kslk..", ".....kulk...",
             "..k.kslk....", ".kgkslk.....", "..kggk......", ".kgkkgk.....", "kgk..kgk....", ".k....k.....",
         },
+        // The bandit chief's hood: a green hood with a dark opening, a long knife crossed behind it.
+        ["bandit_hood"] = new[]
+        {
+            "..........k.", ".........ksk", "...kkkk.kslk", "..kGggGkslk.", ".kGgggGkslk.", ".kGkkkkGlk..",
+            ".kGkcckGk...", ".kGkcckGk...", "kGGkkkkGGk..", "kGgggggGGkk.", "kGGGGGGGGkBk", ".kkkkkkkkk.k",
+        },
         // The queen's sting: a long black and amber sting, a bead of venom at its tip.
         ["queens_sting"] = new[]
         {

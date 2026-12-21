@@ -198,6 +198,18 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its unit type, <see cref="GameEvent.Detail"/> its new rank.
     /// </summary>
     UnitPromoted,
+    /// <summary>
+    /// Bandits lying in wait fell on the player's caravan or cart (see <see cref="Units.MonsterSystem"/>, bandits). (x, y, z)
+    /// is where it was, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the bandits' unit type and
+    /// <see cref="GameEvent.Detail"/> the caravan's or cart's unit type.
+    /// </summary>
+    Ambushed,
+    /// <summary>
+    /// The player's units spotted a party of bandits lying in wait by a road. (x, y, z) is where it lies,
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the bandits' unit type and
+    /// <see cref="GameEvent.Detail"/> how many lie there.
+    /// </summary>
+    AmbushSpotted,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -421,6 +433,17 @@ public sealed partial class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>The lair's bandits fell on the player's caravan or cart, unit c.</summary>
+    internal void Ambushed(int player, int c, Units.Lair lair, int count)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.Ambushed, u.X[c].FloorToInt(), u.Y[c], u.Z[c].FloorToInt(), lair.Id, lair.Monster.Index, u.Def[c]);
+    }
+
+    /// <summary>The player's units spotted <paramref name="count"/> of the lair's bandits lying in wait.</summary>
+    internal void AmbushSpotted(int player, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.AmbushSpotted, lair.WaylayX, lair.WaylayY, lair.WaylayZ, lair.Id, lair.Monster.Index, count);
 
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>

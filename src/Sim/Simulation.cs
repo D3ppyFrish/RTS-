@@ -419,7 +419,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) and the barrows (<see cref="MonsterSystem.PlaceBarrows"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) and the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -434,6 +434,7 @@ public sealed class Simulation
             Monsters.PlaceRoamers();
             Monsters.PlaceCoves();
             Monsters.PlaceBarrows();
+            Monsters.PlaceHideouts();
         }
         return towns;
     }
@@ -672,6 +673,7 @@ public sealed class Simulation
             case ArmyStrengthCommand ak: Armies.Apply(ak); break;
             case ArmySenseCommand ase: Armies.Apply(ase); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
+            case ArmyTacticsCommand atc: Armies.Apply(atc); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;
