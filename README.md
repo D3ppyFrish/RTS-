@@ -551,6 +551,16 @@ material so fog, the height slice and lamplight work on it; `--dressing=off` lea
 `dressed`, `dressing_tris` and `scaffolds`. Building windows count only the sides open to the outside, so room
 walls get their windows.
 
+Some kinds of building have a sculpted model in place of their blocks (`BuildingModels.cs`, models in
+`game/models/buildings/*.msh.gz` made in Blender by `scripts/restyle/buildings.py`, run with
+`python3 scripts/restyle/buildings.py [NAME ...]` after `pip install bpy`): the house (a storybook cottage, its
+thatch laid in courses), the barracks (a log hall under slates, a shield and crossed swords over the door), the town
+hall (stone below, half-timbering above, a clock and bell tower with a spire) and the storehouse (a plank barn with
+a hoist). A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
+`BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
+down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
+`--models=off` keeps every building in blocks; `print` gives `modelled`.
+
 ### Detail prototype
 
 A prototype of finer buildings and units, to see how close the game can get to the moodboard's
