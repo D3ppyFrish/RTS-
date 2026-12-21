@@ -50,7 +50,51 @@ public partial class FallingRenderer : Node3D
     private int _crumbs;
     private readonly Dictionary<Node3D, int> _crumbSizes = new();
     private readonly Dictionary<int, Piece> _pieces = new();
-    private readonly Dictionary<int, MeshInstance3D> _trees = new();
+    private readonly Dictionary<int, Tree> _trees = new();
+    private readonly List<Stump> _stumps = new();
+
+    /// <summary>
+    /// A falling tree as drawn: its node and, if an axe brought it down, the cut it broke at, its trunk's half-width
+    /// there (blocks) and whether the last of the wood has torn yet.
+    /// </summary>
+    private sealed class Tree
+    {
+        public MeshInstance3D Node = null!;
+        public TreeCuts.Notch? Cut;
+        public float Reach;
+        public bool Torn;
+    }
+
+    /// <summary>
+    /// The stump a felled tree left: its node, the lowest level of its trunk, its cut and the tick the tree went
+    /// over; and once something is put where it stands, how long it has left (see <see cref="Lingers"/>).
+    /// </summary>
+    private sealed class Stump
+    {
+        public MeshInstance3D Node = null!;
+        public int Low;
+        public TreeCuts.Notch Cut = null!;
+        public long Since;
+        public float Left = -1f;
+        public int Frames;
+    }
+
+    /// <summary>
+    /// How long a tree that has landed, and a stump its logs landed on, are still drawn (seconds, and frames at
+    /// least): the logs are drawn by their chunk, which is drawn again a frame or a few after they land, and for
+    /// that long there would be nothing where the tree came down. The dust of the landing goes up over the change.
+    /// </summary>
+    private const float Lingers = 0.1f;
+    private const int LingerFrames = 3;
+
+    /// <summary>Trees that have landed, drawn a moment longer where they came down.</summary>
+    private readonly List<(MeshInstance3D Node, float Left, int Frames)> _landed = new();
+
+    /// <summary>How long a stump stands once its tree is down, and how long it takes to sink into the ground after (seconds of the match).</summary>
+    private const float StumpStands = 8f, StumpSinks = 2.5f;
+
+    /// <summary>How far over a felled tree is (0 to 1 of its fall) when the last of the wood tears and its butt drops off the stump.</summary>
+    private const float TearsAt = 0.7f;
 
     /// <summary>
     /// A falling piece as drawn: its node, its centre (blocks), the way it tips, the colours of its chips (of
@@ -124,7 +168,7 @@ public partial class FallingRenderer : Node3D
     /// </summary>
     public void UpdateFrame(float alpha, float delta, float pace = 1f)
     {
-        UpdateTrees(alpha);
+        UpdateTrees(alpha, delta);
         _live.Clear();
         foreach (var s in _sim.Physics.Falling)
         {
@@ -181,59 +225,180 @@ public partial class FallingRenderer : Node3D
     }
 
     /// <summary>
-    /// Felled trees swing down about the foot of their stump, away from whoever cut them, over
-    /// <see cref="PhysicsSystem.TreeFallTicks"/> ticks: slowly at first, then faster, as a tree does.
+    /// Felled trees swing down away from whoever cut them, over <see cref="PhysicsSystem.TreeFallTicks"/> ticks:
+    /// slowly at first, then faster, as a tree does. One an axe went through (see <see cref="TreeCuts"/>) breaks at
+    /// its cut: it goes over on the last of the wood across from the cut, at the height the axe landed, until that
+    /// tears and its butt drops off the stump, which is left standing (see <see cref="UpdateStumps"/>). Any other
+    /// turns whole about the edge of its foot.
     /// </summary>
-    private void UpdateTrees(float alpha)
+    private void UpdateTrees(float alpha, float delta)
     {
         _live.Clear();
         foreach (var t in _sim.Physics.FallingTrees)
         {
             _live.Add(t.Id);
-            if (!_trees.TryGetValue(t.Id, out var node))
+            if (!_trees.TryGetValue(t.Id, out var tree))
             {
-                Mesh? mesh = LowPoly ? LowPolyTree(t.Blocks) : null;
+                // The last stroke went through: it falls with its cut in it.
+                var cut = TreeCuts.Felled(_sim.World, t.X, t.Z);
+                if (!LowPoly) cut = null;
+                Mesh? mesh = LowPoly ? LowPolyTree(t.Blocks, cut) : null;
                 if (mesh == null)
                 {
+                    cut = null;
                     var st = new SurfaceTool();
                     st.Begin(Mesh.PrimitiveType.Triangles);
                     AddDetail(st, t.Blocks, terrain: true);
                     mesh = st.Commit();
                 }
                 // Drawn with the terrain's own material, so it looks as it did standing.
-                node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _treeMaterial };
-                AddChild(node);
-                _trees[t.Id] = node;
+                tree = new Tree { Node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _treeMaterial }, Cut = cut };
+                AddChild(tree.Node);
+                _trees[t.Id] = tree;
+                if (cut != null) tree.Reach = LeaveStump(t, cut);
             }
+            var node = tree.Node;
             float p = Mathf.Clamp((_sim.Tick - t.Started + alpha) / PhysicsSystem.TreeFallTicks, 0f, 1f);
             var basis = new Basis(new Vector3(t.DirZ, 0, -t.DirX), Mathf.Pi / 2 * p * p);
+            node.Visible = _fog.Sees(t.X, t.Z);
+            if (tree.Cut is { } c)
+            {
+                float reach = tree.Reach;
+                var hinge = new Vector3(c.CentreX + t.DirX * reach * 0.85f, c.Apex, c.CentreZ + t.DirZ * reach * 0.85f) * Bs;
+                float torn = Mathf.Clamp((p - TearsAt) / (1f - TearsAt), 0f, 1f);
+                torn *= torn;
+                // Off the stump: clear of its far edge, and down until the trunk lies on the ground.
+                float clear = 0.15f * reach + 0.12f, drop = Mathf.Max(0f, c.Apex - 0.15f * reach - t.BaseY - 0.05f);
+                var moved = new Vector3(t.DirX * clear, -drop, t.DirZ * clear) * (torn * Bs);
+                node.Transform = new Transform3D(basis, hinge - basis * hinge + moved);
+                if (p >= TearsAt && !tree.Torn)
+                {
+                    tree.Torn = true;
+                    if (node.Visible) Chips(hinge, reach * Bs * 0.7f, TornChips, 16, 2.4f, counted: false);
+                }
+                continue;
+            }
             // Turns about the edge of the stump's foot on the side it falls to.
             var pivot = new Vector3(t.X + 0.5f + t.DirX * 0.4f, t.BaseY, t.Z + 0.5f + t.DirZ * 0.4f) * Bs;
             node.Transform = new Transform3D(basis, pivot - basis * pivot);
-            node.Visible = _fog.Sees(t.X, t.Z);
         }
         _gone.Clear();
         foreach (var id in _trees.Keys)
             if (!_live.Contains(id)) _gone.Add(id);
         foreach (int id in _gone)
         {
-            _trees[id].QueueFree();
+            // Landed: it lies where it came down until its logs are drawn.
+            _landed.Add((_trees[id].Node, Lingers, LingerFrames));
             _trees.Remove(id);
         }
+        for (int k = _landed.Count - 1; k >= 0; k--)
+        {
+            var (node, left, frames) = _landed[k];
+            if (left > 0 || frames > 0)
+            {
+                _landed[k] = (node, left - delta, frames - 1);
+                continue;
+            }
+            node.QueueFree();
+            _landed.RemoveAt(k);
+        }
+        UpdateStumps(alpha, delta);
+        TreeCuts.Sweep(_sim.World);
     }
+
+    private static readonly Color[] TornChips =
+    {
+        ChunkMesher.PaletteColor(StructurePalette.Heartwood), ChunkMesher.PaletteColor(StructurePalette.Heartwood) * 1.12f,
+        ChunkMesher.PaletteColor(StructurePalette.BarkA),
+    };
 
     /// <summary>Falling trees and pieces drawn in the low-poly look, as the chunks draw what stands (see <see cref="LowPolyPieces"/>).</summary>
     private static bool LowPoly => ChunkRenderer.LowPoly && LowPolyFoliage.On;
 
-    /// <summary>A felled tree's trunk and crown as the low-poly chunks drew it standing, or null if it has none.</summary>
-    private ArrayMesh? LowPolyTree(IReadOnlyList<SectionBlock> blocks)
+    /// <summary>
+    /// A felled tree's trunk and crown as the low-poly chunks drew it standing, or null if it has none. One that
+    /// broke at its cut (<paramref name="cut"/>) is drawn from there up: the rest is its stump.
+    /// </summary>
+    private ArrayMesh? LowPolyTree(IReadOnlyList<SectionBlock> blocks, TreeCuts.Notch? cut)
     {
         var inTree = new Dictionary<(int, int, int), BlockType>();
         foreach (var b in blocks) inTree[(b.X, b.Y, b.Z)] = b.Block;
         var plain = new LowPolyMesher.Triangles();
         var marked = new LowPolyMesher.Triangles();
-        LowPolyPieces.Build(inTree, plain, marked);
+        LowPolyPieces.Build(inTree, plain, marked, part: LowPolyFoliage.CutPart.Fallen, broken: cut);
         return LowPolyPieces.ToMesh(plain, marked, _treeMaterial);
+    }
+
+    /// <summary>
+    /// Stands the stump of a tree that broke at its cut where the tree stood: its trunk up to the cut, the pale
+    /// wood of the cut and of the break on top, with the splinters the tearing left. Nothing of the game's: the
+    /// rules took the whole tree. The trunk's half-width (blocks).
+    /// </summary>
+    private float LeaveStump(FallingTree t, TreeCuts.Notch cut)
+    {
+        var inStump = new Dictionary<(int, int, int), BlockType>();
+        var wood = BlockType.Wood;
+        int low = int.MaxValue;
+        foreach (var b in t.Blocks)
+        {
+            // A level more than is drawn: the top of the stump is cut out of a block with trunk over it.
+            if (!BlockInfo.IsTrunk(b.Block) || b.Y > cut.High + 1) continue;
+            if (b.X < cut.X0 || b.X >= cut.X0 + cut.Size || b.Z < cut.Z0 || b.Z >= cut.Z0 + cut.Size) continue;
+            inStump[(b.X, b.Y, b.Z)] = wood = b.Block;
+            low = Math.Min(low, b.Y);
+        }
+        float reach = LowPolyFoliage.HalfWidth(cut, wood);
+        if (inStump.Count == 0) return reach;
+        var plain = new LowPolyMesher.Triangles();
+        var marked = new LowPolyMesher.Triangles();
+        LowPolyPieces.Build(inStump, plain, marked, part: LowPolyFoliage.CutPart.Stump, broken: cut);
+        if (LowPolyPieces.ToMesh(plain, marked, _treeMaterial) is not { } mesh) return reach;
+        var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = _treeMaterial };
+        AddChild(node);
+        _stumps.Add(new Stump { Node = node, Low = low, Cut = cut, Since = t.Started });
+        Stumps++;
+        return reach;
+    }
+
+    /// <summary>Stumps left by felled trees so far, and those standing now (for the UI tests).</summary>
+    public int Stumps { get; private set; }
+    public int StumpsStanding => _stumps.Count;
+
+    /// <summary>
+    /// Stumps stand <see cref="StumpStands"/> seconds after their tree is down, then sink into the ground and are
+    /// gone; one goes as soon as something is put where it stands: the tree's own logs (a thick trunk's lie back
+    /// across where it stood), a building, a sapling, earth.
+    /// </summary>
+    private void UpdateStumps(float alpha, float delta)
+    {
+        for (int k = _stumps.Count - 1; k >= 0; k--)
+        {
+            var s = _stumps[k];
+            var c = s.Cut;
+            float age = (_sim.Tick - s.Since + alpha - PhysicsSystem.TreeFallTicks) / Simulation.TicksPerSecond;
+            bool gone = age >= StumpStands + StumpSinks || _sim.Tick < s.Since;
+            if (s.Left < 0)
+            {
+                bool taken = false;
+                for (int y = s.Low; y <= c.High && !taken; y++)
+                for (int z = c.Z0; z < c.Z0 + c.Size && !taken; z++)
+                for (int x = c.X0; x < c.X0 + c.Size && !taken; x++)
+                    taken = BlockInfo.IsSolid(_sim.World.Get(x, y, z));
+                if (taken) (s.Left, s.Frames) = (Lingers, LingerFrames);
+            }
+            else if (s.Left > 0 || s.Frames > 0) (s.Left, s.Frames) = (Mathf.Max(0f, s.Left - delta), s.Frames - 1);
+            else gone = true;
+            if (gone)
+            {
+                s.Node.QueueFree();
+                _stumps.RemoveAt(k);
+                continue;
+            }
+            float sunk = Mathf.SmoothStep(0f, 1f, Mathf.Clamp((age - StumpStands) / StumpSinks, 0f, 1f));
+            // Down by its own height, splinters and all.
+            s.Node.Position = new Vector3(0, -sunk * (c.Apex + 0.5f - s.Low) * Bs, 0);
+            s.Node.Visible = _fog.Sees(c.X0, c.Z0);
+        }
     }
 
     /// <summary>
@@ -537,7 +702,7 @@ public partial class FallingRenderer : Node3D
     /// Chips of a piece that came down: fine-voxel bits in its colours, thrown up and out, falling back and
     /// fading as they reach the ground.
     /// </summary>
-    private void Chips(Vector3 at, float spread, Color[] colours, int amount, float speed)
+    private void Chips(Vector3 at, float spread, Color[] colours, int amount, float speed, bool counted = true)
     {
         var ramp = new Gradient();
         ramp.SetColor(0, colours[0]);
@@ -572,7 +737,7 @@ public partial class FallingRenderer : Node3D
         AddChild(p);
         p.Emitting = true;
         _effects.Add((p, 1.3f));
-        Effects++;
+        if (counted) Effects++;
     }
 
     /// <summary>

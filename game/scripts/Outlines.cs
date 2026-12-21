@@ -7,7 +7,8 @@ namespace Rts.Game;
 /// ground behind it, a roof against the sky, a step down the hill. Drawn by a quad over the whole screen
 /// that reads the depth of what is already drawn and darkens a pixel that is nearer than the pixels on
 /// either side of it (so a flat surface, however steeply it is seen, gets no lines). The look of the
-/// concept art: shapes read apart from each other without any extra detail in the models.
+/// concept art: shapes read apart from each other without any extra detail in the models. The lines fade with
+/// distance, sooner in haze.
 /// </summary>
 public partial class Outlines : MeshInstance3D
 {
@@ -16,6 +17,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float strength = 0.5;
+uniform float reach = 350.0;
 void vertex() {
     POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);
 }
@@ -38,13 +40,29 @@ void fragment() {
     float bulge = max(l + r - 2.0 * c, d + u - 2.0 * c) / c;
     float edge = smoothstep(0.06, 0.14, bulge);
     ALBEDO = vec3(0.0);
-    ALPHA = strength * edge;
+    // Fainter with distance, as the haze takes things: no hard lines round what has all but faded into it.
+    ALPHA = strength * edge * exp(-c / reach);
 }
 ";
 
+    private readonly ShaderMaterial _material;
+    private float _reach = 350f;
+
+    /// <summary>How far off (metres) the lines have faded to about a third: shorter in haze and mist (see <see cref="WorldLighting"/>).</summary>
+    public float Reach
+    {
+        get => _reach;
+        set
+        {
+            if (Mathf.IsEqualApprox(value, _reach)) return;
+            _reach = value;
+            _material.SetShaderParameter("reach", value);
+        }
+    }
+
     public Outlines()
     {
-        var material = new ShaderMaterial { Shader = new Shader { Code = Code }, RenderPriority = 100 };
+        var material = _material = new ShaderMaterial { Shader = new Shader { Code = Code }, RenderPriority = 100 };
         Mesh = new QuadMesh { Size = Vector2.One, Material = material };
         CastShadow = ShadowCastingSetting.Off;
         // Never culled: the vertex shader puts it over the whole screen wherever the node is.

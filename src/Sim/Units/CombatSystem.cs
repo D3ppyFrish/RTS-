@@ -972,7 +972,7 @@ public sealed partial class CombatSystem
     /// than it is, there is a column with no building on it to stand on (the ground, or the rubble of a wall
     /// that stood in front of it), no higher than the wall's top.
     /// </summary>
-    private bool Exposed(Building w, int x, int z, int d)
+    internal bool Exposed(Building w, int x, int z, int d)
     {
         foreach (var (dx, dz) in WalkGraph.Dirs)
         {

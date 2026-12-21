@@ -556,6 +556,12 @@ public sealed record ArmyStrengthCommand(int PlayerId, int Army, bool On) : Comm
 /// </summary>
 public sealed record ArmySenseCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>
+/// Turns the siege plan on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Siege.cs): on, an
+/// army attacking a walled town picks a breach and sets its engines, ladders and soldiers to it; off, it attacks as before.
+/// </summary>
+public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
 using Rts.Sim.Meshing;
@@ -57,11 +58,29 @@ public static class LowPolyFoliage
 
     // ---------------------------------------------------------------------------------------------- trees
 
-    /// <summary>Appends the trees of chunk (cx, cy, cz) from its padded copy: chunk-local metres, UV.x for sway.</summary>
-    public static void BuildTrees(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output)
+    /// <summary>
+    /// Which part of a tree an axe went through is drawn: all of it while it stands; once it has come down, the tree
+    /// that fell (from where the axe landed up) or the stump it left (up to there), each with the pale wood of the
+    /// break across it.
+    /// </summary>
+    public enum CutPart { Whole, Fallen, Stump }
+
+    /// <summary>
+    /// Appends the trees of chunk (cx, cy, cz) from its padded copy: chunk-local metres, UV.x for sway. With
+    /// <paramref name="broken"/> (a tree that came down: see <see cref="TreeCuts.Felled"/>) only
+    /// <paramref name="part"/> of that tree is drawn; a <see cref="CutPart.Stump"/> is drawn alone.
+    /// </summary>
+    public static void BuildTrees(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles output,
+        CutPart part = CutPart.Whole, TreeCuts.Notch? broken = null)
     {
         if (!On) return;
-        Trunks(padded, cx, cy, cz, output);
+        if (broken == null) part = CutPart.Whole;
+        Trunks(padded, cx, cy, cz, output, part, broken);
+        if (part == CutPart.Stump)
+        {
+            Splinters(padded, cx, cy, cz, output, broken!);
+            return;
+        }
         Crowns(padded, cx, cy, cz, output);
         Orchards(padded, cx, cy, cz, output);
         Logs(padded, cx, cy, cz, output);
@@ -86,7 +105,7 @@ public static class LowPolyFoliage
     /// and below (by their place in the world), slimmer than the block, flared at the foot and tapered at the top.
     /// Wood with wood beside it on its own level (a thick trunk) is drawn fatter, so the posts close up into one.
     /// </summary>
-    private static void Trunks(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o)
+    private static void Trunks(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o, CutPart part, TreeCuts.Notch? broken)
     {
         int wx0 = cx * S, wy0 = cy * S, wz0 = cz * S;
         for (int y = 0; y < S; y++)
@@ -95,11 +114,14 @@ public static class LowPolyFoliage
         {
             var b = padded[Pad(x, y, z)];
             if (!IsWood(b)) continue;
+            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
+            // Of a tree that broke at its cut: the stump is its trunk up to the cut, the fallen tree the rest.
+            bool ofBroken = broken != null && wx >= broken.X0 && wx < broken.X0 + broken.Size && wz >= broken.Z0 && wz < broken.Z0 + broken.Size;
+            if (part == CutPart.Stump ? !ofBroken || wy > broken!.High : part == CutPart.Fallen && ofBroken && wy < broken!.Low) continue;
             bool up = BlockInfo.IsTrunk(padded[Pad(x, y + 1, z)]), down = BlockInfo.IsTrunk(padded[Pad(x, y - 1, z)]);
             bool ex = IsWood(padded[Pad(x + 1, y, z)]) || IsWood(padded[Pad(x - 1, y, z)]);
             bool ez = IsWood(padded[Pad(x, y, z + 1)]) || IsWood(padded[Pad(x, y, z - 1)]);
-            int wx = wx0 + x, wy = wy0 + y, wz = wz0 + z;
-            float r = b switch { BlockType.PineWood => 0.27f, BlockType.BirchWood => 0.23f, _ => 0.3f };
+            float r = TrunkRadius(b);
             uint col = LowPolyMesher.Hash(wx, 0x51D, wz);
             float spin = (col & 0xFFF) / 4096f * Mathf.Tau;
             if (!up && !down && (ex || ez))
@@ -112,13 +134,230 @@ public static class LowPolyFoliage
                 continue;
             }
             bool thick = ex || ez;
-            float rr = thick ? 0.62f : r;
+            float rr = thick ? ThickRadius : r;
             var a = Ring(x, y, z, wx, wy, wz);
             var c = Ring(x, y + 1, z, wx, wy + 1, wz);
             float ra = down ? rr : rr * 1.45f;
             float rb = up ? rr : rr * 0.7f;
-            Post(o, a, c, ra, rb, spin, b, LowPolyMesher.Hash(wx, wy, wz), capA: false, capB: !up);
+            uint h = LowPolyMesher.Hash(wx, wy, wz);
+            // The cuts in it: a standing tree's by its place, a broken one's its own (the tree is gone from its place by then).
+            var cutting = part == CutPart.Whole ? TreeCuts.At(wx, wy, wz) : ofBroken && wy >= broken!.Low && wy <= broken.High ? broken : null;
+            if (up && cutting is { } notch && notch.Cuts is { Length: > 0 } cuts)
+            {
+                // An axe has been at it: the post with the cuts taken out of it.
+                var origin = new Vector3(wx0, wy0, wz0);
+                Notched(o, a, c, ra, rb, spin, b, h, notch, cuts, origin, rr, filler: false, part);
+                // The posts of a thick trunk leave a hollow where four of them meet, which a deep cut would open: filled.
+                if (wx > notch.X0 && wz > notch.Z0)
+                    Notched(o, new Vector3(x, y, z), new Vector3(x, y + 1, z), 0.45f, 0.45f, spin, b, h, notch, cuts, origin, rr, filler: true, part);
+                continue;
+            }
+            Post(o, a, c, ra, rb, spin, b, h, capA: false, capB: !up);
         }
+    }
+
+    /// <summary>A flat face of a solid being cut: its corners in order round it, and what it is (<see cref="Hidden"/>, a side of the post, or from <see cref="CutFace"/> a cut).</summary>
+    private sealed class Face
+    {
+        public readonly List<Vector3> Corners = new(8);
+        public int What;
+    }
+
+    private const int Hidden = -1, CutFace = 16, Torn = 32;
+
+    /// <summary>How thick a trunk one block across is drawn (half of it, blocks), and one of several blocks' each post.</summary>
+    private static float TrunkRadius(BlockType wood) => wood switch { BlockType.PineWood => 0.27f, BlockType.BirchWood => 0.23f, _ => 0.3f };
+    private const float ThickRadius = 0.62f;
+
+    /// <summary>A cut trunk's half-width along one of the four sides (blocks): what a tree that falls that way turns on the edge of.</summary>
+    public static float HalfWidth(TreeCuts.Notch notch, BlockType wood) => notch.Size > 1 ? ThickRadius + (notch.Size - 1) * 0.5f : TrunkRadius(wood);
+
+    /// <summary>
+    /// The post of <see cref="Post"/> for a block of a trunk with cuts in it (see <see cref="TreeCuts"/>): each cut
+    /// a notch of two flat faces of pale wood, the lower from the bark up and in to its inmost edge at the height
+    /// the axe lands, the upper from there up and out to the bark again. The post is split at that height and each
+    /// half has what the cuts take away from it sliced off, plane by plane; the faces between the halves, and
+    /// between this block and those above and below, are cut alike on both sides and never seen. A
+    /// <paramref name="filler"/> is only its cut faces (the rest of it is inside the posts round it). Of a tree that
+    /// has come down only one half is drawn (<paramref name="part"/>), and the face between the halves, what the
+    /// cuts left of it, is the pale wood that tore.
+    /// </summary>
+    private static void Notched(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, float ra, float rb, float spin, BlockType wood, uint h,
+        TreeCuts.Notch notch, TreeCuts.Cut[] cuts, Vector3 origin, float rr, bool filler, CutPart part)
+    {
+        float apex = notch.Apex - origin.Y, cx = notch.CentreX - origin.X, cz = notch.CentreZ - origin.Z;
+        for (int half = 0; half < 2; half++)
+        {
+            bool upper = half == 1;
+            if (part == (upper ? CutPart.Stump : CutPart.Fallen)) continue;
+            var faces = PostFaces(a, b, ra, rb, spin);
+            Slice(faces, new Vector3(0, upper ? -1 : 1, 0), upper ? apex : -apex, part == CutPart.Whole ? Hidden : Torn);
+            for (int k = 0; k < cuts.Length && faces.Count > 0; k++)
+            {
+                var cut = cuts[k];
+                // The trunk's half-width on the cut's side: a thick trunk's posts stand half a block and more off its middle.
+                float reach = rr + (notch.Size - 1) * 0.5f * (Mathf.Abs(cut.DirX) + Mathf.Abs(cut.DirZ));
+                float depth = cut.Depth * reach, low = apex - TreeCuts.Below * cut.Open, high = apex + (1f - TreeCuts.Below) * cut.Open;
+                float along = -(cut.DirX * cx + cut.DirZ * cz) - reach;
+                // Kept: no further out on the cut's side than the bark where the cut starts, and that less its depth at the inmost edge.
+                if (upper) Slice(faces, new Vector3(cut.DirX, -depth / (high - apex), cut.DirZ), along + depth * high / (high - apex), CutFace + 2 * k + 1);
+                else Slice(faces, new Vector3(cut.DirX, depth / (apex - low), cut.DirZ), along - depth * low / (apex - low), CutFace + 2 * k);
+            }
+            if (faces.Count == 0) continue;
+            var inside = Vector3.Zero;
+            int corners = 0;
+            foreach (var f in faces)
+            foreach (var p in f.Corners)
+            {
+                inside += p;
+                corners++;
+            }
+            inside /= corners;
+            foreach (var f in faces)
+            {
+                if (f.What == Hidden || filler && f.What < CutFace) continue;
+                bool pale = f.What >= CutFace;
+                // A cut's face is one shade all the way across a thick trunk's posts; bark keeps the shade of its side of the post.
+                uint hf = pale ? LowPolyMesher.Hash(notch.X0, 0xC07 + f.What, notch.Z0) : h * 0x9E3779B1u + (uint)f.What * 0x85EBCA6Bu;
+                for (int i = 1; i + 1 < f.Corners.Count; i++)
+                    WoodTri(o, f.Corners[0], f.Corners[i], f.Corners[i + 1], inside, wood, hf, pale);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The splinters standing on a stump where the last of the wood tore as the tree went over: on what the cuts
+    /// left of the trunk at the height the axe landed. Drawn by the chunk the trunk's corner is in.
+    /// </summary>
+    private static void Splinters(ReadOnlySpan<BlockType> padded, int cx, int cy, int cz, LowPolyMesher.Triangles o, TreeCuts.Notch notch)
+    {
+        int x = notch.X0 - cx * S, y = (int)Mathf.Floor(notch.Apex) - cy * S, z = notch.Z0 - cz * S;
+        if (x < 0 || y < 0 || z < 0 || x >= S || y >= S || z >= S) return;
+        var wood = padded[Pad(x, y, z)];
+        var cuts = notch.Cuts;
+        if (!IsWood(wood) || cuts.Length == 0) return;
+        float rr = notch.Size > 1 ? ThickRadius : TrunkRadius(wood), wide = notch.Size * 0.5f + rr, size = 0.5f + 0.5f * notch.Size;
+        var middle = new Vector3(notch.CentreX - cx * S, notch.Apex - cy * S, notch.CentreZ - cz * S);
+        var rng = new Rng(LowPolyMesher.Hash(notch.X0, 0x5B1, notch.Z0));
+        Span<Vector3> foot = stackalloc Vector3[3];
+        for (int tries = 0, made = 0; tries < 120 && made < 3 + 2 * notch.Size; tries++)
+        {
+            float px = rng.Range(-wide, wide), pz = rng.Range(-wide, wide);
+            // On the wood that was left: clear of every cut, and inside the trunk.
+            bool left = false;
+            for (int k = 0; k < notch.Size * notch.Size && !left; k++)
+            {
+                float ox = px - (k % notch.Size + 0.5f - notch.Size * 0.5f), oz = pz - (k / notch.Size + 0.5f - notch.Size * 0.5f);
+                left = ox * ox + oz * oz < rr * rr * 0.6f;
+            }
+            foreach (var cut in cuts)
+            {
+                float reach = rr + (notch.Size - 1) * 0.5f * (Mathf.Abs(cut.DirX) + Mathf.Abs(cut.DirZ));
+                if (cut.DirX * px + cut.DirZ * pz > reach * (1f - cut.Depth) - 0.03f) left = false;
+            }
+            if (!left) continue;
+            made++;
+            float r = rng.Range(0.035f, 0.075f) * size, tall = rng.Range(0.1f, 0.34f) * size, spin = rng.Next() * Mathf.Tau;
+            var at = middle + new Vector3(px, -0.02f, pz);
+            var tip = at + new Vector3(rng.Range(-0.05f, 0.05f) * size, tall, rng.Range(-0.05f, 0.05f) * size);
+            for (int k = 0; k < 3; k++)
+                foot[k] = at + new Vector3(Mathf.Cos(spin + k * Mathf.Tau / 3), 0, Mathf.Sin(spin + k * Mathf.Tau / 3)) * r;
+            uint h = LowPolyMesher.Hash(notch.X0 + made, 0x5B2, notch.Z0);
+            for (int k = 0; k < 3; k++)
+                WoodTri(o, foot[k], foot[(k + 1) % 3], tip, at + new Vector3(0, tall * 0.3f, 0), wood, h + (uint)k * 0x9E3779B1u, cut: true);
+        }
+    }
+
+    /// <summary>The post of <see cref="Post"/> as a closed solid: its six sides (numbered as there), its foot and its top (hidden).</summary>
+    private static List<Face> PostFaces(Vector3 a, Vector3 b, float ra, float rb, float spin)
+    {
+        const int n = 6;
+        var axis = (b - a).Normalized();
+        var side = Mathf.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up;
+        var u = axis.Cross(side).Normalized();
+        var v = axis.Cross(u);
+        Span<Vector3> pa = stackalloc Vector3[n];
+        Span<Vector3> pb = stackalloc Vector3[n];
+        for (int k = 0; k < n; k++)
+        {
+            float ang = spin + k * Mathf.Tau / n;
+            var d = u * Mathf.Cos(ang) + v * Mathf.Sin(ang);
+            pa[k] = a + d * ra;
+            pb[k] = b + d * rb;
+        }
+        var faces = new List<Face>(n + 2);
+        var foot = new Face { What = Hidden };
+        var top = new Face { What = Hidden };
+        for (int k = 0; k < n; k++)
+        {
+            int j = (k + 1) % n;
+            var f = new Face { What = k };
+            f.Corners.Add(pa[k]);
+            f.Corners.Add(pa[j]);
+            f.Corners.Add(pb[j]);
+            f.Corners.Add(pb[k]);
+            faces.Add(f);
+            foot.Corners.Add(pa[k]);
+            top.Corners.Add(pb[k]);
+        }
+        faces.Add(foot);
+        faces.Add(top);
+        return faces;
+    }
+
+    /// <summary>
+    /// Slices a convex solid, keeping the part where <paramref name="normal"/> . p + <paramref name="offset"/> is
+    /// not above zero: each face is cut back to the plane, and the hole the plane leaves is closed with a new face,
+    /// marked <paramref name="what"/>. Nothing left of it empties <paramref name="faces"/>.
+    /// </summary>
+    private static void Slice(List<Face> faces, Vector3 normal, float offset, int what)
+    {
+        const float eps = 1e-5f;
+        List<Vector3>? rim = null;
+        var kept = new List<Vector3>(12);
+        for (int f = faces.Count - 1; f >= 0; f--)
+        {
+            var corners = faces[f].Corners;
+            bool cut = false;
+            foreach (var p in corners)
+                if (normal.Dot(p) + offset > eps) { cut = true; break; }
+            if (!cut) continue;
+            kept.Clear();
+            for (int i = 0; i < corners.Count; i++)
+            {
+                Vector3 p = corners[i], q = corners[(i + 1) % corners.Count];
+                float dp = normal.Dot(p) + offset, dq = normal.Dot(q) + offset;
+                if (dp <= eps) kept.Add(p);
+                if (dp <= eps != dq <= eps)
+                {
+                    var on = p.Lerp(q, dp / (dp - dq));
+                    kept.Add(on);
+                    (rim ??= new List<Vector3>(12)).Add(on);
+                }
+            }
+            if (kept.Count < 3) faces.RemoveAt(f);
+            else
+            {
+                corners.Clear();
+                corners.AddRange(kept);
+            }
+        }
+        if (rim == null) return;
+        // The new face: the points the plane cut the edges at, each found twice (an edge has two faces), in order round their middle.
+        for (int i = rim.Count - 1; i > 0; i--)
+        for (int j = 0; j < i; j++)
+            if (rim[i].DistanceSquaredTo(rim[j]) < 1e-8f) { rim.RemoveAt(i); break; }
+        if (rim.Count < 3) return;
+        var middle = Vector3.Zero;
+        foreach (var p in rim) middle += p;
+        middle /= rim.Count;
+        var across = normal.Normalized();
+        var e1 = (rim[0] - middle).Normalized();
+        var e2 = across.Cross(e1);
+        rim.Sort((p, q) => Mathf.Atan2((p - middle).Dot(e2), (p - middle).Dot(e1)).CompareTo(Mathf.Atan2((q - middle).Dot(e2), (q - middle).Dot(e1))));
+        var face = new Face { What = what };
+        face.Corners.AddRange(rim);
+        faces.Add(face);
     }
 
     /// <summary>The middle of a trunk's ring at the foot of block level <paramref name="y"/>: off the block's middle a little, by its place.</summary>
@@ -157,7 +396,7 @@ public static class LowPolyFoliage
         }
     }
 
-    private static void WoodTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType wood, uint h)
+    private static void WoodTri(LowPolyMesher.Triangles o, Vector3 a, Vector3 b, Vector3 c, Vector3 inside, BlockType wood, uint h, bool cut = false)
     {
         var outward = Out(inside, a, b, c);
         var cross = (b - a).Cross(c - a);
@@ -165,8 +404,8 @@ public static class LowPolyFoliage
         if (cross.Dot(outward) > 0) { (b, c) = (c, b); cross = -cross; }
         var normal = (-cross).Normalized();
         float s = ChunkMesher.BlockSize;
-        // Bark all over: the pale cut face is for stumps, not the tip of a living tree.
-        o.Add(a * s, b * s, c * s, normal, BarkColour(wood, Mathf.Min(normal.Y, 0.5f), h), 0, 0, 0);
+        // Bark all over: the pale cut face is for stumps and an axe's cut, not the tip of a living tree.
+        o.Add(a * s, b * s, c * s, normal, BarkColour(wood, cut ? 1f : Mathf.Min(normal.Y, 0.5f), h), 0, 0, 0);
     }
 
     /// <summary>

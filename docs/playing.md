@@ -176,7 +176,7 @@ Controls:
 | Ctrl+F2 | select your scouts, the units exploring or patrolling an area (as the Scouts button under the Army button does; it shows once you have any) |
 | F9 | the selected soldiers explore on their own (also the Explore button in the selection panel): they walk to ground you have never seen, keep away from enemies and lairs you know of, run from whatever chases them and never stop to fight, and report each enemy town, lair and city-state they find (a gold "Scouts found ..." alert). Press again with them all exploring to stop them; they join the army again (see [Combat](rules.md#combat)) |
 | Shift+F9 | patrol an area (also the Patrol an area button in the selection panel): with soldiers selected, drag out an area on the ground and let go (Shift keeps the tool for another). They walk rounds of its corners and the middles of its sides, fighting what they meet; its edge shows on the ground in light blue while they are selected. Press again with them all patrolling an area to stop them |
-| F8 | the selected soldiers form an army (also the Form an army button in the Army rows of the selection panel); with some of them in an army already and the rest in none, the rest join it. With one army selected, its rows give it a goal, each clicked on the map (Attack a town, Hold a place, Guard a road with a click on each end, Raid caravans, Defend the towns, Guard caravans, Clear the lairs or, in a match won by holding the sites, Take the sites with a click where it waits, or Stand down), how it fights (Formation, Stance, Fall back at 25, 50 or 75% of its strength, Keep strength: the buildings rallied to it train its losses again, Read the battle: it falls back to regroup at a safe town hall, tower or healer when outmatched or losing and goes back in when the odds are better; off, it fights on) and the battle calls (Charge!, Retreat, Abilities); Select all of it selects its stragglers and healing too, and Leave it takes the selected soldiers out. A red flag marks its goal. A building of yours that trains has a Reinforce button that steps through your armies: what it trains joins that army and walks out to it (see [Armies](rules.md#armies)) |
+| F8 | the selected soldiers form an army (also the Form an army button in the Army rows of the selection panel); with some of them in an army already and the rest in none, the rest join it. With one army selected, its rows give it a goal, each clicked on the map (Attack a town, Hold a place, Guard a road with a click on each end, Raid caravans, Defend the towns, Guard caravans, Clear the lairs or, in a match won by holding the sites, Take the sites with a click where it waits, or Stand down; beside Attack a town, Siege plan: attacking a walled town it picks a breach and sets its rams, catapults, ladders and siege towers to it, archers covering, and pours through once it opens; off, each soldier finds its own way in), how it fights (Formation, Stance, Fall back at 25, 50 or 75% of its strength, Keep strength: the buildings rallied to it train its losses again, Read the battle: it falls back to regroup at a safe town hall, tower or healer when outmatched or losing and goes back in when the odds are better; off, it fights on) and the battle calls (Charge!, Retreat, Abilities); Select all of it selects its stragglers and healing too, and Leave it takes the selected soldiers out. A red flag marks its goal. A building of yours that trains has a Reinforce button that steps through your armies: what it trains joins that army and walks out to it (see [Armies](rules.md#armies)) |
 | F6 | the empire panel (also the Empire button): every town hall of yours with its governor's focus and mode, people, housing, food and what it is building and training; change a town's focus or go to it, and look at the best sites for a new town, which are marked on the map while it is open or the build tool places a town hall (see [Automation](rules.md#automation)) |
 | Ctrl+1..9, 1..9 | assign a control group, recall it (press twice to centre the camera on it) |
 | Space, - and + | pause (orders still work), slower and faster: 0.5x, 1x, 2x, 4x. In a networked match Space calls one of your 3 pauses for everyone or ends anyone's pause, and the speed is fixed (see [Multiplayer](rules.md#multiplayer)) |
@@ -222,9 +222,16 @@ runes for a runesmith, water for a marsh shaman, pink stars for an enchanter, fr
 bolt sheds leaves and a shadow caster's is a knot of dark that draws in on its mark); a boulder and a giant's
 fist throw up dust and broken stone, a keg and a cannonball go up in fire and smoke; a blow that wounds throws
 blood the way it went (chips off a thing of stone) and one stopped by a shield throws sparks; the brightest
-flashes light the ground and the units round them for a moment. Work shows as it is done, on the workers
+flashes light the ground and the units round them for a moment. Seen close up, an archer takes each arrow
+from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
+goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
+Work shows as it is done, on the workers
 near enough to be drawn moving: an axe sends pale splinters and bark flying out of the trunk and shakes leaves
-down out of the crown, a pick strikes a spark and chips of the stone or the ore it is in (gold winks gold),
+down out of the crown, and leaves its cut in the tree: a notch of pale wood on the side the worker stands, that
+every stroke opens wider and drives deeper until the tree goes over on the little that is left, tears off at the
+cut and drops from its stump, which stands until the logs lie where the tree stood (two workers at one tree cut
+it from two sides; a worker called away leaves the cut as it was); a pick strikes a spark and chips
+of the stone or the ore it is in (gold winks gold),
 a spade and a hoe turn up clods, a hammer knocks dust and a splinter out of a building site, and a building
 finished stands for a moment in the dust of the last of the work; each stroke is heard as it lands, and work
 stands still while the match is paused. Units that have broken and are running away
@@ -242,7 +249,10 @@ Day, night and weather (on unless switched off on the start screen; see
 starts in the morning, and a whole day and night take 20 minutes of game time (faster at a higher game
 speed, still while paused). The sun crosses the sky, mornings and evenings are golden, dusk is orange,
 and the night is lit by a cool blue moon and stars, with a lantern glowing at the door of every building
-you can see, flames on torches and campfires, and lava glowing in the hills. A pixel sun hangs in the
+you can see, flames on torches and campfires, and lava glowing in the hills. A thin haze lies on the land,
+thicker in the morning, at dusk and at night: look out across the land toward a low sun and its light stands in
+shafts between the trees, and the lanterns and fires of a town glow in it at night (with the Lighting option
+at Medium or above, see Options). A pixel sun hangs in the
 sky where the light comes from (a pixel moon at night); tilt the camera down to the horizon (F) around
 sunrise or sunset, or at night, to see it and the stars. Weather rolls in and out: clouds grey the sky,
 rain falls around the camera and darkens the ground, and a long rain turns grass and soil to dappled brown
@@ -299,8 +309,20 @@ user://). The match goes on behind the panel.
 - **Sound:** a volume slider, under F12's on, quiet and off.
 - **Graphics:** full screen or a window; vertical sync; a frame cap (none, 30, 60, 120 or 144 a second); render
   scale (the world drawn at 50% to 100% of the window's pixels and stretched to fit, faster on a weak graphics
-  card, while the HUD stays sharp); and shadows: high (the usual look), low (a smaller shadow map out to 90
-  metres) or off.
+  card, while the HUD stays sharp); shadows: high (the usual look), low (a smaller shadow map out to 90
+  metres) or off; and **lighting**: how much the light does.
+  - *High* (the usual look) traces the light through the land: sunlight bounces (a sunlit wall lights the ground
+    beside it, lava, crystal and lit windows light what is round them), and the sky's light no longer lies flat
+    on everything, so it is dim under the trees, under roofs and in caves. It follows the land as it changes: a
+    moment after a wall goes up, a wood comes down or a tunnel is dug, the light is as it should be there.
+  - *Ultra* traces it finer and steadier, for a strong graphics card.
+  - *Medium* has no traced light, but keeps the light in the air (the sun's shafts through the morning haze, the
+    glow of lanterns and fires in it) and the light that bleeds between things close together.
+  - *Low* is the plain look: the sun's shadows, soft shading in corners and glow.
+
+  Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
+  under 24 frames a second for a quarter of a minute, turns the lighting down a step for the rest of that run
+  and says so. What you pick is kept and never changed for you.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every

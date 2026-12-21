@@ -292,7 +292,10 @@ void fragment() {
     /// </summary>
     public string Describe() =>
         $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
-        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised}";
+        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} " +
+        $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
+        $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
+        TreeCuts.Describe();
 
     /// <summary>Lets the effects ask where a unit's staff or blade is as drawn (see <see cref="UnitRenderer.WeaponTip"/>).</summary>
     public void Follow(UnitRenderer units) => _units = units;
@@ -524,6 +527,7 @@ void fragment() {
         }
         _fx.RemoveRange(kept, _fx.Count - kept);
         DrawCharges();
+        DrawLoaded();
         _lights.Upload();
         _puffs.Upload();
         _pieces = _lights.Count + _puffs.Count + _shots.Count;

@@ -136,6 +136,14 @@ ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the 
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
 torches and a campfire around your town hall, and `--focus=swamp` or `--focus=lava` looks at the swamp
 or the first pool of lava (see [Day, night and weather](docs/rules.md#day-night-and-weather)).
+`--lighting=low|medium|high|ultra` sets the Options panel's Lighting for the run, whatever is saved (nothing is
+saved from it), and `--debug-draw=MODE` draws one of the renderer's debug views (`Sdfgi`, the field the traced
+light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The lighting beyond Low needs the full
+renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
+(`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
+one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, and the traced light
+following a wall put up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
+second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
 trunk two blocks square; `--trees=1` grows the first, smaller trees and `--trees=3` bigger ones still, and
 `scripts/ui-bigtree-screenshots.sh` shows the same views at each size. Match logs keep the size ("trees N");
@@ -312,7 +320,11 @@ in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does).
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
+world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `env PROPERTY VALUE`
+sets a property of the world's Environment by its engine name, `debugdraw MODE` draws a debug view, and `camera`
+takes a place by name (`start0`, `lava`, ...) or `here` in place of `X,Z`).
 `scripts/ui-screenshots.sh` uses it to box-select the starting units, order them to move, pause, and
 cut a hill with the height slice; `scripts/ui-economy-screenshots.sh` sends the workers to dig the
 stone outcrop, researches roads from the tech tree, places and builds a house, queues a worker at the
@@ -579,10 +591,31 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   for stone and ore, clods for earth, a knock of dust at a building site (carpentry or stonework by what the
   building costs most of); its bits are drawn larger from further off so work reads from a town's usual distance.
   A building finished (`GameEventKind.BuildingFinished`) gets the dust of the last of the work round its foot
-  (`DrawRaised`). `print` gives `effects`, `effects_alive`, `effect_pieces`,
-  `effect_lights` and `effects_ms` (the time a frame's effects take to work out), and `work_strokes`, `work_kinds`
-  (as `Wood:3,Stone:2`) and `raised`; `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
-  digging and building close up and checks those counts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`DrawRaised`). An axe also leaves its cut in the tree (`TreeCuts.cs`): the rules say how far through a tree each
+  worker is (`EconomySystem.Felling`: ticks of work done of those needed, for gathering and for aimed felling), and
+  each stroke (`UnitRenderer.CutTree`; for a worker too far off to be drawn moving, a fifth of the way at a time)
+  drives the cut on that worker's side of the trunk that deep: a notch of two flat faces of pale wood meeting at
+  the height the axe lands, kept by the trunk's place in the world and sliced out of the trunk's posts where they
+  are drawn (`LowPolyFoliage.Notched`, `Slice`; the chunk is drawn again by `ChunkRenderer.Redraw`). A cut never
+  closes; cuts from two sides stop short of meeting; a tree that is gone has its cuts forgotten (`Sweep`). A tree
+  that comes down (`TreeCuts.Felled`, from `FallingRenderer.UpdateTrees`) breaks at its cut: it is drawn from
+  there up (`LowPolyFoliage.CutPart.Fallen`), going over on the last of the wood across from the cut until that
+  tears (a burst of pale chips) and its butt drops off the stump, and the stump (`CutPart.Stump`,
+  `FallingRenderer.LeaveStump`, with `LowPolyFoliage.Splinters` where it tore) is left standing until the logs
+  land where it stood, or else 8 seconds and then sinks into the ground (`UpdateStumps`). The stump is drawing
+  only: the rules take the whole tree. What a shooter holds is drawn the same way as
+  the shafts in flight: `DetailedUnits.Nock` works out, from where the posed hands and the bow or stock are, the
+  arrow an archer takes from the quiver, lays on the bow and draws (and the bowstring, between the tips of the
+  bow found in the model by `FindBow`, bent back to the drawing hand and humming after the shot; within 16 m
+  only), the bolt a crossbowman takes from the belt and lays on the stock, and a blowpiper's dart, as
+  `DetailedUnits.Shafts`, which `CombatRenderer.DrawLoaded` draws. `print` gives `effects`, `effects_alive`, `effect_pieces`,
+  `effect_lights` and `effects_ms` (the time a frame's effects take to work out), `work_strokes`, `work_kinds`
+  (as `Wood:3,Stone:2`) and `raised`, `held_arrows`, `held_bolts`, `held_darts` and `bowstrings` (each drawn, a
+  frame at a time), and `tree_cuts` (trees with a cut in them now), `cuts_begun` and `cuts_deepened`, `stumps` (left so far) and
+  `stumps_standing`;
+  `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
+  digging and building close up and checks those counts, and `scripts/ui-archery-screenshots.sh` has an archer
+  and a crossbowman shoot at a knight each and checks that they held arrows and bolts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
   (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.

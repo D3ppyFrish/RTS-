@@ -42,10 +42,16 @@ namespace Rts.Game;
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
-///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z)
+///   camera X,Z [YAW PITCH DISTANCE]   move the camera focus to block column (X, Z); for X,Z also a place by name, as
+///                        --focus takes (start0, lava, swamp, cavern, dusk, centre), or here (where the camera is)
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
+///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
+///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
+///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
+///   env PROPERTY VALUE   set a property of the world's Environment (glow_intensity 0.4, sdfgi_enabled false, ...)
+///   debugdraw MODE       draw one of the renderer's debug views (Sdfgi, SdfgiProbes, Ssao, Ssil, ...), or Disabled
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
@@ -476,8 +482,9 @@ public sealed class InputScript
             }
             case "camera":
             {
-                var xz = Point(parts[1]);
                 if (main.Sim == null) return true;
+                // A named place (as --focus takes: start0, lava, swamp, cavern, dusk, centre) or here, where the camera is.
+                var xz = parts[1].Contains(',') ? Point(parts[1]) : main.NamedFocus(parts[1]);
                 main.FocusCamera((int)xz.X, (int)xz.Y,
                     parts.Length > 4 ? (float?)Float(parts[2]) : null,
                     parts.Length > 4 ? Float(parts[3]) : 0,
@@ -491,6 +498,29 @@ public sealed class InputScript
                     parts.Length > 5 ? Float(parts[5]) : 0.5f);
                 _waitFrames = 2;
                 return false;
+            case "lighting":
+                // lighting LEVEL: the Options panel's Lighting choice, for this run.
+                if (Enum.TryParse<LightingQuality>(parts[1], ignoreCase: true, out var quality)) GameSettings.ForceLighting(quality);
+                else GD.PrintErr($"Input script: no lighting level '{parts[1]}'");
+                return true;
+            case "hour":
+                // hour H|off: light the world as at hour H whatever the match's clock says (the look only).
+                if (main.Lighting != null) main.Lighting.Cycle.HourOverride = parts[1] == "off" ? null : Float(parts[1]);
+                return true;
+            case "sky":
+                // sky WEATHER|off: show that weather's sky and light whatever the match's weather is (the look only).
+                if (main.Lighting != null)
+                    main.Lighting.Cycle.WeatherOverride = Enum.TryParse<Weather>(parts[1], ignoreCase: true, out var skyWeather) ? skyWeather : null;
+                return true;
+            case "env":
+                // env PROPERTY VALUE: set one of the world's Environment properties (a number or true/false), to try a look.
+                main.Lighting?.SetEnvironment(parts[1], parts[2]);
+                return true;
+            case "debugdraw":
+                // debugdraw MODE: one of the renderer's debug views (Viewport.DebugDrawEnum: Sdfgi, Ssao, ...), or Disabled.
+                if (Enum.TryParse<Viewport.DebugDrawEnum>(parts[1], ignoreCase: true, out var debugMode)) main.GetViewport().DebugDraw = debugMode;
+                else GD.PrintErr($"Input script: no debug view '{parts[1]}'");
+                return true;
             case "shot":
                 _pendingShot = parts.Length > 1 ? parts[1] : main.ScreenshotPath ?? "user://shot.png";
                 _waitFrames = ShotFrames;
