@@ -225,6 +225,9 @@ blood the way it went (chips off a thing of stone) and one stopped by a shield t
 flashes light the ground and the units round them for a moment. Seen close up, an archer takes each arrow
 from the quiver, lays it on the bow and draws it back on the string, which springs straight again as the arrow
 goes; a crossbowman cranks, takes a bolt from the belt and lays it on the stock, and a blowpiper loads a dart.
+A healer with someone to tend turns to them and lifts its staff, light gathering at its head; the heal crosses to
+them as a soft green light, a ring opens on the ground under them and motes wind up round them, with a wink of
+gold over the head of one left whole again and a soft chime.
 Work shows as it is done, on the workers
 near enough to be drawn moving: an axe sends pale splinters and bark flying out of the trunk and shakes leaves
 down out of the crown, and leaves its cut in the tree: a notch of pale wood on the side the worker stands, that
@@ -273,7 +276,7 @@ the Dusk Staff), or, as the Orcs, with fighters to hack it down.
 starts, so there are no sound files. You hear what you can see, from where it happens: sounds pan left and
 right with the camera and fade the further off they are and the higher you zoom out. Blades clash, spears
 stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
-fall from murder holes. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
+fall from murder holes, and a heal lands with a soft chime. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
 hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
 thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,

@@ -174,6 +174,11 @@ public partial class Sounds : Node3D
         }
         _lastShotTick = tick;
 
+        // Heals: a soft chime where the healed stands.
+        foreach (var heal in _sim.Combat.Heals)
+            if (heal.Tick == tick && _fog.Sees(heal.ToX.FloorToInt(), heal.ToZ.FloorToInt()))
+                Want(Sfx.Heal, new Vector3(heal.ToX.ToFloat(), heal.ToY + 1, heal.ToZ.ToFloat()) * bs);
+
         // Deaths: a unit seen hurt last tick and gone now fell.
         _aliveNext.Clear();
         for (int i = 0; i < u.Count; i++)
@@ -287,6 +292,7 @@ public partial class Sounds : Node3D
     {
         Sfx.Chop or Sfx.Pick or Sfx.Dig or Sfx.Hammer => -14f,
         Sfx.BowRelease or Sfx.ArrowHit or Sfx.MagicBolt => -13f,
+        Sfx.Heal => -15f,
         Sfx.Blast or Sfx.Rumble or Sfx.TreeFall => -8f,
         _ => -10f,
     };

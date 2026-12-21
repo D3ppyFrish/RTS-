@@ -119,6 +119,8 @@ void fragment() {
         Work,
         /// <summary>A building finished: the dust of the last of the work settling round it.</summary>
         Raised,
+        /// <summary>A healer's heal (see <c>CombatRenderer.Heals.cs</c>): light from its staff to the one healed.</summary>
+        Heal,
     }
 
     /// <summary>What an orb is made of: what its burst throws out besides light.</summary>
@@ -228,6 +230,8 @@ void fragment() {
         public Color Leafy;
         /// <summary>A stroke on something hard enough to strike a spark from. A building finished: half its size (metres) along x and z, in <see cref="Way"/>.</summary>
         public bool Sparks;
+        /// <summary>A heal that left the healed whole again.</summary>
+        public bool Whole;
     }
 
     /// <summary>A batch of the light or the dust: instances with a colour and four numbers of their own for the shader.</summary>
@@ -278,6 +282,8 @@ void fragment() {
     /// <summary>For the effect being drawn: how much of it is left as it goes (1, then down to 0 over its last ticks), and how many of its bits are drawn (1 for all).</summary>
     private float _fade = 1f, _detail = 1f;
     private float _time;
+    /// <summary>How far the frame being drawn is from the last tick to the next (0..1).</summary>
+    private float _alpha;
 
     private long _taken;
     private int _pieces, _lit;
@@ -292,7 +298,7 @@ void fragment() {
     /// </summary>
     public string Describe() =>
         $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
-        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} " +
+        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
         TreeCuts.Describe();
@@ -359,6 +365,7 @@ void fragment() {
             _fx.Clear();
             _fxSeen = -1;
             _eventsSeen = 0;
+            _healsSeen = -1;
         }
         _fxTick = tick;
         var shots = _sim.Combat.Shots;
@@ -504,8 +511,10 @@ void fragment() {
         (_right, _up, _back, _eye) = (cam.Basis.X.Normalized(), cam.Basis.Y.Normalized(), cam.Basis.Z.Normalized(), cam.Origin);
         _lights.Count = _puffs.Count = 0;
         _flashes.Clear();
+        _alpha = alpha;
         TakeShots();
         TakeWork();
+        TakeHeals();
         double now = _sim.Tick - 1 + (double)alpha;
         // The match's own clock (an hour of it, round and round): what flickers stands still while the game does.
         _time = (float)(now / Simulation.TicksPerSecond % 3600.0);

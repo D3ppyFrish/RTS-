@@ -121,7 +121,8 @@ for looking at one kind of strike at a time: for each pair, unit A of yours on t
 enemy's east of it, as far off as A reaches less one (3 to 10 columns, or N; one column for a unit that
 fights close up), B holding its ground when A shoots; the pairs stand in lanes 4 columns apart going south
 from the camera focus (units that fight close up in neighbouring lanes go for each other, so give those a
-run each).
+run each). Either of a pair can be given company, as `knight+healer:archer:7`: the second unit stands two columns
+behind the first and both hold their ground (a healer to tend the one shot at).
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
@@ -612,11 +613,21 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   `effect_lights` and `effects_ms` (the time a frame's effects take to work out), `work_strokes`, `work_kinds`
   (as `Wood:3,Stone:2`) and `raised`, `held_arrows`, `held_bolts`, `held_darts` and `bowstrings` (each drawn, a
   frame at a time), and `tree_cuts` (trees with a cut in them now), `cuts_begun` and `cuts_deepened`, `stumps` (left so far) and
-  `stumps_standing`;
+  `stumps_standing`. A heal is drawn from a note the rules keep of it for a few ticks (`CombatSystem.Heals`, a
+  `Healing` each: who healed whom, where, how much and whether it left them whole; not part of the game state):
+  `CombatRenderer.Heals.cs` takes them up (`TakeHeals`) and draws the light crossing from the head of the healer's
+  staff, the ring, the glow and the motes where it lands, following the healed as they walk (`DrawHeal`,
+  `HealedAt`), and `Sounds` plays a chime. The healer's staff is up before the heal, not after it: `UnitRenderer.Tends`
+  knows the tick the rules give the healer its next heal and looks for whom it would be for as the rules would
+  (`WouldHeal`), the healer turns to them and is posed by `Strike.Tend` (`DetailedUnits.Skeleton.cs`: lifted, given,
+  held out, back to rest) while the light gathers at the staff (`CombatRenderer.DrawCharges`); one trading blows
+  itself fights instead, and its heals still cross. `print` gives `heals` (drawn so far) and `heal_gathered`
+  (frames a healer was drawn with the light gathering);
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
-  digging and building close up and checks those counts, and `scripts/ui-archery-screenshots.sh` has an archer
-  and a crossbowman shoot at a knight each and checks that they held arrows and bolts. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
-  (`--lab-speed=N` blocks a second), `strike`, `work`, `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
+  digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
+  and a crossbowman shoot at a knight each and checks that they held arrows and bolts, and
+  `scripts/ui-heal-screenshots.sh` has a healer tend a knight under an archer's arrows and checks the heals drawn. To look at it: `--lab=MODE[:MODEL,MODEL...]` stands models in a row doing `idle`, `walk`
+  (`--lab-speed=N` blocks a second), `strike`, `work`, `tend` (a healer's heal every two seconds), `die` or `reel` (all of it in turn); `--lab=bend:NAME` puts
   a rig through its joints with each part tinted, to see what goes with which bone; the scripted input's
   `lab YAW PITCH DISTANCE [SLOT [HEIGHT]]` aims the camera at the row.
 - **Sculpted units** (`Sculpt`, `Sculpted`): the Orcs' spearman and worker, the wolf, the wolf rider, and a
