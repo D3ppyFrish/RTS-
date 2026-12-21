@@ -175,6 +175,9 @@ public static partial class Sculpted
         // The barrow wight (scripts/restyle/wight.py, no Meshy model): the knight's low-poly model and rig repainted as a
         // dead knight in rusted mail and grave cloth, its eyes lit a cold blue (cut into limbs as a person is).
         ["barrow_wight"] = Low("barrow_wight"),
+        // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
+        // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
+        ["bandit"] = Low("bandit"),
         // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
         // striped shirt, a cutlass in the fist (cut into limbs as a person is).
         ["pirate"] = ImportedRig("res://models/pirate.vox.gz"),

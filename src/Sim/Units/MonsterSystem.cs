@@ -146,6 +146,20 @@ public sealed class Lair
     public bool Consecrated { get; internal set; }
     /// <summary>For a barrow: the tick from which its dead walk by night (its <see cref="BarrowDef.FirstTicks"/>, sooner in test mode).</summary>
     public long WalkFrom { get; internal set; }
+    /// <summary>For a bandit hideout: what its party is doing now (see <see cref="LairDef.Waylay"/>).</summary>
+    public WaylayState Waylay { get; internal set; }
+    /// <summary>For a bandit hideout: where its party lies in wait, or last did.</summary>
+    public int WaylayX { get; internal set; }
+    public int WaylayY { get; internal set; }
+    public int WaylayZ { get; internal set; }
+    /// <summary>For a bandit hideout: the caravan or cart (unit id) its party fell on, while robbing it; 0 otherwise.</summary>
+    public int WaylayPrey { get; internal set; }
+    /// <summary>For a bandit hideout: how many caravans and carts its parties have fallen on.</summary>
+    public int Ambushes { get; internal set; }
+    /// <summary>For a bandit hideout: goods its parties have taken off caravans and carts, in all.</summary>
+    public int Robbed { get; internal set; }
+    // For a bandit hideout: the players (one bit each) told of the party lying in wait now.
+    internal int Warned;
     // A barrow placed with the map raises its dead at its first step (see MonsterSystem.Barrows.cs), so the units spawned
     // while a match is set up keep the ids they would have without barrows.
     internal bool Unrisen;
@@ -317,6 +331,11 @@ public sealed partial class MonsterSystem
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
+            if (lair.Monster.Lair!.Waylay != null)
+            {
+                Mix((int)lair.Waylay); Mix(lair.WaylayX); Mix(lair.WaylayY); Mix(lair.WaylayZ); Mix(lair.WaylayPrey);
+                Mix(lair.Ambushes); Mix(lair.Robbed); Mix(lair.Warned); Mix(lair.Unrisen ? 1 : 0);
+            }
             if (lair.Monster.Lair!.Barrow != null)
             {
                 Mix(lair.WalkTarget); Mix(lair.WalkPlayer); Mix(lair.Walks); Mix(lair.RiteBy); Mix(lair.Rite);
@@ -325,6 +344,8 @@ public sealed partial class MonsterSystem
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
+        Mix(_waiting.Count);
+        foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
@@ -425,7 +446,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -533,7 +554,8 @@ public sealed partial class MonsterSystem
         }
         // A totem out in the open (the giant hornets' hive in the forests) stands in a glade: no tree within
         // TotemGlade columns of the den, nor any tree's crown over it, so it is seen. One underground (the spiders') is left as it is.
-        bool open = true;
+        // A bandit hideout lies hidden under the trees: no glade (see MonsterSystem.Bandits.cs).
+        bool open = lair.Monster.Lair!.Waylay == null;
         for (int y = lair.Y; y < w.SizeY && open; y++)
         {
             var t = w.Get(lair.X, y, lair.Z);
@@ -878,6 +900,7 @@ public sealed partial class MonsterSystem
         if (def.Raid is { } raid) lair.NextRaid = Math.Max(_sim.Tick + raid.EveryTicks, raid.FirstTicks);
         if (def.Rampage is { } rampage) StartRampage(lair, rampage);
         if (def.Barrow is { } barrow) lair.WalkFrom = barrow.FirstTicks;
+        if (def.Waylay is { } waylay) lair.NextRaid = Math.Max(_sim.Tick + waylay.EveryTicks, waylay.FirstTicks);
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -935,7 +958,9 @@ public sealed partial class MonsterSystem
         int k = _ambush.BinarySearch(U.Id[i]);
         if (k < 0) return 0;
         _ambush.RemoveAt(k);
-        return Def(i).Lair?.Ambush ?? 0;
+        var lair = Def(i).Lair;
+        // A bandit's first blow out of an ambush by the road (see MonsterSystem.Bandits.cs).
+        return lair?.Waylay is { } waylay ? waylay.Strike : lair?.Ambush ?? 0;
     }
 
     /// <summary>True if unit i came up out of the water at someone and has not struck its first blow yet.</summary>
@@ -987,6 +1012,8 @@ public sealed partial class MonsterSystem
         long tick = _sim.Tick;
         // An ambusher that died, was beaten, or came out of the water with nobody to fight springs no ambush.
         if (_ambush.Count > 0) _ambush.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i) || (U.Target[i] == 0 && !Submerged(i))));
+        // A bandit lying in wait that died or was beaten lies in wait no more.
+        if (_waiting.Count > 0) _waiting.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i)));
         _founded.Clear();
         foreach (var lair in _lairs)
         {
@@ -1008,7 +1035,12 @@ public sealed partial class MonsterSystem
                 if (lair.Monster.Lair!.Ambush > 0) LieInWait(lair);
                 if (!lair.Cleared && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
                 if (!lair.Cleared && lair.NextSpread > 0 && tick >= lair.NextSpread) Spread(lair);
-                if (lair.NextRaid > 0 && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Raid(lair);
+                if (lair.Waylay == WaylayState.Robbing && !lair.Cleared) Rob(lair);
+                if (lair.NextRaid > 0 && (tick + lair.Id) % Simulation.TicksPerSecond == 0)
+                {
+                    if (lair.Monster.Lair!.Waylay != null) Waylay(lair);
+                    else Raid(lair);
+                }
                 if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
@@ -1249,7 +1281,10 @@ public sealed partial class MonsterSystem
         lair.ClearedBy = lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
         // No more raids: those out now are plain guards again, and keep what they carry till they fall (see Raid).
         lair.NextRaid = 0;
+        foreach (int id in lair.RaiderIds) Unwait(id);
         lair.RaiderIds.Clear();
+        lair.Waylay = WaylayState.Home;
+        lair.WaylayPrey = 0;
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);

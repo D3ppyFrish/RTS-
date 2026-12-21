@@ -687,6 +687,12 @@ public sealed class LairDef
     /// killed, and only a rite of a unit that heals, said at it, clears it; null for any other lair. <c>barrow</c> in the data.
     /// </summary>
     public BarrowDef? Barrow { get; init; }
+    /// <summary>
+    /// The lair is a bandit hideout (the bandits, see <see cref="MonsterSystem"/>, "Bandits"): its camp lies hidden under the
+    /// trees, and from time to time it sends a party out to lie in wait by the road a player's caravan or cart is on, fall on
+    /// the next one that passes without a strong escort and carry its load home; null for any other lair. <c>waylay</c>.
+    /// </summary>
+    public WaylayDef? Waylay { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -781,6 +787,37 @@ public sealed class BarrowDef
     public int Range { get; init; }
     /// <summary>Ticks a unit that heals has to stand at the barrow to lay it to rest (<c>rite</c>, in seconds).</summary>
     public int RiteTicks { get; init; }
+}
+
+/// <summary>
+/// How a bandit hideout waylays the roads (see <see cref="LairDef.Waylay"/>): from <see cref="FirstTicks"/> into the match,
+/// and <see cref="EveryTicks"/> after each ambush is over, a hideout more than <see cref="Party"/> strong sends that many to
+/// lie in wait on the route of a player's caravan or cart within <see cref="Range"/> columns of the camp. Lying there they are
+/// hidden; the first caravan or cart to come within <see cref="Spring"/> columns of them with fewer than a party's worth of
+/// fighting units within <see cref="Escort"/> columns of it is fallen on (first blows <see cref="Strike"/> percent harder),
+/// and each bandit that reaches it takes up to <see cref="Carry"/> of its load home. A party that waits
+/// <see cref="WaitTicks"/> with nothing passing goes home.
+/// </summary>
+public sealed class WaylayDef
+{
+    /// <summary>Ticks into the match before the first ambush is laid (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks from one ambush's end to the next one's laying (<c>every</c>, in seconds).</summary>
+    public int EveryTicks { get; init; }
+    /// <summary>Bandits sent each time; the hideout keeps at least one more at home.</summary>
+    public int Party { get; init; }
+    /// <summary>How far from the camp (columns) a caravan or cart may be for its road to be waylaid.</summary>
+    public int Range { get; init; }
+    /// <summary>Ticks a party lies in wait before it gives up and goes home (<c>wait</c>, in seconds).</summary>
+    public int WaitTicks { get; init; }
+    /// <summary>Columns from the ambush a caravan or cart has to come for the party to fall on it.</summary>
+    public int Spring { get; init; }
+    /// <summary>Columns from a caravan or cart within which its owner's fighting units count as its escort.</summary>
+    public int Escort { get; init; }
+    /// <summary>The most goods each bandit takes from what a caravan or cart carries.</summary>
+    public int Carry { get; init; }
+    /// <summary>How many percent harder each bandit's first blow out of the ambush is.</summary>
+    public int Strike { get; init; }
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>

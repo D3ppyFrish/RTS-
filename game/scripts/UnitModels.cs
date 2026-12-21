@@ -108,6 +108,9 @@ public static partial class UnitModels
     private static readonly Color WereEye = new(0.82f, 0.92f, 1f);
     private static readonly Color WightRust = new(0.42f, 0.27f, 0.17f);
     private static readonly Color WightCloth = new(0.24f, 0.3f, 0.24f);
+    private static readonly Color BanditGreen = new(0.24f, 0.35f, 0.2f);
+    private static readonly Color BanditGreenDark = new(0.16f, 0.24f, 0.14f);
+    private static readonly Color BanditScarf = new(0.2f, 0.16f, 0.13f);
     private static readonly Color WightEye = new(0.6f, 0.86f, 1f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
     private static readonly Color HydraDark = new(0.13f, 0.27f, 0.17f);
@@ -1243,6 +1246,17 @@ public static partial class UnitModels
             .Box(-2, 12, -1, 1, 14, 1, Iron).Box(-2, 15, -1, 1, 15, 0, WightRust)              // the dented helm
             .Box(-1, 13, 2, 0, 13, 2, Dark).Box(-1, 13, 2, -1, 13, 2, WightEye).Box(0, 13, 2, 0, 13, 2, WightEye)
             .Box(-3, 11, -1, 2, 11, 0, TeamDark),                                              // a band, once it is someone's
+        // A bandit: a hooded outlaw in a patched green cloak, a dark scarf drawn up over the face so only the eyes show,
+        // leather-wrapped legs and wrists, and a long knife held low in the right hand.
+        "bandit" => new Builder().Humanoid()
+            .Box(-3, 2, -2, 2, 11, -2, BanditGreen).Box(-2, 1, -2, 1, 1, -2, BanditGreenDark)   // the cloak behind
+            .Box(-3, 6, -1, 2, 11, 1, BanditGreen).Box(-2, 8, 1, -1, 9, 1, BanditGreenDark)     // the cloak over the body
+            .Box(-2, 0, -1, -1, 5, 0, Leather).Box(1, 0, -1, 2, 5, 0, Leather)                  // leather-wrapped legs
+            .Box(-2, 12, -2, 1, 15, 1, BanditGreen).Box(-1, 15, -2, 0, 16, -1, BanditGreenDark) // the hood
+            .Box(-2, 12, 2, 1, 12, 2, BanditScarf).Box(-1, 13, 2, 0, 13, 2, Skin)               // the scarf, the eyes above it
+            .Box(-1, 13, 2, -1, 13, 2, Dark).Box(0, 13, 2, 0, 13, 2, Dark)
+            .Box(3, 4, 1, 3, 4, 1, Leather).Box(3, 3, 1, 3, 3, 3, Steel)                        // the long knife
+            .Box(-3, 5, -1, 2, 5, 0, Leather),                                                  // a belt
         // The hydra, the map's roaming boss: a squat swamp serpent the size of a house on four stubby clawed legs, scaled
         // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
         // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,
@@ -1770,6 +1784,21 @@ public static partial class UnitModels
             .Box(-1, 8, -4, 0, 11, 2, GnollMane)                                                                   // the mane crest
             .Box(-6, 1, -2, -6, 6, -2, Fire).Box(5, 1, 1, 5, 5, 1, Fire),                                          // red streamers
 
+        // The bandits' hideout: a lookout platform of lashed poles hung with a green cloak for cover, a rope ladder up its
+        // side and a stack of stolen crates and sacks at its foot; on top a lean-to roof of brush and a lantern hooded dark.
+        "bandit_hideout_band" => new Builder()
+            .Box(-5, 0, -5, -4, 7, -4, Wood).Box(3, 0, -5, 4, 7, -4, Wood).Box(-5, 0, 3, -4, 7, 4, Wood).Box(3, 0, 3, 4, 7, 4, Wood) // the poles
+            .Box(-5, 2, -5, 4, 2, 4, Rope).Box(-5, 5, -5, 4, 5, 4, Rope)
+            .Box(-4, 3, 4, 3, 6, 4, BanditGreen).Box(-4, 3, -5, 3, 6, -5, BanditGreenDark)                                   // cloaks hung for cover
+            .Box(-2, 0, 5, -2, 7, 5, Rope).Box(1, 0, 5, 1, 7, 5, Rope).Box(-2, 1, 5, 1, 1, 5, Wood).Box(-2, 4, 5, 1, 4, 5, Wood) // the rope ladder
+            .Box(6, 0, -3, 9, 3, 0, Wood).Box(6, 1, -3, 9, 1, 0, Dark).Box(-9, 0, 2, -6, 2, 5, Leather)                       // stolen crates and sacks
+            .Box(-3, 3, -3, 2, 4, 2, Team),
+        "bandit_hideout_head" => new Builder()
+            .Box(-6, 0, -6, 5, 1, 5, Wood).Box(-6, 2, -6, 5, 3, -6, Wood).Box(-6, 2, -6, -6, 3, 5, Wood)                     // the platform and its rail
+            .Box(5, 2, -6, 5, 3, 5, Wood).Box(-6, 4, -6, 5, 4, 5, Team)
+            .Box(-7, 6, -7, 6, 6, 6, BanditGreenDark).Box(-6, 7, -5, 5, 7, 4, BanditGreen).Box(-4, 8, -3, 3, 8, 2, BanditGreenDark) // a lean-to roof of brush
+            .Box(-5, 2, 4, -5, 5, 4, Wood).Box(4, 2, 4, 4, 5, 4, Wood)
+            .Box(0, 2, 0, 1, 3, 1, Iron).Box(0, 3, 0, 0, 3, 0, Fire),                                                         // a hooded lantern
         // The pirates' lookout: a post of lashed driftwood hung with a coil of rope, nets and a ship's lantern, kegs and a sea
         // chest round its foot, and on top a crow's nest with a black flag on a pole, a skull on it.
         "pirate_cove_band" => new Builder()
