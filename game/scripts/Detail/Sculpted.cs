@@ -191,12 +191,12 @@ public static partial class Sculpted
         // The ships (scripts/restyle/ships.py): sculpted a sixteenth of a block to the voxel in the same hand-painted
         // way, planked hulls with a wale, sails and pennants in their owner's colour and their lanterns lit; each hull's
         // keel sits its sink below the water line and its deck at UnitModels.DeckHeight, where those aboard stand.
-        ["ship"] = ShipImportedRig("res://models/ship.vox.gz", 12, 2, ShipLamp),
-        ["fishing_boat"] = ShipImportedRig("res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
-        ["schooner"] = ShipImportedRig("res://models/schooner.vox.gz", 10, 2, ShipLamp),
-        ["bombard_ship"] = ShipImportedRig("res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
+        ["ship"] = ShipImportedRig("ship", "res://models/ship.vox.gz", 12, 2, ShipLamp),
+        ["fishing_boat"] = ShipImportedRig("fishing_boat", "res://models/fishing_boat.vox.gz", 7, 2, ShipLamp),
+        ["schooner"] = ShipImportedRig("schooner", "res://models/schooner.vox.gz", 10, 2, ShipLamp),
+        ["bombard_ship"] = ShipImportedRig("bombard_ship", "res://models/bombard_ship.vox.gz", 14, 2, ShipLamp),
         // The pirates' sloop (scripts/restyle/ships.py): tarred black, a black sail with a bone-white skull.
-        ["pirate_sloop"] = ShipImportedRig("res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
+        ["pirate_sloop"] = ShipImportedRig("pirate_sloop", "res://models/pirate_sloop.vox.gz", 9, 2, ShipLamp),
         // The last units in the old block look (scripts/restyle/haulers.py): the delver is Sawyer's pathfinder dressed
         // for the deep caves, its brow lamp and crystal staff lit; the caravan's mule, the pack pony and the ox cart
         // are sculpted in the same hand-painted way and keep their owner's colour on bags, cloth and cover.
