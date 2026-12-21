@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1871,7 +1871,7 @@ public partial class Hud : CanvasLayer
         var goalTitle = MakeLabel("Goal (click it on the map):", 13);
         goalTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(goalTitle);
-        HBoxContainer? goalRow = null, firstGoalRow = null;
+        HBoxContainer? goalRow = null, firstGoalRow = null, secondGoalRow = null;
         int n = 0;
         foreach (var (goal, label, tip) in new[]
         {
@@ -1896,6 +1896,7 @@ public partial class Hud : CanvasLayer
             if (n++ % 3 == 0)
             {
                 goalRow = Row(_armyOrders);
+                if (firstGoalRow != null) secondGoalRow ??= goalRow;
                 firstGoalRow ??= goalRow;
             }
             var g = goal;
@@ -1929,6 +1930,17 @@ public partial class Hud : CanvasLayer
                                        "breach falls the whole army pours through. Off: each soldier finds its own way in.";
         _armySiegeButton.Toggled += on => _control.SetArmySiege(on);
         firstGoalRow!.AddChild(_armySiegeButton);
+        // Adapting to the enemy sits on the second goal row, which has room, so the panel keeps its width (ArmySystem.Tactics.cs).
+        _armyTacticsButton = MakeToolButton("Adapts");
+        _armyTacticsButton.Name = "army_tactics";
+        _armyTacticsButton.CustomMinimumSize = new Vector2(118, 0);
+        _armyTacticsButton.TooltipText = "On: the army reads the enemy in front of it and fights to suit. Against mages, catapults and other area attacks it " +
+                                         "spreads out; against a charge of riders it stops, faces them in a line and locks shields if it can; its riders " +
+                                         "go for the enemy's casters, healers and engines; a melee army closes fast on archers instead of forming up under " +
+                                         "their arrows; its archers step back from slow, heavy foes and shoot again; and against one great monster or " +
+                                         "boss everyone fights it at once. Off: it fights the same way whatever it faces.";
+        _armyTacticsButton.Toggled += on => _control.SetArmyTactics(on);
+        secondGoalRow!.AddChild(_armyTacticsButton);
         var setupTitle = MakeLabel("How it fights:", 13);
         setupTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(setupTitle);
@@ -2066,7 +2078,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + SiegeText(army);
+                          KeepText(army) + SiegeText(army) + TacticsText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2084,6 +2096,8 @@ public partial class Hud : CanvasLayer
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
+        _armyTacticsButton.SetPressedNoSignal(army.Adapts);
+        _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
     }
@@ -2102,6 +2116,21 @@ public partial class Hud : CanvasLayer
             SiegeStep.Pouring => "\nSiege: the way is open, pouring through",
             _ => "",
         };
+    }
+
+    /// <summary>For an army adapting to the enemy: the tactics it fights with now (see ArmySystem.Tactics.cs).</summary>
+    private string TacticsText(Army a)
+    {
+        if (!a.Adapts || a.Tactics == ArmyTactic.None) return "";
+        var parts = new List<string>();
+        if ((a.Tactics & ArmyTactic.Brace) != 0) parts.Add("bracing for the riders' charge");
+        if ((a.Tactics & ArmyTactic.Rush) != 0) parts.Add("closing fast on the archers");
+        if ((a.Tactics & ArmyTactic.GangUp) != 0)
+            parts.Add(_sim.Units.IndexOf(a.BigFoe) is >= 0 and var b ? $"all on the {_sim.Content.Units[_sim.Units.Def[b]].Name.ToLowerInvariant()}" : "all on the great foe");
+        if ((a.Tactics & ArmyTactic.Hunt) != 0) parts.Add("riders hunting casters and engines");
+        if ((a.Tactics & ArmyTactic.Kite) != 0) parts.Add("archers keeping out of reach");
+        if ((a.Tactics & ArmyTactic.Spread) != 0) parts.Add("spread out against area attacks");
+        return "\nTactics: " + string.Join(", ", parts);
     }
 
     /// <summary>For an army regrouping: where it is falling back to, and how its odds stand against the enemy it fled.</summary>

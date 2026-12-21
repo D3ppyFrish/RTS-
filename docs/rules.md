@@ -1502,6 +1502,36 @@ give, right after automation each tick, so a replay gives the same orders again.
     attacks a town as before. The selection panel shows how it is getting in ("Siege: walled out, breaking through the gate at
     66,54, raising a ladder"). Like the rest of the army's orders it acts only through the commands a player could give, and
     only on soldiers with nothing to do (and the whole army when the breach changes). All numbers are first guesses.
+- **Adapting to the enemy** (`ArmySystem.Tactics.cs`, `ArmyTacticsTests`): once a second an army going about a goal reads the
+  enemy soldiers and monsters the player sees within 20 columns of its main body (`ReadEnemy`; wild monsters count here, beaten
+  and running units, workers, caravans and wild game do not), weighing each by `Power`, against its own main body, and picks the
+  tactics that suit (`Army.Tactics`, several at once). Each acts only through commands a player could give, and the soldiers it
+  gives orders to are left alone by the goal that step:
+  - *Spread out* (`Spread`): area attackers (anything with splash, bar keg bombers: mages, catapults, giants, the hydra) are at
+    least 20% of the enemy weight (`SpreadPercent`). Its marches send each soldier to its own place of the line, 3 columns from
+    the next and between ranks (`SpreadGap`, `MarchSpread`) instead of shoulder to shoulder; it spreads out at once when it
+    starts.
+  - *Brace for the charge* (`Brace`): riders are at least 30% of the enemy (`BracePercent`), one within 20 columns is charging
+    it (fighting one of the player's units or bound for its main body), none has yet struck home within 4 columns
+    (`BraceNear`), the army is not already at grips (half its main body fighting a foe within 4) and is not mostly riders
+    itself. It stops: its main body but its riders forms a line where it stands facing the riders, and once they are within 10
+    columns (`WallRadius`) those that can lock shields do. It holds until the riders strike home or turn away, then lowers the
+    shields it raised and takes up its goal again.
+  - *Hunt casters and engines* (`Hunt`): the enemy has casters, healers or siege engines in sight and the army has riders; each
+    rider not already on one attacks the nearest.
+  - *Rush the archers* (`Rush`, not while bracing): the enemy is at least 60% ranged (`RushPercent`) and the army at least 50%
+    melee (`RushMeleePercent`). Its soldiers not yet at grips attack-move straight at the archers' middle, loose (spread out if
+    it is spreading), and when it starts they beat war drums and set off on a forced march if they have them ready.
+  - *Keep away* (`Kite`): the enemy is at least 60% melee slower than the army's slowest archer (`KitePercent`) and archers are
+    at least 30% of the army (`KiteRangedPercent`). An archer such a foe comes within 5 columns of (`KiteRadius`) steps 5
+    columns straight away from it (`KiteBack`), then shoots again.
+  - *Gang up* (`GangUp`): one foe is at least 40% of the enemy weight (`BigPercent`) with at least 4 times the army's average
+    hit points (`BigHpTimes`): every soldier of the main body not hunting attacks it (`Army.BigFoe`).
+  - Breaking into a walled town under its siege plan it does not rush, brace or keep away. An army called to charge does not
+    brace or keep away. An army standing down (no goal) does not adapt, as it does not read the battle.
+  - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
+    on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
+    fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
