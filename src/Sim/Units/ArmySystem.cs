@@ -164,6 +164,21 @@ public sealed class Army
     public SiegeStep Step { get; internal set; }
     /// <summary>The wall section or gate it is breaking through (building id), or 0.</summary>
     public int Breach { get; internal set; }
+    /// <summary>
+    /// Adapts how it fights to the enemy in front of it (see <c>ArmySystem.Tactics.cs</c>): spreads out against area attacks,
+    /// braces for a charge, hunts casters and engines with its riders, rushes archers, keeps its archers away from slow foes
+    /// and gangs up on a great foe. On unless the player turns it off (<see cref="ArmyTacticsCommand"/>).
+    /// </summary>
+    public bool Adapts { get; internal set; } = true;
+    /// <summary>The tactics it fights with now, as of its last look at the enemy.</summary>
+    public ArmyTactic Tactics { get; internal set; }
+    /// <summary>The great foe it is ganging up on (unit id), or 0.</summary>
+    public int BigFoe { get; internal set; }
+    /// <summary>Where the riders it braces against stand (column X, Z), as of its last look.</summary>
+    public int BraceX { get; internal set; }
+    public int BraceZ { get; internal set; }
+    /// <summary>It locked the shields of soldiers that can for this brace: they come down when the charge is over.</summary>
+    internal bool WallsUp;
     /// <summary>Its siege tower rolling up to the wall (unit id), or 0.</summary>
     public int Tower { get; internal set; }
     /// <summary>The foot of the ladder its sappers raise (column X, Z), or -1.</summary>
@@ -503,6 +518,7 @@ public sealed partial class ArmySystem
         Stances(a, fit);
 
         var (full, now) = Strength(a);
+        if (a.State != ArmyState.Advancing) EndTactics(a); // tactics are for going about its goal (ArmySystem.Tactics.cs)
         if (a.State == ArmyState.Advancing)
         {
             a.Peak = Math.Max(a.Peak, full);
@@ -538,6 +554,9 @@ public sealed partial class ArmySystem
                 return;
             }
         }
+
+        // Adapting to the enemy in front of it (ArmySystem.Tactics.cs): bracing, it holds where it stands.
+        bool braced = Adapt(a, fit);
 
         if (a.Goal == ArmyGoal.DefendTowns)
         {
@@ -584,11 +603,13 @@ public sealed partial class ArmySystem
         foreach (int i in fit)
         {
             if (u.Id[i] == a.Tower && a.Tower != 0) continue; // a siege tower at the wall stays there (ArmySystem.Siege.cs)
+            if (_taken.Contains(u.Id[i])) continue; // given its orders by a tactic (ArmySystem.Tactics.cs)
             if (a.InBody(u.Id[i])) { if (fresh || Idle(i)) body.Add(i); }
             else if (fresh || Idle(i) || Far(u.DestX[i], u.DestZ[i], a.PosX, a.PosZ, GatherRadius / 2)) join.Add(i);
         }
         if (join.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(join), a.PosX, a.PosZ));
         // The siege plan looks every second, busy soldiers or not (ArmySystem.Siege.cs).
+        if (braced) return;
         if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege) Pursue(a, body);
     }
 
@@ -832,10 +853,16 @@ public sealed partial class ArmySystem
     /// Sends the soldiers to column (x, z) fighting what they meet on the way: in formation, a line across the way
     /// there facing (fx, fz), if the army marches in one and there are two or more of them; else each on its own.
     /// </summary>
-    private void March(Army a, List<int> ids, int x, int z, int fx, int fz)
+    private void March(Army a, List<int> ids, int x, int z, int fx, int fz, bool? spread = null)
     {
         x = Math.Clamp(x, 0, _sim.World.SizeX - 1);
         z = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
+        // Facing area attacks, it marches spread out (ArmySystem.Tactics.cs).
+        if ((spread ?? (a.Tactics & ArmyTactic.Spread) != 0) && ids.Count >= 2)
+        {
+            MarchSpread(a, ids, x, z, fx, fz);
+            return;
+        }
         if (!a.Formation || ids.Count < 2)
         {
             Issue(new AttackMoveCommand(a.Owner, Ids(ids), x, z));
@@ -1187,6 +1214,7 @@ public sealed partial class ArmySystem
             Mix(a.ReadsBattle ? 1 : 0); Mix(a.RallyX); Mix(a.RallyZ); Mix((int)a.Rally); Mix(a.Threat); Mix(a.FledX); Mix(a.FledZ);
             Mix(a.StockOurs); Mix(a.StockTheirs); Mix(a.StockTick);
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
+            Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
             Mix(a.Keep ? 1 : 0);
