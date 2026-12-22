@@ -27,6 +27,9 @@ public static class BuildingModels
     /// <summary>Draw the models (--models=off keeps every building in blocks).</summary>
     public static bool On = true;
 
+    /// <summary>How far the owner's colour on a model is drawn toward grey.</summary>
+    private const float TeamMute = 0.45f;
+
     private sealed record Model(Vector3[] Corners, Color[] Colours);
 
     private static readonly Dictionary<string, Model?> _models = new();
@@ -98,6 +101,8 @@ public static class BuildingModels
     {
         var m = Get(id);
         if (m == null) return;
+        // The owner's colour a little toned down on the buildings, as the rest of their palette is (the converter's MUTE).
+        team = team.Lerp(new Color(team.Luminance, team.Luminance, team.Luminance), TeamMute) * 0.85f;
         var c = m.Corners;
         for (int i = 0; i + 2 < c.Length; i += 3)
         {

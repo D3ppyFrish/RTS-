@@ -25,7 +25,7 @@ STONE, STONE_D, STONE_L = (0.58, 0.57, 0.55), (0.44, 0.43, 0.43), (0.70, 0.69, 0
 DOOR, IRON = (0.52, 0.31, 0.16), (0.22, 0.22, 0.25)
 LEAF, LEAF_D, RED, YELLOW = (0.32, 0.60, 0.22), (0.22, 0.45, 0.16), (0.88, 0.22, 0.18), (0.98, 0.82, 0.25)
 SLATE, SLATE_D = (0.30, 0.34, 0.44), (0.22, 0.25, 0.33)
-TILE, TILE_D = (0.70, 0.31, 0.20), (0.52, 0.22, 0.15)
+TILE, TILE_D = (0.62, 0.34, 0.24), (0.46, 0.25, 0.18)
 LOG, LOG_D, LOG_END = (0.52, 0.34, 0.19), (0.40, 0.25, 0.13), (0.80, 0.63, 0.40)
 GOLD = (0.95, 0.72, 0.20)
 
@@ -524,7 +524,7 @@ def town_hall():
         window(x + (0.04 if x > 3 else -0.04), D / 2 - 0.9, 4.7, 0.55, 0.6, '+x' if x > 3 else '-x')
         window(x + (0.04 if x > 3 else -0.04), D / 2 + 0.9, 4.7, 0.55, 0.6, '+x' if x > 3 else '-x')
     # The red-tiled roof.
-    gable_roof(-0.35, W + 0.35, 0.05, D - 0.05, 3.7, 7.35, 0.26, TILE, TILE_D, (0.78, 0.40, 0.26), sag=0.1, over=0.6, rows=8,
+    gable_roof(-0.35, W + 0.35, 0.05, D - 0.05, 3.7, 7.35, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.1, over=0.6, rows=8,
                lumpy=False, step=0.1)
     beam((-0.4, D / 2, 7.4), (W + 0.4, D / 2, 7.4), 0.24, TILE_D)
     # Upper windows, ground floor windows.
@@ -558,7 +558,8 @@ def town_hall():
     bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=1.45, radius2=0.02, depth=2.6)
     bmesh.ops.rotate(bm, verts=bm.verts[:], cent=Vector((0, 0, 0)), matrix=__import__('mathutils').Matrix.Rotation(math.pi / 4, 3, 'Z'))
     bmesh.ops.translate(bm, verts=bm.verts[:], vec=Vector((tx, ty, 7.1 + 1.3)))
-    obj(bm, TEAM, 0.0)
+    obj(bm, SLATE, 0.03)
+    box(tx - 1.08, ty - 0.98, 7.1, tx + 1.08, ty + 0.98, 7.28, TEAM, 0.0)  # a band of the owner's colour round its foot
     flag(tx, ty, 9.6, 1.0)
     blob(tx, ty, 9.62, 0.12, 0.12, 0.12, GOLD)
     # The great door, up steps, with lanterns and banners.
@@ -665,8 +666,13 @@ MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storeho
 
 # --- writing -------------------------------------------------------------------------------------------------------
 
+MUTE = 0.4  # how far every colour is drawn toward grey: the game's light and tone are vivid, so the palette is earthy
+
+
 def shade(c, j):
     s = 1 + rng.uniform(-j, j)
+    grey = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]
+    c = tuple(v + (grey - v) * MUTE for v in c)
     return tuple(min(1.0, max(0.0, v * s)) for v in c)
 
 
