@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using Rts.Sim;
 
@@ -208,6 +209,56 @@ public sealed class InputScript
                 _untilWhat = "your building sites to be finished";
                 _untilLeft = 3600;
                 return false;
+            case "untilwarlord" when parts.Length > 1:
+            {
+                // untilwarlord STATE [TICKS]: until a warlord is doing that (mustering, hunting, fleeing, returning; MonsterSystem.Warlord.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var l in sim.Monsters.Warlords)
+                        if (!l.Cleared && l.Warlord.ToString().ToLowerInvariant() == state) return true;
+                    return false;
+                };
+                _untilWhat = $"a warlord to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "hurtwarlord":
+            {
+                // hurtwarlord: the newest warlord down to a fifth of his hit points, so he runs (test mode scripts only).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Warlords)
+                    if (!l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { last.Pack[0] }, SandboxAction.Wound));
+                return true;
+            }
+            case "lookwarlord":
+            {
+                // lookwarlord [YAW PITCH DISTANCE]: the camera on the newest warlord and his warband (their middle).
+                if (main.Sim is not { } sim) return true;
+                Rts.Sim.Units.Lair? last = null;
+                foreach (var l in sim.Monsters.Warlords)
+                    if (!l.Cleared && l.Pack.Count > 0) last = l;
+                if (last == null) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (int id in last.Pack.Concat(last.Band))
+                {
+                    int i = sim.Units.IndexOf(id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "untilnecro" when parts.Length > 1:
             {
                 // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).

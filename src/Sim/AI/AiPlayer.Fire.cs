@@ -112,46 +112,50 @@ public sealed partial class AiPlayer
         if (kindlers.Count == 0) return;
 
         // The trees beside what it would burn, each grove looked at once.
-        var trees = new Dictionary<long, bool>();
-        var looked = new SortedSet<long>();
-        var seeds = new List<(int X, int Z)>();
+        var trees = FreshTrees(w);
+        int bestI = -1, bestX = 0, bestZ = 0, bestWorth = 0;
+        long bestD = long.MaxValue;
+        // Every column beside what it would burn, in turn: each rival wooden building's, then round each rival unit.
         foreach (var b in targets)
             for (int z = b.Z - FireReach; z <= b.MaxZ + FireReach; z++)
             for (int x = b.X - FireReach; x <= b.MaxX + FireReach; x++)
-                seeds.Add((x, z));
+                Weigh(x, z);
         foreach (long k in rivals.Keys)
         {
             int rx = (int)(k % sx), rz = (int)(k / sx);
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
-                seeds.Add((rx + dx, rz + dz));
+                Weigh(rx + dx, rz + dz);
         }
 
-        int bestI = -1, bestX = 0, bestZ = 0, bestWorth = 0;
-        long bestD = long.MaxValue;
-        foreach (var (x, z) in seeds)
+        // The grove of the tree at (x, z), if it has not weighed it already: whether it is the best to burn so far.
+        void Weigh(int x, int z)
         {
-            if (!w.InBounds(x, 0, z) || looked.Contains((long)z * sx + x) || !TreeAt(w, trees, x, z)) continue;
+            if (!w.InBounds(x, 0, z) || trees[z * sx + x] == Looked || !TreeAt(w, trees, x, z)) return;
             var grove = Grove(w, trees, x, z);
-            foreach (var (gx, gz) in grove) looked.Add((long)gz * sx + gx);
-            if (grove.Count == 0 || grove.Count >= GroveMost) continue;
+            foreach (var (gx, gz) in grove) trees[gz * sx + gx] = Looked;
+            if (grove.Count == 0 || grove.Count >= GroveMost) return;
             int worth = GroveWorth(sim, grove, targets, rivals);
-            if (worth < FireAtLeast || worth < bestWorth) continue;
+            if (worth < FireAtLeast || worth < bestWorth) return;
             // The grove's tree nearest to one of its soldiers, and that soldier.
             int gi = -1, tx = 0, tz = 0;
             long d = long.MaxValue;
+            var box = Box(grove);
             foreach (int i in kindlers)
             {
                 int ux = u.X[i].FloorToInt(), uz = u.Z[i].FloorToInt();
+                // None of the grove's trees is nearer it than the grove's box (a shortcut).
+                long bx = ux < box.X0 ? box.X0 - ux : ux > box.X1 ? ux - box.X1 : 0, bz = uz < box.Z0 ? box.Z0 - uz : uz > box.Z1 ? uz - box.Z1 : 0;
+                if (bx * bx + bz * bz >= d) continue;
                 foreach (var (gx, gz) in grove)
                 {
                     long dd = Dist2(ux, uz, gx, gz);
                     if (dd < d) (d, gi, tx, tz) = (dd, i, gx, gz);
                 }
             }
-            if (gi < 0 || d > (long)FireLook * FireLook) continue;
-            if (!SafeToBurn(sim, grove, u.Id[gi])) continue;
-            if (worth == bestWorth && d >= bestD) continue;
+            if (gi < 0 || d > (long)FireLook * FireLook) return;
+            if (!SafeToBurn(sim, grove, u.Id[gi])) return;
+            if (worth == bestWorth && d >= bestD) return;
             (bestWorth, bestD, bestI, bestX, bestZ) = (worth, d, gi, tx, tz);
         }
         if (bestI < 0) return;
@@ -184,20 +188,42 @@ public sealed partial class AiPlayer
         return list.ToArray();
     }
 
+    // What it knows of each column (z * SizeX + x) in the look it is taking: not yet looked at, no tree, a tree, or a
+    // tree of a grove it has weighed. Kept between looks and cleared for each (a dictionary and sorted sets of columns
+    // were most of the time the look took).
+    private const sbyte NoTree = -1, Tree = 1, Looked = 2;
+    private sbyte[] _trees = Array.Empty<sbyte>();
+    // For Grove: the columns it has looked at for the grove it is following, marked with that grove's number.
+    private int[] _groveSeen = Array.Empty<int>();
+    private int _groveMark;
+
+    /// <summary>The columns' trees, all not yet looked at, for a new look.</summary>
+    private sbyte[] FreshTrees(VoxelWorld w)
+    {
+        if (_trees.Length != w.SizeX * w.SizeZ) _trees = new sbyte[w.SizeX * w.SizeZ];
+        else foreach (int k in _treesKnown) _trees[k] = 0;
+        _treesKnown.Clear();
+        return _trees;
+    }
+
+    // The columns of _trees the last look marked, to clear for the next.
+    private readonly List<int> _treesKnown = new();
+
     /// <summary>True if column (x, z) has a tree's trunk in it that can burn (remembered in <paramref name="trees"/>).</summary>
-    private static bool TreeAt(VoxelWorld w, Dictionary<long, bool> trees, int x, int z)
+    private bool TreeAt(VoxelWorld w, sbyte[] trees, int x, int z)
     {
         if (!w.InBounds(x, 0, z)) return false;
-        long k = (long)z * w.SizeX + x;
-        if (trees.TryGetValue(k, out bool t)) return t;
-        t = false;
+        int k = z * w.SizeX + x;
+        if (trees[k] != 0) return trees[k] > 0;
+        _treesKnown.Add(k);
+        bool t = false;
         // A column of chunks with no trunk that burns in it has none to find (a shortcut only: the answer is the same).
         bool any = false;
         foreach (var trunk in BurningTrunks)
             if (w.CountInColumn(x >> 4, z >> 4, trunk) > 0) { any = true; break; }
         if (!any)
         {
-            trees[k] = false;
+            trees[k] = NoTree;
             return false;
         }
         for (int y = w.SizeY - 1; y >= 1; y--)
@@ -207,7 +233,7 @@ public sealed partial class AiPlayer
             t = BlockInfo.IsTrunk(b) && FireSystem.CanBurn(b);
             break;
         }
-        trees[k] = t;
+        trees[k] = t ? Tree : NoTree;
         return t;
     }
 
@@ -215,10 +241,13 @@ public sealed partial class AiPlayer
     /// The trees of the grove that the tree at (x, z) stands in: every tree within <see cref="GroveLink"/> columns of
     /// another of it, in the order found; stops at <see cref="GroveMost"/>.
     /// </summary>
-    private static List<(int X, int Z)> Grove(VoxelWorld w, Dictionary<long, bool> trees, int x, int z)
+    private List<(int X, int Z)> Grove(VoxelWorld w, sbyte[] trees, int x, int z)
     {
         var grove = new List<(int X, int Z)> { (x, z) };
-        var seen = new SortedSet<long> { (long)z * w.SizeX + x };
+        if (_groveSeen.Length != trees.Length || _groveMark == int.MaxValue) (_groveSeen, _groveMark) = (new int[trees.Length], 0);
+        int mark = ++_groveMark;
+        var seen = _groveSeen;
+        seen[z * w.SizeX + x] = mark;
         for (int n = 0; n < grove.Count && grove.Count < GroveMost; n++)
         {
             var (cx, cz) = grove[n];
@@ -226,24 +255,52 @@ public sealed partial class AiPlayer
             for (int dx = -GroveLink; dx <= GroveLink; dx++)
             {
                 int nx = cx + dx, nz = cz + dz;
-                if (!w.InBounds(nx, 0, nz) || !seen.Add((long)nz * w.SizeX + nx) || !TreeAt(w, trees, nx, nz)) continue;
+                if (!w.InBounds(nx, 0, nz)) continue;
+                int k = nz * w.SizeX + nx;
+                if (seen[k] == mark) continue;
+                seen[k] = mark;
+                if (!TreeAt(w, trees, nx, nz)) continue;
                 grove.Add((nx, nz));
             }
         }
         return grove;
     }
 
+    /// <summary>The columns the grove's trees stand in, corner to corner.</summary>
+    private static (int X0, int Z0, int X1, int Z1) Box(List<(int X, int Z)> grove)
+    {
+        var (x0, z0) = grove[0];
+        var (x1, z1) = (x0, z0);
+        foreach (var (x, z) in grove) (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+        return (x0, z0, x1, z1);
+    }
+
+    /// <summary>
+    /// True if the building is further than <paramref name="reach"/> columns (see <see cref="Building.ColumnDistance"/>) from
+    /// every column of the box, and so from every tree in it: a shortcut, asking each tree would say the same.
+    /// </summary>
+    private static bool Beyond(Building b, (int X0, int Z0, int X1, int Z1) box, int reach)
+    {
+        int dx = box.X1 < b.X ? b.X - box.X1 : box.X0 > b.MaxX ? box.X0 - b.MaxX : 0;
+        int dz = box.Z1 < b.Z ? b.Z - box.Z1 : box.Z0 > b.MaxZ ? box.Z0 - b.MaxZ : 0;
+        return Math.Max(dx, dz) > reach;
+    }
+
     /// <summary>What burning the grove is worth: <see cref="FireBuildingWorth"/> for each rival wooden building by it, one for each rival unit in it.</summary>
     private static int GroveWorth(Simulation sim, List<(int X, int Z)> grove, List<Building> targets, SortedDictionary<long, int> rivals)
     {
         int worth = 0;
+        var box = Box(grove);
         foreach (var b in targets)
+        {
+            if (Beyond(b, box, FireReach)) continue;
             foreach (var (gx, gz) in grove)
                 if (b.ColumnDistance(gx, gz) <= FireReach)
                 {
                     worth += FireBuildingWorth;
                     break;
                 }
+        }
         int sx = sim.World.SizeX;
         var counted = new SortedSet<long>();
         foreach (var (gx, gz) in grove)
@@ -263,10 +320,12 @@ public sealed partial class AiPlayer
     private bool SafeToBurn(Simulation sim, List<(int X, int Z)> grove, int kindler)
     {
         var w = sim.World;
+        var box = Box(grove);
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player && b.Owner < Simulation.WildPlayer && Rival(b.Owner)) continue;
             int reach = b.Owner == Player ? FireHome : FireSafe;
+            if (Beyond(b, box, reach)) continue;
             bool near = false;
             foreach (var (gx, gz) in grove)
                 if (b.ColumnDistance(gx, gz) <= reach)

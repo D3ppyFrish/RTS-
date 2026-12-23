@@ -206,6 +206,8 @@ public sealed class SandboxSystem
         // A lair that raids (gnolls, harpies) placed in test mode is strong enough to raid and sends its first raid within
         // seconds, so it can be watched.
         if (def.Lair.Raid != null) _sim.Monsters.ReadyRaid(lair, SandboxRaidTicks);
+        // A warlord placed in test mode has his whole warband and sets out at once (see MonsterSystem.Warlord.cs).
+        if (def.Lair.Warlord != null) _sim.Monsters.RouseWarlord(lair);
     }
 
     /// <summary>Ticks after a raiding lair is placed in test mode that it sends its first raid.</summary>

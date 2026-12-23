@@ -186,9 +186,51 @@ public sealed class Lair
     public int Raisings { get; internal set; }
     /// <summary>For a necromancer's lair: how many of the dead he has raised, in all.</summary>
     public int Raised { get; internal set; }
+    /// <summary>For a warlord's camp: what the warlord is doing now (see <see cref="LairDef.Warlord"/>).</summary>
+    public WarlordState Warlord { get; internal set; }
+    /// <summary>For a warlord's camp: the tick he next sets out (at his camp), or his hunt ends (out on one).</summary>
+    public long WarlordTick { get; internal set; }
+    /// <summary>For a warlord's camp: which of the data's <see cref="WarlordDef.Chiefs"/> he is (picked from the map's seed).</summary>
+    public int Chief { get; internal set; }
+    /// <summary>For a warlord's camp: the player he hunts, or -1 before his first hunt.</summary>
+    public int Rival { get; internal set; } = -1;
+    /// <summary>For a warlord's camp: his warband (ids), in the order they joined.</summary>
+    public IReadOnlyList<int> Band => BandIds;
+    internal readonly List<int> BandIds = new();
+    /// <summary>For a warlord's camp: how many times he got away.</summary>
+    public int Escapes { get; internal set; }
+    /// <summary>For a warlord's camp: how many hunts he has set out on.</summary>
+    public int Hunts { get; internal set; }
+    /// <summary>For a warlord's camp: the troops his warband learned to stand against, from the hunts it came home from.</summary>
+    public WarbandFoe Prepared { get; internal set; }
+    /// <summary>For a warlord's camp: hits his warband and he took this hunt, by <see cref="WarbandFoe"/>.</summary>
+    public int[] Tally { get; } = new int[4];
+    /// <summary>For a warlord's camp: the player whose unit last hurt him or his warband, or -1.</summary>
+    public int HurtBy { get; internal set; } = -1;
+    /// <summary>For a warlord's camp: he is cornered (hurt with nowhere to run, or run out of escapes) and fights to the death.</summary>
+    public bool LastStand { get; internal set; }
+    /// <summary>For a warlord's camp: the tick the next recruit joins, while the camp stands.</summary>
+    public long NextRecruit { get; internal set; }
+    /// <summary>For a warlord's camp: recruits mustered in all.</summary>
+    public int Recruited { get; internal set; }
+    /// <summary>For a warlord's camp: what he is going after on his hunt: a unit's id, or a building's as its negative; 0 for nothing.</summary>
+    public int Prey { get; internal set; }
     // A barrow placed with the map raises its dead at its first step (see MonsterSystem.Barrows.cs), so the units spawned
     // while a match is set up keep the ids they would have without barrows.
     internal bool Unrisen;
+}
+
+/// <summary>What a warlord is doing (see <see cref="LairDef.Warlord"/>).</summary>
+public enum WarlordState : byte
+{
+    /// <summary>At his war camp, mustering his warband and healing, till it is time to hunt.</summary>
+    Mustering,
+    /// <summary>Out after his rival with his warband.</summary>
+    Hunting,
+    /// <summary>Beaten: running for his camp, his warband covering him.</summary>
+    Fleeing,
+    /// <summary>The hunt is over: going home to his camp, fighting on the way.</summary>
+    Returning,
 }
 
 /// <summary>What a roaming boss is doing (see <see cref="LairDef.Rampage"/>).</summary>
@@ -376,6 +418,14 @@ public sealed partial class MonsterSystem
                 foreach (int id in lair.MarchIds) Mix(id);
                 Mix(lair.MarchTarget); Mix(lair.MarchPlayer); Mix(lair.Raisings); Mix(lair.Raised); Mix(lair.Unrisen ? 1 : 0);
             }
+            if (lair.Monster.Lair!.Warlord != null)
+            {
+                Mix((int)lair.Warlord); Mix(lair.WarlordTick); Mix(lair.Chief); Mix(lair.Rival); Mix(lair.BandIds.Count);
+                foreach (int id in lair.BandIds) Mix(id);
+                Mix(lair.Escapes); Mix(lair.Hunts); Mix((int)lair.Prepared);
+                foreach (int n in lair.Tally) Mix(n);
+                Mix(lair.HurtBy); Mix(lair.LastStand ? 1 : 0); Mix(lair.NextRecruit); Mix(lair.Recruited); Mix(lair.Prey); Mix(lair.Unrisen ? 1 : 0);
+            }
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
@@ -481,7 +531,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null) continue;
+            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -943,6 +993,7 @@ public sealed partial class MonsterSystem
             lair.NextRaise = Math.Max(_sim.Tick + necro.EveryTicks, necro.FirstTicks);
             if (pack) RaiseGuards(lair, necro);
         }
+        if (def.Warlord is { } warlord && pack) StartWarlord(lair, warlord);
         (monster.IsGame ? _herds : _lairs).Add(lair);
         return lair;
     }
@@ -1061,6 +1112,8 @@ public sealed partial class MonsterSystem
         {
             // A necromancer's dead that fell are forgotten, his lair cleared or not (see MonsterSystem.Necromancers.cs).
             if (lair.RisenIds.Count > 0) ForgetRisen(lair);
+            // A warlord's warband that fell is forgotten, and the hits on it counted (see MonsterSystem.Warlord.cs).
+            if (lair.Monster.Lair!.Warlord != null && !lair.Cleared) WatchWarband(lair);
             // A lair cleared by knocking its totem down (see LairDef.Totem) still guards its den while any of its pack is left.
             if (lair.Cleared && lair.PackIds.Count == 0) continue;
             if (lair.Unrisen) Rise(lair); // a barrow placed with the map raises its dead (see MonsterSystem.Barrows.cs)
@@ -1070,7 +1123,9 @@ public sealed partial class MonsterSystem
             var barrow = lair.Monster.Lair!.Barrow;
             // A barrow is cleared only by the rite (see MonsterSystem.Barrows.cs), however often its dead are killed.
             if (barrow != null && !lair.Cleared && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Barrow(lair, barrow);
-            if (!lair.Cleared && (barrow != null ? lair.Consecrated : lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
+            // A warlord's camp is cleared only by killing him (see MonsterSystem.Warlord.cs); knocking it down leaves him nowhere to run.
+            bool warlord = lair.Monster.Lair!.Warlord != null;
+            if (!lair.Cleared && (barrow != null ? lair.Consecrated : warlord ? lair.PackIds.Count == 0 : lair.Totem != 0 ? TotemDown(lair) : lair.PackIds.Count == 0)) Clear(lair);
             // A nest whose totem stands (the giant hornets' hive) hatches its swarm again even once every one of it is dead,
             // and a barrow raises its dead.
             if (lair.PackIds.Count == 0 && !lair.Cleared && (lair.Totem != 0 || barrow != null) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
@@ -1087,6 +1142,7 @@ public sealed partial class MonsterSystem
                 }
                 if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
                 if (!lair.Cleared && lair.Monster.Lair!.Necro is { } necro && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Necromance(lair, necro);
+                if (!lair.Cleared && lair.Monster.Lair!.Warlord is { } war && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Hunt(lair, war);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
@@ -1323,7 +1379,10 @@ public sealed partial class MonsterSystem
     private void Clear(Lair lair)
     {
         lair.Cleared = true;
-        lair.ClearedBy = lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
+        bool warlord = lair.Monster.Lair!.Warlord != null;
+        lair.ClearedBy = warlord ? lair.LastBeatenBy : lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
+        // The warlord is dead: his bounty, and his warband left to guard the camp (see MonsterSystem.Warlord.cs).
+        if (warlord) Slain(lair);
         // No more raids: those out now are plain guards again, and keep what they carry till they fall (see Raid).
         lair.NextRaid = 0;
         foreach (int id in lair.RaiderIds) Unwait(id);
@@ -1338,7 +1397,7 @@ public sealed partial class MonsterSystem
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
         // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
-        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
+        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
             foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
             lair.Spoils = reward;
@@ -1363,6 +1422,8 @@ public sealed partial class MonsterSystem
         if (def.Necro != null && lair.Necro != NecroState.Home) return;
         // A roaming boss out on a rampage goes where the rampage drives it (see MonsterSystem.Rampage.cs), not home.
         if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
+        // A warlord out on a hunt goes where it takes him (see MonsterSystem.Warlord.cs), not home.
+        if (def.Warlord != null && lair.Warlord != WarlordState.Mustering) return;
         Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet
@@ -1587,7 +1648,7 @@ public sealed partial class MonsterSystem
 
     /// <summary>True if the blow that kills unit <paramref name="dead"/> beats it instead: it is a wild monster and the killer's faction tames monsters.</summary>
     internal bool Tames(int dead, int killer) =>
-        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !Def(dead).Undead && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters;
+        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !Def(dead).Undead && !Untamed(dead) && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters;
 
     /// <summary>Unit i, a wild monster, is beaten: it is the player's now, with 1 hit point, and waits for their choice.</summary>
     internal void Subdue(int i, int player)

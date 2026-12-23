@@ -1297,6 +1297,13 @@ public sealed partial class CombatSystem
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
         if (def.Assassin > 0 && Marked(target)) m = m * (100 + def.Assassin) / 100; // a kunoichi on a worker, caster or hero
+        // A warlord's warband: ready for the troops that beat it, hardened by every escape, and each trained hand
+        // striking its own kind of foe harder (MonsterSystem.Warlord.cs).
+        if (_sim.Monsters.AnyWarlord)
+        {
+            int edge = _sim.Monsters.WarbandEdge(i, def, t, target);
+            if (edge != 0) m = m * (100 + edge) / 100;
+        }
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }
 

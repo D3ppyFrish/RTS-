@@ -451,7 +451,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) and the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -468,6 +468,7 @@ public sealed class Simulation
             Monsters.PlaceBarrows();
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
+            Monsters.PlaceWarlords();
             Quests.Place(); // last, so everything else is where it would be without quests
         }
         return towns;

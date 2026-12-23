@@ -732,6 +732,12 @@ public sealed class LairDef
     /// lair. <c>necro</c> in the data.
     /// </summary>
     public NecroDef? Necro { get; init; }
+    /// <summary>
+    /// The lair is a warlord's war camp (see <see cref="MonsterSystem"/>, "The warlord"): its pack is the warlord alone, a
+    /// named raider chief who musters a warband at the camp, picks a rival player to hunt, runs home when beaten and comes
+    /// back stronger and ready for the troops that beat him, until he is killed; null for any other lair. <c>warlord</c>.
+    /// </summary>
+    public WarlordDef? Warlord { get; init; }
     /// <summary>A cleared lair leaves a den some faction can use once: the lair has a prize. Never the dusk tree's.</summary>
     public bool Den => Prizes.Count > 0;
 
@@ -892,6 +898,115 @@ public sealed class NecroDef
     public int March { get; init; }
     /// <summary>What the dead rise as (<c>risen</c>, a unit id): a monster with no lair.</summary>
     public UnitDef Risen { get; internal set; } = null!;
+}
+
+/// <summary>
+/// How a warlord hunts (see <see cref="LairDef.Warlord"/> and "The warlord" in docs/rules.md): at his camp he musters a
+/// recruit every <see cref="MusterTicks"/> while the camp stands, up to <see cref="Band"/> and <see cref="Grow"/> more for
+/// each time he got away (at most <see cref="Most"/>). From <see cref="FirstTicks"/>, and <see cref="RestTicks"/> after each
+/// hunt, he sets out with them after his rival. Hurt to <see cref="Flee"/> percent of his hit points he runs for his camp,
+/// up to <see cref="Escapes"/> times while it stands; each time he gets home he is harder to hurt
+/// (<see cref="Hardened"/>), his warband is ready for the kind of troops that hurt it most
+/// (<see cref="Prepared"/>), and his bounty grows (<see cref="Bounty"/>).
+/// </summary>
+public sealed class WarlordDef
+{
+    /// <summary>Ticks into the match before his first hunt (<c>first</c> in the data, in seconds).</summary>
+    public int FirstTicks { get; init; }
+    /// <summary>Ticks he rests at his camp after a hunt (<c>rest</c>, in seconds).</summary>
+    public int RestTicks { get; init; }
+    /// <summary>Ticks between recruits joining at the camp (<c>muster</c>, in seconds).</summary>
+    public int MusterTicks { get; init; }
+    /// <summary>The warband he musters before his first hunt, and sets out with at least (if the camp stands).</summary>
+    public int Band { get; init; }
+    /// <summary>More recruits the warband grows to for each time he got away (<c>grow</c>).</summary>
+    public int Grow { get; init; }
+    /// <summary>The most the warband grows to.</summary>
+    public int Most { get; init; }
+    /// <summary>Percent of his hit points at or below which he runs for his camp.</summary>
+    public int Flee { get; init; }
+    /// <summary>How many times he can get away; after that he fights to the death.</summary>
+    public int Escapes { get; init; }
+    /// <summary>Ticks a hunt lasts before he turns for home (<c>give</c>, in seconds).</summary>
+    public int GiveUpTicks { get; init; }
+    /// <summary>Percent less his warband and he take from the kind of troops they are ready for.</summary>
+    public int Prepared { get; init; }
+    /// <summary>Percent less he and his warband take from everything for each time he got away.</summary>
+    public int Hardened { get; init; }
+    /// <summary>Percent more of the lair's reward he is worth for each time he got away.</summary>
+    public int Bounty { get; init; }
+    /// <summary>His recruits: the plain axe and the three he trains against riders, bowmen and foot soldiers (unit ids <c>band</c>).</summary>
+    public UnitDef Axe { get; internal set; } = null!;
+    /// <summary>Shield-bearers: ready for bowmen and casters.</summary>
+    public UnitDef Shield { get; internal set; } = null!;
+    /// <summary>Pikemen: ready for riders.</summary>
+    public UnitDef Pike { get; internal set; } = null!;
+    /// <summary>Bowmen: ready for foot soldiers.</summary>
+    public UnitDef Bow { get; internal set; } = null!;
+    /// <summary>The relic he bears, dropped where he dies (<c>relic</c>), or null.</summary>
+    public Content.RelicDef? Relic { get; internal set; }
+    /// <summary>The warlords he can be, one picked for each map from its seed (<c>chiefs</c>).</summary>
+    public IReadOnlyList<WarlordChief> Chiefs { get; init; } = Array.Empty<WarlordChief>();
+
+    /// <summary>The recruit trained to stand against that kind of foe, or the plain axe.</summary>
+    public UnitDef Against(WarbandFoe foe) => foe switch
+    {
+        WarbandFoe.Ranged => Shield,
+        WarbandFoe.Riders => Pike,
+        WarbandFoe.Foot => Bow,
+        _ => Axe,
+    };
+}
+
+/// <summary>Which of a player's troops a warlord's warband learned to stand against (see <see cref="WarlordDef"/>).</summary>
+public enum WarbandFoe : byte
+{
+    /// <summary>Nothing yet.</summary>
+    None,
+    /// <summary>Foot soldiers and anything else that fights close up.</summary>
+    Foot,
+    /// <summary>Bowmen, gunners and casters: anything that strikes from afar.</summary>
+    Ranged,
+    /// <summary>Riders (the cavalry role).</summary>
+    Riders,
+}
+
+/// <summary>What a warlord goes after on a hunt (see <see cref="WarlordChief.Prey"/>).</summary>
+public enum WarlordPrey : byte
+{
+    /// <summary>The rival's units out on their own, away from their buildings: workers at the far woods, scouts.</summary>
+    Stragglers,
+    /// <summary>The rival's soldiers, nearest first: he wants a fight.</summary>
+    Army,
+    /// <summary>The rival's storage nearest him: he wants to burn it.</summary>
+    Town,
+}
+
+/// <summary>A moment a warlord says something to the players (see <see cref="WarlordChief.Taunts"/>).</summary>
+public enum WarlordMoment : byte
+{
+    Hunt,
+    Flee,
+    Escaped,
+    Return,
+    Cornered,
+    Fallen,
+}
+
+/// <summary>One of the warlords a map can have: name, temper, and what he says (see <see cref="WarlordDef.Chiefs"/>).</summary>
+public sealed class WarlordChief
+{
+    public required string Name { get; init; }
+    /// <summary>What he is called after his name ("the Grinning").</summary>
+    public string Title { get; init; } = "";
+    /// <summary>His temper in a word, for the unit panel.</summary>
+    public string Temper { get; init; } = "";
+    /// <summary>What he hunts (<c>prey</c>).</summary>
+    public WarlordPrey Prey { get; init; }
+    /// <summary>What he says, by <see cref="WarlordMoment"/>: one or more lines each. "{foe}" stands for the troops his warband is ready for.</summary>
+    public IReadOnlyList<string>[] Taunts { get; init; } = Array.Empty<IReadOnlyList<string>>();
+    /// <summary>His name with his title.</summary>
+    public string FullName => Title.Length == 0 ? Name : Title.StartsWith("the ", StringComparison.Ordinal) ? $"{Name} {Title}" : $"{Name}, {Title}";
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>
