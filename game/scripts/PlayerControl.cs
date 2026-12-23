@@ -3120,6 +3120,28 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>The armies the selected soldiers of yours are in, in ascending id order.</summary>
+    public List<Army> SelectedArmies()
+    {
+        var list = new List<Army>();
+        foreach (int id in OwnServing())
+            if (_sim.Armies.Of(id) is { } a && !list.Contains(a)) list.Add(a);
+        list.Sort((p, q) => p.Id.CompareTo(q.Id));
+        return list;
+    }
+
+    /// <summary>
+    /// Join forces (see <see cref="ArmyHostCommand"/>): the armies of the selected soldiers, two or more, fight as one; one
+    /// army selected leaves its host and fights alone.
+    /// </summary>
+    public void JoinForces()
+    {
+        var armies = SelectedArmies();
+        if (armies.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new ArmyHostCommand(LocalPlayer, armies.Select(a => a.Id).ToArray()));
+        Changed?.Invoke();
+    }
+
     /// <summary>The selected soldiers leave their armies.</summary>
     public void LeaveArmy()
     {
@@ -4940,7 +4962,8 @@ public partial class PlayerControl : Node
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
-               $"rally_army={sel?.RallyArmy ?? 0}";
+               $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
+               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>

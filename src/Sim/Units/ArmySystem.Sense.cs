@@ -166,6 +166,7 @@ public sealed partial class ArmySystem
     {
         if (!Reads(a)) return false;
         var (ours, theirs) = Odds(a);
+        ours += Allies(a, a.PosX, a.PosZ); // the armies of its host standing by it fight with it (ArmySystem.Joint.cs)
         if (Outmatched(ours, theirs) || Losing(a, ours, theirs))
         {
             Regroup(a, fit, theirs);
@@ -204,6 +205,8 @@ public sealed partial class ArmySystem
         if (_sim.Vision.Sees(a.Owner, a.FledX, a.FledZ)) a.Threat = Enemy(a.Owner, a.FledX, a.FledZ, out _, out _);
         if (_sim.Tick < a.RegroupUntil) return false;
         var (ours, threat) = RegroupOdds(a);
+        // The armies of its host fighting where it fled, or standing by it, go back in with it (ArmySystem.Joint.cs).
+        ours += System.Math.Max(Allies(a, a.FledX, a.FledZ), Allies(a, a.PosX, a.PosZ));
         return ours > 0 && ours * 100 >= threat * ReengagePercent;
     }
 

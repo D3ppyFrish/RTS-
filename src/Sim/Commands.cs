@@ -568,6 +568,17 @@ public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command
 /// </summary>
 public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
+/// <summary>
+/// Joins the player's armies into one host that fights as one (see <see cref="Units.ArmySystem"/>, ArmySystem.Joint.cs): with
+/// two or more, they agree on a target, wait on their sides and strike together, and send help to one of them that is losing.
+/// With one army, it leaves its host and fights alone.
+/// </summary>
+public sealed record ArmyHostCommand(int PlayerId, int[] Armies) : Command(PlayerId)
+{
+    public bool Equals(ArmyHostCommand? other) => other is not null && PlayerId == other.PlayerId && Armies.AsSpan().SequenceEqual(other.Armies);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, Armies.Length);
+}
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {

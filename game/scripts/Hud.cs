@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
@@ -1864,6 +1864,18 @@ public partial class Hud : CanvasLayer
         _armyLeaveButton.TooltipText = "The selected soldiers leave their army and take your orders only. An army left with nobody is gone.";
         _armyLeaveButton.Pressed += () => _control.LeaveArmy();
         top.AddChild(_armyLeaveButton);
+        // Fighting as one (ArmySystem.Joint.cs): soldiers of two or more armies selected join their armies into a host.
+        _armyHostButton = MakeToolButton("Join forces");
+        _armyHostButton.Name = "army_host";
+        _armyHostButton.ToggleMode = false;
+        _armyHostButton.CustomMinimumSize = new Vector2(110, 0);
+        _armyHostButton.TooltipText = "Select soldiers of two or more armies: their armies fight as one. Give one of them Attack a town and they all go: " +
+                                      $"they agree on the building to attack, each marches to a side of its own {ArmySystem.SideDistance} columns out, waits there " +
+                                      "until all are in place and then they strike together, war drums beating (early if one is set upon, or after " +
+                                      $"{ArmySystem.WaitSeconds} seconds). One that is losing a fight is sent help by the others near it, and armies standing " +
+                                      "together count each other when they size up the enemy. With one army selected: it leaves the host and fights alone.";
+        _armyHostButton.Pressed += () => _control.JoinForces();
+        top.AddChild(_armyHostButton);
 
         _armyOrders = new VBoxContainer { Name = "army_orders" };
         _armyOrders.AddThemeConstantOverride("separation", 4);
@@ -2062,6 +2074,9 @@ public partial class Hud : CanvasLayer
         _armySelectButton.Visible = any;
         _armyLeaveButton.Visible = any;
         _armyOrders.Visible = army != null;
+        var hosting = _control.SelectedArmies();
+        _armyHostButton.Visible = hosting.Count >= 2 || army != null && army.Host != 0;
+        _armyHostButton.Text = hosting.Count >= 2 ? $"Join forces ({hosting.Count} armies)" : "Fight alone";
         if (army == null)
         {
             _armyLabel.Text = any ? "Army: these soldiers are in different armies, or some in none" : "Army: none (these soldiers take your orders only)";
@@ -2078,7 +2093,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + SiegeText(army) + TacticsText(army);
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2100,6 +2115,25 @@ public partial class Hud : CanvasLayer
         _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+    }
+
+    /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>
+    private string JointText(Army a)
+    {
+        if (_sim.Armies.HostOf(a) is not { } h) return "";
+        var others = h.Armies.Where(id => id != a.Id).ToList();
+        string with = others.Count == 1 ? $"army {others[0]}" : "armies " + string.Join(", ", others);
+        int ready = h.Armies.Count(id => _sim.Armies.Get(id) is { Joint: JointStep.Waiting });
+        int going = h.Armies.Count(id => _sim.Armies.Get(id) is { Joint: JointStep.Waiting or JointStep.Closing });
+        string what = a.State != ArmyState.Advancing ? "fighting as one" : a.Joint switch
+        {
+            JointStep.Closing => $"marching to its side of the town ({ready} of {going} in place)",
+            JointStep.Waiting => $"in place on its side, waiting for the others ({ready} of {going} in place)",
+            JointStep.Striking => "striking together",
+            JointStep.Helping => $"marching to help army {a.HelpFor}, which is losing",
+            _ => "fighting as one",
+        };
+        return $"\nWith {with}: {what}";
     }
 
     /// <summary>For an army attacking a town with its siege plan on: how it is getting in (see ArmySystem.Siege.cs).</summary>

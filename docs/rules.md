@@ -1532,6 +1532,32 @@ give, right after automation each tick, so a replay gives the same orders again.
   - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
     on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
     fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
+- **Fighting as one** (`ArmySystem.Joint.cs`, `ArmyJointTests`): the player joins two or more of their armies into a host
+  (`ArmyHostCommand`, the Join forces button with soldiers of several armies selected; with one army selected, Fight alone takes
+  it out again; a host left with one army is gone). The armies keep their own setup, but:
+  - *One goal*: Attack a town given to one army of a host goes to all of them (and an army joining a host where one is already
+    attacking a town takes that goal up). Other goals stay the army's own.
+  - *One target*: the armies attacking the same spot agree on the building the first of them picks, and on the next when it falls.
+  - *A side each*: the sides lie `SideDistance` (16) columns out from the target, fanned round the way the armies come from: two
+    armies 120 degrees apart (`SideAngle`), three or more 60 degrees apart, centred (six sides at most); each army takes the side
+    on its own hand of the others, so their ways do not cross. They are shared out again when an army joins the attack or drops
+    out of it (falling back, helping).
+  - *Waiting*: each marches to its side (in formation if it marches in one), fighting what comes, and waits there once its main
+    body is within `SideRadius` (6) of it, leaving the target alone.
+  - *The strike*: once every army going about the attack is on its side, they strike together: each sends its whole main body at
+    the target from its side, war drums beating, and from then on each fights its way in as an army attacking a town does (its
+    siege plan included). They strike early when a waiting army is set upon (a quarter of its main body fighting,
+    `SprungPercent`), or once the first army has waited 45 seconds (`WaitSeconds`). A new town to attack has them gather again.
+  - *Help*: once a second, an army of a host that is losing (fighting with the enemy within 20 columns at 120% of its main body
+    or more) or has fallen back outmatched within its regroup wait is sent help: the other armies of its host within 64 columns
+    (`HelpReach`) going about a goal, not striking, set upon or in trouble themselves, nearest first, until together with it they
+    weigh at least 150% of the enemy there (`ReengagePercent`). A helper marches on the enemy round the ally, fighting, and takes
+    up its own goal again once the ally is out of trouble with no enemy left round it, is gone or has left the host.
+  - *Counting allies*: an army reading the battle counts the main bodies of the other armies of its host within 20 columns of it
+    as its own, so it does not flee a fight its allies stand in; one regrouping counts those fighting where it fled, or standing by
+    it, toward going back in.
+  - The selection panel says who it fights with and where it stands ("With army 1: in place on its side, waiting for the others
+    (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
