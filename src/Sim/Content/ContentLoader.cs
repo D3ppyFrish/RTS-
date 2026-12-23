@@ -2435,7 +2435,7 @@ public static class ContentLoader
                 return;
             }
             var table = new Obj(_errors, file, "table", "the table", doc.RootElement);
-            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
+            table.Keys("strong", "structures", "thick", "recovery", "bleeding", "shieldWall", "molt", "smoke", "boilingOil", "caltrops", "shadowStep", "glamour", "fairyPaths", "sabotage", "climb", "cutRoads", "plague", "darkness", "curse", "slumber", "ward", "caveIn", "march", "roles");
             var combat = _db.Combat;
             combat.Strong = table.Decimal("strong", Fix64.One, Fix64.FromInt(10), Fix64.FromInt(2));
             combat.Structures = table.Decimal("structures", Fix64.Zero, Fix64.One, Fix64.FromRatio(1, 4));
@@ -2506,6 +2506,23 @@ public static class ContentLoader
                 };
                 if (combat.March.WaitTicks < combat.March.Ticks + combat.March.WindedTicks)
                     march.Error("\"wait\" should be at least \"time\" and \"winded\" together: a unit cannot march again before it has its breath back");
+            }
+            if (Part(table, "boilingOil", "{ \"reach\": 2, \"radius\": 1, \"least\": 2, \"wood\": 4, \"windup\": 1, \"scald\": 18, \"burn\": 7, \"time\": 6, \"machines\": 300, \"wait\": 20 }") is { } oil)
+            {
+                oil.Keys("reach", "radius", "least", "wood", "windup", "scald", "burn", "time", "machines", "wait");
+                combat.Oil = new OilRules
+                {
+                    Reach = oil.Int("reach", 0, 6, 2),
+                    Radius = oil.Int("radius", 0, 4, 1),
+                    Least = oil.Int("least", 1, 50, 2),
+                    Wood = oil.Int("wood", 0, 100, 4),
+                    WindupTicks = Math.Max(1, (oil.Decimal("windup", Fix64.Zero, Fix64.FromInt(10), Fix64.One, required: false) * Tps).RoundToInt()),
+                    Scald = oil.Int("scald", 0, 500, 18),
+                    Burn = oil.Int("burn", 0, 200, 7),
+                    Ticks = (oil.Decimal("time", Fix64.Zero, Fix64.FromInt(60), Fix64.FromInt(6), required: false) * Tps).RoundToInt(),
+                    Machines = oil.Int("machines", 0, 1000, 300),
+                    WaitTicks = (oil.Decimal("wait", Fix64.One, Fix64.FromInt(600), Fix64.FromInt(20), required: false) * Tps).RoundToInt(),
+                };
             }
             if (Part(table, "caltrops", "{ \"radius\": 2, \"height\": 1, \"time\": 60, \"damage\": 3, \"pace\": 50, \"hobble\": 4, \"wait\": 40 }") is { } caltrops)
             {

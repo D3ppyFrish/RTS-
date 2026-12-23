@@ -288,6 +288,7 @@ public sealed partial class CombatSystem
         HashHerbs(Mix);
         HashBosses(Mix);
         HashElements(Mix);
+        HashOil(Mix);
         return h;
     }
 
@@ -394,6 +395,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
         StepMurderHoles();
+        StepOil(); // boiling oil poured from the walls (CombatSystem.Oil.cs)
         if (Resolve()) BuildGrid();
         _smitten.Clear();
         StepHeals();

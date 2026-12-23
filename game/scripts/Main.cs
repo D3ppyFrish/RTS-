@@ -254,6 +254,7 @@ public partial class Main : Node3D
     private CorruptionRenderer _corruptionRenderer = null!;
     private IceRenderer _iceRenderer = null!;
     private SmokeRenderer _smokeRenderer = null!;
+    private SiegeRenderer _siegeRenderer = null!;
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
     private BuildingDressing _dressing = null!;
@@ -814,6 +815,9 @@ public partial class Main : Node3D
         _smokeRenderer = new SmokeRenderer();
         _match.AddChild(_smokeRenderer);
         _smokeRenderer.Init(_sim, _fog);
+        _siegeRenderer = new SiegeRenderer();
+        _match.AddChild(_siegeRenderer);
+        _siegeRenderer.Init(_sim, _fog, _rig);
         _itemRenderer = new ItemRenderer();
         _match.AddChild(_itemRenderer);
         _itemRenderer.Init(_sim, _fog);
@@ -1030,6 +1034,7 @@ public partial class Main : Node3D
         _corruptionRenderer.UpdateFrame();
         _iceRenderer.UpdateFrame();
         _smokeRenderer.UpdateFrame();
+        _siegeRenderer.UpdateFrame((float)delta);
         _itemRenderer.UpdateFrame((float)delta);
         _penRenderer.UpdateFrame();
         _dressing.UpdateFrame();
@@ -1578,7 +1583,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + " " + DescribeOptions() + DescribeNet();
     }
 
@@ -1638,6 +1643,7 @@ public partial class Main : Node3D
         _corruptionRenderer.Material.SetShaderParameter("slice_y", y);
         _iceRenderer.Material.SetShaderParameter("slice_y", y);
         _smokeRenderer.Material.SetShaderParameter("slice_y", y);
+        _siegeRenderer.SetSlice(y);
         _itemRenderer.SetSlice(y);
         _penRenderer.SetSlice(y);
         _oreRenderer.SetSlice(y);

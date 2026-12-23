@@ -63,6 +63,7 @@ namespace Rts.Game;
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
+///   untiloil N           wait (up to 3600 frames) until N pools of boiling oil lie at the foot of the walls at once
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   untilwave [warned|out|beaten N]  wait (up to 20000 frames) until Survival's next wave is told of, a wave is out, or
 ///                        N waves are beaten
@@ -203,6 +204,15 @@ public sealed class InputScript
                 };
                 _untilWhat = $"Survival's waves: {what}";
                 _untilLeft = 20000;
+                return false;
+            }
+            case "untiloil":
+            {
+                // untiloil N: wait until N pools of boiling oil lie at the foot of the walls at once (see CombatSystem.OilPools).
+                int pools = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Combat.OilPools.Count >= pools;
+                _untilWhat = $"{pools} pools of boiling oil";
+                _untilLeft = 3600;
                 return false;
             }
             case "untilmission" when parts.Length > 1:
