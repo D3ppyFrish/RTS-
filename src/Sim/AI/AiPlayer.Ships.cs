@@ -361,7 +361,13 @@ public sealed partial class AiPlayer
             // Warships to guard the water, before fishing boats for it to be safe in.
             if (next == null && WantsWarships && Count(sim, Cruiser) < WarshipsWanted) next = ShipDef(sim, b.Def, Cruiser);
             if (next == null && fishers < FishingBoatsWanted) next = ShipDef(sim, b.Def, d => d.IsFisher);
-            if (next == null || !sim.Economy.Unlocked(Player, next) || !Affordable(sim, next.Cost)) continue;
+            if (next == null || !sim.Economy.Unlocked(Player, next)) continue;
+            if (!Affordable(sim, next.Cost))
+            {
+                // Hard saves up for a warship it wants (it spends everything else first, and never had one otherwise).
+                if (Hard && Cruiser(next)) SaveUp(sim, next.Cost);
+                continue;
+            }
             issue(new TrainCommand(Player, b.Id, next.Id));
             if (Hard) Spend(next.Cost);
             if (Transport(next)) transports++;

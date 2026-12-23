@@ -4422,6 +4422,7 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Starfall => "star",
             Rts.Sim.Content.WorldEventKind.Migration => "paw",
             Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
+            Rts.Sim.Content.WorldEventKind.Wreck => "ship",
             _ => "market",
         };
         if (icon != _eventIcon)
@@ -4435,10 +4436,13 @@ public partial class Hud : CanvasLayer
             Rts.Sim.Content.WorldEventKind.Starfall => $"Star crater: {e.Left} blocks of ore, {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.Migration => $"The great herd: {e.Left} elk, {Clock(left)}",
             Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.Wreck => $"Treasure wreck: {e.Left} goods left, {Clock(left)}"
+                + (_sim.Happenings.WreckContested(PlayerControl.LocalPlayer) ? " (enemy warships at it)" : ""),
             _ => $"Travelling fair: open {Clock(left)}",
         };
         _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
             (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Wreck ? $"\nYour boats have hauled up {e.Salvaged[PlayerControl.LocalPlayer]} goods." : "") +
             (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
         if (_sim.Happenings.Fair is not { } fair) return;
         int me = PlayerControl.LocalPlayer;
