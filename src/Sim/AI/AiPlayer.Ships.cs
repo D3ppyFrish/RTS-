@@ -168,7 +168,9 @@ public sealed partial class AiPlayer
         {
             if (site || !barracks || workers < DockWorkers || sim.Tick < _dockLook) return;
             _dockLook = sim.Tick + SeaLookTicks;
+            long clock = Clock();
             LayOutDock(sim, hall, dockDef, sawmill, issue);
+            Lap("economy: dock", ref clock); // within "economy" (AiPlayer.Timings.cs)
             return;
         }
         if (sim.Tick >= _seaLook)
@@ -183,7 +185,8 @@ public sealed partial class AiPlayer
     private void LayOutDock(Simulation sim, Building hall, BuildingDef dockDef, bool sawmill, Action<Command> issue)
     {
         var at = Middle(hall);
-        if (!sim.Automation.FindRoom(Player, dockDef, at.X, at.Z, DockRadius, out int x, out int z, (bx, bz) => ShoreGround(sim, dockDef, bx, bz))) return;
+        if (!sim.Automation.FindRoom(Player, dockDef, at.X, at.Z, DockRadius, out int x, out int z,
+                (bx, bz) => WaterBy(sim.World, bx, bz, bx + dockDef.SizeX - 1, bz + dockDef.SizeZ - 1) && ShoreGround(sim, dockDef, bx, bz))) return;
         // Water a ship can get out onto from there: not a pond.
         Chart(sim);
         if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz) < OpenWater)
@@ -206,6 +209,23 @@ public sealed partial class AiPlayer
         else if (Hard) Want(sim, next, hall, HardTownRadius, false, issue);
         else PlaceNear(sim, next, at, Automation.AutomationSystem.PlanRadius, issue);
         Note(sim, next == dockDef ? $"lays out a dock at {x},{z}" : "lays out a sawmill for the planks of a dock");
+    }
+
+    /// <summary>
+    /// False only where no water lies anywhere in the columns of chunks the ring round the footprint (x0..x1, z0..z1)
+    /// touches, so a dock there cannot be beside water (see <see cref="EconomySystem.BesideWater"/>): read from the
+    /// block counts by column of chunks, it passes over the dry land quickly. A town with no shore near it searched the
+    /// whole of <see cref="DockRadius"/> placing a dock every <see cref="SeaLookTicks"/>, the slowest of its thinking.
+    /// </summary>
+    private static bool WaterBy(VoxelWorld w, int x0, int z0, int x1, int z1)
+    {
+        int c = VoxelWorld.ChunkSize;
+        int cx0 = Math.Max(0, (x0 - 1) / c), cz0 = Math.Max(0, (z0 - 1) / c);
+        int cx1 = Math.Min(w.ChunksX - 1, (x1 + 1) / c), cz1 = Math.Min(w.ChunksZ - 1, (z1 + 1) / c);
+        for (int cz = cz0; cz <= cz1; cz++)
+        for (int cx = cx0; cx <= cx1; cx++)
+            if (w.CountInColumn(cx, cz, BlockType.Water) > 0) return true;
+        return false;
     }
 
     /// <summary>

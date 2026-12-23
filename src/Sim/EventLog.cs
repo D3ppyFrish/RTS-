@@ -235,6 +235,26 @@ public enum GameEventKind : byte
     /// </summary>
     ArmyCounters,
     /// <summary>
+    /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
+    /// giver, <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestTaken,
+    /// <summary>
+    /// The player finished a quest and has its reward. (x, y, z) is the giver, <see cref="GameEvent.Subject"/> the unit
+    /// that brought a relic back (0 for none), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestDone,
+    /// <summary>
+    /// A quest the player took is gone: another finished it, or it can no longer be done. (x, y, z) is the goal,
+    /// <see cref="GameEvent.Subject"/> the player who ended it (-1 for nobody), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestLost,
+    /// <summary>
+    /// The player's hero reached a new hero level (see <see cref="Units.HeroSystem"/>). (x, y, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its type and <see cref="GameEvent.Detail"/> the level.
+    /// </summary>
+    HeroLevelled,
+    /// <summary>
     /// A warlord says his piece to the player (see MonsterSystem.Warlord.cs): he sets out to hunt them, runs, got away,
     /// comes back ready for their troops, is cornered, or falls. (x, y, z) is where he is, <see cref="GameEvent.Subject"/>
     /// the camp's id, <see cref="GameEvent.Def"/> the warlord's unit type and <see cref="GameEvent.Detail"/> the moment
@@ -324,6 +344,12 @@ public sealed partial class EventLog
     }
 
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
+    internal void HeroLevelled(int i, int level)
+    {
+        var u = _sim.Units;
+        Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
+    }
+
     internal void UnitPromoted(int i, int rank)
     {
         var u = _sim.Units;
@@ -433,6 +459,18 @@ public sealed partial class EventLog
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
+
+    /// <summary>The player took the quest.</summary>
+    internal void QuestTaken(int player, World.Quest q) =>
+        Add(player, GameEventKind.QuestTaken, q.X, q.Y, q.Z, 0, q.Index);
+
+    /// <summary>The player finished the quest (the unit, an id or 0, brought its relic back).</summary>
+    internal void QuestDone(int player, World.Quest q, int unitId) =>
+        Add(player, GameEventKind.QuestDone, q.X, q.Y, q.Z, unitId, q.Index);
+
+    /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
+    internal void QuestLost(int player, World.Quest q, int by) =>
+        Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
 
     /// <summary>The player cleared the lair.</summary>
     internal void LairCleared(int player, Units.Lair lair) =>

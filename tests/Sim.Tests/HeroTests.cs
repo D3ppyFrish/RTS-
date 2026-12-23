@@ -202,6 +202,7 @@ public class HeroTests
         {
             files = Files();
             Edit(files, "units.json", old, changed);
+            if (changed == "\"hero\": false") files["heroskills.json"] = "[]"; // a unit that is no hero learns no skills
             Assert.NotEqual(ContentDb.Default.Hash, ContentLoader.Load(files).Hash);
         }
     }

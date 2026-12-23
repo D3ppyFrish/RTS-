@@ -1234,7 +1234,7 @@ its commands played back ends the same. An order of the player's always comes fi
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
   its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
-  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  lay), no site in the town is going up, you have 12 workers (or the town's housing is full, so it could train no more) and nothing else in the town (walls aside) is being
   upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
   smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
@@ -1532,6 +1532,34 @@ give, right after automation each tick, so a replay gives the same orders again.
   - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
     on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
     fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
+- **Battle plans** (`ArmySystem.Plans.cs`, `ArmyPlanTests`): the player gives an army a few "when this happens, do that"
+  rules (`ArmyPlanCommand`, `BattleRule`, at most 6, `MaxRules`), looked at in order once a second while it goes about a goal;
+  it acts on the first whose "when" holds (`Army.Acting`), and the selection panel says which in plain words ("Plan
+  (Cautious): when outnumbered, falling back to the nearest tower (rule 2)"). The plan steers the army's own judgment
+  rather than adding to it:
+  - *When*: outnumbered (the enemy within 20 columns at 150% of its main body or more, `OutnumberedPercent`), losing the
+    fight (as for reading the battle), down to half strength (`HurtPercent`), riders charge (as for bracing), facing archers
+    (60% of the enemy ranged), mages or catapults hit (20% of the enemy area attackers), a great monster comes (as for ganging
+    up), the enemy line breaks (40% of the enemy weight there running, `BreakPercent`), it has the upper hand (twice the
+    enemy's weight, `WinningPercent`). The armies of its host standing by it count as its own.
+  - *Do*: fall back to the nearest tower, the nearest town hall or the nearest safe place (regrouping as reading the battle
+    does, at a rally point of that kind if one is safe, otherwise at any; out again the same way); form a spear wall (a
+    brace facing the riders, or the enemy's middle, shields locked); hold its ground (its line where it stands, facing the
+    enemy, no chasing); spread out; close in fast (a rush at the archers, or the enemy's middle); charge (the nearest enemy,
+    drums beating); chase them down (each soldier not at grips attacks the nearest enemy running away within 20 columns);
+    use its abilities (once, as the rule starts).
+  - *Steering*: with a plan the army falls back only by a rule (it takes over reading the battle, and the Reads battle button
+    waits); spear wall, spreading out and closing in force those tactics of adapting to the enemy on while their rule acts,
+    even with Adapts off, and charging, chasing and holding keep it from bracing or keeping away. Holding, a spear wall and
+    chasing keep it from its goal while they act. With no rule acting it goes about its goal and adapts as without a plan.
+    An army called to charge skips its fall-back rules. A plan with no fall-back rule sends an army regrouping out again.
+  - *Ready-made plans* (`ArmySystem.Preset`, one click each in the panel's Battle plan row; changing one makes it the player's
+    own, `BattlePlan.Custom`): *Cautious* (down to half strength: the nearest town hall; outnumbered: the nearest tower;
+    losing: the nearest safe place; riders charge: spear wall; mages or catapults: spread out), *Aggressive* (the line
+    breaks: chase; riders charge: spear wall; archers: close in fast; a great monster: abilities; the upper hand: charge) and
+    *Hold the line* (riders charge: spear wall; mages or catapults: spread out; outnumbered: hold its ground; the line breaks:
+    hold its ground). No plan is the army's own judgment. Edit rules opens the rules: a click on either part steps to the
+    next choice (right click back), Up moves a rule up, X takes it out, Add a rule adds one. All numbers are first guesses.
 - **Fighting as one** (`ArmySystem.Joint.cs`, `ArmyJointTests`): the player joins two or more of their armies into a host
   (`ArmyHostCommand`, the Join forces button with soldiers of several armies selected; with one army selected, Fight alone takes
   it out again; a host left with one army is gone). The armies keep their own setup, but:
@@ -1622,6 +1650,42 @@ fighting, so an army kept alive is worth more than a fresh one.
 - In the game: gold chevrons over the head, one a rank; a gold ring and a pop of the chevrons on rising; the rank
   and valour in the unit panel; the count of each rank in a group's panel. Test and scripted runs: `valor A,B,C` in
   `InputScript.cs`; `veterans`, `champions`, `promotions` in `print`.
+
+## Hero levels and skills
+
+`src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
+`data/heroskills.json`): every hero (the Settlers' six and Clan Kage's master ninja) grows as it fights, and picks how.
+
+- **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
+  unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
+  Master Builder rises too). It is apart from valour and experience: a hero earns all three.
+- **Levels**: a hero starts at level 1 and reaches level 2 at 150 renown, 3 at 400 and 4 at 800 (`HeroSystem.LevelRenown`).
+  Reaching a level it takes heart (full morale), its player gets an alert (`GameEventKind.HeroLevelled`), and two
+  gold-white rings swell out from under it.
+- **Skills**: at each level from 2 its type offers two skills (`HeroSkillDef`), and the player picks one, for good
+  (`LearnSkillCommand`). Picks are made in order: the level 3 pick waits on the level 2 one. A hero waiting on a pick
+  has a ring under it, the unit panel says so and the hero row has a button for each skill.
+- **What skills do** (the `kind` in the data, each with its own numbers; first guesses to be tuned in playtests):
+  - *strikes*: each blow or shot that lands on a unit also strikes up to `count` other enemies within `radius` of the
+    struck (nearest first), at `percent` of the damage, as a blast's splash is (Sweeping blows, Split shot, Trample,
+    Chain fire...).
+  - *finisher*: a blow that leaves an enemy unit at or under `percent` of its hit points kills it outright; never a
+    hero, a machine or a boat. A red ring snaps shut where it falls.
+  - *lifesteal*: `percent` of the damage its blows, splash and strikes deal to units comes back to it as hit points.
+  - *second wind*: brought under `below` percent of its hit points and still standing, it gets `percent` of them back
+    and full morale, at most once every `seconds`.
+  - *warcry*: each enemy unit it kills gives its side's units within `radius` `amount` morale and takes as much from the
+    enemies there (not from monsters, heroes, machines or boats).
+  - *dread*: each blow of its that lands takes `amount` morale from the struck, as a giant hornet's sting does.
+  - *aura*: its rally reaches `radius` blocks further and what it gives (steady, inspire, volley, spur, undermine,
+    quicken, hasten) is `percent` stronger; steady is at most 90.
+- **Letting the game choose** (`AutoSkillsCommand`, the hero row's Auto skills button): once a second each hero of the
+  player that waits on a pick takes the choice that best fits the fight round it (`HeroSystem.AutoPick`, within 10
+  blocks): strikes and dread are worth more with more enemies near, a finisher most against one to three, lifesteal and
+  second wind more the more the hero is hurt, aura and warcry more with more of its own side near. Ties go to the first
+  in the data. Computer players always let it choose (`AiPlayer.Start`).
+- Test and scripted runs: `renown N` in `InputScript.cs`; `hero_level`, `hero_pick`, `skills_learned`, `auto_skills`,
+  `hero_strikes`, `finishing_blows` in `print`; `scripts/ui-hero-skills-screenshots.sh`.
 
 ## Evolution
 
@@ -3541,6 +3605,53 @@ in, and each tells a little of what drove them out, so the land tells its story.
   whole band, it sends its nearest unit at home that is not hurt to talk the band round. One unit is out at a time; one
   that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
   alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
+
+## Quests out in the wild
+
+`src/Sim/World/QuestSystem.cs` (tests in `QuestTests`): people met out in the open country who ask for something done,
+each with a few lines of story, a clear goal, a marker over it and a reward worth the walk. The quests are data
+(`data/quests.json`, `QuestDef`).
+
+- **Givers** (`QuestSystem.Place`, the usual start, placed last of the wild's features so nothing else moves): 3 for
+  every 512 by 512 blocks of map (6 on the default map; none on a map under 256 across), on open dry ground in the
+  grassland, forest or hills, at least 72 columns from every start, 100 from each other and 24 from the lairs, herds,
+  towns, ruins and lost bands. Each is dealt one quest, in an order shuffled by the map's seed; a quest whose goal
+  cannot be found from there gives way to the next, and none is dealt twice.
+- **Taking one**: any player's unit (not beaten, running away, aboard a ship or an illusion) standing within 3 columns of
+  the giver for 3 seconds hears them out, and the quest is that player's (an alert names it and its goal; hover it to
+  read the giver's words, which say which way to go). Talk done stays with the player. Any number of players can take
+  the same quest; the first to finish it gets the reward, once a match, and everyone else who took it is told it is gone.
+- **The goals** (`kind`):
+  - **Clear a lair** (`lair`): the nearest lair to the giver of the monsters the quest names (`beasts`), from 24 to 200
+    columns away, on the surface, that no other quest asks for. Done when it is cleared (see Monsters) by a player who
+    took the quest; if anyone else clears it, the quest is gone. The lair's own reward is paid as usual too.
+  - **Rescue a caravan** (`caravan`): a wagon lies stranded 48 to 120 columns from the giver (and 96 from every start),
+    with a den of the quest's `guards` and their usual pack beside it. Once that pack is gone (killed, or beaten and
+    tamed), a unit of a player who took the quest standing at the wagon for 4 seconds rescues the caravan.
+  - **Bring back a relic** (`relic`): the quest's relic, one only quests use, lies out in the wild as a caravan's wagon
+    does, by a den of guards. A fighting unit takes it up as any dropped relic (see Dropped relics); done when a unit of a
+    player who took the quest bears it to the giver (standing by them takes the quest on the spot if it was not taken
+    yet). The bearer keeps the relic. If the relic is gone from the match, so is the quest.
+- **The reward**: the quest's goods into the player's storage nearest the giver, and the units it names (`joins`,
+  `count`, as the player's own faction's) standing up round the giver; workers among them are automatic if the
+  player's workers are. The quests: the Howling Hollow (Old Maren, a shepherd: wolves, werewolves or shade stalkers;
+  100 food, 20 gold), the Goring Wood (Brother Tam, a woodsman: boars, hornets, spiders or werewolves; 150 wood and
+  2 workers), the Giant's Toll (Hild, a drover: a pass's stone giant; 60 iron, 40 gold), the Drowned Lights (Widow
+  Ashby, a reed-cutter: bog horrors, the hydra, a necromancer or giant crabs; 20 crystal, 60 food), the Robbers' Road
+  (Garrow, a toll-keeper: bandits, gnolls or pirates; 30 gold and 2 spearmen), the Lost Caravan (Ysolde, a merchant's
+  daughter: wolves; 80 food, 80 wood, 60 stone, 30 iron and 2 workers), the Salt Wagon (Pell, a salt-trader: wild
+  boars; 25 gold, 60 food and a worker), the Warden's Horn (Edric, the last warden: werewolves guard the **Warden's
+  horn**, +30 hit points, +2 damage, its blows taking 4 morale; 30 gold, 10 crystal) and the Pilgrim's Sunwheel
+  (Sister Odile, a pilgrim: shade stalkers guard the **Sunwheel amulet**, +40 hit points, +2 armour; 80 food, 20 gold).
+- **In the game**: a giver you have seen is a hooded figure with a staff by a lantern on a post, with a parchment
+  scroll floating over them while their quest is open and not yet yours. With your units selected within 24 columns of
+  one, a **Hear out ...** button sends them over and tells the reward. A caravan's wagon lies tipped on its side among
+  spilled crates. Over the goal of every quest you hold floats a gold mark (for a relic, over the relic or whoever bears
+  it; once your unit bears it, over the giver). The top bar's quests button ("Quests 2") lists your quests, their goals
+  and rewards in its tooltip, and clicking it looks at the next goal. Alerts say when you take a quest, finish one (hover
+  for the giver's thanks) or lose one to a rival.
+- **Computer players** do not go looking for quests yet; their units can still take one by standing by a giver, and
+  finish it as anyone does. All numbers are first guesses for playtesting.
 
 ## Discovery techs
 

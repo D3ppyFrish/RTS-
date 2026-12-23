@@ -60,6 +60,10 @@ using Rts.Sim.Replay;
 //                         --watch-after=SECONDS if given (a late spectator, who catches up); exit code 1 on a desync
 //     --net-map=FILE      with --net-host: play on this handmade map file (NAME.rtsmap) instead of a generated
 //                         map, a side for each of its starts; it is sent to every PC that joins (issue #429)
+//     --battle            a stress match (BattleBench): --players (default 6) sides from the usual start in test mode,
+//                         each with a big town of finished buildings and --soldiers=N (default 80) soldiers sent into
+//                         one battle in the middle; --minutes default 3. With --profile, prints where the time
+//                         went, by system, each game minute; --record saves it for the game's --scenario
 //     --make-map=FILE     write a small playable handmade map (two starts on a field with a lake and a wood
 //                         between them) to FILE and stop, for the --net-map checks
 // Exit code 0 when every run matches, 1 on a mismatch, 2 on bad arguments, 3 when an --ai match ends
@@ -141,6 +145,7 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
 long[]? lastTimings = null;
 long profileWall = 0, profileStart = 0, lastExpansions = 0;
 Simulation? profiled = null;
+IReadOnlyList<AiPlayer> profiledAis = Array.Empty<AiPlayer>();
 // --standings: the match as it last stood.
 Simulation? watched = null;
 (int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
@@ -175,8 +180,17 @@ void Standings(Simulation sim)
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {
     long now = Stopwatch.GetTimestamp();
-    if (sim.Timings == null) { sim.Timings = new long[Simulation.StepNames.Length]; profileStart = now; profiled = sim; return; }
+    if (sim.Timings == null)
+    {
+        sim.Timings = new long[Simulation.StepNames.Length];
+        profileStart = now;
+        profiled = sim;
+        foreach (var ai in players) ai.Timings = new AiTimings();
+        profiledAis = players;
+        return;
+    }
     if (!end && sim.Tick % (5 * 60 * Simulation.TicksPerSecond) != 0) return;
+    AiThinking(end);
     long wall = now - profileStart;
     long[] t = sim.Timings;
     if (end) { lastTimings = null; profileWall = 0; lastExpansions = 0; }
@@ -205,6 +219,82 @@ void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
     }
     profileWall = wall;
     lastTimings = (long[])t.Clone();
+}
+// --profile with --ai: each computer player's slowest think in the span (and the part that took most of it); at the
+// end, its thinking by part (AiTimings).
+void AiThinking(bool end)
+{
+    double Ms(long x) => x * 1000.0 / Stopwatch.Frequency;
+    if (!end)
+    {
+        var slow = new List<string>();
+        foreach (var ai in profiledAis)
+        {
+            var t = ai.Timings!;
+            string sub = t.SlowestSub.Length > 0 ? string.Create(ci, $", {t.SlowestSub[(t.SlowestSub.IndexOf(':') + 2)..]} {Ms(t.SlowestSubTicks):F1}") : "";
+            slow.Add(string.Create(ci, $"p{ai.Player} {Ms(t.Slowest):F1} ({t.SlowestPart}{sub})"));
+            t.ClearSlowest();
+        }
+        Console.WriteLine("  slowest think (ms): " + string.Join(", ", slow));
+        return;
+    }
+    var parts = new SortedDictionary<string, (long Total, long Slowest)>();
+    long all = 0;
+    foreach (var ai in profiledAis)
+    {
+        all += ai.Timings!.Total;
+        foreach (var (k, v) in ai.Timings.Parts)
+            parts[k] = parts.TryGetValue(k, out var p) ? (p.Total + v.Total, Math.Max(p.Slowest, v.Slowest)) : v;
+    }
+    var order = new List<KeyValuePair<string, (long Total, long Slowest)>>(parts);
+    order.Sort((a, b) => b.Value.Total.CompareTo(a.Value.Total));
+    Console.WriteLine(string.Create(ci, $"  computer players' thinking {Ms(all):F0} ms, by part (in all / slowest once; a part after a colon is within the one before it):"));
+    foreach (var (k, v) in order) Console.WriteLine(string.Create(ci, $"    {k,-28} {Ms(v.Total),8:F0} / {Ms(v.Slowest),6:F1}"));
+}
+// --profile on a replay: per game minute, the wall time of the ticks, the slowest tick, units alive, by system.
+long replaySum = 0, replaySlowest = 0, replayTick = 0;
+long[]? replayTimings = null, tickBefore = null;
+string slowestParts = "";
+void ReplayTotals(Simulation sim)
+{
+    var t = sim.Timings!;
+    var order = new List<int>();
+    for (int i = 0; i < t.Length; i++) if (t[i] > 0) order.Add(i);
+    order.Sort((a, b) => t[b].CompareTo(t[a]));
+    Console.WriteLine("  by system (ms): " + string.Join(", ", order.ConvertAll(i => string.Create(ci, $"{Simulation.StepNames[i]} {t[i] * 1000.0 / Stopwatch.Frequency:F0}"))));
+}
+void ReplayProfile(Simulation sim, bool before)
+{
+    long now = Stopwatch.GetTimestamp();
+    if (sim.Timings == null) { sim.Timings = new long[Simulation.StepNames.Length]; replayTimings = new long[sim.Timings.Length]; tickBefore = new long[sim.Timings.Length]; }
+    if (before) { replayTick = now; Array.Copy(sim.Timings, tickBefore!, sim.Timings.Length); return; }
+    replaySum += now - replayTick;
+    if (now - replayTick > replaySlowest)
+    {
+        // The slowest tick so far this minute: its biggest systems.
+        replaySlowest = now - replayTick;
+        var worst = new List<(long, string)>();
+        for (int i = 0; i < sim.Timings.Length; i++) worst.Add((sim.Timings[i] - tickBefore![i], Simulation.StepNames[i]));
+        worst.Sort((a, b) => b.Item1.CompareTo(a.Item1));
+        slowestParts = string.Join(" ", worst.GetRange(0, 3).ConvertAll(w => string.Create(ci, $"{w.Item2} {w.Item1 * 1000.0 / Stopwatch.Frequency:F1}")));
+    }
+    if (sim.Tick % (60 * Simulation.TicksPerSecond) != 0) return;
+    double Ms(long x) => x * 1000.0 / Stopwatch.Frequency;
+    var t = sim.Timings;
+    var order = new List<int>();
+    for (int i = 0; i < t.Length; i++) order.Add(i);
+    var last = replayTimings!;
+    order.Sort((a, b) => (t[b] - last[b]).CompareTo(t[a] - last[a]));
+    var parts = new List<string>();
+    foreach (int i in order) if (t[i] - last[i] > 0 && parts.Count < 6) parts.Add(string.Create(ci, $"{Simulation.StepNames[i]} {Ms(t[i] - last[i]):F0}"));
+    int alive = 0;
+    for (int i = 0; i < sim.Units.Count; i++) if (sim.Units.Hp[i] > 0) alive++;
+    long span = replaySum;
+    Console.WriteLine(string.Create(ci,
+        $"{sim.Tick / (60 * Simulation.TicksPerSecond),3}m units {alive,5}: {Ms(span),7:F0} ms, {Ms(span) / (60 * Simulation.TicksPerSecond):F2} ms a tick, slowest {Ms(replaySlowest):F1} ms ({slowestParts}) | {string.Join(", ", parts)}"));
+    replaySum = 0;
+    replaySlowest = 0;
+    replayTimings = (long[])t.Clone();
 }
 void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
 {
@@ -283,6 +373,19 @@ try
         Console.WriteLine(string.Create(ci,
             $"AI match: seed {log.Seed}, world {log.SizeX}x{log.SizeY}x{log.SizeZ}: {outcome}; {log.Commands.Count} commands in {sw.ElapsedMilliseconds} ms"));
     }
+    else if (opts.ContainsKey("battle"))
+    {
+        var size = Opt("world", $"{Rts.Sim.World.RegionGenerator.DefaultSize}x{Rts.Sim.World.RegionGenerator.DefaultHeight}x{Rts.Sim.World.RegionGenerator.DefaultSize}").Split('x');
+        if (size.Length != 3) throw new ArgumentException("--world must look like 512x64x512");
+        double minutes = double.Parse(Opt("minutes", "3"), ci);
+        var sw = Stopwatch.StartNew();
+        string?[]? factions = opts.TryGetValue("factions", out var bf) ? Array.ConvertAll(bf.Split(','), f => (string?)f.Trim()) : null;
+        log = BattleBench.Generate(ulong.Parse(Opt("seed", "1234"), ci), int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci),
+            (long)Math.Round(minutes * 60 * Simulation.TicksPerSecond), out int benchBuildings, out int benchArmy, out var benchField, players: int.Parse(Opt("players", "6"), ci),
+            soldiers: int.Parse(Opt("soldiers", "80"), ci), factions: factions);
+        Console.WriteLine(string.Create(ci,
+            $"Battle bench: seed {log.Seed}, world {log.SizeX}x{log.SizeY}x{log.SizeZ}, {log.Players} sides, {benchBuildings} buildings, {benchArmy} soldiers, battlefield {benchField.X},{benchField.Z}, {log.Ticks} ticks ({minutes} min), {log.Commands.Count} commands in {sw.ElapsedMilliseconds} ms"));
+    }
     else
     {
         var size = Opt("world", "512x64x512").Split('x');
@@ -313,7 +416,10 @@ try
     for (int r = 1; r <= runs; r++)
     {
         var sw = Stopwatch.StartNew();
-        var samples = MatchReplay.Run(replayLog, hashEvery, out var sim);
+        // --profile without --ai: the first run's replay timed by system, each game minute.
+        bool timed = r == 1 && opts.ContainsKey("profile") && !opts.ContainsKey("ai");
+        var samples = MatchReplay.Run(replayLog, hashEvery, out var sim, timed ? ReplayProfile : null);
+        if (timed) ReplayTotals(sim);
         double secs = sw.Elapsed.TotalSeconds;
         Console.WriteLine(string.Create(ci,
             $"Run {r}: {samples[^1].Tick} ticks in {secs:F2} s ({samples[^1].Tick / Math.Max(secs, 1e-9):F0} ticks/s), final hash {samples[^1].Hash:X16}"));

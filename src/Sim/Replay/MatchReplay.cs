@@ -16,7 +16,8 @@ public static class MatchReplay
     public static List<HashSample> Run(CommandLog log, int hashEvery) => Run(log, hashEvery, out _);
 
     /// <summary>As <see cref="Run(CommandLog, int)"/>, and gives the simulation as it stands at the end (who won, say).</summary>
-    public static List<HashSample> Run(CommandLog log, int hashEvery, out Simulation sim)
+    /// <param name="around">For profiling: called just before each tick with true and just after it with false.</param>
+    public static List<HashSample> Run(CommandLog log, int hashEvery, out Simulation sim, Action<Simulation, bool>? around = null)
     {
         if (hashEvery <= 0) throw new ArgumentOutOfRangeException(nameof(hashEvery));
         sim = log.CreateSimulation();
@@ -31,7 +32,9 @@ public static class MatchReplay
                 if (c.Tick < sim.Tick) throw new InvalidOperationException($"Command at tick {c.Tick} is in the past");
                 sim.Schedule(c.Tick, c.Command);
             }
+            around?.Invoke(sim, true);
             sim.Step();
+            around?.Invoke(sim, false);
             if (sim.Tick % hashEvery == 0) samples.Add(new HashSample(sim.Tick, sim.StateHash()));
         }
         if (samples.Count == 0 || samples[^1].Tick != sim.Tick) samples.Add(new HashSample(sim.Tick, sim.StateHash()));

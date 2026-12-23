@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "achievements.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -167,13 +167,16 @@ public static class ContentLoader
                 ReadFile("bands.json", "band", ReadBand);
                 ReadFile("omens.json", "omen", ReadOmen);
                 ReadFile("waves.json", "wave", ReadWave);
+                ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
+                ReadFile("heroskills.json", "hero skill", ReadHeroSkill);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
                 CheckForms();
                 CheckUpgrades();
                 CheckRequired();
+                CheckHeroSkills();
                 if (_errors.Count > 0) throw new ContentException(_errors);
                 Finish();
                 return _db;
@@ -1556,6 +1559,74 @@ public static class ContentLoader
             });
         }
 
+        private void ReadQuest(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "giver", "who", "story", "thanks", "beasts", "guards", "relic", "goods", "joins", "count");
+            if (id == null) return;
+            foreach (var q in _db.Quests)
+                if (q.Id == id)
+                {
+                    o.Error("another quest already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", QuestKind.Lair, required: true);
+            if (kind != QuestKind.Lair && o.Has("beasts")) o.Error("\"beasts\" is only for a lair quest (the guards are \"guards\")");
+            if (kind == QuestKind.Lair && o.Has("guards")) o.Error("\"guards\" is not for a lair quest: it names the lairs it may ask for in \"beasts\"");
+            if (kind != QuestKind.Relic && o.Has("relic")) o.Error("\"relic\" is only for a relic quest");
+            var joins = o.Str("joins", false);
+            if (joins == null && o.Has("count")) o.Error("\"count\" needs \"joins\": the unit that joins");
+            var goods = o.Cost("goods");
+            var def = new QuestDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Giver = o.Str("giver", true) ?? id,
+                Who = o.Str("who", false) ?? "",
+                Story = o.Str("story", false) ?? "",
+                Thanks = o.Str("thanks", false) ?? "",
+                Goods = goods,
+                Count = joins != null ? o.Int("count", 1, 10, 1) : 0,
+            };
+            if (goods.Length == 0 && joins == null && kind != QuestKind.Relic) o.Error("needs a reward: \"goods\", \"joins\" or both");
+            _db.Add(def);
+            var beasts = kind == QuestKind.Lair ? o.Ids("beasts") : new List<string>();
+            if (kind == QuestKind.Lair && beasts.Count == 0) o.Error("needs \"beasts\": the monsters whose lairs it may ask to clear, [ \"wolf\", ... ]");
+            var guards = kind != QuestKind.Lair ? o.Str("guards", true) : null;
+            var relic = kind == QuestKind.Relic ? o.Str("relic", true) : null;
+            if (relic != null)
+            {
+                if (!_db.TryGetRelic(relic, out var r)) o.Error($"\"relic\" is \"{relic}\", which is not in relics.json");
+                else def.Relic = r;
+            }
+            _resolve.Add(() =>
+            {
+                var list = new List<UnitDef>();
+                foreach (var b in beasts)
+                {
+                    if (!_db.TryGetUnit(b, out var u)) o.Error($"\"beasts\" names \"{b}\", which is not a unit");
+                    else if (u.Lair == null || u.IsGame) o.Error($"\"beasts\" names \"{b}\", which keeps no lair to clear");
+                    else list.Add(u);
+                }
+                def.Beasts = list.ToArray();
+                if (guards != null)
+                {
+                    if (!_db.TryGetUnit(guards, out var g)) o.Error($"\"guards\" is \"{guards}\", which is not a unit");
+                    else if (g.Lair == null || g.IsGame || g.Lair.Totem != null || g.Lair.Raid != null || g.Lair.Lurk || g.Lair.Necro != null
+                        || g.Lair.Barrow != null || g.Lair.Waylay != null || g.Lair.Rampage != null || g.Lair.Pass)
+                        o.Error($"\"guards\" is \"{guards}\", which cannot make a den of its own there (a monster with a \"lair\", no \"totem\", \"raid\" or \"lurk\")");
+                    else def.Guards = g;
+                }
+                if (joins != null)
+                {
+                    if (!_db.TryGetUnit(joins, out var j)) o.Error($"\"joins\" is \"{joins}\", which is not a unit");
+                    else if (j.Role == UnitRole.Monster) o.Error($"\"joins\" is \"{joins}\", a monster: it should be a unit a player trains");
+                    else def.Joins = j;
+                }
+            });
+        }
+
         private void ReadAchievement(Obj o)
         {
             var id = o.Id();
@@ -1595,6 +1666,56 @@ public static class ContentLoader
                 MaxLost = o.Int("maxLost", 0, 100000, -1),
             };
             _db.Add(def);
+        }
+
+        private void ReadHeroSkill(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "hero", "level", "kind", "name", "description", "count", "radius", "percent", "below", "seconds", "amount");
+            if (id == null) return;
+            if (_db.HeroSkill(id) != null)
+            {
+                o.Error("another hero skill already has this id");
+                return;
+            }
+            var heroId = o.Str("hero", true);
+            if (heroId == null) return;
+            if (!_db.TryGetUnit(heroId, out var hero) || !hero.Hero)
+            {
+                o.Error($"\"hero\" is \"{heroId}\", which is not a hero in units.json");
+                return;
+            }
+            var kind = o.Enum("kind", HeroSkillKind.Strikes, required: true);
+            // Each kind takes its own numbers.
+            string[] own = kind switch
+            {
+                HeroSkillKind.Strikes => new[] { "count", "radius", "percent" },
+                HeroSkillKind.Finisher or HeroSkillKind.Lifesteal => new[] { "percent" },
+                HeroSkillKind.SecondWind => new[] { "below", "percent", "seconds" },
+                HeroSkillKind.Warcry => new[] { "radius", "amount" },
+                HeroSkillKind.Dread => new[] { "amount" },
+                _ => new[] { "radius", "percent" },
+            };
+            foreach (var key in new[] { "count", "radius", "percent", "below", "seconds", "amount" })
+            {
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {SnakeName(kind)} skill");
+                if (!o.Has(key) && System.Array.IndexOf(own, key) >= 0 && !(kind == HeroSkillKind.Aura)) o.Error($"a {SnakeName(kind)} skill needs \"{key}\"");
+            }
+            _db.Add(new HeroSkillDef
+            {
+                Id = id,
+                Hero = hero,
+                Level = o.Int("level", 2, HeroSystem.MaxLevel, 2, required: true),
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                Count = o.Int("count", 0, 8, 0),
+                Radius = o.Int("radius", 0, 12, 0),
+                Percent = o.Int("percent", 0, 200, 0),
+                Below = o.Int("below", 0, 90, 0),
+                Ticks = o.Int("seconds", 0, MaxSeconds, 0) * Tps,
+                Amount = o.Int("amount", 0, 100, 0),
+            });
         }
 
         private void ReadOmen(Obj o)
@@ -3029,6 +3150,21 @@ public static class ContentLoader
         }
 
         /// <summary>The content the game itself relies on.</summary>
+        /// <summary>A hero level that offers skills offers a choice: two or three of them.</summary>
+        private void CheckHeroSkills()
+        {
+            foreach (var u in _db.Units)
+            {
+                if (!u.Hero) continue;
+                for (int level = 2; level <= HeroSystem.MaxLevel; level++)
+                {
+                    int n = _db.SkillsAt(u, level).Count;
+                    if (n == 1) _errors.Add($"heroskills.json: the {u.Id} has one skill at level {level}; a level offers two or three, a choice");
+                    if (n > 3) _errors.Add($"heroskills.json: the {u.Id} has {n} skills at level {level}; a level offers two or three");
+                }
+            }
+        }
+
         private void CheckRequired()
         {
             if (_db.Factions.Count == 0) _errors.Add("factions.json: there must be at least one faction");
@@ -3507,6 +3643,26 @@ public static class ContentLoader
                 h.Add(w.Reward);
                 h.Add(w.Units.Length);
                 foreach (var (u, n) in w.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Quests.Count);
+            foreach (var q in db.Quests)
+            {
+                h.Add(q.Id);
+                h.Add((int)q.Kind);
+                h.Add(q.Goods);
+                h.Add(q.Beasts.Length);
+                foreach (var u in q.Beasts) h.Add(u.Index);
+                h.Add(q.Guards?.Index ?? -1);
+                h.Add(q.Relic?.Index ?? -1);
+                h.Add(q.Joins?.Index ?? -1);
+                h.Add(q.Count);
+            }
+            h.Add(db.HeroSkills.Count);
+            foreach (var k in db.HeroSkills)
+            {
+                h.Add(k.Id);
+                h.Add(k.Hero.Index); h.Add(k.Level); h.Add((int)k.Kind);
+                h.Add(k.Count); h.Add(k.Radius); h.Add(k.Percent); h.Add(k.Below); h.Add(k.Ticks); h.Add(k.Amount);
             }
             h.Add(db.Omens.Count);
             foreach (var m in db.Omens)

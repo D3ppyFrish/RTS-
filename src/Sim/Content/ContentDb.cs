@@ -30,7 +30,9 @@ public sealed class ContentDb
     private readonly List<BandDef> _bands = new();
     private readonly List<OmenDef> _omens = new();
     private readonly List<WaveDef> _waves = new();
+    private readonly List<QuestDef> _quests = new();
     private readonly List<AchievementDef> _achievements = new();
+    private readonly List<HeroSkillDef> _heroSkills = new();
 
     internal ContentDb() { }
 
@@ -74,8 +76,29 @@ public sealed class ContentDb
     public IReadOnlyList<OmenDef> Omens => _omens;
     /// <summary>The waves of Survival, in the data's order (see <see cref="WaveDef"/>, <see cref="World.SurvivalSystem"/>).</summary>
     public IReadOnlyList<WaveDef> Waves => _waves;
+    /// <summary>The quests given by people out in the wild (see <see cref="QuestDef"/>, <see cref="World.QuestSystem"/>).</summary>
+    public IReadOnlyList<QuestDef> Quests => _quests;
     /// <summary>The achievements, in the data's order (see <see cref="AchievementDef"/>, <see cref="Achievements"/>).</summary>
     public IReadOnlyList<AchievementDef> Achievements => _achievements;
+    /// <summary>The skills heroes learn as they level, in the data's order (see <see cref="HeroSkillDef"/>, <see cref="Units.HeroSystem"/>).</summary>
+    public IReadOnlyList<HeroSkillDef> HeroSkills => _heroSkills;
+
+    /// <summary>The skills a hero of this type is offered at this hero level, in the data's order (none for most).</summary>
+    public List<HeroSkillDef> SkillsAt(UnitDef hero, int level)
+    {
+        var list = new List<HeroSkillDef>();
+        foreach (var s in _heroSkills)
+            if (s.Hero == hero && s.Level == level) list.Add(s);
+        return list;
+    }
+
+    /// <summary>The hero skill with this id, or null.</summary>
+    public HeroSkillDef? HeroSkill(string id)
+    {
+        foreach (var s in _heroSkills)
+            if (s.Id == id) return s;
+        return null;
+    }
 
     /// <summary>
     /// The side of the wild monsters (<see cref="Simulation.WildPlayer"/>): not a playable faction and not in
@@ -201,6 +224,12 @@ public sealed class ContentDb
         _bands.Add(def);
     }
 
+    internal void Add(HeroSkillDef def)
+    {
+        def.Index = _heroSkills.Count;
+        _heroSkills.Add(def);
+    }
+
     internal void Add(OmenDef def)
     {
         def.Index = _omens.Count;
@@ -211,6 +240,12 @@ public sealed class ContentDb
     {
         def.Index = _waves.Count;
         _waves.Add(def);
+    }
+
+    internal void Add(QuestDef def)
+    {
+        def.Index = _quests.Count;
+        _quests.Add(def);
     }
 
     internal void Add(AchievementDef def)

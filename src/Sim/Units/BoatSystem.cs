@@ -50,7 +50,6 @@ public sealed partial class BoatSystem
     // Ways over water, by goal: (kind, column). Looked up only, never iterated in a way that matters.
     private readonly Dictionary<long, Field> _fields = new();
     private int[] _load = Array.Empty<int>();
-    private readonly PriorityQueue<int, int> _queue = new();
     private readonly List<int> _sources = new();
 
     private sealed class Field
@@ -68,6 +67,10 @@ public sealed partial class BoatSystem
         _top = new short[w.SizeX * w.SizeZ];
         _wet = new bool[w.SizeX * w.SizeZ];
         Array.Fill(_top, Unknown);
+        // Every column's top found now, while the match loads, not in the tick the first ship sets out (finding the
+        // way over the water reads them all).
+        for (int z = 0; z < w.SizeZ; z++)
+        for (int x = 0; x < w.SizeX; x++) Scan(x, z, z * w.SizeX + x);
         w.BlockChanged += OnBlockChanged;
     }
 
@@ -521,37 +524,86 @@ public sealed partial class BoatSystem
         return f;
     }
 
-    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one.
+    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one. Columns are settled in order of
+    // distance from a ring of buckets, one per distance (a step costs less than the ring is long, so a bucket is
+    // empty again before it is reused): the distances are the shortest ones, however ties are settled.
     private void Build(Field f, bool deep)
     {
         var w = _sim.World;
         int n = w.SizeX * w.SizeZ;
         if (f.Dist.Length != n) f.Dist = new int[n];
-        Array.Fill(f.Dist, -1);
-        _queue.Clear();
+        var dist = f.Dist;
+        Array.Fill(dist, -1);
+        Array.Clear(_bucketCount);
+        // Every column's water level (Dry off the water; for a deep-draft ship the river too), as Passes reads it.
+        int sx = w.SizeX, sz = w.SizeZ;
+        if (_level.Length != n) _level = new short[n];
+        if (deep && _river.Length != n)
+        {
+            _river = new bool[n];
+            for (int c = 0; c < n; c++) _river[c] = River(c % sx, c / sx);
+        }
+        for (int zz = 0, c = 0; zz < sz; zz++)
+        for (int xx = 0; xx < sx; xx++, c++)
+            _level[c] = (short)(deep && _river[c] ? -1 : Surface(xx, zz));
+        var level = _level;
+        int pending = 0;
         foreach (int s in _sources)
         {
-            if (f.Dist[s] == 0) continue;
-            f.Dist[s] = 0;
-            _queue.Enqueue(s, 0);
+            if (dist[s] == 0) continue;
+            dist[s] = 0;
+            PushBucket(0, s);
+            pending++;
         }
-        while (_queue.TryDequeue(out int c, out int d))
+        for (int d = 0; pending > 0; d++)
         {
-            if (d != f.Dist[c]) continue;
-            int x = c % w.SizeX, z = c / w.SizeX;
-            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            int b = d & (BucketRing - 1);
+            while (_bucketCount[b] > 0)
             {
-                var (dx, dz) = WalkGraph.Dirs[k];
-                int nx = x + dx, nz = z + dz;
-                if (!Passes(x, z, nx, nz, deep)) continue;
-                int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
-                if (f.Dist[nc] >= 0 && f.Dist[nc] <= nd) continue;
-                f.Dist[nc] = nd;
-                _queue.Enqueue(nc, nd);
+                int c = _buckets[b][--_bucketCount[b]];
+                pending--;
+                if (dist[c] != d) continue;
+                int x = c % sx, z = c / sx, lv = level[c];
+                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+                {
+                    var (dx, dz) = WalkGraph.Dirs[k];
+                    int nx = x + dx, nz = z + dz;
+                    // As Passes: both at the same water level, and on a diagonal both columns between too.
+                    if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz || lv < 0) continue;
+                    int nc = nz * sx + nx;
+                    if (level[nc] != lv || (dx != 0 && dz != 0 && (level[z * sx + nx] != lv || level[nz * sx + x] != lv))) continue;
+                    int nd = d + WalkGraph.DirCost[k];
+                    if (dist[nc] >= 0 && dist[nc] <= nd) continue;
+                    dist[nc] = nd;
+                    PushBucket(nd & (BucketRing - 1), nc);
+                    pending++;
+                }
             }
         }
         f.Version = _version;
         f.Built = f.Used = _sim.Tick;
+    }
+
+    // Build's copy of the water levels, and which columns are river (the map's: it never changes).
+    private short[] _level = Array.Empty<short>();
+    private bool[] _river = Array.Empty<bool>();
+
+    // The ring of buckets for Build: longer than the dearest step (a diagonal, 14), a power of two.
+    private const int BucketRing = 16;
+    private readonly int[][] _buckets = CreateBuckets();
+    private readonly int[] _bucketCount = new int[BucketRing];
+
+    private static int[][] CreateBuckets()
+    {
+        var b = new int[BucketRing][];
+        for (int i = 0; i < b.Length; i++) b[i] = new int[256];
+        return b;
+    }
+
+    private void PushBucket(int b, int c)
+    {
+        if (_bucketCount[b] == _buckets[b].Length) Array.Resize(ref _buckets[b], _buckets[b].Length * 2);
+        _buckets[b][_bucketCount[b]++] = c;
     }
 
     // Drops the ways nobody has used for a while (which are dropped does not change any result).

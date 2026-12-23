@@ -569,6 +569,18 @@ public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Gives the player's army a battle plan (see <see cref="Units.ArmySystem"/>, ArmySystem.Plans.cs): its rules, "when this
+/// happens, do that", looked at in order once a second; with no rules, the rules of the ready-made <paramref name="Plan"/>,
+/// or with <see cref="Units.BattlePlan.None"/> no plan at all. A plan named with rules marks which ready-made plan they are.
+/// </summary>
+public sealed record ArmyPlanCommand(int PlayerId, int Army, Units.BattlePlan Plan, Units.BattleRule[] Rules) : Command(PlayerId)
+{
+    public bool Equals(ArmyPlanCommand? other) => other is not null && PlayerId == other.PlayerId && Army == other.Army && Plan == other.Plan
+                                                 && Rules.AsSpan().SequenceEqual(other.Rules);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, Army, Plan, Rules.Length);
+}
+
+/// <summary>
 /// Turns training counters on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Counter.cs): on,
 /// it is kept up to strength and its losses are trained again as the kind that best beats the enemies the player has seen.
 /// </summary>
@@ -827,6 +839,12 @@ public sealed record EvolveCommand(int PlayerId, int[] Units, string Form) : Uni
 /// their own as soon as they can (automation evolves them); null: the player picks each time.
 /// </summary>
 public sealed record AutoEvolveCommand(int PlayerId, string Unit, string? Form) : Command(PlayerId);
+
+/// <summary>The player's hero (a unit id) learns the skill (an id in heroskills.json) it is offered now. See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record LearnSkillCommand(int PlayerId, int Unit, string Skill) : Command(PlayerId);
+
+/// <summary>From now on the game picks the player's heroes' skills for them (or, off, the player picks each). See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte

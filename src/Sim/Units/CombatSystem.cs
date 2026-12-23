@@ -336,6 +336,7 @@ public sealed partial class CombatSystem
         old = 0;
         while (old < _heals.Count && _heals[old].Tick <= tick - HealingTicks) old++;
         _heals.RemoveRange(0, old);
+        DropOldFinishes(tick);
 
         StepBleeding();
         StepPoison();
@@ -1150,12 +1151,15 @@ public sealed partial class CombatSystem
             return true;
         }
         var (part, dealt, blocked) = Wound(i, def, t, splash: false, gore);
+        int drunk = dealt;
         if (def.Splash > Fix64.Zero)
         {
             Near(u.X[t], u.Y[t], u.Z[t], def.Splash, 2, u.Owner[i], allies: false, _near);
             foreach (int j in _near)
-                if (j != t) Wound(i, def, j, splash: true);
+                if (j != t) drunk += Wound(i, def, j, splash: true).Damage;
         }
+        if (!blocked) drunk += StrikeAround(i, def, t); // a hero's strikes (CombatSystem.HeroSkills.cs)
+        DrinkLife(i, drunk); // a hero's lifesteal
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
             part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
@@ -1174,7 +1178,7 @@ public sealed partial class CombatSystem
     /// a blast's splash), and wounds that part. The part, the damage after armour (0 if stopped) and whether a
     /// shield stopped it. Wounds and bleeding are kept at once; the hit points come off with the tick's other hits.
     /// </summary>
-    private (BodyPart Part, int Damage, bool Blocked) Wound(int i, UnitDef def, int t, bool splash, int gore = 0)
+    private (BodyPart Part, int Damage, bool Blocked) Wound(int i, UnitDef def, int t, bool splash, int gore = 0, int percent = 100)
     {
         var u = U;
         var part = Location(i, t);
@@ -1195,6 +1199,7 @@ public sealed partial class CombatSystem
         else
         {
             damage = HitDamage(i, def, t, part);
+            if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
             if (!splash) damage = Mischief(i, t, damage); // the Fey's Mischief (CombatSystem.Mischief.cs)
@@ -1225,6 +1230,7 @@ public sealed partial class CombatSystem
             // A blow that would kill one of the brood takes only its tail (the Reptilians' Shed tail, CombatSystem.ShedTail.cs).
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
+            if (!splash) damage = FinishOff(i, t, damage); // a hero's finisher (CombatSystem.HeroSkills.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
@@ -1519,6 +1525,7 @@ public sealed partial class CombatSystem
                 _dead.Add(i);
                 if (_pending[i] == 0) BledOut++;
             }
+            else if (u.Learned[i] != 0) CatchBreath(i); // a hero's second wind (CombatSystem.HeroSkills.cs)
         }
         LandFear();
         if (_dead.Count == 0) return false;
@@ -1555,6 +1562,8 @@ public sealed partial class CombatSystem
             Count(_kills, u.Owner[killer]);
             _sim.Evolution.Killed(killer);
             ValorForKill(killer); // veteran ranks (CombatSystem.Veterancy.cs)
+            _sim.Heroes.Killed(killer); // hero renown (HeroSystem.cs)
+            RaiseWarcry(killer); // a hero's warcry (CombatSystem.HeroSkills.cs)
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
             monsters.Beaten(d, u.Owner[killer]);
@@ -1918,16 +1927,19 @@ public sealed partial class CombatSystem
             if (def.Rally == Fix64.Zero || u.Hp[h] <= 0 || u.Subdued[h]) continue;
             if (!_anyRally) Array.Fill(_inspire, 1, 0, u.Count);
             _anyRally = true;
-            if (def.Spur > 0) _spurs.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], def.Rally, def.Spur));
-            if (def.Undermine > 0) _undermines.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], def.Rally, def.Undermine));
-            if (def.Quicken > 0) _quickens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], def.Rally, def.Quicken));
-            if (def.Hasten > 0) _hastens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], def.Rally, def.Hasten));
-            Near(u.X[h], u.Y[h], u.Z[h], def.Rally, MoraleHeight, u.Owner[h], allies: true, _near);
+            var (rally, aura) = AuraOf(h, def); // a hero's aura skill: further and stronger (CombatSystem.HeroSkills.cs)
+            int More(int v) => aura > 0 ? v * (100 + aura) / 100 : v;
+            if (def.Spur > 0) _spurs.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Spur)));
+            if (def.Undermine > 0) _undermines.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Undermine)));
+            if (def.Quicken > 0) _quickens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Quicken)));
+            if (def.Hasten > 0) _hastens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Hasten)));
+            int steady = Math.Min(90, More(def.Steady)), inspire = More(def.Inspire), volley = More(def.Volley);
+            Near(u.X[h], u.Y[h], u.Z[h], rally, MoraleHeight, u.Owner[h], allies: true, _near);
             foreach (int j in _near)
             {
-                _steady[j] = Math.Max(_steady[j], def.Steady);
-                _inspire[j] = Math.Max(_inspire[j], def.Inspire);
-                if (Def(j).Role == UnitRole.Ranged) _volley[j] = Math.Max(_volley[j], def.Volley);
+                _steady[j] = Math.Max(_steady[j], steady);
+                _inspire[j] = Math.Max(_inspire[j], inspire);
+                if (Def(j).Role == UnitRole.Ranged) _volley[j] = Math.Max(_volley[j], volley);
             }
         }
     }

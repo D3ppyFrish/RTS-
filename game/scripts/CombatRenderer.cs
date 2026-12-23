@@ -138,6 +138,31 @@ public partial class CombatRenderer : Node3D
             var colour = RankGold.Lerp(Colors.White, 0.35f * (1 - f));
             _ready.Add(Vector3.Right * grow, Vector3.Up, Vector3.Back * grow, new Vector3(px * bs, RingY(k, px, pz, alpha, 0.55f) + lift, pz * bs), colour);
         }
+        // A hero that just reached a hero level: two gold-white rings swell out one after the other, wider than a rank's (HeroSystem).
+        foreach (var l in _sim.Heroes.Recent)
+        {
+            int k = u.IndexOf(l.Id);
+            if (k < 0 || !_fog.Shows(k)) continue;
+            float px = Mathf.Lerp(u.PrevX[k].ToFloat(), u.X[k].ToFloat(), alpha), pz = Mathf.Lerp(u.PrevZ[k].ToFloat(), u.Z[k].ToFloat(), alpha);
+            for (int wave = 0; wave < 2; wave++)
+            {
+                float f = (_sim.Tick - l.Tick + alpha - wave * 8) / (PromotionTicks * 1.4f);
+                if (f < 0 || f > 1) continue;
+                float grow = 1.2f + 2.4f * f, lift = 0.05f + 2.2f * f * bs;
+                var colour = ChampionGold.Lerp(Colors.White, 0.6f * (1 - f));
+                _ready.Add(Vector3.Right * grow, Vector3.Up, Vector3.Back * grow, new Vector3(px * bs, RingY(k, px, pz, alpha, 0.55f) + lift, pz * bs), colour);
+            }
+        }
+        // A hero's finishing blow: a red ring snaps shut where the struck fell (CombatSystem.HeroSkills.cs).
+        foreach (var fin in combat.Finishes)
+        {
+            float f = (_sim.Tick - fin.Tick + alpha) / 8f;
+            if (f < 0 || f > 1) continue;
+            float fx = fin.X.ToFloat(), fz = fin.Z.ToFloat();
+            if (_fog.SightAt((int)fx, (int)fz) != Rts.Sim.Sight.Visible) continue;
+            float grow = 1.8f - 1.2f * f;
+            _ready.Add(Vector3.Right * grow, Vector3.Up, Vector3.Back * grow, new Vector3(fx * bs, (fin.Y + 0.1f) * bs, fz * bs), FinishRed.Lerp(Colors.White, 0.4f * (1 - f)));
+        }
         bool evolves = evolution.Rules(PlayerControl.LocalPlayer) != null;
         for (int i = 0; i < u.Count; i++)
         {
@@ -148,7 +173,7 @@ public partial class CombatRenderer : Node3D
             // A ring lies on the highest ground it reaches over, so a lowered step's whole neighbour does not hide it.
             if (u.Rout[i] > 0)
                 _rings.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.42f) + 0.04f, z * bs), Routing);
-            if (u.Owner[i] == PlayerControl.LocalPlayer && (u.Subdued[i] || (evolves && evolution.CanEvolve(i))))
+            if (u.Owner[i] == PlayerControl.LocalPlayer && (u.Subdued[i] || (evolves && evolution.CanEvolve(i)) || _sim.Heroes.PickLevel(i) > 0))
                 _ready.Add(Vector3.Right, Vector3.Up, Vector3.Back, new Vector3(x * bs, RingY(i, x, z, alpha, 0.55f) + 0.05f, z * bs), Evolvable);
             int rank = combat.RankOf(i);
             if (rank > 0) Chevrons(new Vector3(x, y + 3.05f, z) * bs, rank, Promoting(u.Id[i], alpha), right, up, back);
@@ -177,6 +202,7 @@ public partial class CombatRenderer : Node3D
 
     private static readonly Color RankGold = new(1f, 0.8f, 0.25f);
     private static readonly Color ChampionGold = new(1f, 0.93f, 0.55f);
+    private static readonly Color FinishRed = new(0.9f, 0.15f, 0.1f);
 
     /// <summary>How far through the flash of rising a rank unit <paramref name="id"/> is (0..1), or -1 if it did not just rise.</summary>
     private float Promoting(int id, float alpha)

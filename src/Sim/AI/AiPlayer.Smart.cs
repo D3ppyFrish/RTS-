@@ -622,7 +622,9 @@ public sealed partial class AiPlayer
 
     private void SmartArmy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock();
         Look(sim);
+        Lap("army: look", ref clock); // within "army" (AiPlayer.Timings.cs)
         SmartTrain(sim, issue);
         Tame(sim, issue);
         LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)

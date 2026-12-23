@@ -265,6 +265,20 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilacting":
+            {
+                // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && Rts.Sim.Units.ArmySystem.ActingRule(a) != null) return true;
+                    return false;
+                };
+                _untilWhat = "an army of yours to act on a rule of its plan";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
@@ -472,6 +486,16 @@ public sealed class InputScript
                 var xz = parts[1].Split(',');
                 sim.Schedule(sim.Tick, new SandboxLightningCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "renown":
+            {
+                // renown N: your heroes earn N renown toward their hero levels (scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int amount = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer) sim.Heroes.Earn(i, amount);
                 return true;
             }
             case "valor":
