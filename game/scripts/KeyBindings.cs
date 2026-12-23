@@ -102,6 +102,7 @@ public static class KeyBindings
             new("camera_turn_right", Camera, "Turn right", K(Key.E), HotkeyKind.Held),
             new("camera_tilt_up", Camera, "Tilt up", K(Key.R), HotkeyKind.Held),
             new("camera_tilt_down", Camera, "Tilt down", K(Key.F), HotkeyKind.Held),
+            new("action_camera", Camera, "Action camera (follow the action)", Shift(Key.C)),
 
             new("pause", GameGroup, "Pause", K(Key.Space)),
             new("slower", GameGroup, "Slower", K(Key.Minus)),

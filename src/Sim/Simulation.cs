@@ -596,11 +596,18 @@ public sealed class Simulation
     public Action<Command>? Outbox { get; set; }
 
     /// <summary>
+    /// Told of every command given through <see cref="Schedule"/>, before it is queued or sent; for the game to notice
+    /// an order (the action camera hands the camera back). It must not change the game.
+    /// </summary>
+    public event Action<Command>? Scheduled;
+
+    /// <summary>
     /// Queue a command to run at the start of a future tick; in a networked match it goes out through
     /// <see cref="Outbox"/> instead, and the tick is the session's to choose.
     /// </summary>
     public void Schedule(long tick, Command command)
     {
+        Scheduled?.Invoke(command);
         if (Outbox is { } outbox)
         {
             outbox(command);

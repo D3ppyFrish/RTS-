@@ -76,6 +76,9 @@ public partial class PlayerControl : Node
 {
     /// <summary>The player you play (0 unless the game was started with --player).</summary>
     public static int LocalPlayer { get; internal set; }
+
+    /// <summary>The action camera Shift+C turns on and off (set by Main).</summary>
+    public ActionCamera? ActionCam { get; set; }
     /// <summary>
     /// Whether the terrain tool (T: dig any block, place stone) can be used. It is a sandbox tool for trying
     /// things out, so matches started from the start screen go without it.
@@ -442,6 +445,12 @@ public partial class PlayerControl : Node
             int g = (int)(code - Key.Key0);
             if (key.CtrlPressed) AssignGroup(g);
             else RecallGroup(g);
+            return;
+        }
+        if (code == Key.C && key.ShiftPressed && !key.CtrlPressed)
+        {
+            ActionCam?.Toggle(); // Shift+C, before C places a farm
+            GetViewport().SetInputAsHandled();
             return;
         }
         if (code == Key.N && key.ShiftPressed && !key.CtrlPressed)

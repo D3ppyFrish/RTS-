@@ -46,6 +46,19 @@ public partial class Hud : CanvasLayer
     private Button _pauseButton = null!;
     private readonly List<Button> _speedButtons = new();
     private Button _soundButton = null!;
+    private Button _actionCamButton = null!;
+    private ActionCamera? _actionCam;
+
+    /// <summary>The action camera the Action cam button turns on and off (set by Main once both exist).</summary>
+    public ActionCamera? ActionCam
+    {
+        get => _actionCam;
+        set
+        {
+            _actionCam = value;
+            if (value != null) value.Toggled += on => _actionCamButton.SetPressedNoSignal(on);
+        }
+    }
     private Control _pausedBanner = null!;
     private Label _pausedHint = null!;
     private VSlider _slider = null!;
@@ -950,6 +963,17 @@ public partial class Hud : CanvasLayer
         codex.AddThemeFontSizeOverride("font_size", 14);
         codex.TooltipText = "[F1] Look up every unit, building and tech";
         codex.Pressed += ToggleEncyclopedia;
+        // The action camera: the game takes the camera to the best of the fighting until you move it or give an order (also Shift+C).
+        _actionCamButton = MakeButton("Action cam");
+        _actionCamButton.Name = "action_cam_button";
+        _actionCamButton.AddThemeFontSizeOverride("font_size", 14);
+        _actionCamButton.TooltipText = "[Shift+C] Let the camera follow the action: big fights, bosses, sieges, faction powers.\nMove the camera or give an order to take it back.";
+        _actionCamButton.Toggled += on =>
+        {
+            if (ActionCam == null || on == ActionCam.On) return;
+            ActionCam.Toggle();
+        };
+        soundRow.AddChild(_actionCamButton);
         soundRow.AddChild(codex);
         soundRow.AddChild(options);
         soundRow.AddChild(_soundButton);
