@@ -225,7 +225,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   storage, then sets out from the lodge again. Hunters leave the last two of a herd alone, so a herd worked by lodges
   only always grows back; soldiers sent at it can still kill it off, and a herd killed to the last is gone for good.
   With no deer in reach, hunters wait at the lodge. A herd gives roughly 25 food a minute for as long as it lasts, more
-  while it is full. Automatic workers hunt there when food is the good needed most. Computer players (Easy and up) build a lodge
+  while it is full. Automatic workers hunt there when food is the good needed most and the lodge has more than two deer
+  in reach (with fewer they would only wait there, so they gather food some other way). Computer players (Easy and up) build a lodge
   by a herd too (see "Hunting deer" under computer players). All numbers are first guesses.
 - **Population**: the town hall houses 25 (every town hall, including one built later) and each house 5; the town hall trains workers for 30 food
   and the barracks trains soldiers (`TrainCommand`) while there is room. A building that trains units can have a
@@ -4208,8 +4209,15 @@ story missions.
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
-  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
-  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  has landed while workers dig its lode: 4 (`StarDiggers`) and one more for each 40 columns the ore has to go to their
+  nearest storage (`StarDiggerSpan`), up to 10 and a quarter of their workers (`Diggers`). Those diggers dig on after
+  the event is over until the ore is all out, and are pulled back to other work while stronger enemy soldiers they can
+  see hold the crater (`HoldReach`). A party waits for the herd where its path passes nearest their town hall, off the
+  shadowed wilds and away from the lairs they know of (`Perilous`), goes to meet elk within 200 columns of there
+  (`MeetReach`) as they come, since the herd strays round woods and water, and hunts the band in front of it while it is
+  not outmatched (`HerdOddsPercent`), breaking off when it is and coming home once it is too weak for a band, or once the
+  whole herd is past the middle and none of it is within their reach. They walk out ready to fight, since rivals come
+  to the same ground. A
   few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
   `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
   (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
@@ -4857,7 +4865,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
   the den: a worker for a building (the wolf lodge, a boar pen, crab pots; only once it can pay for it, and the worker
-  builds it), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
+  builds it; it keeps on, and waits at the den, if the town spends the goods meanwhile), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
   not hurt and bearing no relic, for a relic (its hunting party is nearest a den it has just cleared). The unit is
   left out of the army while it is on its way, and uses the den once in reach. One unit is out at a time; one killed on
   the way, or not there within 3 minutes, gives up and that den is left alone for 10 minutes. The classic level leaves

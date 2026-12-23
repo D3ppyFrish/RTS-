@@ -54,7 +54,10 @@ public sealed partial class AiPlayer
                 EndDen(sim, shun: false);
                 return;
             }
-            if (i < 0 || lair == null || monsters.DenUse(Player, lair) is not { } use || !DenAffordable(sim, use))
+            // A building it cannot pay for just now does not call its worker back: the town's spending comes and goes, and
+            // turning back each time sent a worker out and home again over and over. It waits at the den for the goods
+            // (up to DenGiveUpTicks in all).
+            if (i < 0 || lair == null || monsters.DenUse(Player, lair) is not { } use || use.Building == null && !DenAffordable(sim, use))
             {
                 Note(sim, "its unit on a den stops short");
                 EndDen(sim, shun: i < 0 && lair != null); // killed on the way: leave that den alone a while

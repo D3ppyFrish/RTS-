@@ -13,10 +13,12 @@ namespace Rts.Sim.AI;
 /// <item><b>A great starfall</b> (Normal and up): if the marked spot is within <see cref="EventReach"/> of its town hall and
 /// no more than <see cref="EventNearPercent"/> as far from it as from the nearest rival's, it sends an event party of spare
 /// soldiers to stand just off the crater (out of the blast) while the star falls, and once it has landed onto the crater
-/// to hold it, with up to <see cref="StarDiggers"/> workers digging the lode, the nearest blocks first. Easy and up keep
+/// to hold it, with workers digging the lode, the nearest blocks first (more the further it is from storage, see
+/// <see cref="Diggers"/>). Easy and up keep
 /// their units out of the blast: any of theirs inside the marked circle as it falls walk out of it.</item>
 /// <item><b>A great migration</b> (Normal and up): while the herd passes within <see cref="EventReach"/> of its town hall,
-/// an event party big enough for <see cref="HerdOddsPercent"/> of the elk nearest goes after them, one at a time.</item>
+/// an event party big enough for <see cref="HerdOddsPercent"/> of a band waits on its way (off perilous ground), goes to
+/// meet the elk as they come and goes after them, one at a time (see <see cref="KeepHunting"/>).</item>
 /// <item><b>A travelling fair</b> (Normal and up): within the same reach and fairness, a party of
 /// <see cref="FairParty"/> goes to the camp; while one of its units is there it trades a lot every look for each offer it
 /// can pay for twice over and whose goods it has less than <see cref="FairWants"/> of.</item>
@@ -34,8 +36,14 @@ public sealed partial class AiPlayer
     public const int EventNearPercent = 130;
     /// <summary>Most soldiers in an event party.</summary>
     public const int EventPartyMost = 10;
-    /// <summary>Most workers it keeps digging a fallen star's lode.</summary>
+    /// <summary>Workers it keeps digging a fallen star's lode when storage is near it.</summary>
     public const int StarDiggers = 4;
+    /// <summary>Most workers it keeps digging a fallen star's lode, however far from storage it fell.</summary>
+    public const int StarDiggersMost = 10;
+    /// <summary>Another digger for each this many columns from the crater to its nearest storage.</summary>
+    public const int StarDiggerSpan = 40;
+    /// <summary>It sends no more than this share (percent) of its workers to dig a fallen star's lode.</summary>
+    public const int StarDiggerShare = 25;
     /// <summary>An event party goes at the herd only worth this share (percent) of the elk nearest it.</summary>
     public const int HerdOddsPercent = 125;
     /// <summary>Elk counted as one bunch round the nearest (columns).</summary>
@@ -48,6 +56,9 @@ public sealed partial class AiPlayer
     private readonly List<int> _eventParty = new();
     private readonly List<int> _starDiggers = new();
     private int _eventFor = -1;
+    /// <summary>The fallen star whose lode its diggers are on, during the event and after it while ore is left.</summary>
+    private WorldEvent? _star;
+    private long _starTended = long.MinValue / 2;
     private long _eventIssued = long.MinValue / 2;
 
     /// <summary>Its event party out now (by id).</summary>
@@ -96,9 +107,33 @@ public sealed partial class AiPlayer
         _eventParty.RemoveAll(id => !u.Exists(id));
         _starDiggers.RemoveAll(id => !u.Exists(id));
         var e = sim.Happenings.Current;
+        // The ore a fallen star leaves stays in its crater once the event is over: its diggers there dig on until it is
+        // all out, then go back to their work.
+        if (_star != null && _star != e)
+        {
+            var (hx, hz) = Middle(hall);
+            if (_starDiggers.Count > 0 && LodeBlock(sim, _star, hx, hz, claimed: true) != null)
+            {
+                if (sim.Tick - _starTended >= 5 * Tps)
+                {
+                    _starTended = sim.Tick;
+                    TendDiggers(sim, _star, hx, hz, more: false, issue);
+                }
+            }
+            else
+            {
+                if (_starDiggers.Count > 0)
+                {
+                    issue(new StopCommand(Player, _starDiggers.ToArray()));
+                    issue(new AutomateCommand(Player, _starDiggers.ToArray(), true));
+                    _starDiggers.Clear();
+                }
+                _star = null;
+            }
+        }
         if (e == null || e.Index != _eventFor && _eventFor >= 0)
         {
-            if (_eventParty.Count > 0 || _starDiggers.Count > 0) EndEvent(sim, hall, issue);
+            if (_eventParty.Count > 0 || _starDiggers.Count > 0 && _star == null) EndEvent(sim, hall, issue, keepDiggers: _star != null);
             _eventFor = -1;
             if (e == null) return;
         }
@@ -125,8 +160,8 @@ public sealed partial class AiPlayer
         int x = e.X, z = e.Z;
         if (e.Def.Kind == WorldEventKind.Migration)
         {
-            (x, z) = Intercept(e, hx, hz);
-            if (IntMath.Distance(x, z, hx, hz) > EventReach || e.Came >= e.Def.Count && NearestElk(sim, e, x, z, 3 * HerdLook) == null) return;
+            (x, z) = Intercept(sim, e, hx, hz);
+            if (IntMath.Distance(x, z, hx, hz) > EventReach || e.Came >= e.Def.Count && e.HerdPastMiddle && NearestElk(sim, e, hx, hz, EventReach) == null) return;
         }
         else if (!WorthGoing(sim, hall, x, z)) return;
         var ready = new List<int>(home);
@@ -158,7 +193,13 @@ public sealed partial class AiPlayer
         home.RemoveAll(_eventParty.Contains);
         _eventFor = e.Index;
         EventParties++;
-        Note(sim, $"sends a party of {_eventParty.Count} to the {e.Def.Name.ToLowerInvariant()} at {x},{z}");
+        string what = e.Def.Kind switch
+        {
+            WorldEventKind.Starfall => "where the star falls",
+            WorldEventKind.Migration => "meet the herd",
+            _ => "the travelling fair",
+        };
+        Note(sim, $"sends a party of {_eventParty.Count} to {what} at {x},{z}");
         _eventIssued = long.MinValue / 2;
     }
 
@@ -201,6 +242,16 @@ public sealed partial class AiPlayer
             return;
         }
         if (_eventParty.Count > 0) issue(new AttackMoveCommand(Player, _eventParty.ToArray(), e.X, e.Z));
+        _star = e;
+        TendDiggers(sim, e, hx, hz, more: true, issue);
+    }
+
+    /// <summary>
+    /// Its diggers on the fallen star's lode, every few seconds; with <paramref name="more"/>, more are sent while it has
+    /// fewer than <see cref="Diggers"/>.
+    /// </summary>
+    private void TendDiggers(Simulation sim, WorldEvent e, int hx, int hz, bool more, Action<Command> issue)
+    {
         // Diggers walk out to the crater first (a far block is no job to start from home), then dig the lode, the
         // block nearest each first. Those turned to other work, and all of them once it is dug out, go back to their
         // automatic work.
@@ -208,11 +259,20 @@ public sealed partial class AiPlayer
         var release = new List<int>();
         var walk = new List<int>();
         var dig = new List<int>();
-        bool any = LodeBlock(sim, e, hx, hz) != null;
+        // Not into a crater held by a stronger enemy: workers sent there only die.
+        int hold = e.Def.Radius + HoldReach;
+        bool held = EnemyPowerNear(sim, e.X, e.Z, hold) > PowerNear(sim, _eventParty, e.X, e.Z, hold);
+        if (held && _starDiggers.Count > 0) Note(sim, "keeps its workers off the fallen star's crater: their soldiers hold it");
+        bool any = !held && LodeBlock(sim, e, hx, hz, claimed: true) != null;
         foreach (int id in _starDiggers)
         {
             int i = u.IndexOf(id);
             if (i < 0) continue;
+            if (held)
+            {
+                release.Add(id);
+                continue;
+            }
             if (u.Job[i] == UnitJob.Gather && Lode(u.JobBlock[i])) continue; // digging, or taking what it dug home
             if (u.Job[i] != UnitJob.None || !any) release.Add(id);
             else if (IntMath.Distance(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), e.X, e.Z) > e.Def.Radius + DigFrom) walk.Add(id);
@@ -234,8 +294,8 @@ public sealed partial class AiPlayer
             if (LodeBlock(sim, e, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) is var (dx, dy, dz))
                 issue(new GatherCommand(Player, [id], dx, dy, dz));
         }
-        int want = StarDiggers - _starDiggers.Count;
-        if (want <= 0 || !any) return;
+        int want = Diggers(sim, e) - _starDiggers.Count;
+        if (!more || want <= 0 || !any) return;
         var (cx, cz) = (e.X, e.Z);
         var near = new List<(int Rank, long D, int Id)>();
         for (int i = 0; i < u.Count; i++)
@@ -260,19 +320,69 @@ public sealed partial class AiPlayer
         Note(sim, $"sends {ids.Count} worker{(ids.Count == 1 ? "" : "s")} to dig the fallen star's lode");
     }
 
+    /// <summary>
+    /// Workers it keeps on a fallen star's lode: <see cref="StarDiggers"/>, and one more for each
+    /// <see cref="StarDiggerSpan"/> columns the ore has to go to its nearest storage (each load is five blocks, and a far
+    /// crater's loads spend most of the time on the road), up to <see cref="StarDiggersMost"/> and no more than
+    /// <see cref="StarDiggerShare"/> of its workers.
+    /// </summary>
+    private int Diggers(Simulation sim, WorldEvent e)
+    {
+        int far = sim.Economy.NearestStorage(Player, e.X, e.Z) is { } s ? s.ColumnDistance(e.X, e.Z) : 0;
+        int want = Math.Min(StarDiggersMost, StarDiggers + far / StarDiggerSpan);
+        return Math.Max(Math.Min(StarDiggers, Workers(sim)), Math.Min(want, Workers(sim) * StarDiggerShare / 100));
+    }
+
+    /// <summary>Columns beyond the crater's edge within which soldiers count as holding it.</summary>
+    public const int HoldReach = 12;
+
+    /// <summary>The power of the enemy soldiers it sees within <paramref name="r"/> columns of (x, z).</summary>
+    private long EnemyPowerNear(Simulation sim, int x, int z, int r)
+    {
+        var u = sim.Units;
+        long sum = 0;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (!RaidFoe(sim, i) || u.Subdued[i] || u.Owner[i] == Simulation.WildPlayer) continue;
+            if (Smart && !sim.Vision.SeesUnit(Player, i)) continue;
+            var def = sim.Content.Units[u.Def[i]];
+            if (!def.CanAttack || def.Role is UnitRole.Worker or UnitRole.Trader) continue;
+            if (Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), x, z) > (long)r * r) continue;
+            sum += Power(def, u.Hp[i]);
+        }
+        return sum;
+    }
+
+    /// <summary>The power of those of <paramref name="ids"/> within <paramref name="r"/> columns of (x, z).</summary>
+    private static long PowerNear(Simulation sim, List<int> ids, int x, int z, int r)
+    {
+        var u = sim.Units;
+        long sum = 0;
+        foreach (int id in ids)
+        {
+            int i = u.IndexOf(id);
+            if (i < 0 || Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), x, z) > (long)r * r) continue;
+            sum += Power(sim.Content.Units[u.Def[i]], u.Hp[i]);
+        }
+        return sum;
+    }
+
     /// <summary>Columns beyond the crater's edge from which a digger starts on the lode (further, it walks there first).</summary>
     public const int DigFrom = 6;
 
     private static bool Lode(BlockType b) => b is BlockType.GoldOre or BlockType.Crystal or BlockType.IronOre;
 
-    /// <summary>The block of the lode still in the ground that is nearest (x, z) and nobody is on; or null.</summary>
-    private static (int X, int Y, int Z)? LodeBlock(Simulation sim, WorldEvent e, int x, int z)
+    /// <summary>
+    /// The block of the lode still in the ground that is nearest (x, z) and nobody is on (or, with
+    /// <paramref name="claimed"/>, any still in the ground); or null.
+    /// </summary>
+    private static (int X, int Y, int Z)? LodeBlock(Simulation sim, WorldEvent e, int x, int z, bool claimed = false)
     {
         (int, int, int)? best = null;
         long bestD = long.MaxValue;
         foreach (var (bx, by, bz, b) in e.Lode)
         {
-            if (sim.World.Get(bx, by, bz) != b || sim.Economy.Claimed(bx, by, bz)) continue;
+            if (sim.World.Get(bx, by, bz) != b || !claimed && sim.Economy.Claimed(bx, by, bz)) continue;
             long d = Dist2(bx, bz, x, z);
             if (d < bestD) (bestD, best) = (d, (bx, by, bz));
         }
@@ -283,26 +393,52 @@ public sealed partial class AiPlayer
     public const int HerdLook = 14;
 
     /// <summary>
-    /// Where on the herd's way, from the middle toward either edge, it passes nearest (hx, hz): the hunters wait there
-    /// rather than chase a herd that walks nearly as fast as they do.
+    /// Where on the herd's way, from the middle toward either edge, it passes nearest (hx, hz) on ground that is not
+    /// <see cref="Perilous"/> (the nearest of all if every spot is): the hunters wait there rather than chase a herd
+    /// that walks nearly as fast as they do. The middle of the land is the shadowed wilds and lairs lie along the way,
+    /// and a party left standing in them is picked off long before the herd comes.
     /// </summary>
-    private static (int X, int Z) Intercept(WorldEvent e, int hx, int hz)
+    private (int X, int Z) Intercept(Simulation sim, WorldEvent e, int hx, int hz)
     {
-        (int X, int Z) best = (e.X, e.Z);
-        long bestD = Dist2(e.X, e.Z, hx, hz);
+        (int X, int Z) best = (e.X, e.Z), safe = (-1, -1);
+        long bestD = Dist2(e.X, e.Z, hx, hz), safeD = long.MaxValue;
+        if (!Perilous(sim, e.X, e.Z)) (safe, safeD) = (best, bestD);
         foreach (var (ex, ez) in new[] { (e.FromX, e.FromZ), (e.ToX, e.ToZ) })
             for (int k = 1; k <= 16; k++)
             {
                 int x = e.X + (ex - e.X) * k / 16, z = e.Z + (ez - e.Z) * k / 16;
                 long d = Dist2(x, z, hx, hz);
                 if (d < bestD) (bestD, best) = (d, (x, z));
+                if (d < safeD && !Perilous(sim, x, z)) (safeD, safe) = (d, (x, z));
             }
-        return best;
+        return safeD < long.MaxValue ? safe : best;
+    }
+
+    /// <summary>Columns beyond a lair's guard within which it keeps an event party from waiting.</summary>
+    public const int LairMargin = 12;
+
+    /// <summary>
+    /// True if column (x, z) is no place for an event party to wait: in the shadowed wilds, or near a lair whose monsters
+    /// are still about (one it has seen).
+    /// </summary>
+    private bool Perilous(Simulation sim, int x, int z)
+    {
+        if (sim.Map.BiomeAt(x, z) == Biome.Wilds) return true;
+        foreach (var lair in sim.Monsters.Lairs)
+        {
+            if (lair.Cleared || lair.Monster.IsGame || !LairKnown(sim, lair)) continue;
+            long r = (lair.Monster.Lair?.Guard ?? 0) + LairMargin;
+            if (Dist2(x, z, lair.X, lair.Z) <= r * r) return true;
+        }
+        return false;
     }
 
     /// <summary>
-    /// The migration: the party waits on the herd's way where it passes nearest the hall, and goes after the elk that
-    /// come within <see cref="HerdLook"/> of it; it breaks off if what it has left is worth less than the bunch it fights.
+    /// The migration: until the herd comes on, the party waits on its way where it passes nearest the hall. Once elk are
+    /// within <see cref="EventReach"/> of the hall it goes to meet the one nearest it (the herd strays from its line round
+    /// woods and water, so waiting on the line alone misses it), and goes after the elk that come within
+    /// <see cref="HerdLook"/>; it breaks off if what it has left is worth less than the bunch it fights, and comes home once
+    /// the whole herd has come on, is past the middle of its way and none of it is left within reach.
     /// </summary>
     private void KeepHunting(Simulation sim, Building hall, WorldEvent e, Action<Command> issue)
     {
@@ -310,7 +446,6 @@ public sealed partial class AiPlayer
         _eventIssued = sim.Tick;
         var (hx, hz) = Middle(hall);
         var u = sim.Units;
-        var (wx, wz) = Intercept(e, hx, hz);
         long cx = 0, cz = 0;
         foreach (int id in _eventParty)
         {
@@ -319,29 +454,52 @@ public sealed partial class AiPlayer
             cz += u.Z[i].FloorToInt();
         }
         int px = (int)(cx / _eventParty.Count), pz = (int)(cz / _eventParty.Count);
+        // Too few left (picked off on the way) to take on a band: home.
+        long band = Power(e.Def.Beast!, e.Def.Beast!.MaxHp) * WorldEventSystem.BandSize;
+        if (_eventParty.Count < LeastHunt || PowerOf(sim, _eventParty) * 100 < band * BreakOffPercent / 2)
+        {
+            Note(sim, $"its party of {_eventParty.Count} is too weak now for the herd and comes home");
+            EndEvent(sim, hall, issue, keepDiggers: _star != null);
+            return;
+        }
         if (NearestElk(sim, e, px, pz, HerdLook) is { } elk)
         {
-            long herd = PowerOf(sim, Bunch(sim, e, u.X[elk].FloorToInt(), u.Z[elk].FloorToInt()));
-            if (PowerOf(sim, _eventParty) * 100 < herd * BreakOffPercent)
+            var bunch = Bunch(sim, e, u.X[elk].FloorToInt(), u.Z[elk].FloorToInt());
+            long herd = PowerOf(sim, bunch), worth = PowerOf(sim, _eventParty);
+            if (worth * 100 < herd * BreakOffPercent)
             {
-                Note(sim, "its party breaks off from the herd");
-                EndEvent(sim, hall, issue);
+                Note(sim, $"its party of {_eventParty.Count} breaks off from the herd: {worth / 1000}k left against {herd / 1000}k ({bunch.Count} elk)");
+                EndEvent(sim, hall, issue, keepDiggers: _star != null);
                 return;
             }
             issue(new AttackCommand(Player, _eventParty.ToArray(), u.Id[elk]));
             return;
         }
-        // Nothing near: the herd has passed (all of it on the land and none coming its way), or it waits for it.
-        if (e.On && e.Came >= e.Def.Count && NearestElk(sim, e, wx, wz, 3 * HerdLook) == null)
+        // None at hand: go to meet the nearest of those within reach of home and not far off where it waits (deep in the
+        // wild the lairs pick a party off before it gets there), else wait for the herd, or come home once all of it has
+        // come on and none is left within reach. It walks ready to fight: rivals come to the same ground.
+        var (wx, wz) = Intercept(sim, e, hx, hz);
+        if (NearestElk(sim, e, wx, wz, MeetReach, (hx, hz)) is { } far && !Perilous(sim, u.X[far].FloorToInt(), u.Z[far].FloorToInt()))
         {
-            EndEvent(sim, hall, issue);
+            issue(new AttackMoveCommand(Player, _eventParty.ToArray(), u.X[far].FloorToInt(), u.Z[far].FloorToInt()));
             return;
         }
-        issue(new MoveCommand(Player, _eventParty.ToArray(), wx, wz));
+        if (e.On && e.Came >= e.Def.Count && e.HerdPastMiddle && NearestElk(sim, e, hx, hz, EventReach) == null)
+        {
+            EndEvent(sim, hall, issue, keepDiggers: _star != null);
+            return;
+        }
+        issue(new AttackMoveCommand(Player, _eventParty.ToArray(), wx, wz));
     }
 
-    /// <summary>The elk of the herd nearest (x, z) within <paramref name="reach"/> columns, as an index; or null.</summary>
-    private static int? NearestElk(Simulation sim, WorldEvent e, int x, int z, int reach)
+    /// <summary>Columns round where it waits for the herd within which its party goes to meet the elk.</summary>
+    public const int MeetReach = 200;
+
+    /// <summary>
+    /// The elk of the herd nearest (x, z) within <paramref name="reach"/> columns, as an index; or null. With
+    /// <paramref name="home"/>, only those within <see cref="EventReach"/> of it.
+    /// </summary>
+    private static int? NearestElk(Simulation sim, WorldEvent e, int x, int z, int reach, (int X, int Z)? home = null)
     {
         var u = sim.Units;
         int? best = null;
@@ -350,6 +508,7 @@ public sealed partial class AiPlayer
         {
             int i = u.IndexOf(id);
             if (i < 0) continue;
+            if (home is var (hx, hz) && Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), hx, hz) > (long)EventReach * EventReach) continue;
             long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), x, z);
             if (d < bestD) (bestD, best) = (d, i);
         }
@@ -389,8 +548,11 @@ public sealed partial class AiPlayer
         }
     }
 
-    /// <summary>The event is over for it: the party comes home, the hurt to heal; the diggers go back to their work.</summary>
-    private void EndEvent(Simulation sim, Building hall, Action<Command> issue)
+    /// <summary>
+    /// The event is over for it: the party comes home, the hurt to heal; the diggers go back to their work, unless
+    /// <paramref name="keepDiggers"/> (a fallen star's ore is left to dig).
+    /// </summary>
+    private void EndEvent(Simulation sim, Building hall, Action<Command> issue, bool keepDiggers = false)
     {
         var u = sim.Units;
         foreach (int id in _eventParty)
@@ -401,6 +563,7 @@ public sealed partial class AiPlayer
             issue(new MoveCommand(Player, _eventParty.ToArray(), rx, rz));
         }
         _eventParty.Clear();
+        if (keepDiggers) return;
         if (_starDiggers.Count > 0)
         {
             issue(new StopCommand(Player, _starDiggers.ToArray()));
