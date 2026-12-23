@@ -60,7 +60,7 @@ def box(x0, y0, z0, x1, y1, z1, col, bevel=0.0, jitter=0.05, wonk=0.0):
         if wonk:
             v.co += Vector((rng.uniform(-wonk, wonk), rng.uniform(-wonk, wonk), rng.uniform(-wonk, wonk) * 0.5))
     if bevel:
-        bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=bevel, segments=1, affect='EDGES')
+        bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=bevel, segments=2 if bevel >= 0.06 else 1, affect='EDGES')
     return obj(bm, col, jitter)
 
 
@@ -150,8 +150,84 @@ def stones(x0, y0, x1, y1, h, courses=2, col=STONE):
     box(x0 + 0.1, y0 + 0.1, 0, x1 - 0.1, y1 - 0.1, h, STONE_D)
 
 
+def piece(corners_lo, corners_hi, col, jit=0.04):
+    """A solid from two rings of corners (the same count), its ends capped: a plate, a curved tile, a bundle."""
+    bm = bmesh.new()
+    lo = [bm.verts.new(c) for c in corners_lo]
+    hi = [bm.verts.new(c) for c in corners_hi]
+    n = len(lo)
+    bm.faces.new(lo[::-1]); bm.faces.new(hi)
+    for i in range(n):
+        bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+    return obj(bm, col, jit)
+
+
+def cover(kind, side, at, x0, x1, rows, col, col_d, col_l):
+    """Lays a roof side in separate pieces, each course staggered by half a piece on the one below and each piece
+    tilted up at its foot so it overlaps the next course down, in shades of the roof's colours:
+    'tile' curved clay tiles, 'slate' slates with clipped corners, 'shingle' wooden shingles, 'thatch' bundles of
+    reed with ragged feet."""
+    width = {'tile': 0.3, 'slate': 0.34, 'shingle': 0.3, 'thatch': 0.27}[kind]
+    rows = {'tile': rows + 3, 'slate': rows + 3, 'shingle': rows + 3, 'thatch': rows + 2}[kind]
+    span = x1 - x0
+    count = max(2, int(round(span / width)))
+    w = span / count
+    shades = (col, col, col_l, col, col_d if kind != 'thatch' else col_l)
+    for j in range(rows):
+        t0 = j / rows
+        t1 = min(1.0, (j + 1.45) / rows)
+        off = 0.5 if j % 2 else 0.0
+        k0 = -1 if off else 0
+        for k in range(k0, count):
+            xa = x0 + (k + off) * w
+            xb = xa + w
+            xa, xb = max(x0, xa), min(x1, xb)
+            if xb - xa < w * 0.3: continue
+            xm = (xa + xb) / 2
+            c = rng.choice(shades)
+            foot = t0 - (rng.uniform(0.0, 0.05) if kind == 'thatch' and j == 0 else 0.0)
+            pa, up, n = at(side, xm, max(0.0, foot))
+            pb, _, _ = at(side, xm, t1)
+            lift_a = {'tile': 0.07, 'slate': 0.06, 'shingle': 0.07, 'thatch': 0.1}[kind] + rng.uniform(-0.01, 0.015)
+            lift_b = 0.015
+            ax = Vector((1, 0, 0))
+            hw = (xb - xa) / 2 * (0.94 if kind != 'thatch' else 1.1)
+            if kind == 'thatch':
+                # A bundle: a five-sided cone lying along the slope, fat at the foot, its foot ragged.
+                ring_a, ring_b = [], []
+                ra, rb = hw * 1.15, hw * 0.8
+                ca = pa + n * (lift_a + ra * 0.35)
+                cb = pb + n * (lift_b + rb * 0.3)
+                for q in range(6):
+                    ang = math.pi * (0.05 + 0.9 * q / 5)
+                    v = ax * math.cos(ang) + n * math.sin(ang) * 0.9
+                    ring_a.append(ca + v * ra - n * ra * 0.35)
+                    ring_b.append(cb + v * rb - n * rb * 0.3)
+                piece(ring_a, ring_b, c, 0.05)
+            elif kind == 'tile':
+                # A curved clay tile: a half-round channel, narrower at its head.
+                ring_a, ring_b = [], []
+                for q in range(5):
+                    ang = math.pi * q / 4
+                    va = ax * math.cos(ang) * hw + n * math.sin(ang) * hw * 0.55
+                    vb = ax * math.cos(ang) * hw * 0.85 + n * math.sin(ang) * hw * 0.45
+                    ring_a.append(pa + n * lift_a + va)
+                    ring_b.append(pb + n * lift_b + vb)
+                piece(ring_a, ring_b, c, 0.04)
+            else:
+                # A slate (corners clipped) or a wooden shingle (square, with a split now and then): a thin plate.
+                th = 0.035 if kind == 'slate' else 0.045
+                clip = hw * 0.35 if kind == 'slate' else 0.0
+                tw = rng.uniform(-0.04, 0.04)  # a little askew
+                a0, b0 = pa + n * lift_a, pb + n * lift_b
+                outline = [a0 - ax * (hw - clip), a0 + ax * (hw - clip), a0 + ax * hw + up * clip * 1.2, b0 + ax * hw, b0 - ax * hw,
+                           a0 - ax * hw + up * clip * 1.2]
+                outline = [q + up * (tw * (q - a0).dot(ax)) for q in outline]
+                piece(outline, [q + n * th for q in outline], c, 0.05)
+
+
 def gable_roof(x0, x1, y0, y1, eave, ridge, thick, col, col_d, col_l, sag=0.12, over=0.45, rows=5, lumpy=True, along_x=True,
-               step=0.13):
+               step=0.13, kind=None):
     """A gable roof: two thick slabs from the eaves (y0, y1 out past the walls) up to a ridge running along x from
     x0 to x1, sagging in the middle, laid in courses: each course a strip of its own whose lower edge stands proud of
     the one below by `step`, so the roof reads in bold bands with a shadow under each; lumpy for thatch."""
@@ -200,6 +276,21 @@ def gable_roof(x0, x1, y0, y1, eave, ridge, thick, col, col_d, col_l, sag=0.12, 
             bm.faces.new((top[segs][j], bot[segs][j], bot[segs][j + 1], top[segs][j + 1]))
         return obj(bm, colour, jit)
 
+    def at(side, x, t):
+        """The surface at any x (not only a strip column), with the slope's direction up it and its normal."""
+        i = (x - x0) / (x1 - x0) * segs
+        p = surface(side, i, t)
+        up = (surface(side, i, min(1.0, t + 0.02)) - surface(side, i, max(0.0, t - 0.02))).normalized()
+        n = Vector((1, 0, 0)).cross(up) if side == 0 else up.cross(Vector((1, 0, 0)))
+        if n.z < 0: n = -n
+        return p, up, n.normalized()
+
+    if kind:
+        for side in (0, 1):
+            slab(side, 0.0, 1.0, 0.0, 0.0, col_d, 0.03, 0.0, thick)
+            cover(kind, side, at, x0, x1, rows, col, col_d, col_l)
+        return ridge
+
     for side in (0, 1):
         # The body of the roof, its thick edge showing at the eaves and the gables.
         slab(side, 0.0, 1.0, 0.0, 0.0, col_d, 0.03, 0.0, thick)
@@ -221,6 +312,9 @@ def wall_box(x0, y0, x1, y1, z0, z1, col, lean=0.04):
         top = v.co.z > 0
         sx = (x1 - x0) * (1 - (lean if top else 0)); sy = (y1 - y0) * (1 - (lean if top else 0))
         v.co = Vector((cx + v.co.x * sx + (rng.uniform(-0.03, 0.03) if top else 0), cy + v.co.y * sy, z0 + (v.co.z + 0.5) * (z1 - z0)))
+    # Rounded corners, so the walls are not a sharp box.
+    upright = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 0.1]
+    bmesh.ops.bevel(bm, geom=upright, offset=0.12, segments=2, affect='EDGES')
     return obj(bm, col, 0.02)
 
 
@@ -304,7 +398,7 @@ def house():
         cyl(x + o * 1.2, D / 2, 4.05, 0.24, 0.06, TIMBER_D, verts=10, axis='X')
         cyl(x + o * 1.6, D / 2, 4.05, 0.16, 0.06, GLASS, verts=10, axis='X')
     # The roof: thick thatch in courses, gable along x, sagging, with a rolled ridge.
-    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 2.6, 5.45, 0.32, THATCH, THATCH_D, THATCH_L, sag=0.2, over=0.65, rows=5)
+    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 2.6, 5.45, 0.32, THATCH, THATCH_D, THATCH_L, sag=0.2, over=0.65, rows=5, kind='thatch')
     for i in range(10):
         x = -0.3 + (W + 0.6) * (i + 0.5) / 10
         blob(x, D / 2, 5.5 - 0.2 * math.sin(math.pi * (i + 0.5) / 10), (W + 0.6) / 10 * 0.66, 0.36, 0.22, THATCH_D, lump=0.2)
@@ -387,7 +481,7 @@ def stone_wall(x0, y0, x1, y1, z0, z1, quoins=True):
         if quoins:
             for (x, y) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
                 sx = 0.3 if k % 2 else 0.18
-                box(x - sx, y - (0.18 if k % 2 else 0.3), z - ch / 2 + 0.02, x + sx, y + (0.18 if k % 2 else 0.3), z + ch / 2 - 0.02, STONE_L, 0.03, wonk=0.03)
+                box(x - sx, y - (0.18 if k % 2 else 0.3), z - ch / 2 + 0.02, x + sx, y + (0.18 if k % 2 else 0.3), z + ch / 2 - 0.02, STONE_L, 0.08, jitter=0.06, wonk=0.03)
         z += ch
         k += 1
 
@@ -429,7 +523,7 @@ def barracks():
         box(x - 0.1, D / 2 - 0.22, 3.4, x + 0.1, D / 2 + 0.22, 3.85, GLASS)
     # The slate roof.
     gable_roof(-0.3, W + 0.3, 0.3, D - 0.3, 2.7, 5.15, 0.24, SLATE, SLATE_D, (0.38, 0.42, 0.52), sag=0.08, over=0.55, rows=6,
-               lumpy=False, step=0.09)
+               lumpy=False, step=0.09, kind='slate')
     beam((-0.35, D / 2, 5.2), (W + 0.35, D / 2, 5.2), 0.22, IRON)
     flag(W - 0.2, D / 2, 5.3, 1.3)
     flag(0.2, D / 2, 5.3, 1.0)
@@ -525,7 +619,7 @@ def town_hall():
         window(x + (0.04 if x > 3 else -0.04), D / 2 + 0.9, 4.7, 0.55, 0.6, '+x' if x > 3 else '-x')
     # The red-tiled roof.
     gable_roof(-0.35, W + 0.35, 0.05, D - 0.05, 3.7, 7.35, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.1, over=0.6, rows=8,
-               lumpy=False, step=0.1)
+               lumpy=False, step=0.1, kind='tile')
     beam((-0.4, D / 2, 7.4), (W + 0.4, D / 2, 7.4), 0.24, TILE_D)
     # Upper windows, ground floor windows.
     for x in (1.85, 5.15):
@@ -632,7 +726,7 @@ def storehouse():
     # The roof, its ridge front to back.
     since = len(parts)
     gable_roof(-0.35, D + 0.35, 0.22, W - 0.22, 2.65, 5.25, 0.24, (0.86, 0.62, 0.30), (0.66, 0.44, 0.20), (0.94, 0.72, 0.38),
-               sag=0.1, over=0.55, rows=6, lumpy=False, step=0.1)
+               sag=0.1, over=0.55, rows=6, lumpy=False, step=0.1, kind='shingle')
     swap_xy(since)
     beam((W / 2, -0.4, 5.3), (W / 2, D + 0.4, 5.3), 0.2, (0.66, 0.44, 0.20))
     # Wide barn doors, one standing open, with a cross brace.
