@@ -625,6 +625,7 @@ public sealed partial class AiPlayer
         Look(sim);
         SmartTrain(sim, issue);
         Tame(sim, issue);
+        LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)
 
         var u = sim.Units;
         var (hx, hz) = Middle(hall);

@@ -52,6 +52,9 @@ public sealed partial class AiPlayer
     private long _jointSent, _jointProgress, _jointWorth, _jointBack = -1;
     private int _jointSize;
     private bool _feintIn;
+    // Soldiers of a joint attack that is over still to be taken out of their armies: one running away cannot be given
+    // orders, so it is taken out once it has stopped.
+    private readonly List<int> _leaving = new();
 
     /// <summary>The armies (army ids) of its joint attack that is out, in the order they were formed; empty if none.</summary>
     public IReadOnlyList<int> JointArmies => _joint;
@@ -344,10 +347,23 @@ public sealed partial class AiPlayer
         if (members.Count == 0) return;
         var ids = members.ToArray();
         issue(new ArmyCommand(Player, ids, -1)); // out of their armies: soldiers at home again
+        foreach (int id in members)
+            if (!_leaving.Contains(id)) _leaving.Add(id);
         var (rx, rz) = RallyAt(sim, hall, null);
         issue(new MoveCommand(Player, ids, rx, rz));
         foreach (int id in members)
             if (Hurt(sim, u.IndexOf(id), HealedPercent) && !_mending.Contains(id)) _mending.Add(id);
+    }
+
+    /// <summary>Soldiers of a joint attack that is over still in their armies (they were running away) are taken out of them.</summary>
+    private void LeaveArmies(Simulation sim, Action<Command> issue)
+    {
+        if (_leaving.Count == 0) return;
+        var u = sim.Units;
+        _leaving.RemoveAll(id => !u.Exists(id) || sim.Armies.Of(id) == null || InJoint(sim, id));
+        if (_leaving.Count == 0) return;
+        var ready = _leaving.FindAll(id => u.Rout[u.IndexOf(id)] == 0);
+        if (ready.Count > 0) issue(new ArmyCommand(Player, ready.ToArray(), -1));
     }
 
     /// <summary>
