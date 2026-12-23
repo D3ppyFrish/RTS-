@@ -223,6 +223,7 @@ Controls:
 | F11 | Options (also the Options button beside Sound): volume, graphics, camera and hotkeys; Esc or F11 shuts it |
 | F7 | detailed units on or off: near the camera, Settlers workers, spearmen and archers are drawn finer and swing their arms and legs as they walk and fight (a prototype; see the README) |
 | PgDn, PgUp, Home | height slice: hide every layer above a cut to see tunnels and caves; Home turns it off |
+| End | height slice cut just over your selected units underground (with none selected, over the cave under the camera), also the Below button in the height slice panel; again turns it off (see [Sealed vaults in the deep caves](rules.md#sealed-vaults-in-the-deep-caves)) |
 | T | terrain tool, for trying things out (not in matches from the start screen): left click digs a block, right click places stone (T or Esc to leave) |
 | X | tunnel tool: the selected sappers dig to the block clicked, a level up or down each column; click a building to dig just under it so that part of it falls in (Shift+click digs another; right click or Esc stops) |
 | Z | dig tool (also the Dig an area button): drag out an area for the selected workers and sappers to dig out, [ and ] for how many levels deep (below the ground where the drag starts); started on a cave's floor with the height slice on, it digs a room out of the cave from that level down, leaving the rock over it; Shift keeps the tool for another area; right click or Esc stops |

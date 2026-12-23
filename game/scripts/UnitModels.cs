@@ -174,6 +174,8 @@ public static partial class UnitModels
     private static readonly Color LizardEye = new(1f, 0.78f, 0.15f);
     private static readonly Color RaptorHide = new(0.42f, 0.42f, 0.2f);
     private static readonly Color RaptorStripe = new(0.24f, 0.22f, 0.12f);
+    // The vault sentinels' black stone and old bronze.
+    private static readonly Color SentinelStone = new(0.2f, 0.2f, 0.24f), SentinelDark = new(0.13f, 0.13f, 0.16f), Bronze = new(0.66f, 0.45f, 0.2f);
     private static readonly Color Obsidian = new(0.1f, 0.09f, 0.13f);
     private static readonly Color RatFur = new(0.5f, 0.45f, 0.4f);
     private static readonly Color RatFurDark = new(0.36f, 0.32f, 0.29f);
@@ -1506,6 +1508,23 @@ public static partial class UnitModels
             .Box(-6, 0, 7, -4, 0, 7, Bone).Box(3, 0, 7, 5, 0, 7, Bone)
             .Box(-5, 0, -5, -4, 2, -5, HiveChitinDark).Box(3, 0, -5, 4, 2, -5, HiveChitinDark)   // hind legs
             .Box(-5, 0, -2, -4, 2, -2, HiveChitinDark).Box(3, 0, -2, 4, 2, -2, HiveChitinDark),
+        // A vault sentinel: a hulking guardian of black stone banded with old bronze, as tall as a door and a half, with great
+        // fists, a bronze breastplate round a glowing crystal heart, a crystal slit for eyes and a shard of crystal on its brow.
+        "vault_sentinel" => new Builder()
+            .Box(-5, 0, -2, -2, 8, 2, SentinelStone).Box(1, 0, -2, 4, 8, 2, SentinelStone)      // legs
+            .Box(-6, 0, -3, -2, 1, 3, SentinelDark).Box(1, 0, -3, 5, 1, 3, SentinelDark)        // feet
+            .Box(-6, 8, -3, 5, 9, 3, Bronze)                                                    // belt
+            .Box(-6, 10, -3, 5, 19, 3, SentinelStone)                                           // body
+            .Box(-4, 12, 4, 3, 17, 4, Bronze)                                                   // breastplate
+            .Box(-1, 14, 5, 0, 15, 5, Crystal)                                                  // the crystal heart
+            .Box(-6, 18, -3, 5, 18, 3, TeamDark)                                                // a band, once it is someone's
+            .Box(-10, 17, -3, -6, 20, 3, Bronze).Box(5, 17, -3, 9, 20, 3, Bronze)               // shoulders
+            .Box(-9, 8, -2, -7, 16, 2, SentinelStone).Box(6, 8, -2, 8, 16, 2, SentinelStone)    // arms
+            .Box(-11, 2, -3, -6, 7, 3, SentinelDark).Box(5, 2, -3, 10, 7, 3, SentinelDark)      // fists
+            .Box(-3, 20, -2, 2, 24, 3, SentinelStone)                                           // head
+            .Box(-3, 24, -2, 2, 25, 3, Bronze)                                                  // brow
+            .Box(-2, 22, 4, 1, 22, 4, Crystal)                                                  // the eye slit
+            .Box(-1, 26, 0, 0, 28, 1, Crystal),                                                 // a shard on its brow
         // A cave wyrm: a long, blind serpent as big as a house, grey hide with crystals growing out of its back,
         // a wedge of a head with a jaw full of teeth and a crystal set in its skull.
         "cave_wyrm" => new Builder()

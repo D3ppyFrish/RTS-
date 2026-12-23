@@ -67,7 +67,7 @@ public sealed partial class AiPlayer
         {
             var g = _garrisons[k];
             g.Ids.RemoveAll(id => !u.Exists(id));
-            var ruin = sim.Ruins.Ruins[g.Ruin];
+            var ruin = sim.Ruins.Sites[g.Ruin];
             bool done = g.Ids.Count == 0 || (g.Retake && ruin.Holder == Player)
                 || (!g.Retake && !SafeAt(sim, ruin, PowerOf(sim, g.Ids)));
             if (!done) continue;
@@ -107,7 +107,7 @@ public sealed partial class AiPlayer
             // A rival is on the way to winning: everyone it can spare goes to take back the site of theirs nearest home.
             AncientRuin? target = null;
             long bestD = long.MaxValue;
-            foreach (var ruin in sim.Ruins.Ruins)
+            foreach (var ruin in sim.Ruins.Sites)
             {
                 if (ruin.Holder != leader) continue;
                 long d = Dist2(hx, hz, ruin.X, ruin.Z);
@@ -130,7 +130,7 @@ public sealed partial class AiPlayer
         {
             AncientRuin? best = null;
             long bestD = (long)RuinReach * RuinReach + 1;
-            foreach (var ruin in sim.Ruins.Ruins)
+            foreach (var ruin in sim.Ruins.Sites)
             {
                 if (ruin.Holder == Player || _garrisons.Exists(g => g.Ruin == ruin.Index) || !SiteOpen(sim, ruin)) continue;
                 long d = Dist2(hx, hz, ruin.X, ruin.Z);
@@ -155,7 +155,7 @@ public sealed partial class AiPlayer
         if (sim.Tick % (5 * ArmyTicks) >= ArmyTicks) return;
         foreach (var g in _garrisons)
         {
-            var ruin = sim.Ruins.Ruins[g.Ruin];
+            var ruin = sim.Ruins.Sites[g.Ruin];
             _scratch.Clear();
             foreach (int id in Unordered(sim, g.Ids, ruin.X, ruin.Z))
                 if (!sim.Ruins.InReach(ruin, u.IndexOf(id))) _scratch.Add(id);

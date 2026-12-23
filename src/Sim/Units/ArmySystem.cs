@@ -1144,7 +1144,8 @@ public sealed partial class ArmySystem
     /// or, for a nest whose totem stands, the totem to knock down instead (the pack comes at the army anyway, and a nest
     /// hatches again until its totem is down); null if every lair in reach is clear.
     /// A lair is in reach while its den is within <see cref="HuntReach"/> columns of the army's post, and not down in a
-    /// cavern or the deep caves (<see cref="LairDef.Cavern"/>); it is still to clear while it is not cleared and some of its
+    /// cavern or the deep caves (<see cref="LairDef.Cavern"/>), bar the guardians of a sealed vault the player knows of (see
+    /// <see cref="World.RuinSystem.Knows"/>); it is still to clear while it is not cleared and some of its
     /// pack is left (not beaten), or its totem stands; and the player knows of it while they have seen its den or see
     /// one of its pack now. The army keeps to the lair it is clearing until it is clear, even out of reach; otherwise it
     /// takes the lair whose den is nearest its main body (ties to the lower id). The beast is the one of the pack the
@@ -1161,7 +1162,10 @@ public sealed partial class ArmySystem
         {
             bool kept = lair.Id == a.Target;
             if (!kept && Far(lair.X, lair.Z, a.X, a.Z, HuntReach)) continue;
-            if (lair.Monster.Lair is not { Cavern: CavernSpot.None }) continue; // down in a cavern or the deep caves
+            if (lair.Monster.Lair is not { Cavern: CavernSpot.None } def) continue; // down in a cavern or the deep caves
+            // A vault's guardians: only those of a vault the player knows of, which is as good as seeing the den.
+            bool vault = def.Vault;
+            if (vault && !(_sim.Ruins.VaultGuardedBy(lair.Id) is { } v && _sim.Ruins.Knows(a.Owner, v))) continue;
             var standing = _sim.Monsters.TotemOf(lair);
             bool left = false, seen = false;
             int near = -1;
@@ -1179,7 +1183,7 @@ public sealed partial class ArmySystem
                 nearD = d;
             }
             if (!(left && !lair.Cleared) && standing == null) continue;
-            if (!kept && !seen && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            if (!kept && !seen && !vault && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
             long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
@@ -1202,7 +1206,7 @@ public sealed partial class ArmySystem
         if (!_sim.Sites.Active) return null;
         AncientRuin? best = null;
         long bestD = long.MaxValue;
-        foreach (var site in _sim.Ruins.Ruins)
+        foreach (var site in _sim.Ruins.Sites)
         {
             if (site.Holder == a.Owner) continue;
             bool kept = site.Index + 1 == a.Target;

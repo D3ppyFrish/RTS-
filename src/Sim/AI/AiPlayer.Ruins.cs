@@ -214,6 +214,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private bool Searchable(Simulation sim, AncientRuin ruin)
     {
+        if (ruin.Deep) return false; // a vault is a delve's (see AiPlayer.Vaults.cs), not a ruin party's
         if (ruin.Searched && (ruin.SearchedBy == Player || sim.Vision.At(Player, ruin.X, ruin.Z) == Sight.Visible)) return false;
         if (!RuinSeen(sim, ruin)) return false;
         foreach (var s in _shunnedRuins)
