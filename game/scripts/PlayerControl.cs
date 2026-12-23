@@ -531,6 +531,7 @@ public partial class PlayerControl : Node
             case Key.Pagedown: _slice.Lower(SliceStartLevel()); break;
             case Key.Pageup: _slice.Raise(); break;
             case Key.Home: _slice.Off(); break;
+            case Key.End: SliceToSelection(); break;
             case Key.T when TerrainTool:
                 SetTool(Tool == ToolMode.Terrain ? ToolMode.Select : ToolMode.Terrain);
                 break;
@@ -564,6 +565,52 @@ public partial class PlayerControl : Node
     }
 
     /// <summary>Where the slice starts when first lowered: just above head height at the camera focus.</summary>
+    /// <summary>
+    /// The height slice cut just over the heads of your selected units (the highest of those underground, else of them
+    /// all), so a band down in a tunnel or the deep caves is seen and ordered there as on the land: one key in place of
+    /// many. With nothing of yours selected, the cut is just over the cave under the camera, if there is one. Pressed
+    /// again with the cut already there, it turns the slice off.
+    /// </summary>
+    public void SliceToSelection()
+    {
+        int level = SelectionCutLevel();
+        if (level < 0 || _slice.Level == level) _slice.Off();
+        else _slice.Set(level);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The cut <see cref="SliceToSelection"/> makes, or -1 if there is nothing under the land to show.</summary>
+    public int SelectionCutLevel()
+    {
+        var u = _sim.Units;
+        int under = -1, any = -1;
+        foreach (int id in OwnSelected())
+        {
+            int i = u.IndexOf(id);
+            if (i < 0) continue;
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            any = Math.Max(any, u.Y[i]);
+            if (VisionSystem.Covered(_sim.World, x, u.Y[i], z)) under = Math.Max(under, u.Y[i]);
+        }
+        int feet = under >= 0 ? under : any;
+        if (feet < 0)
+        {
+            // Nothing selected: the highest open floor under the roof of the column the camera looks at.
+            var focus = _rig.Position / ChunkMesher.BlockSize;
+            int x = Math.Clamp(Mathf.FloorToInt(focus.X), 0, _sim.World.SizeX - 1);
+            int z = Math.Clamp(Mathf.FloorToInt(focus.Z), 0, _sim.World.SizeZ - 1);
+            int ground = Walk.GroundLevel(_sim.World, x, z);
+            for (int y = ground - 3; y > 1; y--)
+                if (_sim.World.Get(x, y, z) == BlockType.Air && BlockInfo.CanStandOn(_sim.World.Get(x, y - 1, z)) && _sim.World.Get(x, y + 1, z) == BlockType.Air)
+                {
+                    feet = y;
+                    break;
+                }
+            if (feet < 0) return -1;
+        }
+        return feet + Walk.Clearance + 1;
+    }
+
     private int SliceStartLevel()
     {
         var focus = _rig.Position / ChunkMesher.BlockSize;
@@ -855,7 +902,7 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
-        if (RuinUnder(screen) is { } ruin)
+        if (RuinUnder(screen) is { } ruin && !_sim.Ruins.Guarded(ruin)) // a guarded vault: a plain order, at its guardians
         {
             // An old ruin nobody has searched yet: the selected units walk in and search it.
             var u = _sim.Units;
@@ -1276,9 +1323,11 @@ public partial class PlayerControl : Node
     /// <summary>The old ruin under the cursor (its walls, floor or the stone fallen in it), if you have seen it and nobody has searched it yet.</summary>
     public AncientRuin? RuinUnder(Vector2 screen)
     {
-        if (!VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
-        var ruin = _sim.Ruins.At(hit.X, hit.Z);
-        return ruin is { Searched: false } && hit.Y >= ruin.Y && hit.Y <= ruin.Y + 5 ? ruin : null;
+        if (!VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _)) return null;
+        var ruin = _sim.Ruins.At(hit.X, hit.Y, hit.Z);
+        if (ruin is not { Searched: false }) return null;
+        // A vault in the deep caves once you know of it (it is found from underground, not seen from above).
+        return (ruin.Deep ? _sim.Ruins.Knows(LocalPlayer, ruin) : Fog.HasSeen(hit.X, hit.Z)) ? ruin : null;
     }
 
     /// <summary>The camp of a lost band still waiting under the cursor (its fire or the ground round it), if you have seen it.</summary>
@@ -2840,11 +2889,12 @@ public partial class PlayerControl : Node
         long bestD = long.MaxValue;
         foreach (var ruin in _sim.Ruins.Ruins)
         {
-            if (ruin.Searched || !Fog.HasSeen(ruin.X, ruin.Z)) continue;
+            if (ruin.Searched || (ruin.Deep ? !_sim.Ruins.Knows(LocalPlayer, ruin) : !Fog.HasSeen(ruin.X, ruin.Z))) continue;
             foreach (int id in own)
             {
                 int i = u.IndexOf(id);
                 if (!_sim.Ruins.CanSearch(i)) continue;
+                if (ruin.Deep && Math.Abs(u.Y[i] - ruin.Y) > RuinSystem.FindHeight * 2) continue; // not from the land over it
                 long dx = u.X[i].FloorToInt() - ruin.X, dz = u.Z[i].FloorToInt() - ruin.Z;
                 if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
                 best = ruin;
@@ -4963,6 +5013,9 @@ public partial class PlayerControl : Node
                $"baskets={_sim.Buildings.All.Where(b => b.Owner == LocalPlayer).Sum(b => EconomySystem.Baskets(b))} " +
                $"ruin_near={NearRuin()?.Index ?? -1} ruin_searching={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Ruins.Searching(u.Id[i]) >= 0)} " +
                $"ruins_found={_sim.Ruins.Ruins.Count(r => r.SearchedBy == LocalPlayer)} " +
+               $"vaults={_sim.Ruins.Vaults.Count} vaults_known={_sim.Ruins.Vaults.Count(v => _sim.Ruins.Knows(LocalPlayer, v))} " +
+               $"vaults_guarded={_sim.Ruins.Vaults.Count(_sim.Ruins.Guarded)} vaults_searched={_sim.Ruins.Vaults.Count(v => v.SearchedBy == LocalPlayer)} " +
+               $"vault_near={(NearRuin() is { Deep: true } nv ? nv.Index : -1)} slice_to={SelectionCutLevel()} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
                $"quests={_sim.Quests.Quests.Count} quest_near={NearQuest()?.Index ?? -1} quests_taken={_sim.Quests.Quests.Count(q => q.Has(LocalPlayer))} " +

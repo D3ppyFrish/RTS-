@@ -99,16 +99,18 @@ public partial class ItemRenderer : Node3D
         foreach (var ruin in _sim.Ruins.Ruins)
         {
             float bottom = (ruin.Y + 6) * s;
-            if (bottom > _sliceY || !_fog.HasSeen(ruin.X, ruin.Z)) continue;
+            // A vault in the deep caves only once you know of it, and only while the cut shows it (it is under the land).
+            if (bottom > _sliceY || (ruin.Deep ? !_sim.Ruins.Knows(PlayerControl.LocalPlayer, ruin) : !_fog.HasSeen(ruin.X, ruin.Z))) continue;
+            if (ruin.Deep && _sliceY > (ruin.Y + 14) * s) continue;
             if (ruin.Searched && (ruin.SearchedBy == PlayerControl.LocalPlayer || _fog.Sees(ruin.X, ruin.Z))) continue;
             if (shown == _pool.Count) _pool.Add(Make());
             var (sprite, light) = _pool[shown++];
-            sprite.Texture = UiIcons.Get("ruin");
+            sprite.Texture = UiIcons.Get(ruin.Deep ? "vault" : "ruin");
             sprite.PixelSize = RuinSize;
             float bob = 0.12f * s * MathF.Sin(_time * 1.4f + ruin.Index);
             sprite.Position = new Vector3((ruin.X + 0.5f) * s, bottom + bob, (ruin.Z + 0.5f) * s);
             light.Position = sprite.Position;
-            light.LightColor = new Color(1f, 0.92f, 0.65f);
+            light.LightColor = ruin.Deep ? new Color(0.7f, 0.85f, 1f) : new Color(1f, 0.92f, 0.65f);
             sprite.Visible = light.Visible = true;
         }
         int camps = 0;
@@ -334,7 +336,7 @@ public partial class ItemRenderer : Node3D
         float s = ChunkMesher.BlockSize;
         int shown = 0;
         if (_sim.Sites.Active)
-            foreach (var ruin in _sim.Ruins.Ruins)
+            foreach (var ruin in _sim.Ruins.Sites)
             {
                 float bottom = (ruin.Y + 1) * s;
                 if (bottom > _sliceY || !_fog.HasSeen(ruin.X, ruin.Z)) continue;

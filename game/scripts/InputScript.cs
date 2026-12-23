@@ -500,6 +500,19 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), false, parts);
                 return false;
             }
+            case "clickvault":
+            {
+                // clickvault N [right]: a click on the middle of vault N's floor (the sealed vaults in the deep caves).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int n = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                if (n < 0 || n >= sim.Ruins.Vaults.Count) return true;
+                var v = sim.Ruins.Vaults[n];
+                var at = main.BlockOnScreen(v.X, v.Y, v.Z);
+                Button(at, ButtonOf(parts), true, parts);
+                Button(at, ButtonOf(parts), false, parts);
+                return false;
+            }
             case "clickunit":
             {
                 // clickunit [N]: a left click where your Nth newest unit (1 the newest) is drawn, as on its middle.
@@ -559,6 +572,23 @@ public sealed class InputScript
                 Button(at, ButtonOf(parts), true);
                 Button(at, ButtonOf(parts), false);
                 return false;
+            }
+            case "clickalert":
+            {
+                // clickalert WORDS: a left click on the first alert shown whose text holds WORDS (say "sealed vault"), so
+                // a script can look at one alert however many others came in beside it.
+                string words = step.TrimStart()["clickalert".Length..].Trim();
+                for (int k = 0; k < 16; k++)
+                    if (main.FindChild($"alert_{k}", recursive: true, owned: false) is Button { } b && b.IsVisibleInTree()
+                        && b.Text.Contains(words, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var at = b.GetGlobalRect().GetCenter();
+                        Button(at, MouseButton.Left, true);
+                        Button(at, MouseButton.Left, false);
+                        return false;
+                    }
+                GD.PrintErr($"Input script: no alert saying '{words}'");
+                return true;
             }
             case "showui":
             {
@@ -679,6 +709,24 @@ public sealed class InputScript
                 for (int i = sim.Units.Count - 1, k = 0; i >= 0 && k < amounts.Length; i--)
                     if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Combat.Soldier(i))
                         sim.Combat.AddValor(i, int.Parse(amounts[k++], CultureInfo.InvariantCulture));
+                return true;
+            }
+            case "spawnvault":
+            {
+                // spawnvault N UNIT [COUNT]: COUNT of your UNIT on the floor of the deep cave by vault N's walls, south of it
+                // (the sealed vaults in the deep caves; scripted runs only), as a band that walked down there.
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 3) return true;
+                int n = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                if (n < 0 || n >= sim.Ruins.Vaults.Count) return true;
+                var vault = sim.Ruins.Vaults[n];
+                int count = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : 1;
+                for (int k = 0, made = 0; k < 40 && made < count; k++)
+                {
+                    int x = vault.X - 2 + k % 5, z = vault.Z - Rts.Sim.World.RegionGenerator.VaultHalf - 2 - k / 5;
+                    int y = Rts.Sim.Units.Walk.NearestStandLevel(sim.World, x, z, vault.Y + 1, 3);
+                    if (y >= 0 && sim.SpawnUnit(PlayerControl.LocalPlayer, parts[2], x, z, y) > 0) made++;
+                }
                 return true;
             }
             case "spawn":
@@ -961,6 +1009,7 @@ public sealed class InputScript
         "pagedown" or "pgdn" => Key.Pagedown,
         "pageup" or "pgup" => Key.Pageup,
         "home" => Key.Home,
+        "end" => Key.End,
         "tab" => Key.Tab,
         "delete" or "del" => Key.Delete,
         "escape" or "esc" => Key.Escape,

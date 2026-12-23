@@ -223,7 +223,7 @@ public partial class Alerts : VBoxContainer
         }
         if (e.Kind == GameEventKind.LairCleared) LairPopup?.Toggle(e);
         // A great work stands in the deep caves: the height slice cuts the land over it away.
-        if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
+        if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost or GameEventKind.VaultFound) _control.FocusAt(e.X, e.Y, e.Z);
         else _control.LookAt(e.X, e.Y, e.Z);
     }
 
@@ -367,6 +367,9 @@ public partial class Alerts : VBoxContainer
             GameEventKind.UnitLostToHazard => ($"Your {Lower(content.Units[e.Def].Name)} {HazardDeath(e)}", AttackColour),
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
+            GameEventKind.VaultFound => (e.Detail == 1
+                ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
+                : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
             GameEventKind.QuestTaken => (QuestText(e, q => $"Quest: {q.Def.Name}, from {q.Def.Giver}: {QuestGoal(_sim, q)}"), ResearchColour),
             GameEventKind.QuestDone => (QuestText(e, q => $"Quest done: {q.Def.Name}: {QuestReward(q.Def)}"), GoodColour),
@@ -377,7 +380,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
                 : "A band waits for room in your houses", Hud.PlainColour),
-            GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Ruins.Count}", GoodColour),
+            GameEventKind.SiteTaken => ($"You took an ancient site: you hold {_sim.Sites.Held(e.Player)} of {_sim.Ruins.Sites.Count}", GoodColour),
             GameEventKind.SiteLost => ($"The {Faction(e.Subject)} took one of your ancient sites", AttackColour),
             GameEventKind.DominionStarted => e.Subject == e.Player
                 ? ($"You hold most of the ancient sites: hold them {Minutes(e.Def)} minutes to win", GoodColour)
@@ -506,7 +509,7 @@ public partial class Alerts : VBoxContainer
         var parts = new List<string>();
         if (find.Goods.Length > 0) parts.Add(Hud.CostText(find.Goods));
         if (find.Relic is { } relic) parts.Add($"the {relic.Name}");
-        return $"Found {find.Name} in the ruin: {string.Join(" and ", parts)}";
+        return $"Found {find.Name} in the {(_sim.Ruins.Ruins[e.Def].Deep ? "sealed vault" : "ruin")}: {string.Join(" and ", parts)}";
     }
 
     /// <summary>Who joined you: "A band of woodcutters joined you: 3 workers, 60 wood".</summary>

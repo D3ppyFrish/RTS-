@@ -687,6 +687,11 @@ public sealed class LairDef
     /// </summary>
     public bool DuskTree { get; init; }
     /// <summary>
+    /// The monster guards a sealed vault in the deep caves (see <see cref="World.RuinSystem.Vaults"/>): a lair of it
+    /// stands in each vault's doorway, it has no lair at the starts, and the vault cannot be searched while it lives.
+    /// </summary>
+    public bool Vault { get; init; }
+    /// <summary>
     /// Where lairs of this monster are spread across the map besides the starts' (see
     /// <see cref="MonsterSystem.PlaceWild"/>): the biome their dens are in, or null for none.
     /// </summary>
