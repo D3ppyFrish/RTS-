@@ -20,7 +20,8 @@ namespace Rts.Game;
 ///
 /// MSHC: "MSHC", an int32 triangle count, then per corner three float32 (x, y up, z in blocks from the building's
 /// corner at its base level) and four bytes R, G, B, A: A 255 a plain colour, A 0 the owner's colour (R its shade),
-/// A 128 glass that lights up at night. Corners go counter-clockwise seen from outside.
+/// A 128 glass that lights up at night,
+/// A 160 fire that always glows (a furnace's mouth, a forge). Corners go counter-clockwise seen from outside.
 /// </summary>
 public static class BuildingModels
 {
@@ -113,6 +114,7 @@ public static class BuildingModels
             {
                 0 => new Color(team.R * raw.R, team.G * raw.R, team.B * raw.R),
                 128 => DressingKit.NightGlow(new Color(raw.R, raw.G, raw.B)),
+                160 => DressingKit.Glow(new Color(raw.R, raw.G, raw.B)),
                 _ => new Color(raw.R, raw.G, raw.B),
             };
             kit.Tri(a, b, d, outward, col);

@@ -39,6 +39,7 @@ scripts/ui-save-screenshots.sh        # scripted save and carry on: a match save
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-fog-screenshots.sh         # scripted fog of war: the start screen switch, enemies hidden until in sight
@@ -554,9 +555,10 @@ walls get their windows.
 Some kinds of building have a sculpted model in place of their blocks (`BuildingModels.cs`, models in
 `game/models/buildings/*.msh.gz` made in Blender by `scripts/restyle/buildings.py`, run with
 `python3 scripts/restyle/buildings.py [NAME ...]` after `pip install bpy`): the house (a storybook cottage, its
-thatch laid in courses), the barracks (a log hall under slates, a shield and crossed swords over the door), the town
+thatch laid in rows of reed bundles), the barracks (a log hall under slates, a shield and crossed swords over the door), the town
 hall (stone below, half-timbering above, a clock and bell tower with a spire) and the storehouse (a plank barn with
-a hoist). A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
+a hoist). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
+shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
 `BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
 down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
 `--models=off` keeps every building in blocks; `print` gives `modelled`.

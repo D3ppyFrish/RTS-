@@ -148,6 +148,7 @@ public sealed partial class AiPlayer
         Look(sim);
         Tame(sim, issue);
         Pens(sim, hall, issue);
+        LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)
 
         var u = sim.Units;
         var (hx, hz) = Middle(hall);
@@ -182,8 +183,10 @@ public sealed partial class AiPlayer
 
         // Defence: enemies it sees by any of its buildings are met by everyone at home, and by the wave too
         // when those at home are not enough.
+        bool defending = false;
         if (Threat(sim, out int tx, out int tz, out long threat))
         {
+            defending = true;
             if (Doing != "defend" && threat > 0) Note(sim, $"defends its town against soldiers worth {threat / 1000}k at {tx},{tz} with {home.Count} at home worth {PowerOf(sim, home) / 1000}k");
             Doing = "defend";
             if (threat > 0) _alarm = sim.Tick;
@@ -197,14 +200,23 @@ public sealed partial class AiPlayer
                 _joining.Clear();
                 EndWave();
             }
+            // A joint attack still near home comes back for the same (AiPlayer.Joint.cs).
+            RecallJoint(sim, hall, threat * 100 > PowerOf(sim, home) * RecallPercent || ByHall(sim, tx, tz), issue);
             // Archers on its wall near the enemies stay up there and shoot; the rest go to meet them.
             var afoot = home.FindAll(id => !(u.IndexOf(id) is >= 0 and var p && Posted(sim, p)
                 && Dist2(u.X[p].FloorToInt(), u.Z[p].FloorToInt(), tx, tz) <= (long)KeepPostHold * KeepPostHold));
             Defend(sim, hall, afoot, tx, tz, threat, issue);
             Micro(sim, home, issue);
-            if (_wave.Count == 0) return;
+            if (_wave.Count == 0 && !JointOut) return;
         }
         else _defendPoint = null;
+
+        if (JointOut)
+        {
+            // The armies of a joint attack fight on their own; those at home follow it only while there is no fight at home (AiPlayer.Joint.cs).
+            JointStep(sim, hall, defending ? new List<int>() : home, issue);
+            return;
+        }
 
         if (_wave.Count > 0)
         {
@@ -281,7 +293,8 @@ public sealed partial class AiPlayer
                 {
                     Note(sim, $"sends a wave of {wave.Count} (worth {mine / 1000}k; it has seen {seen / 1000}k of theirs and reckons with {theirs / 1000}k)"
                         + (target is { } tt ? $" at their {tt.Kind} at {tt.X},{tt.Z}" : " to where it guesses their town is"));
-                    Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
+                    if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
                     _waveWorth = mine;
                     return;
                 }

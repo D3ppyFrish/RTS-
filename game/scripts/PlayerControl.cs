@@ -3123,6 +3123,28 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>The armies the selected soldiers of yours are in, in ascending id order.</summary>
+    public List<Army> SelectedArmies()
+    {
+        var list = new List<Army>();
+        foreach (int id in OwnServing())
+            if (_sim.Armies.Of(id) is { } a && !list.Contains(a)) list.Add(a);
+        list.Sort((p, q) => p.Id.CompareTo(q.Id));
+        return list;
+    }
+
+    /// <summary>
+    /// Join forces (see <see cref="ArmyHostCommand"/>): the armies of the selected soldiers, two or more, fight as one; one
+    /// army selected leaves its host and fights alone.
+    /// </summary>
+    public void JoinForces()
+    {
+        var armies = SelectedArmies();
+        if (armies.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new ArmyHostCommand(LocalPlayer, armies.Select(a => a.Id).ToArray()));
+        Changed?.Invoke();
+    }
+
     /// <summary>The selected soldiers leave their armies.</summary>
     public void LeaveArmy()
     {
@@ -4672,6 +4694,9 @@ public partial class PlayerControl : Node
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
+               $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
+               $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
+               $"match_over={(_sim.Match.Over ? 1 : 0)} " +
                $"landfall={(_sim.Landfall ? 1 : 0)} camp_work={_sim.Landings.Camp(LocalPlayer)?.Work ?? -1} landing={_sim.Landings.PartyLeft} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"hall_up={(_sim.Economy.TownHall(LocalPlayer) != null ? 1 : 0)} " +
@@ -4944,7 +4969,8 @@ public partial class PlayerControl : Node
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
-               $"rally_army={sel?.RallyArmy ?? 0}";
+               $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
+               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>

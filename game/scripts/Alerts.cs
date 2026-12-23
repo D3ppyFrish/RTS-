@@ -247,6 +247,15 @@ public partial class Alerts : VBoxContainer
             : $"You cannot pay the {name}'s toll ({town?.Def.TollGold ?? 0} gold a unit): its guards fight your units there";
     }
 
+    /// <summary>Survival: what the next wave is, where it comes from and how soon.</summary>
+    private string WaveComingText(GameEvent e)
+    {
+        var (def, _) = _sim.Waves.WaveOf(e.Def);
+        int seconds = (e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond;
+        string from = e.Subject >= 0 ? $" from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : "";
+        return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}";
+    }
+
     private (string? Text, Color Colour) Describe(GameEvent e)
     {
         var content = _sim.Content;
@@ -334,6 +343,9 @@ public partial class Alerts : VBoxContainer
                 ? "A necromancer is raising the dead of an old battlefield near your town"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)} raised by a necromancer are marching on your town: hunt him down in the swamp", AttackColour),
             GameEventKind.AmbushSpotted => ($"Your scouts spotted {e.Detail} {Lower(content.Units[e.Def].Name)}s lying in wait by the road", ScoutColour),
+            GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
+            GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),
+            GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"

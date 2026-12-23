@@ -7,7 +7,7 @@ Blender's z is up. The building's footprint is 0..W by 0..D; parts may reach out
 
 Writes game/models/buildings/NAME.msh.gz: "MSHC", int32 triangle count, then per corner three float32 (x, y up,
 z in blocks from the footprint's corner) and four bytes R, G, B, A: A 255 a plain colour, A 0 the owner's colour
-(R its shade), A 128 glass that lights up at night.
+(R its shade), A 128 glass that lights up at night, A 160 fire that always glows.
 
 Usage: python3 scripts/restyle/buildings.py [NAME ...]   (default: every model)"""
 import sys, os, gzip, struct, math, random, zlib
@@ -15,7 +15,7 @@ import bpy, bmesh
 from mathutils import Vector, noise
 
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'models', 'buildings')
-TEAM, GLASS = 'team', 'glass'
+TEAM, GLASS, EMBER = 'team', 'glass', 'ember'
 
 # --- the palette ----------------------------------------------------------------------------------------------
 THATCH, THATCH_D, THATCH_L = (0.74, 0.54, 0.25), (0.48, 0.32, 0.14), (0.84, 0.64, 0.32)
@@ -60,7 +60,7 @@ def box(x0, y0, z0, x1, y1, z1, col, bevel=0.0, jitter=0.05, wonk=0.0):
         if wonk:
             v.co += Vector((rng.uniform(-wonk, wonk), rng.uniform(-wonk, wonk), rng.uniform(-wonk, wonk) * 0.5))
     if bevel:
-        bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=bevel, segments=1, affect='EDGES')
+        bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=bevel, segments=2 if bevel >= 0.06 else 1, affect='EDGES')
     return obj(bm, col, jitter)
 
 
@@ -150,8 +150,84 @@ def stones(x0, y0, x1, y1, h, courses=2, col=STONE):
     box(x0 + 0.1, y0 + 0.1, 0, x1 - 0.1, y1 - 0.1, h, STONE_D)
 
 
+def piece(corners_lo, corners_hi, col, jit=0.04):
+    """A solid from two rings of corners (the same count), its ends capped: a plate, a curved tile, a bundle."""
+    bm = bmesh.new()
+    lo = [bm.verts.new(c) for c in corners_lo]
+    hi = [bm.verts.new(c) for c in corners_hi]
+    n = len(lo)
+    bm.faces.new(lo[::-1]); bm.faces.new(hi)
+    for i in range(n):
+        bm.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i]))
+    return obj(bm, col, jit)
+
+
+def cover(kind, side, at, x0, x1, rows, col, col_d, col_l):
+    """Lays a roof side in separate pieces, each course staggered by half a piece on the one below and each piece
+    tilted up at its foot so it overlaps the next course down, in shades of the roof's colours:
+    'tile' curved clay tiles, 'slate' slates with clipped corners, 'shingle' wooden shingles, 'thatch' bundles of
+    reed with ragged feet."""
+    width = {'tile': 0.3, 'slate': 0.34, 'shingle': 0.3, 'thatch': 0.27}[kind]
+    rows = {'tile': rows + 3, 'slate': rows + 3, 'shingle': rows + 3, 'thatch': rows + 2}[kind]
+    span = x1 - x0
+    count = max(2, int(round(span / width)))
+    w = span / count
+    shades = (col, col, col_l, col, col_d if kind != 'thatch' else col_l)
+    for j in range(rows):
+        t0 = j / rows
+        t1 = min(1.0, (j + 1.45) / rows)
+        off = 0.5 if j % 2 else 0.0
+        k0 = -1 if off else 0
+        for k in range(k0, count):
+            xa = x0 + (k + off) * w
+            xb = xa + w
+            xa, xb = max(x0, xa), min(x1, xb)
+            if xb - xa < w * 0.3: continue
+            xm = (xa + xb) / 2
+            c = rng.choice(shades)
+            foot = t0 - (rng.uniform(0.0, 0.05) if kind == 'thatch' and j == 0 else 0.0)
+            pa, up, n = at(side, xm, max(0.0, foot))
+            pb, _, _ = at(side, xm, t1)
+            lift_a = {'tile': 0.07, 'slate': 0.06, 'shingle': 0.07, 'thatch': 0.1}[kind] + rng.uniform(-0.01, 0.015)
+            lift_b = 0.015
+            ax = Vector((1, 0, 0))
+            hw = (xb - xa) / 2 * (0.94 if kind != 'thatch' else 1.1)
+            if kind == 'thatch':
+                # A bundle: a five-sided cone lying along the slope, fat at the foot, its foot ragged.
+                ring_a, ring_b = [], []
+                ra, rb = hw * 1.15, hw * 0.8
+                ca = pa + n * (lift_a + ra * 0.35)
+                cb = pb + n * (lift_b + rb * 0.3)
+                for q in range(6):
+                    ang = math.pi * (0.05 + 0.9 * q / 5)
+                    v = ax * math.cos(ang) + n * math.sin(ang) * 0.9
+                    ring_a.append(ca + v * ra - n * ra * 0.35)
+                    ring_b.append(cb + v * rb - n * rb * 0.3)
+                piece(ring_a, ring_b, c, 0.05)
+            elif kind == 'tile':
+                # A curved clay tile: a half-round channel, narrower at its head.
+                ring_a, ring_b = [], []
+                for q in range(5):
+                    ang = math.pi * q / 4
+                    va = ax * math.cos(ang) * hw + n * math.sin(ang) * hw * 0.55
+                    vb = ax * math.cos(ang) * hw * 0.85 + n * math.sin(ang) * hw * 0.45
+                    ring_a.append(pa + n * lift_a + va)
+                    ring_b.append(pb + n * lift_b + vb)
+                piece(ring_a, ring_b, c, 0.04)
+            else:
+                # A slate (corners clipped) or a wooden shingle (square, with a split now and then): a thin plate.
+                th = 0.035 if kind == 'slate' else 0.045
+                clip = hw * 0.35 if kind == 'slate' else 0.0
+                tw = rng.uniform(-0.04, 0.04)  # a little askew
+                a0, b0 = pa + n * lift_a, pb + n * lift_b
+                outline = [a0 - ax * (hw - clip), a0 + ax * (hw - clip), a0 + ax * hw + up * clip * 1.2, b0 + ax * hw, b0 - ax * hw,
+                           a0 - ax * hw + up * clip * 1.2]
+                outline = [q + up * (tw * (q - a0).dot(ax)) for q in outline]
+                piece(outline, [q + n * th for q in outline], c, 0.05)
+
+
 def gable_roof(x0, x1, y0, y1, eave, ridge, thick, col, col_d, col_l, sag=0.12, over=0.45, rows=5, lumpy=True, along_x=True,
-               step=0.13):
+               step=0.13, kind=None):
     """A gable roof: two thick slabs from the eaves (y0, y1 out past the walls) up to a ridge running along x from
     x0 to x1, sagging in the middle, laid in courses: each course a strip of its own whose lower edge stands proud of
     the one below by `step`, so the roof reads in bold bands with a shadow under each; lumpy for thatch."""
@@ -200,6 +276,21 @@ def gable_roof(x0, x1, y0, y1, eave, ridge, thick, col, col_d, col_l, sag=0.12, 
             bm.faces.new((top[segs][j], bot[segs][j], bot[segs][j + 1], top[segs][j + 1]))
         return obj(bm, colour, jit)
 
+    def at(side, x, t):
+        """The surface at any x (not only a strip column), with the slope's direction up it and its normal."""
+        i = (x - x0) / (x1 - x0) * segs
+        p = surface(side, i, t)
+        up = (surface(side, i, min(1.0, t + 0.02)) - surface(side, i, max(0.0, t - 0.02))).normalized()
+        n = Vector((1, 0, 0)).cross(up) if side == 0 else up.cross(Vector((1, 0, 0)))
+        if n.z < 0: n = -n
+        return p, up, n.normalized()
+
+    if kind:
+        for side in (0, 1):
+            slab(side, 0.0, 1.0, 0.0, 0.0, col_d, 0.03, 0.0, thick)
+            cover(kind, side, at, x0, x1, rows, col, col_d, col_l)
+        return ridge
+
     for side in (0, 1):
         # The body of the roof, its thick edge showing at the eaves and the gables.
         slab(side, 0.0, 1.0, 0.0, 0.0, col_d, 0.03, 0.0, thick)
@@ -221,6 +312,9 @@ def wall_box(x0, y0, x1, y1, z0, z1, col, lean=0.04):
         top = v.co.z > 0
         sx = (x1 - x0) * (1 - (lean if top else 0)); sy = (y1 - y0) * (1 - (lean if top else 0))
         v.co = Vector((cx + v.co.x * sx + (rng.uniform(-0.03, 0.03) if top else 0), cy + v.co.y * sy, z0 + (v.co.z + 0.5) * (z1 - z0)))
+    # Rounded corners, so the walls are not a sharp box.
+    upright = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 0.1]
+    bmesh.ops.bevel(bm, geom=upright, offset=0.12, segments=2, affect='EDGES')
     return obj(bm, col, 0.02)
 
 
@@ -304,7 +398,7 @@ def house():
         cyl(x + o * 1.2, D / 2, 4.05, 0.24, 0.06, TIMBER_D, verts=10, axis='X')
         cyl(x + o * 1.6, D / 2, 4.05, 0.16, 0.06, GLASS, verts=10, axis='X')
     # The roof: thick thatch in courses, gable along x, sagging, with a rolled ridge.
-    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 2.6, 5.45, 0.32, THATCH, THATCH_D, THATCH_L, sag=0.2, over=0.65, rows=5)
+    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 2.6, 5.45, 0.32, THATCH, THATCH_D, THATCH_L, sag=0.2, over=0.65, rows=5, kind='thatch')
     for i in range(10):
         x = -0.3 + (W + 0.6) * (i + 0.5) / 10
         blob(x, D / 2, 5.5 - 0.2 * math.sin(math.pi * (i + 0.5) / 10), (W + 0.6) / 10 * 0.66, 0.36, 0.22, THATCH_D, lump=0.2)
@@ -387,7 +481,7 @@ def stone_wall(x0, y0, x1, y1, z0, z1, quoins=True):
         if quoins:
             for (x, y) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
                 sx = 0.3 if k % 2 else 0.18
-                box(x - sx, y - (0.18 if k % 2 else 0.3), z - ch / 2 + 0.02, x + sx, y + (0.18 if k % 2 else 0.3), z + ch / 2 - 0.02, STONE_L, 0.03, wonk=0.03)
+                box(x - sx, y - (0.18 if k % 2 else 0.3), z - ch / 2 + 0.02, x + sx, y + (0.18 if k % 2 else 0.3), z + ch / 2 - 0.02, STONE_L, 0.08, jitter=0.06, wonk=0.03)
         z += ch
         k += 1
 
@@ -429,7 +523,7 @@ def barracks():
         box(x - 0.1, D / 2 - 0.22, 3.4, x + 0.1, D / 2 + 0.22, 3.85, GLASS)
     # The slate roof.
     gable_roof(-0.3, W + 0.3, 0.3, D - 0.3, 2.7, 5.15, 0.24, SLATE, SLATE_D, (0.38, 0.42, 0.52), sag=0.08, over=0.55, rows=6,
-               lumpy=False, step=0.09)
+               lumpy=False, step=0.09, kind='slate')
     beam((-0.35, D / 2, 5.2), (W + 0.35, D / 2, 5.2), 0.22, IRON)
     flag(W - 0.2, D / 2, 5.3, 1.3)
     flag(0.2, D / 2, 5.3, 1.0)
@@ -525,7 +619,7 @@ def town_hall():
         window(x + (0.04 if x > 3 else -0.04), D / 2 + 0.9, 4.7, 0.55, 0.6, '+x' if x > 3 else '-x')
     # The red-tiled roof.
     gable_roof(-0.35, W + 0.35, 0.05, D - 0.05, 3.7, 7.35, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.1, over=0.6, rows=8,
-               lumpy=False, step=0.1)
+               lumpy=False, step=0.1, kind='tile')
     beam((-0.4, D / 2, 7.4), (W + 0.4, D / 2, 7.4), 0.24, TILE_D)
     # Upper windows, ground floor windows.
     for x in (1.85, 5.15):
@@ -632,7 +726,7 @@ def storehouse():
     # The roof, its ridge front to back.
     since = len(parts)
     gable_roof(-0.35, D + 0.35, 0.22, W - 0.22, 2.65, 5.25, 0.24, (0.86, 0.62, 0.30), (0.66, 0.44, 0.20), (0.94, 0.72, 0.38),
-               sag=0.1, over=0.55, rows=6, lumpy=False, step=0.1)
+               sag=0.1, over=0.55, rows=6, lumpy=False, step=0.1, kind='shingle')
     swap_xy(since)
     beam((W / 2, -0.4, 5.3), (W / 2, D + 0.4, 5.3), 0.2, (0.66, 0.44, 0.20))
     # Wide barn doors, one standing open, with a cross brace.
@@ -661,7 +755,1259 @@ def storehouse():
     window(W, 2.5, 1.9, 0.45, 0.4, '+x')
 
 
-MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storehouse': storehouse}
+# --- more pieces ------------------------------------------------------------------------------------------------
+
+def frame(x0, y0, x1, y1, z0, z1, posts=(), braces=True, rail=None, col=TIMBER_D, col2=TIMBER):
+    """A dark timber frame on plastered walls x0..x1 by y0..y1 from z0 to z1: corner posts, sill and top plate, a
+    middle rail at `rail`, posts at `posts` along x (front and back) and braces in the corner bays."""
+    for (x, y) in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        beam((x, y, z0), (x + rng.uniform(-0.03, 0.03), y, z1), 0.2, col)
+    zs = [z0 + 0.07, z1 - 0.05] + ([rail] if rail else [])
+    for y in (y0 - 0.04, y1 + 0.04):
+        for z in zs:
+            beam((x0, y, z), (x1, y, z), 0.15, col)
+        for x in posts:
+            beam((x, y, z0), (x, y, z1), 0.12, col2)
+        if braces:
+            zb = rail if rail else z1
+            beam((x0 + 0.1, y, z0 + 0.1), (x0 + min(1.0, (x1 - x0) / 3), y, zb - 0.08), 0.1, col2)
+            beam((x1 - 0.1, y, z0 + 0.1), (x1 - min(1.0, (x1 - x0) / 3), y, zb - 0.08), 0.1, col2)
+    for x in (x0 - 0.04, x1 + 0.04):
+        for z in zs:
+            beam((x, y0, z), (x, y1, z), 0.15, col)
+        if braces:
+            zb = rail if rail else z1
+            beam((x, y0 + 0.1, z0 + 0.1), (x, y0 + min(1.0, (y1 - y0) / 3), zb - 0.08), 0.1, col2)
+            beam((x, y1 - 0.1, z0 + 0.1), (x, y1 - min(1.0, (y1 - y0) / 3), zb - 0.08), 0.1, col2)
+
+
+def gable_end(x, y0, y1, z0, z1, col=PLASTER_D, frame_col=TIMBER_D, window_=True, out=1):
+    """A plastered gable end at x between y0 and y1, from z0 up to its peak z1, with a king post and a round window."""
+    prism_x([(y0, z0), (y1, z0), ((y0 + y1) / 2, z1)], x - 0.04, x + 0.04, col)
+    o = 0.05 * out
+    ym = (y0 + y1) / 2
+    beam((x + o, ym, z0), (x + o, ym, z0 + (z1 - z0) * 0.35), 0.12, frame_col)
+    beam((x + o, y0 + 0.25, z0 + 0.1), (x + o, ym, z0 + (z1 - z0) * 0.75), 0.1, frame_col)
+    beam((x + o, y1 - 0.25, z0 + 0.1), (x + o, ym, z0 + (z1 - z0) * 0.75), 0.1, frame_col)
+    if window_:
+        zc = z0 + (z1 - z0) * 0.5
+        cyl(x + o * 1.2, ym, zc, 0.24, 0.06, frame_col, verts=10, axis='X')
+        cyl(x + o * 1.6, ym, zc, 0.16, 0.06, GLASS, verts=10, axis='X')
+
+
+def chimney(cx, cy, z0, z1, lean=0.02):
+    """A chimney of lumpy stones stacked up from z0 to z1, leaning a little, with a cap and a clay pot."""
+    k, z = 0, z0
+    while z < z1 - 0.4:
+        blob(cx + k * lean, cy, z, 0.42, 0.42, 0.33, rng.choice((STONE, STONE_L, STONE_L)), lump=0.1)
+        z += 0.58; k += 1
+    top = z
+    box(cx - 0.5 + k * lean, cy - 0.5, top - 0.1, cx + 0.5 + k * lean, cy + 0.5, top + 0.1, STONE_D, 0.04)
+    cyl(cx + k * lean, cy, top + 0.3, 0.17, 0.4, (0.66, 0.38, 0.27), verts=8)
+
+
+def crate(x, y, z, s):
+    box(x - s, y - s, z, x + s, y + s, z + 2 * s, LOG_END, jitter=0.06, wonk=0.02)
+    for zz in (z + 0.02, z + 2 * s - 0.06):
+        box(x - s - 0.01, y - s - 0.01, zz, x + s + 0.01, y + s + 0.01, zz + 0.05, TIMBER)
+
+
+def barrel(x, y, z=0.0, r=0.27, h=0.7):
+    cyl(x, y, z + h / 2, r, h, LOG, verts=10)
+    cyl(x, y, z + h * 0.22, r + 0.02, 0.06, IRON, verts=10)
+    cyl(x, y, z + h * 0.78, r + 0.02, 0.06, IRON, verts=10)
+
+
+def sack(x, y, z=0.25):
+    blob(x, y, z, 0.24, 0.26, 0.26, (0.78, 0.68, 0.48), lump=0.2)
+
+
+def log_pile(x0, y, z0, length, n=3, along_x=True):
+    for k in range(n):
+        for j in range(n - k):
+            c = (x0 + j * 0.3 + k * 0.15, y, z0 + 0.14 + k * 0.24) if along_x else (x0, y + j * 0.3 + k * 0.15, z0 + 0.14 + k * 0.24)
+            if along_x:
+                cyl(c[0], c[1], c[2], 0.13, length, LOG, verts=7, axis='Y')
+                cyl(c[0], c[1], c[2], 0.11, length + 0.02, LOG_END, verts=7, axis='Y')
+            else:
+                cyl(c[0], c[1], c[2], 0.13, length, LOG, verts=7, axis='X')
+                cyl(c[0], c[1], c[2], 0.11, length + 0.02, LOG_END, verts=7, axis='X')
+
+
+def awning(x0, x1, y, z, depth, col_a=TEAM, col_b=(0.92, 0.88, 0.78), stripes=6, out=1):
+    """A striped cloth awning off a wall at y, sloping down and out by `depth`, scalloped at its edge."""
+    w = (x1 - x0) / stripes
+    for k in range(stripes):
+        xa, xb = x0 + k * w, x0 + (k + 1) * w
+        c = col_a if k % 2 == 0 else col_b
+        prism([(xa, z), (xb, z), (xb, z - 0.03), (xa, z - 0.03)], y, y + 0.001 * out, c, 0.0)
+        bm = bmesh.new()
+        vs = [bm.verts.new(v) for v in ((xa, y, z), (xb, y, z), (xb, y + depth * out, z - depth * 0.45), (xa, y + depth * out, z - depth * 0.45))]
+        bm.faces.new(vs if out > 0 else vs[::-1])
+        vs2 = [bm.verts.new(v.co - Vector((0, 0, 0.03))) for v in vs]
+        bm.faces.new(vs2[::-1] if out > 0 else vs2)
+        for i in range(4):
+            bm.faces.new((vs[i], vs2[i], vs2[(i + 1) % 4], vs[(i + 1) % 4]) if out > 0 else (vs[(i + 1) % 4], vs2[(i + 1) % 4], vs2[i], vs[i]))
+        obj(bm, c, 0.02)
+        # A scallop hanging from the edge.
+        ye = y + depth * out
+        prism([(xa, z - depth * 0.45), (xb, z - depth * 0.45), ((xa + xb) / 2, z - depth * 0.45 - 0.16)], ye - 0.015, ye + 0.015, c, 0.02)
+    for x in (x0, x1):
+        beam((x, y + depth * out, 0.0), (x, y + depth * out, z - depth * 0.45), 0.07, TIMBER)
+
+
+# --- batch 1 ----------------------------------------------------------------------------------------------------
+
+def large_house():
+    """The large house, 6 by 6: a stone ground floor, a jettied half-timbered upper floor under mossy thatch with a
+    dormer, a big chimney, a porch over the door on two posts, a bench and flowers."""
+    W, D = 6.0, 6.0
+    MOSS, MOSS_D, MOSS_L = (0.60, 0.50, 0.30), (0.40, 0.33, 0.20), (0.58, 0.56, 0.32)
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 1.9)
+    wall_box(0.05, 0.05, W - 0.05, D - 0.05, 1.9, 3.95, PLASTER, lean=0.01)
+    frame(0.05, 0.05, W - 0.05, D - 0.05, 1.9, 3.95, posts=(1.5, 3.0, 4.5))
+    for x in (0.7, 2.3, 3.7, 5.3):
+        for y, d in ((0.25, -1), (D - 0.25, 1)):
+            beam((x, y, 1.55), (x, y + 0.2 * d, 1.9), 0.1, TIMBER_D)
+    for x, o in ((0.08, -1), (W - 0.08, 1)):
+        gable_end(x, 0.1, D - 0.1, 3.95, 6.9, out=o)
+    gable_roof(-0.35, W + 0.35, 0.05, D - 0.05, 3.7, 7.3, 0.3, MOSS, MOSS_D, MOSS_L, sag=0.22, over=0.65, rows=7, kind='thatch')
+    for i in range(14):
+        x = -0.3 + (W + 0.6) * (i + 0.5) / 14
+        blob(x, D / 2, 7.35 - 0.22 * math.sin(math.pi * (i + 0.5) / 14), (W + 0.6) / 14 * 0.66, 0.38, 0.22, MOSS_D, lump=0.2)
+    # A dormer in the front of the roof.
+    dx = 1.6
+    box(dx - 0.5, D - 1.6, 4.6, dx + 0.5, D - 0.9, 5.6, PLASTER, 0.04)
+    window(dx, D - 0.9, 5.05, 0.45, 0.45, '+y')
+    prism([(dx - 0.75, 5.5), (dx + 0.75, 5.5), (dx, 6.15)], D - 1.9, D - 0.7, MOSS_D, 0.05)
+    chimney(W - 0.55, 0.55, 0.4, 8.4)  # where the smoke rises (Ambience)
+    # Windows: big ones below with stone sills, shuttered ones above.
+    for x in (1.2, 4.8):
+        window(x, D - 0.18, 1.0, 0.6, 0.65, '+y', shutters=None)
+        window(x, 0.18, 1.0, 0.6, 0.65, '-y', shutters=None)
+    for x in (1.2, 3.0, 4.8):
+        window(x, D + 0.02, 2.95, 0.55, 0.65, '+y', box_=(RED, YELLOW, LEAF, (0.8, 0.5, 0.8)) if x != 3.0 else None)
+        window(x, -0.02, 2.95, 0.55, 0.65, '-y')
+    for y in (1.6, 4.4):
+        window(W + 0.02, y, 2.95, 0.55, 0.65, '+x')
+        window(-0.02, y, 2.95, 0.55, 0.65, '-x')
+        window(W - 0.18, y, 1.0, 0.5, 0.6, '+x', shutters=None)
+        window(0.18, y, 1.0, 0.5, 0.6, '-x', shutters=None)
+    # The door under a porch on two posts.
+    door(3.5, D - 0.2, 0.85, 1.65)
+    for x in (2.7, 4.3):
+        beam((x, D + 0.7, 0.0), (x, D + 0.7, 1.85), 0.14, TIMBER_D)
+        box(x - 0.12, D + 0.58, 0.0, x + 0.12, D + 0.82, 0.12, STONE_L, 0.03)
+    beam((2.6, D + 0.7, 1.85), (4.4, D + 0.7, 1.85), 0.14, TIMBER_D)
+    prism([(2.4, 1.85), (4.6, 1.85), (3.5, 2.5)], D - 0.2, D + 0.95, MOSS_D, 0.05)
+    # A bench, flower tubs, a barrel by the side.
+    box(0.6, D + 0.25, 0.35, 1.9, D + 0.6, 0.45, TIMBER, 0.02)
+    for x in (0.7, 1.8):
+        box(x - 0.05, D + 0.3, 0.0, x + 0.05, D + 0.55, 0.35, TIMBER_D)
+    for x in (5.2, 5.7):
+        cyl(x, D + 0.45, 0.2, 0.2, 0.4, TIMBER, verts=8)
+        for k in range(3):
+            blob(x - 0.08 + k * 0.08, D + 0.45, 0.48, 0.1, 0.1, 0.1, rng.choice((RED, YELLOW, LEAF)), lump=0.3)
+    barrel(W + 0.3, 3.5)
+    log_pile(W + 0.15, 4.6, 0.0, 1.0, 3, along_x=False)
+
+
+def manor():
+    """The manor, 8 by 8: a grand stone lower floor and timbered upper floor under slates, a gabled wing to the
+    front over a columned porch with a balcony, two tall chimneys, dormers and banners."""
+    W, D = 8.0, 8.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 2.4)
+    wall_box(0.1, 0.1, W - 0.1, D - 0.1, 2.4, 4.95, PLASTER, lean=0.01)
+    frame(0.1, 0.1, W - 0.1, D - 0.1, 2.4, 4.95, posts=(1.6, 3.2, 4.8, 6.4))
+    box(0.0, 0.0, 2.3, W, D, 2.5, STONE_L, 0.04)
+    for x, o in ((0.12, -1), (W - 0.12, 1)):
+        gable_end(x, 0.15, D - 0.15, 4.95, 8.3, out=o)
+    gable_roof(-0.35, W + 0.35, 0.1, D - 0.1, 4.7, 8.75, 0.26, SLATE, SLATE_D, (0.36, 0.40, 0.48), sag=0.06, over=0.6, rows=8,
+               lumpy=False, kind='slate')
+    beam((-0.4, D / 2, 8.78), (W + 0.4, D / 2, 8.78), 0.22, IRON)
+    # The front wing: a gabled bay over the porch, its ridge front to back.
+    wx0, wx1 = 2.6, 5.4
+    stone_wall(wx0, D - 0.4, wx1, D + 1.2, 2.4, 2.5, quoins=False)
+    wall_box(wx0, D - 0.4, wx1, D + 1.2, 2.5, 4.95, PLASTER, lean=0.0)
+    frame(wx0, D - 0.4, wx1, D + 1.2, 2.5, 4.95, posts=(4.0,))
+    prism([(wx0, 4.95), (wx1, 4.95), ((wx0 + wx1) / 2, 6.9)], D + 1.16, D + 1.24, PLASTER_D)
+    since = len(parts)
+    gable_roof(D - 1.2, D + 1.55, wx0 - 0.05, wx1 + 0.05, 4.75, 7.2, 0.22, SLATE, SLATE_D, (0.36, 0.40, 0.48), sag=0.0, over=0.4,
+               rows=5, lumpy=False, kind='slate')
+    swap_xy(since)
+    window(4.0, D + 1.26, 5.75, 0.45, 0.6, '+y', shutters=None)
+    for x in (3.2, 4.8):
+        window(x, D + 1.22, 3.7, 0.55, 0.75, '+y', box_=(RED, (0.85, 0.85, 0.9), LEAF))
+    # Columns under the wing, a balcony rail, steps and the door.
+    for x in (wx0 + 0.15, wx1 - 0.15):
+        cyl(x, D + 1.0, 1.2, 0.17, 2.4, STONE_L, verts=8)
+        box(x - 0.25, D + 0.75, 0.0, x + 0.25, D + 1.25, 0.2, STONE, 0.03)
+        box(x - 0.25, D + 0.75, 2.2, x + 0.25, D + 1.25, 2.4, STONE, 0.03)
+    for k in range(7):
+        x = wx0 + 0.2 + k * (wx1 - wx0 - 0.4) / 6
+        beam((x, D + 1.3, 2.5), (x, D + 1.3, 3.05), 0.06, TIMBER_D)
+    beam((wx0, D + 1.3, 3.05), (wx1, D + 1.3, 3.05), 0.1, TIMBER_D)
+    door(4.5, D - 0.2, 0.95, 1.9)
+    for k in range(3):
+        box(3.6 - k * 0.1, D + 1.1 + k * 0.2, -0.05, 5.4 + k * 0.1, D + 1.35 + k * 0.25, 0.14 - k * 0.04, STONE_L if k % 2 == 0 else STONE, 0.03)
+    for x in (wx0 - 0.55, wx1 + 0.55):
+        banner(x, D - 0.06, 4.6, 0.55, 1.7)
+    # Windows round the rest.
+    for x in (1.1, 6.9):
+        window(x, D - 0.18, 1.2, 0.6, 0.8, '+y', shutters=None)
+        window(x, D + 0.02, 3.7, 0.55, 0.75, '+y')
+    for x in (1.4, 4.0, 6.6):
+        window(x, 0.18, 1.2, 0.6, 0.8, '-y', shutters=None)
+        window(x, -0.02, 3.7, 0.55, 0.75, '-y')
+    for y in (1.6, 4.0, 6.4):
+        window(W + 0.02, y, 3.7, 0.55, 0.75, '+x')
+        window(-0.02, y, 3.7, 0.55, 0.75, '-x')
+        window(W - 0.18, y, 1.2, 0.55, 0.8, '+x', shutters=None)
+        window(0.18, y, 1.2, 0.55, 0.8, '-x', shutters=None)
+    # Dormers on the back slope, two chimneys.
+    for x in (2.0, 6.0):
+        box(x - 0.5, 1.0, 5.6, x + 0.5, 1.7, 6.6, PLASTER, 0.04)
+        window(x, 1.0, 6.05, 0.45, 0.45, '-y')
+        prism([(x - 0.7, 6.5), (x + 0.7, 6.5), (x, 7.1)], 0.8, 1.9, SLATE_D, 0.04)
+    chimney(0.9, 4.0, 4.5, 9.6)
+    chimney(W - 0.55, 0.55, 2.4, 10.0)  # where the smoke rises (Ambience)
+    # Hedges along the front, a lamp post.
+    for x0, x1 in ((0.2, 2.2), (5.8, 7.8)):
+        for k in range(5):
+            blob(x0 + (k + 0.5) * (x1 - x0) / 5, D + 0.45, 0.35, 0.28, 0.25, 0.35, rng.choice((LEAF, LEAF_D)), lump=0.25)
+    beam((2.2, D + 1.6, 0.0), (2.2, D + 1.6, 1.9), 0.07, IRON)
+    box(2.1, D + 1.5, 1.9, 2.3, D + 1.7, 2.2, GLASS)
+    box(2.08, D + 1.48, 2.2, 2.32, D + 1.72, 2.27, IRON)
+
+
+def market():
+    """The market hall, 5 by 5: an open hall of stout posts on a stone floor under a shingle roof, a sign hanging out
+    front, striped stalls along both sides heaped with produce, cloth and pots, and crates and barrels about."""
+    W, D = 5.0, 5.0
+    box(0.1, 0.1, 0.0, W - 0.1, D - 0.1, 0.3, STONE, 0.04)
+    for k in range(int(W / 0.5)):
+        box(0.1 + k * 0.48, 0.1, 0.28, 0.1 + k * 0.48 + 0.46, D - 0.1, 0.32, rng.choice((STONE, STONE_L)), jitter=0.02)
+    for x in (0.4, W / 2, W - 0.4):
+        for y in (0.4, D - 0.4):
+            beam((x, y, 0.3), (x, y, 2.8), 0.24, TIMBER_D)
+            beam((x, y, 2.3), (x + (0.5 if x < W / 2 else -0.5 if x > W / 2 else 0.0), y, 2.75), 0.1, TIMBER)
+    for y in (0.4, D - 0.4):
+        beam((0.2, y, 2.8), (W - 0.2, y, 2.8), 0.22, TIMBER_D)
+    for x in (0.4, W - 0.4):
+        beam((x, 0.2, 2.8), (x, D - 0.2, 2.8), 0.22, TIMBER_D)
+        gable_end(x, 0.3, D - 0.3, 2.85, 4.9, col=(0.62, 0.48, 0.32), window_=False, out=1 if x > 2 else -1)
+    gable_roof(-0.4, W + 0.4, 0.3, D - 0.3, 2.55, 5.1, 0.22, (0.72, 0.55, 0.36), (0.52, 0.38, 0.24), (0.80, 0.63, 0.43), sag=0.1,
+               over=0.6, rows=6, lumpy=False, kind='shingle')
+    beam((-0.45, D / 2, 5.12), (W + 0.45, D / 2, 5.12), 0.2, (0.52, 0.38, 0.24))
+    # A sign on a bracket out over the front.
+    beam((W / 2, D - 0.3, 2.6), (W / 2, D + 0.6, 2.6), 0.08, IRON)
+    box(W / 2 - 0.35, D + 0.35, 1.95, W / 2 + 0.35, D + 0.4, 2.5, TIMBER, 0.02)
+    cyl(W / 2, D + 0.42, 2.22, 0.15, 0.04, GOLD, verts=8, axis='Y')
+    # Stalls on the sides: counters under striped awnings, heaped with wares.
+    wares = [(RED, (0.95, 0.6, 0.2), LEAF), ((0.6, 0.35, 0.6), (0.3, 0.45, 0.7), (0.9, 0.85, 0.7)), ((0.7, 0.45, 0.3), (0.55, 0.4, 0.3), GOLD)]
+    for i, (x0, x1) in enumerate(((0.6, 2.3), (2.7, 4.4))):
+        for y, out in ((D - 0.4, 1), (0.4, -1)):
+            yc = y + 0.45 * out
+            box(x0, min(y, yc + 0.25 * out), 0.32, x1, max(y, yc + 0.25 * out), 0.95, TIMBER, 0.03)
+            for k in range(7):
+                blob(x0 + 0.15 + k * (x1 - x0 - 0.3) / 6, yc, 1.05, 0.13, 0.13, 0.11, rng.choice(wares[(i + (out > 0)) % 3]), lump=0.25)
+            awning(x0 - 0.05, x1 + 0.05, y, 2.25, 0.85, out=out, col_a=TEAM if (i + (out > 0)) % 2 == 0 else (0.7, 0.32, 0.25))
+    # Goods about: crates, barrels, sacks, baskets.
+    crate(W + 0.35, 0.8, 0.0, 0.26)
+    crate(W + 0.35, 0.8, 0.52, 0.2)
+    barrel(W + 0.35, 1.6)
+    sack(W + 0.3, 2.3); sack(W + 0.35, 2.75)
+    barrel(-0.35, 3.8); crate(-0.35, 3.0, 0.0, 0.25)
+    for (x, y) in ((1.0, D + 0.4), (4.1, D + 0.45)):
+        cyl(x, y, 0.15, 0.22, 0.3, (0.75, 0.6, 0.38), verts=8)
+        for k in range(4):
+            blob(x - 0.1 + (k % 2) * 0.2, y - 0.05 + (k // 2) * 0.1, 0.35, 0.09, 0.09, 0.09, rng.choice((RED, (0.95, 0.6, 0.2), YELLOW)), lump=0.2)
+
+
+def smelter():
+    """The smelter, 3 by 3: a squat stone furnace tapering up to a tall stack, its mouth glowing, a bellows on a
+    timber frame, ore and coal heaped by it, and a lean-to roof over the work."""
+    W, D = 3.0, 3.0
+    stones(0.0, 0.0, W, D, 0.4, courses=1)
+    # The furnace: an eight-sided stone stack tapering, in courses.
+    cx, cy = W / 2, D / 2 - 0.1
+    z = 0.3
+    for k in range(9):
+        r = 1.3 - k * 0.09
+        h = 0.45
+        cyl(cx, cy, z + h / 2, r, h, rng.choice((STONE, STONE_D, (0.42, 0.40, 0.38))), verts=8, r2=r - 0.08)
+        z += h
+    cyl(cx, cy, z + 0.6, 0.45, 1.2, STONE_D, verts=8, r2=0.4)
+    cyl(cx, cy, z + 1.25, 0.52, 0.15, IRON, verts=8)
+    cyl(cx, cy, z + 1.3, 0.3, 0.1, (0.1, 0.08, 0.08), verts=8)
+    # Iron bands round it.
+    for zz in (1.2, 2.6):
+        cyl(cx, cy, zz, 1.33 - (zz - 0.3) / 0.45 * 0.09, 0.08, IRON, verts=8)
+    # The glowing mouth on the front, an arch of brick round it.
+    pts = [(cx - 0.35, 0.35), (cx + 0.35, 0.35), (cx + 0.35, 0.8)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((cx + math.cos(a) * 0.35, 0.8 + math.sin(a) * 0.3))
+    pts.append((cx - 0.35, 0.8))
+    prism(pts, cy + 1.12, cy + 1.2, EMBER, 0.0)
+    for i in range(7):
+        a = math.pi * i / 6
+        box(cx + math.cos(a) * 0.48 - 0.08, cy + 1.12, 0.8 + math.sin(a) * 0.42 - 0.08, cx + math.cos(a) * 0.48 + 0.08, cy + 1.3, 0.8 + math.sin(a) * 0.42 + 0.08, (0.62, 0.32, 0.24), 0.03)
+    box(cx - 0.55, cy + 1.1, 0.3, cx + 0.55, cy + 1.45, 0.38, STONE_L, 0.03)
+    blob(cx, cy + 1.25, 0.42, 0.25, 0.12, 0.06, EMBER, lump=0.3)
+    # A bellows on the side.
+    box(W + 0.05, 0.6, 0.0, W + 0.65, 1.4, 0.45, TIMBER, 0.03)
+    prism_x([(0.7, 0.5), (1.3, 0.5), (1.0, 1.05)], W + 0.1, W + 0.6, (0.45, 0.32, 0.22), 0.03)
+    beam((W + 0.35, 1.0, 1.0), (W - 0.15, 1.0, 0.9), 0.08, TIMBER_D)
+    # Ore and coal heaps, a lean-to on posts over the front.
+    for k in range(7):
+        blob(-0.3 + rng.uniform(-0.2, 0.2), 0.8 + k * 0.2, 0.12 + (k % 3) * 0.05, 0.18, 0.18, 0.14, (0.55, 0.36, 0.3), lump=0.3)
+    for k in range(6):
+        blob(-0.35 + rng.uniform(-0.2, 0.2), 2.2 + k * 0.12, 0.1, 0.16, 0.16, 0.12, (0.13, 0.12, 0.12), lump=0.3)
+    for x in (0.1, W - 0.1):
+        beam((x, D + 0.9, 0.0), (x, D + 0.9, 1.7), 0.12, TIMBER_D)
+    since = len(parts)
+    prism([(-0.25, 2.05), (W + 0.25, 2.05), (W + 0.25, 1.65), (-0.25, 1.65)], D - 0.1, D + 1.1, (0.48, 0.34, 0.22), 0.03)
+    beam((-0.2, D + 0.9, 1.7), (W + 0.2, D + 0.9, 1.7), 0.12, TIMBER_D)
+    # An anvil on a stump.
+    cyl(W - 0.5, D + 0.5, 0.25, 0.2, 0.5, LOG, verts=8)
+    box(W - 0.75, D + 0.38, 0.5, W - 0.25, D + 0.62, 0.68, IRON, 0.02)
+    prism([(W - 0.25, 0.68), (W - 0.05, 0.62), (W - 0.25, 0.56)], D + 0.42, D + 0.58, IRON, 0.02)
+
+
+def sawmill():
+    """The sawmill, 4 by 4: an open-fronted log shed under thatch, a big saw blade in a frame over a sawpit, a log
+    on the trestles, planks stacked, sawdust and a pile of logs waiting."""
+    W, D = 4.0, 4.0
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.35, courses=1)
+    box(0.2, 0.2, 0.3, W - 0.2, D - 0.2, 0.36, (0.62, 0.46, 0.3), jitter=0.02)
+    # Back and side walls of logs; the front open on posts.
+    log_wall(0.25, W - 0.25, 0.3, 0.36, 2.6, True)
+    log_wall(0.3, D - 0.3, 0.3, 0.5, 2.6, False)
+    log_wall(0.3, D - 0.3, W - 0.3, 0.5, 2.6, False)
+    for x in (0.3, W - 0.3, W / 2):
+        beam((x, D - 0.25, 0.36), (x, D - 0.25, 2.65), 0.2, TIMBER_D)
+    beam((0.2, D - 0.25, 2.6), (W - 0.2, D - 0.25, 2.6), 0.2, TIMBER_D)
+    for x, o in ((0.3, -1), (W - 0.3, 1)):
+        gable_end(x, 0.3, D - 0.3, 2.65, 4.5, col=LOG_D, window_=False, out=o)
+    gable_roof(-0.35, W + 0.35, 0.3, D - 0.3, 2.4, 4.75, 0.28, THATCH, THATCH_D, THATCH_L, sag=0.15, over=0.6, rows=5, kind='thatch')
+    for i in range(10):
+        x = -0.3 + (W + 0.6) * (i + 0.5) / 10
+        blob(x, D / 2, 4.8 - 0.15 * math.sin(math.pi * (i + 0.5) / 10), (W + 0.6) / 10 * 0.66, 0.34, 0.2, THATCH_D, lump=0.2)
+    # The saw: a big steel blade in a frame over the pit, a log on trestles.
+    cyl(W / 2, D - 1.4, 1.1, 0.65, 0.04, (0.72, 0.74, 0.78), verts=16, axis='Y')
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        prism([(W / 2 + math.cos(a) * 0.63, 1.1 + math.sin(a) * 0.63), (W / 2 + math.cos(a + 0.2) * 0.75, 1.1 + math.sin(a + 0.2) * 0.75),
+               (W / 2 + math.cos(a + 0.35) * 0.63, 1.1 + math.sin(a + 0.35) * 0.63)], D - 1.42, D - 1.38, (0.72, 0.74, 0.78), 0.0)
+    cyl(W / 2, D - 1.4, 1.1, 0.12, 0.2, IRON, verts=8, axis='Y')
+    for x in (W / 2 - 0.9, W / 2 + 0.9):
+        beam((x, D - 1.4, 0.36), (x, D - 1.4, 1.3), 0.12, TIMBER)
+    beam((W / 2 - 0.9, D - 1.4, 1.25), (W / 2 + 0.9, D - 1.4, 1.25), 0.1, TIMBER)
+    cyl(W / 2, D - 0.6, 0.75, 0.22, W - 0.8, LOG, verts=8, axis='X')
+    cyl(W / 2, D - 0.6, 0.75, 0.19, W - 0.75, LOG_END, verts=8, axis='X')
+    for x in (0.8, W - 0.8):
+        beam((x - 0.2, D - 0.6, 0.36), (x, D - 0.6, 0.55), 0.06, TIMBER)
+        beam((x + 0.2, D - 0.6, 0.36), (x, D - 0.6, 0.55), 0.06, TIMBER)
+    for k in range(5):
+        blob(W / 2 + rng.uniform(-0.6, 0.6), D - 1.0 + rng.uniform(-0.3, 0.3), 0.38, 0.18, 0.15, 0.05, (0.86, 0.72, 0.5), lump=0.3)
+    # Planks stacked out to one side, logs waiting on the other.
+    for k in range(6):
+        box(W + 0.15, 0.6, 0.06 + k * 0.08, W + 0.65, 2.6, 0.12 + k * 0.08, rng.choice(((0.78, 0.6, 0.4), (0.72, 0.55, 0.36))), 0.01, jitter=0.03)
+    for y in (0.8, 2.4):
+        box(W + 0.1, y - 0.05, 0.0, W + 0.7, y + 0.05, 0.06, TIMBER_D)
+    log_pile(-1.0, 1.0, 0.0, 1.8, 3, along_x=False)
+
+
+def mason_yard():
+    """The mason's yard, 4 by 4: a low stone workshop under red tiles, a timber crane lifting a block, cut stone
+    stacked, a banker with a block half dressed, chips about."""
+    W, D = 4.0, 4.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 1.95)
+    box(0.0, 0.0, 1.9, W, D, 2.05, TIMBER_D, 0.03)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        prism_x([(0.2, 2.0), (D - 0.2, 2.0), (D / 2, 3.4)], x - 0.05, x + 0.05, STONE, 0.04)
+    gable_roof(-0.3, W + 0.3, 0.2, D - 0.2, 1.8, 3.6, 0.22, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.05, over=0.5, rows=5,
+               lumpy=False, kind='tile')
+    beam((-0.35, D / 2, 3.62), (W + 0.35, D / 2, 3.62), 0.2, TILE_D)
+    # A wide doorway with a timber lintel.
+    box(1.4, D - 0.1, 0.0, 2.6, D + 0.04, 1.5, (0.1, 0.08, 0.07))
+    for x in (1.42, 2.58):
+        beam((x, D + 0.05, 0.0), (x, D + 0.05, 1.5), 0.14, TIMBER_D)
+    beam((1.25, D + 0.05, 1.55), (2.75, D + 0.05, 1.55), 0.2, TIMBER_D)
+    window(0.8, D - 0.18, 1.1, 0.4, 0.45, '+y', shutters=None)
+    window(3.2, D - 0.18, 1.1, 0.4, 0.45, '+y', shutters=None)
+    # The crane: a mast, a jib and a rope with a block on it.
+    mx, my = W + 0.5, D - 0.5
+    beam((mx, my, 0.0), (mx, my, 3.4), 0.16, TIMBER_D)
+    beam((mx, my, 3.2), (mx - 1.6, my + 0.8, 3.0), 0.12, TIMBER)
+    beam((mx, my, 2.0), (mx - 1.2, my + 0.6, 2.95), 0.08, TIMBER)
+    beam((mx - 1.5, my + 0.75, 2.98), (mx - 1.5, my + 0.75, 1.4), 0.03, (0.75, 0.65, 0.45))
+    box(mx - 1.75, my + 0.5, 0.95, mx - 1.25, my + 1.0, 1.4, STONE_L, 0.04)
+    cyl(mx + 0.25, my, 0.6, 0.22, 0.3, TIMBER, verts=8, axis='X')
+    # Cut stone stacked, a banker with a block on it, chips.
+    for k in range(3):
+        for j in range(3 - k):
+            box(-0.95 + j * 0.42 + k * 0.21, 0.6, k * 0.32, -0.95 + j * 0.42 + k * 0.21 + 0.4, 1.0, k * 0.32 + 0.3, rng.choice((STONE_L, (0.78, 0.76, 0.72))), 0.04)
+    box(-0.9, 2.0, 0.0, -0.2, 2.5, 0.65, TIMBER, 0.02)
+    box(-0.8, 2.05, 0.65, -0.3, 2.45, 1.0, STONE_L, 0.05)
+    for k in range(8):
+        blob(-0.6 + rng.uniform(-0.5, 0.5), 2.3 + rng.uniform(-0.5, 0.6), 0.04, 0.06, 0.06, 0.04, STONE_L, lump=0.3)
+
+
+# --- batch 2 ----------------------------------------------------------------------------------------------------
+
+def lodge_base(W, D, wall_h, thatch=(THATCH, THATCH_D, THATCH_L), ridge=None, rows=4):
+    """A small log lodge on a stone footing under thatch, its door in the front: the shell of the lodges and huts."""
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.35, courses=1)
+    for y in (0.3, D - 0.3):
+        log_wall(0.3, W - 0.3, y, 0.3, wall_h, True)
+    for x in (0.3, W - 0.3):
+        log_wall(0.3, D - 0.3, x, 0.3, wall_h, False)
+    box(0.35, 0.35, 0.3, W - 0.35, D - 0.35, wall_h, LOG_D, 0.02)
+    ridge = ridge or wall_h + 1.7
+    for x, o in ((0.3, -1), (W - 0.3, 1)):
+        gable_end(x, 0.3, D - 0.3, wall_h, ridge - 0.2, col=LOG_D, window_=False, out=o)
+    gable_roof(-0.35, W + 0.35, 0.3, D - 0.3, wall_h - 0.25, ridge, 0.28, *thatch, sag=0.15, over=0.55, rows=rows, kind='thatch')
+    for i in range(10):
+        x = -0.3 + (W + 0.6) * (i + 0.5) / 10
+        blob(x, D / 2, ridge + 0.05 - 0.15 * math.sin(math.pi * (i + 0.5) / 10), (W + 0.6) / 10 * 0.66, 0.32, 0.2, thatch[1], lump=0.2)
+    door(W / 2, D - 0.15, 0.8, 1.45)
+
+
+def hunting_lodge():
+    """The hunter's lodge, 4 by 4: a log lodge under thatch with antlers over the door, hides stretched on frames,
+    a deer hanging from a rack, a chopping block and a bow on the wall."""
+    W, D = 4.0, 4.0
+    lodge_base(W, D, 2.0)
+    # Antlers over the door.
+    for o in (-1, 1):
+        beam((W / 2, D - 0.1, 1.95), (W / 2 + o * 0.35, D + 0.0, 2.35), 0.05, LOG_END)
+        beam((W / 2 + o * 0.2, D - 0.05, 2.15), (W / 2 + o * 0.25, D, 2.45), 0.04, LOG_END)
+        beam((W / 2 + o * 0.35, D, 2.35), (W / 2 + o * 0.55, D, 2.5), 0.04, LOG_END)
+    box(W / 2 - 0.1, D - 0.15, 1.85, W / 2 + 0.1, D, 2.05, LOG_END, 0.03)
+    window(1.0, D - 0.12, 1.2, 0.4, 0.4, '+y')
+    window(3.0, D - 0.12, 1.2, 0.4, 0.4, '+y')
+    # Hides on frames to the side.
+    HIDE, HIDE_D = (0.66, 0.48, 0.32), (0.52, 0.36, 0.24)
+    for k, y in enumerate((0.9, 2.4)):
+        for yy in (y - 0.5, y + 0.5):
+            beam((W + 0.45, yy, 0.0), (W + 0.45, yy, 1.5), 0.07, TIMBER)
+        beam((W + 0.45, y - 0.55, 1.45), (W + 0.45, y + 0.55, 1.45), 0.06, TIMBER)
+        beam((W + 0.45, y - 0.55, 0.3), (W + 0.45, y + 0.55, 0.3), 0.06, TIMBER)
+        prism_x([(y - 0.4, 0.4), (y + 0.42, 0.45), (y + 0.38, 1.35), (y, 1.4), (y - 0.38, 1.32)], W + 0.42, W + 0.48, HIDE if k else HIDE_D, 0.0)
+    # A rack with a deer hung from it.
+    for x in (-0.9, 0.1):
+        beam((x, D - 0.6, 0.0), (x - 0.0, D - 0.6, 1.8), 0.08, TIMBER)
+    beam((-1.0, D - 0.6, 1.8), (0.2, D - 0.6, 1.8), 0.08, TIMBER)
+    blob(-0.4, D - 0.6, 1.05, 0.18, 0.2, 0.42, (0.6, 0.42, 0.28), lump=0.15)
+    blob(-0.4, D - 0.6, 0.55, 0.1, 0.12, 0.14, (0.55, 0.38, 0.25), lump=0.15)
+    beam((-0.4, D - 0.6, 1.45), (-0.4, D - 0.6, 1.8), 0.03, (0.75, 0.65, 0.45))
+    # A chopping block, a quiver and bow on the wall, a basket of feathers.
+    cyl(0.9, D + 0.55, 0.22, 0.24, 0.44, LOG, verts=8)
+    cyl(0.9, D + 0.55, 0.45, 0.22, 0.02, LOG_END, verts=8)
+    for i in range(6):
+        a = math.pi * (0.15 + 0.7 * i / 5)
+        beam((3.3 + math.cos(a) * 0.4 - 0.4, D - 0.08, 1.3 + math.sin(a) * 0.5), (3.3 + math.cos(a + 0.4) * 0.4 - 0.4, D - 0.08, 1.3 + math.sin(a + 0.4) * 0.5), 0.04, TIMBER_D)
+    beam((2.9 - 0.05, D - 0.06, 1.42), (2.9 - 0.05, D - 0.06, 2.1), 0.01, (0.85, 0.82, 0.7))
+
+
+def forester_lodge():
+    """The forester's lodge, 4 by 4: a log lodge under mossy thatch, a nursery bed of saplings in front, a
+    wheelbarrow, a spade stuck in the ground and a stack of seedling pots."""
+    W, D = 4.0, 4.0
+    MOSS = ((0.58, 0.52, 0.30), (0.40, 0.36, 0.20), (0.56, 0.58, 0.32))
+    lodge_base(W, D, 2.0, thatch=MOSS)
+    window(1.0, D - 0.12, 1.2, 0.4, 0.4, '+y', box_=(LEAF, LEAF_D, YELLOW))
+    window(3.0, D - 0.12, 1.2, 0.4, 0.4, '+y', box_=(LEAF, LEAF_D, RED))
+    # A raised bed of saplings along the side.
+    box(W + 0.15, 0.4, 0.0, W + 0.9, D - 0.4, 0.28, LOG, 0.02)
+    box(W + 0.2, 0.45, 0.2, W + 0.85, D - 0.45, 0.3, (0.36, 0.26, 0.18), jitter=0.04)
+    for k in range(5):
+        y = 0.7 + k * (D - 1.4) / 4
+        beam((W + 0.52, y, 0.28), (W + 0.52, y, 0.7 + (k % 2) * 0.2), 0.04, TIMBER)
+        blob(W + 0.52, y, 0.8 + (k % 2) * 0.2, 0.17, 0.17, 0.2, rng.choice((LEAF, LEAF_D, (0.4, 0.62, 0.26))), lump=0.25)
+    # Pots, a barrow, a spade, a young tree by the door.
+    for k in range(4):
+        cyl(0.4 + (k % 2) * 0.3, D + 0.45 + (k // 2) * 0.3, 0.12, 0.12, 0.24, (0.66, 0.38, 0.27), verts=8, r2=0.09)
+        blob(0.4 + (k % 2) * 0.3, D + 0.45 + (k // 2) * 0.3, 0.3, 0.09, 0.09, 0.1, LEAF, lump=0.3)
+    box(-0.9, 1.2, 0.3, -0.25, 2.1, 0.62, TIMBER, 0.02, wonk=0.03)
+    cyl(-0.58, 2.25, 0.18, 0.18, 0.08, IRON, verts=10, axis='X')
+    beam((-0.8, 1.2, 0.4), (-0.85, 0.6, 0.55), 0.05, TIMBER_D)
+    beam((-0.35, 1.2, 0.4), (-0.3, 0.6, 0.55), 0.05, TIMBER_D)
+    for k in range(3):
+        blob(-0.58 + (k - 1) * 0.15, 1.65, 0.68, 0.15, 0.2, 0.08, (0.36, 0.26, 0.18), lump=0.3)
+    beam((3.4, D + 0.6, 0.0), (3.5, D + 0.6, 1.0), 0.04, TIMBER)
+    box(3.33, D + 0.56, -0.05, 3.47, D + 0.64, 0.2, IRON)
+    beam((-0.6, D + 0.3, 0.0), (-0.6, D + 0.3, 1.3), 0.08, LOG_D)
+    blob(-0.6, D + 0.3, 1.55, 0.45, 0.45, 0.5, LEAF, lump=0.25)
+
+
+def fishing_hut():
+    """The fishing hut, 4 by 4: a weathered plank hut under thatch, nets hung out to dry on poles, fish drying on a
+    rack, a rowing boat turned over on trestles, baskets and a crab pot."""
+    W, D = 4.0, 4.0
+    WEATHER, WEATHER_D = (0.60, 0.56, 0.50), (0.45, 0.42, 0.38)
+    for x in (0.3, W - 0.3):
+        for y in (0.3, D - 0.3):
+            beam((x, y, -0.2), (x, y, 0.3), 0.2, LOG_D)
+    box(0.15, 0.15, 0.25, W - 0.15, D - 0.15, 0.35, WEATHER_D, 0.02)
+    k = 0
+    for x in [0.3 + i * 0.3 for i in range(12)]:
+        box(x, 0.3, 0.35, x + 0.29, 0.36, 2.0, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+        box(x, D - 0.36, 0.35, x + 0.29, D - 0.3, 2.0, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    for y in [0.3 + i * 0.3 for i in range(12)]:
+        box(0.3, y, 0.35, 0.36, y + 0.29, 2.0, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+        box(W - 0.36, y, 0.35, W - 0.3, y + 0.29, 2.0, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    box(0.36, 0.36, 0.35, W - 0.36, D - 0.36, 1.98, WEATHER_D)
+    for x, o in ((0.3, -1), (W - 0.3, 1)):
+        prism_x([(0.3, 2.0), (D - 0.3, 2.0), (D / 2, 3.4)], x - 0.04, x + 0.04, WEATHER, 0.04)
+    gable_roof(-0.3, W + 0.3, 0.3, D - 0.3, 1.75, 3.6, 0.26, THATCH, THATCH_D, THATCH_L, sag=0.18, over=0.5, rows=4, kind='thatch')
+    for i in range(10):
+        x = -0.25 + (W + 0.5) * (i + 0.5) / 10
+        blob(x, D / 2, 3.65 - 0.15 * math.sin(math.pi * (i + 0.5) / 10), (W + 0.5) / 10 * 0.66, 0.32, 0.2, THATCH_D, lump=0.2)
+    door(W / 2, D - 0.24, 0.75, 1.4, col=WEATHER_D)
+    window(0.9, D - 0.26, 1.25, 0.4, 0.35, '+y', shutters=None)
+    # A net on poles, sagging, with floats.
+    NET = (0.62, 0.58, 0.48)
+    for y in (0.4, 2.2):
+        beam((W + 0.55, y, 0.0), (W + 0.55, y, 1.6), 0.07, TIMBER)
+    for k in range(5):
+        z = 0.5 + k * 0.25
+        beam((W + 0.55, 0.45, z + 0.25), (W + 0.55, 1.3, z - 0.05), 0.015, NET)
+        beam((W + 0.55, 1.3, z - 0.05), (W + 0.55, 2.15, z + 0.25), 0.015, NET)
+    for k in range(7):
+        y = 0.5 + k * 0.27
+        beam((W + 0.55, y, 1.55), (W + 0.55, y, 0.5 + abs(y - 1.3) * 0.3), 0.015, NET)
+    for y in (0.7, 1.3, 1.9):
+        blob(W + 0.55, y, 1.56, 0.07, 0.07, 0.07, RED, lump=0.1)
+    # Fish drying on a rack.
+    for x in (0.2, 1.6):
+        beam((x, D + 0.55, 0.0), (x, D + 0.55, 1.3), 0.06, TIMBER)
+    beam((0.1, D + 0.55, 1.3), (1.7, D + 0.55, 1.3), 0.05, TIMBER)
+    for k in range(5):
+        x = 0.4 + k * 0.27
+        blob(x, D + 0.55, 1.05, 0.06, 0.04, 0.18, (0.62, 0.66, 0.68), lump=0.1)
+        prism([(x - 0.07, 0.85), (x + 0.07, 0.85), (x, 0.92)], D + 0.54, D + 0.56, (0.5, 0.54, 0.56), 0.0)
+    # A boat turned over on trestles, baskets, a crab pot.
+    for y in (0.8, 2.6):
+        beam((-0.9, y, 0.0), (-0.9, y, 0.5), 0.06, TIMBER)
+    blob(-0.9, 1.7, 0.62, 0.42, 1.25, 0.25, (0.48, 0.32, 0.2), seg=8, lump=0.03)
+    box(-1.33, 0.6, 0.48, -0.47, 2.8, 0.55, (0.3, 0.42, 0.5), 0.02)
+    for (x, y) in ((2.9, D + 0.5), (3.4, D + 0.45)):
+        cyl(x, y, 0.15, 0.2, 0.3, (0.75, 0.6, 0.38), verts=8, r2=0.17)
+        blob(x, y, 0.3, 0.13, 0.13, 0.06, (0.62, 0.66, 0.68), lump=0.3)
+    cyl(3.0, D + 1.0, 0.2, 0.22, 0.4, (0.5, 0.38, 0.25), verts=8, r2=0.18)
+
+
+def quarry():
+    """The quarry's lodge, 5 by 5: a low stone hut under thatch, a timber hoist over a pit of cut faces, blocks
+    stacked and on a sledge, picks and a wedge, rubble about."""
+    W, D = 5.0, 5.0
+    stone_wall(0.25, 1.5, 2.9, D - 0.25, 0.0, 1.55)
+    for x, o in ((0.25, -1), (2.9, 1)):
+        prism_x([(1.5, 1.55), (D - 0.25, 1.55), ((1.5 + D - 0.25) / 2, 2.6)], x - 0.05, x + 0.05, STONE, 0.04)
+    gable_roof(-0.1, 3.25, 1.5, D - 0.25, 1.35, 2.8, 0.26, THATCH, THATCH_D, THATCH_L, sag=0.12, over=0.45, rows=4, kind='thatch')
+    door(1.55, D - 0.2, 0.75, 1.3)
+    window(2.4, D - 0.2, 0.95, 0.35, 0.35, '+y', shutters=None)
+    # A pit of cut faces in the back corner, a hoist over it.
+    px0, py0, px1, py1 = 3.1, 0.3, W - 0.2, 2.2
+    for k in range(3):
+        box(px0 + k * 0.15, py0 + k * 0.15, -0.6 + k * 0.2, px1 - k * 0.15, py1 - k * 0.15, -0.4 + k * 0.2 + 0.02,
+            rng.choice((STONE_L, (0.78, 0.76, 0.72))), 0.03)
+    for x in (px0 + 0.1, px1 - 0.1):
+        beam((x, (py0 + py1) / 2 - 0.6, 0.0), ((px0 + px1) / 2, (py0 + py1) / 2, 2.4), 0.11, TIMBER_D)
+        beam((x, (py0 + py1) / 2 + 0.6, 0.0), ((px0 + px1) / 2, (py0 + py1) / 2, 2.4), 0.11, TIMBER_D)
+    cyl((px0 + px1) / 2, (py0 + py1) / 2, 2.3, 0.12, 0.2, IRON, verts=8, axis='Y')
+    beam(((px0 + px1) / 2, (py0 + py1) / 2, 2.25), ((px0 + px1) / 2, (py0 + py1) / 2, 0.75), 0.03, (0.75, 0.65, 0.45))
+    box((px0 + px1) / 2 - 0.25, (py0 + py1) / 2 - 0.25, 0.3, (px0 + px1) / 2 + 0.25, (py0 + py1) / 2 + 0.25, 0.72, STONE_L, 0.05)
+    # Blocks stacked, a sledge with a block, picks, rubble.
+    for k in range(2):
+        for j in range(3 - k):
+            box(3.2 + j * 0.5 + k * 0.25, 3.0, k * 0.4, 3.2 + j * 0.5 + k * 0.25 + 0.46, 3.5, k * 0.4 + 0.38, rng.choice((STONE_L, (0.78, 0.76, 0.72))), 0.05)
+    for y in (3.9, 4.4):
+        beam((3.2, y, 0.06), (4.7, y, 0.06), 0.1, TIMBER)
+    box(3.5, 3.85, 0.12, 4.3, 4.45, 0.62, STONE_L, 0.05)
+    beam((4.7, 4.15, 0.08), (5.3, 4.15, 0.3), 0.04, (0.75, 0.65, 0.45))
+    for (x, y, a) in ((0.4, 0.6, 0.3), (0.9, 0.5, -0.2)):
+        beam((x, y, 0.0), (x + a, y + 0.1, 1.0), 0.05, TIMBER)
+        beam((x + a - 0.22, y + 0.1, 0.95), (x + a + 0.22, y + 0.1, 1.05), 0.06, IRON)
+    for k in range(14):
+        blob(rng.uniform(0.2, 3.0), rng.uniform(0.2, 1.3), 0.05, 0.1, 0.1, 0.07, rng.choice((STONE, STONE_L)), lump=0.35)
+
+
+def mine():
+    """The mine's head, 5 by 5: a stone pithead with a timbered adit mouth into the hill, a headframe with its wheel
+    over the shaft, a plank roof, ore carts on rails, a lamp and a smithy chimney at the back."""
+    W, D = 5.0, 5.0
+    stone_wall(0.2, 0.2, W - 0.2, 2.6, 0.0, 2.3)
+    PLANK, PLANK_D = (0.56, 0.40, 0.25), (0.44, 0.30, 0.18)
+    since = len(parts)
+    prism([(0.0, 2.15), (W, 2.15), (W, 2.55), (0.0, 2.55)], 0.0, 1.4, PLANK_D, 0.02)
+    for k in range(int(W / 0.4)):
+        box(k * 0.4 + 0.02, 0.0, 2.55, k * 0.4 + 0.38, 1.45, 2.63, rng.choice((PLANK, PLANK_D)), jitter=0.05)
+    prism([(0.0, 2.55), (W, 2.55), (W, 2.15), (0.0, 2.15)], 1.4, 2.8, PLANK, 0.02)
+    for k in range(int(W / 0.4)):
+        box(k * 0.4 + 0.02, 1.4, 2.6, k * 0.4 + 0.38, 2.8, 2.68, rng.choice((PLANK, PLANK_D)), jitter=0.05)
+    chimney(W - 0.55, 0.55, 2.0, 4.0)
+    # The adit: a dark mouth framed in heavy timbers in the front wall of the pithead.
+    box(1.4, 2.55, 0.0, 2.6, 2.7, 1.55, (0.06, 0.05, 0.05))
+    for x in (1.3, 2.7):
+        beam((x, 2.7, 0.0), (x, 2.7, 1.7), 0.22, TIMBER_D)
+    beam((1.1, 2.7, 1.7), (2.9, 2.7, 1.7), 0.24, TIMBER_D)
+    box(1.75, 2.75, 1.9, 2.25, 2.8, 2.15, TIMBER, 0.02)
+    # Rails out of the mouth and an ore cart on them.
+    for x in (1.75, 2.25):
+        beam((x, 2.6, 0.04), (x, D + 0.6, 0.04), 0.04, IRON)
+    for k in range(7):
+        box(1.55, 2.8 + k * 0.4, 0.0, 2.45, 2.92 + k * 0.4, 0.03, TIMBER)
+    box(1.62, 3.6, 0.15, 2.38, 4.4, 0.6, TIMBER, 0.03)
+    for zz in (0.25, 0.55):
+        box(1.6, 3.58, zz, 2.4, 4.42, zz + 0.05, IRON)
+    for k in range(5):
+        blob(1.8 + (k % 3) * 0.2, 3.8 + (k // 3) * 0.35, 0.65, 0.13, 0.13, 0.1, rng.choice(((0.55, 0.36, 0.3), (0.42, 0.32, 0.3))), lump=0.3)
+    for x in (1.68, 2.32):
+        for y in (3.75, 4.25):
+            cyl(x, y, 0.12, 0.1, 0.04, IRON, verts=8, axis='X')
+    # The headframe with its wheel over the shaft beside the pithead.
+    hx, hy = 3.9, 3.8
+    for dx in (-0.55, 0.55):
+        beam((hx + dx, hy - 0.5, 0.0), (hx + dx * 0.3, hy, 3.1), 0.12, TIMBER_D)
+        beam((hx + dx, hy + 0.5, 0.0), (hx + dx * 0.3, hy, 3.1), 0.12, TIMBER_D)
+    beam((hx - 0.5, hy, 1.4), (hx + 0.5, hy, 1.4), 0.08, TIMBER)
+    cyl(hx, hy, 3.1, 0.45, 0.08, TIMBER, verts=12, axis='X')
+    cyl(hx, hy, 3.1, 0.35, 0.1, (0.15, 0.12, 0.1), verts=12, axis='X')
+    for i in range(4):
+        a = math.pi * i / 4
+        beam((hx, hy + math.cos(a) * 0.38, 3.1 + math.sin(a) * 0.38), (hx, hy - math.cos(a) * 0.38, 3.1 - math.sin(a) * 0.38), 0.05, TIMBER)
+    box(hx - 0.5, hy - 0.5, 0.0, hx + 0.5, hy + 0.5, 0.2, STONE_D, 0.04)
+    box(hx - 0.35, hy - 0.35, 0.15, hx + 0.35, hy + 0.35, 0.22, (0.05, 0.04, 0.04))
+    beam((hx, hy + 0.35, 3.1), (hx, hy + 0.35, 0.4), 0.025, (0.75, 0.65, 0.45))
+    # A lamp by the mouth, a heap of spoil, a barrel.
+    beam((0.9, 2.75, 1.6), (0.9, 3.0, 1.6), 0.04, IRON)
+    box(0.82, 2.93, 1.3, 0.98, 3.09, 1.55, GLASS)
+    for k in range(10):
+        blob(rng.uniform(-0.6, 0.6), rng.uniform(3.2, 4.6), 0.1, 0.22, 0.22, 0.18, rng.choice((STONE_D, (0.4, 0.33, 0.28))), lump=0.35)
+    barrel(W - 0.2, D - 0.2)
+
+
+def siege_workshop():
+    """The siege workshop, 6 by 6: a big open-fronted timber shed under thatch on a stone footing, a catapult
+    half-built on the floor, a great wheel against the wall, beams on trestles, a rope coil and a winch."""
+    W, D = 6.0, 6.0
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.35, courses=1)
+    box(0.2, 0.2, 0.3, W - 0.2, D - 0.2, 0.36, (0.6, 0.46, 0.3), jitter=0.02)
+    for k in range(int((W - 0.6) / 0.32)):
+        box(0.3 + k * 0.32, 0.25, 0.36, 0.3 + k * 0.32 + 0.3, 0.33, 2.9, rng.choice((TIMBER, LOG_D, LOG)), jitter=0.04)
+    for x in (0.3, W - 0.3):
+        for k in range(int((D - 0.6) / 0.32)):
+            box(x - 0.04, 0.3 + k * 0.32, 0.36, x + 0.04, 0.3 + k * 0.32 + 0.3, 2.9, rng.choice((TIMBER, LOG_D, LOG)), jitter=0.04)
+    for x in (0.3, W / 3, 2 * W / 3, W - 0.3):
+        beam((x, D - 0.25, 0.36), (x, D - 0.25, 2.95), 0.24, TIMBER_D)
+        beam((x, 0.3, 0.36), (x, 0.3, 2.95), 0.2, TIMBER_D)
+    beam((0.15, D - 0.25, 2.9), (W - 0.15, D - 0.25, 2.9), 0.24, TIMBER_D)
+    for x in (W / 3, 2 * W / 3):
+        beam((x - 0.6, D - 0.25, 2.85), (x, D - 0.25, 2.3), 0.1, TIMBER)
+        beam((x + 0.6, D - 0.25, 2.85), (x, D - 0.25, 2.3), 0.1, TIMBER)
+    for x, o in ((0.3, -1), (W - 0.3, 1)):
+        gable_end(x, 0.3, D - 0.3, 2.95, 5.2, col=LOG_D, window_=False, out=o)
+    gable_roof(-0.35, W + 0.35, 0.3, D - 0.3, 2.7, 5.45, 0.3, THATCH, THATCH_D, THATCH_L, sag=0.18, over=0.6, rows=6, kind='thatch')
+    for i in range(14):
+        x = -0.3 + (W + 0.6) * (i + 0.5) / 14
+        blob(x, D / 2, 5.5 - 0.2 * math.sin(math.pi * (i + 0.5) / 14), (W + 0.6) / 14 * 0.66, 0.36, 0.22, THATCH_D, lump=0.2)
+    for x in (1.2, W - 1.2):
+        banner(x, D - 0.1, 2.75, 0.5, 1.0)
+    # A catapult half built on the floor.
+    cx, cy = W / 2, D / 2 + 0.3
+    for x in (cx - 0.55, cx + 0.55):
+        beam((x, cy - 1.0, 0.55), (x, cy + 1.0, 0.55), 0.16, LOG)
+        beam((x, cy - 0.3, 0.55), (x, cy + 0.1, 1.6), 0.12, LOG)
+        beam((x, cy + 0.5, 0.55), (x, cy + 0.1, 1.6), 0.12, LOG)
+        for y in (cy - 0.75, cy + 0.75):
+            cyl(x + (0.12 if x > cx else -0.12), y, 0.5, 0.2, 0.08, TIMBER_D, verts=10, axis='X')
+    beam((cx - 0.6, cy + 0.1, 1.55), (cx + 0.6, cy + 0.1, 1.55), 0.1, LOG)
+    beam((cx, cy - 0.9, 0.6), (cx, cy + 0.15, 1.5), 0.1, LOG_D)
+    cyl(cx, cy - 0.95, 0.65, 0.2, 0.1, TIMBER_D, verts=8, r2=0.24)
+    # A great wheel against the side wall, beams on trestles, a rope coil, a winch.
+    cyl(0.55, 1.4, 0.75, 0.72, 0.12, TIMBER, verts=14, axis='X')
+    cyl(0.55, 1.4, 0.75, 0.6, 0.14, (0.2, 0.15, 0.1), verts=14, axis='X')
+    for i in range(4):
+        a = math.pi * i / 4
+        beam((0.55, 1.4 + math.cos(a) * 0.6, 0.75 + math.sin(a) * 0.6), (0.55, 1.4 - math.cos(a) * 0.6, 0.75 - math.sin(a) * 0.6), 0.06, TIMBER)
+    cyl(0.55, 1.4, 0.75, 0.73, 0.06, IRON, verts=14, axis='X')
+    for y in (D + 0.4, D + 1.2):
+        beam((W - 2.0, y, 0.0), (W - 1.8, y, 0.5), 0.06, TIMBER)
+        beam((W - 0.4, y, 0.0), (W - 0.6, y, 0.5), 0.06, TIMBER)
+    box(W - 2.3, D + 0.6, 0.5, W - 0.1, D + 0.95, 0.75, LOG, 0.03)
+    cyl(1.0, D + 0.6, 0.12, 0.3, 0.24, (0.72, 0.62, 0.42), verts=12, r2=0.28)
+    cyl(1.0, D + 0.6, 0.25, 0.14, 0.03, (0.3, 0.24, 0.16), verts=10)
+    box(W - 0.9, 0.5, 0.36, W - 0.5, 1.5, 0.9, TIMBER, 0.02)
+    cyl(W - 0.7, 1.0, 1.0, 0.16, 1.0, LOG, verts=8, axis='Y')
+
+
+def field_hospital():
+    """The field hospital, 4 by 4: a long canvas tent on poles, its front flaps tied back, a red cross banner, cots
+    inside, a herb drying rack, a water barrel and bandages hung on a line."""
+    W, D = 4.0, 4.0
+    CANVAS, CANVAS_D = (0.88, 0.85, 0.76), (0.74, 0.70, 0.60)
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.3, courses=1)
+    box(0.2, 0.2, 0.28, W - 0.2, D - 0.2, 0.32, (0.62, 0.48, 0.32), jitter=0.02)
+    # The tent: a ridge pole on two uprights, canvas falling to low side walls, ridged along its seams.
+    for y in (0.4, D - 0.4):
+        beam((W / 2, y, 0.3), (W / 2, y, 2.9), 0.1, TIMBER_D)
+    beam((W / 2, 0.2, 2.9), (W / 2, D - 0.2, 2.9), 0.09, TIMBER_D)
+    for side in (-1, 1):
+        xe = W / 2 + side * 1.85
+        for k in range(6):
+            y0, y1 = 0.3 + k * (D - 0.6) / 6, 0.3 + (k + 1) * (D - 0.6) / 6
+            c = CANVAS if k % 2 == 0 else CANVAS_D
+            pts = [(W / 2, 2.95), (xe, 1.15), (xe + side * 0.04, 1.15), (W / 2, 3.0)]
+            if side < 0:
+                prism([(p[0], p[1]) for p in pts][::-1], y0, y1, c, 0.02)
+            else:
+                prism(pts, y0, y1, c, 0.02)
+            box(min(xe, xe + side * 0.05), y0, 0.3, max(xe, xe + side * 0.05), y1, 1.17, c, jitter=0.03)
+        for y in (0.3, D - 0.3):
+            beam((xe + side * 0.7, y, 0.0), (xe - side * 0.05, y, 1.15), 0.02, (0.75, 0.65, 0.45))
+            box(xe + side * 0.7 - 0.04, y - 0.04, -0.05, xe + side * 0.7 + 0.04, y + 0.04, 0.12, TIMBER)
+    # The back end closed, the front's flaps tied back.
+    prism([(W / 2 - 1.85, 1.17), (W / 2 + 1.85, 1.17), (W / 2, 2.95)], 0.25, 0.32, CANVAS_D, 0.02)
+    box(W / 2 - 1.85, 0.25, 0.3, W / 2 + 1.85, 0.32, 1.17, CANVAS_D, jitter=0.02)
+    for side in (-1, 1):
+        prism([(W / 2 + side * 0.5, 2.6), (W / 2 + side * 1.85, 1.17), (W / 2 + side * 1.85, 0.3), (W / 2 + side * 1.2, 0.3)] if side > 0 else
+              [(W / 2 + side * 1.2, 0.3), (W / 2 + side * 1.85, 0.3), (W / 2 + side * 1.85, 1.17), (W / 2 + side * 0.5, 2.6)], D - 0.32, D - 0.25, CANVAS, 0.02)
+    box(W / 2 - 0.9, D - 0.35, 0.3, W / 2 + 0.9, D - 0.34, 2.0, (0.2, 0.16, 0.12))
+    # A red cross banner on a pole in front.
+    beam((W - 0.2, D + 0.6, 0.0), (W - 0.2, D + 0.6, 2.6), 0.06, TIMBER_D)
+    box(W - 0.95, D + 0.58, 1.6, W - 0.22, D + 0.62, 2.5, CANVAS)
+    box(W - 0.67, D + 0.56, 1.7, W - 0.5, D + 0.64, 2.4, RED)
+    box(W - 0.88, D + 0.56, 1.97, W - 0.29, D + 0.64, 2.13, RED)
+    # Cots inside, seen through the front.
+    for x in (1.0, 3.0):
+        box(x - 0.3, 1.0, 0.5, x + 0.3, 2.9, 0.62, CANVAS, 0.02)
+        for (xx, yy) in ((x - 0.28, 1.05), (x + 0.28, 1.05), (x - 0.28, 2.85), (x + 0.28, 2.85)):
+            beam((xx, yy, 0.32), (xx, yy, 0.55), 0.04, TIMBER)
+        blob(x, 1.25, 0.7, 0.22, 0.15, 0.08, (0.95, 0.95, 0.92), lump=0.1)
+    # A rack of drying herbs, a barrel, a line of bandages.
+    for x in (-0.7, 0.2):
+        beam((x, D + 0.5, 0.0), (x, D + 0.5, 1.4), 0.05, TIMBER)
+    beam((-0.8, D + 0.5, 1.4), (0.3, D + 0.5, 1.4), 0.05, TIMBER)
+    for k in range(5):
+        blob(-0.55 + k * 0.17, D + 0.5, 1.2, 0.06, 0.05, 0.16, rng.choice((LEAF, LEAF_D, (0.55, 0.6, 0.3))), lump=0.3)
+    barrel(-0.4, 1.5)
+    beam((-0.6, 2.4, 1.5), (-0.6, 3.6, 1.5), 0.015, (0.75, 0.65, 0.45))
+    for y in (2.6, 3.0, 3.35):
+        box(-0.62, y - 0.08, 1.05, -0.58, y + 0.08, 1.5, (0.95, 0.95, 0.92))
+    for y in (2.4, 3.6):
+        beam((-0.6, y, 0.0), (-0.6, y, 1.55), 0.05, TIMBER)
+
+
+def listening_post():
+    """The listening post, 2 by 2: a squat stone drum half sunk in the ground under a little conical thatch, a big
+    brass ear trumpet laid to the earth, a bench and a horn on a peg."""
+    W, D = 2.0, 2.0
+    BRASS = (0.78, 0.6, 0.3)
+    z = 0.0
+    for k in range(4):
+        cyl(W / 2, D / 2, z + 0.25, 0.92 - k * 0.02, 0.5, rng.choice((STONE, STONE_L, STONE_D)), verts=10)
+        z += 0.48
+    cyl(W / 2, D / 2, z + 0.03, 0.98, 0.1, TIMBER_D, verts=10)
+    # A cone of thatch in rings.
+    for k in range(5):
+        r = 1.2 - k * 0.24
+        cyl(W / 2, D / 2, z + 0.15 + k * 0.28, r, 0.35, rng.choice((THATCH, THATCH_D, THATCH_L)), verts=12, r2=max(0.05, r - 0.28))
+    blob(W / 2, D / 2, z + 1.55, 0.12, 0.12, 0.15, THATCH_D, lump=0.2)
+    door(W / 2, D - 0.12, 0.55, 1.2)
+    # A brass ear trumpet on a stand, its bell laid to the ground.
+    beam((W + 0.25, 1.0, 0.0), (W + 0.25, 1.0, 0.8), 0.05, TIMBER)
+    for k in range(6):
+        t = k / 5
+        cyl(W + 0.25 + t * 0.45, 1.0, 0.8 - t * 0.7, 0.05 + t * t * 0.3, 0.12, BRASS, verts=10, r2=0.05 + (t + 0.2) ** 2 * 0.3)
+    beam((W + 0.25, 1.0, 0.85), (W - 0.05, 1.0, 1.0), 0.04, BRASS)
+    # A bench and a horn on a peg.
+    box(-0.6, 0.5, 0.35, -0.3, 1.5, 0.42, TIMBER, 0.02)
+    for y in (0.6, 1.4):
+        box(-0.55, y - 0.04, 0.0, -0.35, y + 0.04, 0.35, TIMBER_D)
+    beam((0.15, D - 0.05, 1.2), (0.15, D + 0.08, 1.2), 0.03, TIMBER)
+    for k in range(4):
+        t = k / 3
+        cyl(0.15 + t * 0.2, D + 0.1, 1.05 + t * 0.1, 0.03 + t * 0.06, 0.08, (0.9, 0.85, 0.7), verts=8)
+
+
+def dock():
+    """The dock, 5 by 4: a boathouse of tarred planks under thatch, its back on piles at the water, a jetty out
+    in front, a ship's hull on the slip, coils of rope, a capstan and an anchor."""
+    W, D = 5.0, 4.0
+    TAR, TAR_D = (0.33, 0.27, 0.22), (0.24, 0.19, 0.16)
+    for x in (0.25, W / 2, W - 0.25):
+        for y in (0.25, D - 0.25):
+            beam((x, y, -0.6), (x, y, 0.35), 0.2, LOG_D)
+    box(0.1, 0.1, 0.25, W - 0.1, D - 0.1, 0.35, TIMBER, 0.02)
+    for k in range(int((W - 0.4) / 0.35)):
+        box(0.2 + k * 0.35, 0.16, 0.35, 0.2 + k * 0.35 + 0.34, 0.22, 2.6, rng.choice((TAR, TAR_D)), jitter=0.04)
+    for x in (0.2, W - 0.2):
+        for k in range(int((D - 0.4) / 0.35)):
+            box(x - 0.03, 0.2 + k * 0.35, 0.35, x + 0.03, 0.2 + k * 0.35 + 0.34, 2.6, rng.choice((TAR, TAR_D)), jitter=0.04)
+    for x in (0.2, W - 0.2):
+        beam((x, D - 0.2, 0.35), (x, D - 0.2, 2.65), 0.2, TIMBER_D)
+    beam((0.1, D - 0.2, 2.6), (W - 0.1, D - 0.2, 2.6), 0.22, TIMBER_D)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        gable_end(x, 0.2, D - 0.2, 2.65, 4.3, col=TAR, window_=False, out=o)
+    gable_roof(-0.3, W + 0.3, 0.2, D - 0.2, 2.4, 4.55, 0.28, THATCH, THATCH_D, THATCH_L, sag=0.15, over=0.5, rows=5, kind='thatch')
+    for i in range(12):
+        x = -0.25 + (W + 0.5) * (i + 0.5) / 12
+        blob(x, D / 2, 4.6 - 0.15 * math.sin(math.pi * (i + 0.5) / 12), (W + 0.5) / 12 * 0.66, 0.32, 0.2, THATCH_D, lump=0.2)
+    banner(W / 2, D - 0.05, 2.45, 0.7, 0.9)
+    # A hull on the slip inside, seen through the open front.
+    blob(W / 2, D / 2, 0.75, 0.75, 1.5, 0.45, (0.5, 0.34, 0.2), seg=8, lump=0.03)
+    box(W / 2 - 0.7, D / 2 - 1.45, 0.75, W / 2 + 0.7, D / 2 + 1.45, 1.22, (0.2, 0.16, 0.12))
+    for k in range(5):
+        y = D / 2 - 1.1 + k * 0.55
+        beam((W / 2 - 0.7, y, 1.2), (W / 2 + 0.7, y, 1.2), 0.05, LOG_D)
+    beam((W / 2, D / 2 + 1.5, 0.7), (W / 2, D / 2 + 1.75, 1.35), 0.12, LOG_D)
+    # A capstan, rope coils, an anchor, barrels out front.
+    cyl(0.6, D + 0.5, 0.35, 0.2, 0.7, TIMBER, verts=8)
+    cyl(0.6, D + 0.5, 0.72, 0.26, 0.08, TIMBER_D, verts=8)
+    for i in range(4):
+        a = math.pi * i / 4
+        beam((0.6 + math.cos(a) * 0.55, D + 0.5 + math.sin(a) * 0.55, 0.62), (0.6 - math.cos(a) * 0.55, D + 0.5 - math.sin(a) * 0.55, 0.62), 0.04, TIMBER_D)
+    for (x, y) in ((W - 0.6, D + 0.45), (W - 1.15, D + 0.5)):
+        cyl(x, y, 0.1, 0.25, 0.2, (0.72, 0.62, 0.42), verts=12, r2=0.23)
+        cyl(x, y, 0.21, 0.11, 0.03, (0.3, 0.24, 0.16), verts=10)
+    beam((W + 0.4, 1.3, 0.05), (W + 0.4, 1.3, 1.0), 0.08, IRON)
+    beam((W + 0.4, 0.9, 0.25), (W + 0.4, 1.7, 0.25), 0.07, IRON)
+    for o in (-1, 1):
+        beam((W + 0.4, 1.3 + o * 0.4, 0.25), (W + 0.4, 1.3 + o * 0.5, 0.45), 0.07, IRON)
+    cyl(W + 0.4, 1.3, 1.05, 0.1, 0.04, IRON, verts=8, axis='X')
+    barrel(-0.35, 1.0)
+    barrel(-0.35, 1.6)
+
+
+# --- batch 3 ----------------------------------------------------------------------------------------------------
+
+def merlons(x0, y0, x1, y1, z, h=0.45, w=0.45, gap=0.4, t=0.35, col=STONE):
+    """A crenellated parapet round the top of a stone block x0..x1 by y0..y1 at height z."""
+    for (a, b, fixed, along_x) in ((x0, x1, y0, True), (x0, x1, y1, True), (y0, y1, x0, False), (y0, y1, x1, False)):
+        box(*(((a, fixed - t / 2, z, b, fixed + t / 2, z + 0.25) if along_x else (fixed - t / 2, a, z, fixed + t / 2, b, z + 0.25))), STONE_L, 0.04)
+        n = max(1, int((b - a) / (w + gap)))
+        for k in range(n + 1):
+            u = a + k * (b - a - w) / n
+            if along_x:
+                box(u, fixed - t / 2, z + 0.25, u + w, fixed + t / 2, z + 0.25 + h, rng.choice((col, STONE_L)), 0.05)
+            else:
+                box(fixed - t / 2, u, z + 0.25, fixed + t / 2, u + w, z + 0.25 + h, rng.choice((col, STONE_L)), 0.05)
+
+
+def arch_window(x, y, z, w, h, facing):
+    """A tall arched window in a stone wall: dark glass under a round head, a stone surround."""
+    d = {'+y': 1, '-y': -1}[facing]
+    pts = [(x - w / 2, z - h / 2), (x + w / 2, z - h / 2), (x + w / 2, z + h / 2 - w / 2)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((x + math.cos(a) * w / 2, z + h / 2 - w / 2 + math.sin(a) * w / 2))
+    pts.append((x - w / 2, z + h / 2 - w / 2))
+    if d > 0:
+        prism(pts, y - 0.02, y + 0.03, GLASS, 0.0)
+    else:
+        prism(pts[::-1], y - 0.03, y + 0.02, GLASS, 0.0)
+    for i in range(7):
+        a = math.pi * i / 6
+        cx, cz = x + math.cos(a) * (w / 2 + 0.08), z + h / 2 - w / 2 + math.sin(a) * (w / 2 + 0.08)
+        box(cx - 0.08, y - 0.03 if d > 0 else y - 0.1, cz - 0.08, cx + 0.08, y + 0.1 if d > 0 else y + 0.03, cz + 0.08, STONE_L, 0.03)
+    box(x - w / 2 - 0.1, min(y, y + d * 0.15), z - h / 2 - 0.12, x + w / 2 + 0.1, max(y, y + d * 0.15), z - h / 2, STONE_L, 0.03)
+    beam((x, y + d * 0.03, z - h / 2), (x, y + d * 0.03, z + h / 2 - 0.05), 0.04, IRON)
+
+
+def great_hall():
+    """The great hall, 9 by 9: a long timbered hall on a tall stone floor under red tiles, a round stone tower
+    with a conical slate roof at one corner, a gabled porch, tall windows, chimneys, banners and a flag."""
+    W, D = 9.0, 9.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 2.8)
+    box(0.0, 0.0, 2.7, W, D, 2.9, STONE_L, 0.04)
+    wall_box(0.1, 0.1, W - 0.1, D - 0.1, 2.9, 5.95, PLASTER, lean=0.01)
+    frame(0.1, 0.1, W - 0.1, D - 0.1, 2.9, 5.95, posts=(1.8, 3.6, 5.4, 7.2), rail=4.4)
+    for x, o in ((0.12, -1), (W - 0.12, 1)):
+        gable_end(x, 0.15, D - 0.15, 5.95, 10.0, out=o)
+    gable_roof(-0.4, W + 0.4, 0.1, D - 0.1, 5.7, 10.4, 0.28, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.08, over=0.65, rows=10,
+               lumpy=False, kind='tile')
+    beam((-0.45, D / 2, 10.42), (W + 0.45, D / 2, 10.42), 0.24, TILE_D)
+    for x in (1.0, 3.0, 6.0, 8.0):
+        arch_window(x, D - 0.17, 1.4, 0.55, 1.4, '+y')
+        arch_window(x, 0.17, 1.4, 0.55, 1.4, '-y')
+    for x in (1.8, 3.6, 5.4, 7.2):
+        window(x - 0.9, D + 0.02, 4.4, 0.55, 0.8, '+y')
+        window(x - 0.9, -0.02, 4.4, 0.55, 0.8, '-y')
+    for y in (2.0, 4.5, 7.0):
+        window(W + 0.02, y, 4.4, 0.55, 0.8, '+x')
+        window(-0.02, y, 4.4, 0.55, 0.8, '-x')
+    # A round tower at the front left corner.
+    tx, ty = 0.9, D - 0.9
+    z = 0.0
+    for k in range(13):
+        cyl(tx, ty, z + 0.3, 1.3, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=12)
+        z += 0.58
+    cyl(tx, ty, z + 0.1, 1.42, 0.2, STONE_L, verts=12)
+    for k in range(6):
+        r = 1.6 - k * 0.27
+        cyl(tx, ty, z + 0.3 + k * 0.5, r, 0.55, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.3))
+    flag(tx, ty, z + 3.3, 1.4)
+    for zz in (2.0, 4.3, 6.4):
+        window(tx, ty + 1.3, zz, 0.3, 0.55, '+y', shutters=None)
+    # The porch and door.
+    px = W / 2
+    stone_wall(px - 1.3, D - 0.3, px + 1.3, D + 1.3, 0.0, 2.6, quoins=False)
+    box(px - 0.75, D + 1.25, 0.0, px + 0.75, D + 1.36, 2.0, (0.08, 0.06, 0.05))
+    door(px, D + 1.32, 1.3, 1.95)
+    since = len(parts)
+    gable_roof(D - 0.6, D + 1.65, px - 1.4, px + 1.4, 2.4, 4.1, 0.22, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.0, over=0.35,
+               rows=4, lumpy=False, kind='tile')
+    swap_xy(since)
+    prism([(px - 1.3, 2.6), (px + 1.3, 2.6), (px, 3.9)], D + 1.25, D + 1.33, STONE, 0.03)
+    cyl(px, D + 1.36, 3.15, 0.3, 0.05, GOLD, verts=10, axis='Y')
+    for x in (px - 2.0, px + 2.0):
+        banner(x, D + 0.02, 5.6, 0.7, 2.2)
+    chimney(W - 0.55, 0.55, 3.0, 11.6)
+    chimney(W - 3.0, 0.55, 3.0, 11.0)
+    for x in (px - 1.9, px + 1.9):
+        cyl(x, D + 1.6, 0.4, 0.3, 0.8, STONE, verts=8, r2=0.36)
+        blob(x, D + 1.6, 0.95, 0.35, 0.35, 0.3, LEAF, lump=0.25)
+
+
+def warehouse():
+    """The warehouse, 7 by 7: a big barn of weathered planks on a stone footing under a tile roof, a loft door with
+    a hoist beam, a wide double door, a loading platform with sacks, crates and barrels."""
+    W, D = 7.0, 7.0
+    WEATHER, WEATHER_D = (0.60, 0.56, 0.50), (0.45, 0.42, 0.38)
+    stone_wall(0.15, 0.15, W - 0.15, D - 0.15, 0.0, 0.9, quoins=False)
+    for k in range(int((W - 0.4) / 0.33)):
+        x = 0.2 + k * 0.33
+        for y in (0.2, D - 0.26):
+            box(x, y, 0.9, x + 0.32, y + 0.06, 3.95, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    for k in range(int((D - 0.4) / 0.33)):
+        y = 0.2 + k * 0.33
+        for x in (0.2, W - 0.26):
+            box(x, y, 0.9, x + 0.06, y + 0.32, 3.95, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    box(0.26, 0.26, 0.9, W - 0.26, D - 0.26, 3.9, WEATHER_D)
+    frame(0.18, 0.18, W - 0.18, D - 0.18, 0.9, 3.95, posts=(W / 2,), braces=True, rail=2.4)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        prism_x([(0.2, 3.95), (D - 0.2, 3.95), (D / 2, 7.1)], x - 0.04, x + 0.04, WEATHER, 0.04)
+    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 3.7, 7.5, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.1, over=0.55, rows=8,
+               lumpy=False, kind='tile')
+    beam((-0.4, D / 2, 7.52), (W + 0.4, D / 2, 7.52), 0.22, TILE_D)
+    # A wide double door and a loft door with a hoist beam over it.
+    for x0, x1 in ((W / 2 - 1.1, W / 2), (W / 2, W / 2 + 1.1)):
+        box(x0 + 0.02, D - 0.2, 0.9, x1 - 0.02, D - 0.1, 3.0, DOOR, 0.02, jitter=0.03)
+        beam((x0 + 0.05, D - 0.07, 1.0), (x1 - 0.05, D - 0.07, 2.9), 0.08, TIMBER_D)
+    beam((W / 2 - 1.2, D - 0.05, 3.05), (W / 2 + 1.2, D - 0.05, 3.05), 0.16, TIMBER_D)
+    box(W / 2 - 0.5, D - 0.22, 3.3, W / 2 + 0.5, D - 0.12, 4.5, DOOR, 0.02)
+    beam((W / 2, D - 0.3, 4.8), (W / 2, D + 1.1, 4.8), 0.16, TIMBER_D)
+    beam((W / 2, D + 1.0, 4.75), (W / 2, D + 1.0, 2.6), 0.025, (0.75, 0.65, 0.45))
+    cyl(W / 2, D + 1.0, 4.65, 0.1, 0.12, IRON, verts=8, axis='X')
+    for k in range(2):
+        blob(W / 2 + (k - 0.5) * 0.2, D + 1.0, 2.4, 0.2, 0.2, 0.25, (0.78, 0.68, 0.48), lump=0.2)
+    # A loading platform with goods.
+    box(0.4, D - 0.1, 0.0, 2.3, D + 1.0, 0.85, TIMBER, 0.02)
+    for x in (0.5, 2.2):
+        beam((x, D + 0.9, 0.0), (x, D + 0.9, 0.8), 0.12, TIMBER_D)
+    for x in (0.8, 1.4):
+        sack(x, D + 0.5, 1.1)
+    crate(1.95, D + 0.5, 0.85, 0.25)
+    for (x, y) in ((W - 0.9, D + 0.5), (W - 0.35, D + 0.55), (W - 0.6, D + 1.05)):
+        barrel(x, y)
+    crate(W + 0.4, 2.0, 0.0, 0.3); crate(W + 0.4, 2.0, 0.6, 0.22); crate(W + 0.4, 2.8, 0.0, 0.28)
+    for y in (4.0, 4.6, 5.2):
+        sack(W + 0.35, y)
+    for k in range(3):
+        window(1.5 + k * 2.0, -0.02, 3.0, 0.5, 0.45, '-y', shutters=None)
+
+
+def great_barracks():
+    """The great barracks, 8 by 7: a long stone hall with a timbered upper floor under red tiles, a gatehouse front
+    with a battlemented top, weapon racks, a training dummy and targets, banners."""
+    W, D = 8.0, 7.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 2.2)
+    wall_box(0.1, 0.1, W - 0.1, D - 0.1, 2.2, 3.95, PLASTER, lean=0.0)
+    frame(0.1, 0.1, W - 0.1, D - 0.1, 2.2, 3.95, posts=(1.6, 3.2, 4.8, 6.4))
+    for x, o in ((0.12, -1), (W - 0.12, 1)):
+        gable_end(x, 0.15, D - 0.15, 3.95, 6.9, out=o)
+    gable_roof(-0.35, W + 0.35, 0.1, D - 0.1, 3.7, 7.3, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.08, over=0.55, rows=8,
+               lumpy=False, kind='tile')
+    beam((-0.4, D / 2, 7.32), (W + 0.4, D / 2, 7.32), 0.22, TILE_D)
+    # A gatehouse in front: a square stone tower with an arched door and battlements.
+    gx0, gx1 = W / 2 - 1.3, W / 2 + 1.3
+    stone_wall(gx0, D - 0.6, gx1, D + 0.9, 0.0, 4.6)
+    merlons(gx0 - 0.05, D - 0.65, gx1 + 0.05, D + 0.95, 4.6)
+    pts = [(W / 2 - 0.7, 0.0), (W / 2 + 0.7, 0.0), (W / 2 + 0.7, 1.6)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((W / 2 + math.cos(a) * 0.7, 1.6 + math.sin(a) * 0.7))
+    pts.append((W / 2 - 0.7, 1.6))
+    prism(pts, D + 0.85, D + 0.97, (0.08, 0.06, 0.05), 0.0)
+    door(W / 2, D + 0.9, 1.2, 1.9)
+    box(W / 2 - 0.15, D + 0.94, 2.55, W / 2 + 0.15, D + 1.0, 3.7, TEAM)
+    prism([(W / 2 - 0.55, 2.7), (W / 2 + 0.55, 2.7), (W / 2 + 0.55, 3.6), (W / 2, 3.35), (W / 2 - 0.55, 3.6)], D + 0.92, D + 1.0, TEAM, 0.0)
+    for zz in (3.2, ):
+        for x in (gx0 + 0.4, gx1 - 0.4):
+            box(x - 0.06, D + 0.88, zz - 0.3, x + 0.06, D + 0.96, zz + 0.3, (0.08, 0.06, 0.05))
+    flag(W / 2, D + 0.15, 5.3, 1.3)
+    for x in (1.2, 2.6, 5.4, 6.8):
+        window(x, D - 0.18, 1.2, 0.35, 0.6, '+y', shutters=None)
+        window(x, D + 0.02, 3.1, 0.5, 0.65, '+y')
+        window(x, -0.02, 3.1, 0.5, 0.65, '-y')
+    for x in (1.9, 6.1):
+        banner(x, D + 0.02, 2.15, 0.55, 1.6)
+    # A weapon rack, a dummy, a target.
+    box(-0.9, 1.0, 0.6, -0.3, 3.0, 0.7, TIMBER, 0.02)
+    for x in (-0.85, -0.35):
+        for y in (1.05, 2.95):
+            beam((x, y, 0.0), (x, y, 0.7), 0.05, TIMBER_D)
+    for k in range(5):
+        y = 1.3 + k * 0.35
+        beam((-0.6, y, 0.05), (-0.6, y + 0.05, 1.9), 0.04, TIMBER)
+        prism([(-0.66, 1.9), (-0.54, 1.9), (-0.6, 2.15)], y - 0.02 + 0.05, y + 0.02 + 0.05, (0.75, 0.76, 0.8), 0.0)
+    beam((W + 0.7, 2.0, 0.0), (W + 0.7, 2.0, 1.6), 0.1, TIMBER)
+    beam((W + 0.7, 1.6, 1.25), (W + 0.7, 2.4, 1.25), 0.08, TIMBER)
+    blob(W + 0.7, 2.0, 1.2, 0.22, 0.22, 0.32, (0.78, 0.68, 0.48), lump=0.2)
+    blob(W + 0.7, 2.0, 1.7, 0.15, 0.15, 0.16, (0.78, 0.68, 0.48), lump=0.2)
+    cyl(W + 0.6, 4.5, 0.8, 0.5, 0.15, (0.85, 0.8, 0.65), verts=14, axis='X')
+    cyl(W + 0.67, 4.5, 0.8, 0.34, 0.03, RED, verts=12, axis='X')
+    cyl(W + 0.69, 4.5, 0.8, 0.14, 0.03, (0.85, 0.8, 0.65), verts=10, axis='X')
+    beam((W + 0.5, 4.5, 0.0), (W + 0.55, 4.5, 0.5), 0.06, TIMBER)
+
+
+def castle_keep():
+    """The castle keep, 11 by 11: a great square stone keep with a battlemented top, round towers on its corners
+    with slate cones, arrow slits, a gatehouse with a portcullis in front, a hall roof inside, banners and flags."""
+    W, D = 11.0, 11.0
+    stone_wall(1.0, 1.0, W - 1.0, D - 1.0, 0.0, 7.6)
+    for zz in (2.6, 5.2):
+        box(0.9, 0.9, zz, W - 0.9, D - 0.9, zz + 0.15, STONE_L, 0.03)
+    merlons(1.0, 1.0, W - 1.0, D - 1.0, 7.6, t=0.4)
+    gable_roof(1.5, W - 1.5, 1.5, D - 1.5, 7.4, 10.2, 0.26, SLATE, SLATE_D, (0.36, 0.40, 0.48), sag=0.0, over=0.1, rows=7,
+               lumpy=False, kind='slate')
+    for x, o in ((1.5, -1), (W - 1.5, 1)):
+        prism_x([(1.5, 7.6), (D - 1.5, 7.6), (D / 2, 10.0)], x - 0.08, x + 0.08, STONE, 0.04)
+    for (tx, ty) in ((1.3, 1.3), (W - 1.3, 1.3), (1.3, D - 1.3), (W - 1.3, D - 1.3)):
+        z = 0.0
+        for k in range(16):
+            cyl(tx, ty, z + 0.3, 1.25, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=12)
+            z += 0.58
+        cyl(tx, ty, z + 0.12, 1.4, 0.25, STONE_L, verts=12)
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            box(tx + math.cos(a) * 1.25 - 0.2, ty + math.sin(a) * 1.25 - 0.2, z + 0.25, tx + math.cos(a) * 1.25 + 0.2, ty + math.sin(a) * 1.25 + 0.2, z + 0.7, STONE, 0.04)
+        for k in range(6):
+            r = 1.2 - k * 0.2
+            cyl(tx, ty, z + 0.5 + k * 0.45, r, 0.5, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.22))
+        flag(tx, ty, z + 3.1, 1.3)
+        for zz in (2.5, 5.0, 7.5):
+            for a in (0.25, 0.75, 1.25, 1.75):
+                ang = math.pi * a
+                box(tx + math.cos(ang) * 1.27 - 0.06, ty + math.sin(ang) * 1.27 - 0.06, zz - 0.35, tx + math.cos(ang) * 1.27 + 0.06, ty + math.sin(ang) * 1.27 + 0.06, zz + 0.35, (0.07, 0.06, 0.05))
+    for x in (3.5, 5.5, 7.5):
+        for zz in (3.8, 6.4):
+            arch_window(x, D - 0.97, zz, 0.45, 1.0, '+y')
+            arch_window(x, 0.97, zz, 0.45, 1.0, '-y')
+    # The gatehouse with a portcullis.
+    gx0, gx1 = W / 2 - 1.6, W / 2 + 1.6
+    stone_wall(gx0, D - 1.2, gx1, D + 0.4, 0.0, 5.2)
+    merlons(gx0 - 0.05, D - 1.25, gx1 + 0.05, D + 0.45, 5.2)
+    pts = [(W / 2 - 0.9, 0.0), (W / 2 + 0.9, 0.0), (W / 2 + 0.9, 2.0)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((W / 2 + math.cos(a) * 0.9, 2.0 + math.sin(a) * 0.9))
+    pts.append((W / 2 - 0.9, 2.0))
+    prism(pts, D + 0.35, D + 0.47, (0.06, 0.05, 0.04), 0.0)
+    for k in range(6):
+        x = W / 2 - 0.75 + k * 0.3
+        beam((x, D + 0.5, 0.6), (x, D + 0.5, 2.6), 0.06, IRON)
+    for z in (0.9, 1.5, 2.1):
+        beam((W / 2 - 0.85, D + 0.52, z), (W / 2 + 0.85, D + 0.52, z), 0.05, IRON)
+    for i in range(7):
+        a = math.pi * i / 6
+        cx, cz = W / 2 + math.cos(a) * 1.05, 2.0 + math.sin(a) * 1.05
+        box(cx - 0.14, D + 0.38, cz - 0.14, cx + 0.14, D + 0.55, cz + 0.14, STONE_L, 0.03)
+    for x in (W / 2 - 2.4, W / 2 + 2.4):
+        banner(x, D - 0.97, 7.3, 0.9, 3.0)
+    box(W / 2 - 0.4, D + 0.45, 3.4, W / 2 + 0.4, D + 0.52, 4.4, TEAM)
+    cyl(W / 2, D + 0.53, 3.9, 0.25, 0.04, GOLD, verts=10, axis='Y')
+    chimney(W - 0.55, 0.55, 4.0, 13.0)
+
+
+def shrine():
+    """The shrine, 3 by 3: a little round temple of pale stone on steps, columns holding up a domed tile roof, a
+    glowing crystal on an altar inside, candles and offerings."""
+    W, D = 3.0, 3.0
+    MARBLE, MARBLE_D = (0.86, 0.84, 0.80), (0.74, 0.72, 0.68)
+    CRYSTAL = (0.55, 0.75, 0.95)
+    for k in range(3):
+        cyl(W / 2, D / 2, 0.1 + k * 0.2, 1.48 - k * 0.12, 0.2, MARBLE_D if k % 2 else MARBLE, verts=16)
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        x, y = W / 2 + math.cos(a) * 1.05, D / 2 + math.sin(a) * 1.05
+        cyl(x, y, 0.65, 0.16, 0.12, MARBLE_D, verts=8)
+        cyl(x, y, 1.55, 0.12, 1.8, MARBLE, verts=8)
+        cyl(x, y, 2.5, 0.17, 0.12, MARBLE_D, verts=8)
+    cyl(W / 2, D / 2, 2.65, 1.3, 0.2, MARBLE, verts=16)
+    for k in range(5):
+        a0 = math.pi / 2 * k / 5
+        a1 = math.pi / 2 * (k + 1) / 5
+        cyl(W / 2, D / 2, 2.75 + math.sin(a0) * 1.0 + (math.sin(a1) - math.sin(a0)) * 0.5, 1.35 * math.cos(a0) + 0.02,
+            (math.sin(a1) - math.sin(a0)) * 1.0 + 0.02, rng.choice((TILE, TILE_D)), verts=16, r2=1.35 * math.cos(a1) + 0.02)
+    cyl(W / 2, D / 2, 3.85, 0.1, 0.3, GOLD, verts=8)
+    blob(W / 2, D / 2, 4.05, 0.12, 0.12, 0.14, GOLD, lump=0.05)
+    # The altar and its crystal glowing.
+    box(W / 2 - 0.35, D / 2 - 0.35, 0.6, W / 2 + 0.35, D / 2 + 0.35, 1.25, MARBLE_D, 0.05)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        beam((W / 2, D / 2, 1.25), (W / 2 + math.cos(a) * 0.15, D / 2 + math.sin(a) * 0.15, 1.6 + (k % 2) * 0.15), 0.12, CRYSTAL)
+    beam((W / 2, D / 2, 1.25), (W / 2, D / 2, 2.0), 0.16, CRYSTAL)
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.25) / 4
+        x, y = W / 2 + math.cos(a) * 0.55, D / 2 + math.sin(a) * 0.55
+        cyl(x, y, 0.75, 0.04, 0.2, (0.95, 0.92, 0.82), verts=6)
+        blob(x, y, 0.9, 0.03, 0.03, 0.05, EMBER, lump=0.0)
+    for (x, y, c) in ((0.6, D + 0.25, RED), (W - 0.6, D + 0.3, YELLOW)):
+        cyl(x, y, 0.1, 0.17, 0.2, (0.75, 0.6, 0.38), verts=8)
+        blob(x, y, 0.25, 0.1, 0.1, 0.08, c, lump=0.3)
+
+
+def sanctum():
+    """The sanctum, 5 by 5: a stone temple with a columned front porch and pediment under red tiles, a round
+    window of glowing glass, a small bell cupola, crystal shards set before it and braziers burning."""
+    W, D = 5.0, 5.0
+    MARBLE, MARBLE_D = (0.86, 0.84, 0.80), (0.74, 0.72, 0.68)
+    CRYSTAL = (0.55, 0.75, 0.95)
+    for k in range(3):
+        box(0.0 + k * 0.1, 0.0 + k * 0.1, k * 0.18, W - k * 0.1, D + 0.6 - k * 0.15, k * 0.18 + 0.18, MARBLE_D if k % 2 else MARBLE, 0.03)
+    box(0.5, 0.4, 0.54, W - 0.5, D - 1.2, 3.8, MARBLE, 0.06)
+    for x in (0.5, W - 0.5):
+        for y in (0.4, D - 1.2):
+            box(x - 0.18, y - 0.18, 0.54, x + 0.18, y + 0.18, 3.8, MARBLE_D, 0.04)
+    box(0.3, 0.2, 3.75, W - 0.3, D + 0.2, 4.0, MARBLE_D, 0.04)
+    since = len(parts)
+    gable_roof(0.2, D + 0.3, 0.2, W - 0.2, 3.85, 5.4, 0.2, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.0, over=0.3, rows=5,
+               lumpy=False, kind='tile')
+    swap_xy(since)
+    for k in range(4):
+        x = 0.8 + k * (W - 1.6) / 3
+        cyl(x, D - 0.1, 0.62, 0.22, 0.16, MARBLE_D, verts=10)
+        cyl(x, D - 0.1, 2.15, 0.16, 2.9, MARBLE, verts=10)
+        cyl(x, D - 0.1, 3.68, 0.22, 0.16, MARBLE_D, verts=10)
+    prism([(0.3, 4.0), (W - 0.3, 4.0), (W / 2, 5.25)], D + 0.18, D + 0.26, MARBLE, 0.03)
+    cyl(W / 2, D + 0.27, 4.45, 0.35, 0.04, GLASS, verts=12, axis='Y')
+    cyl(W / 2, D + 0.25, 4.45, 0.42, 0.04, MARBLE_D, verts=12, axis='Y')
+    door(W / 2, D - 1.18, 1.0, 2.0)
+    for x in (1.3, W - 1.3):
+        arch_window(x, D - 1.18, 2.2, 0.45, 1.2, '+y')
+    for y in (1.3, 2.6):
+        box(W - 0.48, y - 0.22, 1.4, W - 0.44, y + 0.22, 2.8, GLASS)
+        box(0.44, y - 0.22, 1.4, 0.48, y + 0.22, 2.8, GLASS)
+    # A cupola with a bell over the back.
+    for (x, y) in ((W / 2 - 0.4, 1.0), (W / 2 + 0.4, 1.0), (W / 2 - 0.4, 1.8), (W / 2 + 0.4, 1.8)):
+        beam((x, y, 4.7), (x, y, 5.8), 0.08, MARBLE)
+    cyl(W / 2, 1.4, 5.3, 0.2, 0.35, GOLD, verts=8, r2=0.1)
+    for k in range(3):
+        cyl(W / 2, 1.4, 5.9 + k * 0.25, 0.65 - k * 0.2, 0.3, TILE_D, verts=8, r2=max(0.05, 0.45 - k * 0.2))
+    # Crystal shards and braziers before the steps.
+    for x in (0.4, W - 0.4):
+        cyl(x, D + 0.9, 0.4, 0.08, 0.8, IRON, verts=6)
+        cyl(x, D + 0.9, 0.85, 0.25, 0.15, IRON, verts=8, r2=0.18)
+        blob(x, D + 0.9, 0.98, 0.17, 0.17, 0.12, EMBER, lump=0.3)
+    for (x, y) in ((1.4, D + 1.0), (W - 1.4, D + 1.0)):
+        for k in range(3):
+            a = 2 * math.pi * k / 3
+            beam((x, y, 0.0), (x + math.cos(a) * 0.12, y + math.sin(a) * 0.12, 0.45 + k * 0.12), 0.1, CRYSTAL)
+
+
+def foundry():
+    """The foundry, 5 by 5: a stone hall under stone slabs, two tall chimney stacks, a great glowing furnace mouth
+    with a crucible pouring, ingots stacked, coal heaps and a water trough."""
+    W, D = 5.0, 5.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 3.8)
+    box(0.05, 0.05, 3.75, W - 0.05, D - 0.05, 3.95, STONE_D, 0.05)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        prism_x([(0.2, 3.9), (D - 0.2, 3.9), (D / 2, 5.4)], x - 0.05, x + 0.05, STONE, 0.04)
+    gable_roof(-0.25, W + 0.25, 0.2, D - 0.2, 3.75, 5.6, 0.24, STONE_D, (0.36, 0.35, 0.35), STONE, sag=0.0, over=0.45, rows=5,
+               lumpy=False, kind='slate')
+    chimney(W - 0.55, 0.55, 3.0, 7.2)
+    chimney(0.8, 0.8, 3.0, 6.6)
+    # The furnace mouth in the front, glowing, an arch of brick, a crucible pouring into a mould.
+    cx = W / 2
+    pts = [(cx - 0.6, 0.0), (cx + 0.6, 0.0), (cx + 0.6, 1.2)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((cx + math.cos(a) * 0.6, 1.2 + math.sin(a) * 0.5))
+    pts.append((cx - 0.6, 1.2))
+    prism(pts, D - 0.25, D - 0.1, EMBER, 0.0)
+    for i in range(9):
+        a = math.pi * i / 8
+        bx, bz = cx + math.cos(a) * 0.75, 1.2 + math.sin(a) * 0.65
+        box(bx - 0.1, D - 0.2, bz - 0.1, bx + 0.1, D + 0.02, bz + 0.1, (0.62, 0.32, 0.24), 0.03)
+    for x in (cx - 0.8, cx + 0.8):
+        box(x - 0.1, D - 0.2, 0.0, x + 0.1, D + 0.02, 1.2, (0.62, 0.32, 0.24), 0.03)
+    beam((cx - 1.0, D + 0.6, 0.0), (cx - 1.0, D + 0.6, 1.6), 0.08, IRON)
+    beam((cx - 1.0, D + 0.6, 1.6), (cx - 0.3, D + 0.6, 1.6), 0.06, IRON)
+    cyl(cx - 0.3, D + 0.6, 1.3, 0.2, 0.35, IRON, verts=8, r2=0.24)
+    beam((cx - 0.15, D + 0.6, 1.25), (cx + 0.05, D + 0.6, 0.35), 0.06, EMBER)
+    box(cx - 0.25, D + 0.4, 0.0, cx + 0.45, D + 0.8, 0.3, STONE_D, 0.03)
+    box(cx - 0.15, D + 0.48, 0.3, cx + 0.35, D + 0.72, 0.32, EMBER)
+    for x in (0.9, W - 0.9):
+        window(x, D - 0.18, 2.4, 0.5, 0.6, '+y', shutters=None)
+    # Ingots stacked, coal, a trough.
+    for k in range(3):
+        for j in range(4 - k):
+            box(W + 0.15, 0.8 + j * 0.28 + k * 0.14, k * 0.12, W + 0.65, 0.8 + j * 0.28 + k * 0.14 + 0.24, k * 0.12 + 0.12, (0.5, 0.52, 0.56), 0.02)
+    for k in range(8):
+        blob(W + 0.4 + rng.uniform(-0.25, 0.25), 2.8 + rng.uniform(-0.4, 0.4), 0.1 + rng.uniform(0, 0.1), 0.18, 0.18, 0.12, (0.13, 0.12, 0.12), lump=0.3)
+    box(-0.8, 1.0, 0.0, -0.2, 3.0, 0.5, TIMBER, 0.02)
+    box(-0.72, 1.08, 0.42, -0.28, 2.92, 0.46, (0.3, 0.42, 0.5))
+
+
+def crystal_lens():
+    """The crystal lens, 3 by 3: a slender stone tower on a footing, a balcony of timber near the top, a great
+    glowing crystal lens in a brass ring on top under a little conical roof on posts."""
+    W, D = 3.0, 3.0
+    BRASS = (0.78, 0.6, 0.3)
+    CRYSTAL = (0.6, 0.82, 0.98)
+    stones(0.0, 0.0, W, D, 0.5, courses=1)
+    z = 0.4
+    for k in range(9):
+        cyl(W / 2, D / 2, z + 0.3, 1.1 - k * 0.02, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=10)
+        z += 0.58
+    cyl(W / 2, D / 2, z, 1.45, 0.15, TIMBER_D, verts=12)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        beam((W / 2 + math.cos(a) * 1.38, D / 2 + math.sin(a) * 1.38, z), (W / 2 + math.cos(a) * 1.38, D / 2 + math.sin(a) * 1.38, z + 0.55), 0.04, TIMBER)
+    cyl(W / 2, D / 2, z + 0.55, 1.42, 0.06, TIMBER, verts=12)
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.5) / 4
+        beam((W / 2 + math.cos(a) * 0.85, D / 2 + math.sin(a) * 0.85, z - 0.9), (W / 2 + math.cos(a) * 1.35, D / 2 + math.sin(a) * 1.35, z - 0.05), 0.08, TIMBER_D)
+    door(W / 2, D / 2 + 1.07, 0.6, 1.3)
+    for zz in (2.2, 3.6):
+        window(W / 2, D / 2 + 1.08, zz, 0.3, 0.45, '+y', shutters=None)
+    # The lens: a glowing disc in a brass ring on a yoke, under a roof on posts.
+    lz = z + 1.1
+    for x in (W / 2 - 0.55, W / 2 + 0.55):
+        beam((x, D / 2, z), (x, D / 2, lz), 0.07, BRASS)
+    cyl(W / 2, D / 2, lz, 0.55, 0.12, BRASS, verts=16, axis='X')
+    cyl(W / 2, D / 2, lz, 0.45, 0.2, (0.6, 0.82, 0.98), verts=16, axis='X')
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.5) / 4
+        beam((W / 2 + math.cos(a) * 1.2, D / 2 + math.sin(a) * 1.2, z), (W / 2 + math.cos(a) * 1.2, D / 2 + math.sin(a) * 1.2, z + 1.85), 0.07, TIMBER_D)
+    for k in range(4):
+        r = 1.55 - k * 0.38
+        cyl(W / 2, D / 2, z + 2.0 + k * 0.32, r, 0.35, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.4))
+    blob(W / 2, D / 2, z + 3.25, 0.12, 0.12, 0.2, CRYSTAL, lump=0.05)
+
+
+MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storehouse': storehouse,
+          'large_house': large_house, 'manor': manor, 'market': market, 'smelter': smelter, 'sawmill': sawmill,
+          'mason_yard': mason_yard, 'hunting_lodge': hunting_lodge, 'forester_lodge': forester_lodge,
+          'fishing_hut': fishing_hut, 'quarry': quarry, 'mine': mine, 'siege_workshop': siege_workshop,
+          'field_hospital': field_hospital, 'listening_post': listening_post, 'dock': dock,
+          'great_hall': great_hall, 'warehouse': warehouse, 'great_barracks': great_barracks, 'castle_keep': castle_keep,
+          'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens}
 
 
 # --- writing -------------------------------------------------------------------------------------------------------
@@ -696,6 +2042,8 @@ def write(name):
                 rgb, a = (rng.uniform(0.85, 1.0), 0, 0), 0
             elif col == GLASS:
                 rgb, a = (0.34, 0.42, 0.52), 128
+            elif col == EMBER:
+                rgb, a = (1.0, 0.55 + rng.uniform(-0.08, 0.08), 0.18), 160
             else:
                 rgb, a = shade(col, jit), 255
                 if f.normal.z < -0.3:  # undersides (eaves, sills) in shade
