@@ -67,6 +67,9 @@ public class HintTests
 
         Form(sim, men.Skip(3).ToArray());
         Assert.True(Due(sim, "join_forces"));
+        Assert.False(Due(sim, "general"));
+        Form(sim, Spearmen(sim, 2));
+        Assert.True(Due(sim, "general")); // three armies: a general to run them
     }
 
     [Fact]

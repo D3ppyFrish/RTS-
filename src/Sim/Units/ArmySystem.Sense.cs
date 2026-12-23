@@ -100,12 +100,15 @@ public sealed partial class ArmySystem
     /// The weight of the enemy soldiers the player sees within <see cref="SizeUpRadius"/> of column (x, z) that are still
     /// fighting, and their middle (x, z itself with none).
     /// </summary>
-    private long Enemy(int player, int x, int z, out int cx, out int cz)
+    private long Enemy(int player, int x, int z, out int cx, out int cz) => Enemy(player, x, z, SizeUpRadius, out cx, out cz);
+
+    /// <summary>The same as <see cref="Enemy(int, int, int, out int, out int)"/>, within <paramref name="radius"/> columns.</summary>
+    private long Enemy(int player, int x, int z, int radius, out int cx, out int cz)
     {
         var u = U;
         long theirs = 0, sx = 0, sz = 0;
         int n = 0;
-        long r2 = (long)SizeUpRadius * SizeUpRadius;
+        long r2 = (long)radius * radius;
         for (int t = 0; t < u.Count; t++)
         {
             if (u.Hp[t] <= 0 || u.Subdued[t] || u.Rout[t] > 0 || u.Aboard[t] != 0) continue;

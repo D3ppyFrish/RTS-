@@ -1753,6 +1753,31 @@ give, right after automation each tick, so a replay gives the same orders again.
   heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
   caltrops and smoke bombs).
 
+- **The general** (`ArmySystem.General.cs`, `GeneralTests`): the player puts armies under their general
+  (`ArmyGeneralCommand`; the first appoints one, defending) and picks the war it runs (`GeneralCommand`,
+  `WarStrategy`). Every 2 seconds it gives the armies under it their goals, the same goals the player gives, so each
+  still marches, reads the battle, adapts and regroups on its own. *Home comes first*, whatever the war: a town whose
+  hall has enemies within 24 columns that outweigh the armies there is sent help, nearest first (those attacking a
+  town last), until ours weigh half again as much (a unit's weight is its hit points times its damage a second); an
+  enemy that outweighs all the armies two to one is met by every one of them at that town, under its towers.
+  *Defend our lands*: the rest are posted over the towns to defend them, and an enemy force seen within 56 columns of
+  a hall (outside the town) that they outweigh by half again is driven off by the nearest. *Wear them down*: one
+  army (with two or more) guards home, and the rest raid the enemy's outlying buildings, seen, more than 30 columns
+  from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
+  weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
+  2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
+  it): all but one guard (with three or more) gather 36 columns short of it on the side of our nearest town, and once
+  they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in place)
+  they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
+  defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
+  then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
+  so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
+  attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
+  (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
+  joining or leaving a host) wins: that army leaves the general's command until it is put back.
+
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.

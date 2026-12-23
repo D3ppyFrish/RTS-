@@ -316,6 +316,13 @@ public enum GameEventKind : byte
     MissionForce,
     /// <summary>Story missions: the mission is lost (<see cref="GameEvent.Def"/> is the <see cref="World.MissionLoss"/>).</summary>
     MissionLost,
+    /// <summary>
+    /// The player's general (see Units/ArmySystem.General.cs) says what it is doing now: an attack, a pull back, a change of
+    /// approach, help sent home, a town taken, an army the player took over. (x, z) is the place it is about,
+    /// <see cref="GameEvent.Subject"/> the army it names (or 0), <see cref="GameEvent.Def"/> the news
+    /// (<see cref="Units.GeneralNote"/>); <see cref="Units.ArmySystem.NewsText"/> words it.
+    /// </summary>
+    GeneralNews,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -616,6 +623,10 @@ public sealed partial class EventLog
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
 
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
+    /// <summary>The player's general has news (see <see cref="GameEventKind.GeneralNews"/>).</summary>
+    internal void GeneralNews(int player, int x, int y, int z, Units.GeneralNote note, int army, int detail) =>
+        Add(player, GameEventKind.GeneralNews, x, y, z, army, (int)note, detail);
+
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
 
