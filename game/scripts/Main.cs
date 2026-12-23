@@ -117,6 +117,11 @@ namespace Rts.Game;
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
 ///   --omen=ID             the omen of the waking with that id in data/omens.json (falling_star, beasts_flee,
 ///                         folk_flee, eclipse) comes 5 seconds into the match (see Rts.Sim.World.OmenSystem)
+///   --events[=off]        world events: a great starfall, a migration, a blood moon or a travelling fair now and
+///                         then, each announced ahead (see Rts.Sim.World.WorldEventSystem). On the start screen it
+///                         is ticked unless --events=off; a match from the command line has them only with --events
+///   --event=ID            the world event with that id in data/events.json (great_starfall, great_migration,
+///                         blood_moon, travelling_fair) is announced 5 seconds into the match
 ///   --great-work          your faction's great work stands finished in the deep caves' chamber nearest your
 ///                         start, in a hall dug out for it, its clock running (see Rts.Sim.World.AscendancySystem)
 ///   --lights=N            N torches around your town hall and a campfire south of it, all finished
@@ -182,7 +187,7 @@ public partial class Main : Node3D
     private const int MaxTicksPerFrame = 8;
 
     /// <summary>Options that set a match up other than the usual start, so that its log would not replay it.</summary>
-    private static readonly string[] TestSetups = { "map", "units", "battle", "duels", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen" };
+    private static readonly string[] TestSetups = { "map", "units", "battle", "duels", "lineup", "goods", "houses", "raid", "xp", "weather", "lights", "blood", "dusk-party", "great-work", "awaken", "omen", "event" };
 
     private Dictionary<string, string> _args = new();
     private ContentDb _content = null!;
@@ -349,6 +354,10 @@ public partial class Main : Node3D
         bool? awakening = _args.TryGetValue("awakening", out var aws) ? aws is not ("off" or "0" or "false") : _args.ContainsKey("awaken") ? true : null;
         bool landfall = _args.TryGetValue("landfall", out var lfs) && lfs is not ("off" or "0" or "false");
         bool survival = _args.TryGetValue("survival", out var svs) && svs is not ("off" or "0" or "false");
+        // --events[=off]: world events (great starfall, migration, blood moon, travelling fair; see
+        // Rts.Sim.World.WorldEventSystem). On by default on the start screen, off for a match from the command line
+        // unless given; --event=ID brings it on too.
+        bool? worldEvents = _args.TryGetValue("events", out var evs) ? evs is not ("off" or "0" or "false") : _args.ContainsKey("event") ? true : null;
         // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
         // #325). On by default from the start screen; off by default for a match started from the command line.
         bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
@@ -404,20 +413,20 @@ public partial class Main : Node3D
                 }
             }
             var hosted = new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, false,
-                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall);
+                dominion ?? true, awakening ?? true, factions, WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, netMap, Landfall: landfall, WorldEvents: worldEvents ?? true);
             int peers = _args.TryGetValue("net-peers", out var nps) && int.TryParse(nps, out var np) ? np : 2;
             ShowLobby(hosted, _args.TryGetValue("net-join", out var address) ? address : null, autoStart: peers - 1,
                 watch: _args.ContainsKey("net-watch"));
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders, WorldEvents: worldEvents ?? true));
         else if (_args.TryGetValue("mission", out var missionId) && _content.Mission(missionId) is { } missionDef)
             StartMatch(MatchSetup.ForMission(missionDef, seed ?? 1234UL), fromMenu: false);
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
                 Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival,
-                Leaders: leaders), fromMenu: false);
+                Leaders: leaders, WorldEvents: worldEvents ?? false), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -651,6 +660,7 @@ public partial class Main : Node3D
             _sim.Dominion = setup.Dominion;
             _sim.Awakening = setup.Awakening;
             _sim.Landfall = setup.Landfall;
+            _sim.WorldEvents = setup.WorldEvents;
             _sim.Survival = setup.Survival ? setup.Player : -1;
             // A story mission sets its own factions and rules (see Rts.Sim.Simulation.Mission).
             if (setup.Mission != null && resumed == null && scenario == null && _content.Mission(setup.Mission) is { } mission) _sim.Mission = mission;
@@ -969,6 +979,11 @@ public partial class Main : Node3D
             {
                 if (_sim.Omens.Call(_pendingOmen) == null) GD.PrintErr($"The omen {_pendingOmen.Id} cannot come now");
                 _pendingOmen = null;
+            }
+            if (_pendingEvent != null && _sim.Tick >= OmenAtTick)
+            {
+                if (_sim.Happenings.Announce(_pendingEvent) == null) GD.PrintErr($"The world event {_pendingEvent.Id} cannot come now");
+                _pendingEvent = null;
             }
             _sim.Step();
             _fallingRenderer.AfterTick();
@@ -1380,7 +1395,8 @@ public partial class Main : Node3D
         foreach (var (player, level, _) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
-            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission);
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission,
+            WorldEvents: log.WorldEvents);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1437,6 +1453,8 @@ public partial class Main : Node3D
         if (_args.ContainsKey("great-work")) GiveGreatWork();
         if (_args.TryGetValue("awaken", out var aw) && int.TryParse(aw, out var stage) && stage > 0) _sim.DarkPower.WakeTo(stage);
         _pendingOmen = _args.TryGetValue("omen", out var om) ? _sim.Omens.Find(om) : null;
+        _pendingEvent = _args.TryGetValue("event", out var we) ? _content.WorldEvents.FirstOrDefault(d => d.Id == we) : null;
+        if (_args.ContainsKey("event") && _pendingEvent == null) GD.PrintErr($"No world event {we}");
         if (_args.TryGetValue("blood", out var bls) && int.TryParse(bls, out var stains) && stains > 0) SpillBlood(stains, fx, fz);
         // A match from the usual start is recorded as it is played, to be saved as a replay at its end.
         var odd = new List<string>();
@@ -1446,7 +1464,8 @@ public partial class Main : Node3D
         bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
-            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id);
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id,
+            setup.WorldEvents);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1542,6 +1561,8 @@ public partial class Main : Node3D
     /// <summary>Moves the camera focus to block column (x, z), optionally with a new view.</summary>
     // --omen=ID: the omen to call once the match has run OmenAtTick ticks (so its alert and its look show).
     private Rts.Sim.Content.OmenDef? _pendingOmen;
+    // --event=ID: the world event to announce once the match has run OmenAtTick ticks.
+    private Rts.Sim.Content.WorldEventDef? _pendingEvent;
     private const int OmenAtTick = 5 * Simulation.TicksPerSecond;
 
     public void FocusCamera(int x, int z, float? yaw, float pitch, float distance)

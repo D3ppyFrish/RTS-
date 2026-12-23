@@ -44,6 +44,7 @@ scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
+scripts/ui-events-screenshots.sh      # scripted world events (--event=ID): a great starfall and its crater, a travelling fair traded at, a blood moon, a great herd of elk
 scripts/ui-fog-screenshots.sh         # scripted fog of war: the start screen switch, enemies hidden until in sight
 scripts/ui-dig-screenshots.sh         # scripted dig tool: workers and sappers dig out a dragged area
 scripts/ui-wall-screenshots.sh        # scripted walls: a gate placed, a wall drawn through it and built, upgraded twice, archers posted on it, a stone tower put onto it and a watchtower beside it
@@ -135,7 +136,7 @@ the computer play the other players (see [Winning and computer players](docs/rul
 ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion)); the match runner takes `--dominion` with `--ai` too. `--awakening` plays with the dark power waking (see
 [The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; `--omen=ID` calls the
 omen of the waking with that id in `data/omens.json` 5 seconds in (see [Omens of the waking](docs/rules.md#omens-of-the-waking)); the match
-runner takes `--awakening` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
+runner takes `--awakening` with `--ai`. `--events` plays with world events and `--event=ID` announces the one with that id in `data/events.json` 5 seconds in (see [World events](docs/rules.md#world-events)); the match runner takes `--events` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
 ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. The match runner's `--survival` with
 `--ai` plays Survival with the first computer player holding out alone, printing each wave as it comes and is beaten. `--mission=ID` starts the campaign's story mission with that id in `data/missions.json` (see [Story missions](docs/rules.md#story-missions)). `--daynight` plays with day, night and weather, and
 `--time-of-day=H` does too, starting at hour H (8 morning, 13 noon, 19.3 dusk, 0 midnight);

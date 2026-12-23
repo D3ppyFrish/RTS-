@@ -295,4 +295,30 @@ public class WorldEventTests
         }
         Assert.Equal(Run(), Run());
     }
+
+    [Fact]
+    public void OnTheUsualMapEveryEventFindsFairGround()
+    {
+        // The game's own map, with its seas, wilds and forests: every event can come, and the herd crosses from the
+        // wild at one edge to the other, neither end by a town.
+        var sim = Rts.Sim.Replay.CommandLog.UsualStart(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight,
+            RegionGenerator.DefaultSize, worldEvents: true).CreateSimulation();
+        sim.Run(10);
+        var seats = sim.Happenings.Seats();
+        Assert.Equal(2, seats.Count);
+        foreach (var d in sim.Content.WorldEvents)
+        {
+            var e = sim.Happenings.Announce(d);
+            Assert.NotNull(e);
+            if (d.Kind == WorldEventKind.BloodMoon) continue;
+            int d0 = IntMath.Distance(e!.X, e.Z, seats[0].X, seats[0].Z), d1 = IntMath.Distance(e.X, e.Z, seats[1].X, seats[1].Z);
+            Assert.True(Math.Abs(d0 - d1) <= WorldEventSystem.FairSlack + 2, $"{d.Id} at {e.X},{e.Z}: {d0} and {d1} from the towns");
+            if (d.Kind != WorldEventKind.Migration) continue;
+            foreach (var (sx, sz) in seats)
+            {
+                Assert.True(IntMath.Distance(e.FromX, e.FromZ, sx, sz) >= RegionGenerator.DefaultSize / 6);
+                Assert.True(IntMath.Distance(e.ToX, e.ToZ, sx, sz) >= RegionGenerator.DefaultSize / 6);
+            }
+        }
+    }
 }

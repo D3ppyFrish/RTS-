@@ -35,6 +35,7 @@ public partial class Alerts : VBoxContainer
     private static readonly Color ResearchColour = new(0.22f, 0.36f, 0.62f);
     /// <summary>The omens of the waking (see <see cref="Rts.Sim.World.OmenSystem"/>): the dark power's violet.</summary>
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
+    private static readonly Color WorldEventColour = new(0.62f, 0.44f, 0.12f);
     // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
     private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
     /// <summary>A rival leader speaking (see <see cref="Rts.Sim.LeaderSystem"/>).</summary>
@@ -224,7 +225,7 @@ public partial class Alerts : VBoxContainer
         if (e.Kind == GameEventKind.LairCleared) LairPopup?.Toggle(e);
         // A great work stands in the deep caves: the height slice cuts the land over it away.
         if (e.Kind is GameEventKind.GreatWorkBegun or GameEventKind.GreatWorkFinished or GameEventKind.GreatWorkLost) _control.FocusAt(e.X, e.Y, e.Z);
-        else _control.LookAt(e.X, e.Y, e.Z);
+        else if (e.X >= 0 && e.Z >= 0) _control.LookAt(e.X, e.Y, e.Z);
     }
 
     /// <summary>Takes the alert at <paramref name="index"/> off the screen (a right-click on it), and closes its
@@ -412,6 +413,7 @@ public partial class Alerts : VBoxContainer
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
+            GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan or GameEventKind.WorldEventEnded => (WorldEventText(e), WorldEventColour),
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
@@ -554,6 +556,32 @@ public partial class Alerts : VBoxContainer
         return $"Omen: {Lower(def.Name)}: {what}";
     }
 
+    /// <summary>
+    /// A world event's alert (see <see cref="Rts.Sim.World.WorldEventSystem"/>): "In 90 seconds: a great star falls: it will
+    /// leave gold and crystal in its crater...", then what began, then that it is over.
+    /// </summary>
+    private string WorldEventText(GameEvent e)
+    {
+        var defs = _sim.Content.WorldEvents;
+        if (e.Def < 0 || e.Def >= defs.Count) return "Something stirs across the land";
+        var def = defs[e.Def];
+        if (e.Kind == GameEventKind.WorldEventComing) return $"In {e.Detail} seconds: {Lower(def.Name)}: {def.Hint}";
+        if (e.Kind == GameEventKind.WorldEventEnded) return def.Kind switch
+        {
+            WorldEventKind.Starfall => "The great star's crater is dug out or gone cold",
+            WorldEventKind.Migration => "The great herd has passed",
+            WorldEventKind.BloodMoon => "The blood moon sets: the wild calms",
+            _ => "The travelling fair packs up and moves on",
+        };
+        return def.Kind switch
+        {
+            WorldEventKind.Starfall => "The great star has fallen: dig the gold and crystal out of its crater",
+            WorldEventKind.Migration => "The great herd is on the move: hunt it as it passes, but mind its temper",
+            WorldEventKind.BloodMoon => "The blood moon is up: the wild strikes harder and its lairs pay double",
+            _ => "The travelling fair is open: bring a unit to its tents to trade (top bar)",
+        };
+    }
+
     /// <summary>The beasts of a fleeing pack, as a plural ("wolves", "wild boars").</summary>
     private string Beasts(GameEvent e)
     {
@@ -575,6 +603,8 @@ public partial class Alerts : VBoxContainer
         :
         e.Kind == GameEventKind.OmenCame && e.Def >= 0 && e.Def < _sim.Content.Omens.Count
             ? (_sim.Content.Omens[e.Def].Lore is { Length: > 0 } omenLore ? omenLore : null)
+        : e.Kind is GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan && e.Def >= 0 && e.Def < _sim.Content.WorldEvents.Count
+            ? (_sim.Content.WorldEvents[e.Def].Lore is { Length: > 0 } eventLore ? eventLore : null)
         : (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
             ? (_sim.Bands.Bands[e.Def].Def.Lore is { Length: > 0 } lore ? lore : null)
         : e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count

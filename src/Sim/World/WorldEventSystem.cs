@@ -138,6 +138,8 @@ public sealed class WorldEventSystem
     public const int BuildingGap = 24;
     /// <summary>Columns by which a spot's distances to the players' town halls may differ and still count as equal.</summary>
     public const int FairSlack = 6;
+    /// <summary>Columns each end of a herd's crossing is at least from the spot it passes through.</summary>
+    public const int MinLeg = 24;
     /// <summary>Spots tried for an event's place.</summary>
     private const int Tries = 500;
 
@@ -500,8 +502,16 @@ public sealed class WorldEventSystem
             var from = EdgeLand(mx, mz, -ax, -az);
             var to = EdgeLand(mx, mz, ax, az);
             if (from == null || to == null) continue;
-            int span = Math.Min(w.SizeX, w.SizeZ) / 4;
-            if (IntMath.Distance(from.Value.X, from.Value.Z, mx, mz) < span || IntMath.Distance(to.Value.X, to.Value.Z, mx, mz) < span) continue;
+            // A real crossing: half the map's side from end to end, each end well off the spot (which can lie off the
+            // middle, on the line half-way between the towns, when the middle is forest).
+            int a = IntMath.Distance(from.Value.X, from.Value.Z, mx, mz), b = IntMath.Distance(to.Value.X, to.Value.Z, mx, mz);
+            if (a + b < Math.Min(w.SizeX, w.SizeZ) / 2 || Math.Min(a, b) < MinLeg) continue;
+            // Neither end by anyone's town: the herd comes in from the wild for everyone alike.
+            int away = Math.Min(w.SizeX, w.SizeZ) / 6;
+            bool byTown = false;
+            foreach (var (sx, sz) in seats)
+                if (IntMath.Distance(from.Value.X, from.Value.Z, sx, sz) < away || IntMath.Distance(to.Value.X, to.Value.Z, sx, sz) < away) byTown = true;
+            if (byTown) continue;
             long t = _sim.Tick;
             return new WorldEvent
             {
