@@ -58,6 +58,13 @@ easy computer rival: a panel on the right shows one step at a time, from moving 
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
 do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
 
+The **Campaign** button, beside Tutorial, opens *The Ashmane War*: five story missions played in order, each opening
+once the one before it is won (kept on this computer). A mission sets up its own match, and a panel on the right
+gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
+its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective and each
+enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
+panel offers it again. See [Story missions](rules.md#story-missions).
+
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with

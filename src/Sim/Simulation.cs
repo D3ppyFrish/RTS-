@@ -74,6 +74,8 @@ public sealed class Simulation
     public LandfallSystem Landings { get; }
     /// <summary>Survival: the waves of the wild sent at the player holding out, with <see cref="Survival"/> set.</summary>
     public SurvivalSystem Waves { get; }
+    /// <summary>Story missions: the stages, forces and story of the mission played, with <see cref="Mission"/> set.</summary>
+    public CampaignSystem Campaign { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -120,6 +122,7 @@ public sealed class Simulation
     private bool _awakening;
     private bool _landfall;
     private int _survival = -1;
+    private MissionDef? _mission;
     private readonly List<FactionDef?> _factions = new();
 
     /// <summary>
@@ -160,6 +163,7 @@ public sealed class Simulation
         Boats = new BoatSystem(this);
         Landings = new LandfallSystem(this);
         Waves = new SurvivalSystem(this);
+        Campaign = new CampaignSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -272,8 +276,38 @@ public sealed class Simulation
         }
     }
 
-    /// <summary>True if player p's start is set up at match start: every player's, or with <see cref="Survival"/> only the survivor's.</summary>
-    private bool Plays(int p) => _survival < 0 || p == _survival;
+    /// <summary>
+    /// The story mission played (see <see cref="CampaignSystem"/>), or null (the usual match). Set before the match is set
+    /// up (the first tick): it sets the factions (the mission's for <see cref="CampaignSystem.Player"/>, its rival's for the
+    /// other start) and its fog of war, day and night, Landfall and Awakening; a mission without a rival sets up only the
+    /// player's start.
+    /// </summary>
+    public MissionDef? Mission
+    {
+        get => _mission;
+        set
+        {
+            if (value != _mission && Tick != 0) throw new InvalidOperationException("The mission is set before the first tick");
+            if (value != null && (value.Index < 0 || value.Index >= Content.Missions.Count || Content.Missions[value.Index] != value))
+                throw new ArgumentException($"{value.Id} is not a mission of this game's data", nameof(value));
+            _mission = value;
+            if (value == null) return;
+            if (_survival >= 0) throw new InvalidOperationException("A story mission is not played in Survival");
+            SetFaction(CampaignSystem.Player, value.Faction);
+            if (value.Rival != null) SetFaction(1 - CampaignSystem.Player, value.Rival);
+            Fog = value.Fog;
+            DayNight = value.DayNight;
+            Landfall = value.Landfall;
+            Awakening = value.Awakening;
+        }
+    }
+
+    /// <summary>
+    /// True if player p's start is set up at match start: every player's, with <see cref="Survival"/> only the survivor's,
+    /// and in a story mission the player's and its rival's.
+    /// </summary>
+    private bool Plays(int p) =>
+        _mission != null ? p == CampaignSystem.Player || _mission.Rival != null && p == 1 - CampaignSystem.Player : _survival < 0 || p == _survival;
 
     /// <summary>
     /// The Landfall start (see <see cref="LandfallSystem"/>, issue #392): every side but the natives comes ashore from ships
@@ -591,6 +625,7 @@ public sealed class Simulation
         DarkPower.Step();
         Omens.Step();
         Waves.Step();
+        Campaign.Step();
         Lap(8);
         Boats.Step();
         Landings.Step();
@@ -661,6 +696,7 @@ public sealed class Simulation
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
         ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
+        ^ (_mission != null ? 0x3C6EF372FE94F82AUL ^ Campaign.ComputeHash() * 0xA54FF53A5F1D36F1UL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)

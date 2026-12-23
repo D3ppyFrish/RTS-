@@ -23,8 +23,18 @@ namespace Rts.Game;
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
     bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
-    bool Survival = false, IReadOnlyList<string?>? Leaders = null)
+    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null)
 {
+    /// <summary>
+    /// The match for a story mission (see <see cref="Rts.Sim.World.CampaignSystem"/>): you are player 0, the west, playing the
+    /// mission's faction, its computer rival (if any) in the east at its level with its leader, and its own fog of war, day and
+    /// night, Landfall and Awakening.
+    /// </summary>
+    public static MatchSetup ForMission(Rts.Sim.Content.MissionDef m, ulong seed) =>
+        new(seed, 0, Computer: m.Rival != null, m.Fog, m.RivalLevel, m.DayNight, Awakening: m.Awakening,
+            Factions: new string?[] { m.Faction.Id, m.Rival?.Id }, Landfall: m.Landfall,
+            Leaders: new string?[] { "", m.RivalLeader?.Id ?? "" }, Mission: m.Id);
+
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
 
@@ -493,6 +503,17 @@ public partial class StartScreen : CanvasLayer
         Hud.Frame(tutorial, Hud.PlainColour);
         tutorial.Pressed += () => StartPressed?.Invoke(TutorialSetup());
         startRow.AddChild(tutorial);
+        // The campaign: story missions played in order, each won opening the next.
+        var campaign = Hud.MakeButton("Campaign");
+        campaign.Name = "start_campaign";
+        campaign.ToggleMode = false;
+        campaign.AddThemeFontSizeOverride("font_size", 18);
+        campaign.CustomMinimumSize = new Vector2(150, 52);
+        campaign.TooltipText = "The Ashmane War: story missions played in order, each with its own objectives and a twist, " +
+                               "from the settlers' landfall on the wild coast to the war with Korrak Ashmane. Each won opens the next.";
+        Hud.Frame(campaign, Hud.PlainColour);
+        campaign.Pressed += () => CampaignPanel.Toggle(this, _content.Missions, m => StartPressed?.Invoke(MatchSetup.ForMission(m, CurrentSetup().Seed)));
+        startRow.AddChild(campaign);
 
         // Multiplayer (issue #382): host these choices for others to join, or join someone else's match.
         var net = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -695,7 +716,7 @@ public partial class StartScreen : CanvasLayer
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
-        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {EncyclopediaPanel.Describe()}";
+        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {EncyclopediaPanel.Describe()}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()
