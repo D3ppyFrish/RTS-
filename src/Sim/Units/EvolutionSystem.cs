@@ -152,6 +152,7 @@ public sealed class EvolutionSystem
     /// <summary>Unit i spent another second building.</summary>
     internal void Built(int i)
     {
+        _sim.Heroes.Built(i); // hero renown (HeroSystem.cs)
         if (Rules(U.Owner[i]) is { PerBuildSecond: > 0 } rules) Add(i, rules.PerBuildSecond);
     }
 

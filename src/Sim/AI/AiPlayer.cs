@@ -323,6 +323,7 @@ public sealed partial class AiPlayer
     {
         if (!Hard) issue(new AutomateAllCommand(Player, true)); // Hard: see AutomateNew
         issue(new AutoCastAllCommand(Player, false)); // it casts its own spells (AiPlayer.Spells.cs and the rest)
+        issue(new AutoSkillsCommand(Player, true)); // its heroes' skills picked by the fight they are in (HeroSystem.AutoPick)
         foreach (var def in sim.Content.Units)
         {
             if (def.Forms.Count == 0 || !sim.Economy.Unlocked(Player, def)) continue;

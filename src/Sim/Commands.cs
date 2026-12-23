@@ -840,6 +840,12 @@ public sealed record EvolveCommand(int PlayerId, int[] Units, string Form) : Uni
 /// </summary>
 public sealed record AutoEvolveCommand(int PlayerId, string Unit, string? Form) : Command(PlayerId);
 
+/// <summary>The player's hero (a unit id) learns the skill (an id in heroskills.json) it is offered now. See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record LearnSkillCommand(int PlayerId, int Unit, string Skill) : Command(PlayerId);
+
+/// <summary>From now on the game picks the player's heroes' skills for them (or, off, the player picks each). See <see cref="Units.HeroSystem"/>.</summary>
+public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {

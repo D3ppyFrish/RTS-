@@ -89,6 +89,11 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _evolveBox = null!;
     private readonly List<EvolveRow> _evolveRows = new();
     private string _evolveKey = "";
+    private HBoxContainer _skillRow = null!;
+    private Label _skillLabel = null!;
+    private Button _autoSkillButton = null!;
+    private readonly List<Button> _skillButtons = new();
+    private string _skillKey = "";
     private HBoxContainer _tameRow = null!;
     private Label _tameLabel = null!;
     private Button _rideButton = null!, _recruitButton = null!, _beatenButton = null!;
@@ -1061,6 +1066,7 @@ public partial class Hud : CanvasLayer
         _evolveBox = new VBoxContainer();
         _evolveBox.AddThemeConstantOverride("separation", 4);
         column.AddChild(_evolveBox);
+        BuildSkillRow(column);
 
         _digButton = MakeToolButton("Dig an area  [Z]");
         _digButton.Name = "dig_button";
@@ -1518,6 +1524,103 @@ public partial class Hud : CanvasLayer
             _hireRow.AddChild(b);
             _hireButtons.Add((b, unit));
         }
+    }
+
+    /// <summary>The hero skill row: which hero picks, a button per skill offered (skill_ID) and the automatic choice (auto_skills).</summary>
+    private void BuildSkillRow(VBoxContainer column)
+    {
+        _skillRow = new HBoxContainer { Name = "skill_row", Visible = false };
+        _skillRow.AddThemeConstantOverride("separation", 4);
+        _skillLabel = MakeLabel("", 13);
+        _skillLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _skillLabel.CustomMinimumSize = new Vector2(170, 0);
+        _skillRow.AddChild(_skillLabel);
+        _autoSkillButton = MakeToolButton("Auto skills: off");
+        _autoSkillButton.Name = "auto_skills";
+        _autoSkillButton.TooltipText = "Let the game pick your heroes' skills as they level, by the fight each is in: fighting skills " +
+                                       "with many enemies near, staying alive when hurt, leading with many of your own near.";
+        _autoSkillButton.Pressed += () => _control.ToggleAutoSkills();
+        _skillRow.AddChild(_autoSkillButton);
+        column.AddChild(_skillRow);
+    }
+
+    /// <summary>
+    /// The hero skill row, for the first hero of yours selected: while it waits on a pick, a button per skill it is offered;
+    /// otherwise only the automatic choice, while a hero is selected.
+    /// </summary>
+    private void RefreshSkillRow()
+    {
+        int player = PlayerControl.LocalPlayer;
+        var u = _sim.Units;
+        var heroes = _sim.Heroes;
+        int hero = -1;
+        foreach (int id in _control.Selected)
+        {
+            int i = u.IndexOf(id);
+            if (i >= 0 && u.Owner[i] == player && heroes.IsHero(i)) { hero = i; break; }
+        }
+        _skillRow.Visible = hero >= 0;
+        if (hero < 0) return;
+        int level = heroes.PickLevel(hero);
+        var choices = heroes.Choices(hero);
+        string key = $"{u.Id[hero]}:{level}";
+        if (key != _skillKey)
+        {
+            _skillKey = key;
+            foreach (var b in _skillButtons)
+            {
+                _skillRow.RemoveChild(b);
+                b.QueueFree();
+            }
+            _skillButtons.Clear();
+            int heroId = u.Id[hero];
+            foreach (var skill in choices)
+            {
+                var b = MakeToolButton(skill.Name);
+                b.Name = "skill_" + skill.Id;
+                b.ToggleMode = false;
+                b.CustomMinimumSize = new Vector2(60, 0);
+                b.TooltipText = $"{skill.Name} ({SkillKindName(skill.Kind)}): {skill.Description}";
+                string id = skill.Id;
+                b.Pressed += () => _control.LearnSkill(heroId, id);
+                _skillRow.AddChild(b);
+                _skillRow.MoveChild(b, _skillRow.GetChildCount() - 2); // before the automatic choice
+                _skillButtons.Add(b);
+            }
+        }
+        var def = _sim.Content.Units[u.Def[hero]];
+        _skillLabel.Text = level > 0 ? $"{def.Name} reached level {level}, pick a skill:" : $"{def.Name}, hero level {heroes.Level(hero)}:";
+        bool auto = heroes.Auto(player);
+        _autoSkillButton.Text = auto ? "Auto skills: on" : "Auto skills: off";
+        _autoSkillButton.SetPressedNoSignal(auto);
+    }
+
+    /// <summary>What a kind of hero skill is, in a word or two, for tooltips and the unit panel.</summary>
+    public static string SkillKindName(HeroSkillKind kind) => kind switch
+    {
+        HeroSkillKind.Strikes => "strikes several",
+        HeroSkillKind.Finisher => "finishing blow",
+        HeroSkillKind.Lifesteal => "lifesteal",
+        HeroSkillKind.SecondWind => "second wind",
+        HeroSkillKind.Warcry => "warcry",
+        HeroSkillKind.Dread => "dread",
+        _ => "aura",
+    };
+
+    /// <summary>For a hero: its level, renown toward the next and the skills it has learned (HeroSystem).</summary>
+    private string DescribeHero(int i)
+    {
+        var heroes = _sim.Heroes;
+        if (!heroes.IsHero(i)) return "";
+        int level = heroes.Level(i), next = heroes.NextLevelRenown(i);
+        var text = new StringBuilder($"\nHero level {level}    renown {_sim.Units.Renown[i]}");
+        if (next > 0) text.Append($" / {next} for level {level + 1}");
+        var learned = new List<string>();
+        for (int l = 2; l <= HeroSystem.MaxLevel; l++)
+            if (heroes.LearnedAt(i, l) is { } s) learned.Add(s.Name);
+        if (learned.Count > 0) text.Append("    skills: ").Append(string.Join(", ", learned));
+        if (heroes.PickLevel(i) > 0) text.Append("    a skill to pick!");
+        return text.ToString();
     }
 
     /// <summary>The evolve buttons for one type of selected unit: what they are, a button per form, and the form they take on their own.</summary>
@@ -3279,6 +3382,7 @@ public partial class Hud : CanvasLayer
         _fireRow.Visible = _kindleButton.Visible || _autoCastButton.Visible;
         _kindleButton.SetPressedNoSignal(_control.Tool == PlayerControl.ToolMode.Kindle);
         RefreshEvolveRows();
+        RefreshSkillRow();
         RefreshTaming();
         RefreshDen();
         RefreshRuin();
@@ -4621,7 +4725,7 @@ public partial class Hud : CanvasLayer
                     : $" (healing the dusk tree, {tend * 100 / DuskTreeSystem.TendTicks}%)";
             return $"{def.Name}{staff}   ({PlayerName(u.Owner[i])})   {_sim.Content.Combat.Job(def.Role)}\n" +
                    $"HP {u.Hp[i]} / {_sim.MaxHpOf(i)}{heals}    {Activity(u, i)}{load}{morale}{rule}    height {u.Y[i]}" +
-                   DescribeRank(i) + DescribeExperience(u, i);
+                   DescribeRank(i) + DescribeHero(i) + DescribeExperience(u, i);
         }
         var counts = new int[defs.Count];
         int moving = 0, working = 0, fighting = 0, routing = 0, automatic = 0, ready = 0, beaten = 0, healing = 0, patrolling = 0, guarding = 0, walled = 0, exploring = 0, rounds = 0, queued = 0;
