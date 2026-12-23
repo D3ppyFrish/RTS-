@@ -57,6 +57,8 @@ public static class GameSettings
     public static int RotateSpeed { get; private set; } = 100;
     /// <summary>Move the camera when the mouse touches the edge of the window.</summary>
     public static bool EdgeScroll { get; private set; } = true;
+    /// <summary>An alert after each battle that opens its report (see <see cref="BattleReportPanel"/>); the reports are kept either way.</summary>
+    public static bool BattleAlerts { get; private set; } = true;
 
     /// <summary>Whether the saved options are used and changes saved (false for scripted and screenshot runs).</summary>
     public static bool UseSaved { get; private set; } = true;
@@ -92,6 +94,7 @@ public static class GameSettings
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
+            BattleAlerts = (bool)cfg.GetValue("alerts", "battle_reports", BattleAlerts);
         }
         ApplyWindow();
     }
@@ -105,6 +108,7 @@ public static class GameSettings
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
+    public static void SetBattleAlerts(bool on) { BattleAlerts = on; Done(); }
 
     /// <summary>The lighting for this run whatever is saved (<c>--lighting=low|medium|high|ultra</c>), for screenshots.</summary>
     public static void ForceLighting(LightingQuality q)
@@ -151,6 +155,7 @@ public static class GameSettings
         LightingChosen = false;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
+        BattleAlerts = true;
         Done(window: true);
     }
 
@@ -183,6 +188,7 @@ public static class GameSettings
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
+        cfg.SetValue("alerts", "battle_reports", BattleAlerts);
         cfg.Save(File);
     }
 
