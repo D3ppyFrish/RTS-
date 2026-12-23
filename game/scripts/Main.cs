@@ -107,6 +107,8 @@ namespace Rts.Game;
 ///                         and sending broods of corrupted beasts at everyone (see Rts.Sim.World.AwakeningSystem). A
 ///                         match started from the command line has it only with --awakening; on the start screen it
 ///                         is ticked unless --awakening=off
+///   --survival[=off]      Survival: you alone hold your town against growing waves of the wild until it falls (see
+///                         Rts.Sim.World.SurvivalSystem). Off unless given, on the start screen too
 ///   --landfall[=off]      the Landfall start: every side but the natives comes ashore by ship and builds its first
 ///                         town hall (see Rts.Sim.World.LandfallSystem). Off unless given, on the start screen too
 ///   --awaken=N            with the Awakening on, the dark power is at stage N (1 to 3) from the first tick
@@ -332,6 +334,7 @@ public partial class Main : Node3D
         bool? dominion = _args.TryGetValue("dominion", out var dms) ? dms is not ("off" or "0" or "false") : null;
         bool? awakening = _args.TryGetValue("awakening", out var aws) ? aws is not ("off" or "0" or "false") : _args.ContainsKey("awaken") ? true : null;
         bool landfall = _args.TryGetValue("landfall", out var lfs) && lfs is not ("off" or "0" or "false");
+        bool survival = _args.TryGetValue("survival", out var svs) && svs is not ("off" or "0" or "false");
         // --automation=off|on: start with your workers automatic and a Growth governor in your town hall (issue
         // #325). On by default from the start screen; off by default for a match started from the command line.
         bool? automation = _args.TryGetValue("automation", out var aus) ? aus is not ("off" or "0" or "false") : null;
@@ -394,10 +397,10 @@ public partial class Main : Node3D
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival));
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -631,6 +634,7 @@ public partial class Main : Node3D
             _sim.Dominion = setup.Dominion;
             _sim.Awakening = setup.Awakening;
             _sim.Landfall = setup.Landfall;
+            _sim.Survival = setup.Survival ? setup.Player : -1;
         }
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
         if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Factions != null)
@@ -1040,7 +1044,17 @@ public partial class Main : Node3D
 
         string title, summary;
         Color color;
-        if (!playing)
+        if (_sim.Survival >= 0)
+        {
+            // Survival (see Rts.Sim.World.SurvivalSystem): nobody wins; how long the town held is the result.
+            var waves = _sim.Waves;
+            bool gaveUp = _sim.Economy.TownHall(_sim.Survival) != null;
+            string who = _sim.Survival == me ? (gaveUp ? "You gave up" : "The horde took your town") : (gaveUp ? $"The {Name(_sim.Survival)} gave up" : $"The horde took the {Name(_sim.Survival)}' town");
+            string when = waves.Came == 0 ? " before the first wave came" : $" in wave {waves.Came}";
+            (title, color) = ("Overrun", MatchEndPanel.DefeatColor);
+            summary = $"{who}{when}. {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")} beaten, {waves.Slain} monster{(waves.Slain == 1 ? "" : "s")} slain: score {waves.Score:N0}.";
+        }
+        else if (!playing)
         {
             (title, color) = ("Match over", MatchEndPanel.DrawColor);
             summary = match.Winner >= 0 ? $"The {Name(match.Winner)} (player {match.Winner}) won{(match.ByDominion ? " by holding the ancient sites" : match.ByAscendancy ? " by their great work" : "")}."
@@ -1067,7 +1081,8 @@ public partial class Main : Node3D
                 : match.ByAscendancy && match.OutAt(me) == match.EndTick && match.Winner >= 0
                 ? $"The {Name(match.Winner)}' {Work(match.Winner)} stood in the deep caves for {AscendancyMinutes} minutes." : Fall(me);
         }
-        string outcome = !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
+        string outcome = _sim.Survival >= 0 ? $"survival, {_sim.Waves.Beaten} waves beaten, score {_sim.Waves.Score}"
+            : !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
 
         if (_sim.Recording is { } log)
         {
@@ -1301,7 +1316,7 @@ public partial class Main : Node3D
         foreach (var (player, level) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
-            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall);
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1367,7 +1382,7 @@ public partial class Main : Node3D
         bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
-            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall);
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>

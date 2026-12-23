@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "achievements.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "achievements.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -166,6 +166,7 @@ public static class ContentLoader
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
                 ReadFile("omens.json", "omen", ReadOmen);
+                ReadFile("waves.json", "wave", ReadWave);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
@@ -1546,6 +1547,51 @@ public static class ContentLoader
                         return;
                     }
                 o.Error($"\"band\" names \"{band}\", which is not in bands.json");
+            });
+        }
+
+        private void ReadWave(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "units", "boss", "repeat", "reward");
+            if (id == null) return;
+            foreach (var other in _db.Waves)
+                if (other.Id == id)
+                {
+                    o.Error("another wave already has this id");
+                    return;
+                }
+            var def = new WaveDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Boss = o.Bool("boss"),
+                Repeat = o.Bool("repeat"),
+                Reward = o.Cost("reward"),
+            };
+            _db.Add(def);
+            var counts = new List<(string Unit, int Count)>();
+            if (!o.E.TryGetProperty("units", out var v) || v.ValueKind != JsonValueKind.Object)
+                o.Error("needs \"units\": the monsters in it and how many of each, such as { \"wolf\": 4 }");
+            else
+                foreach (var p in v.EnumerateObject())
+                {
+                    if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > 100)
+                        o.Error($"\"units\": {p.Name} should be a whole number from 1 to 100");
+                    else if (counts.Exists(c => c.Unit == p.Name)) o.Error($"\"units\" has {p.Name} twice");
+                    else counts.Add((p.Name, n));
+                }
+            if (counts.Count == 0) return;
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in counts)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role != UnitRole.Monster) o.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
             });
         }
 
@@ -3335,6 +3381,16 @@ public static class ContentLoader
                 h.Add(b.Workers);
                 h.Add(b.Goods);
                 h.Add(b.Omen ? 1 : 0);
+            }
+            h.Add(db.Waves.Count);
+            foreach (var w in db.Waves)
+            {
+                h.Add(w.Id);
+                h.Add(w.Boss ? 1 : 0);
+                h.Add(w.Repeat ? 1 : 0);
+                h.Add(w.Reward);
+                h.Add(w.Units.Length);
+                foreach (var (u, n) in w.Units) { h.Add(u.Index); h.Add(n); }
             }
             h.Add(db.Omens.Count);
             foreach (var m in db.Omens)
