@@ -103,6 +103,8 @@ public sealed class Simulation
     public LeaderSystem Leaders { get; }
     /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
     public MatchStats Stats { get; }
+    /// <summary>Battle reports: what each battle came to for each player in it (read-only; see <see cref="BattleReports"/>).</summary>
+    public BattleReports Battles { get; }
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
@@ -174,6 +176,7 @@ public sealed class Simulation
         Events = new EventLog(this);
         Leaders = new LeaderSystem(this);
         Stats = new MatchStats(this);
+        Battles = new BattleReports(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
         _movement = new UnitMovement(this);
@@ -454,7 +457,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) and the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -471,6 +474,7 @@ public sealed class Simulation
             Monsters.PlaceBarrows();
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
+            Monsters.PlaceWarlords();
             Quests.Place(); // last, so everything else is where it would be without quests
         }
         return towns;
@@ -626,6 +630,7 @@ public sealed class Simulation
         Lap(24);
         Events.Step();
         Stats.Step(); // reads only (issue #388)
+        Battles.Step(); // reads only (BattleReports.cs)
         Lap(25);
         Tick++;
         if (_recording != null) _recording.Ticks = Tick;

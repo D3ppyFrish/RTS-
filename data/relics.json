@@ -59,5 +59,8 @@
     "hp": 30, "damage": 2, "fear": 4 },
   { "id": "sunwheel", "name": "Sunwheel amulet", "icon": "sunwheel",
     "description": "A pilgrim's sunwheel of beaten gold on a leather cord, warm to the touch even at night. Its bearer is hard to wound.",
-    "hp": 40, "armor": 2 }
+    "hp": 40, "armor": 2 },
+  { "id": "warlord_crown", "name": "War-crown", "icon": "warlord_crown",
+    "description": "A warlord's crown of black iron spikes, dented by every fight he ran from. Its bearer is hard to fell and strikes like a chief.",
+    "hp": 50, "damage": 6 }
 ]

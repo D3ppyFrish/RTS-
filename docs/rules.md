@@ -2145,6 +2145,35 @@ areas, and Orcs who beat a wolf keep it.
   storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
+- **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
+  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map
+  (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
+  one rival and hunts them, and he learns from every fight. He has 1,100 hit points, a cleaving blow of 26 every 1.4
+  seconds that hits whoever stands within 1.5 of his target, armour, and stings morale (`fear`). He bears the
+  **War-crown** (a relic: +50 hit points, +6 damage).
+  - **His name and temper** come from the data (`chiefs` in his lair, one picked by where his camp lies): **Skarn
+    Ashmantle the Grinning** (cunning) goes after stragglers, units 24 or more columns from any building of theirs;
+    **Vothra Ironbrow the Unbowed** (proud) goes after their soldiers; **Hesk Blackhollow, Breaker of Gates** (brutal)
+    goes after their storage. Each falls back on the next kind of prey when there is none. He **taunts** the player he
+    hunts through the alerts (`GameEventKind.WarlordTaunt`) as he sets out, runs, gets away, comes back, is cornered and
+    falls, and his name is drawn over him and a red diamond marks him on the minimap.
+  - **He musters a warband at his camp** (`Mustering`): marauders, shield-bearers, pikemen and bowmen, one joining every
+    30 seconds up to 6 (3 more for each time he got away, at most 15). They guard the camp with him and march with him.
+    He and they heal 2% a second at the camp.
+  - **From the tenth minute he hunts** (`Hunting`, `"first": 600`): the rival owning the storage nearest his camp at
+    first, after a getaway whoever beat him. He chases his prey with the warband round him, giving up after five
+    minutes and going home to muster again for two and a half (`"rest": 150`).
+  - **Beaten, he runs** (`Fleeing`): brought to 30% of his hit points while his camp stands and he has got away fewer
+    than 3 times, he and his warband run for the camp. Home, he has **got away**: he remembers which kind of troops hurt
+    him most (foot, ranged and casters, or riders, counted hit by hit; `Lair.Tally`, `Learn`) and comes back **prepared**
+    for them: they deal him and his warband 35% less, his new recruits are of the kind that beats them (shield-bearers
+    for ranged, pikemen for riders, bowmen for foot), striking them 40% harder, and every getaway hardens him and his
+    warband against everyone by 10% more (at most 75% in all).
+  - **Corner him to finish him**: with his war camp knocked down he recruits no more and has nowhere to run, so he
+    fights to the death (`LastStand`). Whoever kills him gets the camp's reward (300 gold, 120 iron, 150 food) and 50%
+    more for each time he got away, his warband goes wild as a plain pack, and the War-crown falls where he died. Neither
+    he nor his warband can be tamed: the Orcs take the reward instead. Computer players fight a warband hunting them as
+    raiders (`AiPlayer.Raided.cs`). All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's
@@ -5436,6 +5465,38 @@ tree once instead of coming back after every tech (the player decides what, the 
   that cannot start yet (another is being researched, goods are short or it needs other techs), queues it. Queued
   techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
   what it waits for ("Next: Masonry, waiting for 20 stone").
+
+## Battle reports
+
+`src/Sim/BattleReports.cs` (`Simulation.Battles`), like the match statistics, only reads the game: nothing in it changes
+what happens, it is not part of the state hash, and a replay writes the same reports again. Once a second every unit that
+hit or was hit in the last second, and every unit that died, joins the battle whose ground it is on (the box round
+everything already in it, 20 columns wider) or starts a new one. A battle is over 12 seconds after the last blow in it,
+or when the match ends. It is reported only if at least 6 units of two hostile sides fought in it and at least 3 died, so
+skirmishes are left out; game animals and illusions never count. Each player of the match who fought there gets a
+`BattleReport` and a `BattleReported` event (the game lights up its Battles button, see playing.md); the last 30 are kept
+for each player.
+
+- **Who won**: the side holding the field, with units alive on the battle's ground and not running. If both or neither
+  hold it, the side whose losses come to 150% or more of the other's, counted in hit points' worth of units, lost;
+  otherwise it is a draw.
+- **Losses** by unit type on both sides; allies' losses together.
+- **Standouts**: up to 4 of the player's units by the valour they earned there (a point a hit point taken off an enemy,
+  25 a kill, as for veteran ranks), then kills; every hero that fought is among them. With each, its kills, whether it
+  rose a rank and whether it fell. The enemy unit that killed most of the player's (2 or more) is named too, and the one
+  enemy role that dealt at least 40% of the player's losses.
+- **What the armies decided**: for each army of the player's with soldiers in the battle, how it went in (its battle
+  plan, adapting, reading the battle, Counter), how many fought and fell, and, in order and at most 8 each, the plan rules
+  that started acting, falling back on its own judgment and going back in, the tactics it switched on (bracing, spreading
+  out, rushing, keeping away, hunting casters, ganging up) and a new kind it trains as a counter.
+- **Suggestions**, at most 2, most useful first: one enemy role did most of the killing, so turn on Counter for an army
+  of the player's there that does not train counters, or with none, train 3 of a soldier strong against that role at the
+  player's first building that trains one; an army with no plan was beaten and lost half its soldiers, so give it the
+  Cautious plan; an army that does not adapt lost to riders, archers, casters or siege, so turn adapting on; soldiers
+  fought and fell outside any army, so put them in one (text only). `BattleReports.Commands` gives the commands that
+  carry out a suggestion, the same commands as the army panel's and the barracks' buttons.
+
+`BattleReportTests` checks it.
 
 ## Alerts and idle workers
 

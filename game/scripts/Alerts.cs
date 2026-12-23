@@ -59,6 +59,9 @@ public partial class Alerts : VBoxContainer
     private Button _armyButton = null!;
     private Button _townGuardButton = null!;
     private Button _scoutsButton = null!;
+    private Button _battleButton = null!;
+    private int _battlesSeen;
+    private double _battleFresh; // seconds left that the newest battle's report is news
     private readonly List<Alert> _alerts = new(); // newest first
     private readonly List<Button> _buttons = new();
     private long _lastSeq;
@@ -122,6 +125,17 @@ public partial class Alerts : VBoxContainer
         _scoutsButton.Pressed += () => _control.SelectScouts();
         AddChild(_scoutsButton);
 
+        _battleButton = Hud.MakeButton("");
+        _battleButton.Name = "battle_button";
+        _battleButton.ToggleMode = false;
+        _battleButton.Visible = false;
+        _battleButton.AddThemeFontSizeOverride("font_size", 14);
+        _battleButton.Alignment = HorizontalAlignment.Left;
+        _battleButton.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _battleButton.Pressed += BattleClicked;
+        AddChild(_battleButton);
+        _battlesSeen = sim.Battles.Of(PlayerControl.LocalPlayer).Count; // reports from before the HUD came up are not news
+
         for (int k = 0; k < MaxShown; k++)
         {
             var b = Hud.MakeButton("");
@@ -148,6 +162,55 @@ public partial class Alerts : VBoxContainer
 
     /// <summary>The pop-up a cleared lair's alert opens (see <see cref="LairClearedPopup"/>); set by the HUD.</summary>
     public LairClearedPopup? LairPopup { get; set; }
+
+    /// <summary>The battle report panel the Battles button opens.</summary>
+    public BattleReportPanel? BattlePanel { get; set; }
+
+    /// <summary>The Battles button: the newest report while it is news, else the list of past battles.</summary>
+    private void BattleClicked()
+    {
+        var reports = _sim.Battles.Of(PlayerControl.LocalPlayer);
+        if (BattlePanel == null || reports.Count == 0) return;
+        if (_battleFresh > 0)
+        {
+            _battleFresh = 0;
+            BattlePanel.Toggle(reports[^1]);
+        }
+        else BattlePanel.ToggleList();
+    }
+
+    /// <summary>
+    /// The Battles button (shown once you have a battle report): after a battle, while it is news and battle alerts are on,
+    /// how it went in the colour of the outcome, opening its report; otherwise how many reports there are, opening the list.
+    /// </summary>
+    private void RefreshBattles(double delta, bool paused)
+    {
+        var reports = _sim.Battles.Of(PlayerControl.LocalPlayer);
+        int count = reports.Count > 0 ? reports[^1].Number : 0;
+        if (count > _battlesSeen)
+        {
+            _battlesSeen = count;
+            if (GameSettings.BattleAlerts) _battleFresh = ShowSeconds;
+        }
+        else if (!paused && _battleFresh > 0) _battleFresh = Math.Max(0, _battleFresh - delta);
+        if (!GameSettings.BattleAlerts) _battleFresh = 0;
+        _battleButton.Visible = reports.Count > 0;
+        if (reports.Count == 0) return;
+        var r = reports[^1];
+        if (_battleFresh > 0)
+        {
+            string how = r.Outcome switch { BattleOutcome.Won => "Battle won", BattleOutcome.Lost => "Battle lost", _ => "Battle drawn" };
+            _battleButton.Text = $"{how}: you lost {r.LostCount}, they lost {r.KilledCount}. Click for the report";
+            Hud.Frame(_battleButton, r.Outcome == BattleOutcome.Won ? GoodColour : r.Outcome == BattleOutcome.Lost ? AttackColour : ScoutColour);
+            _battleButton.TooltipText = "Who won, the losses, who stood out, what your armies decided and what to try next";
+        }
+        else
+        {
+            _battleButton.Text = $"Battles: {reports.Count}";
+            Hud.Frame(_battleButton, Hud.PlainColour);
+            _battleButton.TooltipText = "Your battle reports this match: click to see them";
+        }
+    }
 
     private void Clicked(int index)
     {
@@ -195,6 +258,7 @@ public partial class Alerts : VBoxContainer
         int scouts = _sim.Combat.Scouts(PlayerControl.LocalPlayer).Count;
         _scoutsButton.Text = $"Scouts: {scouts}  [{KeyBindings.Text("select_scouts")}]";
         _scoutsButton.Visible = scouts > 0; // only once you have sent soldiers scouting
+        RefreshBattles(delta, paused);
 
         foreach (var e in _sim.Events.After(_lastSeq, PlayerControl.LocalPlayer)) Add(e);
         _lastSeq = _sim.Events.NextSeq - 1;
@@ -351,6 +415,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
+            GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
             GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
             GameEventKind.LairRaid => (content.Units[e.Def].Lair?.Barrow != null
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
@@ -562,5 +627,6 @@ public partial class Alerts : VBoxContainer
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +
         $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
         $"leaders={LeadersNow()} " +
-        (LairPopup?.Describe() ?? "lair_popup=0");
+        (LairPopup?.Describe() ?? "lair_popup=0") +
+        $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0");
 }
