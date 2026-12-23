@@ -105,7 +105,12 @@ public sealed partial class AiPlayer
         if (home.Count < party + AmbushKeep) return;
         var (hx, hz) = Middle(hall);
         if (EnemyHall(sim, hx, hz) is not { } foe) return;
-        var spot = Toward(hx, hz, foe.X, foe.Z, distance, sim.World);
+        if (TrapWithCover(sim, hx, hz, foe.X, foe.Z, distance) is not { } spot)
+        {
+            _ambushNext = sim.Tick + AmbushAgainTicks;
+            Note(sim, $"finds no cover to lie in wait on the way from their town hall at {foe.X},{foe.Z}");
+            return;
+        }
         // Its archers first (they strike from cover best), then the rest; no machines, none hurt.
         var pick = home.FindAll(id => u.IndexOf(id) is var i && i >= 0 && !EngineAt(sim, i) && !Hurt(sim, i, HealedPercent));
         pick.Sort((p, q) =>
@@ -123,6 +128,47 @@ public sealed partial class AiPlayer
         AmbushesLaid++;
         issue(new ArmyCommand(Player, go.ToArray(), 0));
         Note(sim, $"sends {go.Count} to lie in wait at {spot.X},{spot.Z}, on the way from their town hall at {foe.X},{foe.Z}");
+    }
+
+    /// <summary>Columns of cover (sampled every other column each way) round a trap that are enough to lie in.</summary>
+    public const int AmbushCoverNeeded = 6;
+
+    /// <summary>
+    /// Where on the way from its town hall (hx, hz) to the rival's (tx, tz) to lay its trap: the spot <paramref name="distance"/>
+    /// columns out if there is cover round it to lie in (see <see cref="ArmySystem.Covered"/>), else the nearest of the spots
+    /// a little nearer home, further out or to either side of the way that has; null if none has.
+    /// </summary>
+    private static (int X, int Z)? TrapWithCover(Simulation sim, int hx, int hz, int tx, int tz, int distance)
+    {
+        long dx = tx - hx, dz = tz - hz;
+        long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
+        foreach (int along in new[] { 0, -8, 8, -16, 16 })
+        foreach (int side in new[] { 0, -12, 12 })
+        {
+            int d = distance + along;
+            if (d < 8 || d >= len - 8) continue;
+            var (x, z) = Toward(hx, hz, tx, tz, d, sim.World);
+            x = Math.Clamp(x + (int)(-dz * side / len), 1, sim.World.SizeX - 2);
+            z = Math.Clamp(z + (int)(dx * side / len), 1, sim.World.SizeZ - 2);
+            if (CoverAround(sim, x, z) >= AmbushCoverNeeded) return (x, z);
+        }
+        return null;
+    }
+
+    /// <summary>Covered columns round (x, z) within the army's reach for hiding, sampled every other column each way.</summary>
+    private static int CoverAround(Simulation sim, int x, int z)
+    {
+        var w = sim.World;
+        int r = ArmySystem.HideReach, n = 0;
+        for (int cz = z - r; cz <= z + r; cz += 2)
+        for (int cx = x - r; cx <= x + r; cx += 2)
+        {
+            if (Math.Max(Math.Abs(cx - x), Math.Abs(cz - z)) < ArmySystem.HideGap || !w.InBounds(cx, 0, cz)) continue;
+            int y = Walk.GroundLevel(w, cx, cz);
+            if (y < 0 || sim.Walkable.Node(cx, cz, y) < 0) continue;
+            if (sim.Armies.Covered(cx, y, cz, x, z) && ++n >= AmbushCoverNeeded) return n;
+        }
+        return n;
     }
 
     /// <summary>Its ambush party comes home: out of its army, soldiers at home again (the hurt to heal), the next one later.</summary>

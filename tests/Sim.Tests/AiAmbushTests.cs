@@ -22,12 +22,18 @@ public class AiAmbushTests
     /// Player 0 (the computer player) at (20, 96) with 16 spearmen and 4 archers, a wood across the way at x 54 to 68, and
     /// player 1 (no orders) at (170, 96) with 4 spearmen holding by its town hall.
     /// </summary>
-    private static (Simulation Sim, AiPlayer Ai) Scene(AiLevel level, string leader)
+    private static (Simulation Sim, AiPlayer Ai) Scene(AiLevel level, string leader, bool wood = true, (int X, int Z)? rocks = null)
     {
         var w = TestWorlds.Flat(192, 16, 192, Ground);
-        for (int x = 54; x <= 68; x += 3)
-            for (int z = 84; z <= 108; z += 3)
-                TestWorlds.Tree(w, x, z, 4);
+        if (wood)
+            for (int x = 54; x <= 68; x += 3)
+                for (int z = 84; z <= 108; z += 3)
+                    TestWorlds.Tree(w, x, z, 4);
+        // Boulders (bedrock, so nobody quarries or fells them) from rocks, 15 columns each way.
+        if (rocks is var (rx, rz))
+            for (int x = rx; x <= rx + 15; x += 3)
+                for (int z = rz; z <= rz + 15; z += 3)
+                    TestWorlds.Box(w, x, Ground + 1, z, x, Ground + 2, z, BlockType.Bedrock);
         var sim = TestWorlds.Sim(w);
         sim.Map.Starts.Add(new StartArea(0, 20, Ground + 1, 96));
         sim.Map.Starts.Add(new StartArea(1, 170, Ground + 1, 96));
@@ -99,7 +105,8 @@ public class AiAmbushTests
     [Fact]
     public void ItsAmbushPartyComesHomeWhenItHasWaitedLongEnoughAndTheNextIsLaidLater()
     {
-        var (sim, ai) = Scene(AiLevel.Hard, "maudrin");
+        // Its workers fell the wood before 8 minutes: boulders by the way give it cover all the same.
+        var (sim, ai) = Scene(AiLevel.Hard, "maudrin", rocks: (40, 90));
         Play(sim, ai, () => false, 2);
         Assert.Equal(Temperament.Builder, ai.Temperament);
         var (from, _, _) = AiPlayer.AmbushPlan(AiLevel.Hard, Temperament.Builder)!.Value;
@@ -112,6 +119,34 @@ public class AiAmbushTests
         Assert.Equal(1, ai.AmbushesLaid);
         Play(sim, ai, () => false, AiPlayer.AmbushAgainTicks - 10 * Tps);
         Assert.Equal(1, ai.AmbushesLaid); // not again too soon
+    }
+
+    [Fact]
+    public void WithNoCoverOnTheWayItSendsNoParty()
+    {
+        // Open grass all the way: a party sent there would find no cover and walk home again, time after time.
+        var (sim, ai) = Scene(AiLevel.Normal, "selvarrow", wood: false);
+        var (from, _, _) = AiPlayer.AmbushPlan(AiLevel.Normal, Temperament.Schemer)!.Value;
+        Play(sim, ai, () => false, from + 30 * Tps);
+        Assert.Equal(0, ai.AmbushesLaid);
+        Assert.Contains("finds no cover", Story(ai));
+    }
+
+    [Fact]
+    public void ItLaysItsTrapByTheCoverNearestTheWay()
+    {
+        // No wood, but boulders off the way to the south (z 112 to 127), round the spot it would lie at (x 60): the trap
+        // moves off the line toward them.
+        var (sim, ai) = Scene(AiLevel.Normal, "selvarrow", wood: false, rocks: (50, 112));
+        var (from, _, distance) = AiPlayer.AmbushPlan(AiLevel.Normal, Temperament.Schemer)!.Value;
+        Assert.True(Play(sim, ai, () => ai.AmbushArmy != 0, from + 30 * Tps), Story(ai));
+        Play(sim, ai, () => false, 2 * Tps);
+        var a = sim.Armies.Get(ai.AmbushArmy)!;
+        Assert.Equal(ArmyGoal.Ambush, a.Goal);
+        Assert.True(a.Z > 96, $"trap at {a.X},{a.Z}");
+        Assert.InRange(a.X, 20 + distance - 20, 20 + distance + 20);
+        Assert.True(Play(sim, ai, () => a.Ambush == AmbushStep.Waiting, 90 * Tps), Story(ai));
+        Assert.True(a.CoverCount > 0, Story(ai));
     }
 
     [Fact]
