@@ -197,4 +197,21 @@ public sealed partial class MonsterSystem
         }
         return list.ToArray();
     }
+
+    /// <summary>
+    /// A raiding lair placed in test mode (<see cref="Sandbox.SandboxSystem"/>): a pack that grows hatches at once until it is
+    /// strong enough to send a raid (more than <see cref="RaidDef.Party"/>, as it would be in the middle of a match), and
+    /// the first raid goes out after <paramref name="ticks"/>, so it can be watched.
+    /// </summary>
+    public void ReadyRaid(Lair lair, int ticks)
+    {
+        var def = lair.Monster.Lair!;
+        while (def.GrowTicks > 0 && lair.PackIds.Count <= def.Raid!.Party && lair.PackIds.Count < def.GrowTo)
+        {
+            int had = lair.PackIds.Count;
+            Grow(lair);
+            if (lair.PackIds.Count == had) break; // no ground by the den for another
+        }
+        lair.NextRaid = _sim.Tick + ticks;
+    }
 }

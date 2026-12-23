@@ -2096,7 +2096,7 @@ areas, and Orcs who beat a wolf keep it.
   `perch` in its lair, `harpy_eyrie` in `data/buildings.json`, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`,
   `MonsterSystem.Flyers.cs`): the first flyers. Two **harpy eyries** for each 512 by 512 blocks of map stand in the hills,
   each climbed to the highest ground within 6 columns of where it was dealt (`MonsterSystem.Perch`), a ring of planks round
-  a nest on a stone footing. Four **harpies** keep one: winged women in slate feathers with yellow talons, 70 hit points,
+  a nest on a stone footing. Three **harpies** keep one: winged women in slate feathers with yellow talons, 70 hit points,
   speed 6, slashing blows of 9 every 2.2 seconds, sight 14; the eyrie hatches another every 45 seconds while it stands, up
   to six, so only **knocking the eyrie down** clears it.
   - **Flight** (`flies` with `height`, `low`, `snatch`): a flyer takes no path. It flies straight at where it is going, 6
@@ -2115,7 +2115,7 @@ areas, and Orcs who beat a wolf keep it.
     any player within 180 columns of the eyrie, straight over any wall round it and over anyone in the way (raiding
     harpies are after the goods, not a fight: `MonsterSystem.GoRaid`), and carry off 20 goods each. The owner is warned
     ("3 harpies from an eyrie are flying at your town"). A laden harpy killed on the way pays its load into its killer's
-    storage. An eyrie placed in test mode sends its first raid within 5 seconds.
+    storage. An eyrie placed in test mode hatches up to raiding strength at once and sends its first raid within 5 seconds.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.

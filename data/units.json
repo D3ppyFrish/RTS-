@@ -824,7 +824,7 @@
     "attack": "slash", "body": "beast", "armor": { "body": 1 },
     "flies": { "height": 6, "low": 15, "snatch": true },
     "lair": { "lore": "The nest of sticks and bones tumbles off the crag and the last of the harpies wheels away shrieking over the hills. Wedged among the bones is everything they snatched: sacks torn open, ingots, gold, a worker's tools, all of it dropped from a height. Caught in the sticks is a long storm-grey pinion, still crackling faintly.",
-      "pack": 4, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
+      "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
       "grow": 45, "growTo": 6, "perch": true,
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
       "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } }
