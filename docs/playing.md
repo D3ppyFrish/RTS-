@@ -47,7 +47,7 @@ town hall every few minutes. The dark power button in the top bar counts down to
 to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awakening)). Before it wakes, omens of its
 waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
 beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
-[Omens of the waking](rules.md#omens-of-the-waking)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
+[Omens of the waking](rules.md#omens-of-the-waking)). With **World events** ticked on the start screen (the default), something happens to the whole land every 10 minutes or so from 15 minutes in, announced ahead as an amber alert and on the world event button in the top bar: a great star falling with gold and crystal in its crater, a great herd of elk crossing the map, a blood moon rousing the wild's beasts (and doubling what their lairs pay), or a travelling fair whose offers you trade from the top bar while a unit of yours stands by it (see [World events](rules.md#world-events)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
 over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
 match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).

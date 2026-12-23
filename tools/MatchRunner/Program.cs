@@ -25,6 +25,8 @@ using Rts.Sim.Replay;
 //     --fog               with --ai: play with fog of war
 //     --dominion          with --ai: play with dominion (holding most of the ancient sites for 3 minutes wins)
 //     --awakening         with --ai: play with the Awakening (the dark power wakes from 45 minutes and sends broods)
+//     --events            with --ai: play with world events (great starfall, migration, blood moon, travelling fair);
+//                         with --story, --trace or --standings prints each event and how it went at the end
 //     --landfall          with --ai: play with the Landfall start (every side but the natives comes ashore by ship)
 //     --survival          with --ai: play Survival, the first computer player holding out alone against the waves;
 //                         prints each wave as it comes and is beaten, and how far the survivor got
@@ -386,9 +388,14 @@ try
             watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
-            landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1);
+            landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
+            worldEvents: opts.ContainsKey("events"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
+        if (watched != null && opts.ContainsKey("events"))
+            foreach (var e in watched.Happenings.Past)
+                Console.WriteLine(string.Create(ci, $"World event {e.Index}: {e.Def.Id} at {e.StartsAt / Simulation.TicksPerSecond / 60}:{e.StartsAt / Simulation.TicksPerSecond % 60:00} " +
+                    $"({e.Phase}) spot {e.X},{e.Z} left {e.Left} came {e.Came} hunted {e.Hunted} traded {string.Join("/", System.Linq.Enumerable.Take(e.Traded, players))}"));
         if (watched is { Survival: >= 0 } held)
             Console.WriteLine(string.Create(ci, $"Survival: {held.Waves.Came} waves came, {held.Waves.Beaten} beaten, {held.Waves.Slain} monsters slain, score {held.Waves.Score}"));
         log = result.Log;

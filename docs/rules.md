@@ -4159,6 +4159,62 @@ over). All numbers are first guesses for playtesting.
 - **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
   buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
 
+## World events
+
+`src/Sim/World/WorldEventSystem.cs` (tests in `WorldEventTests`, computer players in `AiWorldEventTests`): now and then
+something happens to the whole land that changes what everyone wants for a while. Unlike the omens, they come with or
+without the Awakening, and each is **announced ahead** to every player still in, as an amber alert and on the world
+event button in the top bar, with how long until it starts, so every side gets the same warning. Where one happens is
+picked to be **fair**: the open ground (dry, level, no trees, away from the map's edge, at least 64 columns from every
+start (a sixth of the map's side on small maps), 24 from every building and town, and away from the heart with the
+Awakening on) whose distances to every player's first town hall are most even, the one nearest the middle of them
+among those within 6 columns of the most even (`FairSpot`, `FairSlack`). The marked spot shows through the fog. They
+are the match setting **World events** (start screen, ticked by default; `--events[=off]`), off in Survival and the
+story missions.
+
+- **When**: the first is announced **15 minutes** into the match (`FirstTicks`); the next **9 minutes** after the last
+  ended (`GapTicks`), up to 3 minutes later by the map's seed (`JitterTicks`). Only one is coming or on at a time. They
+  come in an order shuffled by the map's seed, round again once each has come; one with no ground for it gives way to
+  the next. Each ends at its time, or sooner once what it brought is used up, and leaves nothing behind but what was
+  won: the herd walks off the map, the fair packs up. The events are data (`data/events.json`, `WorldEventDef`); all
+  numbers are first guesses for playtesting.
+- **A great star falls** (`starfall`, warned 90 seconds ahead): the spot is marked from the warning; it is seen
+  streaking down the sky for its last 3 seconds, twice an omen star's size, and blasts a crater 5 columns round
+  (`radius`), everyone in it losing 60 hit points (`damage`, by no one). Its floor holds **40 gold ore and 24 crystal**
+  (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
+  then stays as ordinary ore. A race to dig it, and a place to fight over.
+- **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
+  in `data/units.json`: 120 hit points, quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
+  line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
+  hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
+  pays its bounty, 60 food and 2 gold, into the killer's nearest storage. The event lasts 5 minutes or until the whole
+  herd has come and gone.
+- **A blood moon rises** (`blood_moon`, warned 60 seconds ahead): for 3 minutes the wild's beasts strike half again as
+  hard (`percent`, `MonsterDamagePercent`, in `CombatSystem.AttackOf`), come out after intruders twice as far from
+  their dens and follow them further (`guard`, `GuardPercent`, in `MonsterSystem`), and a lair cleared while it is up
+  pays **twice its reward** (`reward`, `RewardPercent`, in `MonsterSystem.Clear`). The light goes red while it is up.
+  A time to keep out of the wilds, or to risk a lair for the spoils.
+- **A travelling fair makes camp** (`fair`, warned 90 seconds ahead): for 4 minutes a fair stands on the fair spot.
+  Anyone with a unit within 10 columns of it (`radius`, `AtFair`) trades its offers from the top bar, a lot at a time
+  (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
+  goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
+  100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
+  it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
+  their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
+  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
+  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
+  `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
+  (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
+  happened.
+- **In the game**: the world event button in the top bar says what is coming and when, then what is left of it and for
+  how long; click it to look there, hover it for its story. While the fair is open, its offers are buttons under the top
+  bar, greyed until a unit of yours is at it. In test mode the World page's World events buttons announce one at once
+  (`SandboxWorldEventCommand`), and `--event=ID` announces one 5 seconds into a match. Replays keep the setting
+  (`events 1` in the header, `fair-trade` commands).
+
 ## The shadowed wilds
 
 `src/Sim/World/RegionGenerator.Wilds.cs` (`PlaceWilds`), `Conditions.InGloom`, `MonsterSystem.Grow` (tests in

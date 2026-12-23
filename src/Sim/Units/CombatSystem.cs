@@ -1370,6 +1370,8 @@ public sealed partial class CombatSystem
         if (horde > 0) attack = attack * (100 + horde) / 100;
         int vengeance = VengeanceOf(i); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
         if (vengeance > 0) attack = attack * (100 + vengeance) / 100;
+        if (U.Owner[i] == Simulation.WildPlayer && _sim.Happenings.MonsterDamagePercent is var moon and > 0)
+            attack = attack * (100 + moon) / 100; // a blood moon (World/WorldEventSystem.cs)
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         attack = RankedAttack(i, attack); // a veteran's rank (CombatSystem.Veterancy.cs)

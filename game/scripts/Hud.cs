@@ -146,6 +146,10 @@ public partial class Hud : CanvasLayer
     private Button _darkPowerButton = null!;
     private int _darkPowerFramed = -1;
     private Button _waveButton = null!;
+    private Button _eventButton = null!;
+    private HFlowContainer _fairRow = null!;
+    private readonly List<Button> _fairButtons = new();
+    private string _eventIcon = "";
     private int _waveFramed = -1;
     // The owner the great work button was last framed for (-1 nobody, -2 not yet).
     private int _greatWorkFramedFor = -2;
@@ -831,9 +835,45 @@ public partial class Hud : CanvasLayer
                 _control.LookAt(_sim.Units.X[i].FloorToInt(), _sim.Units.Y[i], _sim.Units.Z[i].FloorToInt());
         };
         under.AddChild(_waveButton);
+
+        // World events (see Rts.Sim.World.WorldEventSystem): the one coming or on, and while a travelling fair is open
+        // and a unit of yours is at it, a button per offer.
+        _eventButton = MakeButton("");
+        _eventButton.Name = "world_event_button";
+        _eventButton.ToggleMode = false;
+        _eventButton.Visible = false;
+        _eventButton.Pressed += () =>
+        {
+            if (_sim.Happenings.Current is not { } e) return;
+            int x = e.X, z = e.Z;
+            if (e.Def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Herd.Count > 0 && _sim.Units.IndexOf(e.Herd[0]) is int i and >= 0)
+                (x, z) = (_sim.Units.X[i].FloorToInt(), _sim.Units.Z[i].FloorToInt());
+            if (x >= 0 && z >= 0) _control.LookAt(x, Math.Max(0, _sim.World.SurfaceHeight(x, z)), z);
+        };
+        under.AddChild(_eventButton);
+        _fairRow = new HFlowContainer { Name = "fair_row", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
+        _fairRow.AddThemeConstantOverride("separation", 4);
+        for (int k = 0; k < 6; k++)
+        {
+            int offer = k;
+            var b = MakeToolButton("");
+            b.Name = $"fair_offer_{k}";
+            b.ToggleMode = false;
+            b.Visible = false;
+            b.Pressed += () => _control.FairTrade(offer);
+            _fairRow.AddChild(b);
+            _fairButtons.Add(b);
+        }
         under.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         under.OffsetTop = 54;
         bar.GetParent().AddChild(under);
+        // The fair's offers on a row of their own, under the bar's second row (placed in RefreshWorldEvent).
+        // Right of the alerts and left of the height slice, so it covers neither.
+        _fairRow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        _fairRow.OffsetLeft = 760;
+        _fairRow.OffsetRight = -280;
+        _fairRow.Alignment = FlowContainer.AlignmentMode.Begin;
+        bar.GetParent().AddChild(_fairRow);
         _underBar = under;
 
         _pauseButton = MakeButton("Pause");
@@ -3906,6 +3946,7 @@ public partial class Hud : CanvasLayer
         RefreshPower();
         RefreshDarkPower();
         RefreshWaves();
+        RefreshWorldEvent();
     }
 
 
@@ -4357,6 +4398,70 @@ public partial class Hud : CanvasLayer
                 ? $"\nOmens of its waking come every {OmenSystem.OmenGapTicks / (60 * Simulation.TicksPerSecond)} minutes or so until it stirs: falling stars, beasts and folk fleeing the heart, the sun going dark. The next comes in about {Clock(_sim.Omens.NextAt - _sim.Tick)}."
                 : "") +
             "\nClick to look at the Heartscar.";
+    }
+
+    /// <summary>
+    /// The world event button: the event coming and how long until it starts, or the one on, what is left of it and how
+    /// long it lasts. Click it to look where it is. While a travelling fair is open, a button per offer: greyed until a
+    /// unit of yours stands by its tents, and while you cannot pay.
+    /// </summary>
+    private void RefreshWorldEvent()
+    {
+        var e = _sim.Happenings.Current;
+        _eventButton.Visible = e != null && !_sim.Match.Over;
+        _fairRow.Visible = false;
+        if (e == null || !_eventButton.Visible) return;
+        string Clock(long t)
+        {
+            long sec = Math.Max(0, (t + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+            return $"{sec / 60}:{sec % 60:00}";
+        }
+        var def = e.Def;
+        string icon = def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => "star",
+            Rts.Sim.Content.WorldEventKind.Migration => "paw",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
+            _ => "market",
+        };
+        if (icon != _eventIcon)
+        {
+            _eventIcon = icon;
+            _eventButton.Icon = UiIcons.Get(icon);
+        }
+        long left = e.EndsAt - _sim.Tick;
+        _eventButton.Text = !e.On ? $"{def.Name} in {Clock(e.StartsAt - _sim.Tick)}" : def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => $"Star crater: {e.Left} blocks of ore, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.Migration => $"The great herd: {e.Left} elk, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
+            _ => $"Travelling fair: open {Clock(left)}",
+        };
+        _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
+            (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
+        if (_sim.Happenings.Fair is not { } fair) return;
+        int me = PlayerControl.LocalPlayer;
+        bool there = _sim.Happenings.AtFair(me);
+        _fairRow.Visible = true;
+        _fairRow.OffsetTop = _underBar.OffsetTop + _underBar.Size.Y + 4;
+        for (int k = 0; k < _fairButtons.Count; k++)
+        {
+            var b = _fairButtons[k];
+            b.Visible = k < def.Offers.Length;
+            if (!b.Visible) continue;
+            var o = def.Offers[k];
+            b.Text = $"{o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} → {o.Get.Amount} {Goods.Name(o.Get.Good).ToLowerInvariant()} ×{fair.Stock[k]}";
+            var why = _sim.Happenings.CheckFair(me, k);
+            b.Disabled = why != Rts.Sim.World.FairResult.Ok;
+            b.TooltipText = why switch
+            {
+                Rts.Sim.World.FairResult.Ok => "Trade a lot: the goods are taken from your storage nearest the fair, and what you get goes there. Shift+click trades five.",
+                Rts.Sim.World.FairResult.SoldOut => "The fair has sold out of this.",
+                Rts.Sim.World.FairResult.NobodyThere => there ? "" : $"Bring a unit of yours within {def.Radius} columns of the fair's tents to trade.",
+                _ => $"You have not got {o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} to give.",
+            };
+        }
     }
 
     /// <summary>
