@@ -163,8 +163,9 @@ public class HydraTests
         Assert.True(lair.Cleared);
         Assert.Equal(Settlers, lair.ClearedBy);
         Assert.Equal((400, 200, 100), (hall.Stock[(int)Good.Gold], hall.Stock[(int)Good.Food], hall.Stock[(int)Good.Iron]));
-        var scale = Assert.Single(sim.Items.Items);
-        Assert.Same(sim.Content.Relic("hydra_scale"), scale.Relic);
+        var scale = Assert.Single(sim.Items.Items, it => it.Relic?.Id == "hydra_scale");
+        // Its first fall also drops its hero relic (see "Hero relics" in docs/rules.md).
+        Assert.Single(sim.Items.Items, it => it.Relic?.Id == "hydra_hauberk");
         Assert.InRange(Math.Abs(scale.X - x), 0, 3);
         Assert.Contains(sim.Events.All, ev => ev.Kind == GameEventKind.LairCleared && ev.Subject == lair.Id);
     }

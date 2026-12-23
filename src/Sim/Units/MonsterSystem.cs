@@ -1783,7 +1783,7 @@ public sealed partial class MonsterSystem
         {
             if (j < 0 || u.Subdued[j] || u.Rout[j] > 0 || IsWild(j) || u.Town[j] != 0) continue;
             if (use.Form is { } form && form.EvolvesFrom != Def(j)) continue;
-            if (use.Relic != null && (u.Relic[j] != 0 || Def(j).Damage <= 0 || Def(j).Role == UnitRole.Worker)) continue;
+            if (use.Relic != null && !_sim.CanBear(j, use.Relic)) continue;
             if (Math.Abs(u.Y[j] - lair.Y) > GuardHeight) continue;
             Fix64 d = DenDistance2(j, lair);
             if (d > r2) continue;
@@ -1826,8 +1826,7 @@ public sealed partial class MonsterSystem
         }
         else if (use.Relic is { } relic)
         {
-            U.Relic[user] = (short)(relic.Index + 1);
-            U.Hp[user] += relic.Hp;
+            _sim.GiveRelic(user, relic);
         }
         lair.Used = true;
         lair.UsedBy = c.PlayerId;

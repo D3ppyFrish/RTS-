@@ -109,7 +109,9 @@ public sealed partial class AiPlayer
             if (i < 0 || u.Aboard[i] != 0 || _mending.Contains(id) || !sim.Items.CanTake(i, item)) return;
             if (Hurt(sim, i, HealedPercent)) return;
             long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), item.X, item.Z);
-            if (wave && (d > (long)ItemWaveReach * ItemWaveReach || u.Target[i] != 0 || u.TargetBuilding[i] != 0)) return;
+            // A hero relic is worth a longer walk out of the wave: only a hero can take it up (see "Hero relics").
+            long reach = item.Relic is { Hero: true } ? 2L * ItemWaveReach : ItemWaveReach;
+            if (wave && (d > reach * reach || u.Target[i] != 0 || u.TargetBuilding[i] != 0)) return;
             if (d < bestD || (d == bestD && id < runner)) (bestD, best, runner, fromWave) = (d, item, id, wave);
         }
     }
@@ -153,7 +155,7 @@ public sealed partial class AiPlayer
 
     /// <summary>True if unit i bears the item its unit was sent for: the staff, or a relic of that name.</summary>
     private bool Bears(Simulation sim, int i) =>
-        _itemName == "Dusk Staff" ? sim.DuskTree.HasStaff(i) : sim.RelicOf(i) is { } r && r.Name == _itemName;
+        _itemName == "Dusk Staff" ? sim.DuskTree.HasStaff(i) : sim.RelicsOf(i).Exists(r => r.Name == _itemName);
 
     private static string UnitName(Simulation sim, int i) => i >= 0 ? sim.Content.Units[sim.Units.Def[i]].Name : "unit";
 

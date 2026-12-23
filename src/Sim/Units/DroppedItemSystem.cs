@@ -63,17 +63,44 @@ public sealed class DroppedItemSystem
     {
         var u = U;
         int x = u.X[i].FloorToInt(), y = u.Y[i], z = u.Z[i].FloorToInt();
-        if (_sim.RelicOf(i) is { } relic)
-        {
-            Add(relic, x, y, z, u.Owner[i]);
-            u.Relic[i] = 0;
-        }
+        foreach (var relic in _sim.RelicsOf(i)) Add(relic, x, y, z, u.Owner[i]);
+        _sim.ClearRelics(i);
         if (_sim.DuskTree.HasStaff(i))
         {
             Add(null, x, y, z, u.Owner[i]);
             _sim.DuskTree.DropStaff(i);
         }
     }
+
+    // Hero relics dropped by a monster's fall (their indexes, lowest first): each comes once a match.
+    private readonly List<int> _fallen = new();
+
+    /// <summary>True if the hero relic a monster's fall drops has dropped this match.</summary>
+    public bool HasFallen(RelicDef relic) => _fallen.BinarySearch(relic.Index) >= 0;
+
+    /// <summary>
+    /// Wild monster i fell (killed, not tamed): each hero relic whose <see cref="RelicDef.DropsFrom"/> is its kind, and
+    /// that has not dropped yet this match, is left lying where it fell, for any hero to take up (see "Hero relics" in docs/rules.md).
+    /// </summary>
+    internal void Felled(int i)
+    {
+        var relics = _sim.Content.Relics;
+        var def = _sim.Content.Units[U.Def[i]];
+        for (int k = 0; k < relics.Count; k++)
+        {
+            var relic = relics[k];
+            if (relic.DropsFrom != def || HasFallen(relic)) continue;
+            int at = ~_fallen.BinarySearch(relic.Index);
+            _fallen.Insert(at, relic.Index);
+            Add(relic, U.X[i].FloorToInt(), U.Y[i], U.Z[i].FloorToInt(), Simulation.WildPlayer);
+            LastFall = _sim.Tick;
+            LastFallen = relic;
+        }
+    }
+
+    /// <summary>The tick and relic of the last hero relic a monster's fall dropped (for alerts), or -1 and null.</summary>
+    public long LastFall { get; private set; } = -1;
+    public RelicDef? LastFallen { get; private set; }
 
     /// <summary>A relic is left lying in block (x, y, z), as if <paramref name="owner"/>'s unit had dropped it there (a find in a ruin nobody there could take up).</summary>
     internal void Drop(RelicDef relic, int x, int y, int z, int owner) => Add(relic, x, y, z, owner);
@@ -94,7 +121,7 @@ public sealed class DroppedItemSystem
         if (i < 0 || i >= u.Count || u.Hp[i] <= 0 || u.Subdued[i] || u.Rout[i] > 0 || u.Town[i] != 0 || u.Illusion[i] > 0 || _sim.Monsters.IsWild(i)) return false;
         var def = _sim.Content.Units[u.Def[i]];
         if (item.Staff) return def.Heal > 0 && !_sim.DuskTree.HasStaff(i);
-        return u.Relic[i] == 0 && def.Damage > 0 && def.Role != UnitRole.Worker;
+        return _sim.CanBear(i, item.Relic!);
     }
 
     public void Step()
@@ -132,11 +159,7 @@ public sealed class DroppedItemSystem
     private void Take(int i, DroppedItem item)
     {
         var u = U;
-        if (item.Relic is { } relic)
-        {
-            u.Relic[i] = (short)(relic.Index + 1);
-            u.Hp[i] = Math.Min(_sim.MaxHpOf(i), u.Hp[i] + relic.Hp);
-        }
+        if (item.Relic is { } relic) _sim.GiveRelic(i, relic);
         else _sim.DuskTree.TakeStaff(i);
         LastPickup = _sim.Tick;
     }
@@ -153,6 +176,8 @@ public sealed class DroppedItemSystem
         ulong h = 14695981039346656037UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 1099511628211UL; }
         Mix(_nextId);
+        Mix(_fallen.Count);
+        foreach (int r in _fallen) Mix(r);
         Mix(_items.Count);
         foreach (var item in _items)
         {

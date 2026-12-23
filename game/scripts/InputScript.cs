@@ -629,6 +629,15 @@ public sealed class InputScript
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "relic":
+            {
+                // relic ID: your first hero with room for it takes up the relic (scripted runs only; see "Hero relics").
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2 || !sim.Content.TryGetRelic(parts[1], out var relic)) return true;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Heroes.IsHero(i) && sim.GiveRelic(i, relic)) break;
+                return true;
+            }
             case "renown":
             {
                 // renown N: your heroes earn N renown toward their hero levels (scripted runs only).

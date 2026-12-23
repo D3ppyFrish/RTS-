@@ -21,7 +21,7 @@ public class ContentTests
     }
 
     /// <summary>Replaces the first occurrence of <paramref name="old"/> in one file.</summary>
-    private static void Edit(Dictionary<string, string> files, string file, string old, string replacement)
+    internal static void Edit(Dictionary<string, string> files, string file, string old, string replacement)
     {
         string text = files[file];
         int at = text.IndexOf(old, StringComparison.Ordinal);

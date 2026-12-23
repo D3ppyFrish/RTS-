@@ -74,6 +74,28 @@ public partial class ItemRenderer : Node3D
             light.LightColor = item.Staff ? new Color(0.55f, 0.95f, 1f) : new Color(1f, 0.85f, 0.5f);
             sprite.Visible = light.Visible = true;
         }
+        // The relics a hero bears: their icons in a small row over its head, turning slowly (see "Hero relics").
+        var u = _sim.Units;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (!u.BearsAnyRelic(i) || !_sim.Content.Units[u.Def[i]].Hero || !_fog.Shows(i)) continue;
+            float y = u.Y[i] * s;
+            if (y > _sliceY) continue;
+            var borne = _sim.RelicsOf(i);
+            for (int k = 0; k < borne.Count; k++)
+            {
+                if (shown == _pool.Count) _pool.Add(Make());
+                var (sprite, light) = _pool[shown++];
+                var r = borne[k];
+                sprite.Texture = UiIcons.Get(string.IsNullOrEmpty(r.Icon) ? r.Id : r.Icon);
+                sprite.PixelSize = ItemSize * 0.5f;
+                float a = _time * 0.9f + k * MathF.Tau / borne.Count + u.Id[i];
+                float bob = 0.05f * s * MathF.Sin(_time * 2.4f + k);
+                sprite.Position = new Vector3(u.X[i].ToFloat() * s + 0.55f * s * MathF.Cos(a), y + 3.0f * s + bob, u.Z[i].ToFloat() * s + 0.55f * s * MathF.Sin(a));
+                sprite.Visible = true;
+                light.Visible = false;
+            }
+        }
         foreach (var ruin in _sim.Ruins.Ruins)
         {
             float bottom = (ruin.Y + 6) * s;

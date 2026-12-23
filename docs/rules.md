@@ -3653,7 +3653,8 @@ Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the bl
   unit it is, enemies included. A relic goes to a fighting unit (not a worker) without a relic, as at a den;
   the staff to a unit that heals, as at the tree. Units that are beaten or running away, wild monsters and a
   city-state's guards and caravans leave it. The nearest takes it (ties to the lowest id), and gets the
-  item's hit points at once. To fetch one, move a unit onto it.
+  item's hit points at once. To fetch one, move a unit onto it. A hero has three slots for relics and a hero relic
+  goes only to a hero (see Hero relics, below).
 - **It lasts**: a dropped item never crumbles. If the ground under it is dug or falls away it falls too,
   and if rubble falls on it it comes up on top.
 - **Not dropped**: a beaten monster that is tamed instead of killed keeps what it bears. There is no
@@ -3667,6 +3668,49 @@ Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the bl
   onto it, their nearest at home that is not hurt or one of their wave within 24 columns that is not fighting (it goes
   back to the wave after). One is out at a time; one that is killed, or has not got there in 2 minutes, gives up, and
   that item is left alone for 10 minutes. All numbers are first guesses for playtesting.
+
+## Hero relics
+
+`src/Sim/Content/RelicDef.cs` (`RelicPowerDef`), `src/Sim/Units/CombatSystem.Relics.cs`, `Simulation.RelicsOf`/`CanBear`/`GiveRelic`
+(tests in `HeroRelicTests.cs`, relics in `data/relics.json`). Heroes carry relics worth hunting for, and some of them change
+how the hero fights.
+
+- **Three slots**: a hero bears up to three relics (`Simulation.HeroRelicSlots`); any other fighting unit bears one. Every
+  relic a unit bears adds its hit points, damage, armour, fear and web, as one always did. A unit takes a relic up into its
+  first free slot: at a den, in a ruin, from a quest or off the ground. A hero that falls drops every relic it bore where it
+  fell, for anyone to fight over.
+- **Hero relics** (`"hero": true`) go only to a hero: a soldier walking over one leaves it lying. A hero relic may have a
+  **power** (`"power"`), what it does in a fight:
+  - *Quake* (Earthsplitter, the stone giant's): a blow of the bearer's that fells an enemy unit shakes the ground round
+    the fallen. Every other enemy within 3 columns takes half the blow (as a splash: no shield stops it) and is staggered
+    for 1.5 seconds, neither walking nor striking (machines, ships, heroes and illusions take the blow but keep their feet).
+    Then it waits 6 seconds.
+  - *Ward* (the Wyrmscale aegis, the cave wyrm's): the first blow or shot (not a splash) that would land on the bearer
+    once the ward is ready is turned aside whole, as a shield stops one; then it waits 5 seconds.
+  - *Thorns* (the Hydra-hide hauberk, the hydra's): a melee blow that lands on the bearer gives the striker 40% of its
+    damage back, at the legs.
+  - *Horn* (the Warlord's horn, the warlord's): when the bearer goes for an enemy unit 3 to 16 columns off, it sounds the
+    charge for 5 seconds, as a war drummer beats one: its side's units within 7 columns walk 30% faster and the first blow
+    each strikes in that time deals 40% more. Then it waits 25 seconds, counted from the call.
+  - *Veil* (the Grave-shroud, the necromancer's): the bearer and every unit of its side within 5 columns that has no
+    target and has been out of the fight for 2 seconds is hidden as an army lying in wait is: seen only from close by or by
+    keen eyes. Striking, or being struck, ends it for that unit for the moment.
+- **Where they come from**: each hero relic names the wild monster whose fall drops it (`"drops"`). The first time one of
+  that kind is killed (not tamed) in a match, the relic is left lying where it fell (`DroppedItemSystem.Felled`); later
+  ones drop nothing. Plain relics still come from dens, ruins and quests as before.
+- **Automation**: for a player who lets the game pick their heroes' skills (the hero row's Auto skills button), once a
+  second each of their heroes that stands idle, out of the fight and at half its hit points or more walks onto the
+  nearest dropped relic it can take up lying where they see within 20 columns, unless an enemy fighter stands within 8
+  columns of it (`Automation/AutomationSystem.Relics.cs`). The powers themselves need no orders.
+- **Computer players** fetch dropped relics as before (`AI/AiPlayer.Items.cs`); only a hero can be sent for a hero relic,
+  and one may leave its wave from twice as far (48 columns) to fetch one.
+- **In the game**: a hero's relics turn as small icons over its head; the unit panel's hero line lists them with what
+  each power does and when it is ready. A quake throws a ring of dust and earth out from the fallen, a ward flashes a
+  pale blue shield, a sounding horn sends gold rings rolling out from its bearer, and your own units under a shroud stand
+  in a thin grey mist.
+- Test and scripted runs: `relic ID` in `InputScript.cs`; `hero_relics`, `quakes`, `wards_turned`, `relic_thorns`,
+  `horns_sounded`, `relic_veiled` in `print`; `scripts/ui-hero-relics-screenshots.sh`. All numbers are first guesses for
+  playtesting.
 
 ## Old ruins and what they hold
 

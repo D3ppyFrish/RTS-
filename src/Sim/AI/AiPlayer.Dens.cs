@@ -160,7 +160,7 @@ public sealed partial class AiPlayer
             if (i < 0 || u.Aboard[i] != 0 || u.Subdued[i] || u.Rout[i] > 0 || u.Town[i] != 0 || _mending.Contains(id)) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (use.Form is { } form && form.EvolvesFrom != def) continue;
-            if (use.Relic != null && (u.Relic[i] != 0 || def.Damage <= 0 || def.Role == UnitRole.Worker || Hurt(sim, i, HealedPercent))) continue;
+            if (use.Relic != null && (!sim.CanBear(i, use.Relic) || Hurt(sim, i, HealedPercent))) continue;
             Weigh(i);
         }
         return best;

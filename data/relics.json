@@ -8,6 +8,16 @@
 //   armor: added on every part of the bearer
 //   web: { pace, time }: whom the bearer's blows land on walks at pace percent for time seconds
 //   icon: the pixel icon (game/scripts/UiIcons.cs), by default the id
+// Hero relics ("hero": true) go only to a hero, who bears up to three relics (any others bear one). One may
+// have a "power" that changes how its bearer fights (CombatSystem.Relics.cs; see "Hero relics" in docs/rules.md):
+//   quake: { radius, percent, time, every }: a blow that fells an enemy strikes the enemies within radius of it at
+//     percent of the blow and staggers them time seconds; then it waits every seconds
+//   ward: { every }: the first blow or shot on the bearer once ready is turned aside whole
+//   veil: { radius }: the bearer and its side within radius that are not fighting are hidden as an army in ambush
+//   thorns: { percent }: a melee blow on the bearer gives the striker percent of it back
+//   horn: { radius, percent, speed, time, every }: going for a foe 3 to 16 columns off, it sounds a charge for time
+//     seconds: its side within radius walk speed percent faster and their first blow deals percent more
+//   drops: the wild monster whose fall drops it where it died, once a match
 [
   { "id": "giant_heart", "name": "Giant's heart", "icon": "giant_heart",
     "description": "The glowing stone heart of a stone giant. Its bearer stands like a hill: more hit points and harder skin.",
@@ -65,5 +75,20 @@
     "hp": 40, "armor": 2 },
   { "id": "warlord_crown", "name": "War-crown", "icon": "warlord_crown",
     "description": "A warlord's crown of black iron spikes, dented by every fight he ran from. Its bearer is hard to fell and strikes like a chief.",
-    "hp": 50, "damage": 6 }
+    "hp": 50, "damage": 6 },
+  { "id": "earthsplitter", "name": "Earthsplitter", "icon": "earthsplitter", "hero": true, "drops": "stone_giant",
+    "description": "A stone giant's knuckle bound to an iron haft as a hammer. When its bearer fells a foe the ground splits round the body: those standing by are struck and stagger.",
+    "damage": 4, "power": { "kind": "quake", "radius": 3, "percent": 50, "time": 1.5, "every": 6 } },
+  { "id": "wyrmscale_aegis", "name": "Wyrmscale aegis", "icon": "wyrmscale_aegis", "hero": true, "drops": "cave_wyrm",
+    "description": "A shield cut from the cave wyrm's crown scale, humming when a blow comes. Every few seconds it turns one blow or shot aside whole.",
+    "hp": 30, "armor": 1, "power": { "kind": "ward", "every": 5 } },
+  { "id": "hydra_hauberk", "name": "Hydra-hide hauberk", "icon": "hydra_hauberk", "hero": true, "drops": "hydra",
+    "description": "A coat of the hydra's barbed hide, scales turned outward. Whoever strikes its bearer up close is cut on the barbs.",
+    "hp": 50, "power": { "kind": "thorns", "percent": 40 } },
+  { "id": "warlords_horn", "name": "Warlord's horn", "icon": "warlords_horn", "hero": true, "drops": "warlord",
+    "description": "The great ram's horn the warlord blew to set his warband running. Going for a foe, its bearer sounds the charge: those near run faster and their first blow lands harder.",
+    "hp": 20, "damage": 2, "power": { "kind": "horn", "radius": 7, "percent": 40, "speed": 30, "time": 5, "every": 25 } },
+  { "id": "grave_shroud", "name": "Grave-shroud", "icon": "grave_shroud", "hero": true, "drops": "necromancer",
+    "description": "The necromancer's shroud, grey as fog and cold to the touch. Its bearer and the soldiers waiting by it fade from sight until they strike.",
+    "hp": 20, "damage": 2, "power": { "kind": "veil", "radius": 5 } }
 ]
