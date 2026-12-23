@@ -37,6 +37,8 @@ public partial class Alerts : VBoxContainer
     private static readonly Color OmenColour = new(0.42f, 0.22f, 0.58f);
     // Scout reports (what your units came upon): a sandy gold, apart from the good news and the attacks.
     private static readonly Color ScoutColour = new(0.55f, 0.42f, 0.14f);
+    /// <summary>A rival leader speaking (see <see cref="Rts.Sim.LeaderSystem"/>).</summary>
+    private static readonly Color LeaderColour = new(0.36f, 0.30f, 0.44f);
 
     private sealed class Alert
     {
@@ -322,6 +324,15 @@ public partial class Alerts : VBoxContainer
         return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}";
     }
 
+    /// <summary>A rival leader's line: "Vessa Quickbrand (Orcs): “Riders out!”".</summary>
+    private string? LeaderLine(GameEvent e)
+    {
+        var leaders = _sim.Content.Leaders;
+        if (e.Def < 0 || e.Def >= leaders.Count || e.Detail < 0 || e.Detail >= leaders[e.Def].Lines.Count) return null;
+        string side = e.Subject >= 0 && e.Subject < Rts.Sim.Simulation.WildPlayer ? $" ({_sim.Economy.Player(e.Subject).Faction.Name})" : "";
+        return $"{leaders[e.Def].Name}{side}: \u201c{leaders[e.Def].Lines[e.Detail].Text}\u201d";
+    }
+
     private (string? Text, Color Colour) Describe(GameEvent e)
     {
         var content = _sim.Content;
@@ -334,6 +345,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ResearchRecommended => ($"Research {content.Techs[e.Def].Name}: {Advice(e)}", ResearchColour),
             GameEventKind.TechDiscovered => ($"Discovery: {content.Techs[e.Def].Name} can be researched", ResearchColour),
             GameEventKind.UnitTrained => ($"{content.Units[e.Def].Name} trained", Hud.PlainColour),
+            GameEventKind.LeaderSays => (LeaderLine(e), LeaderColour),
             GameEventKind.HeroLevelled => ($"Your {content.Units[e.Def].Name} reached hero level {e.Detail}" +
                 (_sim.Heroes.Auto(e.Player) ? "" : ": pick a skill"), GoodColour),
             GameEventKind.UnitPromoted => ($"Your {Lower(content.Units[e.Def].Name)} rose to {Rts.Sim.Units.CombatSystem.RankNames[System.Math.Clamp(e.Detail, 0, Rts.Sim.Units.CombatSystem.MaxRank)]}", GoodColour),
@@ -621,10 +633,19 @@ public partial class Alerts : VBoxContainer
                 yield return (a.Event.X, a.Event.Z, a.Colour, a.Age);
     }
 
+    /// <summary>For scripted tests: each player's leader id (none for none), in player order.</summary>
+    private string LeadersNow()
+    {
+        var ids = new List<string>();
+        foreach (int p in _sim.Match.Players) ids.Add(_sim.Leaders.Of(p)?.Id ?? "none");
+        return ids.Count > 0 ? string.Join(',', ids) : "none";
+    }
+
     /// <summary>For scripted tests: how many alerts show, and the newest one's kind.</summary>
     public string Describe() =>
         $"alerts={_alerts.Count} alert0={(_alerts.Count > 0 ? _alerts[0].Event.Kind.ToString() : "none")} " +
         $"alert_kinds={(_alerts.Count > 0 ? string.Join(',', _alerts.ConvertAll(a => a.Event.Kind.ToString())) : "none")} " +
+        $"leaders={LeadersNow()} " +
         (LairPopup?.Describe() ?? "lair_popup=0") +
         $" battle_button={(_battleButton.Visible ? _battleFresh > 0 ? 2 : 1 : 0)} " + (BattlePanel?.Describe() ?? "battle_report=0");
 }

@@ -170,10 +170,10 @@ public sealed class CommandLog
     /// </summary>
     public int? You { get; set; }
     /// <summary>
-    /// A saved game's computer players and the level each plays at, in player order ("computer P level" in the log,
-    /// issue #379): resuming the match puts them back (see <see cref="MatchResume"/>).
+    /// A saved game's computer players, the level each plays at and its leader's id (null for none), in player order
+    /// ("computer P level [leader]" in the log, issue #379): resuming the match puts them back (see <see cref="MatchResume"/>).
     /// </summary>
-    public List<(int Player, AI.AiLevel Level)> Computers { get; } = new();
+    public List<(int Player, AI.AiLevel Level, string? Leader)> Computers { get; } = new();
     /// <summary>
     /// A saved game's state hash at <see cref="Ticks"/> ("hash H" in the log, issue #379): resuming checks that playing
     /// the log back reaches the same state (see <see cref="MatchResume.Matches"/>).
@@ -335,7 +335,8 @@ public sealed class CommandLog
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
         if (You is { } you) w.WriteLine(string.Create(ci, $"you {you}"));
-        foreach (var (player, level) in Computers) w.WriteLine(string.Create(ci, $"computer {player} {level}"));
+        foreach (var (player, level, leader) in Computers)
+            w.WriteLine(string.Create(ci, $"computer {player} {level}") + (leader != null ? " " + leader : ""));
         if (StateHash is { } stateHash) w.WriteLine(string.Create(ci, $"hash {stateHash:x16}"));
         foreach (var (tick, cmd) in Commands)
         {
@@ -448,6 +449,8 @@ public sealed class CommandLog
                 ArmySiegeCommand asg => string.Create(ci, $"{tick} army-siege {asg.PlayerId} {asg.Army} {OnOff(asg.On)}"),
                 ArmyTacticsCommand atc => string.Create(ci, $"{tick} army-tactics {atc.PlayerId} {atc.Army} {OnOff(atc.On)}"),
                 ArmyCounterCommand acc => string.Create(ci, $"{tick} army-counter {acc.PlayerId} {acc.Army} {OnOff(acc.On)}"),
+                LeaderCommand ld => string.Create(ci, $"{tick} leader {ld.PlayerId} {ld.Leader}"),
+                LeaderSaysCommand ls => string.Create(ci, $"{tick} leader-says {ls.PlayerId} {ls.Line}"),
                 ArmyHostCommand ah => string.Create(ci, $"{tick} army-host {ah.PlayerId} {Ids(ah.Armies)}"),
                 ArmyPlanCommand apl => string.Create(ci, $"{tick} army-plan {apl.PlayerId} {apl.Army} {apl.Plan} {PlanRules(apl.Rules)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
@@ -517,7 +520,7 @@ public sealed class CommandLog
         var factions = new List<string?>();
         int? you = null;
         ulong? stateHash = null;
-        var computers = new List<(int, AI.AiLevel)>();
+        var computers = new List<(int, AI.AiLevel, string?)>();
         int dayStart = Conditions.StartMinute;
         ulong? content = null;
         int? version = null;
@@ -576,7 +579,7 @@ public sealed class CommandLog
                     {
                         int player = Int(f[1]);
                         if (player < 0 || player >= Simulation.WildPlayer) throw new FormatException($"computer: no player {player}");
-                        computers.Add((player, ParseEnum<AI.AiLevel>(f[2])));
+                        computers.Add((player, ParseEnum<AI.AiLevel>(f[2]), f.Length > 3 ? f[3] : null));
                         break;
                     }
                     case "hash": stateHash = ulong.Parse(f[1], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture); break;
@@ -711,6 +714,8 @@ public sealed class CommandLog
                             "army-siege" => new ArmySiegeCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-tactics" => new ArmyTacticsCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-counter" => new ArmyCounterCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "leader" => new LeaderCommand(Int(f[2]), Int(f[3])),
+                            "leader-says" => new LeaderSaysCommand(Int(f[2]), Int(f[3])),
                             "army-host" => new ArmyHostCommand(Int(f[2]), ParseIds(f[3])),
                             "army-plan" => new ArmyPlanCommand(Int(f[2]), Int(f[3]), ParseEnum<BattlePlan>(f[4]), ParsePlanRules(f[5])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),

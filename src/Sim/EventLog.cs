@@ -268,6 +268,12 @@ public enum GameEventKind : byte
     /// </summary>
     BattleReported,
     /// <summary>
+    /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
+    /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
+    /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
+    /// </summary>
+    LeaderSays,
+    /// <summary>
     /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
     /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
     /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
@@ -358,6 +364,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
+    internal void LeaderSays(int player, int speaker, int leader, int line)
+    {
+        var hall = _sim.Economy.TownHall(speaker);
+        Add(player, GameEventKind.LeaderSays, hall != null ? hall.X : 0, hall != null ? hall.Y : 0, hall != null ? hall.Z : 0, speaker, leader, line);
     }
 
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>

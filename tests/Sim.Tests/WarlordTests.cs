@@ -49,7 +49,7 @@ public class WarlordTests
         Assert.Equal(1, lair.Pack);
         Assert.Equal("war_camp", lair.Totem!.Id);
         var war = lair.Warlord!;
-        Assert.Equal((600 * Tps, 150 * Tps, 30 * Tps, 6, 3, 15), (war.FirstTicks, war.RestTicks, war.MusterTicks, war.Band, war.Grow, war.Most));
+        Assert.Equal((1200 * Tps, 150 * Tps, 30 * Tps, 6, 3, 15), (war.FirstTicks, war.RestTicks, war.MusterTicks, war.Band, war.Grow, war.Most));
         Assert.Equal((30, 3, 300 * Tps, 35, 10, 50), (war.Flee, war.Escapes, war.GiveUpTicks, war.Prepared, war.Hardened, war.Bounty));
         Assert.Same(db.Relic("warlord_crown"), war.Relic);
         Assert.Equal(new[] { "marauder", "marauder_shield", "marauder_pike", "marauder_bow" }, new[] { war.Axe.Id, war.Shield.Id, war.Pike.Id, war.Bow.Id });
@@ -88,7 +88,7 @@ public class WarlordTests
         var lair = sim.Monsters.Place(sim.Content.Unit("warlord"), 150, 48)!;
         int lord = Warlord(lair);
         Assert.Same(sim.Content.Relic("warlord_crown"), sim.RelicOf(Index(sim, lord)));
-        Assert.Equal(1100 + 50, sim.Units.Hp[Index(sim, lord)]);
+        Assert.Equal(800 + 50, sim.Units.Hp[Index(sim, lord)]);
         Assert.Equal(3, lair.Band.Count);
         Assert.NotNull(MonsterSystem.ChiefOf(lair));
         Assert.Equal(WarlordState.Mustering, lair.Warlord);
@@ -96,7 +96,7 @@ public class WarlordTests
         sim.Run(300 * Tps);
         Assert.Equal(6, lair.Band.Count); // mustered up to his first warband, no more
         Assert.Equal(WarlordState.Mustering, lair.Warlord);
-        RunUntil(sim, () => lair.Warlord == WarlordState.Hunting, 310 * Tps, "the warlord sets out");
+        RunUntil(sim, () => lair.Warlord == WarlordState.Hunting, (1200 - 300 + 10) * Tps, "the warlord sets out");
         Assert.Equal(Settlers, lair.Rival);
         var taunt = Assert.Single(sim.Events.All, ev => ev.Kind == GameEventKind.WarlordTaunt);
         Assert.Equal((Settlers, lair.Id, (int)WarlordMoment.Hunt), (taunt.Player, taunt.Subject, taunt.Detail / 100));
