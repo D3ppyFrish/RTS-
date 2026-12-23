@@ -66,7 +66,7 @@ public sealed partial class MonsterSystem
         lair.RaidTarget = target.Id;
         lair.RaidEnds = _sim.Tick + raid.GiveUpTicks;
         var (gx, gz) = (target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
-        _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, lair.RaiderIds.ToArray(), gx, gz));
+        GoRaid(lair, lair.RaiderIds.ToArray(), gx, gz);
         _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
     }
 
@@ -130,7 +130,17 @@ public sealed partial class MonsterSystem
         if (_raidHome.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, _raidHome.ToArray(), lair.HomeX, lair.HomeZ, lair.HomeY));
         if (_raidBatter.Count > 0) _sim.Issue(new AttackBuildingCommand(Simulation.WildPlayer, _raidBatter.ToArray(), target!.Id));
         if (_raidWalk.Count > 0)
-            _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, _raidWalk.ToArray(), target!.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2));
+            GoRaid(lair, _raidWalk.ToArray(), target!.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
+    }
+
+    /// <summary>
+    /// Sends raiders at the storage at (x, z): walkers fight their way there; flyers (harpies) fly straight over whoever
+    /// is in the way, after the goods and not a fight.
+    /// </summary>
+    private void GoRaid(Lair lair, int[] ids, int x, int z)
+    {
+        if (lair.Monster.Flies) _sim.Issue(new MoveCommand(Simulation.WildPlayer, ids, x, z));
+        else _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, ids, x, z));
     }
 
     /// <summary>The good building b holds most of (the first in <see cref="Goods.All"/> on a tie).</summary>
