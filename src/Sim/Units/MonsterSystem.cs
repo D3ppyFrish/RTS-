@@ -537,7 +537,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceRaiders() => PlaceWild(raiders: true);
 
-    private List<Lair> PlaceWild(bool raiders)
+    /// <summary>
+    /// Match setup, after everything else (the quests too): the lairs that raid from under the ground
+    /// (<see cref="LairDef.Burrow"/>, the rockmaws' maw pits), spread as <see cref="PlaceRaiders"/> spreads the raiding
+    /// camps. Last, so every other lair, herd, band and quest is where it was before burrowers came. Returns the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceBurrowers() => PlaceWild(raiders: true, burrowers: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -546,7 +553,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
