@@ -14,6 +14,11 @@ public enum WorldEventKind : byte
     BloodMoon,
     /// <summary>A travelling fair camps on the marked spot: whoever has someone there trades at its good rates while its stock lasts.</summary>
     Fair,
+    /// <summary>
+    /// A treasure galleon founders out at sea: boats with a deck lying at the wreck haul its hoard up while no enemy
+    /// warship is near it, so fleets fight over it.
+    /// </summary>
+    Wreck,
 }
 
 /// <summary>One trade a travelling fair offers (see <see cref="WorldEventDef.Offers"/>): give this, get that, while its lots last.</summary>
@@ -45,15 +50,18 @@ public sealed class WorldEventDef
     public int WarnTicks { get; init; }
     /// <summary>Ticks it lasts, at the most, once it has come.</summary>
     public int Ticks { get; init; }
-    /// <summary>A starfall: the crater's reach (columns); a fair: how near (columns) a unit must be to trade.</summary>
+    /// <summary>A starfall: the crater's reach (columns); a fair: how near (columns) a unit must be to trade; a wreck: how near (columns) a boat must lie to haul.</summary>
     public int Radius { get; init; }
     /// <summary>A starfall: hit points lost by everyone in the crater when it lands (by no one).</summary>
     public int Damage { get; init; }
-    /// <summary>A starfall: the blocks of ore left in the crater's floor (gold ore, crystal and iron ore), the first listed nearest the middle.</summary>
+    /// <summary>
+    /// A starfall: the blocks of ore left in the crater's floor (gold ore, crystal and iron ore), the first listed nearest the
+    /// middle; a wreck: the hoard in its hold, hauled up in the order listed.
+    /// </summary>
     public GoodAmount[] Lode { get; init; } = System.Array.Empty<GoodAmount>();
     /// <summary>A migration: the beast the herd is made of (a monster with no lair, and a bounty).</summary>
     public UnitDef? Beast { get; internal set; }
-    /// <summary>A migration: beasts in the herd.</summary>
+    /// <summary>A migration: beasts in the herd; a wreck: goods each boat at it hauls up every <see cref="World.WorldEventSystem.HaulTicks"/>.</summary>
     public int Count { get; init; }
     /// <summary>A blood moon: percent more that wild monsters' blows deal.</summary>
     public int Percent { get; init; }
