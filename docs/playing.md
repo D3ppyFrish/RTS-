@@ -339,6 +339,15 @@ user://). The match goes on behind the panel.
   Until you pick one, the game starts at High (Medium on graphics built into the processor) and, if it runs
   under 24 frames a second for a quarter of a minute, turns the lighting down a step for the rest of that run
   and says so. What you pick is kept and never changed for you.
+
+  **Town life**: *Full* (the usual look), *Low* or *Off*. Townsfolk in their side's colours, toned down, stroll
+  between their homes, the market, the well, the shrine and the fires and stand about; hens, dogs and other
+  animals of the faction wander the streets (boars among the Orcs, ponies among the Dwarves, deer at the edge of
+  an Elf town, wisps over the Fey); and goods pile up beside busy workshops and storehouses as their stock grows.
+  When a town is raided its folk run indoors, when the raid is beaten off (or an enemy town falls) they come out
+  and cheer at the hall and market, and at night most go home, a few staying out round the fires (Orcs, Dwarves
+  and Fey stay up late; Reptilians and Clan Kage are all in by dark). It is a look only: they cannot be clicked,
+  take no orders and change nothing in the match. *Low* shows fewer of them, *Off* none.
 - **Camera:** pan speed and turn speed (25% to 300%), and edge scrolling: the camera pans when the mouse touches
   the edge of the window (on by default; it waits while a mouse button is held, so a box drag near the edge stays put).
 - **Keys:** the **Hotkeys...** button opens the Hotkeys page (`KeyBindings.cs`, `KeyRemap.cs`): every
