@@ -143,7 +143,7 @@ public class WildsTests
         var fixedLairs = 2 + 1 + sim.Cities.Towns.Count(t => t.LairId > 0);
         // Then those spread across the map; the cavern's come last, underground (see CavernTests).
         // Quests' guard dens (see QuestSystem) are not the map's own.
-        var wild = sim.Monsters.Lairs.Skip(fixedLairs).Where(l => l.Monster.Lair!.Cavern == CavernSpot.None && !sim.Quests.IsGuardDen(l)).ToList();
+        var wild = sim.Monsters.Lairs.Skip(fixedLairs).Where(l => l.Monster.Lair!.Cavern == CavernSpot.None && !l.Monster.Lair.Vault && !sim.Quests.IsGuardDen(l)).ToList();
         long area = (long)sim.World.SizeX * sim.World.SizeZ;
         foreach (var id in new[] { "boar", "stone_giant", "wolf", "bog_horror", "giant_crab", "giant_spider" })
         {
@@ -162,7 +162,7 @@ public class WildsTests
             foreach (var s in sim.Map.Starts)
                 Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap, $"{lair.Monster.Id} lair near a start");
             foreach (var other in sim.Monsters.Lairs)
-                if (other != lair && other.Monster.Lair!.Cavern == CavernSpot.None && !sim.Quests.IsGuardDen(other)) Assert.True(IntMath.Distance(lair.X, lair.Z, other.X, other.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds another");
+                if (other != lair && other.Monster.Lair!.Cavern == CavernSpot.None && !other.Monster.Lair.Vault && !sim.Quests.IsGuardDen(other)) Assert.True(IntMath.Distance(lair.X, lair.Z, other.X, other.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds another");
             foreach (var town in sim.Cities.Towns.Where(t => !t.Deep)) // a deep town (the kobolds') is under the land
                 Assert.True(IntMath.Distance(lair.X, lair.Z, town.X, town.Z) >= MonsterSystem.WildGap, $"{lair.Monster.Id} lair crowds {town.Def.Id}");
         }

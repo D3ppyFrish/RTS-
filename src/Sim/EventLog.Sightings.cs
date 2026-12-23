@@ -48,7 +48,7 @@ public sealed partial class EventLog
             }
             foreach (var l in _sim.Monsters.Lairs)
             {
-                if (l.Cleared || l.Used || !l.Monster.CanAttack || vision.At(player, l.X, l.Z) == Sight.Unseen) continue;
+                if (l.Cleared || l.Used || !l.Monster.CanAttack || l.Monster.Lair is { Vault: true } || vision.At(player, l.X, l.Z) == Sight.Unseen) continue;
                 var kind = l.Monster.Lair?.Rampage != null ? Sighting.BossLair : Sighting.Lair;
                 Report(player, kind, l.Id, l.X, l.Y, l.Z, l.Monster.Index, prime);
             }

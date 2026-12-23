@@ -1127,11 +1127,11 @@ public sealed partial class EconomySystem
         switch (what)
         {
             case MapFeature.Ruins:
-                foreach (var r in _sim.Ruins.Ruins) vision.Reveal(player, r.X, r.Z, RevealRadius);
+                foreach (var r in _sim.Ruins.Sites) vision.Reveal(player, r.X, r.Z, RevealRadius);
                 break;
             case MapFeature.Lairs:
                 foreach (var l in _sim.Monsters.Lairs)
-                    if (!l.Used) vision.Reveal(player, l.X, l.Z, RevealRadius);
+                    if (!l.Used && l.Monster.Lair is not { Vault: true }) vision.Reveal(player, l.X, l.Z, RevealRadius);
                 break;
             case MapFeature.Towns:
                 foreach (var t in _sim.Cities.Towns) vision.Reveal(player, t.X, t.Z, RevealRadius);

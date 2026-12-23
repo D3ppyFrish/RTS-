@@ -77,6 +77,7 @@ public sealed partial class AiPlayer
         // A nest whose pack is dead still stands until its totem is down (see LairDef.Totem).
         if (lair.Cleared || (lair.Pack.Count == 0 && sim.Monsters.TotemOf(lair) == null)) return false;
         if (lair.Monster.Lair is not { Cavern: CavernSpot.None } def) return false;
+        if (def.Vault) return false; // a vault's guardians are a delve's (see AiPlayer.Vaults.cs)
         if (def.DuskTree && !WantsDuskTree(sim)) return false; // the warden only for a player that wants the tree
         foreach (var s in _shunned)
             if (s.Lair == lair.Id && sim.Tick < s.Until) return false;

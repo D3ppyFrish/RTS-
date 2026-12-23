@@ -690,7 +690,7 @@ void fragment() {
         for (; _densSeen < lairs.Count; _densSeen++)
         {
             var lair = lairs[_densSeen];
-            if (lair.Monster.Lair!.DuskTree) continue;
+            if (lair.Monster.Lair!.DuskTree || lair.Monster.Lair.Vault) continue; // the tree, or the vault, is its den
             string id = lair.Monster.Id;
             if (!_denMeshes.TryGetValue(id, out var mesh))
             {
