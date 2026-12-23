@@ -177,6 +177,7 @@ public partial class Hud : CanvasLayer
     // The row of city-state, rival and site buttons under the middle of the top bar.
     private Control _underBar = null!;
     private LairClearedPopup _lairPopup = null!;
+    private BattleReportPanel _battlePanel = null!;
 
     /// <summary>The alerts column and idle workers button (see <see cref="Alerts"/>).</summary>
     public Alerts AlertFeed => _alerts;
@@ -260,6 +261,14 @@ public partial class Hud : CanvasLayer
         _lairPopup.GrowVertical = Control.GrowDirection.Both;
         root.AddChild(_lairPopup);
         _alerts.LairPopup = _lairPopup;
+
+        _battlePanel = new BattleReportPanel();
+        _battlePanel.Init(_sim, _control);
+        Place(_battlePanel, Control.LayoutPreset.Center, 0, -40);
+        _battlePanel.GrowHorizontal = Control.GrowDirection.Both;
+        _battlePanel.GrowVertical = Control.GrowDirection.Both;
+        root.AddChild(_battlePanel);
+        _alerts.BattlePanel = _battlePanel;
 
         _techPanel = new TechTreePanel { Visible = false };
         _techPanel.Init(_sim, _control);

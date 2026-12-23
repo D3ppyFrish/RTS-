@@ -261,6 +261,12 @@ public enum GameEventKind : byte
     /// (<see cref="Units.WarlordMoment"/>) times 100 plus the line; <see cref="Units.MonsterSystem.TauntText"/> words it.
     /// </summary>
     WarlordTaunt,
+    /// <summary>
+    /// A battle the player fought in is over and they have its report (see <see cref="BattleReports"/>). (x, y, z) is the
+    /// middle of its ground, <see cref="GameEvent.Subject"/> the report's number, <see cref="GameEvent.Def"/> how it went
+    /// (<see cref="BattleOutcome"/>) and <see cref="GameEvent.Detail"/> the player's own units lost.
+    /// </summary>
+    BattleReported,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -349,6 +355,9 @@ public sealed partial class EventLog
         var u = _sim.Units;
         Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
     }
+
+    internal void BattleReported(BattleReport r) =>
+        Add(r.Player, GameEventKind.BattleReported, r.X, r.Y, r.Z, r.Number, (int)r.Outcome, r.LostCount);
 
     internal void UnitPromoted(int i, int rank)
     {
