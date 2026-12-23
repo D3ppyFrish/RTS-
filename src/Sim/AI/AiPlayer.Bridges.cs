@@ -36,7 +36,7 @@ public sealed partial class AiPlayer
 
     private long _bridgeLook;
     private (int AX, int AZ, int BX, int BZ)? _bridge;
-    private int[]? _bridgeFromHall, _bridgeFromGoal;
+    private readonly StepMap _bridgeFromHall = new(), _bridgeFromGoal = new();
     private readonly List<BridgeSpan> _bridgeSpans = new();
 
     /// <summary>The ends of the bridge it laid (or is laying) for the way to the enemy, if any.</summary>
@@ -175,19 +175,19 @@ public sealed partial class AiPlayer
         }
         if (ends.Count == 0) return null;
 
-        _bridgeFromHall = Steps(sim, new List<int> { start }, _bridgeFromHall);
-        _bridgeFromGoal = Steps(sim, ends, _bridgeFromGoal);
-        var fromHall = _bridgeFromHall;
-        var fromGoal = _bridgeFromGoal;
+        // From the town hall, only as far as it looks for a near bank (and on to the goal, for the way by land).
+        var fromHall = Steps(sim, new List<int> { start }, _bridgeFromHall, BridgeSearch, ends, _nearBanks);
         int land = int.MaxValue;
         foreach (int n in ends)
             if (fromHall[n] >= 0) land = Math.Min(land, fromHall[n]);
 
         // Shortest whole way first; between ways as short, the straightest.
         int best = land == int.MaxValue ? int.MaxValue : land - BridgeSaves;
+        // From the goal, only as far as a way over a bridge could still beat the way by land.
+        var fromGoal = Steps(sim, ends, _bridgeFromGoal, best);
         long bestStraight = long.MaxValue;
         (int, int, int, int, int)? plan = null;
-        for (int a = 0; a < fromHall.Length; a++)
+        foreach (int a in _nearBanks)
         {
             int da = fromHall[a];
             if (da < 0 || da > BridgeSearch || da > best) continue;

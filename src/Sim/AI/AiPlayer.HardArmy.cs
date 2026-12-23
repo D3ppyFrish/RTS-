@@ -145,7 +145,9 @@ public sealed partial class AiPlayer
 
     private void HardArmy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock();
         Look(sim);
+        Lap("army: look", ref clock); // within "army" (AiPlayer.Timings.cs)
         Tame(sim, issue);
         Pens(sim, hall, issue);
         LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)

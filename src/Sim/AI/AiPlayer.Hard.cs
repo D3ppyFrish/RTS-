@@ -205,6 +205,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private void HardEconomy(Simulation sim, Building hall, Action<Command> issue)
     {
+        long clock = Clock(); // its parts timed (AiPlayer.Timings.cs)
         var econ = sim.Economy;
         Array.Clear(_keep);
         KeepForHall(sim);
@@ -218,6 +219,7 @@ public sealed partial class AiPlayer
         PlanWall(sim, hall);
         if (_quarry == null && sim.Tick % QuarryLookTicks < EconomyTicks) MarkQuarry(sim, hall, settle: sim.Tick >= QuarrySettleTicks);
 
+        Lap("economy: plans", ref clock);
         // Houses: room for what is being trained and a little more, more of it the more buildings train.
         var house = FirstBuilding(sim, BuildingKind.House);
         if (house != null)
@@ -276,6 +278,7 @@ public sealed partial class AiPlayer
             }
         }
 
+        Lap("economy: houses, workers, stores", ref clock);
         // Research, one tech at a time, in order. The first two (fields, and better tools) come before
         // anything below; then the discovery techs it has opened (see InLine), which it saves up for at once;
         // for the rest it saves up once it has a barracks.
@@ -301,6 +304,7 @@ public sealed partial class AiPlayer
             }
         }
 
+        Lap("economy: research", ref clock);
         // Farms: places for its share of farmers and a couple more, two sites at a time.
         var farm = FirstBuilding(sim, BuildingKind.Farm);
         if (farm != null && c.FarmSites < HardSitesAtOnce
@@ -312,33 +316,57 @@ public sealed partial class AiPlayer
             && c.Housing > c.Population + c.Queued && Spare(sim, barracks.Cost, HardSpareFood, HardSpareWood))
             Want(sim, barracks, hall, HardTownRadius, false, issue);
 
+        Lap("economy: farms, barracks", ref clock);
         // Its wall (a faction it plays balanced), before it settles new ground.
         if (calm) HardWall(sim, hall, c, issue);
+        Lap("economy: wall", ref clock);
         if (calm) HardExpand(sim, hall, c, issue);
+        Lap("economy: new towns", ref clock);
         if (calm) Orchards(sim, hall, issue);
+        Lap("economy: orchards", ref clock);
         if (calm) Fishing(sim, hall, issue);
+        Lap("economy: fishing", ref clock);
         if (calm) Hunting(sim, hall, issue);
+        Lap("economy: hunting", ref clock);
         if (calm) Foresting(sim, hall, issue);
+        Lap("economy: foresting", ref clock);
         if (calm) PassMines(sim, hall, issue);
+        Lap("economy: pass mines", ref clock);
         if (calm) SiegeEconomy(sim, hall, c.Workers, issue);
+        Lap("economy: siege economy", ref clock);
         if (calm) Shipyard(sim, hall, c.Workers, issue);
+        Lap("economy: shipyard", ref clock);
         if (calm) Carts(sim, hall, issue);
+        Lap("economy: carts", ref clock);
         if (calm) Roads(sim, hall, issue);
+        Lap("economy: roads", ref clock);
         if (calm) Bridges(sim, hall, issue);
+        Lap("economy: bridges", ref clock);
         ListeningPosts(sim, hall, issue);
+        Lap("economy: listening posts", ref clock);
         if (calm) Hospitals(sim, hall, issue);
+        Lap("economy: hospitals", ref clock);
         Rods(sim, hall, calm, issue);
+        Lap("economy: rods", ref clock);
         Wells(sim, hall, calm, issue);
+        Lap("economy: wells", ref clock);
         Basking(sim, hall, calm, issue);
+        Lap("economy: basking", ref clock);
         if (calm) CrystalLens(sim, hall, issue);
+        Lap("economy: crystal lens", ref clock);
         if (calm) Shrine(sim, hall, issue);
+        Lap("economy: shrine", ref clock);
         Ascend(sim, hall, calm, issue); // its own great work (AiPlayer.Ascend.cs)
+        Lap("economy: ascend", ref clock);
         Market(sim, hall, calm, issue);
+        Lap("economy: market", ref clock);
         if (!armyFirst) SmartTrain(sim, issue, anyAffordable: false);
+        Lap("economy: soldiers", ref clock);
         if (sim.Tick >= _assignAt)
         {
             _assignAt = sim.Tick + AssignTicks;
             Assign(sim, hall, c, issue);
+            Lap("economy: assign", ref clock);
         }
     }
 
