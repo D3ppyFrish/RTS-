@@ -1092,10 +1092,111 @@ public sealed class Simulation
     /// <summary>Unit i's most hit points: its type's for its owner, and the Dusk Staff's and its relic's if it bears them.</summary>
     public int MaxHpOf(int i) =>
         Economy.MaxHp(Units.Owner[i], Content.Units[Units.Def[i]]) + (DuskTree.HasStaff(i) ? DuskTreeSystem.StaffHp : 0)
-        + (RelicOf(i)?.Hp ?? 0);
+        + RelicHp(i);
 
-    /// <summary>The relic unit i bears (a lair's prize, see <see cref="MonsterSystem"/>), or null.</summary>
-    public Content.RelicDef? RelicOf(int i) => Units.Relic[i] > 0 ? Content.Relics[Units.Relic[i] - 1] : null;
+    /// <summary>The first relic unit i bears (a lair's prize, see <see cref="MonsterSystem"/>), or null. A hero may bear more: see <see cref="RelicsOf"/>.</summary>
+    public Content.RelicDef? RelicOf(int i) => RelicIn(i, 0);
+
+    /// <summary>Relics a hero can bear at once; any other unit bears one.</summary>
+    public const int HeroRelicSlots = 3;
+
+    /// <summary>How many relics unit i can bear: <see cref="HeroRelicSlots"/> for a hero, else 1.</summary>
+    public int RelicSlotsOf(int i) => Content.Units[Units.Def[i]].Hero ? HeroRelicSlots : 1;
+
+    private short[] RelicSlot(int slot) => slot switch { 0 => Units.Relic, 1 => Units.Relic2, _ => Units.Relic3 };
+
+    /// <summary>The relic in unit i's slot (0 to <see cref="HeroRelicSlots"/> - 1), or null.</summary>
+    public Content.RelicDef? RelicIn(int i, int slot)
+    {
+        int r = RelicSlot(slot)[i];
+        return r > 0 ? Content.Relics[r - 1] : null;
+    }
+
+    /// <summary>The relics unit i bears, first slot first.</summary>
+    public List<Content.RelicDef> RelicsOf(int i)
+    {
+        var list = new List<Content.RelicDef>(1);
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s) is { } r) list.Add(r);
+        return list;
+    }
+
+    /// <summary>True if unit i bears any relic.</summary>
+    public bool BearsRelic(int i) => Units.Relic[i] != 0 || Units.Relic2[i] != 0 || Units.Relic3[i] != 0;
+
+    /// <summary>True if unit i bears this relic.</summary>
+    public bool Bears(int i, Content.RelicDef relic)
+    {
+        short r = (short)(relic.Index + 1);
+        return Units.Relic[i] == r || Units.Relic2[i] == r || Units.Relic3[i] == r;
+    }
+
+    /// <summary>
+    /// True if unit i can take up the relic now, as far as what it is goes: a fighting unit (it does damage, and is no
+    /// worker) with a slot free, and a hero for a hero relic. Where it stands, and whether it is beaten, is for the caller.
+    /// </summary>
+    public bool CanBear(int i, Content.RelicDef relic)
+    {
+        var def = Content.Units[Units.Def[i]];
+        if (def.Damage <= 0 || def.Role == UnitRole.Worker || (relic.Hero && !def.Hero) || Bears(i, relic)) return false;
+        int slots = RelicSlotsOf(i);
+        for (int s = 0; s < slots; s++)
+            if (RelicSlot(s)[i] == 0) return true;
+        return false;
+    }
+
+    /// <summary>Unit i takes up the relic into its first free slot (if <see cref="CanBear"/>) and gets its hit points at once. True if it did.</summary>
+    public bool GiveRelic(int i, Content.RelicDef relic)
+    {
+        if (!CanBear(i, relic)) return false;
+        for (int s = 0; s < HeroRelicSlots; s++)
+        {
+            var slot = RelicSlot(s);
+            if (slot[i] != 0) continue;
+            slot[i] = (short)(relic.Index + 1);
+            break;
+        }
+        Units.Hp[i] = Math.Min(MaxHpOf(i), Units.Hp[i] + relic.Hp);
+        return true;
+    }
+
+    /// <summary>Unit i lets go of every relic it bears (they are dropped or gone; the caller says which).</summary>
+    internal void ClearRelics(int i) => Units.Relic[i] = Units.Relic2[i] = Units.Relic3[i] = 0;
+
+    private int RelicSum(int i, Func<Content.RelicDef, int> of)
+    {
+        int sum = 0;
+        if (Units.Relic[i] > 0) sum += of(Content.Relics[Units.Relic[i] - 1]);
+        if (Units.Relic2[i] > 0) sum += of(Content.Relics[Units.Relic2[i] - 1]);
+        if (Units.Relic3[i] > 0) sum += of(Content.Relics[Units.Relic3[i] - 1]);
+        return sum;
+    }
+
+    /// <summary>Hit points the relics unit i bears add to its most.</summary>
+    public int RelicHp(int i) => RelicSum(i, r => r.Hp);
+    /// <summary>Damage the relics unit i bears add to each of its hits.</summary>
+    public int RelicDamage(int i) => RelicSum(i, r => r.Damage);
+    /// <summary>Armour the relics unit i bears add on every part.</summary>
+    public int RelicArmour(int i) => RelicSum(i, r => r.Armour);
+    /// <summary>Morale each of unit i's blows takes for the relics it bears.</summary>
+    public int RelicFear(int i) => RelicSum(i, r => r.Fear);
+
+    /// <summary>The web the relics unit i bears put on its blows (the first that has one), or null.</summary>
+    public Units.WebDef? RelicWeb(int i)
+    {
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s)?.Web is { } web) return web;
+        return null;
+    }
+
+    /// <summary>The power of this kind among the relics unit i bears (the first slot's if two had one), or null.</summary>
+    public Content.RelicPowerDef? RelicPower(int i, Content.RelicPowerKind kind)
+    {
+        if (!BearsRelic(i)) return null;
+        for (int s = 0; s < HeroRelicSlots; s++)
+            if (RelicIn(i, s)?.Power is { } p && p.Kind == kind) return p;
+        return null;
+    }
 
     internal List<int> OwnedUnits(UnitsCommand c)
     {

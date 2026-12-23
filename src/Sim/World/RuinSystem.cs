@@ -289,13 +289,7 @@ public sealed class RuinSystem
             foreach (var g in find.Goods) store.Stock[(int)g.Good] += g.Amount;
         if (find.Relic is { } relic)
         {
-            var def = _sim.Content.Units[u.Def[i]];
-            if (u.Relic[i] == 0 && def.Damage > 0 && def.Role != UnitRole.Worker)
-            {
-                u.Relic[i] = (short)(relic.Index + 1);
-                u.Hp[i] = Math.Min(_sim.MaxHpOf(i), u.Hp[i] + relic.Hp);
-            }
-            else _sim.Items.Drop(relic, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), p);
+            if (!_sim.GiveRelic(i, relic)) _sim.Items.Drop(relic, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), p);
         }
         _sim.Events.RuinSearched(p, ruin, s.Id);
     }

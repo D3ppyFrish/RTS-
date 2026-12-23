@@ -102,7 +102,7 @@ public sealed partial class CombatSystem
 
     /// <summary>Unit i's armour on the part, unless it is molting or soft: then none.</summary>
     private int ShellArmour(int i, BodyPart part) =>
-        Shelled(i) ? Def(i).ArmourOn(part) + U.Extra(i, part) + (_sim.RelicOf(i)?.Armour ?? 0) : 0;
+        Shelled(i) ? Def(i).ArmourOn(part) + U.Extra(i, part) + _sim.RelicArmour(i) : 0;
 
     /// <summary>A hit's damage on unit t, after its soft body: more while it molts or is soft.</summary>
     private int Tender(int t, int damage) => Shelled(t) ? damage : damage * Rules.Molt.Tender / 100;

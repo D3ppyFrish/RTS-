@@ -1629,15 +1629,27 @@ public static class ContentLoader
         private void ReadRelic(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "icon", "hp", "damage", "armor", "web", "fear");
+            o.Keys("id", "name", "description", "icon", "hp", "damage", "armor", "web", "fear", "hero", "power", "drops");
             if (id == null) return;
             if (_db.TryGetRelic(id, out _))
             {
                 o.Error("another relic already has this id");
                 return;
             }
+            bool hero = o.Bool("hero");
+            var power = RelicPower(o);
+            if (power != null && !hero) o.Error("a \"power\" is only for a hero relic (\"hero\": true)");
+            UnitDef? drops = null;
+            if (o.Str("drops", false) is { } dropsId)
+            {
+                if (!_db.TryGetUnit(dropsId, out var monster)) o.Error($"\"drops\" is \"{dropsId}\", which is not in units.json");
+                else drops = monster;
+            }
             _db.Add(new RelicDef
             {
+                Hero = hero,
+                Power = power,
+                DropsFrom = drops,
                 Id = id,
                 Name = o.Str("name", true) ?? id,
                 Description = o.Str("description", false) ?? "",
@@ -1649,6 +1661,36 @@ public static class ContentLoader
                 Fear = o.Int("fear", 0, 100, 0),
             });
         }
+
+        /// <summary>
+        /// A hero relic's power, from <c>"power": { "kind": "quake", "radius": 3, "percent": 50, "time": 1, "every": 8 }</c>:
+        /// radius and percent (quake), every (ward), radius (veil), percent (thorns), radius, percent, speed, time and every
+        /// (horn). Null if not given.
+        /// </summary>
+        private RelicPowerDef? RelicPower(Obj owner)
+        {
+            if (Part(owner, "power", "{ \"kind\": \"quake\", \"radius\": 3, \"percent\": 50 }") is not { } o) return null;
+            var kind = o.Enum("kind", RelicPowerKind.Quake, true);
+            switch (kind)
+            {
+                case RelicPowerKind.Quake: o.Keys("kind", "radius", "percent", "time", "every"); break;
+                case RelicPowerKind.Ward: o.Keys("kind", "every"); break;
+                case RelicPowerKind.Veil: o.Keys("kind", "radius"); break;
+                case RelicPowerKind.Thorns: o.Keys("kind", "percent"); break;
+                case RelicPowerKind.Horn: o.Keys("kind", "radius", "percent", "speed", "time", "every"); break;
+            }
+            return new RelicPowerDef
+            {
+                Kind = kind,
+                Radius = o.Int("radius", 1, 20, 4),
+                Percent = o.Int("percent", 1, 500, 50),
+                Speed = o.Int("speed", 0, 200, 30),
+                Ticks = Fix64ToTicks(o.Decimal("time", Fix64.FromRatio(1, 10), Fix64.FromInt(60), Fix64.FromInt(kind == RelicPowerKind.Horn ? 5 : 1), required: false)),
+                EveryTicks = Fix64ToTicks(o.Decimal("every", Fix64.FromInt(1), Fix64.FromInt(600), Fix64.FromInt(kind == RelicPowerKind.Ward ? 6 : 12), required: false)),
+            };
+        }
+
+        private static int Fix64ToTicks(Fix64 seconds) => Math.Max(1, (seconds * Fix64.FromInt(Tps)).RoundToInt());
 
         private void ReadRuinFind(Obj o)
         {
@@ -3807,6 +3849,12 @@ public static class ContentLoader
                 h.Add(r.Hp);
                 h.Add(r.Damage);
                 h.Add(r.Armour);
+                h.Add(r.Hero ? 1 : 0);
+                h.Add(r.DropsFrom?.Id ?? "");
+                if (r.Power is { } pw)
+                {
+                    h.Add((int)pw.Kind); h.Add(pw.Radius); h.Add(pw.Percent); h.Add(pw.Speed); h.Add(pw.Ticks); h.Add(pw.EveryTicks);
+                }
                 if (r.Web is { } web)
                 {
                     h.Add(web.Pace);

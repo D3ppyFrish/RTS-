@@ -114,6 +114,8 @@ public sealed partial class VisionSystem
         if (Underground(i)) return Hears(player, x, z);
         // A soldier of an army lying in cover: seen from close by, or by keen eyes that see that far (Units/ArmySystem.Ambush.cs).
         if (_sim.Armies.Hidden(i)) return Close(player, x, z) || KeenlySees(player, x, z) && Sees(player, x, z);
+        // Under a hero relic's veil (Units/CombatSystem.Relics.cs): as an army lying in wait is.
+        if (_sim.Combat.RelicVeiled(i)) return Close(player, x, z) || KeenlySees(player, x, z) && Sees(player, x, z);
         if (_sim.Monsters.Hidden(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
         return Sees(player, x, z);
     }

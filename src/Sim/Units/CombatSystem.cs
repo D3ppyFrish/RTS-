@@ -383,6 +383,7 @@ public sealed partial class CombatSystem
         StepCombinedArms(); // the Settlers' Combined arms (CombatSystem.CombinedArms.cs)
         StepHorde(); // the Orcs' The horde (CombatSystem.Horde.cs)
         StepDrums();
+        StepRelicPowers(); // hero relics' veils and war horns, after the drums' charges (CombatSystem.Relics.cs)
         StepBells(); // the Settlers' watch bells (CombatSystem.Bell.cs)
         StepStampede();
         if (tick % Tps == 0) RecoverMorale();
@@ -1175,6 +1176,7 @@ public sealed partial class CombatSystem
                 if (j != t) drunk += Wound(i, def, j, splash: true).Damage;
         }
         if (!blocked) drunk += StrikeAround(i, def, t); // a hero's strikes (CombatSystem.HeroSkills.cs)
+        if (!blocked) drunk += QuakeAt(i, def, t, dealt); // a hero relic's quake, if the blow fells t (CombatSystem.Relics.cs)
         if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
         DrinkLife(i, drunk); // a hero's lifesteal
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
@@ -1209,7 +1211,8 @@ public sealed partial class CombatSystem
         // A lurking monster's first blow coming up out of the water is an ambush (see MonsterSystem.Spring).
         // An army's soldier's first blow out of its ambush is a surprise too (CombatSystem.Ambush.cs).
         int ambush = splash ? 0 : Math.Max(Math.Max(_sim.Monsters.Spring(i), SpringLurker(i)), SpringAmbush(i));
-        bool blocked = !splash && Shielded(i, t);
+        // A hero relic's ward turns the first blow aside now and then (CombatSystem.Relics.cs).
+        bool blocked = !splash && (Shielded(i, t) || WardTurns(i, t));
         // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
         bool danced = !blocked && !splash && DancesAside(i, t);
         if (blocked) Blocks++;
@@ -1264,6 +1267,7 @@ public sealed partial class CombatSystem
             _sim.Evolution.Damaged(i, taken);
             EarnValor(i, t, taken); // veteran ranks (CombatSystem.Veterancy.cs)
             _pending[t] += damage;
+            if (!splash) PrickBack(i, def, t, damage); // a hero relic's thorns (CombatSystem.Relics.cs)
             int w = t * Body.Parts + (int)part;
             u.Wounds[w] = (byte)Math.Min(255, u.Wounds[w] + damage);
             if (!shed && Body.Bleeds(def.Attack) && Def(t).Bleeds)
@@ -1333,7 +1337,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public int AttackOf(int i, UnitDef def)
     {
-        int attack = def.Damage + (_sim.RelicOf(i)?.Damage ?? 0);
+        int attack = def.Damage + _sim.RelicDamage(i);
         if (_anyRally && i < _volley.Length && _volley[i] > 0) attack = attack * (100 + _volley[i]) / 100;
         if (U.ChargeLeft[i] > 0) attack = attack * (100 + U.ChargeBlow[i]) / 100;
         if (U.BurstLeft[i] > 0) attack = attack * (100 + def.Burst) / 100;
@@ -1574,7 +1578,11 @@ public sealed partial class CombatSystem
             Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
             BurstAcid(d); // the Deepfolk's Acid blood (CombatSystem.AcidBlood.cs)
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
-            if (killer < 0) continue;
+            if (killer < 0)
+            {
+                if (monsters.IsWild(d)) _sim.Items.Felled(d); // a hero relic a monster's fall drops (DroppedItemSystem)
+                continue;
+            }
             Feast(d, killer); // the Orcs' Feast of the fallen (CombatSystem.Feast.cs)
             Lust(d, killer); // the Orcs' Bloodlust (CombatSystem.Bloodlust.cs)
             Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)
@@ -1588,6 +1596,7 @@ public sealed partial class CombatSystem
             if (!monsters.IsWild(d)) continue;
             monsters.Beaten(d, u.Owner[killer]);
             if (monsters.Tames(d, killer)) _tamed.Add((u.Id[d], u.Owner[killer]));
+            else _sim.Items.Felled(d);
         }
         for (int j = 0; j < u.Count; j++)
         {

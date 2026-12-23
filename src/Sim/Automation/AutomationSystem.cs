@@ -203,6 +203,7 @@ public sealed partial class AutomationSystem
         StepEvolution();
         StepRebuild();
         StepAutoCast(); // casters casting their spells on their own (AutomationSystem.AutoCast.cs)
+        StepHeroRelics(); // heroes fetching dropped relics near them (AutomationSystem.Relics.cs)
 
         if (tick % CleanupTicks == 0) Cleanup();
     }
