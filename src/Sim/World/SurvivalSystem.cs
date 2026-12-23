@@ -24,7 +24,8 @@ namespace Rts.Sim.World;
 /// already out, the next waits until fewer are.</para>
 ///
 /// <para><b>After the last.</b> The waves marked <see cref="WaveDef.Repeat"/> come round again in order, each round
-/// half as many again of every kind as the round before (rounded up, at most <see cref="MostOfAKind"/> of a kind).</para>
+/// twice as many of every kind as the round before (at most <see cref="MostOfAKind"/> of a kind), so however strong the
+/// town grows, the horde outgrows it in the end.</para>
 ///
 /// <para><b>Score.</b> Each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1); each
 /// wave beaten scores 100 times its number, a boss wave 500 more. The match ends when the player has no town hall left
@@ -135,7 +136,7 @@ public sealed class SurvivalSystem
         for (int i = 0; i < units.Length; i++)
         {
             int n = def.Units[i].Count;
-            for (int r = 0; r < round && n < MostOfAKind; r++) n = (n * 3 + 1) / 2;
+            for (int r = 0; r < round && n < MostOfAKind; r++) n *= 2;
             units[i] = (def.Units[i].Unit, Math.Min(n, MostOfAKind));
         }
         return (def, units);
