@@ -34,6 +34,7 @@ public sealed class ContentDb
     private readonly List<AchievementDef> _achievements = new();
     private readonly List<HeroSkillDef> _heroSkills = new();
     private readonly List<LeaderDef> _leaders = new();
+    private readonly List<MissionDef> _missions = new();
 
     internal ContentDb() { }
 
@@ -85,6 +86,17 @@ public sealed class ContentDb
     public IReadOnlyList<HeroSkillDef> HeroSkills => _heroSkills;
     /// <summary>The computer players' leaders, in the data's order (see <see cref="LeaderDef"/>, <see cref="LeaderSystem"/>).</summary>
     public IReadOnlyList<LeaderDef> Leaders => _leaders;
+
+    /// <summary>The story missions of the campaign, in its order (see <see cref="MissionDef"/>, <see cref="World.CampaignSystem"/>).</summary>
+    public IReadOnlyList<MissionDef> Missions => _missions;
+
+    /// <summary>The story mission with this id, or null.</summary>
+    public MissionDef? Mission(string id)
+    {
+        foreach (var m in _missions)
+            if (m.Id == id) return m;
+        return null;
+    }
 
     /// <summary>The leader with this id, or null.</summary>
     public LeaderDef? Leader(string id)
@@ -251,6 +263,12 @@ public sealed class ContentDb
     {
         def.Index = _omens.Count;
         _omens.Add(def);
+    }
+
+    internal void Add(MissionDef def)
+    {
+        def.Index = _missions.Count;
+        _missions.Add(def);
     }
 
     internal void Add(WaveDef def)

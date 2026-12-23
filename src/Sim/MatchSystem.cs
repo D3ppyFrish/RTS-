@@ -104,6 +104,7 @@ public sealed class MatchSystem
             StepSurvival();
             return;
         }
+        if (_sim.Mission != null && StepMission()) return;
         if (_players.Count < 2) return;
         System.Array.Clear(_halls);
         foreach (var b in _sim.Buildings.All)
@@ -125,6 +126,38 @@ public sealed class MatchSystem
         Over = true;
         Winner = last;
         EndTick = _sim.Tick;
+    }
+
+    /// <summary>
+    /// A story mission (see <see cref="World.CampaignSystem"/>): won, the player wins at once; lost (or surrendered), the
+    /// match ends with them out, won by the one other side still in if there is one. True if that settled the tick; false
+    /// to go on as in any match (the rival's last town hall down wins the mission too).
+    /// </summary>
+    private bool StepMission()
+    {
+        var story = _sim.Campaign;
+        int p = World.CampaignSystem.Player;
+        int k = _players.IndexOf(p);
+        if (k < 0)
+        {
+            // Never in the match (no start for them): over as soon as the mission is.
+            if (story.Failed || story.Finished) (Over, EndTick) = (true, _sim.Tick);
+            return true;
+        }
+        if (story.Finished)
+        {
+            WinOutright(p);
+            return true;
+        }
+        if (!story.Failed && _outAt[k] < 0) return _players.Count < 2;
+        if (_outAt[k] < 0) _outAt[k] = _sim.Tick;
+        int left = 0, last = -1;
+        for (int j = 0; j < _players.Count; j++)
+            if (_outAt[j] < 0) (left, last) = (left + 1, _players[j]);
+        Over = true;
+        Winner = left == 1 ? last : -1;
+        EndTick = _sim.Tick;
+        return true;
     }
 
     /// <summary>

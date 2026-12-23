@@ -124,6 +124,8 @@ namespace Rts.Game;
 ///                         with day and night on
 ///   --weather=W           the weather is W (clear, cloudy, rain, storm or fog) for the first day of the match,
 ///                         or, with day and night off, the sky only looks it
+///   --mission=ID          play the story mission with that id (data/missions.json, see Rts.Sim.World.CampaignSystem) at
+///                         once, as its Play button on the start screen's Campaign list does
 ///   --tutorial            the tutorial's steps panel (issue #402; the start screen's Tutorial button also sets up
 ///                         its match: one easy computer rival and fog of war)
 ///   --test-mode           test mode (see TestPanel): the test panel, cheats and saving scenarios; also a
@@ -207,6 +209,8 @@ public partial class Main : Node3D
     private TestPanel? _testPanel;
     /// <summary>The tutorial's steps panel, in a match from the start screen's Tutorial button (issue #402).</summary>
     private TutorialPanel? _tutorial;
+    /// <summary>The story mission's panel, in a mission's match (see Rts.Sim.World.CampaignSystem).</summary>
+    private MissionPanel? _mission;
     private const string ScenarioFolder = "user://scenarios";
     // A saved game being played back to where it was saved (issue #379), a few ticks a frame, and the screen saying so.
     private MatchResume? _resume;
@@ -408,6 +412,8 @@ public partial class Main : Node3D
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
                 WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders));
+        else if (_args.TryGetValue("mission", out var missionId) && _content.Mission(missionId) is { } missionDef)
+            StartMatch(MatchSetup.ForMission(missionDef, seed ?? 1234UL), fromMenu: false);
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
                 Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival,
@@ -646,6 +652,8 @@ public partial class Main : Node3D
             _sim.Awakening = setup.Awakening;
             _sim.Landfall = setup.Landfall;
             _sim.Survival = setup.Survival ? setup.Player : -1;
+            // A story mission sets its own factions and rules (see Rts.Sim.Simulation.Mission).
+            if (setup.Mission != null && resumed == null && scenario == null && _content.Mission(setup.Mission) is { } mission) _sim.Mission = mission;
         }
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
         if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Factions != null)
@@ -869,6 +877,13 @@ public partial class Main : Node3D
             _match.AddChild(_tutorial);
             _tutorial.Init(_sim, PlayerControl.LocalPlayer, _rig, _control);
         }
+        // A story mission: its objectives and story (a saved mission carries on with them too).
+        if (_sim.Mission != null && watching == null)
+        {
+            _mission = new MissionPanel { Name = "Mission" };
+            _match.AddChild(_mission);
+            _mission.Init(_sim, _control);
+        }
         _nextAutosave = (_sim.Tick / AutosaveTicks + 1) * AutosaveTicks;
         if (resumed != null)
         {
@@ -1073,7 +1088,25 @@ public partial class Main : Node3D
 
         string title, summary;
         Color color;
-        if (_sim.Survival >= 0)
+        if (_sim.Mission is { } mission && playing)
+        {
+            // A story mission (see Rts.Sim.World.CampaignSystem): won, it opens the next one in the campaign.
+            var story = _sim.Campaign;
+            if (story.Won)
+            {
+                bool first = !_hud.Watching && CampaignBook.Record(mission);
+                var missions = _sim.Content.Missions;
+                (title, color) = ("Mission won", MatchEndPanel.VictoryColor);
+                summary = $"{mission.Name}: every objective done." + (mission.Victory.Count > 0 ? $" {story.Speaker(mission.Victory[^1])}: “{mission.Victory[^1].Text}”" : "") +
+                          (mission.Index + 1 < missions.Count ? $"{(first ? " The next mission is open" : " Next")}: {missions[mission.Index + 1].Name}, in the Campaign list." : " The campaign is won.");
+            }
+            else
+            {
+                (title, color) = ("Mission failed", MatchEndPanel.DefeatColor);
+                summary = $"{mission.Name}: {MissionPanel.LossText(story.Loss, mission)} Try it again from the Campaign list.";
+            }
+        }
+        else if (_sim.Survival >= 0)
         {
             // Survival (see Rts.Sim.World.SurvivalSystem): nobody wins; how long the town held is the result.
             var waves = _sim.Waves;
@@ -1110,7 +1143,8 @@ public partial class Main : Node3D
                 : match.ByAscendancy && match.OutAt(me) == match.EndTick && match.Winner >= 0
                 ? $"The {Name(match.Winner)}' {Work(match.Winner)} stood in the deep caves for {AscendancyMinutes} minutes." : Fall(me);
         }
-        string outcome = _sim.Survival >= 0 ? $"survival, {_sim.Waves.Beaten} waves beaten, score {_sim.Waves.Score}"
+        string outcome = _sim.Mission != null ? $"mission {_sim.Mission.Id} {(_sim.Campaign.Won ? "won" : $"lost ({_sim.Campaign.Loss})")}"
+            : _sim.Survival >= 0 ? $"survival, {_sim.Waves.Beaten} waves beaten, score {_sim.Waves.Score}"
             : !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
 
         if (_sim.Recording is { } log)
@@ -1149,7 +1183,7 @@ public partial class Main : Node3D
     private List<(Rts.Sim.Content.AchievementDef, string)> EarnAchievements(int me)
     {
         var shown = new List<(Rts.Sim.Content.AchievementDef, string)>();
-        if (_hud.Watching || _tutorial != null) return shown; // a replay, a spectator (issue #409) or the tutorial
+        if (_hud.Watching || _tutorial != null || _sim.Mission != null) return shown; // a replay, a spectator (issue #409) or the tutorial
         foreach (int p in _sim.Match.Players)
             if (p != me && _session == null && _computer.Find(ai => ai.Player == p) == null) return shown;
         var earned = Achievements.Earned(_sim, me, p => _computer.Find(ai => ai.Player == p)?.Level);
@@ -1190,6 +1224,7 @@ public partial class Main : Node3D
         _endPanel = null;
         _testPanel = null;
         _tutorial = null;
+        _mission = null;
         _ended = false;
         _replayPath = null;
         _noReplay = "";
@@ -1345,7 +1380,7 @@ public partial class Main : Node3D
         foreach (var (player, level, _) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
-            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0);
+            log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1411,7 +1446,7 @@ public partial class Main : Node3D
         bool handmade = setup.Map != null && _mapHash != 0;
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
-            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1);
+            handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id);
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1544,7 +1579,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>

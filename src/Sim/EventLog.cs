@@ -289,6 +289,16 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> the army's owner, <see cref="GameEvent.Detail"/> how many lay there.
     /// </summary>
     ArmyAmbushFound,
+    /// <summary>Story missions: stage <see cref="GameEvent.Def"/> of the mission starts, its place (a reach stage's) at (x, y, z) or -1.</summary>
+    MissionStage,
+    /// <summary>Story missions: stage <see cref="GameEvent.Def"/> is done.</summary>
+    MissionStageDone,
+    /// <summary>Story missions: line <see cref="GameEvent.Detail"/> of stage <see cref="GameEvent.Def"/>'s story (-1: of the mission's victory) is told.</summary>
+    MissionLine,
+    /// <summary>Story missions: force <see cref="GameEvent.Subject"/> of stage <see cref="GameEvent.Def"/> came out at (x, y, z), <see cref="GameEvent.Detail"/> monsters strong.</summary>
+    MissionForce,
+    /// <summary>Story missions: the mission is lost (<see cref="GameEvent.Def"/> is the <see cref="World.MissionLoss"/>).</summary>
+    MissionLost,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -593,6 +603,13 @@ public sealed partial class EventLog
 
     internal void WaveCame(int player, int x, int y, int z, int number, int bearing, int count) =>
         Add(player, GameEventKind.WaveCame, x, y, z, bearing, number, count);
+
+    internal void MissionStage(int player, int stage, int x, int y, int z) => Add(player, GameEventKind.MissionStage, x, y, z, -1, stage);
+    internal void MissionStageDone(int player, int stage) => Add(player, GameEventKind.MissionStageDone, -1, -1, -1, -1, stage);
+    internal void MissionLine(int player, int stage, int line) => Add(player, GameEventKind.MissionLine, -1, -1, -1, -1, stage, line);
+    internal void MissionForce(int player, int stage, int force, int x, int y, int z, int count) =>
+        Add(player, GameEventKind.MissionForce, x, y, z, force, stage, count);
+    internal void MissionLost(int player, int loss) => Add(player, GameEventKind.MissionLost, -1, -1, -1, -1, loss);
 
     internal void WaveBeaten(int player, int number, int wave, int ticks) =>
         Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);

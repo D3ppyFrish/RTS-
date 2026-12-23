@@ -5310,6 +5310,42 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.
 
+## Story missions
+
+`src/Sim/World/CampaignSystem.cs` (`CampaignTests`), missions in `data/missions.json` (`MissionDef`): a campaign of story
+missions, each a match set up for one objective after another, played from the start screen's **Campaign** button (or
+`--mission=ID`). A mission is set before the match starts (`Simulation.Mission`), sets the factions (the player is
+player 0 at the west start, any rival player 1) and the match settings it names (fog, day and night, Landfall, the
+Awakening), counts in the state hash and is kept in replays and saved games ("mission ID" in the log). It cannot be
+played with Survival, and is not offered for network matches.
+
+- **Setup**: with no rival only the player's start gets a town hall and units. On the first tick the mission's units
+  (its hero first, named by the mission) stand in rows north of the start, and its goods go into the town hall (or the
+  Landfall camp).
+- **Stages**, one at a time, each with its own text, story lines (speaker and words, shown in the panel) and goods
+  (`"reward"`) put in the town hall when it is done: **build** a count of a building (finished); **army**, a count of
+  fighting units; **defeat** every force of the stage; **reach**, the hero within a radius of a spot (a bearing and
+  distance from the start, or the start itself, `"home"`); **hold** for a number of seconds; **raze_camp**, the warlord's
+  war camp knocked down; **slay_warlord**; **conquer**, the rival beaten as in a usual match. A stage may have a time
+  limit.
+- **Forces**: wild monsters (so the Orcs can beat and tame them, and bounties are paid) coming out of the wild at a spot
+  a bearing and distance from the start that can be walked to, a delay after the stage starts; or lying in wait at a
+  share of the way to a reach stage's spot (`"along"`), coming out when the hero is within `"trigger"` columns. A force
+  goes for the town hall (battering it from 10 columns out, as a Survival wave does) or for the hero, turning after them
+  as they move. An alert says each one is coming, from where, and how many.
+- **Won** when the last stage is done (the match ends with the player the winner); **lost** when the player's town has
+  no finished town hall (a Landfall camp still being built keeps them in), when a hero the mission keeps (`"keepHero"`)
+  falls, when a stage's time runs out, or on surrender.
+- **The Ashmane War** (Settlers): *Ashes on the Shore* (a landfall, a camp and a barracks raised, then the coast's bandits
+  beaten off), *The Long Road* (the marshal to an old waystone and back, past bandits lying in wait by the road, with
+  wolves on the way home; he must live), *The Greywater Ford* (holding a ford for five and a half minutes against three
+  waves of beasts, then a stone giant and its crawlers, a boss fight), *The Warlord's Due* (the warlord's war camp
+  razed, then the warlord himself slain) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
+  a Normal computer rival).
+- Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
+  it is won. Missions earn no achievements.
+- All numbers are first guesses for playtesting.
+
 ## Start screen, match end and replays
 
 Started without command-line options (or with `--menu`), the game opens on the start screen

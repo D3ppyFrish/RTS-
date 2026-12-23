@@ -1,0 +1,210 @@
+// The campaign: story missions played in order from the start screen's Campaign button (see "Story missions" in
+// docs/rules.md, World/CampaignSystem.cs). Winning one opens the next. Each mission says who the player plays (always
+// player 0, the west start) and against whom ("rival": a computer player at the east start, or none: the east start
+// stays empty), how the match is set up (fog, dayNight, landfall, awakening), the units and goods given beside the
+// player's start on top of the usual, the hero the story follows ("hero", one of the units given; "keepHero": the
+// mission is lost if they fall), and its stages in order. A stage's "goal" is one of:
+//   build         have "count" finished "building"s
+//   army          have "count" soldiers alive (every fighting unit)
+//   defeat        kill or beat every monster of the stage's "forces", once they have all come
+//   reach         bring the hero within "radius" columns of the stage's place: "bearing" (north, north-east, ...) and
+//                 "distance" columns from the start, or "bearing": "home" for the start itself
+//   hold          hold out "seconds" seconds
+//   raze_camp     knock down the map's warlord's war camp
+//   slay_warlord  kill the warlord himself
+//   conquer       win the match against the rival
+// with "text" (the objective as the player reads it), "lines" (the story told as it starts: "by" who, "{warlord}"
+// for the warlord chief and "{rival}" for the rival's leader), "limit" (seconds it may take, or the mission is lost),
+// "reward" (goods put in the town hall when it is done) and "forces": wild monsters sent at the player, each coming
+// "delay" seconds after the stage starts from a "bearing" "distance" columns out, or lying in wait "along" percent of
+// the way to a reach stage's place until the hero comes within "trigger" columns; each makes for the town ("target":
+// "hall") or for the hero ("hero"). Every mission is lost when the player's last town hall falls.
+[
+  {
+    "id": "ashes_on_the_shore",
+    "name": "Ashes on the Shore",
+    "description": "Queen Ysolde's three ships make landfall on the wild coast. Build a camp, raise a barracks, and hold it when the coast's bandits come to see what the sea has brought them.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true, "landfall": true,
+    "units": { "marshal": 1 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale",
+    "stages": [
+      {
+        "goal": "build", "building": "town_hall", "count": 1,
+        "text": "Build your camp on the shore",
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "There it is, Marshal: the wild coast. No king, no road, no wall. Get our people ashore and a roof over the stores before the weather turns." },
+          { "by": "Marshal Corwin Hale", "text": "Workers to the camp as they land. Soldiers, eyes on the tree line. Nobody wanders off." }
+        ]
+      },
+      {
+        "goal": "build", "building": "barracks", "count": 1,
+        "text": "Raise a barracks",
+        "reward": { "wood": 100, "food": 100 },
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "A camp is a start. A camp that can arm itself is a town. Raise a barracks." }
+        ]
+      },
+      {
+        "goal": "defeat",
+        "text": "Drive off the bandits raiding the camp",
+        "reward": { "gold": 100, "iron": 50 },
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "Smoke on the eastern ridge. Someone has been watching us land, and now they come to take what we brought." },
+          { "by": "Ysolde Brightspear", "text": "Then show them what else we brought, Marshal." }
+        ],
+        "forces": [
+          { "units": { "bandit": 7 }, "bearing": "east", "distance": 64, "delay": 20, "target": "hall", "text": "Bandits come out of the east for your camp" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Marshal Corwin Hale", "text": "One of them carried a token: an ash-grey mane on red. Orc work. Someone sent them." },
+      { "by": "Ysolde Brightspear", "text": "Korrak Ashmane. So the Firstblood knows we have come. Good: let him worry." }
+    ]
+  },
+  {
+    "id": "the_long_road",
+    "name": "The Long Road",
+    "description": "The old waystone on the north-east road marks the way inland. Marshal Hale rides out to see it with a small guard, and the road is not as empty as it looks. Bring him there and home alive.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true,
+    "units": { "marshal": 1, "knight": 4, "longbowman": 4 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale", "keepHero": true,
+    "stages": [
+      {
+        "goal": "reach", "bearing": "north-east", "distance": 110, "radius": 7, "place": "the old waystone",
+        "text": "Bring Marshal Hale to the old waystone",
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "The waystone is older than any kingdom on this coast. Whoever holds it holds the road inland. Go and see it, Marshal, and come back to tell me what you saw." },
+          { "by": "Marshal Corwin Hale", "text": "Four knights and four bows. Enough to look, not enough to start a war. Keep close." }
+        ],
+        "forces": [
+          { "units": { "bandit": 8 }, "along": 55, "trigger": 14, "target": "hero", "text": "Ambush! Bandits burst from cover beside the road" }
+        ]
+      },
+      {
+        "goal": "reach", "bearing": "home", "radius": 9,
+        "text": "Bring Marshal Hale home",
+        "reward": { "gold": 150 },
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "Fresh claw marks on the stone, and the Ashmane's sign cut over the old runes. He means to claim the whole road." },
+          { "by": "Marshal Corwin Hale", "text": "Something is howling behind us. Back to the town, quickly." }
+        ],
+        "forces": [
+          { "units": { "wolf": 7 }, "bearing": "north-east", "distance": 120, "delay": 8, "target": "hero", "text": "Wolves are on the Marshal's trail" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Ysolde Brightspear", "text": "The Ashmane's sign on the waystone. He has been here longer than we thought. We will need a stronger foothold than one town on the shore." }
+    ]
+  },
+  {
+    "id": "the_greywater_ford",
+    "name": "The Greywater Ford",
+    "description": "The town at the ford is all that stands between the coast and the hills. Hold it with Archmage Ilse Varn while the wild comes at it in waves, and when the ground starts to shake, be ready for what wades across.",
+    "faction": "settlers",
+    "fog": true,
+    "units": { "archmage": 1, "knight": 6, "longbowman": 6, "battle_mage": 4, "healer": 2 },
+    "hero": "archmage", "heroName": "Archmage Ilse Varn",
+    "goods": { "wood": 300, "stone": 300, "food": 200 },
+    "stages": [
+      {
+        "goal": "hold", "seconds": 330,
+        "text": "Hold the ford",
+        "lines": [
+          { "by": "Archmage Ilse Varn", "text": "The scouts say the beasts of the hills are on the move, driven down toward the ford by something bigger. Build what walls you can. They come soon." },
+          { "by": "Marshal Corwin Hale", "text": "Archers behind the spears, mages behind the archers. Let nothing reach the hall." }
+        ],
+        "forces": [
+          { "units": { "wolf": 6, "gnoll": 2 }, "bearing": "east", "distance": 70, "delay": 50, "target": "hall", "text": "Wolves and gnolls come down from the east" },
+          { "units": { "bandit": 6, "gnoll": 3 }, "bearing": "north-east", "distance": 70, "delay": 150, "target": "hall", "text": "Raiders follow the beasts in from the north-east" },
+          { "units": { "boar": 6, "giant_spider": 4 }, "bearing": "south-east", "distance": 70, "delay": 240, "target": "hall", "text": "Boar and spiders flee the hills toward the ford, straight through your town" }
+        ]
+      },
+      {
+        "goal": "defeat",
+        "text": "Bring down the stone giant",
+        "reward": { "gold": 200, "iron": 100 },
+        "lines": [
+          { "by": "Archmage Ilse Varn", "text": "There. That is what drove them: a stone giant, wading the ford. Watch the ground under it. When the red ring shows, get out of it; when it stands spent after a blow, strike." }
+        ],
+        "forces": [
+          { "units": { "stone_giant": 1, "cave_crawler": 6 }, "bearing": "east", "distance": 60, "delay": 15, "target": "hall", "text": "The ground shakes: a stone giant wades across the ford" }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Archmage Ilse Varn", "text": "Its hide was scored with the same grey mane. Something put that giant on the road to us." },
+      { "by": "Ysolde Brightspear", "text": "Korrak again. He will not face us himself, so he sends the wild. Then we cut off the hands he fights with." }
+    ]
+  },
+  {
+    "id": "the_warlords_due",
+    "name": "The Warlord's Due",
+    "description": "A raider chief sworn to Korrak Ashmane musters a warband at his war camp in the grassland. Beaten, he runs home and comes back ready for you. Knock his camp down first, so he has nowhere to run, then finish him.",
+    "faction": "settlers",
+    "fog": true, "dayNight": true,
+    "units": { "horselord": 1, "lancer": 6, "knight": 6, "longbowman": 6, "healer": 2 },
+    "hero": "horselord", "heroName": "Horselord Aedan Rook",
+    "goods": { "food": 300, "iron": 100 },
+    "stages": [
+      {
+        "goal": "raze_camp",
+        "text": "Knock down the warlord's war camp",
+        "lines": [
+          { "by": "Horselord Aedan Rook", "text": "His camp is out in the grassland, and every recruit he gathers there is another blade at our gates. Burn it, and he has no home to run to." },
+          { "by": "{warlord}", "text": "Settlers on my grass. Korrak promised me your hall, little queen. I will come and collect it." }
+        ]
+      },
+      {
+        "goal": "slay_warlord",
+        "text": "Corner the warlord and kill him",
+        "reward": { "gold": 300 },
+        "lines": [
+          { "by": "Horselord Aedan Rook", "text": "The camp is ash. Now he fights to the death. Ring him in, riders, and do not let him walk away." }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Horselord Aedan Rook", "text": "The warlord is dead, and his crown with him. Korrak has run out of others to send." },
+      { "by": "Ysolde Brightspear", "text": "Then he must come himself. Make ready, all of you: we march on the Ashmane." }
+    ]
+  },
+  {
+    "id": "firstblood",
+    "name": "Firstblood",
+    "description": "Korrak Ashmane, Firstblood, leads the Orcs of the east himself: a raider who strikes early and often. Weather his hired marauders, then march on his town and bring his hall down.",
+    "faction": "settlers",
+    "rival": "orcs", "rivalLevel": "normal", "rivalLeader": "korrak",
+    "fog": true, "dayNight": true,
+    "units": { "marshal": 1 },
+    "hero": "marshal", "heroName": "Marshal Corwin Hale",
+    "stages": [
+      {
+        "goal": "defeat",
+        "text": "Beat back Korrak's hired marauders",
+        "reward": { "gold": 150, "iron": 100 },
+        "lines": [
+          { "by": "Ysolde Brightspear", "text": "No more beasts and hirelings in his place. This is the Ashmane himself, in his own town on the far side of the land." },
+          { "by": "{rival}", "text": "The sea spat you up and I will throw you back into it. My marauders are already on the road." }
+        ],
+        "forces": [
+          { "units": { "marauder": 6, "marauder_bow": 4 }, "bearing": "east", "distance": 80, "delay": 240, "target": "hall", "text": "Korrak's hired marauders come out of the east" }
+        ]
+      },
+      {
+        "goal": "conquer",
+        "text": "Bring down Korrak Ashmane's town",
+        "lines": [
+          { "by": "Marshal Corwin Hale", "text": "That was his gift. Now we return it. Every soldier we have, Your Majesty, and his hall comes down." }
+        ]
+      }
+    ],
+    "victory": [
+      { "by": "Marshal Corwin Hale", "text": "The Ashmane's banner is down. The road inland is ours, from the shore to the waystone and beyond." },
+      { "by": "Ysolde Brightspear", "text": "We came with three ships and nothing else. Look at it now. Rest tonight. Tomorrow we build." }
+    ]
+  }
+]
