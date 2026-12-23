@@ -76,7 +76,7 @@ public sealed partial class AiPlayer
             if (wood >= ForestWoodShort || Workers(sim) < ForestWorkers) return;
             // Normal walls its town (a faction it plays balanced): the wall comes first, and once it stands the
             // saplings keep off it.
-            if (Skilled && !Hard && !_walled && Style(sim) == Content.AiStyle.Balanced) return;
+            if (Skilled && !Hard && !_walled && WallsTown(sim)) return;
             // A help, not a need: built only when the goods are there, never saved up for.
             if (!Affordable(sim, def.Cost)) return;
             _forestLook = sim.Tick + ForestCheckTicks;

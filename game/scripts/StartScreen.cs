@@ -23,10 +23,16 @@ namespace Rts.Game;
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
     bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
-    bool Survival = false)
+    bool Survival = false, IReadOnlyList<string?>? Leaders = null)
 {
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
+
+    /// <summary>
+    /// The leader of player <paramref name="p"/> if a computer plays it (see <see cref="AiPlayer.Leader"/>): a leader's id, ""
+    /// for none, or <see cref="AiPlayer.AnyLeader"/> for one by chance (also when <see cref="Leaders"/> gives nothing).
+    /// </summary>
+    public string? LeaderOf(int p) => Leaders is { } leaders && p >= 0 && p < leaders.Count && leaders[p] is { } id ? id : AiPlayer.AnyLeader;
 }
 
 /// <summary>
@@ -100,7 +106,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>Your faction, as picked.</summary>
     private FactionDef _mine = null!;
     /// <summary>Each rival's faction and computer level, as picked, in the order they take the starts that are not yours.</summary>
-    private readonly List<(FactionDef Faction, AiLevel Level)> _rivals = new();
+    private readonly List<(FactionDef Faction, AiLevel Level, string Leader)> _rivals = new();
     /// <summary>The rows of rivals (one per rival), and the Add rival button under them.</summary>
     private GridContainer _rivalRows = null!;
     private Button _addRival = null!;
@@ -171,7 +177,7 @@ public partial class StartScreen : CanvasLayer
             setup.Factions is { } chosen && p < chosen.Count && chosen[p] is { } id && content.TryGetFaction(id, out var f) ? f : UsualFaction(p);
         _mine = Picked(_player);
         for (int p = 0; p < players; p++)
-            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p)));
+            if (p != _player) _rivals.Add((Picked(p), setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } id ? id : AiPlayer.AnyLeader));
         UiStyle.UseFor(_mine);
 
         var look = UiStyle.Current;
@@ -687,7 +693,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
+        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
         $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {EncyclopediaPanel.Describe()}";
 
@@ -756,7 +762,7 @@ public partial class StartScreen : CanvasLayer
         {
             _player = Math.Min(_player, map.Starts - 1);
             while (_rivals.Count > map.Starts - 1) _rivals.RemoveAt(_rivals.Count - 1);
-            while (_rivals.Count < map.Starts - 1) _rivals.Add((UsualFaction(RivalPlayer(_rivals.Count)), _rivals[0].Level));
+            while (_rivals.Count < map.Starts - 1) _rivals.Add((UsualFaction(RivalPlayer(_rivals.Count)), _rivals[0].Level, AiPlayer.AnyLeader));
         }
         ShowRivals();
     }
@@ -766,10 +772,12 @@ public partial class StartScreen : CanvasLayer
     {
         ulong seed = ulong.TryParse(_seed.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var s) ? s : RandomSeed();
         var levels = new AiLevel[Players];
+        var leaders = new string?[Players];
         for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
+        for (int p = 0; p < Players; p++) leaders[p] = p == _player ? null : _rivals[p < _player ? p : p - 1].Leader;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
             _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed,
-            Survival: _survival.ButtonPressed);
+            Survival: _survival.ButtonPressed, Leaders: leaders);
     }
 
     /// <summary>
@@ -821,7 +829,7 @@ public partial class StartScreen : CanvasLayer
             // The first rival keeps its faction, unless it is the one you take: then it takes yours (pick it again
             // under Against for a mirror match). The rivals keep their order, taking the starts that are not yours.
             var first = _rivals[0];
-            if (first.Faction == faction && _mine != faction) _rivals[0] = (_mine, first.Level);
+            if (first.Faction == faction && _mine != faction) _rivals[0] = (_mine, first.Level, first.Leader);
             if (faction.Index < Starts) _player = faction.Index;
             _mine = faction;
             ShowRivals();
@@ -854,7 +862,7 @@ public partial class StartScreen : CanvasLayer
     {
         if (_rivals.Count >= MaxRivals) return;
         int p = RivalPlayer(_rivals.Count);
-        _rivals.Add((UsualFaction(p), _rivals[0].Level));
+        _rivals.Add((UsualFaction(p), _rivals[0].Level, AiPlayer.AnyLeader));
         ShowRivals();
     }
 
@@ -932,7 +940,7 @@ public partial class StartScreen : CanvasLayer
         faction.TooltipText = "This rival's faction: the same as yours makes a mirror match";
         faction.ItemSelected += f =>
         {
-            _rivals[k] = (_content.Factions[(int)f], _rivals[k].Level);
+            _rivals[k] = (_content.Factions[(int)f], _rivals[k].Level, _rivals[k].Leader);
             ShowWhere();
         };
         row.AddChild(faction);
@@ -947,11 +955,33 @@ public partial class StartScreen : CanvasLayer
         }
         level.TooltipText = "How well the computer plays this rival";
         level.Disabled = !_computer.ButtonPressed;
+        // Its leader (data/leaders.json): by chance, or one picked; how it plays is in the tooltip.
+        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(190, 0) };
+        leader.AddThemeFontSizeOverride("font_size", 16);
+        leader.AddItem("Any leader", 0);
+        leader.SetItemTooltip(0, "A leader picked by chance as the match starts");
+        for (int l = 0; l < _content.Leaders.Count; l++)
+        {
+            var def = _content.Leaders[l];
+            leader.AddItem($"{def.Name} ({def.Temperament.ToString().ToLowerInvariant()})", l + 1);
+            leader.SetItemTooltip(l + 1, $"{def.FullName}: {def.Description}");
+            if (def.Id == _rivals[k].Leader) leader.Select(l + 1);
+        }
+        if (_rivals[k].Leader == AiPlayer.AnyLeader) leader.Select(0);
+        leader.TooltipText = "Who leads this rival, and so how it plays: a raider harasses early, a builder walls in and goes for its great work, " +
+            "a schemer strikes where your army is not, a steady leader plays a straight game. Its leader also speaks to you through your alerts.";
+        leader.Disabled = !_computer.ButtonPressed || _rivals[k].Level == AiLevel.Classic;
+        leader.ItemSelected += l =>
+        {
+            _rivals[k] = (_rivals[k].Faction, _rivals[k].Level, l == 0 ? AiPlayer.AnyLeader : _content.Leaders[(int)l - 1].Id);
+        };
         level.ItemSelected += l =>
         {
-            _rivals[k] = (_rivals[k].Faction, Levels[(int)l].Level);
+            _rivals[k] = (_rivals[k].Faction, Levels[(int)l].Level, _rivals[k].Leader);
+            leader.Disabled = !_computer.ButtonPressed || Levels[(int)l].Level == AiLevel.Classic;
         };
         row.AddChild(level);
+        row.AddChild(leader);
 
         var where = Hud.MakeLabel(Where(p), 14);
         where.ThemeTypeVariation = UiStyle.Dim;

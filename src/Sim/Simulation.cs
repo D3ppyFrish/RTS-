@@ -99,6 +99,8 @@ public sealed class Simulation
     public Sandbox.SandboxSystem Sandbox { get; }
     /// <summary>What players should hear about: attacks, buildings finished, research, training, town halls lost.</summary>
     public EventLog Events { get; }
+    /// <summary>Who leads each player, and what their leaders say (see <see cref="LeaderSystem"/>).</summary>
+    public LeaderSystem Leaders { get; }
     /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
     public MatchStats Stats { get; }
 
@@ -170,6 +172,7 @@ public sealed class Simulation
         Fire = new FireSystem(this);
         Lightning = new LightningSystem(this);
         Events = new EventLog(this);
+        Leaders = new LeaderSystem(this);
         Stats = new MatchStats(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
@@ -717,6 +720,8 @@ public sealed class Simulation
             case ArmyCounterCommand acc: Armies.Apply(acc); break;
             case ArmyHostCommand ah: Armies.Apply(ah); break;
             case ArmyPlanCommand apl: Armies.Apply(apl); break;
+            case LeaderCommand ld: Leaders.Apply(ld); break;
+            case LeaderSaysCommand ls: Leaders.Apply(ls); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;

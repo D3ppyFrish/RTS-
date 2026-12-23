@@ -111,7 +111,7 @@ public sealed partial class AiPlayer
 
     /// <summary>True once it goes for a great work of its own (Normal and Hard, from its time on, on a map with deep caves).</summary>
     private bool Ascending(Simulation sim, Building hall) =>
-        Skilled && hall.Active && sim.Tick >= (AscendFrom >= 0 ? AscendFrom : Hard ? HardAscendTicks : AscendTicks) && sim.Map.Deeps.Count > 0;
+        Skilled && hall.Active && sim.Tick >= (AscendFrom >= 0 ? AscendFrom : AscendAt) && sim.Map.Deeps.Count > 0;
 
     /// <summary>
     /// Its research for its great work, before anything else it researches: the final tech, and what it needs first

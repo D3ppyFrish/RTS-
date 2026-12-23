@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -88,8 +89,11 @@ public sealed partial class AiPlayer
     /// How many armies (and whether a feint) a wave of this many soldiers splits into at its level: (0, false) when it
     /// sets out as one wave.
     /// </summary>
-    public static (int Armies, bool Feint) JointPlan(AiLevel level, int soldiers) => level switch
+    public static (int Armies, bool Feint) JointPlan(AiLevel level, int soldiers, Content.Temperament temperament = Content.Temperament.Steady) => level switch
     {
+        // A schemer feints sooner: from 20 soldiers at Hard, and from 24 at Normal too (AiPlayer.Leader.cs).
+        AiLevel.Hard when temperament == Content.Temperament.Schemer && soldiers is >= 20 and < ThreeArmiesFrom => (2, true),
+        AiLevel.Normal when temperament == Content.Temperament.Schemer && soldiers >= FeintFrom => (2, true),
         AiLevel.Hard when soldiers >= ThreeArmiesFrom => (3, false),
         AiLevel.Hard when soldiers >= FeintFrom => (2, true),
         AiLevel.Hard when soldiers >= HardJointFrom => (2, false),
@@ -103,7 +107,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private bool LaunchJoint(Simulation sim, List<int> wave, int building, Action<Command> issue)
     {
-        var (armies, feint) = JointPlan(Level, wave.Count);
+        var (armies, feint) = JointPlan(Level, wave.Count, Temperament);
         if (!JointAttacks || armies == 0 || building == 0 || Target(sim, building) is not { } foe || Walled(foe.X, foe.Z)) return false;
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
@@ -146,6 +150,7 @@ public sealed partial class AiPlayer
         _feintIn = false;
         _waves++;
         GazeAt(sim, foe.X, foe.Z, issue); // the crystal lens shows where it is going
+        Say(sim, LeaderMoment.Attack, issue);
         Note(sim, $"splits its wave of {wave.Count} into a joint attack of {armies} armies" + (feint ? $" and a feint of {feinters!.Count}" : "")
             + $" on their {foe.Kind} at {foe.X},{foe.Z}");
         return true;
@@ -180,6 +185,7 @@ public sealed partial class AiPlayer
         if (members.Count == 0)
         {
             Note(sim, "its joint attack is beaten: the last of it are dead");
+            Say(sim, LeaderMoment.Beaten, issue);
             JointBeaten(sim);
             EndJoint(sim, hall, issue);
             return;
@@ -187,6 +193,7 @@ public sealed partial class AiPlayer
         if (members.Count * 100 < _jointSize * RetreatPercent)
         {
             Note(sim, $"its joint attack is beaten: the {members.Count} left of {_jointSize} come home");
+            Say(sim, LeaderMoment.Beaten, issue);
             JointBeaten(sim);
             EndJoint(sim, hall, issue);
             return;
@@ -200,6 +207,7 @@ public sealed partial class AiPlayer
         else if (sim.Tick - _jointBack >= JointRegroupTicks)
         {
             Note(sim, "its joint attack has fallen back and comes home");
+            Say(sim, LeaderMoment.Beaten, issue);
             JointBeaten(sim);
             EndJoint(sim, hall, issue);
             return;
@@ -267,6 +275,9 @@ public sealed partial class AiPlayer
             }
             // In formation, aggressive; they read the battle and fall back from a fight they are losing (the army system's own call).
             issue(new ArmySetupCommand(Player, a.Id, true, UnitStance.Aggressive, 0));
+            // Its battle plan, by its leader and the enemy it has seen (AiPlayer.Leader.cs).
+            var (plan, rules) = PlanFor(sim, PowerOf(sim, _forming[k]));
+            if (plan != BattlePlan.None) issue(new ArmyPlanCommand(Player, a.Id, plan, rules));
             if (isFeint) _feint = a.Id;
             else _joint.Add(a.Id);
         }
