@@ -44,6 +44,8 @@ public sealed class Simulation
     public OrderQueueSystem Queues { get; }
     /// <summary>Experience and evolution into new forms (the Settlers').</summary>
     public EvolutionSystem Evolution { get; }
+    /// <summary>Hero levels and skills (see <see cref="HeroSystem"/>).</summary>
+    public HeroSystem Heroes { get; }
     /// <summary>Wild monsters and their lairs, and taming them (the Orcs').</summary>
     public MonsterSystem Monsters { get; }
     /// <summary>The map's dusk tree, its warden, healing it or hacking it down, and the Dusk Staff.</summary>
@@ -138,6 +140,7 @@ public sealed class Simulation
         Economy = new EconomySystem(this);
         Combat = new CombatSystem(this);
         Evolution = new EvolutionSystem(this);
+        Heroes = new HeroSystem(this);
         Monsters = new MonsterSystem(this);
         DuskTree = new DuskTreeSystem(this);
         Ruins = new RuinSystem(this);
@@ -590,6 +593,7 @@ public sealed class Simulation
         Blood.Step();
         Lap(11);
         Evolution.Step();
+        Heroes.Step();
         Lap(12);
         Monsters.Step();
         Lap(13);
@@ -641,6 +645,7 @@ public sealed class Simulation
         ^ (Lightning.Struck > 0 ? Lightning.ComputeHash() * 0x8EBC6AF09C88C6E3UL : 0)
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
+        ^ (Heroes.Active ? Heroes.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
         ^ (Quests.Quests.Count > 0 ? Quests.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
@@ -800,6 +805,8 @@ public sealed class Simulation
             case DefaultPriorityCommand dp: Automation.Apply(dp); break;
             case EvolveCommand e: Evolution.Apply(e); break;
             case AutoEvolveCommand e: Evolution.Apply(e); break;
+            case LearnSkillCommand l: Heroes.Apply(l); break;
+            case AutoSkillsCommand a: Heroes.Apply(a); break;
             case TameCommand t: Monsters.Apply(t); break;
             case DenCommand d: Monsters.Apply(d); break;
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;

@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -169,12 +169,14 @@ public static class ContentLoader
                 ReadFile("waves.json", "wave", ReadWave);
                 ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
+                ReadFile("heroskills.json", "hero skill", ReadHeroSkill);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
                 CheckForms();
                 CheckUpgrades();
                 CheckRequired();
+                CheckHeroSkills();
                 if (_errors.Count > 0) throw new ContentException(_errors);
                 Finish();
                 return _db;
@@ -1584,6 +1586,56 @@ public static class ContentLoader
                 MaxLost = o.Int("maxLost", 0, 100000, -1),
             };
             _db.Add(def);
+        }
+
+        private void ReadHeroSkill(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "hero", "level", "kind", "name", "description", "count", "radius", "percent", "below", "seconds", "amount");
+            if (id == null) return;
+            if (_db.HeroSkill(id) != null)
+            {
+                o.Error("another hero skill already has this id");
+                return;
+            }
+            var heroId = o.Str("hero", true);
+            if (heroId == null) return;
+            if (!_db.TryGetUnit(heroId, out var hero) || !hero.Hero)
+            {
+                o.Error($"\"hero\" is \"{heroId}\", which is not a hero in units.json");
+                return;
+            }
+            var kind = o.Enum("kind", HeroSkillKind.Strikes, required: true);
+            // Each kind takes its own numbers.
+            string[] own = kind switch
+            {
+                HeroSkillKind.Strikes => new[] { "count", "radius", "percent" },
+                HeroSkillKind.Finisher or HeroSkillKind.Lifesteal => new[] { "percent" },
+                HeroSkillKind.SecondWind => new[] { "below", "percent", "seconds" },
+                HeroSkillKind.Warcry => new[] { "radius", "amount" },
+                HeroSkillKind.Dread => new[] { "amount" },
+                _ => new[] { "radius", "percent" },
+            };
+            foreach (var key in new[] { "count", "radius", "percent", "below", "seconds", "amount" })
+            {
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {SnakeName(kind)} skill");
+                if (!o.Has(key) && System.Array.IndexOf(own, key) >= 0 && !(kind == HeroSkillKind.Aura)) o.Error($"a {SnakeName(kind)} skill needs \"{key}\"");
+            }
+            _db.Add(new HeroSkillDef
+            {
+                Id = id,
+                Hero = hero,
+                Level = o.Int("level", 2, HeroSystem.MaxLevel, 2, required: true),
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                Count = o.Int("count", 0, 8, 0),
+                Radius = o.Int("radius", 0, 12, 0),
+                Percent = o.Int("percent", 0, 200, 0),
+                Below = o.Int("below", 0, 90, 0),
+                Ticks = o.Int("seconds", 0, MaxSeconds, 0) * Tps,
+                Amount = o.Int("amount", 0, 100, 0),
+            });
         }
 
         private void ReadOmen(Obj o)
@@ -3018,6 +3070,21 @@ public static class ContentLoader
         }
 
         /// <summary>The content the game itself relies on.</summary>
+        /// <summary>A hero level that offers skills offers a choice: two or three of them.</summary>
+        private void CheckHeroSkills()
+        {
+            foreach (var u in _db.Units)
+            {
+                if (!u.Hero) continue;
+                for (int level = 2; level <= HeroSystem.MaxLevel; level++)
+                {
+                    int n = _db.SkillsAt(u, level).Count;
+                    if (n == 1) _errors.Add($"heroskills.json: the {u.Id} has one skill at level {level}; a level offers two or three, a choice");
+                    if (n > 3) _errors.Add($"heroskills.json: the {u.Id} has {n} skills at level {level}; a level offers two or three");
+                }
+            }
+        }
+
         private void CheckRequired()
         {
             if (_db.Factions.Count == 0) _errors.Add("factions.json: there must be at least one faction");
@@ -3508,6 +3575,13 @@ public static class ContentLoader
                 h.Add(q.Relic?.Index ?? -1);
                 h.Add(q.Joins?.Index ?? -1);
                 h.Add(q.Count);
+            }
+            h.Add(db.HeroSkills.Count);
+            foreach (var k in db.HeroSkills)
+            {
+                h.Add(k.Id);
+                h.Add(k.Hero.Index); h.Add(k.Level); h.Add((int)k.Kind);
+                h.Add(k.Count); h.Add(k.Radius); h.Add(k.Percent); h.Add(k.Below); h.Add(k.Ticks); h.Add(k.Amount);
             }
             h.Add(db.Omens.Count);
             foreach (var m in db.Omens)

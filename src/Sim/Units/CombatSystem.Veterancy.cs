@@ -103,6 +103,7 @@ public sealed partial class CombatSystem
     {
         if (damage <= 0 || U.Owner[t] == U.Owner[i]) return;
         AddValor(i, damage);
+        _sim.Heroes.Damaged(i, damage); // hero renown (HeroSystem.cs)
     }
 
     /// <summary>Unit i killed an enemy unit: valour for it.</summary>

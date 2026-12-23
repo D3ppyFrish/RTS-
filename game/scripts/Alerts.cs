@@ -270,6 +270,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ResearchRecommended => ($"Research {content.Techs[e.Def].Name}: {Advice(e)}", ResearchColour),
             GameEventKind.TechDiscovered => ($"Discovery: {content.Techs[e.Def].Name} can be researched", ResearchColour),
             GameEventKind.UnitTrained => ($"{content.Units[e.Def].Name} trained", Hud.PlainColour),
+            GameEventKind.HeroLevelled => ($"Your {content.Units[e.Def].Name} reached hero level {e.Detail}" +
+                (_sim.Heroes.Auto(e.Player) ? "" : ": pick a skill"), GoodColour),
             GameEventKind.UnitPromoted => ($"Your {Lower(content.Units[e.Def].Name)} rose to {Rts.Sim.Units.CombatSystem.RankNames[System.Math.Clamp(e.Detail, 0, Rts.Sim.Units.CombatSystem.MaxRank)]}", GoodColour),
             GameEventKind.TownHallDestroyed => ("Your town hall was destroyed", AttackColour),
             GameEventKind.TownHallCaptured => ("Your town hall was captured", AttackColour),

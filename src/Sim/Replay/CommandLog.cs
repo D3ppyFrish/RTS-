@@ -73,6 +73,8 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// 59 prospect 0 40 52 8             (unit 8 sounds the ground at 40,52)
 /// 59 evolve 0 knight 1,2            (units 1 and 2 take the form "knight", if they can)
 /// 60 auto-evolve 0 spearman knight  (player 0's spearmen become knights on their own; off: the player picks)
+/// 60 learn-skill 0 7 marshal_sweep  (player 0's hero, unit 7, learns the skill "marshal_sweep")
+/// 60 auto-skills 0 on               (the game picks player 0's heroes' skills from now on; off: the player picks)
 /// 61 tame 1 ride 90,91              (player 1's beaten monsters 90 and 91 are ridden; recruit: they join the army)
 /// 62 den 1 2 5,6                   (player 1 uses cleared den 2, with units 5 and 6 near it)
 /// 63 trade 0 1 7,8                  (caravans 7 and 8 trade with town 1)
@@ -450,6 +452,8 @@ public sealed class CommandLog
                 ArmyPlanCommand apl => string.Create(ci, $"{tick} army-plan {apl.PlayerId} {apl.Army} {apl.Plan} {PlanRules(apl.Rules)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
+                LearnSkillCommand ls => string.Create(ci, $"{tick} learn-skill {ls.PlayerId} {ls.Unit} {ls.Skill}"),
+                AutoSkillsCommand ask => string.Create(ci, $"{tick} auto-skills {ask.PlayerId} {OnOff(ask.On)}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
                 TradeCommand tr => string.Create(ci, $"{tick} trade {tr.PlayerId} {tr.City} {Ids(tr.Units)}"),
                 MarketCommand mk => string.Create(ci, $"{tick} market {mk.PlayerId} {mk.Hall} {Ids(mk.Units)}"),
@@ -711,6 +715,8 @@ public sealed class CommandLog
                             "army-plan" => new ArmyPlanCommand(Int(f[2]), Int(f[3]), ParseEnum<BattlePlan>(f[4]), ParsePlanRules(f[5])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
+                            "learn-skill" => new LearnSkillCommand(Int(f[2]), Int(f[3]), Name(f[4])),
+                            "auto-skills" => new AutoSkillsCommand(Int(f[2]), ParseOnOff(f[3])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
                             "trade" => new TradeCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "market" => new MarketCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),

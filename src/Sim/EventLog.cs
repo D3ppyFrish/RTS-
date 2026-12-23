@@ -234,6 +234,7 @@ public enum GameEventKind : byte
     /// plus how many of that role were seen.
     /// </summary>
     ArmyCounters,
+    /// <summary>
     /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
     /// giver, <see cref="GameEvent.Def"/> the quest's index.
     /// </summary>
@@ -248,6 +249,11 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> the player who ended it (-1 for nobody), <see cref="GameEvent.Def"/> the quest's index.
     /// </summary>
     QuestLost,
+    /// <summary>
+    /// The player's hero reached a new hero level (see <see cref="Units.HeroSystem"/>). (x, y, z) is where it stands,
+    /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its type and <see cref="GameEvent.Detail"/> the level.
+    /// </summary>
+    HeroLevelled,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -331,6 +337,12 @@ public sealed partial class EventLog
     }
 
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
+    internal void HeroLevelled(int i, int level)
+    {
+        var u = _sim.Units;
+        Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
+    }
+
     internal void UnitPromoted(int i, int rank)
     {
         var u = _sim.Units;

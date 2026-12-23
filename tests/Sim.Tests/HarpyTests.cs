@@ -44,7 +44,7 @@ public class HarpyTests
         Assert.Equal(Biome.Hills, lair.Biome);
         Assert.True(lair.Perch);
         Assert.Same(db.Building("harpy_eyrie"), lair.Totem);
-        Assert.Equal((4, 45 * Tps, 6), (lair.Pack, lair.GrowTicks, lair.GrowTo));
+        Assert.Equal((3, 45 * Tps, 6), (lair.Pack, lair.GrowTicks, lair.GrowTo));
         Assert.Equal((720 * Tps, 240 * Tps, 3, 20), (lair.Raid!.FirstTicks, lair.Raid.EveryTicks, lair.Raid.Party, lair.Raid.Carry));
         Assert.Same(db.Relic("storm_pinion"), lair.PrizeFor(db.Faction("settlers"))!.Relic);
         Assert.Contains(harpy, db.WildMonsters);
@@ -131,7 +131,7 @@ public class HarpyTests
         var lair = sim.Monsters.Place(sim.Content.Unit("harpy"), 90, 48)!;
         Assert.NotNull(sim.Monsters.TotemOf(lair));
         Assert.Equal("harpy_eyrie", sim.Monsters.TotemOf(lair)!.Def.Id);
-        int worker = sim.SpawnUnit(Settlers, "worker", 90, 64);
+        int worker = sim.SpawnUnit(Settlers, "worker", 90, 60);
         int w = Index(sim, worker);
         sim.Units.Carry[w] = Good.Wood;
         sim.Units.CarryAmount[w] = 15;
@@ -231,6 +231,7 @@ public class HarpyTests
         sim.Step();
         var lair = sim.Monsters.Lairs.Single(l => l.Monster.Id == "harpy");
         Assert.True(lair.NextRaid <= sim.Tick + Rts.Sim.Sandbox.SandboxSystem.SandboxRaidTicks);
+        Assert.True(lair.Pack.Count > lair.Monster.Lair!.Raid!.Party); // hatched up to raiding strength at once
         RunUntil(sim, () => lair.Raiders.Count > 0, 10 * Tps, "the eyrie sends a raid");
     }
 
