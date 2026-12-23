@@ -5055,7 +5055,10 @@ knows of, with the same battle plan its joint attacks get, archers picked first,
 with at least 6 soldiers left at home besides. A schemer does it from Normal up, from 4 minutes, with 5 soldiers (6 at
 Hard) 40 columns out; at Hard a raider from 4 minutes with 8 soldiers 56 columns out, on the rival's side, and a builder
 from 8 minutes with 6 soldiers 28 columns out, guarding the way to its town. A steady leader, Easy, Classic and a
-computer with no leader never do. The party is its own: no wave, hunt or defence takes it. It comes home (out of its
+computer with no leader never do. Before it sends one it looks for cover to lie in round the spot (at least 6 covered
+columns, every other column, within the 14 an army hides in): if there is none it tries spots 8 and 16 columns nearer
+home or further out and 12 to either side of the way, nearest first, and with cover at none of them it sends no party
+and looks again 3 minutes later (a raider on open ground walked out and back every 4 minutes for nothing). The party is its own: no wave, hunt or defence takes it. It comes home (out of its
 army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
 orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after.
 
