@@ -1202,6 +1202,7 @@ public sealed partial class AiPlayer
         if (_kindler != 0) list.Remove(_kindler); // setting a wood alight by rivals (see AiPlayer.Fire.cs)
         if (_treeParty.Count > 0) list.RemoveAll(_treeParty.Contains); // at the dusk tree (see AiPlayer.DuskTree.cs)
         if (JointOut) list.RemoveAll(id => InJoint(sim, id)); // in the armies of a joint attack (see AiPlayer.Joint.cs)
+        if (_ambushArmy != 0 || _ambushForming.Count > 0) list.RemoveAll(id => InAmbush(sim, id)); // lying in wait (AiPlayer.Ambush.cs)
         return list;
     }
 
