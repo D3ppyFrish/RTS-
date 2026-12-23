@@ -539,7 +539,7 @@ public partial class Hud : CanvasLayer
         // Beside the alerts column too, while that leaves the row room for a few buttons; in a narrow window the row
         // takes the width and the alerts go under it instead.
         bool besideAlerts = _alerts.Visible && _alerts.GetCombinedMinimumSize().Y > 0 && _alerts.GetRect().Position.X <= left + 8;
-        if (besideAlerts && wide - (_alerts.GetRect().End.X + 8) >= 600) left = Math.Max(left, _alerts.GetRect().End.X + 8);
+        if (besideAlerts && wide - (_alerts.GetRect().End.X + 8) >= 400) left = Math.Max(left, _alerts.GetRect().End.X + 8);
         else if (besideAlerts && HasUnderButtons())
         {
             PlaceAlerts(top + _underBar.GetCombinedMinimumSize().Y + 6);
