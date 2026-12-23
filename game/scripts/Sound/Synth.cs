@@ -136,13 +136,13 @@ public static class Synth
     }
 
     /// <summary>A plucked string (Karplus-Strong) at <paramref name="hz"/>, added from <paramref name="start"/>.</summary>
-    public static void Pluck(float[] b, Random rng, float start, float hz, float amp, float damping = 0.996f)
+    public static void Pluck(float[] b, Random rng, float start, float hz, float amp, float damping = 0.996f, float seconds = 1e6f)
     {
         int period = Math.Max(2, (int)(Rate / hz));
         var ring = new float[period];
         for (int i = 0; i < period; i++) ring[i] = (float)(rng.NextDouble() * 2 - 1);
-        int from = (int)(start * Rate);
-        for (int i = 0; from + i < b.Length; i++)
+        int from = (int)(start * Rate), length = (int)Math.Min(int.MaxValue / 2, seconds * Rate);
+        for (int i = 0; from + i < b.Length && i < length; i++)
         {
             int k = i % period;
             float s = ring[k];
@@ -158,6 +158,30 @@ public static class Synth
     {
         for (int k = 0; k < ratios.Length; k++)
             Tone(b, start, hz * ratios[k], hz * ratios[k], amp / (1 + k * 0.7f), 0.002f, decay / (1 + k * 0.6f), 1);
+    }
+
+    /// <summary>
+    /// A feedback echo in place: each repeat <paramref name="delay"/> seconds after the last, <paramref name="feedback"/>
+    /// times as loud, mixed in at <paramref name="mix"/>. A cheap sense of space (a hall, a valley).
+    /// </summary>
+    public static float[] Echo(float[] b, float delay, float feedback, float mix)
+    {
+        int d = Math.Max(1, (int)(delay * Rate));
+        var wet = new float[b.Length];
+        for (int i = d; i < b.Length; i++) wet[i] = (b[i - d] + wet[i - d]) * feedback;
+        for (int i = 0; i < b.Length; i++) b[i] += wet[i] * mix / Math.Max(feedback, 0.01f);
+        return b;
+    }
+
+    /// <summary>
+    /// Folds everything past <paramref name="samples"/> back onto the start and cuts it there: notes that ring on past
+    /// the end of a loop of music are heard over its start, as they would be the next time round, so it loops without a seam.
+    /// </summary>
+    public static float[] Wrap(float[] b, int samples)
+    {
+        var loop = new float[samples];
+        for (int i = 0; i < b.Length; i++) loop[i % samples] += b[i];
+        return loop;
     }
 
     /// <summary>Scales so the loudest sample is <paramref name="peak"/>, and (unless it loops) fades the last 10 ms out so nothing clicks.</summary>

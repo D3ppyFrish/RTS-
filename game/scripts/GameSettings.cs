@@ -239,6 +239,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
-        $"volume={Sound.SoundSettings.Volume}");
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} ") +
+        Sound.SoundSettings.Describe();
 }
