@@ -64,6 +64,8 @@ public sealed class Simulation
     public AwakeningSystem DarkPower { get; }
     /// <summary>The omens of the waking through the middle of the match, with <see cref="Awakening"/> on (see <see cref="OmenSystem"/>).</summary>
     public OmenSystem Omens { get; }
+    /// <summary>World events: a great starfall, a migration, a blood moon, a travelling fair, with <see cref="WorldEvents"/> on (see <see cref="WorldEventSystem"/>).</summary>
+    public WorldEventSystem Happenings { get; }
     /// <summary>Relics and the Dusk Staff lying where their bearers fell, until a unit picks them up.</summary>
     public DroppedItemSystem Items { get; }
     /// <summary>Terrain magic: earth walls (see <see cref="SpellSystem"/>).</summary>
@@ -121,6 +123,7 @@ public sealed class Simulation
     private bool _dominion;
     private bool _awakening;
     private bool _landfall;
+    private bool _worldEvents;
     private int _survival = -1;
     private MissionDef? _mission;
     private readonly List<FactionDef?> _factions = new();
@@ -158,6 +161,7 @@ public sealed class Simulation
         Ascendancy = new AscendancySystem(this);
         DarkPower = new AwakeningSystem(this);
         Omens = new OmenSystem(this);
+        Happenings = new WorldEventSystem(this);
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
         Boats = new BoatSystem(this);
@@ -257,6 +261,21 @@ public sealed class Simulation
         {
             if (value != _awakening && Tick != 0) throw new InvalidOperationException("The Awakening is set before the first tick");
             _awakening = value;
+        }
+    }
+
+    /// <summary>
+    /// World events (see <see cref="WorldEventSystem"/>): rare happenings announced ahead that change what every side
+    /// wants for a while (a great starfall, a migration, a blood moon, a travelling fair). Off unless set, before the first
+    /// tick; they never come in Survival or a story mission.
+    /// </summary>
+    public bool WorldEvents
+    {
+        get => _worldEvents;
+        set
+        {
+            if (value != _worldEvents && Tick != 0) throw new InvalidOperationException("World events are set before the first tick");
+            _worldEvents = value;
         }
     }
 
@@ -628,6 +647,7 @@ public sealed class Simulation
         Lap(7);
         DarkPower.Step();
         Omens.Step();
+        Happenings.Step();
         Waves.Step();
         Campaign.Step();
         Lap(8);
@@ -702,6 +722,7 @@ public sealed class Simulation
         ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
         ^ (_mission != null ? 0x3C6EF372FE94F82AUL ^ Campaign.ComputeHash() * 0xA54FF53A5F1D36F1UL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
+        ^ (_worldEvents || Happenings.Past.Count > 0 ? 0x3E7E4751D0A1B2C5UL ^ Happenings.ComputeHash() * 0x9E3779B97F4A7C51UL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
         ^ (Boats.Watching > 0 || Boats.PullBacks > 0 ? Boats.ComputeHash() * 0x9FB21C651E98DF27UL : 0)
@@ -817,6 +838,7 @@ public sealed class Simulation
             case RepeatCommand r: Economy.Apply(r); break;
             case SupplyCommand sp: Economy.Apply(sp); break;
             case ExchangeCommand ex: Economy.Apply(ex); break;
+            case FairTradeCommand ft: Happenings.Apply(ft); break;
             case MarketOrderCommand mo: Economy.Apply(mo); break;
             case StanceCommand st: Combat.Apply(st); break;
             case ShieldWallCommand sw: Combat.Apply(sw); break;

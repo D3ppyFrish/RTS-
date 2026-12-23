@@ -172,6 +172,7 @@ public sealed partial class AiPlayer
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
         HuntStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        EventStep(sim, hall, home, HomeGuardPercent(sim), issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
         BandStep(sim, hall, home, issue);
@@ -290,7 +291,7 @@ public sealed partial class AiPlayer
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), seen = EnemyPower(-1), theirs = Reckon(sim);
             bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
-            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs))
+            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs) && !MoonHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
                 // soldiers gather, or been chased off on the way, has seen more of them than one that has only

@@ -323,6 +323,16 @@ public enum GameEventKind : byte
     /// (<see cref="Units.GeneralNote"/>); <see cref="Units.ArmySystem.NewsText"/> words it.
     /// </summary>
     GeneralNews,
+    /// <summary>
+    /// World events (see <see cref="World.WorldEventSystem"/>): event <see cref="GameEvent.Subject"/> (its index in
+    /// <see cref="World.WorldEventSystem.Past"/>), of <see cref="GameEvent.Def"/> in the data, comes in
+    /// <see cref="GameEvent.Detail"/> seconds, at (x, y, z) or -1 for one that is everywhere.
+    /// </summary>
+    WorldEventComing,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> has come, at (x, y, z) or -1.</summary>
+    WorldEventBegan,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> is over.</summary>
+    WorldEventEnded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -573,6 +583,10 @@ public sealed partial class EventLog
     /// <summary>Tells the player about the dark power's waking (<see cref="GameEventKind.AwakeningNear"/> or <see cref="GameEventKind.AwakeningStage"/>).</summary>
     internal void Awakening(int player, GameEventKind kind, int x, int y, int z, int stage) =>
         Add(player, kind, x, y, z, 0, stage);
+
+    /// <summary>Tells the player of a world event: announced, come, or over.</summary>
+    internal void WorldEvent(int player, GameEventKind kind, World.WorldEvent e, int detail = -1) =>
+        Add(player, kind, e.X, e.Y, e.Z, e.Index, e.Def.Index, detail);
 
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>

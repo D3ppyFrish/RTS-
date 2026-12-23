@@ -427,6 +427,24 @@ public partial class TestPanel : CanvasLayer
             b.TooltipText = omen.Name + (omen.Kind == Rts.Sim.Content.OmenKind.Eclipse ? " (by day, with day and night on)" : "");
             omens.AddChild(b);
         }
+        // World events (WorldEventSystem): announce one now, its warning and all, in place of any on.
+        page.AddChild(Hud.MakeLabel("World events", 13));
+        var events = Grid(2);
+        page.AddChild(events);
+        foreach (var ev in _sim.Content.WorldEvents)
+        {
+            int index = ev.Index;
+            string label = ev.Kind switch
+            {
+                Rts.Sim.Content.WorldEventKind.Starfall => "Great starfall",
+                Rts.Sim.Content.WorldEventKind.Migration => "Migration",
+                Rts.Sim.Content.WorldEventKind.BloodMoon => "Blood moon",
+                _ => "Travelling fair",
+            };
+            var b = Small(label, "test_event_" + ev.Id, () => Issue(new SandboxWorldEventCommand(PlayerControl.LocalPlayer, index)));
+            b.TooltipText = $"{ev.Name}, announced now: it comes in {ev.WarnTicks / Simulation.TicksPerSecond} seconds.";
+            events.AddChild(b);
+        }
         page.AddChild(Hud.MakeLabel("Goods and techs", 13));
         var give = Grid(2);
         page.AddChild(give);

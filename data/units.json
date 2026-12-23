@@ -646,6 +646,11 @@
     "speed": 6, "hp": 30, "model": "deer", "sight": 10, "body": "beast",
     "game": { "food": 25 },
     "lair": { "pack": 4, "guard": 1, "leash": 20, "biome": "grassland", "count": 3, "roam": 28, "grow": 60, "growTo": 6 } },
+  // The great herd of a world event (data/events.json, "migration"): it crosses the land and turns on its hunters.
+  { "id": "elk", "name": "Elk", "role": "monster",
+    "description": "A great northern elk of the herd that crosses the whole land once in a lifetime. It walks on through anything in its way, but hurt one and the elk round it turn on whoever did with their antlers. Each one killed pays its meat and hide into the killer's nearest storage.",
+    "speed": 3.5, "hp": 120, "model": "deer", "damage": 10, "attackTime": 1.5, "range": 1.25, "sight": 9,
+    "attack": "pierce", "body": "beast", "armor": { "body": 1 }, "bounty": { "food": 60, "gold": 2 } },
 
   // The Deepfolk's hive (see "replaces" in factions.json): cheap insects hatched in batches at a brood chamber, weak one
   // on one, that win by numbers and by coming up out of the ground all at once (burst).

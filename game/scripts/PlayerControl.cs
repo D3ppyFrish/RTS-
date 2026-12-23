@@ -1707,6 +1707,16 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Trades a lot of an offer at the travelling fair (see <see cref="FairTradeCommand"/>), with Shift held five.
+    /// </summary>
+    public void FairTrade(int offer)
+    {
+        int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+        _sim.Schedule(_sim.Tick, new FairTradeCommand(LocalPlayer, offer, lots));
+        Changed?.Invoke();
+    }
+
     /// <summary>Market order levels (issue #433), in the order the buttons step through them: buy below, sell above, gold to keep.</summary>
     public static readonly int[] OrderBuySteps = { 0, 50, 100, 200, 400, 800 };
     public static readonly int[] OrderSellSteps = { 0, 200, 400, 800, 1500, 3000 };
@@ -4976,6 +4986,9 @@ public partial class PlayerControl : Node
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
+               $"world_events={_sim.Happenings.Past.Count} world_event={_sim.Happenings.Current?.Def.Id ?? "none"} event_on={(_sim.Happenings.Current?.On == true ? 1 : 0)} " +
+               $"event_left={_sim.Happenings.Current?.Left ?? 0} event_landed={_sim.Happenings.Past.Count(e => e.Landed)} at_fair={(_sim.Happenings.AtFair(LocalPlayer) ? 1 : 0)} fair_check={_sim.Happenings.CheckFair(LocalPlayer, 0)} " +
+               $"fair_traded={(_sim.Happenings.Past.Count > 0 ? _sim.Happenings.Past[^1].Traded[LocalPlayer] : 0)} " +
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
                $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
