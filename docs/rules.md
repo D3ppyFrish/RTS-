@@ -1234,7 +1234,7 @@ its commands played back ends the same. An order of the player's always comes fi
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
   its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
-  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  lay), no site in the town is going up, you have 12 workers (or the town's housing is full, so it could train no more) and nothing else in the town (walls aside) is being
   upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
   smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
