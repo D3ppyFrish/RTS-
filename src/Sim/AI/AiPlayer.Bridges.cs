@@ -31,16 +31,25 @@ public sealed partial class AiPlayer
     /// <summary>No bridge before it has this many workers.</summary>
     public const int BridgeFromWorkers = 8;
 
-    /// <summary>Ticks between its looks for a bridge (30 seconds), and after a look that found none worth laying (2 minutes).</summary>
+    /// <summary>
+    /// Ticks between its looks for a bridge (30 seconds), and after a look that found none worth laying (2 minutes, twice
+    /// that after two such looks in a row and four times after three or more, while the town hall it makes for stays the
+    /// same): a look walks most of the map, a stutter of up to a tenth of a second on a big map.
+    /// </summary>
     public const int BridgeLookTicks = 30 * Tps, BridgeIdleTicks = 120 * Tps;
 
     private long _bridgeLook;
+    private int _bridgeIdle; // looks in a row that found no bridge worth laying for the way to _bridgeGoal
+    private (int X, int Z) _bridgeGoal = (-1, -1);
     private (int AX, int AZ, int BX, int BZ)? _bridge;
     private readonly StepMap _bridgeFromHall = new(), _bridgeFromGoal = new();
     private readonly List<BridgeSpan> _bridgeSpans = new();
 
     /// <summary>The ends of the bridge it laid (or is laying) for the way to the enemy, if any.</summary>
     public (int AX, int AZ, int BX, int BZ)? BridgeEnds => _bridge;
+
+    /// <summary>The tick of its next look for a bridge.</summary>
+    public long NextBridgeLook => _bridgeLook;
 
     /// <summary>Bridges it has laid out.</summary>
     public int BridgesLaid { get; private set; }
@@ -76,11 +85,14 @@ public sealed partial class AiPlayer
         var (hx, hz) = Middle(hall);
         var goal = EnemyHall(sim, hx, hz) is { } eh ? (eh.AX, eh.AZ) : SearchGoal(sim, hx, hz, hx, hz);
         if (goal is not var (gx, gz)) return;
+        if (_bridgeGoal != (gx, gz)) (_bridgeGoal, _bridgeIdle) = ((gx, gz), 0);
         if (PlanBridgeCrossing(sim, hall, gx, gz) is not var (ax, az, bx, bz, decks))
         {
-            _bridgeLook = sim.Tick + BridgeIdleTicks;
+            _bridgeLook = sim.Tick + ((long)BridgeIdleTicks << Math.Min(_bridgeIdle, 2));
+            _bridgeIdle++;
             return;
         }
+        _bridgeIdle = 0;
 
         // Planks: a sawmill first, then the planks for every deck column.
         bool sawmill = false;

@@ -103,6 +103,26 @@ public class AiBridgeTests
     }
 
     [Fact]
+    public void LooksThatFindNoBridgeComeLessOftenInARow()
+    {
+        // Each look walks most of the map: with a ford by the towns there is never a bridge worth laying, so the looks
+        // that find none come 2, then 4, then 8 minutes apart, not every 2 minutes.
+        var sim = River(ford: true);
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        var looks = new List<long>();
+        long last = ai.NextBridgeLook;
+        Play(sim, ai, () =>
+        {
+            if (ai.NextBridgeLook != last) looks.Add(last = ai.NextBridgeLook);
+            return looks.Count >= 6;
+        }, 30 * 60 * Tps);
+        Assert.True(looks.Count >= 6, $"looks at {string.Join(", ", looks.Select(t => t / Tps))}s at {sim.Tick / Tps}s: {Journal(ai)}");
+        var gaps = looks.Zip(looks.Skip(1), (a, b) => (b - a) / Tps).ToList();
+        Assert.Equal(new long[] { 120, 240, 480 }, gaps.Skip(gaps.Count - 3));
+        Assert.Null(ai.BridgeEnds);
+    }
+
+    [Fact]
     public void TheClassicLevelLaysNoBridge()
     {
         var sim = River();
