@@ -167,6 +167,8 @@ public sealed class LightningSystem
             if (UnitDamage >= u.Hp[i]) _sim.Events.UnitLostToHazard(u.Owner[i], u.Id[i], u.Def[i], ux, uy, uz);
             else if (_owners.Add(u.Owner[i])) _sim.Events.LightningStruck(u.Owner[i], ux, uy, uz, u.Id[i], -1);
         }
+        // Struck water, or someone standing in it: the bolt runs through the water (see "Elemental combos" in docs/rules.md).
+        _sim.Combat.StrikeWater(x, y, z);
     }
 
     private void Remember(Strike s)

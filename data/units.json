@@ -124,6 +124,8 @@
 // crater (optional, blocks, needs
 // blast and range) is how far round where its shots land they blow a crater in the open ground, throwing the earth
 // out onto the rim.
+// lightning (optional) charges its hits with lightning: one landing on a unit with its feet in water runs through the
+// water to the enemies wading near it (see "Elemental combos" in docs/rules.md).
 // City-states (see citystates.json): a unit with the trader role is a caravan, which trades with a
 // city-state's town; caravans are trained but no player starts with one. A unit with hiredFrom is a
 // mercenary: not trained, but hired for its cost at that city-state's town by the city-state's ally.
@@ -150,7 +152,7 @@
     "cost": { "food": 40, "wood": 20, "stone": 10 }, "trainTime": 15, "trainedAt": "barracks", "requires": "sapping" },
   { "id": "mage", "name": "Mage", "role": "caster", "speed": 4, "hp": 45, "model": "mage",
     "damage": 10, "attackTime": 2, "range": 8, "sight": 9, "splash": 1.5,
-    "attack": "crush", "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
+    "attack": "crush", "lightning": true, "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true,
     "cost": { "food": 50, "stone": 20 }, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
   { "id": "catapult", "name": "Catapult", "role": "siege", "speed": 2, "hp": 160, "model": "catapult",
     "description": "A wooden throwing arm on wheels, crewed by two. Lobs stones over walls from far off and topples thick walls, but cannot hit anything closer than 5 blocks: keep it behind your line.",
@@ -256,11 +258,11 @@
   { "id": "battle_mage", "name": "Battle mage", "evolvesFrom": "mage", "faction": "settlers", "role": "caster",
     "description": "Bigger blasts over a wider area, fed by a bigger appetite.",
     "speed": 4, "hp": 45, "model": "battle_mage", "damage": 14, "attackTime": 2, "range": 8, "sight": 9, "splash": 2,
-    "blast": true, "attack": "crush" },
+    "blast": true, "attack": "crush", "lightning": true },
   { "id": "archmage", "name": "Archmage", "evolvesFrom": "battle_mage", "faction": "settlers", "role": "caster",
     "description": "A hero, one of a kind: the battle mages' last form. It casts all four terrain spells again and quickens the spells: your casters near the Archmage are ready to cast again in half the time, and it never runs.",
     "speed": 4, "hp": 90, "model": "archmage", "damage": 16, "attackTime": 2, "range": 9, "sight": 10, "splash": 2,
-    "blast": true, "attack": "crush", "armor": { "torso": 1 },
+    "blast": true, "attack": "crush", "lightning": true, "armor": { "torso": 1 },
     "earthWall": true, "iceBridge": true, "chasm": true, "growForest": true, "hero": true, "rally": 10, "quicken": 100 },
   { "id": "seer", "name": "Seer", "evolvesFrom": "mage", "faction": "settlers", "role": "caster",
     "description": "Sees and strikes from far off, but walks slowly.",
