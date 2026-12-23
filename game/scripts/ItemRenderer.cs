@@ -191,6 +191,31 @@ public partial class ItemRenderer : Node3D
                 sprite.Visible = light.Visible = true;
             }
         }
+        // World events (see Rts.Sim.World.WorldEventSystem): the spot a great star will strike, and the travelling
+        // fair, marked for everyone through the fog once they are announced; the fair's pavilions while it is open.
+        bool fairShown = false;
+        if (_sim.Happenings.Current is { X: >= 0 } we && we.Def.Kind is WorldEventKind.Starfall or WorldEventKind.Fair
+            && we.Y * s <= _sliceY && !(we.Def.Kind == WorldEventKind.Starfall && we.Landed))
+        {
+            bool fair = we.Def.Kind == WorldEventKind.Fair;
+            if (shown == _pool.Count) _pool.Add(Make());
+            var (sprite, light) = _pool[shown++];
+            sprite.Texture = UiIcons.Get(fair ? "market" : "star");
+            float pulse = fair ? 1f : 1f + 0.25f * MathF.Sin(_time * 5f);
+            sprite.PixelSize = RuinSize * 1.3f * pulse;
+            float bob = 0.2f * s * MathF.Sin(_time * 1.8f + we.Index);
+            sprite.Position = new Vector3((we.X + 0.5f) * s, (we.Y + (fair ? 7f : 6f)) * s + bob, (we.Z + 0.5f) * s);
+            light.Position = sprite.Position;
+            light.LightColor = fair ? new Color(1f, 0.85f, 0.5f) : new Color(1f, 0.5f, 0.25f);
+            sprite.Visible = light.Visible = true;
+            if (fair && we.On)
+            {
+                _fair ??= MakeFair();
+                _fair.Position = new Vector3((we.X + 0.5f) * s, we.Y * s, (we.Z + 0.5f) * s);
+                _fair.Visible = fairShown = true;
+            }
+        }
+        if (!fairShown && _fair != null) _fair.Visible = false;
         for (int k = givers; k < _givers.Count; k++) _givers[k].Visible = false;
         for (int k = wagons; k < _wagons.Count; k++) _wagons[k].Visible = false;
         for (int k = camps; k < _camps.Count; k++)
@@ -229,6 +254,65 @@ public partial class ItemRenderer : Node3D
         AddChild(fire);
         AddChild(glow);
         return (tentA, tentB, fire, glow);
+    }
+
+    private Node3D? _fair;
+
+    /// <summary>
+    /// The travelling fair: three round pavilions striped in bright cloth under pointed roofs, pennants on poles between
+    /// them and a stack of crates and barrels in the middle, about the radius traders come to.
+    /// </summary>
+    private Node3D MakeFair()
+    {
+        float s = ChunkMesher.BlockSize;
+        var root = new Node3D { Scale = new Vector3(2f, 2f, 2f) };
+        Color[] cloth = { new(0.78f, 0.2f, 0.18f), new(0.2f, 0.42f, 0.72f), new(0.86f, 0.66f, 0.18f) };
+        var pale = new Color(0.92f, 0.88f, 0.78f);
+        for (int k = 0; k < 3; k++)
+        {
+            float a = k * Mathf.Tau / 3f + 0.4f;
+            var at = new Vector3(MathF.Cos(a) * 4.2f * s, 0, MathF.Sin(a) * 4.2f * s);
+            float size = k == 0 ? 1.25f : 1f;
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 1.5f * size * s, BottomRadius = 1.5f * size * s, Height = 1.8f * size * s, RadialSegments = 12 },
+                MaterialOverride = Matte(pale),
+                Position = at + new Vector3(0, 0.9f * size * s, 0),
+            });
+            // A band of the pavilion's colour round it, and its roof.
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 1.53f * size * s, BottomRadius = 1.53f * size * s, Height = 0.4f * size * s, RadialSegments = 12 },
+                MaterialOverride = Matte(cloth[k]),
+                Position = at + new Vector3(0, 1.55f * size * s, 0),
+            });
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.05f * s, BottomRadius = 1.8f * size * s, Height = 1.6f * size * s, RadialSegments = 12 },
+                MaterialOverride = Matte(cloth[k]),
+                Position = at + new Vector3(0, 2.6f * size * s, 0),
+            });
+            // Its pennant on a pole off its roof.
+            Box(root, new Vector3(0.07f * s, 1f * s, 0.07f * s), at + new Vector3(0, 3.8f * size * s, 0), new Color(0.35f, 0.25f, 0.15f));
+            Box(root, new Vector3(0.6f * s, 0.3f * s, 0.03f * s), at + new Vector3(0.3f * s, 4.1f * size * s, 0), cloth[(k + 1) % 3]);
+        }
+        var wood = new Color(0.55f, 0.38f, 0.22f);
+        Box(root, new Vector3(0.8f * s, 0.8f * s, 0.8f * s), new Vector3(0.2f * s, 0.4f * s, -0.3f * s), wood, new Vector3(0, 0.3f, 0));
+        Box(root, new Vector3(0.6f * s, 0.6f * s, 0.6f * s), new Vector3(0.3f * s, 1.1f * s, -0.2f * s), wood.Lightened(0.12f), new Vector3(0, -0.2f, 0));
+        for (int k = 0; k < 2; k++)
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.32f * s, BottomRadius = 0.32f * s, Height = 0.8f * s, RadialSegments = 10 },
+                MaterialOverride = Matte(wood.Darkened(0.2f)),
+                Position = new Vector3((-0.8f + k * 0.15f) * s, 0.4f * s, (0.5f + k * 0.7f) * s),
+            });
+        root.AddChild(new OmniLight3D
+        {
+            OmniRange = 9f * s, LightEnergy = 1.4f, LightColor = new Color(1f, 0.78f, 0.45f), ShadowEnabled = false,
+            Position = new Vector3(0, 2.5f * s, 0),
+        });
+        AddChild(root);
+        return root;
     }
 
     private static StandardMaterial3D Matte(Color colour) => new() { AlbedoColor = colour, Roughness = 0.9f };

@@ -52,14 +52,15 @@ public sealed partial class AiPlayer
     private Command? SpareRaiders(Command c)
     {
         // Its saboteur (AiPlayer.Sabotage.cs) and its road cutter (AiPlayer.CutRoads.cs) are left to their work the same way.
-        if (_raidParty.Count == 0 && _saboteur == 0 && _cutter == 0 || c is not UnitsCommand uc || c is CaptureCommand or BurnCommand or SabotageCommand or CutRoadCommand) return c;
+        // Its units getting out from under a rival's power (AiPlayer.Powers.cs) are left to it too.
+        if (_raidParty.Count == 0 && _saboteur == 0 && _cutter == 0 && _dodging.Count == 0 || c is not UnitsCommand uc || c is CaptureCommand or BurnCommand or SabotageCommand or CutRoadCommand) return c;
         bool any = false;
         foreach (int id in uc.Units)
-            if (_raidParty.Contains(id) || id == _saboteur || id == _cutter) { any = true; break; }
+            if (_raidParty.Contains(id) || id == _saboteur || id == _cutter || _dodging.Contains(id)) { any = true; break; }
         if (!any) return c;
         var kept = new List<int>(uc.Units.Length);
         foreach (int id in uc.Units)
-            if (!_raidParty.Contains(id) && id != _saboteur && id != _cutter) kept.Add(id);
+            if (!_raidParty.Contains(id) && id != _saboteur && id != _cutter && !_dodging.Contains(id)) kept.Add(id);
         return kept.Count == 0 ? null : uc with { Units = kept.ToArray() };
     }
 

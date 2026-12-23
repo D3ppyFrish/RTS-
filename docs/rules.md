@@ -2437,8 +2437,13 @@ areas, and Orcs who beat a wolf keep it.
   with 1 hit point, now the Orc player's, and does nothing until they choose (`TameCommand`): **ride**
   it (the nearest spearman of theirs within 12 blocks climbs on and becomes a wolf rider, with speed 9
   instead of 4, keeping its share of hit points; the wolf is gone) or **recruit** it (it joins
-  the army as it is, back at full health). Beaten wolves count as a kill, take housing and eat; an
-  explicit attack order or a blast can still finish them.
+  the army as it is, at half its hit points, healing the rest as any unit does: `MonsterSystem.RecruitHpPercent`).
+  Beaten wolves count as a kill, take housing and eat; an explicit attack order or a blast can still finish them.
+- **At most six beasts** (`tameMost` in `data/factions.json`, `MonsterSystem.Tamed`; tests in `MonsterTests`): an Orc
+  player keeps at most 6 tamed beasts at once, recruited or beaten and waiting (ridden ones are gone and do not count).
+  A monster an Orc unit beats while they have 6 is killed, as anyone else would kill it. Both this and the half hit points
+  are faction balance: Hard Orcs that tamed every hatching hornet, growing stalker pack and gnoll raider won 80% of
+  their matches against the other factions (`scripts/ai-pairs.sh`).
 - **Data**: a monster is a unit with the `monster` role and a `lair` (pack size, guard and leash
   radius, reward); `ride` says which unit rides it and what that unit becomes (the wolf rider is an
   Orc unit that is not trained). A faction with `tamesMonsters` beats monsters instead of killing them.
@@ -2890,8 +2895,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   **elf archers** instead of archers, and **druids** instead of mages and healers. Riders, sappers, workers and the
   rest are everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **glade warden** (line infantry, 80 hit points, 9 slashing damage a second, speed 4.5, armoured like a
-    spearman) is quicker and harder-hitting than a spearman, and dearer (45 food, 30 wood).
-  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 35 food and 40 wood) shoots **12 blocks**, a third further than an
+    spearman) is quicker and harder-hitting than a spearman, and dearer (40 food, 25 wood).
+  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 30 food and 35 wood) shoots **12 blocks**, a third further than an
     archer, and sees 13; she wears no armour. Needs Archery, like the archer.
   - The **druid** (caster, 40 hit points) heals the most hurt ally within 7 blocks by 6 every 2 seconds and stems its
     bleeding, shoots thorny bolts (5 damage at 7 blocks) and casts Grow Forest (see [Terrain magic](#terrain-magic)),
@@ -3156,7 +3161,7 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   those they replace, so four scale guards where the others have two spearmen and two riders.
   - The **scale guard** (line infantry, 85 hit points, speed 4, 9 slashing damage every 1.1 seconds, thick scales on
     head and torso) is a little sturdier and dearer than a spearman (45 food, 20 wood).
-  - The **blowpiper** (ranged, 40 hit points, 4 damage a second at 8 blocks) shoots a block shorter than an archer and
+  - The **blowpiper** (ranged, 40 hit points, 5 damage a second at 8 blocks) shoots a block shorter than an archer and
     lighter but more often, and every dart is venomed: 1 more a second for 6 seconds (`poison`). 30 food and 30 wood;
     needs Archery.
   - The **marsh shaman** (caster, 45 hit points) spits swamp bile (8 crushing damage at 8 blocks, splashing) and casts
@@ -3591,11 +3596,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
   everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **sprite** (line infantry, 60 hit points, speed 6, 6 piercing damage every 0.8 seconds) is a little winged fey
-    with a thorn for a spear: cheap (25 food and 10 wood), trained in 8 seconds and quick on its feet, but no match for
+    with a thorn for a spear: cheap (30 food and 15 wood), trained in 8 seconds and quick on its feet, but no match for
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 25 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
     knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
     and 20 mana; needs Basic magic.
@@ -4201,6 +4206,62 @@ over). All numbers are first guesses for playtesting.
   and a dull red horizon, and brightens again at its end.
 - **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
   buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
+
+## World events
+
+`src/Sim/World/WorldEventSystem.cs` (tests in `WorldEventTests`, computer players in `AiWorldEventTests`): now and then
+something happens to the whole land that changes what everyone wants for a while. Unlike the omens, they come with or
+without the Awakening, and each is **announced ahead** to every player still in, as an amber alert and on the world
+event button in the top bar, with how long until it starts, so every side gets the same warning. Where one happens is
+picked to be **fair**: the open ground (dry, level, no trees, away from the map's edge, at least 64 columns from every
+start (a sixth of the map's side on small maps), 24 from every building and town, and away from the heart with the
+Awakening on) whose distances to every player's first town hall are most even, the one nearest the middle of them
+among those within 6 columns of the most even (`FairSpot`, `FairSlack`). The marked spot shows through the fog. They
+are the match setting **World events** (start screen, ticked by default; `--events[=off]`), off in Survival and the
+story missions.
+
+- **When**: the first is announced **15 minutes** into the match (`FirstTicks`); the next **9 minutes** after the last
+  ended (`GapTicks`), up to 3 minutes later by the map's seed (`JitterTicks`). Only one is coming or on at a time. They
+  come in an order shuffled by the map's seed, round again once each has come; one with no ground for it gives way to
+  the next. Each ends at its time, or sooner once what it brought is used up, and leaves nothing behind but what was
+  won: the herd walks off the map, the fair packs up. The events are data (`data/events.json`, `WorldEventDef`); all
+  numbers are first guesses for playtesting.
+- **A great star falls** (`starfall`, warned 90 seconds ahead): the spot is marked from the warning; it is seen
+  streaking down the sky for its last 3 seconds, twice an omen star's size, and blasts a crater 5 columns round
+  (`radius`), everyone in it losing 60 hit points (`damage`, by no one). Its floor holds **40 gold ore and 24 crystal**
+  (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
+  then stays as ordinary ore. A race to dig it, and a place to fight over.
+- **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
+  in `data/units.json`: 120 hit points, quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
+  line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
+  hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
+  pays its bounty, 60 food and 2 gold, into the killer's nearest storage. The event lasts 5 minutes or until the whole
+  herd has come and gone.
+- **A blood moon rises** (`blood_moon`, warned 60 seconds ahead): for 3 minutes the wild's beasts strike half again as
+  hard (`percent`, `MonsterDamagePercent`, in `CombatSystem.AttackOf`), come out after intruders twice as far from
+  their dens and follow them further (`guard`, `GuardPercent`, in `MonsterSystem`), and a lair cleared while it is up
+  pays **twice its reward** (`reward`, `RewardPercent`, in `MonsterSystem.Clear`). The light goes red while it is up.
+  A time to keep out of the wilds, or to risk a lair for the spoils.
+- **A travelling fair makes camp** (`fair`, warned 90 seconds ahead): for 4 minutes a fair stands on the fair spot.
+  Anyone with a unit within 10 columns of it (`radius`, `AtFair`) trades its offers from the top bar, a lot at a time
+  (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
+  goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
+  100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
+  it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
+  their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
+  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
+  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
+  `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
+  (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
+  happened.
+- **In the game**: the world event button in the top bar says what is coming and when, then what is left of it and for
+  how long; click it to look there, hover it for its story. While the fair is open, its offers are buttons under the top
+  bar, greyed until a unit of yours is at it. In test mode the World page's World events buttons announce one at once
+  (`SandboxWorldEventCommand`), and `--event=ID` announces one 5 seconds into a match. Replays keep the setting
+  (`events 1` in the header, `fair-trade` commands).
 
 ## The shadowed wilds
 
@@ -5234,6 +5295,45 @@ won within 40 game minutes, and replaying its log must give the same hashes and 
 the matches are Hard against Classic with fog of war; Hard plays the Settlers there, and since
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
+
+## Faction powers
+
+`src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in
+`data/factions.json`, `PowerDef`), charged by playing the faction its way and called down on a spot to turn a battle.
+
+- **Charge**: a power fills to 1000 points from what its side does, never from waiting. Each faction's `charge` says
+  what counts: hit points its units take off enemy units (`damage`, with `ranged` on top for its ranged units and
+  `water` for units standing in water), hit points its units lose (`taken`), enemy units killed (`kill`), units of its
+  own lost (`loss`), monsters tamed (`tame`), units trained or hatched (`trained`), mana spent (`mana`) and clan
+  honour earned (`honour`). Units a power made give no charge.
+- **When**: once it is full and the match is 8 minutes old, the power button on the top bar lights up (Ctrl+A). Click
+  it, then a spot you see; it is called on that spot. Calling it empties the charge, which starts filling again.
+- **The warning**: every player sees a ring on the ground where it will land, its name in an alert, for 4 or 5
+  seconds before it lands (`warn`), so the enemy can get out of it, pull back or ready the counter. Computer players
+  from Normal up walk their units out of a rival's ring (but not out of a banner or a wood, which help the caller).
+- **A power that does nothing** (the brood under stone, no trees for the forest) gives the whole charge back.
+- **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+A) calls it by itself once charged, on the biggest
+  crowd of enemy fighters you see (at least 6; for a power that helps your own side, at least 4 of yours in a
+  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way, Normal and Hard waiting for a bigger fight (10 enemy fighters for a power that strikes, 7 a side for one that helps), and Hard keeping the banner, the dark and the forest for fights on the rivals' side of the map, nearer a rival's town hall than its own.
+
+The powers (radius in columns round the spot):
+
+| Faction | Power | Charged by | What it does | The counter |
+| --- | --- | --- | --- | --- |
+| Settlers | Hour of Legends (12) | fighting: 40 per 100 damage, 10 a kill | A banner of the old heroes: your units round it are healed 40% of their hit points, rallied, strike 40% harder and take 25% less, for 20 seconds | Tear the banner down: an enemy fighter within 3 columns of it with none of yours there ends it |
+| Orcs | Beast-King's Roar (12) | killing (30 a kill), taming (150 a monster), 10 per 100 damage | Enemy fighters round it break and run (heroes, machines and great monsters stand); your fighters there strike 30% harder for 15 seconds | A hero of theirs within 8 columns steadies their units: none of them run |
+| Deepfolk | The Hive Erupts (5) | the swarm: 12 a unit hatched, 8 a unit lost, 10 per 100 damage | Up to 12 skitterlings burst out of the soft ground, each striking enemies within 2 columns for 20 and knocking them down; they fight 45 seconds and burrow home | Stone, roads, buildings and water keep the brood under |
+| Elves | Wake the Forest (14) | the bow: 20 per 100 damage, 30 more by archers | A treant steps out beside each tree trunk round it, up to 8; they fight 45 seconds and take root as new trees | Fight it away from the woods, or cut the woods down: no trees, no treants |
+| Dwarves | Crack the Earth (8) | the anvil: 50 per 100 damage taken, 15 a unit lost | Chasms split the ground in a star, swallowing whoever stands on them, and every enemy round it is thrown down for 2 seconds | Stone buildings and water hold; units out of the ring before it lands are spared |
+| Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
+| Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
+| Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+
+In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
+and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
+charged a hint points at the button, and the first time a rival's power comes down near you another warns of it;
+both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
+Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
 
 ## Terrain magic
 

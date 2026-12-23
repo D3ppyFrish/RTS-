@@ -324,6 +324,29 @@ public enum GameEventKind : byte
     /// </summary>
     GeneralNews,
     /// <summary>
+    /// World events (see <see cref="World.WorldEventSystem"/>): event <see cref="GameEvent.Subject"/> (its index in
+    /// <see cref="World.WorldEventSystem.Past"/>), of <see cref="GameEvent.Def"/> in the data, comes in
+    /// <see cref="GameEvent.Detail"/> seconds, at (x, y, z) or -1 for one that is everywhere.
+    /// </summary>
+    WorldEventComing,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> has come, at (x, y, z) or -1.</summary>
+    WorldEventBegan,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> is over.</summary>
+    WorldEventEnded,
+    /// <summary>
+    /// A faction's power is coming down at (x, y, z) (<see cref="Units.PowerSystem"/>): <see cref="GameEvent.Subject"/> is the
+    /// player who called it (the player told may be that one), <see cref="GameEvent.Def"/> its <see cref="Content.PowerKind"/>,
+    /// <see cref="GameEvent.Detail"/> the ticks before it lands.
+    /// </summary>
+    PowerComing,
+    /// <summary>
+    /// The player's power landed at (x, y, z): <see cref="GameEvent.Def"/> its kind, <see cref="GameEvent.Detail"/> what it
+    /// did (see <see cref="Units.PowerSystem.Call.Count"/>), or -1 if it found nothing to work on and its charge came back.
+    /// </summary>
+    PowerLanded,
+    /// <summary>The player's Hour of Legends banner at (x, y, z) was torn down by the enemy.</summary>
+    PowerEnded,
+    /// <summary>
     /// The player learned where a sealed vault lies in the deep caves (see <see cref="World.RuinSystem.Vaults"/>): one of
     /// their units underground came near it, or (<see cref="GameEvent.Detail"/> 1) the writing in an old ruin they searched
     /// told of it. (x, y, z) is the vault's floor, <see cref="GameEvent.Def"/> its index in <see cref="World.RuinSystem.Ruins"/>.
@@ -516,6 +539,15 @@ public sealed partial class EventLog
     /// <summary>The building type a <see cref="GameEventKind.ResearchRecommended"/> event's tech leads to, or -1.</summary>
     public static int AdviceBuilding(GameEvent e) => e.Detail <= -2 ? -2 - e.Detail : -1;
 
+    internal void PowerComing(int player, int caller, int x, int y, int z, Content.PowerKind kind, int ticks) =>
+        Add(player, GameEventKind.PowerComing, x, y, z, caller, (int)kind, ticks);
+
+    internal void PowerLanded(int player, int x, int y, int z, Content.PowerKind kind, int count, bool did) =>
+        Add(player, GameEventKind.PowerLanded, x, y, z, player, (int)kind, did ? count : -1);
+
+    internal void PowerEnded(int player, int x, int y, int z, Content.PowerKind kind) =>
+        Add(player, GameEventKind.PowerEnded, x, y, z, player, (int)kind);
+
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);
 
@@ -583,6 +615,10 @@ public sealed partial class EventLog
     /// <summary>Tells the player about the dark power's waking (<see cref="GameEventKind.AwakeningNear"/> or <see cref="GameEventKind.AwakeningStage"/>).</summary>
     internal void Awakening(int player, GameEventKind kind, int x, int y, int z, int stage) =>
         Add(player, kind, x, y, z, 0, stage);
+
+    /// <summary>Tells the player of a world event: announced, come, or over.</summary>
+    internal void WorldEvent(int player, GameEventKind kind, World.WorldEvent e, int detail = -1) =>
+        Add(player, kind, e.X, e.Y, e.Z, e.Index, e.Def.Index, detail);
 
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>

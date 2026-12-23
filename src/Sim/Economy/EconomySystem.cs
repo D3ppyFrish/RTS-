@@ -1115,7 +1115,11 @@ public sealed partial class EconomySystem
     public bool HasMana(int player, int mana) => player >= 0 && Player(player).Mana >= mana;
 
     /// <summary>Takes <paramref name="mana"/> mana from the player (they must have it).</summary>
-    internal void SpendMana(int player, int mana) => Player(player).Mana -= mana;
+    internal void SpendMana(int player, int mana)
+    {
+        Player(player).Mana -= mana;
+        _sim.Powers.ManaSpent(player, mana); // the Fey's Midsummer Dream charges on mana (PowerSystem.cs)
+    }
 
     /// <summary>
     /// Trains the first unit in the queue while the owner has room; it steps out at the door. A unit that
@@ -1160,6 +1164,7 @@ public sealed partial class EconomySystem
             else if (def.IsFisher && FishesFrom(b, def)) StartFishing(U.IndexOf(id), b); // out fishing at once
             _population[owner]++;
             _sim.Events.UnitTrained(owner, id, def.Index, ux, uy, uz);
+            _sim.Powers.Trained(owner, def); // faction powers' charge (PowerSystem.cs)
         }
         b.Queue.RemoveAt(0);
         b.TrainTicks = 0;
@@ -1281,6 +1286,9 @@ public sealed partial class EconomySystem
     /// Takes up to <paramref name="amount"/> of a good from the player's finished storage buildings: nearest
     /// to <paramref name="near"/> first, or in building order. Returns the amount taken.
     /// </summary>
+    /// <summary>Takes the goods from the player's storage, the storage nearest (x, z) first; how much it took.</summary>
+    internal int TakeNear(int player, Good good, int amount, int x, int z) => Take(player, good, amount, (x, z));
+
     private int Take(int player, Good good, int amount, (int X, int Z)? near)
     {
         var stores = new List<Building>();

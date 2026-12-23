@@ -218,6 +218,34 @@ public static class Hints
         },
         new()
         {
+            Id = "faction_power", Title = "Your faction's power", Icon = "power", Control = "power_button",
+            Text = "Your faction's power is charged. Press it (Ctrl+A) and click a spot you see: everyone gets a few seconds' warning, then it lands.",
+            Guide = "Every faction has one great power, charged by playing it its own way: the Settlers by their soldiers' blows and kills, the Orcs by " +
+                    "kills and tamed beasts, the Deepfolk by hatching, the Elves by their archers, the Dwarves by the blows they take, the Reptilians by " +
+                    "fighting from the water, Clan Kage by honour and the Fey by the mana they spend. The top bar shows how charged it is. Once it is full " +
+                    "(and the match is a few minutes old) press it, or Ctrl+A, and click a spot you can see. A ring shows everyone where it will land for a few " +
+                    "seconds first, so the enemy can get clear or ready the counter; then it lands and starts charging again. Auto beside it (Ctrl+Shift+A) " +
+                    "calls it down by itself on the biggest fight. Hour of Legends: a banner that heals, rallies and strengthens your units round it until " +
+                    "an enemy stands by it alone. Beast-King's Roar: enemies round it run, unless their hero is near. The Hive Erupts: brood bursts out of " +
+                    "soft ground (not stone or roads). Wake the Forest: treants step out of the trees round it (no trees, no treants). Crack the Earth: chasms " +
+                    "in a star and everyone round it thrown down (stone and water hold). The Swamp Rises: the soft ground floods (stone, roads and slopes stay " +
+                    "dry). Night of Blades: a great pall of darkness (step out of it). Midsummer Dream: enemies round it sleep until hurt (heroes do not).",
+            Where = "the power button on the top bar (Ctrl+A), Auto beside it (Ctrl+Shift+A)",
+            Keywords = "power ultimate faction charge legends roar brood forest quake swamp night dream auto",
+        },
+        new()
+        {
+            Id = "power_coming", Title = "A power is coming down", Icon = "power",
+            Text = "An enemy's power is coming down where the ring is. Get your units out of it before it lands, or ready the counter.",
+            Guide = "When a rival calls their faction's power down, everyone sees a ring where it will land and a column of light over it for a few seconds " +
+                    "before it does. Move out of the ring. Each power also has a counter: tear the Hour of Legends banner down by standing by it with none of " +
+                    "theirs there; keep a hero near your soldiers against the Roar; fight on stone or roads against the brood and the swamp; fell or burn the " +
+                    "trees against the forest; step out of the Night of Blades; hit your sleepers to wake them from the Dream.",
+            Where = "out in the world, when a rival's power comes down near you",
+            Keywords = "power ultimate dodge ring counter warning enemy",
+        },
+        new()
+        {
             Id = "quests", Title = "Quests", Icon = "quest", Control = "quests_button",
             Text = "You have taken a quest. The Quests button lists what it asks and where; finish it for its reward.",
             Guide = "People met out in the wild give quests: clear a lair, bring goods, escort someone. Send a unit to hear them; the Quests button on " +
@@ -306,6 +334,12 @@ public static class Hints
                 foreach (var lair in sim.Monsters.Warlords)
                     foreach (int id in lair.Pack)
                         if (sim.Units.IndexOf(id) is >= 0 and var i && sim.Units.Hp[i] > 0 && sim.Vision.SeesUnit(player, i)) return true;
+                return false;
+            case "faction_power":
+                return sim.Powers.CanCall(player) == PowerResult.Ok;
+            case "power_coming":
+                foreach (var c in sim.Powers.Calls)
+                    if (!c.Landed && c.Owner != player && sim.Vision.Sees(player, c.X, c.Z)) return true;
                 return false;
             case "quests":
                 foreach (var q in sim.Quests.Quests)

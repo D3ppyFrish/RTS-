@@ -48,6 +48,11 @@ jobs:
         run: |
           dotnet run -c Release --project tools/MatchRunner -- --make-map=build/determinism/maps/lake_field.rtsmap
           NET_WATCHERS=1 bash scripts/net-match.sh build/determinism/net-map 2 --net-map=build/determinism/maps/lake_field.rtsmap --minutes=6
+      # A speed check with generous limits, to catch a big slowdown in the rules: the battle bench (six towns and
+      # about 480 soldiers in one battle) takes about 2 ms a tick on a 4-core machine after its first minute, and
+      # its slowest tick about 16 ms. The limits are four and ten times that, so a slow runner does not fail it.
+      - name: Speed check (battle bench under 8 ms a tick on average, no tick over 150 ms)
+        run: dotnet run --no-build -c Release --project tools/MatchRunner -- --battle --profile --runs=1 --max-tick-ms=8 --max-slowest-ms=150
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true # a full artifact store must not fail the check

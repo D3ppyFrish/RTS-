@@ -350,8 +350,11 @@ public sealed class WalkGraph
         int s = 0;
         _gated[column] = false;
         // Scan down from the top: a level needs solid ground, passable feet and air at head height.
-        BlockType above = _w.Get(x, _w.SizeY - 1, z), at = _w.Get(x, _w.SizeY - 2, z);
-        for (int y = _w.SizeY - 2; y >= 1 && s < MaxLevels; y--)
+        // A level needs a block under it, so none stands higher than one above the column's top block: start
+        // there (everything above is air, as Get gives above the world).
+        int start = Math.Min(_w.SizeY - 2, _w.TopBound(x, z) + 1);
+        BlockType above = _w.Get(x, start + 1, z), at = _w.Get(x, start, z);
+        for (int y = start; y >= 1 && s < MaxLevels; y--)
         {
             BlockType below = _w.Get(x, y - 1, z);
             if (Walk.Headroom(above) && Walk.Passable(at) && BlockInfo.CanStandOn(below))

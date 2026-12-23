@@ -65,7 +65,8 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>True if soldiers worth <paramref name="force"/> are enough to send at the lair's pack (see <see cref="LairOddsPercent"/>).</summary>
-    private static bool Outweighs(Simulation sim, long force, Lair lair) => force * 100 >= PackWorth(sim, lair) * LairOddsPercent;
+    private static bool Outweighs(Simulation sim, long force, Lair lair) =>
+        force * 100 >= PackWorth(sim, lair) * LairOddsPercent * (MoonUp(sim) ? 3 : 2) / 2; // a blood moon's beasts strike harder (AiPlayer.WorldEvents.cs)
 
     /// <summary>
     /// A lair a hunting party may go for: on open ground (not the cavern; the dusk tree's only while it wants the tree,
@@ -147,7 +148,7 @@ public sealed partial class AiPlayer
         foreach (int id in ready)
         {
             if (_huntParty.Count >= spare) break;
-            if (_huntParty.Count >= LeastHunt && worth * 100 >= pack * LairOddsPercent) break;
+            if (_huntParty.Count >= LeastHunt && Outweighs(sim, worth, best)) break;
             _huntParty.Add(id);
             worth += PowerOf(sim, [id]);
         }

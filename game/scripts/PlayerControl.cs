@@ -84,7 +84,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -320,6 +320,10 @@ public partial class PlayerControl : Node
                             DarkAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
+                        case ToolMode.Power:
+                            PowerAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
                         case ToolMode.Slumber:
                             SleepAt(mb.Position);
                             GetViewport().SetInputAsHandled();
@@ -461,6 +465,8 @@ public partial class PlayerControl : Node
         }
         switch (key.Keycode)
         {
+            case Key.A when key.CtrlPressed && key.ShiftPressed: TogglePowerAuto(); break;
+            case Key.A when key.CtrlPressed: TogglePower(); break;
             case Key.L when key.ShiftPressed: ToggleGrowForest(); break;
             case Key.L when key.CtrlPressed: WeaveGlamour(); break;
             case Key.L: StartRoad(); break;
@@ -1756,6 +1762,16 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Trades a lot of an offer at the travelling fair (see <see cref="FairTradeCommand"/>), with Shift held five.
+    /// </summary>
+    public void FairTrade(int offer)
+    {
+        int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+        _sim.Schedule(_sim.Tick, new FairTradeCommand(LocalPlayer, offer, lots));
+        Changed?.Invoke();
+    }
+
     /// <summary>Market order levels (issue #433), in the order the buttons step through them: buy below, sell above, gold to keep.</summary>
     public static readonly int[] OrderBuySteps = { 0, 50, 100, 200, 400, 800 };
     public static readonly int[] OrderSellSteps = { 0, 200, 400, 800, 1500, 3000 };
@@ -2234,6 +2250,44 @@ public partial class PlayerControl : Node
         }
         if (!GroundUnder(screen, out int x, out _, out int z) || DarkHere() != DarkResult.Ok) return;
         _sim.Schedule(_sim.Tick, new DarknessCommand(LocalPlayer, casters.ToArray(), x, z));
+        Changed?.Invoke();
+        SetTool(ToolMode.Select);
+    }
+
+    /// <summary>Whether your faction's power can be called down on the ground under the mouse now, and if not why; null with no ground under it.</summary>
+    public PowerResult? PowerHere()
+    {
+        if (!GroundUnder(_mousePos, out int x, out _, out int z)) return null;
+        return _sim.Powers.CanCall(LocalPlayer, x, z);
+    }
+
+    /// <summary>The ground column under the mouse, if any (for the power's ring under the cursor).</summary>
+    public bool MouseGround(out int x, out int y, out int z) => GroundUnder(_mousePos, out x, out y, out z);
+
+    /// <summary>The faction power button and key (Ctrl+A): once it is charged, click where it comes down.</summary>
+    public void TogglePower()
+    {
+        if (Tool == ToolMode.Power) SetTool(ToolMode.Select);
+        else if (_sim.Powers.CanCall(LocalPlayer) == PowerResult.Ok) SetTool(ToolMode.Power);
+    }
+
+    /// <summary>Auto-cast for your faction's power (Ctrl+Shift+A): called down by itself on the biggest fight once charged.</summary>
+    public void TogglePowerAuto()
+    {
+        _sim.Schedule(_sim.Tick, new PowerAutoCommand(LocalPlayer, !_sim.Powers.Auto(LocalPlayer)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Your power comes down on the ground under the mouse; then the tool is put away. A spot you do not see keeps it out.</summary>
+    private void PowerAt(Vector2 screen)
+    {
+        if (_sim.Powers.CanCall(LocalPlayer) != PowerResult.Ok)
+        {
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (!GroundUnder(screen, out int x, out _, out int z) || _sim.Powers.CanCall(LocalPlayer, x, z) != PowerResult.Ok) return;
+        _sim.Schedule(_sim.Tick, new PowerCommand(LocalPlayer, x, z));
         Changed?.Invoke();
         SetTool(ToolMode.Select);
     }
@@ -4970,6 +5024,7 @@ public partial class PlayerControl : Node
                $"ice_casters={OwnCasters(Spell.IceBridge).Count} ice_bridges={OwnIce(out int iceBlocks, out int cracking)} ice_blocks={iceBlocks} ice_cracking={cracking} " +
                $"chasm_casters={OwnCasters(Spell.Chasm).Count} chasms={OwnChasms(out int chasmOpen)} chasm_open={chasmOpen} in_chasm={InChasm()} " +
                $"flood_casters={OwnCasters(Spell.Flood).Count} floods={OwnFloods(out int floodWater)} flood_water={floodWater} lurking={OwnLurking()} hobbles={_sim.Combat.Hobbles} bewitchings={_sim.Combat.Bewitchings} gores={_sim.Combat.Gores} bloodlusts={_sim.Combat.Bloodlusts} rooted={OwnRooted()} trees_fallen={_sim.Combat.TreesFallen} returned_to_wood={_sim.Combat.ReturnedToWood} starlit_shots={_sim.Combat.StarlitShots} giant_slayer_hits={_sim.Combat.GiantSlayerHits} roofs_brought={_sim.Combat.RoofsBrought} hiding={OwnHiding()} smoke_clouds={_sim.Combat.Clouds.Count} smoke_bombs={_sim.Combat.SmokeBombs} marchers={OwnMarchers().Count} marching={OwnUnits(i => _sim.Units.Marching[i] > 0)} winded={OwnUnits(i => _sim.Units.Winded[i] > 0)} forced_marches={_sim.Combat.ForcedMarches} caltrops={_sim.Combat.Caltrops.Count} caltrops_scattered={_sim.Combat.CaltropsScattered} caltrop_cuts={_sim.Combat.CaltropCuts} plague_struck={_sim.Combat.PlagueStruck} plague_caught={_sim.Combat.PlagueCaught} plague_sick={SickUnits()} illusions={OwnIllusions()} illusions_woven={_sim.Combat.IllusionsWoven} illusions_broken={_sim.Combat.IllusionsBroken} palls={_sim.Combat.Palls.Count} palls_cast={_sim.Combat.PallsCast} dark_casters={OwnDarkeners().Count} blinded={Blinded()} runes={_sim.Combat.Runes.Count} runes_carved={_sim.Combat.RunesCarved} ward_smiths={OwnWarders().Count} auto_casters={OwnAutoCasters().Count} auto_cast_on={OwnUnits(i => _sim.Units.AutoCast[i])} auto_casts={_sim.Automation.AutoCasts} warded={WardedUnits()} warded_blows={_sim.Combat.WardedBlows} frenzied={FrenziedUnits()} frenzied_blows={_sim.Combat.FrenziedBlows} raging={RagingUnits()} raging_blows={_sim.Combat.RagingBlows} veterans={OwnUnits(i => _sim.Combat.RankOf(i) > 0)} champions={OwnUnits(i => _sim.Combat.RankOf(i) == CombatSystem.MaxRank)} promotions={_sim.Combat.Promotions} hero_level={OwnHeroLevel()} hero_pick={OwnHeroPick()} skills_learned={_sim.Heroes.SkillsLearned} auto_skills={(_sim.Heroes.Auto(LocalPlayer) ? 1 : 0)} hero_strikes={_sim.Combat.HeroStrikes} finishing_blows={_sim.Combat.FinishingBlows} hero_relics={OwnUnits(i => _sim.Content.Units[_sim.Units.Def[i]].Hero && _sim.BearsRelic(i))} quakes={_sim.Combat.QuakesShaken} wards_turned={_sim.Combat.WardsTurned} relic_thorns={_sim.Combat.RelicThorns} horns_sounded={_sim.Combat.HornsSounded} relic_veiled={OwnUnits(i => _sim.Combat.RelicVeiled(i))} run_down_hits={_sim.Combat.RunDownHits} hide_hits={_sim.Combat.HideHits} hide_turned={_sim.Combat.HideTurned} torpid={OwnUnits(i => _sim.Combat.TorporOf(i) > 0)} torpor_hits={_sim.Combat.TorporHits} torpor_turned={_sim.Combat.TorporTurned} gnawed_hits={_sim.Combat.GnawedHits} gnawed_more={_sim.Combat.GnawedMore} trophies={_sim.Combat.TrophiesTaken} feasts={_sim.Combat.Feasts} tithes={_sim.Combat.TithesTaken} tithe_mana={_sim.Combat.TitheMana} feast_healed={_sim.Combat.FeastHealed} plundered={_sim.Combat.Plundered} plunder_goods={_sim.Combat.PlunderGoods} larder_eaten={_sim.Combat.LarderEaten} larder_food={_sim.Combat.LarderFood} bequests={_sim.Evolution.Bequests} bequeathed_xp={_sim.Evolution.BequeathedXp} glory_kills={_sim.Evolution.GloryKills} glory_xp={_sim.Evolution.GloryXp} teeming_hatched={_sim.Economy.TeemingHatched} acid_bursts={_sim.Combat.AcidBursts} acid_blood_splashes={_sim.Combat.AcidBloodSplashes} terror_bursts={_sim.Combat.TerrorBursts} terrified={_sim.Combat.Terrified} rollers={RollingUnits()} trailing={TrailingUnits()} trails_laid={_sim.Combat.TrailsLaid} striding={StridingUnits()} night_running={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.NightRunning(i))} licking={OwnUnits(i => _sim.Combat.LickingWounds(i))} wounds_licked={_sim.Combat.WoundsLicked} striking_alone={OwnUnits(i => _sim.Combat.StrikingAlone(i))} lone_blows={_sim.Combat.LoneBlows} shadow_dances={_sim.Combat.ShadowDances} watching={OwnUnits(i => _sim.Combat.Watching(i))} combined_arms={OwnUnits(i => _sim.Combat.InCombinedArms(i))} combined_blows={_sim.Combat.CombinedBlows} in_horde={OwnUnits(i => _sim.Combat.InHorde(i))} horde_blows={_sim.Combat.HordeBlows} avenging={OwnUnits(i => _sim.Combat.VengeanceOf(i) > 0)} avengings={_sim.Combat.Avengings} vengeful_blows={_sim.Combat.VengefulBlows} ring_dancing={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.Dancing)} death_rolls={_sim.Combat.DeathRolls} scented={ScentedUnits()} scentings={_sim.Combat.Scentings} corroded={CorrodedUnits()} corrosions={_sim.Combat.Corrosions} staggered={StaggeredUnits()} staggers={_sim.Combat.Staggers} conducted={_sim.Combat.Conducted} frozen_fast={_sim.Combat.FrozenFast} frozen_now={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Combat.IsFrozen)} shattered={_sim.Combat.Shattered} melted={_sim.Combat.Melted} braced={OwnUnits(i => _sim.Combat.IsBraced(i))} braced_shots={_sim.Combat.BracedShots} far_shots={_sim.Combat.FarShots} barked={OwnUnits(i => _sim.Combat.Barked(i))} bark_hits={_sim.Combat.BarkHits} bark_turned={_sim.Combat.BarkTurned} heartwood={OwnUnits(i => _sim.Combat.InHeartwood(i))} heartwood_healed={_sim.Combat.HeartwoodHealed} at_hearth={OwnUnits(i => _sim.Combat.AtHearth(i))} hearth_hits={_sim.Combat.HearthHits} hearth_turned={_sim.Combat.HearthTurned} mischiefs={_sim.Combat.Mischiefs} quarry_blows={_sim.Combat.QuarryBlows} wisp_shots={_sim.Combat.WispShots} tunnel_fighters={OwnUnits(i => _sim.Combat.TunnelFightOf(i) > 0)} tunnel_hits={_sim.Combat.TunnelHits} stone_hits={_sim.Combat.StoneHits} stone_turned={_sim.Combat.StoneTurned} sun_warmed={OwnUnits(i => _sim.Combat.SunWarmed(i))} sun_warmed_blows={_sim.Combat.SunWarmedBlows} low_in_water={OwnUnits(i => _sim.Combat.LowInWater(i))} low_water_hits={_sim.Combat.LowWaterHits} low_water_turned={_sim.Combat.LowWaterTurned} swimming={OwnUnits(i => _sim.Units.Order[i] != UnitOrder.Idle && _sim.Combat.Swimming(i))} entangled={EntangledUnits()} entanglements={_sim.Combat.Entanglements} glowing={GlowingUnits()} faerie_fires={_sim.Combat.FaerieFires} numbings={_sim.Combat.Numbings} numbed={NumbedUnits()} tails_shed={_sim.Combat.TailsShed} dashing={OwnUnits(i => _sim.Units.Dashing[i] > 0)} shadow_steps={_sim.Combat.StepsMade} units_stepped={_sim.Combat.UnitsStepped} step_casters={OwnSteppers().Count} fairy_paths={_sim.Combat.PathsTaken} units_pathed={_sim.Combat.UnitsPathed} pathfarers={OwnPathfarers().Count} " +
+               $"power_charge={_sim.Powers.Charge(LocalPlayer)} power_ready={(_sim.Powers.CanCall(LocalPlayer) == PowerResult.Ok ? 1 : 0)} power_auto={(_sim.Powers.Auto(LocalPlayer) ? 1 : 0)} power_calls={_sim.Powers.Calls.Count} powers_called={_sim.Powers.Called} power_landings={_sim.Powers.Landings} power_struck={_sim.Powers.Struck} power_aided={_sim.Powers.Aided} power_made={_sim.Powers.Made} power_tool={(Tool == ToolMode.Power ? 1 : 0)} " +
                $"sleep_casters={OwnSleepers().Count} sleeps={_sim.Combat.SleepsCast} slept={_sim.Combat.Slept} woken={_sim.Combat.Woken} asleep={Sleeping()} dens_asleep={_sim.Monsters.Lairs.Count(l => l.Sleeping)} night_hunters={NightHunters()} barrows={Barrows().Count()} barrows_asleep={Barrows().Count(l => l.Sleeping)} walking_dead={WalkingDead()} barrow_walks={Barrows().Sum(l => l.Walks)} rite={Barrows().Select(l => l.Rite / Simulation.TicksPerSecond).DefaultIfEmpty(0).Max()} consecrated={_sim.Monsters.Lairs.Count(l => l.Consecrated)} hydra_state={HydraState()} hydra_rampages={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Rampage != null).Sum(l => l.Rampages)} " +
                $"necromancers={Necromancers().Count()} necro_state={Necromancers().Select(l => l.Necro.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} raisings={_sim.Monsters.Lairs.Sum(l => l.Raisings)} necro_raised={_sim.Monsters.Lairs.Sum(l => l.Raised)} risen={_sim.Monsters.Lairs.Sum(l => l.Risen.Count)} risen_marching={_sim.Monsters.Lairs.Sum(l => l.Marching.Count)} necros_slain={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Necro != null && l.Cleared)} " +
                $"boss_windups={_sim.Combat.Windups.Count} boss_moves={_sim.Combat.BossMoves} boss_landed={(_sim.Combat.Landings.Count > 0 ? _sim.Tick - _sim.Combat.Landings[^1].Tick : -1)} boss_hits={_sim.Combat.BossMoveHits} dodges={_sim.Combat.Dodges} boss_interrupts={_sim.Combat.BossInterrupts} boss_finishers={_sim.Combat.BossFinishers} " +
@@ -5029,6 +5084,9 @@ public partial class PlayerControl : Node
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
+               $"world_events={_sim.Happenings.Past.Count} world_event={_sim.Happenings.Current?.Def.Id ?? "none"} event_on={(_sim.Happenings.Current?.On == true ? 1 : 0)} " +
+               $"event_left={_sim.Happenings.Current?.Left ?? 0} event_landed={_sim.Happenings.Past.Count(e => e.Landed)} at_fair={(_sim.Happenings.AtFair(LocalPlayer) ? 1 : 0)} fair_check={_sim.Happenings.CheckFair(LocalPlayer, 0)} " +
+               $"fair_traded={(_sim.Happenings.Past.Count > 0 ? _sim.Happenings.Past[^1].Traded[LocalPlayer] : 0)} " +
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
                $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +

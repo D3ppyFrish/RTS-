@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -166,6 +166,7 @@ public static class ContentLoader
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
                 ReadFile("omens.json", "omen", ReadOmen);
+                ReadFile("events.json", "world event", ReadWorldEvent);
                 ReadFile("waves.json", "wave", ReadWave);
                 ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
@@ -236,7 +237,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -251,12 +252,14 @@ public static class ContentLoader
                 UiLook = o.Str("uiLook", false) ?? "",
                 Experience = Experience(o),
                 TamesMonsters = o.Bool("tamesMonsters"),
+                TameMost = o.Int("tameMost", 0, 1000, 0),
                 DuskTree = o.Enum("duskTree", DuskTreeUse.None, required: false),
                 AiStyle = o.Enum("aiStyle", AiStyle.Waves, required: false),
                 Look = o.Enum("look", BuildingLook.Standard, required: false),
                 HiddenVillage = o.Int("hiddenVillage", 0, 40, 0),
                 Native = o.Bool("native"),
                 Honour = Honour(o),
+                Power = Power(o),
             };
             _db.Add(faction);
             Replacements(o, faction);
@@ -432,6 +435,63 @@ public static class ContentLoader
                 HallLost = o.Int("hallLost", 0, 10000, 20),
                 HeroLost = o.Int("heroLost", 0, 10000, 20),
             };
+        }
+
+        /// <summary>
+        /// A faction's power, <c>"power": { "kind": "quake", "name": "Crack the earth", "radius": 8, "warn": 5, "seconds": 2,
+        /// "amount": 15, "charge": { "taken": 60, "loss": 20 } }</c>, or null if it has none (see <see cref="PowerDef"/>).
+        /// </summary>
+        private PowerDef? Power(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("power", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "power", $"{faction.Where}, power", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"kind\": \"quake\", \"name\": \"...\", ... }");
+                return null;
+            }
+            o.Keys("kind", "name", "description", "radius", "warn", "seconds", "amount", "most", "unit", "charge");
+            int damage = 0, ranged = 0, water = 0, taken = 0, kill = 0, loss = 0, tame = 0, trained = 0, mana = 0, honour = 0;
+            if (e.TryGetProperty("charge", out var ce))
+            {
+                var c = new Obj(_errors, faction.File, "charge", $"{faction.Where}, power, charge", ce);
+                if (ce.ValueKind != JsonValueKind.Object) c.Error("should be an object: { \"damage\": 40, \"kill\": 10 }");
+                else
+                {
+                    c.Keys("damage", "ranged", "water", "taken", "kill", "loss", "tame", "trained", "mana", "honour");
+                    damage = c.Int("damage", 0, 10000, 0);
+                    ranged = c.Int("ranged", 0, 10000, 0);
+                    water = c.Int("water", 0, 10000, 0);
+                    taken = c.Int("taken", 0, 10000, 0);
+                    kill = c.Int("kill", 0, 10000, 0);
+                    loss = c.Int("loss", 0, 10000, 0);
+                    tame = c.Int("tame", 0, 10000, 0);
+                    trained = c.Int("trained", 0, 10000, 0);
+                    mana = c.Int("mana", 0, 10000, 0);
+                    honour = c.Int("honour", 0, 10000, 0);
+                }
+            }
+            var unit = o.Str("unit", false);
+            var def = new PowerDef
+            {
+                Kind = o.Enum("kind", PowerKind.Legends, required: true),
+                Name = o.Str("name", true) ?? "",
+                Description = o.Str("description", false) ?? "",
+                Radius = o.Int("radius", 1, 40, 12),
+                WarnTicks = o.Int("warn", 0, 60, 5) * Simulation.TicksPerSecond,
+                Ticks = o.Int("seconds", 0, 600, 20) * Simulation.TicksPerSecond,
+                Amount = o.Int("amount", 0, 10000, 0),
+                Most = o.Int("most", 0, 100, 0),
+                Unit = unit,
+                PerDamage = damage, PerRanged = ranged, PerWater = water, PerTaken = taken, PerKill = kill, PerLoss = loss,
+                PerTame = tame, PerTrained = trained, PerMana = mana, PerHonour = honour,
+            };
+            if (unit != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(unit, out _)) o.Error($"\"unit\" is \"{unit}\", which is no unit");
+                });
+            return def;
         }
 
         /// <summary>A monster's lairs, or null if it keeps none.</summary>
@@ -2264,6 +2324,80 @@ public static class ContentLoader
             });
         }
 
+        private void ReadWorldEvent(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "hint", "lore", "warn", "seconds", "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers");
+            if (id == null) return;
+            foreach (var other in _db.WorldEvents)
+                if (other.Id == id)
+                {
+                    o.Error("another world event already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", WorldEventKind.Starfall, required: true);
+            string[] own = kind switch
+            {
+                WorldEventKind.Starfall => new[] { "radius", "damage", "lode" },
+                WorldEventKind.Migration => new[] { "beast", "count" },
+                WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
+                _ => new[] { "radius", "offers" },
+            };
+            foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
+            var lode = kind == WorldEventKind.Starfall ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            foreach (var g in lode)
+                if (g.Good is not (Good.Gold or Good.Crystal or Good.IronOre)) o.Error($"\"lode\" has \"{g.Good}\": a star leaves only gold, crystal and iron_ore");
+            if (kind == WorldEventKind.Starfall && lode.Length == 0) o.Error("needs a \"lode\": the ore left in the crater, { \"gold\": 40 }");
+            var offers = new List<FairOffer>();
+            if (kind == WorldEventKind.Fair)
+            {
+                if (!o.E.TryGetProperty("offers", out var oe) || oe.ValueKind != JsonValueKind.Array || oe.GetArrayLength() == 0)
+                    o.Error("needs \"offers\": [ { \"give\": { \"food\": 100 }, \"get\": { \"iron\": 30 }, \"lots\": 3 } ]");
+                else
+                {
+                    int n = 0;
+                    foreach (var e in oe.EnumerateArray())
+                    {
+                        n++;
+                        var f = new Obj(_errors, o.File, "offer", $"{o.Where}, offer {n}", e);
+                        f.Keys("give", "get", "lots");
+                        var give = f.Cost("give");
+                        var get = f.Cost("get");
+                        if (give.Length != 1 || get.Length != 1) { f.Error("\"give\" and \"get\" are one good each"); continue; }
+                        offers.Add(new FairOffer { Give = give[0], Get = get[0], Lots = f.Int("lots", 1, 100, 3) });
+                    }
+                }
+            }
+            var def = new WorldEventDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Hint = o.Str("hint", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
+                Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
+                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10) : 0,
+                Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
+                Lode = lode,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : 0,
+                Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
+                Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
+                Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,
+                Offers = offers.ToArray(),
+            };
+            _db.Add(def);
+            var beast = kind == WorldEventKind.Migration ? o.Str("beast", true) : null;
+            if (beast == null) return;
+            _resolve.Add(() =>
+            {
+                if (!_db.TryGetUnit(beast, out var u)) o.Error($"\"beast\" names \"{beast}\", which is not a unit");
+                else if (u.Role != UnitRole.Monster || u.Lair != null || u.Awakening > 0) o.Error($"\"beast\" names \"{beast}\", which should be a monster with no \"lair\" or \"awakening\"");
+                else def.Beast = u;
+            });
+        }
+
         private void ReadWave(Obj o)
         {
             var id = o.Id();
@@ -3747,6 +3881,7 @@ public static class ContentLoader
             {
                 h.Add(f.Id);
                 h.Add(f.TamesMonsters ? 1 : 0);
+                h.Add(f.TameMost);
                 h.Add((int)f.DuskTree);
                 h.Add((int)f.AiStyle);
                 h.Add((int)f.Look);
@@ -4228,6 +4363,16 @@ public static class ContentLoader
                 h.Add(m.Band?.Index ?? -1);
                 h.Add(m.Beasts.Length);
                 foreach (var u in m.Beasts) h.Add(u.Index);
+            }
+            h.Add(db.WorldEvents.Count);
+            foreach (var w in db.WorldEvents)
+            {
+                h.Add(w.Id);
+                h.Add((int)w.Kind);
+                h.Add(w.WarnTicks); h.Add(w.Ticks); h.Add(w.Radius); h.Add(w.Damage); h.Add(w.Count); h.Add(w.Percent); h.Add(w.Guard); h.Add(w.Reward);
+                h.Add(w.Beast?.Index ?? -1);
+                foreach (var g in w.Lode) { h.Add((int)g.Good); h.Add(g.Amount); }
+                foreach (var f in w.Offers) { h.Add((int)f.Give.Good); h.Add(f.Give.Amount); h.Add((int)f.Get.Good); h.Add(f.Get.Amount); h.Add(f.Lots); }
             }
             return h.Value;
         }

@@ -78,6 +78,9 @@ public sealed class SandboxSystem
             case SandboxLightningCommand c:
                 if (On && _sim.World.InBounds(c.X, 0, c.Z)) _sim.Lightning.StrikeAt(c.X, c.Z);
                 return true;
+            case SandboxWorldEventCommand c:
+                if (On && c.Event >= 0 && c.Event < _sim.Content.WorldEvents.Count) _sim.Happenings.Announce(_sim.Content.WorldEvents[c.Event]);
+                return true;
             case SandboxOmenCommand c:
                 if (On && c.Omen >= 0 && c.Omen < _sim.Content.Omens.Count) _sim.Omens.Call(_sim.Content.Omens[c.Omen]);
                 return true;
@@ -252,6 +255,13 @@ public sealed class SandboxSystem
     private void Tech(SandboxTechCommand c)
     {
         if (!ValidOwner(c.Owner)) return;
+        if (c.Tech == "power")
+        {
+            // The player's faction power charged, and every power awake at once (Units/PowerSystem.cs).
+            _sim.Powers.WakeTicks = 0;
+            _sim.Powers.Fill(c.Owner);
+            return;
+        }
         foreach (var t in _sim.Content.Techs)
             if (c.Tech == "all" || t.Id == c.Tech) _sim.Economy.Grant(c.Owner, t);
     }

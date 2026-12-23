@@ -1330,6 +1330,13 @@ public sealed partial class CombatSystem
             int edge = _sim.Monsters.WarbandEdge(i, def, t, target);
             if (edge != 0) m = m * (100 + edge) / 100;
         }
+        // Faction powers: the Hour of Legends' banner, the Beast-King's roar, the Night of Blades (PowerSystem.cs).
+        if (_sim.Powers.Any)
+        {
+            int boost = _sim.Powers.AttackBoost(i), guard = _sim.Powers.Guard(t);
+            if (boost != 0) m = m * (100 + boost) / 100;
+            if (guard != 0) m = m * (100 - guard) / 100;
+        }
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }
 
@@ -1363,6 +1370,8 @@ public sealed partial class CombatSystem
         if (horde > 0) attack = attack * (100 + horde) / 100;
         int vengeance = VengeanceOf(i); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
         if (vengeance > 0) attack = attack * (100 + vengeance) / 100;
+        if (U.Owner[i] == Simulation.WildPlayer && _sim.Happenings.MonsterDamagePercent is var moon and > 0)
+            attack = attack * (100 + moon) / 100; // a blood moon (World/WorldEventSystem.cs)
         attack = Belled(i, attack); // a worker called to arms by its watch bell (CombatSystem.Bell.cs)
         attack = WindedBlow(i, attack); // winded after a forced march (CombatSystem.March.cs)
         attack = RankedAttack(i, attack); // a veteran's rank (CombatSystem.Veterancy.cs)
@@ -1594,6 +1603,7 @@ public sealed partial class CombatSystem
             Tithe(d, killer); // the Fey's Fairy tithe (CombatSystem.Tithe.cs)
             PlunderAtSea(d, killer); // a schooner's plunder of a sunk boat's goods (CombatSystem.SeaPlunder.cs)
             Count(_kills, u.Owner[killer]);
+            _sim.Powers.Killed(d, killer); // faction powers' charge (PowerSystem.cs)
             _sim.Evolution.Killed(killer);
             ValorForKill(killer); // veteran ranks (CombatSystem.Veterancy.cs)
             _sim.Heroes.Killed(killer); // hero renown (HeroSystem.cs)
@@ -1601,7 +1611,11 @@ public sealed partial class CombatSystem
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
             monsters.Beaten(d, u.Owner[killer]);
-            if (monsters.Tames(d, killer)) _tamed.Add((u.Id[d], u.Owner[killer]));
+            if (monsters.Tames(d, killer, PendingTamed(u.Owner[killer])))
+            {
+                _tamed.Add((u.Id[d], u.Owner[killer]));
+                _sim.Powers.Tamed(u.Owner[killer]);
+            }
             else _sim.Items.Felled(d);
         }
         for (int j = 0; j < u.Count; j++)
@@ -1626,6 +1640,15 @@ public sealed partial class CombatSystem
         if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
         return true;
+    }
+
+    /// <summary>How many monsters the player has beaten this tick, not yet its own (see <see cref="MonsterSystem.Tames"/>).</summary>
+    private int PendingTamed(int player)
+    {
+        int n = 0;
+        foreach (var (_, p) in _tamed)
+            if (p == player) n++;
+        return n;
     }
 
     /// <summary>Notes unit d's death at the hands of unit <paramref name="killer"/> (an index, or -1), for drawing (<see cref="Deaths"/>).</summary>

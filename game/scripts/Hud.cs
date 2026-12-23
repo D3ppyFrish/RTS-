@@ -146,9 +146,17 @@ public partial class Hud : CanvasLayer
     private Button _darkPowerButton = null!;
     private int _darkPowerFramed = -1;
     private Button _waveButton = null!;
+    private Button _eventButton = null!;
+    private HFlowContainer _fairRow = null!;
+    private readonly List<Button> _fairButtons = new();
+    private string _eventIcon = "";
     private int _waveFramed = -1;
     // The owner the great work button was last framed for (-1 nobody, -2 not yet).
     private int _greatWorkFramedFor = -2;
+    // The faction power (Rts.Sim.Units.PowerSystem): its button, its auto-cast switch, and the colour it is framed in.
+    private Button _powerButton = null!;
+    private Button _powerAutoButton = null!;
+    private int _powerFramed = -1;
     private int _nextSite;
     // The leader the sites button was last framed for (-1 nobody, -2 not yet).
     private int _sitesFramedFor = -2;
@@ -784,6 +792,22 @@ public partial class Hud : CanvasLayer
         };
         under.AddChild(_greatWorkButton);
 
+        // The faction power: its charge, then ready to call down (Ctrl+A); the Auto switch beside it (Ctrl+Shift+A).
+        _powerButton = MakeButton("");
+        _powerButton.Name = "power_button";
+        _powerButton.ToggleMode = false;
+        _powerButton.Icon = UiIcons.Get("power");
+        _powerButton.Visible = false;
+        _powerButton.Pressed += () => _control.TogglePower();
+        under.AddChild(_powerButton);
+        _powerAutoButton = MakeButton("Auto");
+        _powerAutoButton.Name = "power_auto";
+        _powerAutoButton.ToggleMode = true;
+        _powerAutoButton.Visible = false;
+        _powerAutoButton.TooltipText = "Auto-cast your faction's power: once it is charged it comes down by itself on the biggest fight you see.  [Ctrl+Shift+A]";
+        _powerAutoButton.Pressed += () => _control.TogglePowerAuto();
+        under.AddChild(_powerAutoButton);
+
         _darkPowerButton = MakeButton("");
         _darkPowerButton.Name = "dark_power_button";
         _darkPowerButton.ToggleMode = false;
@@ -811,9 +835,45 @@ public partial class Hud : CanvasLayer
                 _control.LookAt(_sim.Units.X[i].FloorToInt(), _sim.Units.Y[i], _sim.Units.Z[i].FloorToInt());
         };
         under.AddChild(_waveButton);
+
+        // World events (see Rts.Sim.World.WorldEventSystem): the one coming or on, and while a travelling fair is open
+        // and a unit of yours is at it, a button per offer.
+        _eventButton = MakeButton("");
+        _eventButton.Name = "world_event_button";
+        _eventButton.ToggleMode = false;
+        _eventButton.Visible = false;
+        _eventButton.Pressed += () =>
+        {
+            if (_sim.Happenings.Current is not { } e) return;
+            int x = e.X, z = e.Z;
+            if (e.Def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Herd.Count > 0 && _sim.Units.IndexOf(e.Herd[0]) is int i and >= 0)
+                (x, z) = (_sim.Units.X[i].FloorToInt(), _sim.Units.Z[i].FloorToInt());
+            if (x >= 0 && z >= 0) _control.LookAt(x, Math.Max(0, _sim.World.SurfaceHeight(x, z)), z);
+        };
+        under.AddChild(_eventButton);
+        _fairRow = new HFlowContainer { Name = "fair_row", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = FlowContainer.AlignmentMode.Center };
+        _fairRow.AddThemeConstantOverride("separation", 4);
+        for (int k = 0; k < 6; k++)
+        {
+            int offer = k;
+            var b = MakeToolButton("");
+            b.Name = $"fair_offer_{k}";
+            b.ToggleMode = false;
+            b.Visible = false;
+            b.Pressed += () => _control.FairTrade(offer);
+            _fairRow.AddChild(b);
+            _fairButtons.Add(b);
+        }
         under.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         under.OffsetTop = 54;
         bar.GetParent().AddChild(under);
+        // The fair's offers on a row of their own, under the bar's second row (placed in RefreshWorldEvent).
+        // Right of the alerts and left of the height slice, so it covers neither.
+        _fairRow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        _fairRow.OffsetLeft = 760;
+        _fairRow.OffsetRight = -280;
+        _fairRow.Alignment = FlowContainer.AlignmentMode.Begin;
+        bar.GetParent().AddChild(_fairRow);
         _underBar = under;
 
         _pauseButton = MakeButton("Pause");
@@ -1625,7 +1685,7 @@ public partial class Hud : CanvasLayer
         _recruitButton.Name = "tame_recruit";
         _recruitButton.ToggleMode = false;
         _recruitButton.CustomMinimumSize = new Vector2(90, 0);
-        _recruitButton.TooltipText = "It joins your army as it is, back at full health.";
+        _recruitButton.TooltipText = "It joins your army as it is, at half its hit points. You keep only so many tamed beasts at once (tameMost in the faction data, 6 for the Orcs).";
         _recruitButton.Pressed += () => _control.TameSelected(TameChoice.Recruit);
         _tameRow.AddChild(_recruitButton);
         column.AddChild(_tameRow);
@@ -3893,8 +3953,10 @@ public partial class Hud : CanvasLayer
         RefreshSites();
         RefreshQuests();
         RefreshGreatWork();
+        RefreshPower();
         RefreshDarkPower();
         RefreshWaves();
+        RefreshWorldEvent();
     }
 
 
@@ -4251,6 +4313,66 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>
+    /// The faction power button: the power's name and how charged it is; once it is charged, ready (framed gold) and
+    /// pressed or Ctrl+A to aim it; while it comes down or works, that. The Auto switch beside it.
+    /// </summary>
+    private void RefreshPower()
+    {
+        int me = PlayerControl.LocalPlayer;
+        var powers = _sim.Powers;
+        var def = powers.PowerOf(me);
+        // Shown once it starts charging (or is called, or set on auto), so it takes no room on the bar before it matters.
+        bool show = def != null && !_sim.Match.Over && (powers.Charge(me) > 0 || powers.CallOf(me) != null || powers.Auto(me));
+        _powerButton.Visible = show;
+        _powerAutoButton.Visible = show;
+        if (!show) return;
+        var why = powers.CanCall(me);
+        int framed;
+        if (powers.CallOf(me) is { } call)
+        {
+            _powerButton.Text = call.Landed ? $"{def!.Name}: working" : $"{def!.Name}: coming down";
+            framed = 2;
+        }
+        else if (why == PowerResult.Ok)
+        {
+            _powerButton.Text = _control.Tool == PlayerControl.ToolMode.Power ? $"{def!.Name}: click where  [Ctrl+A]" : $"{def!.Name} ready  [Ctrl+A]";
+            framed = 1;
+        }
+        else
+        {
+            int pct = powers.Charge(me) * 100 / PowerSystem.Full;
+            long wake = Math.Max(0, powers.WakeTicks - _sim.Tick) / Simulation.TicksPerSecond;
+            _powerButton.Text = why == PowerResult.Asleep && powers.Charged(me) ? $"{def!.Name} in {wake / 60}:{wake % 60:00}" : $"{def!.Name} {pct}%";
+            framed = 0;
+        }
+        if (_powerFramed != framed)
+        {
+            _powerFramed = framed;
+            Frame(_powerButton, framed == 1 ? new Color(0.62f, 0.48f, 0.12f) : framed == 2 ? new Color(0.45f, 0.18f, 0.12f) : PlainColour);
+        }
+        _powerButton.TooltipText = $"{def!.Name}: {def.Description}\n\nCharged by {ChargedBy(def)}. Once full and {powers.WakeTicks / (60 * Simulation.TicksPerSecond)} minutes into the match, " +
+            $"click it (Ctrl+A), then a spot you see. Everyone sees it coming for {def.WarnTicks / Simulation.TicksPerSecond} seconds before it lands, {def.Radius} columns round.";
+        _powerAutoButton.SetPressedNoSignal(powers.Auto(me));
+    }
+
+    /// <summary>What fills the power, in words.</summary>
+    internal static string ChargedBy(PowerDef def)
+    {
+        var parts = new List<string>();
+        if (def.PerDamage > 0) parts.Add("your units' blows on the enemy");
+        if (def.PerRanged > 0) parts.Add("your archers' shots most of all");
+        if (def.PerWater > 0) parts.Add("blows struck from the water most of all");
+        if (def.PerTaken > 0) parts.Add("every blow your units take (a grudge borne)");
+        if (def.PerKill > 0) parts.Add("enemies slain");
+        if (def.PerLoss > 0) parts.Add("your own fallen");
+        if (def.PerTame > 0) parts.Add("monsters tamed");
+        if (def.PerTrained > 0) parts.Add("every unit hatched");
+        if (def.PerMana > 0) parts.Add("mana spent");
+        if (def.PerHonour > 0) parts.Add("clan honour earned");
+        return parts.Count == 0 ? "nothing" : parts.Count == 1 ? parts[0] : string.Join(", ", parts.GetRange(0, parts.Count - 1)) + " and " + parts[^1];
+    }
+
+    /// <summary>
     /// The dark power button, in a match with the Awakening: how long until it wakes, then its stage and how long
     /// until the next (red once it is awake). Click it to look at the Heartscar.
     /// </summary>
@@ -4286,6 +4408,70 @@ public partial class Hud : CanvasLayer
                 ? $"\nOmens of its waking come every {OmenSystem.OmenGapTicks / (60 * Simulation.TicksPerSecond)} minutes or so until it stirs: falling stars, beasts and folk fleeing the heart, the sun going dark. The next comes in about {Clock(_sim.Omens.NextAt - _sim.Tick)}."
                 : "") +
             "\nClick to look at the Heartscar.";
+    }
+
+    /// <summary>
+    /// The world event button: the event coming and how long until it starts, or the one on, what is left of it and how
+    /// long it lasts. Click it to look where it is. While a travelling fair is open, a button per offer: greyed until a
+    /// unit of yours stands by its tents, and while you cannot pay.
+    /// </summary>
+    private void RefreshWorldEvent()
+    {
+        var e = _sim.Happenings.Current;
+        _eventButton.Visible = e != null && !_sim.Match.Over;
+        _fairRow.Visible = false;
+        if (e == null || !_eventButton.Visible) return;
+        string Clock(long t)
+        {
+            long sec = Math.Max(0, (t + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond);
+            return $"{sec / 60}:{sec % 60:00}";
+        }
+        var def = e.Def;
+        string icon = def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => "star",
+            Rts.Sim.Content.WorldEventKind.Migration => "paw",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => "moon",
+            _ => "market",
+        };
+        if (icon != _eventIcon)
+        {
+            _eventIcon = icon;
+            _eventButton.Icon = UiIcons.Get(icon);
+        }
+        long left = e.EndsAt - _sim.Tick;
+        _eventButton.Text = !e.On ? $"{def.Name} in {Clock(e.StartsAt - _sim.Tick)}" : def.Kind switch
+        {
+            Rts.Sim.Content.WorldEventKind.Starfall => $"Star crater: {e.Left} blocks of ore, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.Migration => $"The great herd: {e.Left} elk, {Clock(left)}",
+            Rts.Sim.Content.WorldEventKind.BloodMoon => $"Blood moon: {Clock(left)}",
+            _ => $"Travelling fair: open {Clock(left)}",
+        };
+        _eventButton.TooltipText = $"{def.Name}: {def.Hint}." + (def.Lore.Length > 0 ? "\n" + def.Lore : "") +
+            (e.On && def.Kind == Rts.Sim.Content.WorldEventKind.Migration && e.Hunted > 0 ? $"\n{e.Hunted} elk hunted so far." : "") +
+            (def.Kind == Rts.Sim.Content.WorldEventKind.BloodMoon ? "" : "\nClick to look where it is.");
+        if (_sim.Happenings.Fair is not { } fair) return;
+        int me = PlayerControl.LocalPlayer;
+        bool there = _sim.Happenings.AtFair(me);
+        _fairRow.Visible = true;
+        _fairRow.OffsetTop = _underBar.OffsetTop + _underBar.Size.Y + 4;
+        for (int k = 0; k < _fairButtons.Count; k++)
+        {
+            var b = _fairButtons[k];
+            b.Visible = k < def.Offers.Length;
+            if (!b.Visible) continue;
+            var o = def.Offers[k];
+            b.Text = $"{o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} → {o.Get.Amount} {Goods.Name(o.Get.Good).ToLowerInvariant()} ×{fair.Stock[k]}";
+            var why = _sim.Happenings.CheckFair(me, k);
+            b.Disabled = why != Rts.Sim.World.FairResult.Ok;
+            b.TooltipText = why switch
+            {
+                Rts.Sim.World.FairResult.Ok => "Trade a lot: the goods are taken from your storage nearest the fair, and what you get goes there. Shift+click trades five.",
+                Rts.Sim.World.FairResult.SoldOut => "The fair has sold out of this.",
+                Rts.Sim.World.FairResult.NobodyThere => there ? "" : $"Bring a unit of yours within {def.Radius} columns of the fair's tents to trade.",
+                _ => $"You have not got {o.Give.Amount} {Goods.Name(o.Give.Good).ToLowerInvariant()} to give.",
+            };
+        }
     }
 
     /// <summary>
@@ -5020,6 +5206,17 @@ public partial class Hud : CanvasLayer
                            _ => "Shadow step: click a spot you have seen, out of the daylight",
                        }) +
                        $"\nThe caster takes up to {rules.Carry - 1} of the selected units within {rules.Gather} columns of it   Right click or Esc to stop";
+            }
+            case PlayerControl.ToolMode.Power:
+            {
+                var def = _sim.Powers.PowerOf(PlayerControl.LocalPlayer);
+                string name = def?.Name ?? "Power";
+                return (_control.PowerHere() switch
+                       {
+                           PowerResult.Ok => $"{name}: click to call it down here",
+                           PowerResult.NotSeen => $"{name}: call it down where you can see",
+                           _ => $"{name}: click a spot you see",
+                       }) + $"\nEveryone sees it coming for {(def?.WarnTicks ?? 0) / Simulation.TicksPerSecond} seconds, {def?.Radius ?? 0} columns round   Right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Darkness:
             {

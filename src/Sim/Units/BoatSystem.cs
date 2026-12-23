@@ -94,7 +94,7 @@ public sealed partial class BoatSystem
     private void Scan(int x, int z, int c)
     {
         var w = _sim.World;
-        for (int y = w.SizeY - 1; y >= 0; y--)
+        for (int y = w.TopBound(x, z); y >= 0; y--)
         {
             var b = w.Get(x, y, z);
             if (b == BlockType.Air) continue;
@@ -543,9 +543,16 @@ public sealed partial class BoatSystem
             _river = new bool[n];
             for (int c = 0; c < n; c++) _river[c] = River(c % sx, c / sx);
         }
-        for (int zz = 0, c = 0; zz < sz; zz++)
-        for (int xx = 0; xx < sx; xx++, c++)
-            _level[c] = (short)(deep && _river[c] ? -1 : Surface(xx, zz));
+        // Kept from the last build while no column's water level has changed since (_version counts every change,
+        // see OnBlockChanged), for the same draft.
+        if (_levelVersion != _version || _levelDeep != deep)
+        {
+            for (int zz = 0, c = 0; zz < sz; zz++)
+            for (int xx = 0; xx < sx; xx++, c++)
+                _level[c] = (short)(deep && _river[c] ? -1 : Surface(xx, zz));
+            _levelVersion = _version;
+            _levelDeep = deep;
+        }
         var level = _level;
         int pending = 0;
         foreach (int s in _sources)
@@ -586,6 +593,8 @@ public sealed partial class BoatSystem
 
     // Build's copy of the water levels, and which columns are river (the map's: it never changes).
     private short[] _level = Array.Empty<short>();
+    private int _levelVersion = -1;
+    private bool _levelDeep;
     private bool[] _river = Array.Empty<bool>();
 
     // The ring of buckets for Build: longer than the dearest step (a diagonal, 14), a power of two.

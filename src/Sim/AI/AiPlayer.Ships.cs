@@ -905,7 +905,7 @@ public sealed partial class AiPlayer
         var g = sim.Walkable;
         if (node < 0) return -1;
         if (_landSeen == null || _landSeen.Length != g.NodeCount) _landSeen = new bool[g.NodeCount];
-        else Array.Clear(_landSeen);
+        else foreach (int n in _landQueue) _landSeen[n] = false; // every node the last walk saw is in its queue
         _landQueue.Clear();
         _landQueue.Add(node);
         _landSeen[node] = true;

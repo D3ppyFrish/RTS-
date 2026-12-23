@@ -25,6 +25,8 @@ using Rts.Sim.Replay;
 //     --fog               with --ai: play with fog of war
 //     --dominion          with --ai: play with dominion (holding most of the ancient sites for 3 minutes wins)
 //     --awakening         with --ai: play with the Awakening (the dark power wakes from 45 minutes and sends broods)
+//     --events            with --ai: play with world events (great starfall, migration, blood moon, travelling fair);
+//                         with --story, --trace or --standings prints each event and how it went at the end
 //     --landfall          with --ai: play with the Landfall start (every side but the natives comes ashore by ship)
 //     --survival          with --ai: play Survival, the first computer player holding out alone against the waves;
 //                         prints each wave as it comes and is beaten, and how far the survivor got
@@ -171,6 +173,29 @@ int survivalCame = 0, survivalBeaten = 0;
         if (b.Owner == p && b.Active) buildings++;
     return (workers, soldiers, power, buildings);
 }
+// --armies: every 5 game minutes, each player's soldiers by kind (most first), and how many monsters it has tamed.
+void Armies(Simulation sim)
+{
+    if (sim.Tick % (5 * 60 * Simulation.TicksPerSecond) != 0) return;
+    var u = sim.Units;
+    foreach (int p in sim.Match.Players)
+    {
+        var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        int tamed = 0;
+        for (int i = 0; i < u.Count; i++)
+        {
+            if (u.Owner[i] != p || u.Town[i] != 0) continue;
+            var def = sim.Content.Units[u.Def[i]];
+            if (def.Role == Rts.Sim.Units.UnitRole.Worker || !def.CanAttack || def.Role == Rts.Sim.Units.UnitRole.Trader) continue;
+            if (def.Role == Rts.Sim.Units.UnitRole.Monster) tamed++;
+            kinds[def.Id] = kinds.GetValueOrDefault(def.Id) + 1;
+        }
+        var list = new List<KeyValuePair<string, int>>(kinds);
+        list.Sort((a, b) => b.Value != a.Value ? b.Value.CompareTo(a.Value) : string.CompareOrdinal(a.Key, b.Key));
+        Console.WriteLine(string.Create(ci, $"{MinSec(sim.Tick)} army p{p} {sim.FactionOf(p).Id}: monsters {tamed}; ") +
+            string.Join(", ", list.ConvertAll(k => $"{k.Key} {k.Value}")));
+    }
+}
 void Standings(Simulation sim)
 {
     foreach (int p in sim.Match.Players)
@@ -219,7 +244,7 @@ void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
     {
         var all = new List<string>();
         foreach (int i in order) if (t[i] > 0) all.Add(string.Create(ci, $"{Simulation.StepNames[i]} {Ms(t[i]):F0}"));
-        Console.WriteLine("  by system (ms): " + string.Join(", ", all));
+    Console.WriteLine("  by system (ms): " + string.Join(", ", all));
         return;
     }
     profileWall = wall;
@@ -257,7 +282,7 @@ void AiThinking(bool end)
     foreach (var (k, v) in order) Console.WriteLine(string.Create(ci, $"    {k,-28} {Ms(v.Total),8:F0} / {Ms(v.Slowest),6:F1}"));
 }
 // --profile on a replay: per game minute, the wall time of the ticks, the slowest tick, units alive, by system.
-long replaySum = 0, replaySlowest = 0, replayTick = 0;
+long replaySum = 0, replaySlowest = 0, replayTick = 0, replayAllocated = 0, replayStarted = 0, lateSum = 0, lateTicks = 0, lateSlowest = 0;
 long[]? replayTimings = null, tickBefore = null;
 string slowestParts = "";
 void ReplayTotals(Simulation sim)
@@ -271,9 +296,18 @@ void ReplayTotals(Simulation sim)
 void ReplayProfile(Simulation sim, bool before)
 {
     long now = Stopwatch.GetTimestamp();
+    if (sim.Timings == null)
+        Console.WriteLine(string.Create(ci, $"  match built in {(now - replayStarted) * 1000.0 / Stopwatch.Frequency:F0} ms (map, walk graph, wilds)"));
     if (sim.Timings == null) { sim.Timings = new long[Simulation.StepNames.Length]; replayTimings = new long[sim.Timings.Length]; tickBefore = new long[sim.Timings.Length]; }
     if (before) { replayTick = now; Array.Copy(sim.Timings, tickBefore!, sim.Timings.Length); return; }
     replaySum += now - replayTick;
+    if (sim.Tick > 60 * Simulation.TicksPerSecond)
+    {
+        // After the first game minute (the code warming up), for --max-tick-ms and --max-slowest-ms.
+        lateSum += now - replayTick;
+        lateTicks++;
+        lateSlowest = Math.Max(lateSlowest, now - replayTick);
+    }
     if (now - replayTick > replaySlowest)
     {
         // The slowest tick so far this minute: its biggest systems.
@@ -295,8 +329,12 @@ void ReplayProfile(Simulation sim, bool before)
     int alive = 0;
     for (int i = 0; i < sim.Units.Count; i++) if (sim.Units.Hp[i] > 0) alive++;
     long span = replaySum;
+    // Memory: what the managed heap holds (after a full collection), and what was allocated this minute.
+    long allocated = GC.GetTotalAllocatedBytes();
+    string memory = string.Create(ci, $"heap {GC.GetTotalMemory(true) / 1048576.0:F0} MB, made {(allocated - replayAllocated) / 1048576.0:F0} MB");
+    replayAllocated = allocated;
     Console.WriteLine(string.Create(ci,
-        $"{sim.Tick / (60 * Simulation.TicksPerSecond),3}m units {alive,5}: {Ms(span),7:F0} ms, {Ms(span) / (60 * Simulation.TicksPerSecond):F2} ms a tick, slowest {Ms(replaySlowest):F1} ms ({slowestParts}) | {string.Join(", ", parts)}"));
+        $"{sim.Tick / (60 * Simulation.TicksPerSecond),3}m units {alive,5}: {Ms(span),7:F0} ms, {Ms(span) / (60 * Simulation.TicksPerSecond):F2} ms a tick, slowest {Ms(replaySlowest):F1} ms ({slowestParts}), {memory} | {string.Join(", ", parts)}"));
     replaySum = 0;
     replaySlowest = 0;
     replayTimings = (long[])t.Clone();
@@ -307,6 +345,7 @@ void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
     if (opts.ContainsKey("profile")) Profile(sim, players);
     if (opts.ContainsKey("trace") || opts.ContainsKey("story")) Trace(sim, players);
     if (sim.Survival >= 0) SurvivalReport(sim);
+    if (opts.ContainsKey("armies")) Armies(sim);
 }
 string MinSec(long ticks) => string.Create(ci, $"{ticks / (60 * Simulation.TicksPerSecond)}:{ticks / Simulation.TicksPerSecond % 60:D2}");
 // --survival: each wave as it comes and as it is beaten.
@@ -338,7 +377,9 @@ try
     if (opts.ContainsKey("net-host") || opts.ContainsKey("net-join") || opts.ContainsKey("net-watch")) return Rts.Tools.MatchRunner.NetMatch.Run(opts);
     int runs = int.Parse(Opt("runs", "2"), ci);
     int hashEvery = int.Parse(Opt("hash-every", "1200"), ci);
-    if (runs < 1 || hashEvery < 1) throw new ArgumentException("--runs and --hash-every must be at least 1");
+    // --runs=0 with --ai plays the match without replaying it (balance sweeps: scripts/ai-pairs.sh).
+    if ((runs < 1 && !(runs == 0 && opts.ContainsKey("ai"))) || hashEvery < 1)
+        throw new ArgumentException("--runs and --hash-every must be at least 1 (--runs may be 0 with --ai)");
 
     var total = Stopwatch.StartNew();
     CommandLog log;
@@ -383,12 +424,17 @@ try
                     throw new ArgumentException($"--leaders: unknown leader '{id}' (an id from data/leaders.json, random or none)");
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
-            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") ? Watch : null,
+            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
-            landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1);
+            landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
+            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
+        if (watched != null && opts.ContainsKey("events"))
+            foreach (var e in watched.Happenings.Past)
+                Console.WriteLine(string.Create(ci, $"World event {e.Index}: {e.Def.Id} at {e.StartsAt / Simulation.TicksPerSecond / 60}:{e.StartsAt / Simulation.TicksPerSecond % 60:00} " +
+                    $"({e.Phase}) spot {e.X},{e.Z} left {e.Left} came {e.Came} hunted {e.Hunted} traded {string.Join("/", System.Linq.Enumerable.Take(e.Traded, players))}"));
         if (watched is { Survival: >= 0 } held)
             Console.WriteLine(string.Create(ci, $"Survival: {held.Waves.Came} waves came, {held.Waves.Beaten} beaten, {held.Waves.Slain} monsters slain, score {held.Waves.Score}"));
         log = result.Log;
@@ -442,11 +488,28 @@ try
     for (int r = 1; r <= runs; r++)
     {
         var sw = Stopwatch.StartNew();
+        replayStarted = Stopwatch.GetTimestamp();
         // --profile without --ai: the first run's replay timed by system, each game minute.
         bool timed = r == 1 && opts.ContainsKey("profile") && !opts.ContainsKey("ai");
         var samples = MatchReplay.Run(replayLog, hashEvery, out var sim, timed ? ReplayProfile : null);
         if (timed) ReplayTotals(sim);
         double secs = sw.Elapsed.TotalSeconds;
+        if (timed && lateTicks > 0)
+        {
+            // A speed check (CI): the rules' time a tick after the first minute, on average and at most.
+            double avg = lateSum * 1000.0 / Stopwatch.Frequency / lateTicks, slowest = lateSlowest * 1000.0 / Stopwatch.Frequency;
+            Console.WriteLine(string.Create(ci, $"  after the first minute: {avg:F2} ms a tick on average, slowest {slowest:F1} ms"));
+            string? tooSlow = null;
+            if (opts.TryGetValue("max-tick-ms", out var maxAvg) && avg > double.Parse(maxAvg, ci))
+                tooSlow = string.Create(ci, $"{avg:F2} ms a tick on average, over the limit of {maxAvg}");
+            else if (opts.TryGetValue("max-slowest-ms", out var maxSlow) && slowest > double.Parse(maxSlow, ci))
+                tooSlow = string.Create(ci, $"slowest tick {slowest:F1} ms, over the limit of {maxSlow}");
+            if (tooSlow != null)
+            {
+                Console.Error.WriteLine("TOO SLOW: " + tooSlow);
+                return 1;
+            }
+        }
         Console.WriteLine(string.Create(ci,
             $"Run {r}: {samples[^1].Tick} ticks in {secs:F2} s ({samples[^1].Tick / Math.Max(secs, 1e-9):F0} ticks/s), final hash {samples[^1].Hash:X16}"));
         if (r == 1)
@@ -480,7 +543,7 @@ try
             return 1;
         }
     }
-    Console.WriteLine(string.Create(ci,
+    if (runs > 0) Console.WriteLine(string.Create(ci,
         $"OK: {runs} runs, {first!.Count} hash samples every {hashEvery} ticks all match. Total {total.Elapsed.TotalSeconds:F1} s"));
     if (aiWinner < 0)
     {

@@ -269,7 +269,7 @@ public enum RampageState : byte
 /// A faction that tames monsters (<see cref="Content.FactionDef.TamesMonsters"/>, the Orcs) does not kill
 /// them: a wild monster one of its units would kill is beaten instead (<see cref="UnitStore.Subdued"/>). It
 /// is the player's now, with 1 hit point left, but it takes no orders and does not fight until the player
-/// chooses (<see cref="TameCommand"/>): recruit it, and it joins the army at full health; or ride it, and the
+/// chooses (<see cref="TameCommand"/>): recruit it, and it joins the army at half its hit points; or ride it, and the
 /// nearest of the player's units that can (<see cref="UnitDef.Ride"/>), within <see cref="RideRange"/>, climbs
 /// on and becomes the rider type, keeping its share of hit points, while the monster is gone. Nobody goes
 /// after a beaten monster on their own, though an attack order or a stray blast can still kill it.
@@ -1419,6 +1419,12 @@ public sealed partial class MonsterSystem
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
+        if (_sim.Happenings.RewardPercent is var more and > 0) // a blood moon pays more (World/WorldEventSystem.cs)
+        {
+            var paid = new GoodAmount[reward.Length];
+            for (int k = 0; k < reward.Length; k++) paid[k] = reward[k] with { Amount = reward[k].Amount * (100 + more) / 100 };
+            reward = paid;
+        }
         // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
         if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
@@ -1447,7 +1453,9 @@ public sealed partial class MonsterSystem
         if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         // A warlord out on a hunt goes where it takes him (see MonsterSystem.Warlord.cs), not home.
         if (def.Warlord != null && lair.Warlord != WarlordState.Mustering) return;
-        Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
+        int leashCols = def.Leash;
+        if (_sim.Happenings.GuardPercent is var bold and > 0) leashCols = Math.Max(leashCols, def.Guard * (100 + bold) / 100 + def.Leash - def.Guard); // a blood moon
+        Fix64 leash = Fix64.FromInt(leashCols), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet
         bool fighting = false;
@@ -1562,6 +1570,7 @@ public sealed partial class MonsterSystem
     {
         var u = U;
         int g = lair.Monster.Lair!.Guard;
+        if (_sim.Happenings.GuardPercent is var bold and > 0 && !lair.Monster.IsGame) g = g * (100 + bold) / 100; // a blood moon
         Fix64 guard = Fix64.FromInt(g);
         Fix64 r2 = guard * guard;
         int best = -1;
@@ -1670,8 +1679,24 @@ public sealed partial class MonsterSystem
     }
 
     /// <summary>True if the blow that kills unit <paramref name="dead"/> beats it instead: it is a wild monster and the killer's faction tames monsters.</summary>
-    internal bool Tames(int dead, int killer) =>
-        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !Def(dead).Undead && !Untamed(dead) && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters;
+    /// <remarks>Not while the killer's side keeps as many tamed beasts as its faction may (<see cref="Content.FactionDef.TameMost"/>),
+    /// counting <paramref name="pending"/> more beaten this tick and not yet its own.</remarks>
+    internal bool Tames(int dead, int killer, int pending = 0) =>
+        IsWild(dead) && U.Town[dead] == 0 && !Def(dead).IsGame && !Def(dead).Undead && !Untamed(dead) && !IsWild(killer) && Economy.Faction(U.Owner[killer]).TamesMonsters
+        && Economy.Faction(U.Owner[killer]).TameMost is var most && (most <= 0 || Tamed(U.Owner[killer]) + pending < most);
+
+    /// <summary>
+    /// The player's tamed beasts: the monsters it owns, recruited or beaten and waiting (not those ridden, which are
+    /// gone). Kept to <see cref="Content.FactionDef.TameMost"/> at once (see <see cref="Tames"/>).
+    /// </summary>
+    public int Tamed(int player)
+    {
+        var u = U;
+        int n = 0;
+        for (int i = 0; i < u.Count; i++)
+            if (u.Owner[i] == player && u.Town[i] == 0 && Def(i).Role == UnitRole.Monster) n++;
+        return n;
+    }
 
     /// <summary>Unit i, a wild monster, is beaten: it is the player's now, with 1 hit point, and waits for their choice.</summary>
     internal void Subdue(int i, int player)
@@ -1738,12 +1763,15 @@ public sealed partial class MonsterSystem
         }
     }
 
-    /// <summary>Beaten monster i joins its owner's army, back at full health.</summary>
+    /// <summary>Share of its hit points, in percent, a recruited beast joins with (faction balance: it heals the rest as any unit does).</summary>
+    public const int RecruitHpPercent = 50;
+
+    /// <summary>Beaten monster i joins its owner's army at <see cref="RecruitHpPercent"/> of its hit points.</summary>
     private void Recruit(int i)
     {
         var u = U;
         u.Subdued[i] = false;
-        u.Hp[i] = Economy.MaxHp(u.Owner[i], Def(i));
+        u.Hp[i] = Math.Max(1, Economy.MaxHp(u.Owner[i], Def(i)) * RecruitHpPercent / 100);
     }
 
     /// <summary>The nearest unit that can climbs on beaten monster i and becomes its rider type; the monster is gone.</summary>

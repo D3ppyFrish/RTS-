@@ -1,0 +1,50 @@
+// World events: rare happenings that change what everyone wants for a while. With world events on (the start screen's
+// "World events" box, ticked unless --events=off), the first comes 15 minutes into the match and up to 3 minutes later
+// (by the map's seed), and each next one 9 to 12 minutes after the last has ended; one at a time. Every player still in
+// is told ahead of time (warn), told when it comes and when it is over. They are dealt in an order shuffled by the map's
+// seed, round again once each has come; one that cannot come now gives way to the next. Spots on the map (where a star
+// falls, where the fair camps, where a herd crosses) are picked to be as near as can be equally far from every player's
+// town hall. See World/WorldEventSystem.cs.
+//   kind: what it does:
+//     starfall: a star falls on the marked spot when the warning is up, blasts a crater and leaves a lode in its floor
+//       radius: the crater's reach (columns); damage: hit points lost by everyone in it; lode: blocks of gold, crystal
+//       and iron_ore left in the crater's floor, the first listed nearest the middle. It is over once the lode is dug
+//       out, or when its time is up (the ore left stays).
+//     migration: a herd crosses the land from one edge to the other through the middle, coming on in bands of 4 every
+//       12 seconds; each beast killed pays its
+//       bounty; hurt one and the beasts near it turn on whoever did. Those that reach the far edge leave, and any left
+//       when its time is up go with them.
+//       beast: the unit (a monster with a bounty and no lair); count: how many
+//     blood_moon: while it lasts the wild's monsters strike harder and come further out of their dens, and a lair
+//       cleared pays more
+//       percent: more damage (percent); guard: further out (percent of a pack's guard radius); reward: more reward
+//     fair: a travelling fair camps on the marked spot: a player with any unit within radius trades there, a lot at a
+//       time, while its lots last (all players together)
+//       radius: how near to trade; offers: [ { give, get, lots } ]
+//   name: what the alerts and the top bar call it; hint: what it means for you, said when it is announced
+//   lore: a line of the land's story, read on hovering the alert
+//   warn: seconds it is announced before it comes; seconds: how long it lasts once it has come
+// All numbers are first guesses for playtesting.
+[
+  { "id": "great_starfall", "kind": "starfall", "name": "A great star falls",
+    "hint": "it will leave gold and crystal in its crater: be there to dig it, and keep out of the blast",
+    "lore": "The sky-watchers saw it days ago, a second moon low over the hills, growing. Where it strikes the ground will be rich for a generation, and every lord in the land knows it.",
+    "warn": 90, "seconds": 300, "radius": 5, "damage": 60, "lode": { "gold": 40, "crystal": 24 } },
+  { "id": "great_migration", "kind": "migration", "name": "A great herd of elk crosses the land",
+    "hint": "each elk killed pays meat and hides into your nearest storage, but a hurt elk's herd turns on its hunters",
+    "lore": "Once in a lifetime the elk of the far north come down across the whole land to the southern grass, and the ground shakes for a day as they pass.",
+    "warn": 60, "seconds": 300, "beast": "elk", "count": 14 },
+  { "id": "blood_moon", "kind": "blood_moon", "name": "A blood moon rises",
+    "hint": "the wild's beasts strike half again as hard and come twice as far from their dens; a lair cleared under it pays double",
+    "lore": "The moon comes up the colour of a wound. Old herders shut the gates and bring the flocks in; the young ones take up spears, for the beasts are bold tonight and their dens are fat.",
+    "warn": 60, "seconds": 180, "percent": 50, "guard": 100, "reward": 100 },
+  { "id": "travelling_fair", "kind": "fair", "name": "A travelling fair makes camp",
+    "hint": "anyone with a unit at its tents trades at rates no market gives, while its wares last",
+    "lore": "The painted wagons of the river merchants come once a year, and they trade with whoever reaches them first. They keep no side; they keep their prices.",
+    "warn": 90, "seconds": 240, "radius": 10,
+    "offers": [
+      { "give": { "food": 100 }, "get": { "iron": 30 }, "lots": 4 },
+      { "give": { "wood": 100 }, "get": { "gold": 20 }, "lots": 4 },
+      { "give": { "stone": 80 }, "get": { "crystal": 20 }, "lots": 3 },
+      { "give": { "gold": 20 }, "get": { "herbs": 30 }, "lots": 3 } ] }
+]

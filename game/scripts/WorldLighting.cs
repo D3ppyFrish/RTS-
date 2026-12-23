@@ -201,6 +201,8 @@ public partial class WorldLighting : Node3D
         var light = Overcast(DayCycle.LightAt(Hour), Look);
         Eclipse = EclipseWeight(alpha);
         if (Eclipse > 0f) light = Blend(light, EclipseLight, Eclipse);
+        BloodMoon = BloodMoonWeight(alpha);
+        if (BloodMoon > 0f) light = Blend(light, BloodMoonLight, BloodMoonTint * BloodMoon);
         Light = light;
         var (pitch, yaw) = DayCycle.Direction(Hour);
         _sun.RotationDegrees = new Vector3(pitch, yaw, 0);
@@ -227,7 +229,7 @@ public partial class WorldLighting : Node3D
         }
         _env.FogSunScatter = DayCycle.IsNight(Hour) ? 0f : 0.15f;
         // The sky only shows at a low camera; changing it re-renders it, so it follows in small steps.
-        float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f + Eclipse * 10000f;
+        float skyKey = Hour + Look.Cloud * 100f + Look.Mist * 1000f + Eclipse * 10000f + BloodMoon * 20000f;
         if (Mathf.Abs(skyKey - _lastSkyHour) > 0.1f)
         {
             _lastSkyHour = skyKey;
@@ -285,6 +287,25 @@ public partial class WorldLighting : Node3D
         return Mathf.SmoothStep(0f, 1f, Mathf.Clamp(w, 0f, 1f));
     }
 
+    /// <summary>How far a blood moon (a world event, see Rts.Sim.World.WorldEventSystem) has reddened the light: 0 to 1.</summary>
+    public float BloodMoon { get; private set; }
+
+    /// <summary>How far toward <see cref="BloodMoonLight"/> the light goes at the height of a blood moon: a tint, not a new sky.</summary>
+    private const float BloodMoonTint = 0.5f;
+
+    /// <summary>The light under a blood moon: a dull red sun or moon, a rust sky and a reddish haze.</summary>
+    private static readonly DayCycle.Light BloodMoonLight = new(
+        new Color(1f, 0.38f, 0.3f), 0.8f, new Color(0.7f, 0.3f, 0.28f), 1.2f,
+        new Color(0.24f, 0.05f, 0.06f), new Color(0.62f, 0.18f, 0.12f), new Color(0.42f, 0.16f, 0.14f), 0.5f);
+
+    private float BloodMoonWeight(float alpha)
+    {
+        if (_sim.Happenings.Current is not { Def.Kind: Rts.Sim.Content.WorldEventKind.BloodMoon, On: true } e) return 0f;
+        float t = _sim.Tick + alpha, fade = EclipseFadeSeconds * Simulation.TicksPerSecond;
+        float w = Mathf.Min((t - e.StartsAt) / fade, (e.EndsAt - t) / fade);
+        return Mathf.SmoothStep(0f, 1f, Mathf.Clamp(w, 0f, 1f));
+    }
+
     private static DayCycle.Light Blend(DayCycle.Light a, DayCycle.Light b, float t) => new(
         a.Sun.Lerp(b.Sun, t), Mathf.Lerp(a.SunEnergy, b.SunEnergy, t), a.Ambient.Lerp(b.Ambient, t),
         Mathf.Lerp(a.AmbientEnergy, b.AmbientEnergy, t), a.SkyTop.Lerp(b.SkyTop, t), a.SkyHorizon.Lerp(b.SkyHorizon, t),
@@ -328,6 +349,8 @@ public partial class WorldLighting : Node3D
         _discMaterial.AlbedoColor = night ? new Color(1.15f, 1.2f, 1.35f) : light.Sun.Lightened(0.35f) * 1.5f;
         // In an eclipse the sun is a black disc.
         if (!night && Eclipse > 0f) _discMaterial.AlbedoColor = _discMaterial.AlbedoColor.Lerp(new Color(0.05f, 0.02f, 0.06f), Eclipse);
+        // Under a blood moon the moon (or the sun) is red.
+        if (BloodMoon > 0f) _discMaterial.AlbedoColor = _discMaterial.AlbedoColor.Lerp(new Color(1.5f, 0.25f, 0.18f), BloodMoon * 0.8f);
         // Hidden in the moment the light swaps between the sun and the moon at the horizon, and behind thick cloud.
         _disc.Visible = (light.SunEnergy > 0.12f || Eclipse > 0f) && Look.Cloud < 0.7f;
     }

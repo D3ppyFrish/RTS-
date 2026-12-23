@@ -7,7 +7,7 @@ namespace Rts.Game;
 /// <summary>
 /// The omens of the waking as they look (see <see cref="OmenSystem"/>): a falling star is a burning ball streaking
 /// down the sky with a long fiery trail for the seconds before it lands, lighting the ground under it, then a flash
-/// where it strikes. (The eclipse darkens the sky in <see cref="WorldLighting"/>.)
+/// where it strikes. A great starfall (a world event) falls the same way, twice the size, in the seconds before it lands. (The eclipse darkens the sky in <see cref="WorldLighting"/>.)
 /// </summary>
 public partial class Ambience
 {
@@ -22,7 +22,7 @@ public partial class Ambience
     private MeshInstance3D? _starBall, _starTrail;
     private OmniLight3D? _starLight;
     private int _starSeen = -1;
-    private Vector3 _starFrom;
+    private Vector3 _starFrom, _starAt;
     private float _starTime, _starFlash;
 
     private void MakeStar()
@@ -58,29 +58,42 @@ public partial class Ambience
         AddChild(_starLight);
     }
 
+    /// <summary>A star falling now: an omen's, or a great starfall's (see <see cref="WorldEventSystem"/>), drawn twice the size.</summary>
+    private readonly record struct Falling(int Key, long From, long Lands, int X, int Y, int Z, float Size);
+
+    private Falling? FallingNow()
+    {
+        Falling? falling = null;
+        foreach (var o in _sim.Omens.Past)
+            if (o.LandsAt >= 0 && !o.Landed) falling = new Falling(o.Index, o.Tick, o.LandsAt, o.X, o.Y, o.Z, 1f);
+        if (_sim.Happenings.Current is { Def.Kind: Rts.Sim.Content.WorldEventKind.Starfall, Landed: false } e
+            && _sim.Tick >= e.LandsAt - WorldEventSystem.StarFallTicks)
+            falling = new Falling(100000 + e.Index, e.LandsAt - WorldEventSystem.StarFallTicks, e.LandsAt, e.X, e.Y, e.Z, 2f);
+        return falling;
+    }
+
     /// <summary>The star still falling (or just landed) to draw, if any.</summary>
     private void UpdateFallingStar(float delta)
     {
-        Omen? falling = null;
-        foreach (var o in _sim.Omens.Past)
-            if (o.LandsAt >= 0 && !o.Landed) falling = o;
-        if (falling == null && _starSeen < 0 && _starFlash <= 0f) return;
+        var now = FallingNow();
+        if (now == null && _starSeen < 0 && _starFlash <= 0f) return;
         if (_starBall == null) MakeStar();
-        if (falling != null)
+        if (now is { } falling)
         {
-            if (falling.Index != _starSeen)
+            if (falling.Key != _starSeen)
             {
-                _starSeen = falling.Index;
+                _starSeen = falling.Key;
                 _starTime = 0f;
                 var basis = _rig.Camera.GlobalTransform.Basis;
                 var right = new Vector3(basis.X.X, 0f, basis.X.Z).Normalized();
                 var ahead = new Vector3(-basis.Z.X, 0f, -basis.Z.Z).Normalized();
                 _starFrom = (right * StarFrom.X + Vector3.Up * StarFrom.Y + ahead * StarFrom.Z) * Bs;
+                _starBall!.Scale = Vector3.One * falling.Size;
             }
             _starTime += delta;
-            float span = (falling.LandsAt - falling.Tick) / (float)Simulation.TicksPerSecond;
+            float span = (falling.Lands - falling.From) / (float)Simulation.TicksPerSecond;
             // The rules' clock, smoothed between ticks by the time drawn since; held while the game is paused.
-            float ticks = (_sim.Tick - falling.Tick) / (float)Simulation.TicksPerSecond;
+            float ticks = (_sim.Tick - falling.From) / (float)Simulation.TicksPerSecond;
             float t = Mathf.Clamp(Mathf.Max(ticks, Mathf.Min(_starTime, ticks + 0.05f)) / span, 0f, 1f);
             var foot = new Vector3(falling.X + 0.5f, falling.Y, falling.Z + 0.5f) * Bs;
             var from = foot + _starFrom;
@@ -93,24 +106,24 @@ public partial class Ambience
             var back = (from - foot).Normalized();
             // A trail that thins out behind it.
             for (int k = 0; k < 6; k++)
-                Ribbon(mesh, at + back * (k * 5f) * Bs, at + back * ((k + 1) * 5f + 0.5f) * Bs, (2.6f - k * 0.4f) * Bs);
+                Ribbon(mesh, at + back * (k * 5f * falling.Size) * Bs, at + back * ((k + 1) * 5f * falling.Size + 0.5f) * Bs, (2.6f - k * 0.4f) * falling.Size * Bs);
             mesh.SurfaceEnd();
             _starTrail.Visible = true;
             _starLight!.GlobalPosition = at;
-            _starLight.LightEnergy = 2f + 4f * t;
+            _starLight.LightEnergy = (2f + 4f * t) * falling.Size;
             _starLight.Visible = true;
-            _starFlash = 1f;
+            _starFlash = falling.Size;
+            _starAt = foot;
             return;
         }
         // Landed: a flash where it struck, fading.
         if (_starSeen >= 0)
         {
-            var o = _sim.Omens.Past[_starSeen];
-            _starLight!.GlobalPosition = new Vector3(o.X + 0.5f, o.Y + 2f, o.Z + 0.5f) * Bs;
+            _starLight!.GlobalPosition = _starAt + Vector3.Up * 2f * Bs;
             _starSeen = -1;
             _starBall!.Visible = false;
             _starTrail!.Visible = false;
-            _flash = Mathf.Max(_flash, 0.6f);
+            _flash = Mathf.Max(_flash, 0.6f * Mathf.Min(_starFlash, 1.5f));
         }
         _starFlash = Mathf.MoveToward(_starFlash, 0f, delta / StarFlashSeconds);
         _starLight!.LightEnergy = 8f * _starFlash;

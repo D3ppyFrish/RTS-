@@ -445,6 +445,17 @@ public sealed record ExchangeCommand(int PlayerId, int Building, Economy.Good Go
 }
 
 /// <summary>
+/// The player trades <paramref name="Lots"/> lots (1 to <see cref="MaxLots"/>) of offer <paramref name="Offer"/> at the
+/// travelling fair open now (see <see cref="World.WorldEventSystem"/>), with a unit of theirs there, a lot at a time while
+/// they can pay and the fair has any left; goods come from and go into their storage nearest the fair.
+/// </summary>
+public sealed record FairTradeCommand(int PlayerId, int Offer, int Lots = 1) : Command(PlayerId)
+{
+    /// <summary>The most lots one command trades.</summary>
+    public const int MaxLots = 5;
+}
+
+/// <summary>
 /// Standing market orders (issue #433): the player's market keeps their stock of a good between two levels on its own.
 /// Below <paramref name="BuyBelow"/> it buys lots, above <paramref name="SellAbove"/> it sells them (0 turns either off;
 /// each is 0 to <see cref="Most"/>; a sell level under the buy level is raised to it). For <see cref="Economy.Good.Gold"/>,
@@ -849,6 +860,12 @@ public sealed record StampedeCommand(int PlayerId, int Building, int X1, int Z1,
 /// </summary>
 public sealed record GazeCommand(int PlayerId, int Building, int X, int Z) : Command(PlayerId);
 
+/// <summary>Call the player's faction power down on column (X, Z), once it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Turn auto-cast of the player's faction power on or off: called down by itself the moment it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerAutoCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>The beasts kept in the player's beast pen <paramref name="Building"/> are let out, free to take orders again.</summary>
 public sealed record UnpenCommand(int PlayerId, int Building) : Command(PlayerId);
 
@@ -877,7 +894,7 @@ public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {
-    /// <summary>It joins the player's army as it is, back at full health.</summary>
+    /// <summary>It joins the player's army as it is, at half its hit points (see <see cref="Units.MonsterSystem.RecruitHpPercent"/>).</summary>
     Recruit,
     /// <summary>The nearest of the player's units that can ride it climbs on and becomes its rider; the monster is gone.</summary>
     Ride,
@@ -1085,6 +1102,9 @@ public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage
 /// (see <see cref="World.LightningSystem"/>): on the tallest thing near, or a lightning rod that reaches it.
 /// </summary>
 public sealed record SandboxLightningCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Test mode: the world event (its index in the data) is announced now (see <see cref="World.WorldEventSystem.Announce"/>).</summary>
+public sealed record SandboxWorldEventCommand(int PlayerId, int Event) : Command(PlayerId);
 
 /// <summary>Test mode: the omen of the waking (its index in the data) comes now (see <see cref="World.OmenSystem.Call"/>).</summary>
 public sealed record SandboxOmenCommand(int PlayerId, int Omen) : Command(PlayerId);
