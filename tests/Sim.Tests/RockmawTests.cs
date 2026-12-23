@@ -234,4 +234,31 @@ public class RockmawTests
         }
         Assert.True(ai.Diggers(sim), "it heard them");
     }
+
+    /// <summary>
+    /// A storehouse a burrowing camp comes for, far out from the town hall, gets a listening post of its own by it from a
+    /// computer player (AiPlayer.Listening.cs), so the next raiders are driven up before they burst.
+    /// </summary>
+    [Theory]
+    [InlineData(AiLevel.Normal)]
+    [InlineData(AiLevel.Hard)]
+    public void AComputerPutsAListeningPostByTheStorehouseRaidedFromBelow(AiLevel level)
+    {
+        var (sim, hall, lair) = Setup(wall: false);
+        var store = sim.Economy.PlaceFinished(Settlers, sim.Content.Building("storehouse"), 100, 40)!;
+        store.Stock[(int)Good.Food] = 300;
+        foreach (var (good, n) in new[] { (Good.Wood, 800), (Good.Stone, 600), (Good.Food, 800) }) hall.Stock[(int)good] = n;
+        var ai = new AiPlayer(Settlers, 1, level);
+        Building? post = null;
+        for (int t = 0; t < 90 * Tps && post == null; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+            post = sim.Buildings.All.FirstOrDefault(b => b.Owner == Settlers && b.Def.Kind == BuildingKind.ListeningPost);
+        }
+        Assert.Equal(store.Id, lair.RaidTarget);
+        Assert.NotNull(post);
+        Assert.True(store.ColumnDistance(post!.X, post.Z) <= AiPlayer.PostRoom + 2, $"the post at {post.X},{post.Z} is by the storehouse at {store.X},{store.Z}");
+        Assert.Contains(ai.Journal, j => j.Text.Contains("raided from under the ground"));
+    }
 }

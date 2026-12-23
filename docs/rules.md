@@ -2222,8 +2222,9 @@ areas, and Orcs who beat a wolf keep it.
     tunnels home, coming up quietly by its pit. A laden one killed pays its load into its killer's storage.
   - **Answers**: armies automatically **brace** (`ArmySystem.Tactics`, `Burrower`): an army that is not committed to a
     fight with a burrower it sees within 14 columns forms a shield wall line toward it. Computer players hear burrowers
-    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), and fight raiding rockmaws as
-    raiders (`AiPlayer.Raided`, through `Lair.RaidPlayer`).
+    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), put one right by any storehouse a
+    rockmaw raid comes for, however far out it stands, and fight raiding rockmaws as raiders (`AiPlayer.Raided`, through
+    `Lair.RaidPlayer`).
   **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
   the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
   and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
