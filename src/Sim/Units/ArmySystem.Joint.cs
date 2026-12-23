@@ -339,7 +339,9 @@ public sealed partial class ArmySystem
             if (a.Joint == JointStep.Helping) continue;
             a.Joint = JointStep.Striking;
             a.Fresh = true;
+            // The other armies of the host may not have stepped yet this tick, so their rolls can still hold the fallen.
             var fit = Fit(a);
+            fit.RemoveAll(i => i < 0);
             if (fit.Count > 0) Issue(new ChargeCommand(a.Owner, Ids(fit)));
         }
     }

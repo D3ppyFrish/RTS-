@@ -80,7 +80,7 @@ public sealed partial class UnitMovement
         // Boats and those aboard them are moved by the boat system, never here.
         var units = _sim.Content.Units;
         for (int i = 0; i < u.Count; i++)
-            if (u.Aboard[i] == 0 && !units[u.Def[i]].IsBoat) Settle(w, u, i);
+            if (u.Aboard[i] == 0 && !units[u.Def[i]].IsBoat && !units[u.Def[i]].Flies) Settle(w, u, i); // flyers never fall (UnitMovement.Flight.cs)
 
         // 2. Separation forces from current positions (computed for all units before anyone moves).
         _grid.Build(u);
@@ -95,6 +95,12 @@ public sealed partial class UnitMovement
             if (_sim.Combat.Rooted(i)) continue;
             // Kept in a beast pen, or running in a stampede: the stampede moves it (see CombatSystem.Stampede.cs).
             if (u.Penned[i] != 0 || u.RunStage[i] != 0) continue;
+            // A flyer goes straight wherever it is going, up in the air (UnitMovement.Flight.cs).
+            if (units[u.Def[i]] is { Flies: true } flyer)
+            {
+                Fly(u, i, flyer);
+                continue;
+            }
             Fix64 vx = _pushX[i], vz = _pushZ[i];
             // A unit with no order is only ever nudged (by the crowd, or sliding on ice): that never drops it
             // more than a level, so a worker beside a hole is not shoved down into it.

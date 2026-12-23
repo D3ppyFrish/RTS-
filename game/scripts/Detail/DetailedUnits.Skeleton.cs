@@ -732,6 +732,7 @@ public partial class DetailedUnits
             j.Nod = Mix(j.Nod, -0.3f, f);
             j.Y += 0.02f * size * f;
         }
+        if (m.Fly > 0f) Flap(sk, rig, in m, time, id, ref j, ref feel);
         if (m.Death is { } death) DyingSkel(sk, death, id, ref j, ref feel);
         if (Bend) Exercise(sk, time, ref j);
         if (Splay > 0f)
@@ -741,6 +742,51 @@ public partial class DetailedUnits
             j.FootAX += Splay * 0.35f * leg;
             j.FootBX += Splay * 0.35f * leg;
         }
+    }
+
+    /// <summary>Wing beats a second of a flyer in the air (see <see cref="Flap"/>), and of one gliding down in a dive.</summary>
+    public const float BeatsPerSecond = 2.4f, DiveBeats = 0.7f;
+
+    /// <summary>
+    /// A flyer on the wing (<see cref="Motion.Fly"/>; the harpies, whose arms are their wings): its arms spread out level
+    /// and beating, up and down through about seventy degrees, a little forward on the downstroke and back on the
+    /// upstroke; the body pitched forward and lifted on each downstroke; the legs drawn up and back under it. In a dive
+    /// (<see cref="Motion.Dive"/>) the wings sweep back and half fold, beating slower, the body tips further over and
+    /// the talons are thrown forward to rake.
+    /// </summary>
+    private static void Flap(Skel sk, Rig rig, in Motion m, float time, int id, ref Pose j, ref Feel feel)
+    {
+        float f = Math.Clamp(m.Fly, 0f, 1f), dive = Math.Clamp(m.Dive, 0f, 1f) * f;
+        float leg = sk.LegLength, size = rig.Size;
+        // Each flyer beats in its own time; the beat slows to a glide in a dive.
+        float rate = Mix(BeatsPerSecond, DiveBeats, dive);
+        float ph = time * MathF.Tau * rate + id * 1.7f;
+        float beat = MathF.Sin(ph), stroke = MathF.Cos(ph);
+        // Out level and beating; swept back and half folded in a dive.
+        float spread = Mix(1.45f + 0.62f * beat, 0.75f + 0.12f * beat, dive);
+        float pitch = Mix(-0.12f - 0.22f * stroke, 0.75f, dive);
+        var wing = new ArmAt(pitch, spread, 0f, Mix(0.97f, 0.88f, dive));
+        SetArm(ref j.ArmA, ref j.SpreadA, ref j.SweepA, ref j.ReachA, ref j.ElbowA, ref j.AimA, ref j.BladeA, ref j.YawA, wing, f);
+        SetArm(ref j.ArmB, ref j.SpreadB, ref j.SweepB, ref j.ReachB, ref j.ElbowB, ref j.AimB, ref j.BladeB, ref j.YawB, wing, f);
+        // The body pitched forward into its flight, lifted on the downstroke; head up to look where it goes.
+        j.Lean = Mix(j.Lean, Mix(0.42f, 0.95f, dive), f);
+        j.HipLean = Mix(j.HipLean, Mix(0.25f, 0.1f, dive), f);
+        j.Twist = Mix(j.Twist, 0f, f);
+        j.Roll = Mix(j.Roll, 0.05f * stroke * (1f - dive), f);
+        j.Nod = Mix(j.Nod, Mix(-0.35f, -0.6f, dive), f);
+        j.Y += size * 0.05f * -beat * (1f - dive) * f;
+        // Legs drawn up and back under it; thrown forward, talons spread, to rake in a dive.
+        float up = leg * Mix(0.32f, 0.22f, dive), fwd = leg * Mix(-0.38f, 0.55f, dive);
+        j.FootAY = Mix(j.FootAY, up, f);
+        j.FootBY = Mix(j.FootBY, up * 0.92f, f);
+        j.FootAZ = Mix(j.FootAZ, fwd, f);
+        j.FootBZ = Mix(j.FootBZ, fwd * 0.9f, f);
+        j.FootAX = Mix(j.FootAX, -0.05f * leg + 0.12f * leg * dive, f);
+        j.FootBX = Mix(j.FootBX, -0.05f * leg + 0.12f * leg * dive, f);
+        // Wings beat faster than arms swing: held tighter, and the body follows the beat.
+        feel.Arms = Mix(feel.Arms, 46f, f);
+        feel.ArmsDamp = Mix(feel.ArmsDamp, 0.9f, f);
+        feel.Legs = Mix(feel.Legs, 22f, f);
     }
 
     /// <summary>

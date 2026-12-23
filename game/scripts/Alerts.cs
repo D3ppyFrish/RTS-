@@ -409,6 +409,8 @@ public partial class Alerts : VBoxContainer
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
+                : content.Units[e.Def].Flies
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
             GameEventKind.Ambushed => ($"{content.Units[e.Def].Name}s ambushed your {Lower(content.Units[e.Detail].Name)} on the road: send an escort, or find their hideout in the woods", AttackColour),
             GameEventKind.DeadRaised => (e.Detail == 0
@@ -588,6 +590,15 @@ public partial class Alerts : VBoxContainer
             if (town.Id == e.Subject && town.LastOrderIndex >= 0) return town.Def.Wants[town.LastOrderIndex].Gold;
         return 0;
     }
+    /// <summary>More than one of a unit, lower case: a harpy, harpies; a wolf, wolves.</summary>
+    private static string Many(string name)
+    {
+        string l = Lower(name);
+        return l.EndsWith('y') && l.Length > 1 && !"aeiou".Contains(l[^2]) ? l[..^1] + "ies"
+            : l.EndsWith('f') ? l[..^1] + "ves"
+            : l.EndsWith('s') || l.EndsWith("sh") || l.EndsWith("ch") ? l + "es" : l + "s";
+    }
+
 
     private static string Lower(string name) => name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
 

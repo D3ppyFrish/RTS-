@@ -35,6 +35,7 @@ public static class LowPolyDens
     private static readonly Color Fire = C(1f, 0.55f, 0.15f), FireCore = C(1f, 0.85f, 0.35f), Hull = C(0.44f, 0.29f, 0.15f);
     private static readonly Color HullDark = C(0.31f, 0.2f, 0.11f), Sailcloth = C(0.88f, 0.85f, 0.76f), Iron = C(0.4f, 0.4f, 0.42f);
     private static readonly Color Gold = C(0.95f, 0.76f, 0.26f), PirateRed = C(0.62f, 0.14f, 0.14f), BarrowGrass = C(0.38f, 0.49f, 0.27f);
+    private static readonly Color HarpyFeather = C(0.4f, 0.44f, 0.51f), Droppings = C(0.88f, 0.87f, 0.82f);
     private static readonly Color BarrowGrassDark = C(0.29f, 0.39f, 0.21f), BarrowStone = C(0.57f, 0.56f, 0.52f), MerScale = C(0.2f, 0.55f, 0.55f);
 
     /// <summary>The kinds of den drawn here: "den" (the plain one) and each monster's.</summary>
@@ -45,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["warlord"] = Warlord,
+        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -312,6 +313,29 @@ public static class LowPolyDens
             k.Blob(p, V(0.7f, 0.5f, 0.6f), HornetAmber, sides: 5);
             k.Blob(p + V(-1f, 0, 0.1f), V(0.5f, 0.45f, 0.5f), HornetBlack, sides: 5);
         }
+    }
+
+    /// <summary>
+    /// The harpies' eyrie: grey crags split off round the nest, streaked white with droppings, cracked bones and what they
+    /// dropped from a height (a torn sack, an ingot, a spade), and their grey feathers lying about.
+    /// </summary>
+    private static void Harpy(LowPolyKit k)
+    {
+        k.Rock(V(-16, 3.2f, -15.5f), V(3.2f, 3.4f, 2.8f), GiantStoneDark, 0.25f, GiantStone);
+        k.Rock(V(-13.5f, 1.6f, -18), V(1.6f, 1.6f, 1.4f), GiantStone, 0.3f);
+        k.Rock(V(15.5f, 2.3f, 14.5f), V(2.8f, 2.4f, 2.6f), GiantStoneDark, 0.25f, GiantStone);
+        k.Rock(V(-16.5f, 1.2f, 12), V(2f, 1.3f, 2.2f), GiantStone, 0.3f);
+        foreach (var (p, h) in new[] { (V(-15.6f, 0, -12.6f), 5.5f), (V(14.6f, 0, 17.1f), 4f), (V(17.8f, 0, 13.2f), 3.4f) })
+            k.Stick(p + V(0, 0.4f, 0), p + V(0.1f, h, -0.2f), 0.35f, 0.2f, Droppings, 4);
+        BoneAt(k, V(12, 0.4f, -13.5f), V(14, 0.5f, -12.2f));
+        BoneAt(k, V(16, 0.4f, -18.5f), V(18.5f, 0.4f, -18));
+        k.Blob(V(-2, 0.9f, 16.6f), V(1.9f, 0.9f, 1.4f), Hide, sides: 7, rough: 0.18f);
+        k.Block(V(2, 0, 16), V(4.4f, 0.8f, 17.4f), Iron, 0.2f, 0.2f);
+        k.Stick(V(6.4f, 0.35f, 15), V(6.6f, 0.35f, 19.4f), 0.25f, 0.25f, Wood, 4);
+        k.Block(V(5.6f, 0, 19.2f), V(7.6f, 0.4f, 20.6f), Iron, 0.1f);
+        foreach (var (a, b) in new[] { (V(-11, 0.15f, -18), V(-8.6f, 0.25f, -16.8f)), (V(9, 0.15f, 9), V(10.4f, 0.2f, 11.4f)),
+                     (V(-6, 0.15f, 12.5f), V(-4.2f, 0.2f, 14.4f)) })
+            k.Stick(a, b, 0.4f, 0.05f, HarpyFeather, 4);
     }
 
     private static void Gnoll(LowPolyKit k)

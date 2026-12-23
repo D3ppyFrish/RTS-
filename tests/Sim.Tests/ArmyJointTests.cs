@@ -140,6 +140,39 @@ public class ArmyJointTests
     }
 
     [Fact]
+    public void TheHostStrikesWithSoldiersJustFallen()
+    {
+        // A soldier dying the tick before the host strikes may still be on an army's roll, the army not having stepped yet:
+        // the charge goes to the living.
+        // The far army a long way off, so the near one waits the whole time and the host strikes when it tires of waiting.
+        var sim = TestWorlds.Sim(TestWorlds.Flat(320, 16, 320, 3));
+        sim.Fog = false;
+        sim.Economy.PlaceFinished(0, sim.Content.Building("town_hall"), 4, 4);
+        var hall = sim.Economy.PlaceFinished(1, sim.Content.Building("town_hall"), 290, 290)!;
+        int tx = (hall.X + hall.MaxX) / 2, tz = (hall.Z + hall.MaxZ) / 2;
+        var near = Form(sim, 4, 270, 286);
+        var far = Form(sim, 4, 6, 10);
+        Host(sim, near, far);
+        Goal(sim, near, ArmyGoal.AttackTown, tx, tz);
+        var host = sim.Armies.Hosts[0];
+        RunUntil(sim, () => host.WaitFrom != 0 || host.Struck, 60 * Tps, "the first army waits");
+        bool fell = false;
+        RunUntil(sim, () =>
+        {
+            if (!fell && sim.Tick - host.WaitFrom >= ArmySystem.WaitSeconds * Tps - 2)
+            {
+                fell = true;
+                foreach (var a in new[] { near, far }) sim.Units.Remove(a.Members.Last());
+            }
+            return host.Struck;
+        }, (ArmySystem.WaitSeconds + 5) * Tps, "the host strikes");
+        Assert.True(fell, $"fell before the strike (waited from {host.WaitFrom}, now {sim.Tick})");
+        sim.Run(2 * Tps);
+        Assert.Equal(JointStep.Striking, near.Joint);
+        Assert.Equal(3, near.Count);
+    }
+
+    [Fact]
     public void AWaitingArmySetUponSpringsTheAttack()
     {
         var sim = World();

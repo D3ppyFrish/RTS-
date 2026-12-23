@@ -1008,6 +1008,12 @@ public static class UiIcons
             "........kkk.", ".......kyyk.", "......kyYyk.", ".....kkkkk..", "....kyyyk...", "...kkkkk....",
             "..kyyyk.....", "..kkkk......", ".kkk........", ".kk.........", "kgk.........", ".k..........",
         },
+        // The storm pinion: a long storm-grey harpy feather, a spark crackling off it.
+        ["storm_pinion"] = new[]
+        {
+            "..........k.", ".........ksk", "........kslk", ".......kslsk", "......kslsk.", ".....kslsk..",
+            "....kSlsk...", "...kSlsk....", "..kSlsk..t..", ".kSsk...ttt.", ".kk......t..", "k...........",
+        },
         // The wyrm crystal: a violet crystal, glowing at its heart.
         ["wyrm_crystal"] = new[]
         {

@@ -536,6 +536,25 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>Flight, from <c>"flies": { "height": 6, "low": 15, "snatch": true }</c> on a unit.</summary>
+        private FlightDef? Flight(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("flies", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "flies", $"{owner.Where}, flies", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"height\": 6, \"low\": 15, \"snatch\": true }");
+                return null;
+            }
+            o.Keys("height", "low", "snatch");
+            return new FlightDef
+            {
+                Height = o.Int("height", 3, 16, 6),
+                LowTicks = o.Int("low", 0, 100, 15) * Tps / 10,
+                Snatch = o.Bool("snatch"),
+            };
+        }
+
         /// <summary>A powder keg, from <c>"keg": { "damage": 120, "radius": 3, "crater": 2 }</c> on a unit.</summary>
         private KegDef? Keg(Obj owner)
         {
@@ -582,7 +601,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "warlord");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -626,6 +645,8 @@ public static class ContentLoader
             if (inPass && biome == null) o.Error("a lair in the mountain passes (\"pass\") needs a \"biome\" to spread over on a map with none");
             if (inPass && (roam > 0 || lurk)) o.Error("a lair in a mountain pass (\"pass\") guards it: it does not \"roam\" or \"lurk\"");
             bool cave = o.Bool("cave");
+            bool perch = o.Bool("perch");
+            if (perch && (biome == null || inPass || cave)) o.Error("a lair on high ground (\"perch\") needs a \"biome\" and no \"pass\" or \"cave\"");
             if (cave && biome == null) o.Error("a lair in the hill caves (\"cave\") needs a \"biome\" to spread over on a map with none");
             if (cave && (roam > 0 || lurk || inPass)) o.Error("a lair in a hill cave (\"cave\") nests in it: it does not \"roam\", \"lurk\" or keep a \"pass\"");
             var totemId = o.Str("totem", false);
@@ -913,6 +934,7 @@ public static class ContentLoader
                 Ambush = lurk ? ambush : 0,
                 Pass = inPass && biome != null,
                 Cave = cave && biome != null,
+                Perch = perch && biome != null,
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
@@ -1276,7 +1298,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1375,6 +1397,7 @@ public static class ContentLoader
                 Hobble = Web(o, spits: false, key: "hobble"),
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
+                Flight = Flight(o),
                 Keg = Keg(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
@@ -1389,6 +1412,10 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
+            if (def.Flight != null && (def.IsBoat || def.Machine || def.Hero))
+                o.Error("a ship, machine or hero does not fly (\"flies\")");
+            if (def.Flight is { Snatch: true } && def.Role != UnitRole.Monster)
+                o.Error("only a monster snatches (\"snatch\" in \"flies\"): it takes what it carries home to its lair");
             if (def.Gore != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can gore (\"gore\")");
             if (def.Pennable && def.Role != UnitRole.Monster)
@@ -3441,6 +3468,13 @@ public static class ContentLoader
                     h.Add(gore.Blow);
                     h.Add(gore.DownTicks);
                 }
+                if (u.Flight is { } flight)
+                {
+                    h.Add(197);
+                    h.Add(flight.Height);
+                    h.Add(flight.LowTicks);
+                    h.Add(flight.Snatch ? 1 : 0);
+                }
                 if (u.Rooted > 0 || u.FallsAsTree)
                 {
                     h.Add(86);
@@ -3485,6 +3519,7 @@ public static class ContentLoader
                     h.Add(lair.Ambush);
                     h.Add(lair.Pass ? 1 : 0);
                     h.Add(lair.Cave ? 1 : 0);
+                    h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
                     if (lair.Rampage is { } rampage)

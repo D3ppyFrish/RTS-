@@ -248,6 +248,7 @@ MODELS = {
     'blight_horror': {'glow': 'ff521a,aa46e8,d696ff', 'tris': 4500, 'smooth': 0.9},
     'dusk_warden': {'glow': '4de6f2,d696f0', 'tris': 4500, 'smooth': 0.8},
     'hydra': {'glow': 'ffdb33', 'smooth': 3.2, 'tris': 5000},
+    'harpy': {'smooth': 0.7},
     'stone_giant': {'boxes': [(79, 182, 47, 82, 186, 50, 'ffb340'), (86, 182, 47, 89, 186, 50, 'ffb340')], 'tris': 4500, 'smooth': 0.9, 'k': 14, 'spread': 4},
 }
 

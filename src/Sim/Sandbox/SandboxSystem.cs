@@ -203,9 +203,15 @@ public sealed class SandboxSystem
         if (def.Lair.Barrow != null) _sim.Monsters.RouseBarrow(lair);
         // A necromancer placed in test mode looks for a battlefield at once (see MonsterSystem.Necromancers.cs).
         if (def.Lair.Necro != null) _sim.Monsters.RouseNecromancer(lair);
+        // A lair that raids (gnolls, harpies) placed in test mode is strong enough to raid and sends its first raid within
+        // seconds, so it can be watched.
+        if (def.Lair.Raid != null) _sim.Monsters.ReadyRaid(lair, SandboxRaidTicks);
         // A warlord placed in test mode has his whole warband and sets out at once (see MonsterSystem.Warlord.cs).
         if (def.Lair.Warlord != null) _sim.Monsters.RouseWarlord(lair);
     }
+
+    /// <summary>Ticks after a raiding lair is placed in test mode that it sends its first raid.</summary>
+    public const int SandboxRaidTicks = 5 * Simulation.TicksPerSecond;
 
     private void Blood(SandboxBloodCommand c)
     {

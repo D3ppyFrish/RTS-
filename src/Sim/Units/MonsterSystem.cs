@@ -158,6 +158,8 @@ public sealed class Lair
     public int Ambushes { get; internal set; }
     /// <summary>For a bandit hideout: goods its parties have taken off caravans and carts, in all.</summary>
     public int Robbed { get; internal set; }
+    /// <summary>Loads its flyers have snatched off the players' workers and carts (see <c>MonsterSystem.Flyers.cs</c>).</summary>
+    public int Snatched { get; internal set; }
     // For a bandit hideout: the players (one bit each) told of the party lying in wait now.
     internal int Warned;
     /// <summary>For a necromancer's lair: what the necromancer is doing now (see <see cref="LairDef.Necro"/>).</summary>
@@ -400,7 +402,7 @@ public sealed partial class MonsterSystem
             if (lair.Monster.Lair!.Waylay != null)
             {
                 Mix((int)lair.Waylay); Mix(lair.WaylayX); Mix(lair.WaylayY); Mix(lair.WaylayZ); Mix(lair.WaylayPrey);
-                Mix(lair.Ambushes); Mix(lair.Robbed); Mix(lair.Warned); Mix(lair.Unrisen ? 1 : 0);
+                Mix(lair.Ambushes); Mix(lair.Robbed); Mix(lair.Snatched); Mix(lair.Warned); Mix(lair.Unrisen ? 1 : 0);
             }
             if (lair.Monster.Lair!.Barrow != null)
             {
@@ -551,6 +553,8 @@ public sealed partial class MonsterSystem
                     int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                     if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
                     if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
+                    // An eyrie goes up on the hilltop: the highest ground round where it would be (MonsterSystem.Flyers.cs).
+                    if (def.Perch && !Perch(ref x, ref z, def.Biome!.Value, aim, def.Raid)) continue;
                     if (Place(monster, x, z) is { } lair)
                     {
                         placed.Add(lair);
