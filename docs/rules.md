@@ -527,6 +527,19 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
   hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
   they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Reading the fight** (`CombatSystem.Openings.cs`, `OpeningsTests`): a player's soldier fighting on its own (a
+  computer player's too) goes for the enemy that has left itself open and keeps out of harm it can see coming.
+  In battle sense an enemy that cannot fight back for a moment (staggered, knocked down, rooted, frozen, asleep, a
+  boss cracked open, but not a boss winding up) or a melee enemy with a slow blow (1.5 seconds or slower) in the half
+  second after it lands counts a half, and an enemy with no other unit of its side within 5 columns 0.7. A soldier
+  already fighting an enemy that has no opening, with an opened enemy within its reach, turns on that one (looked at a
+  few times a second). A soldier in a fight standing where the ground hurts it (bog, quicksand, beside lava, beside a
+  burning tree) steps to the nearest safe column within 3, the one nearest its foe, and fights on from there; a melee
+  soldier whose foe stands in the same harm fights it there. Half a second before an enemy catapult, bombard or other
+  splash shooter with 3 seconds or more between shots looses at a unit, the soldiers round its target that are not
+  locked in a melee of their own step out of the splash (its target is struck all the same). A soldier on an attack
+  order or a guard keeps to its target, and none steps out holding ground, on the hold stance, in a shield wall, on a
+  wall or walking where it was sent, as with a boss's ring. The numbers are first guesses for playtesting.
 - **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
   (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
   enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4

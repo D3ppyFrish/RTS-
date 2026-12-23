@@ -54,6 +54,8 @@ public sealed partial class CombatSystem
         if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
         // An enemy to set off an elemental combo on: lightning into the water, a heavy blow on the frozen, fire on the ice (CombatSystem.Elements.cs).
         if (Combo(i, def, j)) w = w * ComboWeight / 100;
+        // An enemy that has left itself open or stands alone (CombatSystem.Openings.cs).
+        w = w * OpeningPercent(j) / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
         if (def.IsRanged && target.Flies && Aloft(j)) w = w * SkyWeight / 100;
