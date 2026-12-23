@@ -71,4 +71,29 @@ public class AiRaidedTests
         Assert.Equal(0, lair.ClearedBy);
         Assert.InRange(hall.Stock[(int)Good.Food], food - 25, int.MaxValue);
     }
+    /// <summary>
+    /// In Survival the waves of the wild come from no lair, but they are out to raze its town all the same: once a wave is
+    /// by its buildings Hard defends against it as against raiders, and sees it off with the hall standing.
+    /// </summary>
+    [Fact]
+    public void ASurvivalWaveIsMetAsRaiders()
+    {
+        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 16, 256, Ground));
+        sim.Survival = 0;
+        sim.Map.Starts.Add(new StartArea(0, HallX + 100, Ground + 1, HallZ));
+        sim.Map.Starts.Add(new StartArea(1, HallX + 200, Ground + 1, HallZ));
+        sim.PlaceStartingBuildings();
+        var hall = sim.Economy.TownHall(0)!;
+        for (int k = 0; k < 12; k++) sim.SpawnUnit(0, "spearman", hall.X - 4 + k % 8, hall.MaxZ + 2 + k / 8);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+
+        Assert.True(Play(sim, ai, () => sim.Waves.Out.Count > 0, (int)SurvivalSystem.FirstWaveTicks + Tps), "the first wave");
+        var wave = sim.Waves.Out[0];
+        bool defended = false;
+        bool beaten = Play(sim, ai, () => (defended |= ai.Doing == "defend") && sim.Waves.Beaten > 0, 3 * 60 * Tps);
+        Assert.True(defended, "it defends against the wave");
+        Assert.True(beaten, string.Join("\n", ai.Journal.Select(j => $"{j.Tick / Tps}s {j.Text}")));
+        Assert.All(wave.Monsters, id => Assert.True(sim.Units.IndexOf(id) < 0));
+        Assert.NotNull(sim.Economy.TownHall(0));
+    }
 }
