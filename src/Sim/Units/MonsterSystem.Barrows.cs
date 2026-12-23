@@ -88,6 +88,8 @@ public sealed partial class MonsterSystem
         }
         // A necromancer placed with the map rises with his guard of the dead (see MonsterSystem.Necromancers.cs).
         if (def.Necro is { } necro) RaiseGuards(lair, necro);
+        // A warlord placed with the map rises with his first recruits (see MonsterSystem.Warlord.cs).
+        if (def.Warlord is { } warlord) StartWarlord(lair, warlord);
     }
 
     /// <summary>Once a second for a barrow not yet laid to rest: the rite said at it, and the sun on its dead.</summary>

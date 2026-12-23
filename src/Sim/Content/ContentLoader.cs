@@ -601,7 +601,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -832,6 +832,89 @@ public static class ContentLoader
                         o.Error("a necromancer's lair (\"necro\") raises the dead: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\" or keep a \"barrow\", \"totem\", \"pass\" or \"cave\"");
                 }
             }
+            WarlordDef? warlord = null;
+            (string Axe, string Shield, string Pike, string Bow)? bandIds = null;
+            string? warRelic = null;
+            if (e.TryGetProperty("warlord", out var wle))
+            {
+                var r = new Obj(_errors, unit.File, "warlord", $"{unit.Where}, lair, warlord", wle);
+                if (wle.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"first\": 600, \"band\": 6, \"recruits\": { \"axe\": \"marauder\", ... }, \"chiefs\": [ ... ] }");
+                else
+                {
+                    r.Keys("first", "rest", "muster", "band", "grow", "most", "flee", "escapes", "give", "prepared", "hardened", "bounty", "recruits", "relic", "chiefs");
+                    int band = r.Int("band", 0, 50, 6);
+                    int most = r.Int("most", 1, 60, 15);
+                    if (band > most) r.Error($"\"band\" is {band}, but the warband is at most {most} strong (\"most\")");
+                    var chiefs = new List<WarlordChief>();
+                    if (!wle.TryGetProperty("chiefs", out var ce) || ce.ValueKind != JsonValueKind.Array || ce.GetArrayLength() == 0)
+                        r.Error("needs \"chiefs\": a list of the warlords a map can have, each { \"name\", \"title\", \"prey\", \"taunts\" }");
+                    else
+                        foreach (var c in ce.EnumerateArray())
+                        {
+                            var co = new Obj(_errors, unit.File, "chief", $"{unit.Where}, lair, warlord, chiefs", c);
+                            if (c.ValueKind != JsonValueKind.Object)
+                            {
+                                co.Error("should be an object: { \"name\": \"...\", \"title\": \"...\", \"prey\": \"army\", \"taunts\": { ... } }");
+                                continue;
+                            }
+                            co.Keys("name", "title", "temper", "prey", "taunts");
+                            var taunts = new IReadOnlyList<string>[Enum.GetValues<WarlordMoment>().Length];
+                            for (int m = 0; m < taunts.Length; m++) taunts[m] = Array.Empty<string>();
+                            if (!c.TryGetProperty("taunts", out var te) || te.ValueKind != JsonValueKind.Object)
+                                co.Error("needs \"taunts\": { \"hunt\": [ ... ], \"flee\": [ ... ], \"escaped\", \"return\", \"cornered\", \"fallen\" }");
+                            else
+                                foreach (var moment in Enum.GetValues<WarlordMoment>())
+                                {
+                                    string key = moment.ToString().ToLowerInvariant();
+                                    var lines = new List<string>();
+                                    if (te.TryGetProperty(key, out var le) && le.ValueKind == JsonValueKind.Array)
+                                        foreach (var line in le.EnumerateArray())
+                                            if (line.ValueKind == JsonValueKind.String && line.GetString() is { Length: > 0 } text) lines.Add(text);
+                                    if (lines.Count == 0) co.Error($"\"taunts\" needs \"{key}\": a list of one or more lines he says");
+                                    taunts[(int)moment] = lines;
+                                }
+                            chiefs.Add(new WarlordChief
+                            {
+                                Name = co.Str("name", true) ?? "Warlord",
+                                Title = co.Str("title", false) ?? "",
+                                Temper = co.Str("temper", false) ?? "",
+                                Prey = co.Enum("prey", WarlordPrey.Army, true),
+                                Taunts = taunts,
+                            });
+                        }
+                    warlord = new WarlordDef
+                    {
+                        FirstTicks = r.Int("first", 0, 7200, 600) * Simulation.TicksPerSecond,
+                        RestTicks = r.Int("rest", 5, 3600, 180) * Simulation.TicksPerSecond,
+                        MusterTicks = r.Int("muster", 1, 3600, 30) * Simulation.TicksPerSecond,
+                        Band = band,
+                        Grow = r.Int("grow", 0, 50, 3),
+                        Most = most,
+                        Flee = r.Int("flee", 1, 99, 30),
+                        Escapes = r.Int("escapes", 0, 20, 3),
+                        GiveUpTicks = r.Int("give", 10, 3600, 300) * Simulation.TicksPerSecond,
+                        Prepared = r.Int("prepared", 0, 90, 35),
+                        Hardened = r.Int("hardened", 0, 30, 10),
+                        Bounty = r.Int("bounty", 0, 1000, 50),
+                        Chiefs = chiefs,
+                    };
+                    warRelic = r.Str("relic", false);
+                    if (!wle.TryGetProperty("recruits", out var rce) || rce.ValueKind != JsonValueKind.Object)
+                        r.Error("needs \"recruits\": { \"axe\": unit, \"shield\": unit, \"pike\": unit, \"bow\": unit }");
+                    else
+                    {
+                        var ro = new Obj(_errors, unit.File, "recruits", $"{unit.Where}, lair, warlord, recruits", rce);
+                        ro.Keys("axe", "shield", "pike", "bow");
+                        if (ro.Str("axe", true) is { } ax && ro.Str("shield", true) is { } sh && ro.Str("pike", true) is { } pk && ro.Str("bow", true) is { } bw)
+                            bandIds = (ax, sh, pk, bw);
+                    }
+                    if (biome == null) o.Error("a warlord's camp (\"warlord\") needs a \"biome\": only the lairs spread across the map are warlords'");
+                    if (pack != 1 || grow > 0) o.Error("a warlord's camp (\"warlord\") is the warlord alone: its \"pack\" is 1 and it does not \"grow\" (his warband musters instead), so killing him ends it");
+                    if (raid != null || rampage != null || sea != null || barrow != null || waylay != null || necro != null || roam > 0 || lurk || hunt > 0 || inPass || cave || spread > 0)
+                        o.Error("a warlord's camp (\"warlord\") hunts its rival: it does not \"raid\", \"rampage\", raid by \"sea\", \"roam\", \"lurk\", \"hunt\", \"spread\", \"waylay\", raise the dead (\"necro\") or keep a \"barrow\", \"pass\" or \"cave\"");
+                }
+            }
             var def = new LairDef
             {
                 Pack = pack,
@@ -861,7 +944,31 @@ public static class ContentLoader
                 Barrow = biome != null ? barrow : null,
                 Waylay = biome != null ? waylay : null,
                 Necro = biome != null ? necro : null,
+                Warlord = biome != null ? warlord : null,
             };
+            if (def.Warlord is { } warDef)
+                _resolve.Add(() =>
+                {
+                    if (bandIds is { } ids)
+                    {
+                        UnitDef? Recruit(string id)
+                        {
+                            if (!_db.TryGetUnit(id, out var ru)) o.Error($"a warlord's recruit is \"{id}\", which is not a unit");
+                            else if (ru.Role != UnitRole.Monster || ru.Lair != null) o.Error($"a warlord's recruit is \"{id}\": his warband are monsters with no \"lair\"");
+                            else return ru;
+                            return null;
+                        }
+                        warDef.Axe = Recruit(ids.Axe)!;
+                        warDef.Shield = Recruit(ids.Shield)!;
+                        warDef.Pike = Recruit(ids.Pike)!;
+                        warDef.Bow = Recruit(ids.Bow)!;
+                    }
+                    if (warRelic != null)
+                    {
+                        if (!_db.TryGetRelic(warRelic, out var rr)) o.Error($"a warlord's \"relic\" is \"{warRelic}\", which is not in relics.json");
+                        else warDef.Relic = rr;
+                    }
+                });
             if (def.Necro is { } necroDef && risenId != null)
                 _resolve.Add(() =>
                 {
@@ -3455,6 +3562,15 @@ public static class ContentLoader
                         h.Add(necroHash.Guards);
                         h.Add(necroHash.March);
                         h.Add(necroHash.Risen?.Index ?? -1);
+                    }
+                    if (lair.Warlord is { } war)
+                    {
+                        h.Add(war.FirstTicks); h.Add(war.RestTicks); h.Add(war.MusterTicks); h.Add(war.Band); h.Add(war.Grow);
+                        h.Add(war.Most); h.Add(war.Flee); h.Add(war.Escapes); h.Add(war.GiveUpTicks); h.Add(war.Prepared);
+                        h.Add(war.Hardened); h.Add(war.Bounty); h.Add(war.Chiefs.Count);
+                        foreach (var c in war.Chiefs) h.Add((int)c.Prey);
+                        h.Add(war.Axe?.Index ?? -1); h.Add(war.Shield?.Index ?? -1); h.Add(war.Pike?.Index ?? -1); h.Add(war.Bow?.Index ?? -1);
+                        h.Add(war.Relic?.Index ?? -1);
                     }
                     h.Add(lair.Prizes.Count);
                     foreach (var p in lair.Prizes)

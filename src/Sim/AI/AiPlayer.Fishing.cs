@@ -71,7 +71,8 @@ public sealed partial class AiPlayer
             // where the hut and its fishers would need a storehouse and guarding of their own.
             bool Seen(int bx, int bz) => sim.Vision.At(Player, bx, bz) != Sight.Unseen
                 && sim.Vision.At(Player, bx + def.SizeX - 1, bz + def.SizeZ - 1) != Sight.Unseen;
-            if (!sim.Automation.FindRoom(Player, def, hx, hz, Hard ? HardTownRadius : FishRadius, out int x, out int z, (bx, bz) => ShoreGround(sim, def, bx, bz) && Seen(bx, bz)))
+            if (!sim.Automation.FindRoom(Player, def, hx, hz, Hard ? HardTownRadius : FishRadius, out int x, out int z,
+                (bx, bz) => (!def.Shore || WaterBy(sim.World, bx, bz, bx + def.SizeX - 1, bz + def.SizeZ - 1)) && ShoreGround(sim, def, bx, bz) && Seen(bx, bz)))
             {
                 _fishLook = sim.Tick + FishLookTicks;
                 return;

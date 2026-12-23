@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy,
+        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -432,6 +432,33 @@ public static class LowPolyDens
             k.Blob(V(x, 0.8f, z), V(0.7f, 0.6f, 0.7f), Bone, sides: 6);
         BoneAt(k, V(6, 0.7f, 9), V(8.5f, 0.7f, 9.3f));
         BoneAt(k, V(-6, 0.7f, 3), V(-5.8f, 0.7f, 5.5f));
+    }
+
+    private static readonly Color WarRed = new(0.62f, 0.12f, 0.1f);
+
+    // The warlord's war camp: hide tents round a fire pit, a rack of spare weapons, the shields of beaten foes on stakes.
+    private static void Warlord(LowPolyKit k)
+    {
+        k.Tent(V(-19.5f, 0, -18.5f), V(-11.5f, 7f, -11.8f), Hide, WarRed, Dark);
+        k.Tent(V(11.5f, 0, -18.5f), V(19.5f, 7f, -11.8f), Hide, Leather, Dark);
+        k.Tent(V(-19.5f, 0, 10.5f), V(-12.5f, 5.6f, 17.5f), Hide, Leather, Dark);
+        k.Tent(V(12.5f, 0, 10.5f), V(19.5f, 5.6f, 17.5f), Hide, WarRed, Dark);
+        FirePit(k, V(-0.5f, 0, -15.5f));
+        // The weapon rack: two posts and a bar, axes and pikes leant on it.
+        k.Stick(V(6, 0, 14.5f), V(6, 6.5f, 14.5f), 0.4f, 0.35f, Wood, 5);
+        k.Stick(V(10.5f, 0, 14.5f), V(10.5f, 6.5f, 14.5f), 0.4f, 0.35f, Wood, 5);
+        k.Stick(V(5.6f, 5.8f, 14.5f), V(10.9f, 5.8f, 14.5f), 0.3f, 0.3f, Wood, 5);
+        k.Stick(V(7.2f, 0, 15.4f), V(7.2f, 9.5f, 14.6f), 0.2f, 0.2f, Wood, 4);
+        k.Blob(V(7.2f, 9.8f, 14.6f), V(0.3f, 0.8f, 0.3f), Gold, sides: 5);
+        k.Stick(V(9.3f, 0, 15.4f), V(9.3f, 8f, 14.6f), 0.2f, 0.2f, Wood, 4);
+        k.Blob(V(9.3f, 7.6f, 14.9f), V(0.2f, 0.9f, 0.9f), Dark, sides: 5);
+        // The shields of beaten foes on stakes along the way in.
+        foreach (var (x, z) in new[] { (-8f, 12.5f), (-4f, 16.5f), (3f, 17f) })
+        {
+            k.Stick(V(x, 0, z), V(x, 4.6f, z), 0.25f, 0.2f, Wood, 4);
+            k.Blob(V(x, 4f, z + 0.4f), V(1.2f, 1.2f, 0.25f), Leather, sides: 8);
+        }
+        k.Plate(V(-10.5f, 0, -0.5f), 2.4f, 2.4f, 0.3f, Mud, 7);
     }
 
     private static void Barrow(LowPolyKit k)

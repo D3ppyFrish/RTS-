@@ -811,7 +811,7 @@
     "speed": 4, "hp": 70, "model": "risen_dead", "damage": 7, "attackTime": 1.5, "range": 1.5, "sight": 9,
     "attack": "slash", "bleeds": false, "undead": true },
 
-  // Harpies: the first flyers (see "flies"; UnitMovement.Flight.cs). An eyrie of four on the highest ground of the hills
+  // Harpies: the first flyers (see "flies"; UnitMovement.Flight.cs). An eyrie of three on the highest ground of the hills
   // ("perch"), round a nest of sticks and bones that takes in a new harpy every "grow" seconds while it stands. They fly
   // "height" blocks over the ground, over walls, water and cliffs, out of reach of anyone fighting on foot, and dive to
   // strike, staying down "low" tenths of a second after each blow. They go for workers, carts and stragglers before
@@ -827,5 +827,69 @@
       "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
       "grow": 45, "growTo": 6, "perch": true,
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
-      "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } }
+      "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
+
+  // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
+  // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
+  // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"
+  // percent he runs for his camp; each time he gets home ("escapes" times at most, and only while the camp stands) he is
+  // "hardened" percent harder to hurt, his warband grows "grow" more and is ready for the kind of troops that hurt it most
+  // ("prepared": that much less from them, and his recruits are the ones trained against them), and he is worth "bounty"
+  // percent more. Knock the camp down and he has nowhere to run. Each map's warlord is one of the "chiefs", picked by the
+  // map's seed: his name, his temper, what he hunts ("prey": stragglers, army or town) and what he says. "{foe}" in a line
+  // is the troops his warband is ready for.
+  { "id": "warlord", "name": "Warlord", "role": "monster",
+    "description": "A raider chief in black iron and a red cloak, with a horned helm, a great cleaver and a war banner on his back, who keeps a war camp out in the grassland. He gathers a warband, picks a rival and hunts them. Beat him and he runs for his camp, and comes back with more raiders trained against whatever beat him. Catch him before he gets home, or knock his camp down so he has nowhere to run, and kill him for a bounty that grows each time he got away.",
+    "speed": 5.5, "hp": 1100, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
+    "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "fear": 6,
+    "lair": { "lore": "The warlord goes down at last, and his banner with him. His war camp is a ring of hide tents round a fire, and in the biggest of them is everything his warband took: coin, iron, and the trophies of every fight he ran from. His war-crown rolls in the dust where he fell.",
+      "pack": 1, "guard": 12, "leash": 18, "reward": { "gold": 300, "iron": 120, "food": 150 }, "biome": "grassland", "count": 1,
+      "totem": "war_camp",
+      "warlord": { "first": 600, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
+        "give": 300, "prepared": 35, "hardened": 10, "bounty": 50, "relic": "warlord_crown",
+        "recruits": { "axe": "marauder", "shield": "marauder_shield", "pike": "marauder_pike", "bow": "marauder_bow" },
+        "chiefs": [
+          { "name": "Skarn Ashmantle", "title": "the Grinning", "temper": "cunning", "prey": "stragglers",
+            "taunts": {
+              "hunt": [ "I've smelled your woodcutters from three valleys off. Keep them close.", "Your lands are wide and your people walk alone. Good." ],
+              "flee": [ "Ha! A scratch. We'll dance again.", "Not today, little lord!" ],
+              "escaped": [ "You almost had me. Almost. I'll remember the {foe} who bled me." ],
+              "return": [ "I've brought friends who know all about your {foe}.", "Back again, and this time my lads are ready for your {foe}." ],
+              "cornered": [ "No hole left to crawl into? Then come and finish it!" ],
+              "fallen": [ "Heh. You hunted better than I did." ] } },
+          { "name": "Vothra Ironbrow", "title": "the Unbowed", "temper": "proud", "prey": "army",
+            "taunts": {
+              "hunt": [ "Send me your best. I will break them in the open.", "Your soldiers hide behind walls. Come out and face me!" ],
+              "flee": [ "Fall back! This field is not worth my death.", "Enough! Back to the camp!" ],
+              "escaped": [ "You won the day, not the war. Remember my name." ],
+              "return": [ "I have studied your {foe}. My warband has an answer for them now." ],
+              "cornered": [ "Then I stand here. Let them sing of how I fell!" ],
+              "fallen": [ "A worthy end. Ironbrow bows to no one, but to you, perhaps." ] } },
+          { "name": "Hesk Blackhollow", "title": "Breaker of Gates", "temper": "brutal", "prey": "town",
+            "taunts": {
+              "hunt": [ "I'll warm my hands at your storehouse fire.", "Your gates are made of sticks. I've broken stronger." ],
+              "flee": [ "Back to camp! We'll burn it all next time!" ],
+              "escaped": [ "I'll lick my wounds. Then I'll lick your town clean." ],
+              "return": [ "Your {foe} won't save your granary this time." ],
+              "cornered": [ "Nowhere to run? Good. I never liked running." ],
+              "fallen": [ "The fires... go out..." ] } } ] } } },
+  // The warlord's warband (see "warlord" above): raiders he musters at his war camp. The plain marauders first; once he has
+  // been beaten, the ones he trains against what beat him: shield-bearers for bowmen and casters, pikemen for riders and
+  // bowmen for foot soldiers. Each of those strikes its own kind of foe 40% harder (MonsterSystem.WarbandEdge).
+  { "id": "marauder", "name": "Marauder", "role": "monster",
+    "description": "One of a warlord's raiders: rust-red rags over hide armour, a horned cap and a broad axe. They gather at his war camp and follow him on the hunt.",
+    "speed": 5.5, "hp": 110, "model": "marauder", "damage": 11, "attackTime": 1.1, "range": 1.5, "sight": 11,
+    "attack": "slash", "armor": { "head": 1, "torso": 1 } },
+  { "id": "marauder_shield", "name": "Marauder shield-bearer", "role": "monster",
+    "description": "A warlord's raider behind a great round shield of hide on wood, trained after his warband was shot to pieces: arrows and bolts mostly thud into the shield, and his band takes far less from bowmen and casters. He strikes bowmen and casters harder.",
+    "speed": 5, "hp": 130, "model": "marauder_shield", "damage": 8, "attackTime": 1.2, "range": 1.5, "sight": 11,
+    "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 1 }, "shield": 50 },
+  { "id": "marauder_pike", "name": "Marauder pikeman", "role": "monster",
+    "description": "A warlord's raider with a long iron-headed pike, trained after riders broke his warband: he strikes riders from beyond their reach and hard, and his band takes far less from them.",
+    "speed": 5, "hp": 100, "model": "marauder_pike", "damage": 13, "attackTime": 1.3, "range": 2.75, "sight": 11,
+    "attack": "pierce", "armor": { "head": 1, "torso": 1 } },
+  { "id": "marauder_bow", "name": "Marauder bowman", "role": "monster",
+    "description": "A warlord's raider with a horn bow, trained after foot soldiers cut his warband down: he shoots them as they come, and his band takes far less from them.",
+    "speed": 5.5, "hp": 80, "model": "marauder_bow", "damage": 9, "attackTime": 1.6, "range": 9, "sight": 12,
+    "attack": "pierce", "armor": { "torso": 1 } }
 ]

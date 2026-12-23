@@ -232,10 +232,18 @@ public sealed partial class AiPlayer
     /// </summary>
     public void Think(Simulation sim, Action<Command> issue)
     {
+        BeginThink();
+        ThinkParts(sim, issue);
+        EndThink(sim.Tick);
+    }
+
+    private void ThinkParts(Simulation sim, Action<Command> issue)
+    {
         if (sim.Match.Players.Count > 0 && !sim.Match.InPlay(Player)) return;
         if (sim.Match.Over) return;
         var hall = sim.Economy.TownHall(Player);
         if (hall == null) return;
+        long t = Clock(); // for Timings (AiPlayer.Timings.cs)
         var raw = issue;
         if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
         for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p);
@@ -253,19 +261,28 @@ public sealed partial class AiPlayer
         }
         if (Smart) SeeItems(sim); // dropped items lying where it sees (AiPlayer.Items.cs)
         if (Smart && sim.Bands.Bands.Count > 0) SeeBands(sim); // lost bands' camps it sees (AiPlayer.Bands.cs)
+        Lap("see", ref t);
         long tick = sim.Tick;
         // Players look on different ticks, so that two of them do not both work on the same tick.
-        if ((tick + Player * 7) % EconomyTicks == 0) Economy(sim, hall, issue);
-        if (Smart && (tick + Player * 7) % EconomyTicks == 0) Prospect(sim, issue);
-        if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Charcoal(sim, issue); // burnt stumps dug for charcoal (AiPlayer.Charcoal.cs)
-        if (Skilled && (tick + Player * 7) % EconomyTicks == 0) Herbs(sim, issue); // herbs for its healers (AiPlayer.Herbs.cs)
+        if ((tick + Player * 7) % EconomyTicks == 0)
+        {
+            Economy(sim, hall, issue);
+            Lap("economy", ref t);
+            if (Smart) Prospect(sim, issue);
+            if (Skilled) Charcoal(sim, issue); // burnt stumps dug for charcoal (AiPlayer.Charcoal.cs)
+            if (Skilled) Herbs(sim, issue); // herbs for its healers (AiPlayer.Herbs.cs)
+            Lap("prospect, charcoal, herbs", ref t);
+        }
         if ((tick + Player * 3) % ArmyTicks == 0)
         {
             if (Smart) Fell(sim, issue);
+            Lap("fell", ref t);
             if (Skilled) Kindle(sim, hall, issue);
+            Lap("kindle", ref t);
             if (Smart) Raid(sim, raw);
             if (Smart) Sabotage(sim, raw);
             if (Smart) CutRoads(sim, raw); // Clan Kage's cutters tearing up rival roads (AiPlayer.CutRoads.cs)
+            Lap("raid, sabotage, cut roads", ref t);
             Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
@@ -278,13 +295,16 @@ public sealed partial class AiPlayer
             CaveIns(sim, issue); // the Dwarves' sappers bringing roofs down on rival units underground (AiPlayer.CaveIn.cs)
             FairyPaths(sim, hall, issue); // the Fey's soldiers home through their fairy rings (AiPlayer.FairyPaths.cs)
             Bloom(sim, issue);
+            Lap("faction skills", ref t);
             if (Hard) HardArmy(sim, hall, issue);
             else if (Smart) SmartArmy(sim, hall, issue);
             else Army(sim, hall, issue);
+            Lap("army", ref t);
         }
         if (Smart) Dams(sim, hall, issue);
         if (Smart && (tick + Player * 3) % ArmyTicks == 0) LeaveScar(sim, issue);
         if (Skilled && (tick + Player * 3) % WallCheckTicks == 0) LowerIdleWalls(sim, issue);
+        Lap("dams, scar, walls", ref t);
     }
 
     // --- Truces ------------------------------------------------------------------------------------
@@ -586,6 +606,7 @@ public sealed partial class AiPlayer
         long bestD = long.MaxValue;
         (x, y, z) = (-1, -1, -1);
         var rings = sim.Economy.NatureRings(Player); // the Fey leave their fairy rings' trees standing
+        Array.Clear(_trunkChunks); // the chunks' trunks as they are now (TrunksIn)
         for (int r = 0; r <= WoodReach && bestD == long.MaxValue; r++)
         {
             for (int dz = -r; dz <= r; dz++)
@@ -600,7 +621,7 @@ public sealed partial class AiPlayer
                     long d = (long)dx * dx + (long)dz * dz;
                     if (d >= bestD) continue;
                     if (Smart && vision.At(Player, cx, cz) == Sight.Unseen) continue; // only trees it has seen
-                    if (!TrunkBase(w, cx, cz, out int ty)) continue;
+                    if (!TrunksIn(w, cx, cz) || !TrunkBase(w, cx, cz, out int ty)) continue;
                     if (rings.Count > 0 && EconomySystem.Spared(rings, cx, cz)) continue;
                     if (enemy is { } e && Dist2(cx, cz, e.X, e.Z) <= d) continue;
                     if (NearLair(sim, cx, cz) || NearBadForest(cx, cz) || KeepsOff(sim, cx, cz)) continue;
@@ -615,6 +636,25 @@ public sealed partial class AiPlayer
         if (bestD == long.MaxValue) return false;
         _forest = (x, y, z);
         return true;
+    }
+
+    // By column of chunks, for TrunksIn: 0 not yet known, 1 a trunk in it, -1 none. Cleared for every search.
+    private sbyte[] _trunkChunks = Array.Empty<sbyte>();
+
+    /// <summary>
+    /// False only if the column of chunks holding column (x, z) has no block of a tree's trunk in it at all, read from
+    /// the block counts by column of chunks (a shortcut: <see cref="TrunkBase"/> finds no tree there either). Late on,
+    /// with the woods near its town cut down, the search for a tree to cut went out to <see cref="WoodReach"/> through
+    /// bare ground every few seconds.
+    /// </summary>
+    private bool TrunksIn(VoxelWorld w, int x, int z)
+    {
+        int cx = x >> 4, cz = z >> 4, k = cz * w.ChunksX + cx;
+        if (_trunkChunks.Length != w.ChunksX * w.ChunksZ) _trunkChunks = new sbyte[w.ChunksX * w.ChunksZ];
+        if (_trunkChunks[k] == 0)
+            _trunkChunks[k] = (sbyte)(w.CountInColumn(cx, cz, BlockType.Wood) + w.CountInColumn(cx, cz, BlockType.PineWood)
+                + w.CountInColumn(cx, cz, BlockType.BirchWood) + w.CountInColumn(cx, cz, BlockType.MushroomStem) > 0 ? 1 : -1);
+        return _trunkChunks[k] > 0;
     }
 
     /// <summary>The level of the base of a tree trunk in the column, if there is a tree there.</summary>

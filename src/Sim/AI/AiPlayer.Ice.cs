@@ -43,8 +43,9 @@ public sealed partial class AiPlayer
     private IceCrossing? _ice;
     private int _iceChecks;
     private long _iceNext;
-    private int[]? _iceFromWave, _iceFromGoal;
-    private readonly List<int> _iceQueue = new();
+    private readonly StepMap _iceFromWave = new(), _iceFromGoal = new();
+    // The nodes within reach of a near bank, for an ice crossing or a bridge (see Steps).
+    private readonly List<int> _nearBanks = new();
     private readonly List<(int X, int Z, int Y, bool Room)> _icePlan = new();
 
     /// <summary>True while a wave of its own is crossing the water on ice (gathering, freezing or walking over).</summary>
@@ -284,10 +285,8 @@ public sealed partial class AiPlayer
         }
         if (ends.Count == 0) return null;
 
-        _iceFromWave = Steps(sim, new List<int> { start }, _iceFromWave);
-        _iceFromGoal = Steps(sim, ends, _iceFromGoal);
-        var fromWave = _iceFromWave;
-        var fromGoal = _iceFromGoal;
+        // From the wave, only as far as it looks for a near bank (and on to the goal, for the way by land).
+        var fromWave = Steps(sim, new List<int> { start }, _iceFromWave, IceSearch, ends, _nearBanks);
         int land = int.MaxValue;
         for (int dz = -2; dz <= 2; dz++)
         for (int dx = -2; dx <= 2; dx++)
@@ -304,9 +303,11 @@ public sealed partial class AiPlayer
 
         // Shortest whole way first; between ways as short (diagonal steps count as one), the straightest.
         int best = land == int.MaxValue ? int.MaxValue : land - IceSaves;
+        // From the goal, only as far as a way over the ice could still beat the way by land.
+        var fromGoal = Steps(sim, ends, _iceFromGoal, best);
         long bestStraight = long.MaxValue;
         (int, int, int, int)? plan = null;
-        for (int a = 0; a < fromWave.Length; a++)
+        foreach (int a in _nearBanks)
         {
             int da = fromWave[a];
             if (da < 0 || da > IceSearch || da > best) continue;
@@ -357,29 +358,68 @@ public sealed partial class AiPlayer
         return (x, z);
     }
 
-    /// <summary>Steps on the walk graph from the nearest of the nodes to every node it can walk to (-1 where it cannot).</summary>
-    private int[] Steps(Simulation sim, List<int> from, int[]? into)
+    /// <summary>A count of steps on the walk graph for every node (-1 for none), and the nodes the walk reached, in order.</summary>
+    private sealed class StepMap
+    {
+        public int[] Steps = Array.Empty<int>();
+        public readonly List<int> Done = new();
+    }
+
+    /// <summary>
+    /// Steps on the walk graph from the nearest of the nodes to every node it can walk to (-1 where it cannot). With
+    /// <paramref name="within"/> it stops once every node that many steps or fewer away has its count and, given
+    /// <paramref name="untilAny"/>, one of those nodes has its count too (the nearest of them its true count): nodes
+    /// further on may be left at -1. A whole-map walk was most of the time a bridge or an ice crossing took to plan.
+    /// <paramref name="near"/>, if given, gets the nodes within <paramref name="within"/> steps, in node order.
+    /// </summary>
+    private int[] Steps(Simulation sim, List<int> from, StepMap map, int within = int.MaxValue, List<int>? untilAny = null,
+        List<int>? near = null)
     {
         var g = sim.Walkable;
-        if (into == null || into.Length != g.NodeCount) into = new int[g.NodeCount];
-        Array.Fill(into, -1);
-        _iceQueue.Clear();
+        var queue = map.Done;
+        if (map.Steps.Length != g.NodeCount)
+        {
+            map.Steps = new int[g.NodeCount];
+            Array.Fill(map.Steps, -1);
+        }
+        else foreach (int n in queue) map.Steps[n] = -1; // only the nodes the last walk reached have a count
+        queue.Clear();
+        var into = map.Steps;
         foreach (int n in from)
             if (into[n] < 0)
             {
                 into[n] = 0;
-                _iceQueue.Add(n);
+                queue.Add(n);
             }
-        for (int head = 0; head < _iceQueue.Count; head++)
+        bool reached = untilAny == null;
+        int head = 0;
+        for (; head < queue.Count; head++)
         {
-            int n = _iceQueue[head];
+            int n = queue[head];
+            if (into[n] > within)
+            {
+                if (!reached)
+                    foreach (int e in untilAny!)
+                        if (into[e] >= 0) { reached = true; break; }
+                if (reached) break;
+            }
             for (int d = 0; d < WalkGraph.Dirs.Length; d++)
             {
                 int m = g.Step(n, d);
                 if (m < 0 || into[m] >= 0) continue;
                 into[m] = into[n] + 1;
-                _iceQueue.Add(m);
+                queue.Add(m);
             }
+        }
+        if (near != null)
+        {
+            near.Clear();
+            foreach (int n in queue)
+            {
+                if (into[n] > within) break; // the queue is in order of steps
+                near.Add(n);
+            }
+            near.Sort();
         }
         return into;
     }

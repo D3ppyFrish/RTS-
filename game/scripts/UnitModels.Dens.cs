@@ -208,6 +208,18 @@ public static partial class UnitModels
         // it, and the wreckage of the towns it walked through: a cart wheel, a bell, shields and spilled gold.
         // A necromancer: a ring of old grave-stones leaning every way on the swamp's mud, a black altar slab in the middle
         // with green candles burning at its corners, a dead tree hung with bones, and skulls set out along the way in.
+        // The warlord: a ring of hide tents round a fire pit, a rack of spare axes and pikes, and the shields of beaten foes
+        // stuck on stakes along the way in.
+        "warlord" => new Builder()
+            .Box(-19, 0, -18, -12, 6, -12, Hide).Box(-18, 7, -17, -13, 7, -13, Leather)               // the tents
+            .Box(12, 0, -18, 19, 6, -12, Hide).Box(13, 7, -17, 18, 7, -13, Leather)
+            .Box(-19, 0, 11, -13, 5, 17, Hide).Box(13, 0, 11, 19, 5, 17, Hide)
+            .Box(-2, 0, -17, 1, 0, -14, DarkRock).Box(-1, 1, -16, 0, 1, -15, Fire)                    // the fire pit
+            .Box(6, 0, 14, 10, 0, 14, Wood).Box(6, 1, 14, 6, 6, 14, Wood).Box(10, 1, 14, 10, 6, 14, Wood) // the weapon rack
+            .Box(7, 2, 14, 7, 8, 14, Wood).Box(9, 2, 14, 9, 9, 14, Wood).Box(7, 8, 15, 7, 9, 15, Iron).Box(9, 9, 15, 9, 10, 15, Iron)
+            .Box(-8, 0, 12, -8, 4, 12, Wood).Box(-9, 3, 13, -7, 5, 13, Iron)                          // shields on stakes
+            .Box(-4, 0, 16, -4, 4, 16, Wood).Box(-5, 3, 17, -3, 5, 17, Leather)
+            .Box(-12, 0, -2, -9, 0, 1, Mud),
         "necromancer" => new Builder()
             .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-7, 0, -6, 6, 0, 6, MudWet)
             .Box(-3, 1, -2, 2, 2, 1, Dark).Box(-4, 3, -3, 3, 3, 2, Dark)                       // the altar slab

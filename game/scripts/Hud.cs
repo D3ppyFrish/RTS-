@@ -4724,6 +4724,7 @@ public partial class Hud : CanvasLayer
                     };
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Barrow is { } b && l.Rite > 0 && l.Pack.Contains(u.Id[i])) is { } rite)
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
+            if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
                 heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
                 {
@@ -5430,6 +5431,26 @@ public partial class Hud : CanvasLayer
 
     private static string Plural(string name) =>
         name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name + "s";
+
+    /// <summary>The unit panel's words for a warlord or one of his warband: who he is, whom he hunts, and what he has learned.</summary>
+    private string WarlordText(Rts.Sim.Units.Lair camp, int i)
+    {
+        var chief = Rts.Sim.Units.MonsterSystem.ChiefOf(camp);
+        string name = chief?.FullName ?? "the warlord";
+        if (!_sim.Monsters.IsWarlord(i)) return $" (of {chief?.Name ?? "the warlord"}'s warband)";
+        string doing = camp.Warlord switch
+        {
+            Rts.Sim.Units.WarlordState.Hunting => camp.LastStand ? "making his last stand" : $"hunting {(camp.Rival == PlayerControl.LocalPlayer ? "you" : PlayerName(camp.Rival))}",
+            Rts.Sim.Units.WarlordState.Fleeing => "running for his camp",
+            Rts.Sim.Units.WarlordState.Returning => "going home to his camp",
+            _ => _sim.Monsters.TotemDown(camp) ? "at his burnt camp" : "mustering his warband",
+        };
+        string text = $" ({name}{(chief is { Temper.Length: > 0 } ? $", {chief.Temper}" : "")}; {doing}; {camp.Band.Count} in his warband";
+        if (camp.Escapes > 0) text += $"; got away {(camp.Escapes == 1 ? "once" : camp.Escapes == 2 ? "twice" : $"{camp.Escapes} times")}";
+        if (camp.Prepared != Rts.Sim.Units.WarbandFoe.None) text += $"; ready for {Rts.Sim.Units.MonsterSystem.FoeWords(camp.Prepared)}";
+        if (!_sim.Monsters.CanFlee(camp)) text += "; nowhere left to run";
+        return text + ")";
+    }
 
     private static string PlayerName(int owner) =>
         owner == PlayerControl.LocalPlayer ? "you" : owner == Simulation.WildPlayer ? "wild" : $"player {owner + 1}";
