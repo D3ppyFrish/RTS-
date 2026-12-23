@@ -80,7 +80,7 @@ small boats can cross the land by water while the deep-draft ships go round, gra
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
-each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`). A bigger map gets more features, not just bigger ones (issue #67,
+each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`), and last the quest givers (`QuestSystem.Place`, 3 for each 512×512 blocks), each with a quest from `data/quests.json`. A bigger map gets more features, not just bigger ones (issue #67,
 `RegionGenerator.FeatureSets`): one more, smaller hill range (with its own cavern, crawler nests and lava) in
 the swamp's half and one more swamp in the hills' half for each further 512×512 blocks of land, so the 768
 map has two of each. `RegionMap.Caverns` and `RegionMap.Ruins` list where they are. Each
@@ -171,7 +171,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens and achievements in their own files)
+(with relics, ruin finds, lost bands, omens, quests and achievements in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and
@@ -557,7 +557,22 @@ Some kinds of building have a sculpted model in place of their blocks (`Building
 `python3 scripts/restyle/buildings.py [NAME ...]` after `pip install bpy`): the house (a storybook cottage, its
 thatch laid in rows of reed bundles), the barracks (a log hall under slates, a shield and crossed swords over the door), the town
 hall (stone below, half-timbering above, a clock and bell tower with a spire) and the storehouse (a plank barn with
-a hoist). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
+a hoist); then the rest of the common buildings in the same style: the large house, manor, market, smelter (its
+furnace mouth always glowing: A 160), sawmill, mason's yard, hunter's and forester's lodges, fishing hut, quarry,
+mine, siege workshop, field hospital, listening post, dock, great hall, warehouse, great barracks, castle keep,
+shrine, sanctum, foundry and crystal lens; the Orcs' wolf lodge, the boar pen and the crab pots; and the great works:
+the Hall of Legends (a columned hall under a gilded dome), the Beast Throne (a hide longhouse, a throne of tusks),
+the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrine of the Moonless Night (a pagoda
+behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
+eggs) and the Hollow Hill (a grassy hill with a round door). The Queen's Chamber keeps its hive earth. A chimney
+stands at the back corner, where the smoke rises. A faction can have its own model of a kind (`ID.FACTION.msh.gz`,
+drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). Every faction but the
+Settlers and the Deepfolk has its own house, town hall, barracks and storehouse (`FACTION_STYLES` in the script): the
+Orcs' log longhouses under hides with tusks and totems, the Dwarves' granite halls with stepped stone roofs and rune-lit
+lintels, Clan Kage's dark wood houses with lacquered posts, paper screens and pagoda roofs, the Elves' homes of living
+wood under leaves (the hall a hollow tree), the Reptilians' mud and reed huts on stilts (the hall a ribbed mud dome) and
+the Fey's toadstools. A great work keeps its model
+with blocks knocked out (it stands in the deep caves, where a few of its blocks often go). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
 shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
 `BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
 down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.

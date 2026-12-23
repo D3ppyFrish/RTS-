@@ -174,7 +174,7 @@ public class ShadowedWildsTests
         sim.SpawnLairs();
         sim.SpawnCities();
         var stalker = sim.Content.Unit("shade_stalker");
-        var dens = sim.Monsters.Lairs.Where(l => l.Monster == stalker).ToList();
+        var dens = sim.Monsters.Lairs.Where(l => l.Monster == stalker && !sim.Quests.IsGuardDen(l)).ToList(); // a quest's guards are not the wilds' own
         int want = (int)(stalker.Lair!.Count * (long)sim.World.SizeX * sim.World.SizeZ / (512L * 512L));
         Assert.Equal(want, dens.Count);
         foreach (var den in dens)

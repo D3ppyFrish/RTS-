@@ -112,6 +112,14 @@ public sealed class Army
     /// </summary>
     public bool Keep { get; internal set; }
     internal readonly List<ArmyKind> Kinds = new();
+    /// <summary>
+    /// Trains counters (see <c>ArmySystem.Counter.cs</c>, <see cref="ArmyCounterCommand"/>): its losses are trained again as
+    /// the kind that best beats the enemies its player has seen, rather than in kind. Off unless the player turns it on.
+    /// </summary>
+    public bool Counters { get; internal set; }
+    /// <summary>The kind (unit definition index) it last trained as a counter, or -1; and the enemy role it was against.</summary>
+    public int CounterDef { get; internal set; } = -1;
+    public UnitRole CounterFoe { get; internal set; }
 
     /// <summary>
     /// What a kept army is kept at: how many soldiers of each kind (unit definition index), in ascending order of kind.
@@ -203,6 +211,19 @@ public sealed class Army
     public int SideZ { get; internal set; }
     /// <summary>The army of its host it is marching to help (army id), or 0.</summary>
     public int HelpFor { get; internal set; }
+
+    /// <summary>
+    /// The army's battle plan (see <c>ArmySystem.Plans.cs</c>): which ready-made plan its rules are, Custom for rules the player
+    /// put together or changed, or None for no plan (it reads the battle and adapts on its own).
+    /// </summary>
+    public BattlePlan Plan { get; internal set; }
+    internal readonly List<BattleRule> Rules = new();
+    /// <summary>The rules of its battle plan, in the order it looks at them; empty with no plan.</summary>
+    public IReadOnlyList<BattleRule> PlanRules => Rules;
+    /// <summary>The rule of its plan it acts on now (index into <see cref="PlanRules"/>), or -1.</summary>
+    public int Acting { get; internal set; } = -1;
+    /// <summary>Where the enemy round it stood at its plan's last look (column X, Z): what a hold or a chase faces.</summary>
+    internal int FaceX, FaceZ;
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -455,6 +476,7 @@ public sealed partial class ArmySystem
     private void Resume(Army a)
     {
         a.State = ArmyState.Advancing;
+        a.Acting = -1;
         a.RegroupUntil = 0;
         a.Fresh = true;
         a.Peak = Strength(a).Full;
@@ -476,6 +498,7 @@ public sealed partial class ArmySystem
     {
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
+        StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         long tick = _sim.Tick;
         for (int k = 0; k < _armies.Count; k++)
         {
@@ -549,8 +572,9 @@ public sealed partial class ArmySystem
                 GoHome(a, fit);
                 return;
             }
-            // Reading the battle: outmatched or losing where it stands, it falls back to regroup (ArmySystem.Sense.cs).
-            if (ReadBattle(a, fit)) return;
+            // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
+            // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
+            if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
         }
         else if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
         {
@@ -630,6 +654,9 @@ public sealed partial class ArmySystem
         if (join.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(join), a.PosX, a.PosZ));
         // The siege plan looks every second, busy soldiers or not (ArmySystem.Siege.cs).
         if (braced) return;
+        // The rule of its plan it acts on may hold it where it is, or send it after the enemy that runs (ArmySystem.Plans.cs).
+        if (ActingRule(a) is { Do: BattleDo.Chase }) Chase(a, body);
+        if (PlanHolds(a)) return;
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
         if (GoHelp(a, body) || Gather(a, body)) return;
         if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege) Pursue(a, body);
@@ -1238,13 +1265,16 @@ public sealed partial class ArmySystem
             Mix(a.Siege ? 1 : 0); Mix((int)a.Step); Mix(a.Breach); Mix(a.Tower); Mix(a.LadderX); Mix(a.LadderZ); Mix(a.LadderAt); Mix(a.LaddersRaised); Mix(a.PourUntil);
             Mix(a.Adapts ? 1 : 0); Mix((int)a.Tactics); Mix(a.BigFoe); Mix(a.BraceX); Mix(a.BraceZ); Mix(a.WallsUp ? 1 : 0);
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
+            Mix((int)a.Plan); Mix(a.Acting); Mix(a.FaceX); Mix(a.FaceZ); Mix(a.Rules.Count);
+            foreach (var r in a.Rules) Mix((int)r.When << 8 | (int)r.Do);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
-            Mix(a.Keep ? 1 : 0);
+            Mix(a.Keep ? 1 : 0); Mix(a.Counters ? 1 : 0); Mix(a.CounterDef); Mix((int)a.CounterFoe);
             Mix(a.Kinds.Count);
             foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
         }
         MixHosts(Mix);
+        MixSightings(Mix);
         return h;
     }
 }

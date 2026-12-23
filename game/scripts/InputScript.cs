@@ -240,6 +240,20 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilacting":
+            {
+                // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && Rts.Sim.Units.ArmySystem.ActingRule(a) != null) return true;
+                    return false;
+                };
+                _untilWhat = "an army of yours to act on a rule of its plan";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;

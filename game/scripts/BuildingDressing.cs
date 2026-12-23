@@ -61,10 +61,10 @@ public partial class BuildingDressing : Node3D
         {
             bool site = b.State == BuildingState.Site && b.Placed > 0;
             if (!b.Active && !site) continue;
-            if (b.Look != BuildingLook.Standard) continue;
+            if (b.Look != BuildingLook.Standard && !ReferenceEquals(b.Shape, b.Def)) continue; // a hive mound's look, but for a mound already
             if (!_fog.HasSeen(b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2) || _fog.Hidden(b)) continue;
             _seen.Add(b.Id);
-            bool modelled = !site && BuildingModels.Shows(b);
+            bool modelled = !site && BuildingModels.Shows(_sim, b);
             long key = KeyOf(b, site) * 3 + (modelled ? 1 : 0);
             if (!_dressed.TryGetValue(b.Id, out var d)) _dressed[b.Id] = d = new Dressed { Key = key - 1 };
             if (d.Key != key)
@@ -114,7 +114,7 @@ public partial class BuildingDressing : Node3D
         var kit = new DressingKit();
         var at = new Place(_fog.World, b, kit);
         if (site) Scaffold(at, b);
-        else if (modelled) BuildingModels.Draw(kit, b.Def.Id, at.Team);
+        else if (modelled) BuildingModels.Draw(kit, _sim, b, at.Team);
         else Dress(at, b.Def.Id);
         if (kit.Out.Count == 0) return;
         var mesh = LowPolyPieces.ToMesh(kit.Out, new LowPolyMesher.Triangles(), _material);

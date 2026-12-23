@@ -65,8 +65,14 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
+    // Battle plans (ArmySystem.Plans.cs): the ready-made plans, and the rule rows of the plan being edited.
+    private readonly List<(Button Button, BattlePlan Plan)> _armyPlanButtons = new();
+    private readonly List<(HBoxContainer Row, Button When, Button Do)> _armyRuleRows = new();
+    private Button _armyPlanEditButton = null!, _armyRuleAddButton = null!;
+    private VBoxContainer _armyRules = null!;
+    private bool _editingPlan;
     private readonly List<(Button Button, GovernorFocus Focus)> _governorButtons = new();
     private readonly List<(Button Button, GovernorMode Mode)> _governorModeButtons = new();
     private HBoxContainer _governorFocusRow = null!;
@@ -89,6 +95,9 @@ public partial class Hud : CanvasLayer
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
+    private Button _questButton = null!;
+    private Button _questsButton = null!;
+    private int _nextQuest;
     private Button _bloomButton = null!;
     private Button _earthWallButton = null!;
     private Button _chasmButton = null!;
@@ -548,6 +557,20 @@ public partial class Hud : CanvasLayer
             _nextSite = (_nextSite + 1) % n;
         };
         under.AddChild(_sitesButton);
+
+        _questsButton = MakeButton("");
+        _questsButton.Name = "quests_button";
+        _questsButton.ToggleMode = false;
+        _questsButton.Icon = UiIcons.Get("quest");
+        _questsButton.Visible = false;
+        _questsButton.Pressed += () =>
+        {
+            var mine = MyQuests();
+            if (mine.Count == 0) return;
+            _control.FocusQuest(mine[_nextQuest % mine.Count]);
+            _nextQuest = (_nextQuest + 1) % mine.Count;
+        };
+        under.AddChild(_questsButton);
 
         _greatWorkButton = MakeButton("");
         _greatWorkButton.Name = "great_work_button";
@@ -1406,6 +1429,14 @@ public partial class Hud : CanvasLayer
         _bandButton.Pressed += () => _control.WelcomeBand();
         column.AddChild(_bandButton);
 
+        _questButton = MakeToolButton("Hear the quest");
+        _questButton.Name = "quest_hear";
+        _questButton.Icon = UiIcons.Get("quest");
+        _questButton.ToggleMode = false;
+        _questButton.Visible = false;
+        _questButton.Pressed += () => _control.HearQuest();
+        column.AddChild(_questButton);
+
         _sluiceButton = MakeToolButton("Open the sluice");
         _sluiceButton.Name = "dam_sluice";
         _sluiceButton.Icon = UiIcons.Get("dam");
@@ -2008,6 +2039,14 @@ public partial class Hud : CanvasLayer
                                       "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
         _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
         setup.AddChild(_armyKeepButton);
+        _armyCounterButton = MakeToolButton("Counter");
+        _armyCounterButton.Name = "army_counter";
+        _armyCounterButton.CustomMinimumSize = new Vector2(118, 0);
+        _armyCounterButton.TooltipText = "On: the army is kept up to strength, and each soldier it loses is trained again as the kind that best beats the " +
+                                         "enemies you have seen lately (spearmen against riders, riders against archers, archers against spear lines), " +
+                                         "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
+        _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
+        goalRow!.AddChild(_armyCounterButton); // on the last goal row, which has room, so the panel keeps its width
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
@@ -2039,6 +2078,189 @@ public partial class Hud : CanvasLayer
                                        $"regroups and is reinforced, and goes back in once it is {ArmySystem.ReengagePercent}% of the enemy it fled. Off: it fights on whatever the odds.";
         _armySenseButton.Toggled += on => _control.SetArmySense(on);
         calls.AddChild(_armySenseButton);
+        BuildArmyPlanRows();
+    }
+
+    /// <summary>
+    /// "Battle plan:" for one army selected (ArmySystem.Plans.cs): the ready-made plans, a click each, and Edit rules, which
+    /// opens the plan's "when this happens, do that" rules, each part a click to step through the choices (right click back).
+    /// </summary>
+    private void BuildArmyPlanRows()
+    {
+        var title = MakeLabel("Battle plan:", 13);
+        title.ThemeTypeVariation = UiStyle.Dim;
+        _armyOrders.AddChild(title);
+        var row = Row(_armyOrders);
+        foreach (var (plan, label, tip) in new[]
+        {
+            (BattlePlan.None, "No plan", "The army uses its own judgment: it reads the battle (if Reads battle is on) and adapts to the enemy (if Adapts is on)."),
+            (BattlePlan.Cautious, "Cautious", PlanTip(BattlePlan.Cautious)),
+            (BattlePlan.Aggressive, "Aggressive", PlanTip(BattlePlan.Aggressive)),
+            (BattlePlan.HoldTheLine, "Hold the line", PlanTip(BattlePlan.HoldTheLine)),
+        })
+        {
+            var p = plan;
+            var button = MakeToolButton(label);
+            button.Name = "army_plan_" + p.ToString().ToLowerInvariant();
+            button.CustomMinimumSize = new Vector2(88, 0);
+            button.TooltipText = tip;
+            button.Pressed += () => _control.SetArmyPlan(p);
+            row.AddChild(button);
+            _armyPlanButtons.Add((button, p));
+        }
+        _armyPlanEditButton = MakeToolButton("Edit rules");
+        _armyPlanEditButton.Name = "army_plan_edit";
+        _armyPlanEditButton.CustomMinimumSize = new Vector2(88, 0);
+        _armyPlanEditButton.TooltipText = "Opens the plan's rules: when this happens, do that. The army looks at them in order once a second and acts on " +
+                                          "the first that holds. Changing a ready-made plan makes it your own.";
+        _armyPlanEditButton.Toggled += on => _editingPlan = on;
+        row.AddChild(_armyPlanEditButton);
+
+        _armyRules = new VBoxContainer { Name = "army_rules", Visible = false };
+        _armyRules.AddThemeConstantOverride("separation", 2);
+        _armyOrders.AddChild(_armyRules);
+        for (int k = 0; k < ArmySystem.MaxRules; k++)
+        {
+            int rule = k;
+            var r = Row(_armyRules);
+            r.Name = $"army_rule_{k}";
+            var when = MakeToolButton("When");
+            when.Name = $"army_rule_{k}_when";
+            when.ToggleMode = false;
+            when.CustomMinimumSize = new Vector2(190, 0);
+            when.TooltipText = "What the rule watches for: click for the next, right click for the one before.";
+            when.Pressed += () => _control.StepArmyRule(rule, when: true, 1);
+            when.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _control.StepArmyRule(rule, when: true, -1);
+            };
+            r.AddChild(when);
+            var does = MakeToolButton("Do");
+            does.Name = $"army_rule_{k}_do";
+            does.ToggleMode = false;
+            does.CustomMinimumSize = new Vector2(220, 0);
+            does.TooltipText = "What the army does then: click for the next, right click for the one before.";
+            does.Pressed += () => _control.StepArmyRule(rule, when: false, 1);
+            does.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _control.StepArmyRule(rule, when: false, -1);
+            };
+            r.AddChild(does);
+            var up = MakeToolButton("Up");
+            up.Name = $"army_rule_{k}_up";
+            up.ToggleMode = false;
+            up.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            up.CustomMinimumSize = new Vector2(48, 0);
+            up.TooltipText = "Looked at sooner: a rule higher up wins when two hold at once.";
+            up.Pressed += () => _control.MoveArmyRule(rule);
+            r.AddChild(up);
+            var drop = MakeToolButton("X");
+            drop.Name = $"army_rule_{k}_drop";
+            drop.ToggleMode = false;
+            drop.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            drop.CustomMinimumSize = new Vector2(40, 0);
+            drop.TooltipText = "Takes the rule out of the plan.";
+            drop.Pressed += () => _control.DropArmyRule(rule);
+            r.AddChild(drop);
+            _armyRuleRows.Add((r, when, does));
+        }
+        _armyRuleAddButton = MakeToolButton("Add a rule");
+        _armyRuleAddButton.Name = "army_rule_add";
+        _armyRuleAddButton.ToggleMode = false;
+        _armyRuleAddButton.TooltipText = $"Adds a rule at the bottom of the plan (at most {ArmySystem.MaxRules}).";
+        _armyRuleAddButton.Pressed += () => _control.AddArmyRule();
+        _armyRules.AddChild(_armyRuleAddButton);
+    }
+
+    /// <summary>A ready-made plan's rules, in words, for its button's tooltip.</summary>
+    private static string PlanTip(BattlePlan plan) =>
+        string.Join("\n", ArmySystem.Preset(plan).Select(r => $"{Capital(WhenText(r.When))}: {DoText(r.Do)}."));
+
+    /// <summary>What a rule watches for, in plain words.</summary>
+    public static string WhenText(BattleWhen w) => w switch
+    {
+        BattleWhen.Outnumbered => "when outnumbered",
+        BattleWhen.Losing => "when losing the fight",
+        BattleWhen.Hurt => "when down to half strength",
+        BattleWhen.RidersCharge => "when riders charge",
+        BattleWhen.ArchersShoot => "when facing archers",
+        BattleWhen.AreaAttack => "when mages or catapults hit",
+        BattleWhen.GreatFoe => "when a great monster comes",
+        BattleWhen.EnemyBreaks => "when the enemy line breaks",
+        BattleWhen.Winning => "when it has the upper hand",
+        _ => w.ToString(),
+    };
+
+    /// <summary>What a rule has the army do, in plain words.</summary>
+    public static string DoText(BattleDo d) => d switch
+    {
+        BattleDo.FallBackTower => "fall back to the nearest tower",
+        BattleDo.FallBackTown => "fall back to the nearest town hall",
+        BattleDo.Regroup => "fall back to the nearest safe place",
+        BattleDo.SpearWall => "form a spear wall",
+        BattleDo.Hold => "hold its ground",
+        BattleDo.Spread => "spread out",
+        BattleDo.Rush => "close in fast",
+        BattleDo.Charge => "charge",
+        BattleDo.Chase => "chase them down",
+        BattleDo.Abilities => "use its abilities",
+        _ => d.ToString(),
+    };
+
+    /// <summary>What a rule has the army doing now, in plain words, for the panel.</summary>
+    private static string DoingText(BattleDo d) => d switch
+    {
+        BattleDo.FallBackTower => "falling back to the nearest tower",
+        BattleDo.FallBackTown => "falling back to the nearest town hall",
+        BattleDo.Regroup => "falling back to the nearest safe place",
+        BattleDo.SpearWall => "forming a spear wall",
+        BattleDo.Hold => "holding its ground",
+        BattleDo.Spread => "spreading out",
+        BattleDo.Rush => "closing in fast",
+        BattleDo.Charge => "charging",
+        BattleDo.Chase => "chasing them down",
+        BattleDo.Abilities => "using its abilities",
+        _ => d.ToString(),
+    };
+
+    private static string PlanName(BattlePlan p) => p switch
+    {
+        BattlePlan.Cautious => "Cautious",
+        BattlePlan.Aggressive => "Aggressive",
+        BattlePlan.HoldTheLine => "Hold the line",
+        BattlePlan.Custom => "your own",
+        _ => "none",
+    };
+
+    /// <summary>For an army with a battle plan: which plan, and the rule it acts on now, in plain words.</summary>
+    private static string PlanText(Army a)
+    {
+        if (a.Plan == BattlePlan.None) return "";
+        string what = ArmySystem.ActingRule(a) is { } r
+            ? $"{WhenText(r.When)}, {DoingText(r.Do)} (rule {a.Acting + 1})"
+            : a.Goal == ArmyGoal.None ? "waits for a goal" : "no rule acting, going about its goal";
+        return $"\nPlan ({PlanName(a.Plan)}): {what}";
+    }
+
+    /// <summary>The battle plan rows for the selected army: the plan picked, and its rules while they are being edited.</summary>
+    private void RefreshArmyPlan(Army army)
+    {
+        foreach (var (button, plan) in _armyPlanButtons) button.SetPressedNoSignal(army.Plan == plan);
+        _armyPlanEditButton.SetPressedNoSignal(_editingPlan);
+        _armyRules.Visible = _editingPlan;
+        if (!_editingPlan) return;
+        var rules = army.PlanRules;
+        for (int k = 0; k < _armyRuleRows.Count; k++)
+        {
+            var (row, when, does) = _armyRuleRows[k];
+            row.Visible = k < rules.Count;
+            if (k >= rules.Count) continue;
+            bool acting = army.Acting == k;
+            when.Text = (acting ? "> " : "") + Capital(WhenText(rules[k].When));
+            does.Text = DoText(rules[k].Do);
+            row.GetNode<Button>($"army_rule_{k}_up").Disabled = k == 0;
+        }
+        _armyRuleAddButton.Visible = rules.Count < ArmySystem.MaxRules;
     }
 
     private string GoalText(Army a) => a.Goal switch
@@ -2111,7 +2333,7 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army);
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army);
         foreach (var (button, goal) in _armyGoalButtons)
         {
             button.SetPressedNoSignal(goalTool && goal == _control.GoalTool);
@@ -2127,12 +2349,17 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armyCounterButton.SetPressedNoSignal(army.Counters);
+        _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
         _armyTacticsButton.Text = army.Adapts ? "Adapts" : "Fixed tactics";
         _armySenseButton.SetPressedNoSignal(army.ReadsBattle);
         _armySenseButton.Text = army.ReadsBattle ? "Reads battle" : "Fights on";
+        // With a plan, its rules say when it falls back: reading the battle on its own waits.
+        _armySenseButton.Disabled = army.Plan != BattlePlan.None;
+        RefreshArmyPlan(army);
     }
 
     /// <summary>For an army fighting as one with others (see ArmySystem.Joint.cs): who with, and where it stands with them.</summary>
@@ -2211,7 +2438,19 @@ public partial class Hud : CanvasLayer
             : manned >= a.KeptAt ? "up to strength"
             : training > 0 ? $"{training} training, {a.KeptAt - manned} more wanted"
             : $"{a.KeptAt - manned} short, waiting for goods or houses";
-        return $"\nKept at {a.KeptAt} ({kinds}): {state}";
+        return $"\nKept at {a.KeptAt} ({kinds}): {state}" + CounterText(a);
+    }
+
+    /// <summary>For an army training counters (ArmySystem.Counter.cs): what it trains for its losses now, and why.</summary>
+    private string CounterText(Army a)
+    {
+        if (!a.Counters) return "";
+        if (!_sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id)) return "";
+        var (unit, foe, foes) = _sim.Armies.CounterPlan(a);
+        if (unit != null) return $"\nCountering: losses trained as {ArmySystem.Many(unit)}, who beat the {foes} {ArmySystem.FoeWord(foe)} you have seen";
+        return _sim.Armies.Seen(a.Owner).Any(n => n > 0)
+            ? "\nCountering: nothing it trains beats the enemy seen, so losses are trained in kind"
+            : "\nCountering: no enemy seen yet, so losses are trained in kind";
     }
 
     private void RefreshRallyArmy(Building? b)
@@ -3069,6 +3308,7 @@ public partial class Hud : CanvasLayer
         RefreshDen();
         RefreshRuin();
         RefreshBand();
+        RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
         RefreshShips();
@@ -3080,6 +3320,7 @@ public partial class Hud : CanvasLayer
         RefreshFlood();
         RefreshCities();
         RefreshSites();
+        RefreshQuests();
         RefreshGreatWork();
         RefreshDarkPower();
         RefreshWaves();
@@ -3311,6 +3552,51 @@ public partial class Hud : CanvasLayer
     /// The ancient sites button: how many you hold of how many, or, while someone's dominion clock runs, who wins in
     /// how long. Its tooltip says what everyone holds and how dominion works.
     /// </summary>
+    /// <summary>Your quests still open, in the order the givers were placed.</summary>
+    private List<Quest> MyQuests()
+    {
+        var mine = new List<Quest>();
+        foreach (var q in _sim.Quests.Quests)
+            if (q.Open && q.Has(PlayerControl.LocalPlayer)) mine.Add(q);
+        return mine;
+    }
+
+    /// <summary>The top bar's quests button: how many quests you hold, each listed in its tooltip with its goal and reward.</summary>
+    private void RefreshQuests()
+    {
+        var mine = MyQuests();
+        int done = 0;
+        foreach (var q in _sim.Quests.Quests)
+            if (q.DoneBy == PlayerControl.LocalPlayer) done++;
+        _questsButton.Visible = mine.Count > 0 || done > 0;
+        if (!_questsButton.Visible) return;
+        _questsButton.Text = mine.Count > 0 ? $"Quests {mine.Count}" : $"Quests done {done}";
+        var text = new StringBuilder("Quests: people met out in the wild asked these of you. The first side to do one gets its reward.");
+        foreach (var q in mine)
+        {
+            string progress = q.Def.Kind == QuestKind.Caravan && _sim.Quests.GuardsGone(q)
+                ? $" The beasts are gone: reach the wagon ({_sim.Quests.RescueProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.RescueTicks}%)."
+                : "";
+            text.Append($"\n\n{q.Def.Name}, for {q.Def.Giver}, {q.Def.Who}: {Alerts.QuestGoal(_sim, q)}.{progress}\nReward: {Alerts.QuestReward(q.Def)}.");
+        }
+        if (done > 0) text.Append($"\n\nDone: {done}.");
+        if (mine.Count > 0) text.Append("\nClick to look at the next quest's goal (the marker over it).");
+        _questsButton.TooltipText = text.ToString();
+    }
+
+    /// <summary>The button to hear out a quest giver your selected units are near (see <see cref="PlayerControl.NearQuest"/>).</summary>
+    private void RefreshQuest()
+    {
+        var q = _control.NearQuest();
+        _questButton.Visible = q != null;
+        if (q == null) return;
+        int done = _sim.Quests.TalkProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.TalkTicks;
+        _questButton.Text = done > 0 ? $"Hear out {q.Def.Giver} ({done}%)" : $"Hear out {q.Def.Giver}";
+        _questButton.TooltipText = $"{q.Def.Giver}, {q.Def.Who}, has something to ask: {q.Def.Name}.\n" +
+                                   $"Your selected units walk over and hear it out ({QuestSystem.TalkTicks / Simulation.TicksPerSecond} s). " +
+                                   $"Reward: {Alerts.QuestReward(q.Def)}.";
+    }
+
     private void RefreshSites()
     {
         var sites = _sim.Sites;

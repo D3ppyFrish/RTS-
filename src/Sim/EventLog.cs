@@ -227,6 +227,27 @@ public enum GameEventKind : byte
     WaveCame,
     /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
     WaveBeaten,
+    /// <summary>
+    /// The player's army training counters (see ArmySystem.Counter.cs) starts training a new kind to beat the enemy seen.
+    /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the unit
+    /// type it trains and <see cref="GameEvent.Detail"/> the enemy role it beats (<see cref="Units.UnitRole"/>) times 1000
+    /// plus how many of that role were seen.
+    /// </summary>
+    ArmyCounters,
+    /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
+    /// giver, <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestTaken,
+    /// <summary>
+    /// The player finished a quest and has its reward. (x, y, z) is the giver, <see cref="GameEvent.Subject"/> the unit
+    /// that brought a relic back (0 for none), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestDone,
+    /// <summary>
+    /// A quest the player took is gone: another finished it, or it can no longer be done. (x, y, z) is the goal,
+    /// <see cref="GameEvent.Subject"/> the player who ended it (-1 for nobody), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestLost,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -420,6 +441,18 @@ public sealed partial class EventLog
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
 
+    /// <summary>The player took the quest.</summary>
+    internal void QuestTaken(int player, World.Quest q) =>
+        Add(player, GameEventKind.QuestTaken, q.X, q.Y, q.Z, 0, q.Index);
+
+    /// <summary>The player finished the quest (the unit, an id or 0, brought its relic back).</summary>
+    internal void QuestDone(int player, World.Quest q, int unitId) =>
+        Add(player, GameEventKind.QuestDone, q.X, q.Y, q.Z, unitId, q.Index);
+
+    /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
+    internal void QuestLost(int player, World.Quest q, int by) =>
+        Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
+
     /// <summary>The player cleared the lair.</summary>
     internal void LairCleared(int player, Units.Lair lair) =>
         Add(player, GameEventKind.LairCleared, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index);
@@ -465,6 +498,10 @@ public sealed partial class EventLog
     /// <summary>The lair's necromancer raises the dead of his battlefield against the player's town: <paramref name="count"/> march (0: rising now).</summary>
     internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
+
+    /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
+    internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
+        Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
 
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>

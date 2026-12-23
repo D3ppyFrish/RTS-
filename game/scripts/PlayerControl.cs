@@ -2843,6 +2843,52 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The open quest you have not taken whose giver you have seen nearest your selected units, with one of them that can
+    /// hear it out within <see cref="RuinOfferRange"/> columns, or null (see <see cref="QuestSystem"/>).
+    /// </summary>
+    public Quest? NearQuest()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Quests.Quests.Count == 0) return null;
+        var u = _sim.Units;
+        Quest? best = null;
+        long bestD = long.MaxValue;
+        foreach (var q in _sim.Quests.Quests)
+        {
+            if (!q.Open || q.Has(LocalPlayer) || !Fog.HasSeen(q.X, q.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (!_sim.Bands.CanTalk(i)) continue;
+                long dx = u.X[i].FloorToInt() - q.X, dz = u.Z[i].FloorToInt() - q.Z;
+                if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = q;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The selected units walk to the nearest giver (see <see cref="NearQuest"/>) and hear the quest out.</summary>
+    public void HearQuest()
+    {
+        if (NearQuest() is not { } q) return;
+        var u = _sim.Units;
+        var going = OwnSelected().FindAll(id => _sim.Bands.CanTalk(u.IndexOf(id)));
+        if (going.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, going.ToArray(), q.X + 1, q.Z, q.Y));
+        _rings.ShowMarker(new Vector3(q.X + 0.5f, q.Y, q.Z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Work);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The camera looks at the quest's goal as you know it (see <see cref="QuestSystem.Goal"/>).</summary>
+    public void FocusQuest(Quest q)
+    {
+        var (x, y, z) = _sim.Quests.Goal(q, LocalPlayer);
+        FocusAt(x, y, z);
+    }
+
     /// <summary>The selected unit of yours that bears the Dusk Staff, or 0.</summary>
     public int StaffSelected()
     {
@@ -3260,6 +3306,17 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Turns training counters on or off for the selected army (see <see cref="ArmyCounterCommand"/>): on, it is kept up to
+    /// strength and its losses are trained again as the kind that beats the enemies you have seen.
+    /// </summary>
+    public void SetArmyCounters(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyCounterCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns adapting to the enemy on or off for the selected army (see <see cref="ArmyTacticsCommand"/>).</summary>
     public void SetArmyTactics(bool on)
     {
@@ -3274,6 +3331,75 @@ public partial class PlayerControl : Node
         if (SelectedArmy() is not { } a) return;
         _sim.Schedule(_sim.Tick, new ArmySenseCommand(LocalPlayer, a.Id, on));
         Changed?.Invoke();
+    }
+
+    /// <summary>Gives the selected army a ready-made battle plan, or none (see <see cref="ArmyPlanCommand"/>).</summary>
+    public void SetArmyPlan(BattlePlan plan)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, plan, Array.Empty<BattleRule>()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gives the selected army its plan with rules changed by hand: a plan of the player's own.</summary>
+    private void SetArmyRules(Army a, List<BattleRule> rules)
+    {
+        // A plan emptied by hand is no plan.
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, rules.Count == 0 ? BattlePlan.None : BattlePlan.Custom, rules.ToArray()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Steps one part of a rule of the selected army's plan to the next choice (or the one before, <paramref name="by"/> -1).</summary>
+    public void StepArmyRule(int k, bool when, int by)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        var r = rules[k];
+        static T Next<T>(T v, int by) where T : struct, Enum
+        {
+            var all = Enum.GetValues<T>();
+            int i = Array.IndexOf(all, v);
+            return all[((i + by) % all.Length + all.Length) % all.Length];
+        }
+        rules[k] = when ? r with { When = Next(r.When, by) } : r with { Do = Next(r.Do, by) };
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Moves a rule of the selected army's plan one up, so it is looked at sooner.</summary>
+    public void MoveArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k <= 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        (rules[k - 1], rules[k]) = (rules[k], rules[k - 1]);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Takes a rule out of the selected army's plan.</summary>
+    public void DropArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        rules.RemoveAt(k);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Adds a rule at the bottom of the selected army's plan: one it does not have yet, if there is one.</summary>
+    public void AddArmyRule()
+    {
+        if (SelectedArmy() is not { } a || a.PlanRules.Count >= ArmySystem.MaxRules) return;
+        var rules = a.PlanRules.ToList();
+        var when = Enum.GetValues<BattleWhen>().FirstOrDefault(w => rules.All(r => r.When != w));
+        rules.Add(new BattleRule(when, when switch
+        {
+            BattleWhen.Outnumbered or BattleWhen.Losing or BattleWhen.Hurt => BattleDo.Regroup,
+            BattleWhen.RidersCharge => BattleDo.SpearWall,
+            BattleWhen.ArchersShoot => BattleDo.Rush,
+            BattleWhen.AreaAttack => BattleDo.Spread,
+            BattleWhen.GreatFoe => BattleDo.Abilities,
+            BattleWhen.EnemyBreaks => BattleDo.Chase,
+            _ => BattleDo.Charge,
+        }));
+        SetArmyRules(a, rules);
     }
 
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
@@ -4684,12 +4810,14 @@ public partial class PlayerControl : Node
                $"ruins_found={_sim.Ruins.Ruins.Count(r => r.SearchedBy == LocalPlayer)} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
+               $"quests={_sim.Quests.Quests.Count} quest_near={NearQuest()?.Index ?? -1} quests_taken={_sim.Quests.Quests.Count(q => q.Has(LocalPlayer))} " +
+               $"quests_done={_sim.Quests.Quests.Count(q => q.DoneBy == LocalPlayer)} " +
                $"sites_active={(_sim.Sites.Active ? 1 : 0)} sites_held={_sim.Sites.Held(LocalPlayer)} sites_leader={_sim.Sites.Leader} " +
                $"great_works={_sim.Ascendancy.Works.Count} great_work_left={(_sim.Ascendancy.Leading is { } gw ? _sim.Ascendancy.TicksLeft(gw) : -1)} " +
                $"great_work_owner={_sim.Ascendancy.Leading?.Owner ?? -1} by_ascendancy={(_sim.Match.ByAscendancy ? 1 : 0)} " +
                $"herds={_sim.Monsters.Herds.Count(h => !h.Cleared)} deer={_sim.Monsters.Herds.Sum(h => h.Pack.Count)} hunted={_sim.Economy.GameHunted} " +
-               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared)} " +
-               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker").Sum(l => l.Pack.Count)} " +
+               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared && !_sim.Quests.IsGuardDen(l))} " +
+               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker" && !_sim.Quests.IsGuardDen(l)).Sum(l => l.Pack.Count)} " +
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
@@ -4965,12 +5093,16 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
+               $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
                $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
-               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count}";
+               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
+               $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
+               $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
+               $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>

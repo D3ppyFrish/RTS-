@@ -888,6 +888,30 @@ public static class UiIcons
             "............", "...kk.......", "..kwbk......", ".kwwbbk.....", ".kwkkbk.....", "kwwkckbk..f.",
             "kwkcckbk.fyf", "kwkcckbbkfyf", "kkkkkkkkkkfk", "........kBBk", "............", "............",
         },
+        // A quest giver's scroll: parchment with lines of writing and a red seal.
+        ["quest"] = new[]
+        {
+            "............", ".kkkkkkkkkk.", "kBbwwwwwwbBk", ".kwkkkkkwwk.", ".kwwwwwwwwk.", ".kwkkkkkkwk.",
+            ".kwwwwwwwwk.", ".kwkkkkwrrk.", ".kwwwwwwrRk.", "kBbwwwwwwbBk", ".kkkkkkkkkk.", "............",
+        },
+        // A quest's goal: a gold mark.
+        ["quest_goal"] = new[]
+        {
+            "....kkkk....", "...kyyyyk...", "...kyYYyk...", "...kyYYyk...", "....kyyk....", "....kyyk....",
+            "....kyyk....", ".....kk.....", "....kkkk....", "...kyyyyk...", "...kyYYyk...", "....kkkk....",
+        },
+        // The Warden's horn: a curved horn banded in old silver.
+        ["wardens_horn"] = new[]
+        {
+            "............", "..........kk", ".........kwk", "........klsk", ".......klsk.", "..kk..klsk..",
+            ".klsk.kSk...", ".klllklsk...", "..kllllsk...", "...klllk....", "....kkk.....", "............",
+        },
+        // The Sunwheel amulet: a gold wheel of spokes on a cord.
+        ["sunwheel"] = new[]
+        {
+            ".....kk.....", "....kyyk....", "..kkkyykkk..", ".kyk.yy.kyk.", ".ky.kyyk.yk.", "kyyyyyyyyyyk",
+            "kyyyyyyyyyyk", ".ky.kyyk.yk.", ".kyk.yy.kyk.", "..kkkyykkk..", "....kyyk....", ".....kk.....",
+        },
         // The sunstone circlet: a gold band with a glowing orange stone at its front.
         ["sunstone_circlet"] = new[]
         {

@@ -52,6 +52,8 @@ public sealed class Simulation
     public RuinSystem Ruins { get; }
     /// <summary>The lost bands camped out in the wild, waiting for a town to take them in (see <see cref="BandSystem"/>).</summary>
     public BandSystem Bands { get; }
+    /// <summary>The quests given by people met out in the wild (see <see cref="QuestSystem"/>).</summary>
+    public QuestSystem Quests { get; }
     /// <summary>Dominion: holding most of the ancient sites (the ruins) to win, with <see cref="Dominion"/> on.</summary>
     public DominionSystem Sites { get; }
     /// <summary>Ascendancy: a faction's great work in the deep caves, standing long enough, wins.</summary>
@@ -140,6 +142,7 @@ public sealed class Simulation
         Ruins = new RuinSystem(this);
         Ruins.Place();
         Bands = new BandSystem(this);
+        Quests = new QuestSystem(this);
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
         DarkPower = new AwakeningSystem(this);
@@ -461,6 +464,7 @@ public sealed class Simulation
             Monsters.PlaceBarrows();
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
+            Quests.Place(); // last, so everything else is where it would be without quests
         }
         return towns;
     }
@@ -592,6 +596,7 @@ public sealed class Simulation
         Lap(14);
         Ruins.Step();
         Bands.Step();
+        Quests.Step();
         Lap(15);
         Items.Step();
         Lap(16);
@@ -636,6 +641,7 @@ public sealed class Simulation
         ^ Blood.ComputeHash() * 0x9E6C63D0676A9A99UL ^ DuskTree.ComputeHash() * 0x3C6EF372FE94F82BUL
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
         ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
+        ^ (Quests.Quests.Count > 0 ? Quests.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
@@ -702,7 +708,9 @@ public sealed class Simulation
             case ArmySenseCommand ase: Armies.Apply(ase); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
             case ArmyTacticsCommand atc: Armies.Apply(atc); break;
+            case ArmyCounterCommand acc: Armies.Apply(acc); break;
             case ArmyHostCommand ah: Armies.Apply(ah); break;
+            case ArmyPlanCommand apl: Armies.Apply(apl); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;
