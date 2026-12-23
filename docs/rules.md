@@ -532,7 +532,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   In battle sense an enemy that cannot fight back for a moment (staggered, knocked down, rooted, frozen, asleep, a
   boss cracked open, but not a boss winding up) or a melee enemy with a slow blow (1.5 seconds or slower) in the half
   second after it lands counts a half, and an enemy with no other unit of its side within 5 columns 0.7. A soldier
-  already fighting an enemy that has no opening, with an opened enemy within its reach, turns on that one (looked at a
+  already fighting an enemy that can fight back, with a helpless enemy within its reach (staggered, knocked down,
+  rooted, frozen, asleep or a boss cracked open; not one only recovering from a blow), turns on that one (looked at a
   few times a second). A soldier in a fight standing where the ground hurts it (bog, quicksand, beside lava, beside a
   burning tree) steps to the nearest safe column within 3, the one nearest its foe, and fights on from there; a melee
   soldier whose foe stands in the same harm fights it there. Half a second before an enemy catapult, bombard or other

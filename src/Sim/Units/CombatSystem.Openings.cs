@@ -11,8 +11,8 @@ namespace Rts.Sim.Units;
 /// for a moment (staggered, knocked down, rooted, frozen, asleep, a boss cracked open) or that has just swung a slow,
 /// heavy blow and is still recovering from it (<see cref="Spent"/>) counts as nearer, and so does an enemy standing
 /// alone with no other unit of its side near it (<see cref="IsolatedWeight"/>).</item>
-/// <item><b>Punishing</b> (<see cref="Seize"/>): a soldier already fighting an enemy that has no opening, with an
-/// opened enemy within its reach, turns on that one, a few times a second. Not on an attack order or a guard.</item>
+/// <item><b>Punishing</b> (<see cref="Seize"/>): a soldier already fighting an enemy that can fight back, with a
+/// helpless enemy within its reach (staggered, knocked down and the like; not one only recovering from a blow), turns on that one, a few times a second. Not on an attack order or a guard.</item>
 /// <item><b>Harmful ground</b> (<see cref="Shun"/>): a soldier in a fight standing where the ground hurts it (bog,
 /// quicksand, beside lava or a burning tree) steps to the nearest safe column within <see cref="ShunReach"/>, the one
 /// nearest its foe, and fights on from there. A melee soldier whose foe stands in the same harm fights it there.</item>
@@ -66,7 +66,9 @@ public sealed partial class CombatSystem
     public long ShotsDodged { get; private set; }
 
     // Per unit: open this tick (marked once a tick by MarkOpenings), and how many are.
-    private bool[] _opened = Array.Empty<bool>();
+    // 0: no opening; Recovering: just swung a heavy blow; Helpless: cannot fight back for a moment.
+    private byte[] _opened = Array.Empty<byte>();
+    private const byte Recovering = 1, Helpless = 2;
     private int _openCount;
     // Per unit: the tick its standing alone was last worked out, and the answer (worked out only when asked).
     private long[] _aloneTick = Array.Empty<long>();
@@ -74,7 +76,10 @@ public sealed partial class CombatSystem
     private readonly List<int> _scatter = new();
 
     /// <summary>True if unit j has left itself open this tick (see the class notes).</summary>
-    public bool Opened(int j) => (uint)j < (uint)_opened.Length && j < U.Count && _opened[j];
+    public bool Opened(int j) => (uint)j < (uint)_opened.Length && j < U.Count && _opened[j] != 0;
+
+    /// <summary>True if unit j cannot fight back for a moment this tick (staggered, knocked down, frozen, asleep, a boss cracked open).</summary>
+    public bool IsHelpless(int j) => (uint)j < (uint)_opened.Length && j < U.Count && _opened[j] == Helpless;
 
     /// <summary>Marks the units that have left themselves open, from the state the tick starts with.</summary>
     private void MarkOpenings()
@@ -82,7 +87,7 @@ public sealed partial class CombatSystem
         var u = U;
         if (_opened.Length < u.Capacity)
         {
-            _opened = new bool[u.Capacity];
+            _opened = new byte[u.Capacity];
             _aloneTick = new long[u.Capacity];
             _alone = new bool[u.Capacity];
             Array.Fill(_aloneTick, -1L);
@@ -90,23 +95,23 @@ public sealed partial class CombatSystem
         _openCount = 0;
         for (int k = 0; k < u.Count; k++)
         {
-            bool o = u.Hp[k] > 0 && Exposed(k);
+            byte o = u.Hp[k] > 0 ? Exposed(k) : (byte)0;
             _opened[k] = o;
-            if (o) _openCount++;
+            if (o == Helpless) _openCount++;
         }
     }
 
-    /// <summary>True if unit j cannot fight back for a moment or is recovering from a heavy blow.</summary>
-    private bool Exposed(int j)
+    /// <summary>Whether unit j cannot fight back for a moment, is recovering from a heavy blow, or neither (0).</summary>
+    private byte Exposed(int j)
     {
         var u = U;
-        if (u.Frozen[j] > 0 || u.Asleep[j] > 0) return true;
+        if (u.Frozen[j] > 0 || u.Asleep[j] > 0) return Helpless;
         bool boss = _bosses.Count > 0 && _bosses.ContainsKey(u.Id[j]);
         // A boss winding up stands still, but it is no opening: get out of its ring (CombatSystem.Bosses.cs).
-        if (boss && WindingUp(j) != null) return false;
-        if (u.Stunned[j] > 0) return true;
-        if (boss && IsOpen(j)) return true;
-        return Spent(j);
+        if (boss && WindingUp(j) != null) return 0;
+        if (u.Stunned[j] > 0) return Helpless;
+        if (boss && IsOpen(j)) return Helpless;
+        return Spent(j) ? Recovering : (byte)0;
     }
 
     /// <summary>True if melee unit j has just landed a slow, heavy blow and is still recovering from it.</summary>
@@ -156,13 +161,13 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// For unit i fighting target t that has no opening: an opened enemy it can hit from where it stands, to turn on
+    /// For unit i fighting target t that can fight back: a helpless enemy (not one only recovering from a blow) it can hit from where it stands, to turn on
     /// instead, or -1. Only on its own fights (not an attack order or a guard), a few times a second.
     /// </summary>
     private int Seize(int i, UnitDef def, int t)
     {
         var u = U;
-        if (_openCount == 0 || !Sensible(i) || Opened(t) || (_sim.Tick + u.Id[i]) % AcquireInterval != 0) return -1;
+        if (_openCount == 0 || !Sensible(i) || IsHelpless(t) || (_sim.Tick + u.Id[i]) % AcquireInterval != 0) return -1;
         if (u.Combat[i] is CombatOrder.Attack or CombatOrder.Guard || def.BuildingsOnly) return -1;
         Fix64 reach = def.Range + Fix64.Half;
         Near(u.X[i], u.Y[i], u.Z[i], reach, def.IsRanged ? MeleeSearchHeight : MeleeHeight, u.Owner[i], allies: false, _near);
@@ -170,7 +175,7 @@ public sealed partial class CombatSystem
         Fix64 bestD = Fix64.MaxValue;
         foreach (int j in _near)
         {
-            if (j == t || !Opened(j) || u.Subdued[j] || u.Delving[j] || TooClose(i, def, j) || !Within(i, j, Reach(i, def, j))) continue;
+            if (j == t || !IsHelpless(j) || u.Subdued[j] || u.Delving[j] || TooClose(i, def, j) || !Within(i, j, Reach(i, def, j))) continue;
             if (def.IsRanged && !def.Lobs && !ClearShot(i, j)) continue;
             if (Veiled(i, j) || BlindedFrom(i, j)) continue;
             Fix64 dx = u.X[j] - u.X[i], dz = u.Z[j] - u.Z[i];
