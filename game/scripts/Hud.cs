@@ -2063,10 +2063,16 @@ public partial class Hud : CanvasLayer
             (ArmyGoal.TakeSites, "Take the sites", $"Click where the army waits: it takes the ancient sites you have seen within {ArmySystem.SiteReach} columns of that spot " +
                 "that you do not hold, one at a time, nearest first, standing inside each until it is yours. Once it holds them all it walks back " +
                 "to wait, ready to take back any a rival takes. Only in a match won by holding the sites."),
+            (ArmyGoal.Ambush, "Set an ambush", "Click the trap: a spot on a road or in a pass the enemy will come by. The army hides in cover near it (woods, bushes, " +
+                "or behind a rise), each soldier in a covered spot of its own, and holds its fire. Enemies see a soldier in cover only from " +
+                $"{Rts.Sim.VisionSystem.SpotSubmerged} columns, or {ArmySystem.KeenSpot} with keen eyes (riders, flyers, heroes, scouts). Once they are well " +
+                $"inside the trap it strikes together: each soldier's first blow {ArmySystem.SurprisePercent}% harder and the enemy shaken. Too strong " +
+                "an enemy it lets pass. Found, it fights, or slips away to other cover if it is outnumbered and its battle plan says to fall back."),
             (ArmyGoal.None, "Stand down", "No goal: the army gathers where it is and waits."),
         })
         {
-            if (n++ % 3 == 0)
+            // Stand down shares the third row with the last goals, so every row but the first two holds four.
+            if (n++ % 3 == 0 && goal != ArmyGoal.None)
             {
                 goalRow = Row(_armyOrders);
                 if (firstGoalRow != null) secondGoalRow ??= goalRow;
@@ -2083,6 +2089,7 @@ public partial class Hud : CanvasLayer
                 ArmyGoal.GuardCaravans => "escort",
                 ArmyGoal.ClearLairs => "lairs",
                 ArmyGoal.TakeSites => "sites",
+                ArmyGoal.Ambush => "ambush",
                 _ => "raid",
             });
             button.CustomMinimumSize = new Vector2(118, 0);
@@ -2393,7 +2400,20 @@ public partial class Hud : CanvasLayer
         ArmyGoal.TakeSites => a.Target > 0 && a.Target <= _sim.Ruins.Ruins.Count && _sim.Ruins.Ruins[a.Target - 1] is var site
             ? $"taking the ancient site at {site.X},{site.Z}"
             : $"waiting at {a.X},{a.Z} to take the sites",
+        ArmyGoal.Ambush => AmbushText(a),
         _ => "no goal, waiting",
+    };
+
+    /// <summary>What an army setting an ambush is doing, for the army panel (ArmySystem.Ambush.cs).</summary>
+    private string AmbushText(Army a) => a.Ambush switch
+    {
+        AmbushStep.Hiding => $"setting an ambush at {a.X},{a.Z}: getting into cover at {a.HideX},{a.HideZ}",
+        AmbushStep.Waiting when a.LetPass > 0 => $"lying in wait at {a.X},{a.Z}, letting {a.LetPass} enemies pass: too strong for it",
+        AmbushStep.Waiting => $"lying in wait by {a.X},{a.Z}, {a.HiddenCount} of {a.Count} hidden in cover" +
+                              (a.HiddenCount < a.Count ? " (the rest in plain sight)" : ""),
+        AmbushStep.Sprung => $"ambush sprung at {a.X},{a.Z}: fighting" + (a.Surprises > 0 ? $" ({a.Surprises} surprises so far)" : ""),
+        AmbushStep.Slipping => $"ambush found: slipping away to other cover at {a.HideX},{a.HideZ}",
+        _ => $"setting an ambush at {a.X},{a.Z}",
     };
 
     /// <summary>The Explore and Patrol an area buttons: shown for selected soldiers that can scout, pressed while they all do.</summary>
@@ -4294,6 +4314,7 @@ public partial class Hud : CanvasLayer
                     ArmyGoal.GuardCaravans => "Guard caravans: click where the army waits, by a trade road",
                     ArmyGoal.ClearLairs => "Clear the lairs: click where the army waits, by the lairs to clear",
                     ArmyGoal.TakeSites => "Take the sites: click where the army waits, by the ancient sites to take",
+                    ArmyGoal.Ambush => "Set an ambush: click the trap, on a road or in a pass the enemy will come by",
                     _ => "Raid caravans: click where the army lies in wait",
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
@@ -4723,6 +4744,8 @@ public partial class Hud : CanvasLayer
             else if (_sim.Monsters.RaisedDead(i, out bool marching))
                 heals += marching ? " (marching on a town)" : " (guarding the necromancer)";
             if (_sim.Monsters.LyingInWait(i)) heals += " (lying in wait by the road)"; // bandits (MonsterSystem.Bandits.cs)
+            else if (_sim.Armies.Hidden(i)) heals += " (lying in ambush, hidden)"; // an army's ambush (ArmySystem.Ambush.cs)
+            else if (_sim.Armies.HoldsFire(i)) heals += " (lying in ambush, in plain sight)";
             else if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Waylay != null && l.Raiders.Contains(u.Id[i])) is { } hideout)
                 heals += hideout.Loads.Any(ld => ld.Id == u.Id[i]) ? " (running for the hideout with stolen goods)"
                     : hideout.Waylay switch

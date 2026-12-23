@@ -748,7 +748,7 @@ void fragment() {
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
-            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
+            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * 3f);
             y -= _sinkById[id];
             float dx = cx - px, dz = cz - pz;

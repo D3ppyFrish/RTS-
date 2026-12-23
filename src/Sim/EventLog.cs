@@ -267,6 +267,17 @@ public enum GameEventKind : byte
     /// (<see cref="BattleOutcome"/>) and <see cref="GameEvent.Detail"/> the player's own units lost.
     /// </summary>
     BattleReported,
+    /// <summary>
+    /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
+    /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
+    /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
+    /// </summary>
+    ArmyAmbush,
+    /// <summary>
+    /// The player's units found an enemy army lying in wait in cover. (x, y, z) is the unit that found it,
+    /// <see cref="GameEvent.Subject"/> the army's owner, <see cref="GameEvent.Detail"/> how many lay there.
+    /// </summary>
+    ArmyAmbushFound,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -531,6 +542,12 @@ public sealed partial class EventLog
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
 
     /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
+    internal void ArmyAmbush(int player, int army, int x, int z, int foes, Units.ArmyAmbushNews news) =>
+        Add(player, GameEventKind.ArmyAmbush, x, _sim.World.SurfaceHeight(x, z), z, army, (int)news, foes);
+
+    internal void AmbushFound(int player, int owner, int army, int x, int z, int count) =>
+        Add(player, GameEventKind.ArmyAmbushFound, x, _sim.World.SurfaceHeight(x, z), z, owner, army, count);
+
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
 

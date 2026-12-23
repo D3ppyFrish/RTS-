@@ -291,6 +291,22 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilambush" when parts.Length > 1:
+            {
+                // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,
+                // sprung, slipping; ArmySystem.Ambush.cs).
+                var wanted = parts[1];
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Ambush.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to be {wanted} in its ambush";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilacting":
             {
                 // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).

@@ -5137,7 +5137,10 @@ public partial class PlayerControl : Node
                $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
                $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
                $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
-               $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")}";
+               $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")} " +
+               $"army_ambush={(a != null ? Lower(a.Ambush) : "none")} army_hidden={a?.HiddenCount ?? 0} army_springs={a?.Springs ?? 0} " +
+               $"army_surprises={a?.Surprises ?? 0} army_slips={a?.Slips ?? 0} army_hide_at={(a is { Ambush: not AmbushStep.None } ? $"{a.HideX},{a.HideZ}" : "none")} " +
+               $"ambush_blows={_sim.Combat.AmbushBlows}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>
