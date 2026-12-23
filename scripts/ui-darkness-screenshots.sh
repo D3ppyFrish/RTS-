@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for Clan Kage's Blinding dark. In test mode as Clan Kage with every tech, by day: a shadow
-# caster stands on open grass and is selected, three enemy archers are set down 9 columns off, the Blinding dark button
+# caster stands on open grass and is selected and set to hold its ground (so it stays out of its own reach of them), three enemy archers are set down 9 columns off, the Blinding dark button
 # is pressed and the archers are clicked; a pall of darkness falls on them and they are blinded, so they cannot shoot
 # the caster out of it.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
@@ -26,6 +26,8 @@ camera 164,401 330 40 18
 wait 3
 dragworld 157,g,398 163,g,404
 wait 2
+key v
+wait 1
 print
 spawn archer 169,400 3 1
 ticks 2
@@ -50,6 +52,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" dark_casters)" -ge 1 ] || fail "no shadow caster selected: ${UI[0]}"
+[ "$(field "${UI[0]}" stance)" = Hold ] || fail "the caster is not holding its ground: ${UI[0]}"
 [ "$(field "${UI[0]}" palls_cast)" -eq 0 ] || fail "a pall before the button: ${UI[0]}"
 [ "$(field "${UI[1]}" palls_cast)" -ge 1 ] || fail "the Blinding dark button cast nothing: ${UI[1]}"
 [ "$(field "${UI[1]}" palls)" -ge 1 ] || fail "no pall hanging: ${UI[1]}"

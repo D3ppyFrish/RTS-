@@ -24,6 +24,10 @@ public partial class UnitRenderer : Node3D
 {
     /// <summary>How far (blocks) a lurking monster lying in the water sinks below where it stands: to its shoulders, feet already in the water.</summary>
     private const float SubmergedSink = 0.7f;
+    /// <summary>How deep (blocks) a burrower has sunk into the ground when it has dug in, and rises from coming up.</summary>
+    private const float BurrowSink = 2.4f;
+    /// <summary>Per unit id: under the ground at the last frame it was looked at (so it rises out of the ground when it comes up).</summary>
+    private bool[] _burrowedById = new bool[1024];
     /// <summary>How far a unit hiding as it stands still (Clan Kage) crouches.</summary>
     private const float HidingCrouch = 0.2f;
     private float[] _sinkById = new float[256];
@@ -765,6 +769,15 @@ void fragment() {
         for (int i = 0; i < u.Count; i++)
         {
             if (!_fog.Shows(i)) continue;
+            // A burrower under the ground is not drawn: the churned earth over it is (BurrowRenderer.cs). Coming up, it
+            // rises out of the ground.
+            if (u.Delving[i])
+            {
+                int did = u.Id[i];
+                if (did >= _burrowedById.Length) Array.Resize(ref _burrowedById, Math.Max(did + 1, _burrowedById.Length * 2));
+                _burrowedById[did] = true;
+                continue;
+            }
             var b = BatchOf(i);
             float px = u.PrevX[i].ToFloat(), pz = u.PrevZ[i].ToFloat();
             float cx = u.X[i].ToFloat(), cz = u.Z[i].ToFloat();
@@ -786,7 +799,16 @@ void fragment() {
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
             float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
-            _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * 3f);
+            // A burrower digging in sinks into the ground as it digs; one just come up rises out of it, fast after a burst.
+            if (_sim.Monsters.DelveOf(id) is { Under: false } digging && defs[u.Def[i]].Lair?.Burrow is { } burrow)
+                sinkTo = BurrowSink * Math.Clamp((float)(_sim.Tick - digging.Since) / Math.Max(1, burrow.DigTicks), 0f, 1f);
+            if (id < _burrowedById.Length && _burrowedById[id])
+            {
+                _burrowedById[id] = false;
+                _sinkById[id] = BurrowSink;
+            }
+            float sinkRate = _sinkById[id] > sinkTo && sinkTo == 0f && _sinkById[id] > SubmergedSink ? 4.5f : 3f;
+            _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * sinkRate);
             y -= _sinkById[id];
             float dx = cx - px, dz = cz - pz;
             // Fighting: the blend from walking to fighting eases in and out, so the weapon arm never jumps between the

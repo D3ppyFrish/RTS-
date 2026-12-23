@@ -2246,6 +2246,42 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
+- **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
+  `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
+  512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**
+  keep it: grubs as long as a cart in plates of grey shell, 300 hit points, speed 3.5, crushing bites of 16 every 1.8
+  seconds, armour 2 to 3, sight 9; the pit breeds another every 90 seconds while it stands, up to four, so only
+  **knocking the pit down** clears it.
+  - **Raids from below** (`raid` and `burrow` in its lair): from minute 18, every 5 minutes, two rockmaws set out for the
+    storage of the nearest player within 200 columns. Each **digs in** where it stands (4 seconds, sinking into the
+    ground, open to blows the while), then **tunnels** straight at the storage at speed 3 under everything: walls,
+    gates, towers and rivers are nothing to it, and nothing on the surface can strike it (`UnitStore.Delving`). It goes
+    into no grid, no fight and no count of units in the way.
+  - **The churned-earth trail**: every column a burrower passes under is churned for 20 seconds, a line of heaving
+    clods anyone who sees the ground there can follow; a burrower itself is seen only as the ground heaving over its head
+    where the player sees or hears that column. Its target is warned when one comes within 40 columns of its storage
+    ("The ground rumbles under your town: 2 rockmaws are about to burst up by your storage"), and from then on feels the
+    burrowers coming even through the fog (`MonsterSystem.Felt`).
+  - **Bursting up** (`Surface`): a burrower comes up within 2 columns of the storage, or earlier **under an army in its
+    way**: 3 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
+    3 seconds more. It throws up a crater a column round and **throws everyone within 3 columns off their feet** for 2
+    seconds (no walking, no blows), with a crushing blow of 30. Soldiers that are **braced** take half and keep their feet:
+    in a shield wall, holding a wall, or standing idle with nothing to do. Siege engines and heroes are never thrown. The
+    owners hear it ("A rockmaw burst up out of the ground and threw down 4 of yours").
+  - **Listening posts drive them up** (`VisionSystem.Hears`): a burrower under a column one of a player's listening posts
+    hears is driven up there with no burst, **dazed** for 6 seconds, and has to walk the rest of the way ("Your listening
+    post heard a rockmaw tunnelling and drove it up, dazed: strike now"). Once it has been above ground it digs in again only 10 columns or more
+    away from where it is going. The raid's first alert names the trail and the listening posts.
+  - **Going home**: a rockmaw carries off 25 goods, digs in at the storage again (that is when to catch a laden one) and
+    tunnels home, coming up quietly by its pit. A laden one killed pays its load into its killer's storage.
+  - **Answers**: armies automatically **brace** (`ArmySystem.Tactics`, `Burrower`): an army that is not committed to a
+    fight with a burrower it sees within 14 columns forms a shield wall line toward it. Computer players hear burrowers
+    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), put one right by any storehouse a
+    rockmaw raid comes for, however far out it stands, and fight raiding rockmaws as raiders (`AiPlayer.Raided`, through
+    `Lair.RaidPlayer`).
+  **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
+  the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
+  and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed

@@ -772,6 +772,12 @@ public sealed class LairDef
     /// </summary>
     public RaidDef? Raid { get; init; }
     /// <summary>
+    /// The lair's raiders go under the ground (the rockmaws, see <see cref="MonsterSystem"/>, "Burrowers"): they dig in at
+    /// the den, tunnel straight at the storage they raid under walls and all, and burst up beside it, or under an army in
+    /// their way; null for raiders that walk or fly. Needs <see cref="Raid"/>. <c>burrow</c> in the data.
+    /// </summary>
+    public BurrowDef? Burrow { get; init; }
+    /// <summary>
     /// The pack hunts by night (the werewolves, see <see cref="MonsterSystem"/>, "Night hunters"): by day it sleeps at its
     /// den, and by night it goes after units this far (blocks) from the den that stand out of the light; 0 for a pack that
     /// guards its den day and night. <c>hunt</c> in the data.
@@ -847,6 +853,36 @@ public sealed class RaidDef
     public int Carry { get; init; }
     /// <summary>Ticks a raid may last before the raiders who have not reached the storage give up and go home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
+}
+
+/// <summary>
+/// How a lair's raiders burrow (see <see cref="LairDef.Burrow"/>): each digs in where it stands for <see cref="DigTicks"/>
+/// (still, and open to blows), then goes under the ground and tunnels straight for where it is going at
+/// <see cref="Speed"/> blocks a second, unseen but for the churned earth over it, under walls, water and buildings
+/// alike. It bursts up beside the storage it raids, or under <see cref="Army"/> or more enemy soldiers within
+/// <see cref="Radius"/> of it on the way: everyone within <see cref="Radius"/> takes <see cref="Burst"/> damage and is
+/// thrown down for <see cref="KnockTicks"/>, those holding their ground half the damage and keeping their feet. A
+/// listening post that hears it drives it up where it is, dazed for <see cref="DazeTicks"/>, with no burst. The player
+/// it is coming for feels the ground rumble once it is within <see cref="Warn"/> columns of the storage.
+/// </summary>
+public sealed class BurrowDef
+{
+    /// <summary>Blocks a second it tunnels (<c>speed</c> in the data).</summary>
+    public Fix64 Speed { get; init; }
+    /// <summary>Ticks it takes to dig in (<c>dig</c>, in seconds).</summary>
+    public int DigTicks { get; init; }
+    /// <summary>Damage to each enemy within <see cref="Radius"/> when it bursts up (<c>burst</c>).</summary>
+    public int Burst { get; init; }
+    /// <summary>Columns round it that a burst reaches, and that it feels an army in (<c>radius</c>).</summary>
+    public int Radius { get; init; }
+    /// <summary>Enemy soldiers within <see cref="Radius"/> it bursts up under on the way (<c>army</c>).</summary>
+    public int Army { get; init; }
+    /// <summary>Columns from the storage it is coming for at which its owner feels the ground rumble (<c>warn</c>).</summary>
+    public int Warn { get; init; }
+    /// <summary>Ticks those it bursts under lie thrown down (<c>knock</c>, in tenths of a second).</summary>
+    public int KnockTicks { get; init; }
+    /// <summary>Ticks it lies dazed when a listening post drives it up (<c>daze</c>, in seconds).</summary>
+    public int DazeTicks { get; init; }
 }
 
 /// <summary>

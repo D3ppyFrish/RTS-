@@ -52,8 +52,8 @@ public class GnollTests
         Assert.Equal((30, 4), (maul.Hp, maul.Damage));
         Assert.Same(maul, lair.PrizeFor(db.Faction("settlers"))!.Relic);
         Assert.Same(maul, lair.PrizeFor(db.Faction("orcs"))!.Relic);
-        // No other lair raids but the harpies' eyries (HarpyTests).
-        Assert.All(db.WildMonsters.Where(u => u != gnoll && u.Id != "harpy"), u => Assert.Null(u.Lair!.Raid));
+        // No other lair raids but the harpies' eyries (HarpyTests) and the rockmaws' pits (RockmawTests).
+        Assert.All(db.WildMonsters.Where(u => u != gnoll && u.Id != "harpy" && u.Id != "rockmaw"), u => Assert.Null(u.Lair!.Raid));
     }
 
     [Fact]

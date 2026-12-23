@@ -266,6 +266,9 @@
   // The harpies' eyrie on a hilltop: a nest of sticks and bones on a crag. Knocking it down clears the eyrie and ends its raids.
   { "id": "harpy_eyrie", "name": "Harpy eyrie", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 12 },
+  // The rockmaws' pit in the hills: a funnel of churned earth and broken rock. Knocking it down clears the burrow and ends its raids.
+  { "id": "maw_pit", "name": "Rockmaw pit", "kind": "totem", "size": [3, 3], "wallHeight": 3,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
   // The gnolls' war camp in the grassland: a totem of hides and skulls. Knocking it down clears the camp and ends its raids.
   { "id": "gnoll_camp", "name": "Gnoll war totem", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },

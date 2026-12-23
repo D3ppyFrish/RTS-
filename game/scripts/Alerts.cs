@@ -423,9 +423,16 @@ public partial class Alerts : VBoxContainer
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
+                : content.Units[e.Def].Lair?.Burrow != null
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} have dug in at their pit and are tunnelling at your town under the walls: watch for churned earth, and listening posts drive them up"
                 : content.Units[e.Def].Flies
                 ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
+            GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
+            GameEventKind.BurstUp => (e.Detail > 0
+                ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"
+                : $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground among yours, and none were thrown down", AttackColour),
+            GameEventKind.DrivenUp => ($"Your listening post heard a {Lower(content.Units[e.Def].Name)} tunnelling and drove it up, dazed: strike now", GoodColour),
             GameEventKind.Ambushed => ($"{content.Units[e.Def].Name}s ambushed your {Lower(content.Units[e.Detail].Name)} on the road: send an escort, or find their hideout in the woods", AttackColour),
             GameEventKind.DeadRaised => (e.Detail == 0
                 ? "A necromancer is raising the dead of an old battlefield near your town"
