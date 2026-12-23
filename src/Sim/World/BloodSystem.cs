@@ -55,13 +55,15 @@ public sealed class BloodSystem
     private int _count;
     // The tick blood last fell (a stain was made fresh), so a look for a trail with none fresh on the map stops at once.
     private long _newest = long.MinValue;
-    // Lookup only, never walked: the order of the list above is what counts.
-    private readonly Dictionary<int, int> _slotOf = new();
+    // Lookup only, never walked: the order of the list above is what counts. One entry a column (a plain
+    // array, not a dictionary: a blood-tracking monster looks up every column in its sight each tick).
+    private readonly ColumnSlots _slotOf;
 
     public BloodSystem(Simulation sim)
     {
         _sim = sim;
         _sizeZ = sim.World.SizeZ;
+        _slotOf = new ColumnSlots(sim.World.SizeX * sim.World.SizeZ);
         sim.World.BlockChanged += OnBlockChanged;
     }
 
@@ -312,6 +314,24 @@ public sealed class BloodSystem
         Array.Resize(ref _column, capacity); Array.Resize(ref _y, capacity); Array.Resize(ref _amount, capacity);
         Array.Resize(ref _age, capacity); Array.Resize(ref _source, capacity); Array.Resize(ref _fresh, capacity);
         Array.Resize(ref _fx, capacity); Array.Resize(ref _fz, capacity);
+    }
+
+    /// <summary>The stain slot of each column, or none: a column to slot map kept as an array.</summary>
+    private sealed class ColumnSlots
+    {
+        private readonly int[] _slot; // slot + 1, or 0 for none
+
+        public ColumnSlots(int columns) => _slot = new int[columns];
+
+        public bool TryGetValue(int column, out int slot)
+        {
+            slot = (uint)column < (uint)_slot.Length ? _slot[column] - 1 : -1;
+            return slot >= 0;
+        }
+
+        public int this[int column] { set => _slot[column] = value + 1; }
+
+        public void Remove(int column) => _slot[column] = 0;
     }
 }
 

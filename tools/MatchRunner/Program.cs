@@ -219,7 +219,7 @@ void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
     {
         var all = new List<string>();
         foreach (int i in order) if (t[i] > 0) all.Add(string.Create(ci, $"{Simulation.StepNames[i]} {Ms(t[i]):F0}"));
-        Console.WriteLine("  by system (ms): " + string.Join(", ", all));
+    Console.WriteLine("  by system (ms): " + string.Join(", ", all));
         return;
     }
     profileWall = wall;
@@ -257,7 +257,7 @@ void AiThinking(bool end)
     foreach (var (k, v) in order) Console.WriteLine(string.Create(ci, $"    {k,-28} {Ms(v.Total),8:F0} / {Ms(v.Slowest),6:F1}"));
 }
 // --profile on a replay: per game minute, the wall time of the ticks, the slowest tick, units alive, by system.
-long replaySum = 0, replaySlowest = 0, replayTick = 0;
+long replaySum = 0, replaySlowest = 0, replayTick = 0, replayAllocated = 0, replayStarted = 0, lateSum = 0, lateTicks = 0, lateSlowest = 0;
 long[]? replayTimings = null, tickBefore = null;
 string slowestParts = "";
 void ReplayTotals(Simulation sim)
@@ -271,9 +271,18 @@ void ReplayTotals(Simulation sim)
 void ReplayProfile(Simulation sim, bool before)
 {
     long now = Stopwatch.GetTimestamp();
+    if (sim.Timings == null)
+        Console.WriteLine(string.Create(ci, $"  match built in {(now - replayStarted) * 1000.0 / Stopwatch.Frequency:F0} ms (map, walk graph, wilds)"));
     if (sim.Timings == null) { sim.Timings = new long[Simulation.StepNames.Length]; replayTimings = new long[sim.Timings.Length]; tickBefore = new long[sim.Timings.Length]; }
     if (before) { replayTick = now; Array.Copy(sim.Timings, tickBefore!, sim.Timings.Length); return; }
     replaySum += now - replayTick;
+    if (sim.Tick > 60 * Simulation.TicksPerSecond)
+    {
+        // After the first game minute (the code warming up), for --max-tick-ms and --max-slowest-ms.
+        lateSum += now - replayTick;
+        lateTicks++;
+        lateSlowest = Math.Max(lateSlowest, now - replayTick);
+    }
     if (now - replayTick > replaySlowest)
     {
         // The slowest tick so far this minute: its biggest systems.
@@ -295,8 +304,12 @@ void ReplayProfile(Simulation sim, bool before)
     int alive = 0;
     for (int i = 0; i < sim.Units.Count; i++) if (sim.Units.Hp[i] > 0) alive++;
     long span = replaySum;
+    // Memory: what the managed heap holds (after a full collection), and what was allocated this minute.
+    long allocated = GC.GetTotalAllocatedBytes();
+    string memory = string.Create(ci, $"heap {GC.GetTotalMemory(true) / 1048576.0:F0} MB, made {(allocated - replayAllocated) / 1048576.0:F0} MB");
+    replayAllocated = allocated;
     Console.WriteLine(string.Create(ci,
-        $"{sim.Tick / (60 * Simulation.TicksPerSecond),3}m units {alive,5}: {Ms(span),7:F0} ms, {Ms(span) / (60 * Simulation.TicksPerSecond):F2} ms a tick, slowest {Ms(replaySlowest):F1} ms ({slowestParts}) | {string.Join(", ", parts)}"));
+        $"{sim.Tick / (60 * Simulation.TicksPerSecond),3}m units {alive,5}: {Ms(span),7:F0} ms, {Ms(span) / (60 * Simulation.TicksPerSecond):F2} ms a tick, slowest {Ms(replaySlowest):F1} ms ({slowestParts}), {memory} | {string.Join(", ", parts)}"));
     replaySum = 0;
     replaySlowest = 0;
     replayTimings = (long[])t.Clone();
@@ -442,11 +455,28 @@ try
     for (int r = 1; r <= runs; r++)
     {
         var sw = Stopwatch.StartNew();
+        replayStarted = Stopwatch.GetTimestamp();
         // --profile without --ai: the first run's replay timed by system, each game minute.
         bool timed = r == 1 && opts.ContainsKey("profile") && !opts.ContainsKey("ai");
         var samples = MatchReplay.Run(replayLog, hashEvery, out var sim, timed ? ReplayProfile : null);
         if (timed) ReplayTotals(sim);
         double secs = sw.Elapsed.TotalSeconds;
+        if (timed && lateTicks > 0)
+        {
+            // A speed check (CI): the rules' time a tick after the first minute, on average and at most.
+            double avg = lateSum * 1000.0 / Stopwatch.Frequency / lateTicks, slowest = lateSlowest * 1000.0 / Stopwatch.Frequency;
+            Console.WriteLine(string.Create(ci, $"  after the first minute: {avg:F2} ms a tick on average, slowest {slowest:F1} ms"));
+            string? tooSlow = null;
+            if (opts.TryGetValue("max-tick-ms", out var maxAvg) && avg > double.Parse(maxAvg, ci))
+                tooSlow = string.Create(ci, $"{avg:F2} ms a tick on average, over the limit of {maxAvg}");
+            else if (opts.TryGetValue("max-slowest-ms", out var maxSlow) && slowest > double.Parse(maxSlow, ci))
+                tooSlow = string.Create(ci, $"slowest tick {slowest:F1} ms, over the limit of {maxSlow}");
+            if (tooSlow != null)
+            {
+                Console.Error.WriteLine("TOO SLOW: " + tooSlow);
+                return 1;
+            }
+        }
         Console.WriteLine(string.Create(ci,
             $"Run {r}: {samples[^1].Tick} ticks in {secs:F2} s ({samples[^1].Tick / Math.Max(secs, 1e-9):F0} ticks/s), final hash {samples[^1].Hash:X16}"));
         if (r == 1)
