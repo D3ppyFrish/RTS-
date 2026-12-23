@@ -130,6 +130,7 @@ public sealed class Simulation
         Map = map;
         Seed = map.Seed;
         World = map.World;
+        World.CountByColumn(); // for wide searches (automatic workers looking for something to gather)
         Content = content ?? ContentDb.Default;
         Walkable = new WalkGraph(World);
         Paths = new PathService(Walkable);
