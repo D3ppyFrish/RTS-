@@ -150,6 +150,15 @@ public sealed class InputScript
         Finished = true;
     }
 
+    /// <summary>True if unit <paramref name="id"/> is out on a lair's raid.</summary>
+    private static bool Raiding(Simulation sim, int id)
+    {
+        foreach (var l in sim.Monsters.Lairs)
+            foreach (int r in l.Raiders)
+                if (r == id) return true;
+        return false;
+    }
+
     /// <summary>Runs one step; false if the script should continue on a later frame.</summary>
     private bool Run(string step, Main main)
     {
@@ -192,6 +201,23 @@ public sealed class InputScript
                     return false;
                 };
                 _untilWhat = $"a necromancer to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilloot":
+            {
+                // untilloot [N [FRAMES]]: until flyers (harpies) carry N loads of goods they stole or snatched
+                // (MonsterSystem.Raids.cs, MonsterSystem.Flyers.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    int got = 0;
+                    foreach (var l in sim.Monsters.Lairs)
+                        if (l.Monster.Flies) got += l.Loads.Count;
+                    return got >= want;
+                };
+                _untilWhat = $"flyers to carry {want} loads";
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
@@ -492,6 +518,25 @@ public sealed class InputScript
                 var omen = main.Sim.Omens.Past[^1];
                 if (omen.X < 0) return true;
                 main.FocusCamera(omen.X, omen.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookflyers":
+            {
+                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies).
+                if (main.Sim is not { } sim) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    if (!sim.Content.Units[sim.Units.Def[i]].Flies || !Raiding(sim, sim.Units.Id[i])) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

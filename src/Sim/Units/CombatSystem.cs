@@ -499,6 +499,7 @@ public sealed partial class CombatSystem
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
             {
                 u.Cooldown[i] = def.AttackTicks;
+                if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
         }
@@ -671,7 +672,8 @@ public sealed partial class CombatSystem
                     if (guard ? !_sim.Cities.Repels(i, j) : u.Town[j] != 0 && u.Owner[j] == Simulation.WildPlayer) continue;
                     if (monster && _sim.Monsters.Spares(i, j)) continue;
                     int dy = u.Y[i] - u.Y[j];
-                    if (!def.IsRanged && Math.Abs(dy) > MeleeSearchHeight) continue;
+                    // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
+                    if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
                     // A unit outlined in faerie fire is in the light wherever it stands (CombatSystem.FaerieFire.cs).
                     Fix64 s = litPct > darkPct && (u.Glowing[j] > 0 || cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt())) ? litSight : darkSight;
                     if (def.IsRanged && dy >= HighGround) s *= HighGroundBonus;
@@ -685,6 +687,8 @@ public sealed partial class CombatSystem
                     if (smoke && InSmoke(j)) continue;
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
+                    // A wild flyer picks off the easy prey first: workers, carts and stragglers before soldiers (CombatSystem.Flight.cs).
+                    if (monster && def.Flies) d = PreyWeight(j, d);
                     if (d < bestD || (d == bestD && u.Id[j] < u.Id[best]))
                     {
                         best = j;

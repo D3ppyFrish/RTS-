@@ -263,6 +263,9 @@
   // The giant hornets' hive on a dead stump in the forests: knocking it down clears the nest (see "totem" on a lair).
   { "id": "hornet_hive", "name": "Hornet hive", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 7 },
+  // The harpies' eyrie on a hilltop: a nest of sticks and bones on a crag. Knocking it down clears the eyrie and ends its raids.
+  { "id": "harpy_eyrie", "name": "Harpy eyrie", "kind": "totem", "size": [3, 3], "wallHeight": 4,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 12 },
   // The gnolls' war camp in the grassland: a totem of hides and skulls. Knocking it down clears the camp and ends its raids.
   { "id": "gnoll_camp", "name": "Gnoll war totem", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },

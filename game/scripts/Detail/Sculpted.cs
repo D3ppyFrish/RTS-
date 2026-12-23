@@ -184,6 +184,9 @@ public static partial class Sculpted
         // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
         // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
         ["bandit"] = Low("bandit"),
+        // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
+        // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
+        ["harpy"] = Low("harpy"),
         // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
         // striped shirt, a cutlass in the fist (cut into limbs as a person is).
         ["pirate"] = LowLit("pirate"),

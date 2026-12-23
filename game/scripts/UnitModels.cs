@@ -95,6 +95,10 @@ public static partial class UnitModels
     private static readonly Color HornetAmber = new(0.93f, 0.66f, 0.12f);
     private static readonly Color HornetBlack = new(0.11f, 0.08f, 0.06f);
     private static readonly Color HornetWing = new(0.8f, 0.86f, 0.9f);
+    private static readonly Color HarpyFeather = new(0.38f, 0.42f, 0.49f);
+    private static readonly Color HarpyFeatherDark = new(0.21f, 0.22f, 0.27f);
+    private static readonly Color HarpyLeg = new(0.84f, 0.67f, 0.26f);
+    private static readonly Color HarpyHair = new(0.18f, 0.16f, 0.2f);
     private static readonly Color HivePaper = new(0.84f, 0.78f, 0.64f);
     private static readonly Color HivePaperDark = new(0.6f, 0.54f, 0.44f);
     private static readonly Color DeadWood = new(0.36f, 0.3f, 0.24f);
@@ -1179,6 +1183,22 @@ public static partial class UnitModels
             .Box(-6, 10, -2, -2, 10, 0, HornetWing).Box(1, 10, -2, 5, 10, 0, HornetWing)        // wings
             .Box(-5, 10, -4, -2, 10, -3, HornetWing).Box(1, 10, -4, 4, 10, -3, HornetWing)
             .Box(-1, 9, -1, 0, 9, -1, TeamDark),                                                // a mark, once it is someone's
+        // A harpy: a lean bird-woman, pale, wild dark hair, a band of grey feathers over the breast, feathered thighs over
+        // yellow bird shanks and talons, and her arms her wings: grey feathers hanging behind each arm to below the knee.
+        "harpy" => new Builder()
+            .Box(-2, 0, 0, -2, 0, 2, Dark).Box(1, 0, 0, 1, 0, 2, Dark)                         // talons
+            .Box(-2, 1, 0, -2, 4, 0, HarpyLeg).Box(1, 1, 0, 1, 4, 0, HarpyLeg)                 // bird shanks
+            .Box(-3, 5, -1, 2, 7, 1, HarpyFeather)                                             // feathered thighs and hips
+            .Box(-1, 5, -3, 0, 6, -2, HarpyFeatherDark)                                        // tail feathers
+            .Box(-2, 8, -1, 1, 9, 0, Skin).Box(-2, 10, -1, 1, 11, 0, HarpyFeather)             // waist, breast band
+            .Box(-2, 12, -1, 1, 12, 0, Skin).Box(-1, 13, -1, 0, 13, 0, Skin)                   // shoulders, neck
+            .Box(-2, 14, -1, 1, 16, 1, Skin)                                                    // head
+            .Box(-2, 15, 2, -2, 15, 2, Dark).Box(1, 15, 2, 1, 15, 2, Dark)                     // eyes
+            .Box(-2, 16, -2, 1, 17, 0, HarpyHair).Box(-1, 13, -3, 0, 15, -2, HarpyHair)        // wild hair streaming back
+            .Box(-3, 7, -1, -3, 12, 0, Skin).Box(2, 7, -1, 2, 12, 0, Skin)                     // arms
+            .Box(-4, 3, -3, -4, 12, -1, HarpyFeather).Box(3, 3, -3, 3, 12, -1, HarpyFeather)   // the wings behind them
+            .Box(-4, 2, -3, -4, 4, -2, HarpyFeatherDark).Box(3, 2, -3, 3, 4, -2, HarpyFeatherDark)
+            .Box(-1, 9, -2, 0, 9, -2, TeamDark),                                                // a mark, once it is someone's
         // A gnoll: a lean, hunched raider taller than a person, with a hyena's head (a long dark muzzle, round ears pricked
         // up, amber eyes), a spotted tan hide, a bristling black mane down its neck and back, a hide kilt, a barbed flail of
         // iron on a bone haft in its right hand and an empty loot sack slung at its hip.
@@ -1805,6 +1825,18 @@ public static partial class UnitModels
             .Box(-1, 9, -1, 0, 12, 0, DeadWood).Box(0, 11, 0, 2, 11, 0, DeadWood)                // the stump's top
             .Box(5, 4, 3, 6, 4, 4, HornetAmber).Box(-6, 1, -3, -6, 1, -2, HornetAmber),
 
+        // The harpies' eyrie: a crag of grey rock heaped with a nest of sticks and bones, grey feathers caught in it, and
+        // on top the nest's rim round a clutch of pale eggs and a harpy skull.
+        "harpy_eyrie_band" => new Builder()
+            .Box(-6, 0, -6, 5, 7, 5, Rock).Box(-7, 0, -4, 6, 4, 3, DarkRock).Box(-4, 0, -7, 3, 5, 6, Rock)
+            .Box(-5, 4, -5, 4, 4, 4, Team)
+            .Box(-7, 6, -2, -6, 7, 1, HarpyFeather).Box(5, 2, 2, 6, 3, 4, HarpyFeather),       // feathers caught on the rock
+        "harpy_eyrie_head" => new Builder()
+            .Box(-7, 0, -7, 6, 2, 6, Wood).Box(-8, 1, -5, 7, 3, 4, Wood).Box(-5, 1, -8, 4, 3, 7, Wood)  // the nest of sticks
+            .Clear(-5, 2, -5, 4, 3, 4).Box(-5, 1, -5, 4, 1, 4, HarpyFeatherDark)                         // its hollow, lined with down
+            .Box(-2, 2, -2, -1, 3, -1, Bone).Box(1, 2, 0, 2, 3, 1, Bone).Box(-1, 2, 2, 0, 3, 3, Bone)    // a clutch of pale eggs
+            .Box(5, 3, -3, 7, 5, -1, Bone).Box(6, 4, -1, 6, 4, -1, Dark)                                // a skull on the rim
+            .Box(-8, 3, 3, -6, 4, 5, HarpyFeather).Box(-9, 2, -2, -8, 5, -1, Bone),                     // feathers and bones
         // The gnolls' war totem: a pole of lashed spear shafts hung with flayed hides and strings of bones, ringed by
         // the camp's loot (sacks, a bundle of timber), and on top a hyena's skull with a crest of black mane and red cloth
         // streamers.

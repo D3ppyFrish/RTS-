@@ -1988,6 +1988,33 @@ areas, and Orcs who beat a wolf keep it.
   caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
   test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Harpies fly over the walls** (`HarpyTests`; `harpy` in `data/units.json`, `flies` on a unit, `UnitDef.Flight`/`FlightDef`,
+  `perch` in its lair, `harpy_eyrie` in `data/buildings.json`, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`,
+  `MonsterSystem.Flyers.cs`): the first flyers. Two **harpy eyries** for each 512 by 512 blocks of map stand in the hills,
+  each climbed to the highest ground within 6 columns of where it was dealt (`MonsterSystem.Perch`), a ring of planks round
+  a nest on a stone footing. Four **harpies** keep one: winged women in slate feathers with yellow talons, 70 hit points,
+  speed 6, slashing blows of 9 every 2.2 seconds, sight 14; the eyrie hatches another every 45 seconds while it stands, up
+  to six, so only **knocking the eyrie down** clears it.
+  - **Flight** (`flies` with `height`, `low`, `snatch`): a flyer takes no path. It flies straight at where it is going, 6
+    blocks over the highest ground under it and up to 6 columns ahead, so walls, cliffs, rivers and the sea are nothing to
+    it; it does not fall, and rising ground lifts it at once. It climbs a level every 3 ticks (back up in about a second) and
+    drops a level a tick. With nothing to do it lands where it is.
+  - **Out of reach in the air**: while a flyer is more than 3 levels over the ground (`Aloft`) no one fighting on foot can
+    strike it; only shots (archers, towers, mages, siege engines) reach it. To strike, it **dives** at its foe, strikes from
+    beside it, and **stays down** for 1.5 seconds after each blow (`low`, `UnitStore.Low`), which is when spearmen and
+    swordsmen get their blows in; then it climbs away again.
+  - **Picking off the weak** (`CombatSystem.PreyWeight`): harpies go for workers, carts, herds and stragglers before
+    soldiers; a soldier with another of its side within 4 columns counts as 4 times as far off.
+  - **Snatching**: a harpy out on a raid with nothing in its talons that strikes a worker or cart carrying goods takes up
+    to 20 of them (`MonsterSystem.Snatch`), joins the raid if it was not on one, and flies them straight home to the hoard.
+  - **Raids** (`raid` in its lair, as the gnolls'): from minute 12, every 4 minutes, three harpies fly at the storage of
+    any player within 180 columns of the eyrie, straight over any wall round it and over anyone in the way (raiding
+    harpies are after the goods, not a fight: `MonsterSystem.GoRaid`), and carry off 20 goods each. The owner is warned
+    ("3 harpies from an eyrie are flying at your town"). A laden harpy killed on the way pays its load into its killer's
+    storage. An eyrie placed in test mode sends its first raid within 5 seconds.
+  **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
+  **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
+  ground. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed

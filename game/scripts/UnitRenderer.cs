@@ -140,6 +140,8 @@ public partial class UnitRenderer : Node3D
     private string[][] _modelByOwnerDef = Array.Empty<string[]>();
     private float[] _phaseById = new float[1024];
     private float[] _strideById = new float[1024];
+    /// <summary>How far each flyer is on the wing (0 standing, 1 flying) and into a dive (0..1), smoothed.</summary>
+    private float[] _flyById = new float[1024], _diveById = new float[1024];
     // Per unit id: its walking speed smoothed (blocks a second), how far it is between blows, and how much it is
     // fighting rather than walking (0..1, eased).
     private float[] _speedById = new float[1024];
@@ -261,6 +263,8 @@ public partial class UnitRenderer : Node3D
         public DetailedUnits.Motion Was;
         /// <summary>How far (blocks) it is knocked back as it falls, and which way.</summary>
         public float PushX, PushZ;
+        /// <summary>How high (blocks) over the ground a flyer was when it was shot down: it plummets that far first.</summary>
+        public float Drop;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -834,6 +838,11 @@ void fragment() {
                     Array.Resize(ref _strideById, _yawById.Length);
                     Array.Resize(ref _speedById, _yawById.Length);
                 }
+                if (id >= _flyById.Length)
+                {
+                    Array.Resize(ref _flyById, Math.Max(id + 1, _yawById.Length));
+                    Array.Resize(ref _diveById, _flyById.Length);
+                }
                 if (id >= _guardById.Length) Array.Resize(ref _guardById, Math.Max(id + 1, _yawById.Length));
                 // Walk cycle: one stride every 1.6 blocks walked; the stride eases in and out. The speed it walks at is
                 // smoothed, so a tick where it waits on its path does not jerk its legs to a stop and off again.
@@ -850,6 +859,20 @@ void fragment() {
                 mo.Speed = _speedById[id] * bs;
                 mo.Fight = fight;
                 mo.Death = null;
+                if (def.Flies)
+                {
+                    // On the wing while it is off the ground or going somewhere; diving while it drops or swoops low.
+                    // Its legs do not walk in the air.
+                    int ground = _sim.Movement.GroundUnder(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
+                    bool aloft = u.Y[i] > ground || u.PrevY[i] > ground || _speedById[id] > 0.3f;
+                    bool diving = u.Y[i] < u.PrevY[i] || u.Low[i] > 0;
+                    _flyById[id] = Mathf.Lerp(_flyById[id], aloft ? 1f : 0f, 1f - Mathf.Exp(-delta * 6f));
+                    _diveById[id] = Mathf.Lerp(_diveById[id], diving && aloft ? 1f : 0f, 1f - Mathf.Exp(-delta * 9f));
+                    mo.Fly = _flyById[id];
+                    mo.Dive = _diveById[id];
+                    mo.Stride *= 1f - mo.Fly;
+                }
+                else (mo.Fly, mo.Dive) = (0f, 0f);
                 if (work != Strike.Jab)
                 {
                     // Work keeps a steady beat of the match's own clock, each worker a little out of step with the next.
@@ -1266,6 +1289,7 @@ void fragment() {
                 turn = Math.Clamp(Mathf.Wrap((forward ? Mathf.Atan2(ax, az) : Mathf.Atan2(-ax, -az)) - yaw, -Mathf.Pi, Mathf.Pi), -1.1f, 1.1f);
             var doing = posed ? _motionById[d.Id] : new DetailedUnits.Motion { Since = 100f };
             (doing.Flinch, doing.Flourish, doing.Guard, doing.Jolt, doing.Finisher) = (0f, 0f, 0f, 0f, -1);
+            (doing.Fly, doing.Dive) = (0f, 0f); // a flyer shot down falls limp, its wings no longer beating
             _corpses.Add(new Corpse
             {
                 Death = d,
@@ -1285,6 +1309,7 @@ void fragment() {
                 Boat = def.IsBoat,
                 PushX = away > 0.05f ? ax / away * push : 0f,
                 PushZ = away > 0.05f ? az / away * push : 0f,
+                Drop = def.Flies ? Math.Max(0f, (was.Seen ? was.Y : d.Y) - _sim.Movement.GroundUnder((int)MathF.Floor(x), (int)MathF.Floor(z))) : 0f,
             });
         }
         _lastDeathTick = newest;
@@ -1327,6 +1352,8 @@ void fragment() {
             z += c.PushZ * knock;
             // Thrown back over sloping ground, it follows the ground.
             float y = c.Y + ChunkRenderer.GroundDrop(x, d.Y, z) - ChunkRenderer.GroundDrop(c.X, d.Y, c.Z);
+            // Shot down out of the air, it plummets to the ground first.
+            if (c.Drop > 0f) y -= Math.Min(c.Drop, t <= 0f ? 0f : 0.5f * 19.6f * t * t);
             if (c.Boat) y += Bob(d.Id) - Math.Max(0f, t) * 0.5f;
             else if (t > CorpseSeconds) y -= (t - CorpseSeconds) / SinkSeconds * 1.2f;
             var at = new Vector3(x * bs, y * bs, z * bs);

@@ -635,6 +635,11 @@ public sealed class UnitStore
     /// and healing back to full, then ticks left soft after it, slower and with no armour. Both 0: not molting.
     /// </summary>
     public int[] Molting = Array.Empty<int>(), Soft = Array.Empty<int>();
+    /// <summary>
+    /// A flyer (see <see cref="UnitDef.Flight"/>, <c>UnitMovement.Flight.cs</c>): ticks left that it stays down after a
+    /// blow before it climbs again; 0 when it is not held low.
+    /// </summary>
+    public int[] Low = Array.Empty<int>();
 
     public int Wound(int i, BodyPart part) => Wounds[i * Body.Parts + (int)part];
     public bool IsBleeding(int i, BodyPart part) => (Bleeding[i] & (1 << (int)part)) != 0;
@@ -736,6 +741,7 @@ public sealed class UnitStore
         Plagued[i] = PlagueFree[i] = 0;
         GlowBy[i] = 0;
         Molting[i] = Soft[i] = 0;
+        Low[i] = 0;
         RunAX[i] = RunAZ[i] = RunBX[i] = RunBZ[i] = RunLeft[i] = Fix64.Zero;
         SlideX[i] = SlideZ[i] = Fix64.Zero;
         LookX[i] = LookZ[i] = 0;
@@ -843,6 +849,7 @@ public sealed class UnitStore
             Mix(Penned[i]); Mix(PenFor[i]); Mix(RunStage[i]); Mix(RunDef[i]); Mix(Tired[i]); Mix(Webbed[i]); Mix(WebPace[i]); Mix(Hobbled[i]); Mix(HobblePace[i]); Mix(Bewitched[i]); Mix(BewitchCut[i]); Mix(Corroded[i]); Mix(CorrodeMore[i]); Mix(Staggered[i]); Mix(StaggerFree[i]); Mix(Avenging[i]); Mix(AvengeMore[i]); Mix(Lusting[i]); Mix(LustPace[i]); Mix(Entangled[i]); Mix(EntangleFree[i]); Mix(Glowing[i]); Mix(GlowBy[i]); Mix(Dashing[i]); Mix(TailWait[i]); Mix(Poisoned[i]); Mix(PoisonRate[i]); Mix(NumbPace[i]); Mix(SpitWait[i]);
             Mix(Plagued[i]); Mix(PlagueFree[i]);
             Mix(Molting[i]); Mix(Soft[i]);
+            Mix(Low[i]);
             Mix(RunAX[i].Raw); Mix(RunAZ[i].Raw); Mix(RunBX[i].Raw); Mix(RunBZ[i].Raw); Mix(RunLeft[i].Raw);
         }
         return h;
@@ -885,6 +892,7 @@ public sealed class UnitStore
         Penned[to] = Penned[from]; PenFor[to] = PenFor[from]; RunStage[to] = RunStage[from]; RunDef[to] = RunDef[from]; Tired[to] = Tired[from]; Webbed[to] = Webbed[from]; WebPace[to] = WebPace[from]; Hobbled[to] = Hobbled[from]; HobblePace[to] = HobblePace[from]; Bewitched[to] = Bewitched[from]; BewitchCut[to] = BewitchCut[from]; Corroded[to] = Corroded[from]; CorrodeMore[to] = CorrodeMore[from]; Staggered[to] = Staggered[from]; StaggerFree[to] = StaggerFree[from]; Avenging[to] = Avenging[from]; AvengeMore[to] = AvengeMore[from]; Lusting[to] = Lusting[from]; LustPace[to] = LustPace[from]; Entangled[to] = Entangled[from]; EntangleFree[to] = EntangleFree[from]; Glowing[to] = Glowing[from]; GlowBy[to] = GlowBy[from]; Dashing[to] = Dashing[from]; TailWait[to] = TailWait[from]; Poisoned[to] = Poisoned[from]; PoisonRate[to] = PoisonRate[from]; NumbPace[to] = NumbPace[from]; SpitWait[to] = SpitWait[from];
         Plagued[to] = Plagued[from]; PlagueFree[to] = PlagueFree[from];
         Molting[to] = Molting[from]; Soft[to] = Soft[from];
+        Low[to] = Low[from];
         RunAX[to] = RunAX[from]; RunAZ[to] = RunAZ[from]; RunBX[to] = RunBX[from]; RunBZ[to] = RunBZ[from]; RunLeft[to] = RunLeft[from];
         Array.Copy(BleedLeft, from * Body.Parts, BleedLeft, to * Body.Parts, Body.Parts);
     }
@@ -935,6 +943,7 @@ public sealed class UnitStore
         Array.Resize(ref RunDef, capacity); Array.Resize(ref Tired, capacity); Array.Resize(ref Webbed, capacity); Array.Resize(ref WebPace, capacity); Array.Resize(ref Hobbled, capacity); Array.Resize(ref HobblePace, capacity); Array.Resize(ref Bewitched, capacity); Array.Resize(ref BewitchCut, capacity); Array.Resize(ref Corroded, capacity); Array.Resize(ref CorrodeMore, capacity); Array.Resize(ref Staggered, capacity); Array.Resize(ref StaggerFree, capacity); Array.Resize(ref Avenging, capacity); Array.Resize(ref AvengeMore, capacity); Array.Resize(ref Lusting, capacity); Array.Resize(ref LustPace, capacity); Array.Resize(ref Entangled, capacity); Array.Resize(ref EntangleFree, capacity); Array.Resize(ref Glowing, capacity); Array.Resize(ref GlowBy, capacity); Array.Resize(ref Dashing, capacity); Array.Resize(ref TailWait, capacity); Array.Resize(ref Poisoned, capacity); Array.Resize(ref PoisonRate, capacity); Array.Resize(ref NumbPace, capacity); Array.Resize(ref SpitWait, capacity);
         Array.Resize(ref Plagued, capacity); Array.Resize(ref PlagueFree, capacity);
         Array.Resize(ref Molting, capacity); Array.Resize(ref Soft, capacity);
+        Array.Resize(ref Low, capacity);
         Array.Resize(ref RunAX, capacity); Array.Resize(ref RunAZ, capacity); Array.Resize(ref RunBX, capacity);
         Array.Resize(ref RunBZ, capacity); Array.Resize(ref RunLeft, capacity);
     }
