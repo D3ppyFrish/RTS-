@@ -173,6 +173,17 @@ public sealed partial class AiPlayer
         return false;
     }
 
+    /// <summary>The kinds of block that are a tree's trunk that can burn.</summary>
+    private static readonly BlockType[] BurningTrunks = FindBurningTrunks();
+
+    private static BlockType[] FindBurningTrunks()
+    {
+        var list = new List<BlockType>();
+        for (int b = 1; b < 256; b++)
+            if (BlockInfo.IsTrunk((BlockType)b) && FireSystem.CanBurn((BlockType)b)) list.Add((BlockType)b);
+        return list.ToArray();
+    }
+
     /// <summary>True if column (x, z) has a tree's trunk in it that can burn (remembered in <paramref name="trees"/>).</summary>
     private static bool TreeAt(VoxelWorld w, Dictionary<long, bool> trees, int x, int z)
     {
@@ -180,6 +191,15 @@ public sealed partial class AiPlayer
         long k = (long)z * w.SizeX + x;
         if (trees.TryGetValue(k, out bool t)) return t;
         t = false;
+        // A column of chunks with no trunk that burns in it has none to find (a shortcut only: the answer is the same).
+        bool any = false;
+        foreach (var trunk in BurningTrunks)
+            if (w.CountInColumn(x >> 4, z >> 4, trunk) > 0) { any = true; break; }
+        if (!any)
+        {
+            trees[k] = false;
+            return false;
+        }
         for (int y = w.SizeY - 1; y >= 1; y--)
         {
             var b = w.Get(x, y, z);

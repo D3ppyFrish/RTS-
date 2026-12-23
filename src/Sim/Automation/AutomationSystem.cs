@@ -565,6 +565,9 @@ public sealed partial class AutomationSystem
         _misses.TryGetValue(u.Id[i], out var misses);
         var rings = Economy.NatureRings(u.Owner[i]); // the Fey leave their fairy rings' trees standing
         bool any = false;
+        // Columns of chunks with none of the kinds still looked for are passed over (the kinds looked for only grow
+        // fewer as the search goes out, so a column found to have none stays so). A shortcut only: the same is found.
+        _columnCall++;
         for (int r = 0; r <= FarSearchRadius && !have[top] && wanted > 0 && !(any && r > SearchRadius); r++)
         {
             _ring.Clear();
@@ -577,6 +580,7 @@ public sealed partial class AutomationSystem
                 {
                     int cx = ux + dx;
                     if (cx < 0 || cx >= w.SizeX) continue;
+                    if (!ColumnHas(w, cx >> 4, cz >> 4, need, have)) continue;
                     for (int y = Math.Max(1, uy - SearchHeight); y <= Math.Min(w.SizeY - 1, uy + SearchHeight); y++)
                     {
                         int k = KindOf(w.Get(cx, y, cz));
@@ -606,6 +610,45 @@ public sealed partial class AutomationSystem
         if (pick < 0) return false;
         (fx, fy, fz) = (hx[pick], hy[pick], hz[pick]);
         return true;
+    }
+
+    // FindGather's column-of-chunks check: per column, the search it was last checked in and what it found.
+    private int[]? _columnSeen;
+    private bool[]? _columnHas;
+    private int _columnCall;
+
+    /// <summary>The block types that give each kind in <see cref="Gatherable"/> (see <see cref="KindOf"/>).</summary>
+    private static readonly BlockType[][] GatherBlocks = BuildGatherBlocks();
+
+    private static BlockType[][] BuildGatherBlocks()
+    {
+        var lists = new System.Collections.Generic.List<BlockType>[Gatherable.Length];
+        for (int k = 0; k < lists.Length; k++) lists[k] = new();
+        for (int b = 1; b < 256; b++)
+            if (KindOf((BlockType)b) is int k and >= 0) lists[k].Add((BlockType)b);
+        return Array.ConvertAll(lists, l => l.ToArray());
+    }
+
+    /// <summary>True if the column of chunks (ccx, ccz) holds a block of a kind still looked for in this search.</summary>
+    private bool ColumnHas(VoxelWorld w, int ccx, int ccz, Span<long> need, Span<bool> have)
+    {
+        int c = ccz * w.ChunksX + ccx;
+        if (_columnSeen == null || _columnSeen.Length != w.ChunksX * w.ChunksZ)
+        {
+            _columnSeen = new int[w.ChunksX * w.ChunksZ];
+            _columnHas = new bool[_columnSeen.Length];
+        }
+        if (_columnSeen[c] == _columnCall) return _columnHas![c];
+        bool has = false;
+        for (int k = 0; k < GatherBlocks.Length && !has; k++)
+        {
+            if (need[k] == 0 || have[k]) continue;
+            foreach (var b in GatherBlocks[k])
+                if (w.CountInColumn(ccx, ccz, b) > 0) { has = true; break; }
+        }
+        _columnSeen[c] = _columnCall;
+        _columnHas![c] = has;
+        return has;
     }
 
     /// <summary>The index in <see cref="Gatherable"/> of the good a block gives, or -1.</summary>

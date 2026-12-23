@@ -2874,6 +2874,52 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The open quest you have not taken whose giver you have seen nearest your selected units, with one of them that can
+    /// hear it out within <see cref="RuinOfferRange"/> columns, or null (see <see cref="QuestSystem"/>).
+    /// </summary>
+    public Quest? NearQuest()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Quests.Quests.Count == 0) return null;
+        var u = _sim.Units;
+        Quest? best = null;
+        long bestD = long.MaxValue;
+        foreach (var q in _sim.Quests.Quests)
+        {
+            if (!q.Open || q.Has(LocalPlayer) || !Fog.HasSeen(q.X, q.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (!_sim.Bands.CanTalk(i)) continue;
+                long dx = u.X[i].FloorToInt() - q.X, dz = u.Z[i].FloorToInt() - q.Z;
+                if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = q;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>The selected units walk to the nearest giver (see <see cref="NearQuest"/>) and hear the quest out.</summary>
+    public void HearQuest()
+    {
+        if (NearQuest() is not { } q) return;
+        var u = _sim.Units;
+        var going = OwnSelected().FindAll(id => _sim.Bands.CanTalk(u.IndexOf(id)));
+        if (going.Count == 0) return;
+        _sim.Schedule(_sim.Tick, new MoveCommand(LocalPlayer, going.ToArray(), q.X + 1, q.Z, q.Y));
+        _rings.ShowMarker(new Vector3(q.X + 0.5f, q.Y, q.Z + 0.5f) * ChunkMesher.BlockSize, SelectionRenderer.Work);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The camera looks at the quest's goal as you know it (see <see cref="QuestSystem.Goal"/>).</summary>
+    public void FocusQuest(Quest q)
+    {
+        var (x, y, z) = _sim.Quests.Goal(q, LocalPlayer);
+        FocusAt(x, y, z);
+    }
+
     /// <summary>The selected unit of yours that bears the Dusk Staff, or 0.</summary>
     public int StaffSelected()
     {
@@ -4794,12 +4840,14 @@ public partial class PlayerControl : Node
                $"ruins_found={_sim.Ruins.Ruins.Count(r => r.SearchedBy == LocalPlayer)} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
+               $"quests={_sim.Quests.Quests.Count} quest_near={NearQuest()?.Index ?? -1} quests_taken={_sim.Quests.Quests.Count(q => q.Has(LocalPlayer))} " +
+               $"quests_done={_sim.Quests.Quests.Count(q => q.DoneBy == LocalPlayer)} " +
                $"sites_active={(_sim.Sites.Active ? 1 : 0)} sites_held={_sim.Sites.Held(LocalPlayer)} sites_leader={_sim.Sites.Leader} " +
                $"great_works={_sim.Ascendancy.Works.Count} great_work_left={(_sim.Ascendancy.Leading is { } gw ? _sim.Ascendancy.TicksLeft(gw) : -1)} " +
                $"great_work_owner={_sim.Ascendancy.Leading?.Owner ?? -1} by_ascendancy={(_sim.Match.ByAscendancy ? 1 : 0)} " +
                $"herds={_sim.Monsters.Herds.Count(h => !h.Cleared)} deer={_sim.Monsters.Herds.Sum(h => h.Pack.Count)} hunted={_sim.Economy.GameHunted} " +
-               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared)} " +
-               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker").Sum(l => l.Pack.Count)} " +
+               $"wilds={(_sim.Map.HasWilds ? 1 : 0)} stalker_dens={_sim.Monsters.Lairs.Count(l => l.Monster.Id == "shade_stalker" && !l.Cleared && !_sim.Quests.IsGuardDen(l))} " +
+               $"stalkers={_sim.Monsters.Lairs.Where(l => l.Monster.Id == "shade_stalker" && !_sim.Quests.IsGuardDen(l)).Sum(l => l.Pack.Count)} " +
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +

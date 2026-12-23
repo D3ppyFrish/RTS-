@@ -4,7 +4,8 @@
 # ready-made cautious rules; Edit rules opens them, a click steps the first rule's "do", Up moves the second rule to the
 # top, X takes the last out and Add a rule puts one back, so the plan is your own (the mouse moves off between clicks,
 # so the last button's tooltip does not cover the next). Aggressive picks that plan instead;
-# the army is sent to hold the place where the enemy stands, and the panel says which rule it acts on as the fight goes.
+# the army is sent to hold the place where the enemy stands, and the panel says which rule it acts on as the fight goes
+# (read the moment it first acts on one: `untilacting`).
 # No plan takes the plan away. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-army-plan-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -58,8 +59,7 @@ clickui army_goal_hold
 wait 2
 clickworld 266,g,416
 ticks 2
-ticks 200
-wait 2
+untilacting
 print
 shot $OUT/ui-army-plan-acting.png
 clickui army_plan_none
@@ -83,6 +83,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" army_rule_list)" = outnumbered:fallbacktower+hurt:regroup+losing:regroup+riderscharge:spearwall+archersshoot:rush ] \
   || fail "the rule edits (step, up, drop, add) are not as expected: ${UI[2]}"
 [ "$(field "${UI[3]}" army_plan)" = aggressive ] && [ "$(field "${UI[3]}" army_goal)" = hold ] || fail "Aggressive or the goal did not take: ${UI[3]}"
+# Read the moment it acts on one (untilacting): how long each rule holds comes down to the fight's luck.
 [ "$(field "${UI[3]}" army_acting)" != none ] || fail "in the fight the army acted on no rule of its plan: ${UI[3]}"
 [ "$(field "${UI[4]}" army_plan)" = none ] && [ "$(field "${UI[4]}" army_rules)" -eq 0 ] || fail "No plan did not take the plan away: ${UI[4]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 3 ] || fail "missing screenshots"

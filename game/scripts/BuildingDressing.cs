@@ -31,7 +31,8 @@ public partial class BuildingDressing : Node3D
     private sealed class Dressed
     {
         public long Key;
-        public MeshInstance3D? Mesh;
+        /// <summary>The dressing's mesh, or for a building drawn as its model one mesh for each level of detail under it.</summary>
+        public Node3D? Mesh;
         public int Triangles;
     }
 
@@ -113,8 +114,31 @@ public partial class BuildingDressing : Node3D
         d.Mesh = null;
         var kit = new DressingKit();
         var at = new Place(_fog.World, b, kit);
+        if (modelled)
+        {
+            // The model's meshes, one for each level of detail, shown by distance; made once for every building of the
+            // kind and colour (see BuildingModels.MeshOf).
+            var holder = new Node3D { Position = new Vector3(b.X, b.Y, b.Z) * ChunkMesher.BlockSize };
+            int levels = BuildingModels.Levels;
+            for (int level = 0; level < levels; level++)
+            {
+                var (levelMesh, tris) = BuildingModels.MeshOf(_sim, b, at.Team, level, _material);
+                if (levelMesh == null) continue;
+                if (level == 0) d.Triangles = tris;
+                holder.AddChild(new MeshInstance3D
+                {
+                    Mesh = levelMesh,
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+                    VisibilityRangeBegin = level == 0 ? 0f : BuildingModels.LevelFrom[level],
+                    VisibilityRangeEnd = level + 1 < levels ? BuildingModels.LevelFrom[level + 1] : 0f,
+                });
+            }
+            if (holder.GetChildCount() == 0) { holder.Free(); return; }
+            d.Mesh = holder;
+            AddChild(holder);
+            return;
+        }
         if (site) Scaffold(at, b);
-        else if (modelled) BuildingModels.Draw(kit, _sim, b, at.Team);
         else Dress(at, b.Def.Id);
         if (kit.Out.Count == 0) return;
         var mesh = LowPolyPieces.ToMesh(kit.Out, new LowPolyMesher.Triangles(), _material);

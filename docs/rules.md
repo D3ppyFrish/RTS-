@@ -1234,7 +1234,7 @@ its commands played back ends the same. An order of the player's always comes fi
   your choice: once a wall of a Defence governor's town waits on it, masonry is recommended in the research alert.
   **Upgrading the town** (issue #445, `AutomationSystem.GovernorUpgrades.cs`): a governor (Zones or On) also grows
   its town's buildings, one at a time. Once nothing else is wanted (no building waiting for goods, no wall still to
-  lay), no site in the town is going up, you have 12 workers and nothing else in the town (walls aside) is being
+  lay), no site in the town is going up, you have 12 workers (or the town's housing is full, so it could train no more) and nothing else in the town (walls aside) is being
   upgraded, it upgrades the first building wanted, in its focus's order: Growth looks at the hall, houses, farms,
   smelters, storehouses, then barracks; Army at barracks first, then the hall, houses, farms, storehouses and
   smelters; Defence at storehouses (a warehouse cannot be captured or burned), barracks, the hall, houses, farms
@@ -3576,6 +3576,53 @@ in, and each tells a little of what drove them out, so the land tells its story.
   whole band, it sends its nearest unit at home that is not hurt to talk the band round. One unit is out at a time; one
   that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
   alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
+
+## Quests out in the wild
+
+`src/Sim/World/QuestSystem.cs` (tests in `QuestTests`): people met out in the open country who ask for something done,
+each with a few lines of story, a clear goal, a marker over it and a reward worth the walk. The quests are data
+(`data/quests.json`, `QuestDef`).
+
+- **Givers** (`QuestSystem.Place`, the usual start, placed last of the wild's features so nothing else moves): 3 for
+  every 512 by 512 blocks of map (6 on the default map; none on a map under 256 across), on open dry ground in the
+  grassland, forest or hills, at least 72 columns from every start, 100 from each other and 24 from the lairs, herds,
+  towns, ruins and lost bands. Each is dealt one quest, in an order shuffled by the map's seed; a quest whose goal
+  cannot be found from there gives way to the next, and none is dealt twice.
+- **Taking one**: any player's unit (not beaten, running away, aboard a ship or an illusion) standing within 3 columns of
+  the giver for 3 seconds hears them out, and the quest is that player's (an alert names it and its goal; hover it to
+  read the giver's words, which say which way to go). Talk done stays with the player. Any number of players can take
+  the same quest; the first to finish it gets the reward, once a match, and everyone else who took it is told it is gone.
+- **The goals** (`kind`):
+  - **Clear a lair** (`lair`): the nearest lair to the giver of the monsters the quest names (`beasts`), from 24 to 200
+    columns away, on the surface, that no other quest asks for. Done when it is cleared (see Monsters) by a player who
+    took the quest; if anyone else clears it, the quest is gone. The lair's own reward is paid as usual too.
+  - **Rescue a caravan** (`caravan`): a wagon lies stranded 48 to 120 columns from the giver (and 96 from every start),
+    with a den of the quest's `guards` and their usual pack beside it. Once that pack is gone (killed, or beaten and
+    tamed), a unit of a player who took the quest standing at the wagon for 4 seconds rescues the caravan.
+  - **Bring back a relic** (`relic`): the quest's relic, one only quests use, lies out in the wild as a caravan's wagon
+    does, by a den of guards. A fighting unit takes it up as any dropped relic (see Dropped relics); done when a unit of a
+    player who took the quest bears it to the giver (standing by them takes the quest on the spot if it was not taken
+    yet). The bearer keeps the relic. If the relic is gone from the match, so is the quest.
+- **The reward**: the quest's goods into the player's storage nearest the giver, and the units it names (`joins`,
+  `count`, as the player's own faction's) standing up round the giver; workers among them are automatic if the
+  player's workers are. The quests: the Howling Hollow (Old Maren, a shepherd: wolves, werewolves or shade stalkers;
+  100 food, 20 gold), the Goring Wood (Brother Tam, a woodsman: boars, hornets, spiders or werewolves; 150 wood and
+  2 workers), the Giant's Toll (Hild, a drover: a pass's stone giant; 60 iron, 40 gold), the Drowned Lights (Widow
+  Ashby, a reed-cutter: bog horrors, the hydra, a necromancer or giant crabs; 20 crystal, 60 food), the Robbers' Road
+  (Garrow, a toll-keeper: bandits, gnolls or pirates; 30 gold and 2 spearmen), the Lost Caravan (Ysolde, a merchant's
+  daughter: wolves; 80 food, 80 wood, 60 stone, 30 iron and 2 workers), the Salt Wagon (Pell, a salt-trader: wild
+  boars; 25 gold, 60 food and a worker), the Warden's Horn (Edric, the last warden: werewolves guard the **Warden's
+  horn**, +30 hit points, +2 damage, its blows taking 4 morale; 30 gold, 10 crystal) and the Pilgrim's Sunwheel
+  (Sister Odile, a pilgrim: shade stalkers guard the **Sunwheel amulet**, +40 hit points, +2 armour; 80 food, 20 gold).
+- **In the game**: a giver you have seen is a hooded figure with a staff by a lantern on a post, with a parchment
+  scroll floating over them while their quest is open and not yet yours. With your units selected within 24 columns of
+  one, a **Hear out ...** button sends them over and tells the reward. A caravan's wagon lies tipped on its side among
+  spilled crates. Over the goal of every quest you hold floats a gold mark (for a relic, over the relic or whoever bears
+  it; once your unit bears it, over the giver). The top bar's quests button ("Quests 2") lists your quests, their goals
+  and rewards in its tooltip, and clicking it looks at the next goal. Alerts say when you take a quest, finish one (hover
+  for the giver's thanks) or lose one to a rival.
+- **Computer players** do not go looking for quests yet; their units can still take one by standing by a giver, and
+  finish it as anyone does. All numbers are first guesses for playtesting.
 
 ## Discovery techs
 

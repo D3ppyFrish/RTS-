@@ -71,8 +71,15 @@ public sealed class VoxelWorld
             chunk = _chunks[ci] = new BlockType[ChunkSize * ChunkSize * ChunkSize];
         }
         int li = LocalIndex(x % ChunkSize, y % ChunkSize, z % ChunkSize);
-        if (chunk[li] == type) return;
+        var old = chunk[li];
+        if (old == type) return;
         chunk[li] = type;
+        if (_columnCounts is { } counts)
+        {
+            int at = (cz * ChunksX + cx) << 8;
+            if (old != BlockType.Air) counts[at + (byte)old]--;
+            if (type != BlockType.Air) counts[at + (byte)type]++;
+        }
         ChunkChanged?.Invoke(cx, cy, cz);
         BlockChanged?.Invoke(x, y, z);
     }
@@ -83,8 +90,40 @@ public sealed class VoxelWorld
         var copy = new VoxelWorld(SizeX, SizeY, SizeZ);
         for (int i = 0; i < _chunks.Length; i++)
             if (_chunks[i] is { } chunk) copy._chunks[i] = (BlockType[])chunk.Clone();
+        if (_columnCounts != null) copy._columnCounts = (int[])_columnCounts.Clone();
         return copy;
     }
+
+    // Blocks of each type (but air) in each column of chunks, (cz * ChunksX + cx) * 256 + type, once counted.
+    private int[]? _columnCounts;
+
+    /// <summary>
+    /// Counts the blocks of each type in every column of chunks (16 by 16 block columns, top to bottom), and keeps
+    /// the count as blocks change from now on, for <see cref="CountInColumn"/>. Done once; a search over a wide area
+    /// for some kinds of block can then pass over the columns of chunks that have none.
+    /// </summary>
+    public void CountByColumn()
+    {
+        if (_columnCounts != null) return;
+        var counts = new int[ChunksX * ChunksZ << 8];
+        for (int cy = 0; cy < ChunksY; cy++)
+        for (int cz = 0; cz < ChunksZ; cz++)
+        for (int cx = 0; cx < ChunksX; cx++)
+        {
+            if (_chunks[ChunkIndex(cx, cy, cz)] is not { } chunk) continue;
+            int at = (cz * ChunksX + cx) << 8;
+            foreach (var b in chunk)
+                if (b != BlockType.Air) counts[at + (byte)b]++;
+        }
+        _columnCounts = counts;
+    }
+
+    /// <summary>
+    /// Blocks of <paramref name="type"/> (not air) in the column of chunks (cx, cz), chunk coordinates. Needs
+    /// <see cref="CountByColumn"/> first.
+    /// </summary>
+    public int CountInColumn(int cx, int cz, BlockType type) =>
+        (_columnCounts ?? throw new InvalidOperationException("Call CountByColumn first"))[((cz * ChunksX + cx) << 8) + (byte)type];
 
     /// <summary>True if the chunk has storage. Unallocated chunks are all air.</summary>
     public bool IsChunkAllocated(int cx, int cy, int cz) =>

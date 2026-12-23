@@ -138,6 +138,8 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[10]}" warden)" = own ] && [ "$(field "${UI[10]}" unit)" = dusk_warden ] || fail "the warden was not recruited: ${UI[10]}"
 # Test mode: the party is killed and the staff lies on the ground.
 [ "$(field "${UI[11]}" staff)" = own ] || fail "nobody got the staff in the test mode run: ${UI[11]}"
-[ "$(field "${UI[12]}" staff)" = none ] && [ "$(field "${UI[12]}" dropped_items)" -eq 1 ] || fail "the staff was not dropped: ${UI[12]}"
+# One more item lies on the ground than while the staff was carried (quests' relics lie out there too).
+[ "$(field "${UI[12]}" staff)" = none ] && [ "$(field "${UI[12]}" dropped_items)" -eq $(( $(field "${UI[11]}" dropped_items) + 1 )) ] \
+  || fail "the staff was not dropped: ${UI[12]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 8 ] || fail "missing screenshots"
 echo "UI dusk tree screenshot test OK: $OUT"

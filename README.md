@@ -80,7 +80,7 @@ small boats can cross the land by water while the deep-draft ships go round, gra
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
-each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`). A bigger map gets more features, not just bigger ones (issue #67,
+each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`), and last the quest givers (`QuestSystem.Place`, 3 for each 512×512 blocks), each with a quest from `data/quests.json`. A bigger map gets more features, not just bigger ones (issue #67,
 `RegionGenerator.FeatureSets`): one more, smaller hill range (with its own cavern, crawler nests and lava) in
 the swamp's half and one more swamp in the hills' half for each further 512×512 blocks of land, so the 768
 map has two of each. `RegionMap.Caverns` and `RegionMap.Ruins` list where they are. Each
@@ -171,7 +171,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens and achievements in their own files)
+(with relics, ruin finds, lost bands, omens, quests and achievements in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and
@@ -274,6 +274,18 @@ path nodes were searched. For example, the large map with everything on:
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --world=1024x128x1024 \
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
+```
+
+`--battle` plays a stress match for timing a big late game (`BattleBench`): six sides from the usual start in test
+mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers
+on automatic, and `--soldiers=N` (default 80) of its own soldiers attack-moving into one battle in the middle of the
+starts, sent in again whenever they stand idle; `--minutes` defaults to 3. With `--profile` any replay (a `--log`, or
+`--battle`) prints each game minute the time a tick took, the slowest tick and what took it, and the biggest systems.
+The first line names the battlefield's column. `--record=FILE` saves the battle as a scenario for the game's drawing benchmark (see Benchmark):
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --battle --profile --runs=1
+dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --runs=1 --record=build/battle.rtslog
 ```
 
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
@@ -408,6 +420,11 @@ triangles at each level of detail (half-size ground / full detail / bigger voxel
 `mesh_mb` the vertex data on screen, `fine_world_mb` the half-size blocks' storage, and `fine_upkeep_ms`
 the time spent keeping them right as blocks changed (`fine_upkeep_columns` block columns of steps worked
 out again; the benchmark digs a hundred blocks a second, far more than a match does).
+
+To time the drawing of big towns and a big battle, play a battle bench scenario (above) without digging:
+`scripts/benchmark.sh 20 --scenario=build/battle.rtslog --benchmark-digs=off --focus=start0 --cam-distance=90` for
+a town, `--focus=X,Z` with the battlefield's column for the battle (the scenario plays on, not paused). The line adds
+`dressed`, `modelled`, `dressing_tris`, `model_meshes` (meshes made and shared) and `units_alive`.
 
 ### Levels of detail and half-size ground
 
@@ -576,7 +593,11 @@ with blocks knocked out (it stands in the deep caves, where a few of its blocks 
 shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
 `BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
 down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
-`--models=off` keeps every building in blocks; `print` gives `modelled`.
+`--models=off` keeps every building in blocks; `print` gives `modelled`. Each model is made into a mesh once for every
+owner's colour and shared by all the buildings of that kind and colour (`BuildingModels.MeshOf`), with two lighter
+levels of detail drawn by distance: past 80 m its corners snapped to a quarter of a block, past 160 m to half a block,
+the triangles that fold away left out (`LevelFrom`, `Coarse`; about a third and a tenth of the triangles, a pixel or
+two out from that far). `--model-lod=off` draws every model as made.
 
 ### Detail prototype
 
