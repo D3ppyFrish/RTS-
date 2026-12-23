@@ -115,7 +115,8 @@ buttons) and `PlayerControl.cs` (keys, clicks, tools).
 | UI look (theme, fonts, icons) | game: `UiStyle.cs` (looks, panels, buttons), `UiIcons.cs` (pixel icons; `icon` in the data), fonts in `game/fonts` (OFL) | `ContentTests.cs` (icons in the data) | `ui-style-screenshots.sh` |
 
 Tick order and commands: `Simulation.cs`, `Commands.cs`. Determinism check: `determinism.sh`
-(match runner in `tools/MatchRunner`). CI (`.github/workflows/ci.yml`) runs every `scripts/ui-*.sh`, dealt into 8 parallel shard jobs (`scripts/ci-ui-shard.sh` runs a shard, three scripts at a time), found
+(match runner in `tools/MatchRunner`); speed check: the battle bench with `--max-tick-ms` in the determinism job
+(README, Headless matches). CI (`.github/workflows/ci.yml`) runs every `scripts/ui-*.sh`, dealt into 8 parallel shard jobs (`scripts/ci-ui-shard.sh` runs a shard, three scripts at a time), found
 automatically; a script with a `# CI: skip` header line is left out (`ui-structure`, `ui-lowpoly-buildings`, `ui-tree`,
 `ui-collapse-detail`, `ui-lineup`, `ui-sculpt`, `ui-strike`, `ui-lighting`), and one with `# CI: alone` runs with nothing beside it
 (`ui-net`, `ui-netmap`, `ui-rejoin`, `ui-watch`: several game windows at once). A script that fails is run once more

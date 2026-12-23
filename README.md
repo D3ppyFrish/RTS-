@@ -291,7 +291,12 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
 mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers
 on automatic, and `--soldiers=N` (default 80) of its own soldiers attack-moving into one battle in the middle of the
 starts, sent in again whenever they stand idle; `--minutes` defaults to 3. With `--profile` any replay (a `--log`, or
-`--battle`) prints each game minute the time a tick took, the slowest tick and what took it, and the biggest systems.
+`--battle`) prints how long the match took to build (map, walk graph, wilds), then each game minute the time a tick took,
+the slowest tick and what took it, the memory the rules hold (`heap`, after a full collection) and allocated that minute
+(`made`), and the biggest systems; at the end, the average and slowest tick after the first minute (the first ticks
+warm the code up). `--max-tick-ms=N` and `--max-slowest-ms=N` fail the run (exit code 1, `TOO SLOW`) when those are
+over N: CI's speed check runs the battle bench with `--max-tick-ms=8 --max-slowest-ms=150`, about four and ten times
+what it takes on a 4-core machine.
 The first line names the battlefield's column. `--record=FILE` saves the battle as a scenario for the game's drawing benchmark (see Benchmark):
 
 ```bash

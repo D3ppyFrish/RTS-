@@ -272,6 +272,7 @@ public sealed class PathService
         _wantRegion = new int[graph.RegionsX * graph.RegionsZ];
         _pocketStamp = new int[graph.NodeCount];
         _rStamp = new int[graph.SizeX * graph.SizeZ];
+        _rIndex = new int[graph.NodeCount];
         _roadDist = new ushort[graph.SizeX * graph.SizeZ];
     }
 
@@ -701,8 +702,13 @@ public sealed class PathService
     private readonly List<int> _rOld = new();
     private readonly List<int> _rNew = new();
     private readonly List<bool> _rMoved = new();
-    private readonly Dictionary<int, int> _rIndex = new(); // node -> index above (looked up, never iterated)
+    // Node -> index above, or -1: good only for nodes of columns whose _rStamp is this repair's id.
+    private readonly int[] _rIndex;
     private readonly int[] _rStamp;
+    // The steps onto nodes of the patch from each node of it (see Repair): node k's are _rAdjStart[k] up to _rAdjStart[k + 1].
+    private readonly List<int> _rAdjStart = new();
+    private readonly List<int> _rAdjNode = new();
+    private readonly List<int> _rAdjCost = new();
     private int _rId;
 
     /// <summary>
@@ -731,7 +737,6 @@ public sealed class PathService
         _rOld.Clear();
         _rNew.Clear();
         _rMoved.Clear();
-        _rIndex.Clear();
         _rId++;
         int goalColumn = f.GoalZ * sizeX + f.GoalX;
         foreach (int c in _g.ChangedColumns)
@@ -745,6 +750,7 @@ public sealed class PathService
                 int nc = nz * sizeX + nx;
                 if (_rStamp[nc] == _rId) continue;
                 _rStamp[nc] = _rId;
+                for (int s = 0; s < WalkGraph.MaxLevels; s++) _rIndex[(nc << WalkGraph.LevelBits) | s] = -1;
                 bool moved = _g.MovedColumns.BinarySearch(nc) >= 0;
                 if (moved && nc == goalColumn) return false; // the goal itself moved
                 for (int s = 0; s < WalkGraph.MaxLevels; s++)
@@ -768,28 +774,62 @@ public sealed class PathService
         }
 
         var gated = _g._gated;
-        bool settled = false;
-        for (int pass = 0; pass < RepairPasses && !settled; pass++)
+        // The first pass looks at every step onto each node's neighbours. What it finds outside the patch (the
+        // field's own distances, gates and step costs) stays the same from pass to pass, so it keeps only the
+        // steps onto nodes in the patch, with their costs, for the passes after it: the same sums, in the same
+        // order, as looking again.
+        _rAdjStart.Clear();
+        _rAdjNode.Clear();
+        _rAdjCost.Clear();
+        bool settled = true;
+        for (int k = 0; k < _rNode.Count; k++)
+        {
+            _rAdjStart.Add(_rAdjNode.Count);
+            int n = _rNode[k];
+            int col = n >> WalkGraph.LevelBits, x = col % sizeX, z = col / sizeX;
+            // The same steps the search allows (see Continue): none out of another player's gate, and no
+            // corner cut past one.
+            if (gated[col] && !GateLets(f, x, z)) continue;
+            int best = _rNew[k];
+            for (int d = 0; d < 8; d++)
+            {
+                int m = _g.Step(n, d);
+                if (m < 0) continue;
+                int mx = x + DirX[d], mz = z + DirZ[d];
+                if (d >= 4 && ((gated[z * sizeX + mx] && !GateLets(f, mx, z)) || (gated[mz * sizeX + x] && !GateLets(f, x, mz))))
+                    continue;
+                int cost = StepCostOnto(m)[d];
+                int mi = _rStamp[m >> WalkGraph.LevelBits] == _rId ? _rIndex[m] : -1;
+                int dm;
+                if (mi >= 0)
+                {
+                    _rAdjNode.Add(mi);
+                    _rAdjCost.Add(cost);
+                    dm = _rNew[mi];
+                }
+                else dm = f.Get(table, mx, mz, m & (WalkGraph.MaxLevels - 1));
+                if (dm >= FlowField.Unreachable) continue;
+                int nd = dm + cost;
+                if (nd < best) best = nd;
+            }
+            if (best < _rNew[k])
+            {
+                _rNew[k] = best;
+                settled = false;
+            }
+        }
+        _rAdjStart.Add(_rAdjNode.Count);
+        for (int pass = 1; pass < RepairPasses && !settled; pass++)
         {
             settled = true;
             for (int k = 0; k < _rNode.Count; k++)
             {
-                int n = _rNode[k];
-                int col = n >> WalkGraph.LevelBits, x = col % sizeX, z = col / sizeX;
-                // The same steps the search allows (see Continue): none out of another player's gate, and no
-                // corner cut past one.
-                if (gated[col] && !GateLets(f, x, z)) continue;
                 int best = _rNew[k];
-                for (int d = 0; d < 8; d++)
+                for (int e = _rAdjStart[k], end = _rAdjStart[k + 1]; e < end; e++)
                 {
-                    int m = _g.Step(n, d);
-                    if (m < 0) continue;
-                    int mx = x + DirX[d], mz = z + DirZ[d];
-                    if (d >= 4 && ((gated[z * sizeX + mx] && !GateLets(f, mx, z)) || (gated[mz * sizeX + x] && !GateLets(f, x, mz))))
-                        continue;
-                    int dm = _rIndex.TryGetValue(m, out int mi) ? _rNew[mi] : f.Get(table, mx, mz, m & (WalkGraph.MaxLevels - 1));
+                    int dm = _rNew[_rAdjNode[e]];
                     if (dm >= FlowField.Unreachable) continue;
-                    int nd = dm + StepCostOnto(m)[d];
+                    int nd = dm + _rAdjCost[e];
                     if (nd < best) best = nd;
                 }
                 if (best < _rNew[k])

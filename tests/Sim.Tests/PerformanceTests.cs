@@ -168,4 +168,42 @@ public class PerformanceTests
             Assert.Contains("army: look", t.Parts.Keys);
         }
     }
+
+    [Fact]
+    public void TheTopBoundOfAColumnHasOnlyAirAboveIt()
+    {
+        var w = new VoxelWorld(40, 70, 36);
+        var rng = new DeterministicRandom(7);
+        for (int k = 0; k < 400; k++)
+            w.Set((int)(rng.NextULong() % 40), (int)(rng.NextULong() % 70), (int)(rng.NextULong() % 36), BlockType.Stone);
+        w.Set(3, 69, 3, BlockType.Grass); // the very top
+        w.Set(5, 33, 5, BlockType.Grass);
+        w.Set(5, 33, 5, BlockType.Air); // its chunk stays, empty
+        for (int z = 0; z < 36; z++)
+        for (int x = 0; x < 40; x++)
+        {
+            int top = -1;
+            for (int y = 0; y < 70; y++) if (w.Get(x, y, z) != BlockType.Air) top = y;
+            int bound = w.TopBound(x, z);
+            Assert.True(bound >= top && bound < 70, $"column {x},{z}: bound {bound}, top {top}");
+        }
+        Assert.Equal(-1, w.TopBound(-1, 0));
+        Assert.Equal(69, w.TopBound(3, 3));
+    }
+
+    [Fact]
+    public void TheWalkGraphFindsLevelsHighUpAndRightUnderTheTopOfTheWorld()
+    {
+        var w = new VoxelWorld(32, 48, 32);
+        for (int z = 0; z < 32; z++)
+        for (int x = 0; x < 32; x++)
+            w.Set(x, 0, z, BlockType.Stone);
+        w.Set(4, 40, 4, BlockType.Stone); // a ledge high up
+        w.Set(6, 45, 6, BlockType.Stone); // one under the top: no headroom at 46 and 47 is the world's top
+        var g = new Rts.Sim.Units.WalkGraph(w);
+        Assert.True(g.Node(4, 4, 41) >= 0);
+        Assert.True(g.Node(4, 4, 1) >= 0);
+        Assert.True(g.Node(6, 6, 46) >= 0); // feet at 46, head at 47 (air), as before
+        Assert.True(g.Node(9, 9, 1) >= 0);
+    }
 }

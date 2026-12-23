@@ -138,32 +138,39 @@ public sealed partial class AutomationSystem
         return _fighters;
     }
 
-    // Each player's dangers by cell of DangerCell by DangerCell columns, as of _dangerGridTick: the indices into
+    // Each player's dangers by cell of DangerCell by DangerCell columns, as of _dangerGridBuilt: the indices into
     // Dangers(player) of those in each cell. Only looked up, never iterated, so its order is no matter.
     private const int DangerShift = 4;
-    private readonly List<Dictionary<long, List<int>>?> _dangerGrid = new();
-    private long _dangerGridTick = -1;
+    private readonly List<Dictionary<long, List<int>>> _dangerGrid = new();
+    private readonly List<long> _dangerGridBuilt = new(); // the tick each player's grid was filed for
+    private readonly Stack<List<int>> _dangerCellPool = new();
 
-    /// <summary>The player's dangers (see <see cref="Dangers"/>) filed by cell, for looking up those near a place.</summary>
     private Dictionary<long, List<int>> DangerGrid(int player)
     {
         long tick = _sim.Tick;
-        if (_dangerGridTick != tick)
+        while (_dangerGrid.Count <= player)
         {
-            _dangerGridTick = tick;
-            for (int k = 0; k < _dangerGrid.Count; k++) _dangerGrid[k] = null;
+            _dangerGrid.Add(new Dictionary<long, List<int>>());
+            _dangerGridBuilt.Add(-1);
         }
-        while (_dangerGrid.Count <= player) _dangerGrid.Add(null);
-        if (_dangerGrid[player] is { } known) return known;
-        var grid = new Dictionary<long, List<int>>();
+        var grid = _dangerGrid[player];
+        if (_dangerGridBuilt[player] == tick) return grid;
+        _dangerGridBuilt[player] = tick;
+        // The grid and its cells' lists are kept from tick to tick and filled again: only looked up, never walked.
+        foreach (var cell in grid.Values)
+        {
+            cell.Clear();
+            _dangerCellPool.Push(cell);
+        }
+        grid.Clear();
         var list = Dangers(player);
         for (int k = 0; k < list.Count; k++)
         {
             long cell = CellKey(list[k].X >> DangerShift, list[k].Z >> DangerShift);
-            if (!grid.TryGetValue(cell, out var inCell)) grid[cell] = inCell = new List<int>();
+            if (!grid.TryGetValue(cell, out var inCell))
+                grid[cell] = inCell = _dangerCellPool.Count > 0 ? _dangerCellPool.Pop() : new List<int>();
             inCell.Add(k);
         }
-        _dangerGrid[player] = grid;
         return grid;
     }
 
