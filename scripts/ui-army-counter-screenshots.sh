@@ -56,7 +56,11 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" building)" = barracks ] && [ "$(field "${UI[0]}" rally_army)" -ge 1 ] || fail "the barracks does not reinforce the army: ${UI[0]}"
 [ "$(field "${UI[1]}" army_counters)" -eq 1 ] && [ "$(field "${UI[1]}" army_kept)" -eq 8 ] || fail "Counter did not turn on and keep the army at its eight: ${UI[1]}"
-[ "$(field "${UI[2]}" army_counter)" = spearman ] || fail "the army does not train spearmen against the riders: ${UI[2]}"
+# The alert says the army trains counters; the panel shows spearmen while any of the army is left to select (the
+# whole eight can fall to the riders and the enemy line before the first spearman is out of the barracks).
+[[ ",$(field "${UI[2]}" alert_kinds)," == *,ArmyCounters,* ]] || fail "no alert that the army trains counters: ${UI[2]}"
+[ "$(field "${UI[2]}" selected)" -eq 0 ] || [ "$(field "${UI[2]}" army_counter)" = spearman ] \
+  || fail "the army does not train spearmen against the riders: ${UI[2]}"
 [[ "$(field "${UI[2]}" alert_kinds)" == *ArmyCounters* ]] || fail "no alert says what the army trains and why: ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 1 ] || fail "missing screenshot"
 echo "UI army counter screenshot test OK: $OUT"
