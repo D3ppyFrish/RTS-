@@ -5227,7 +5227,7 @@ The powers (radius in columns round the spot):
 In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
 and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
 charged a hint points at the button, and the first time a rival's power comes down near you another warns of it;
-both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the World tab fill one at once.
+both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
 Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
 
 ## Terrain magic

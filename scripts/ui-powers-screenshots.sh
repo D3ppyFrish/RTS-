@@ -18,7 +18,7 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 # Open grass south-east of the west town hall (152..176 x 393..412).
 STEPS="
 wait 20
-clickui test_tab_world
+clickui test_tab_cheats
 spawn ironshield 156,401 6
 spawn spearman 167,401 10 1
 ticks 4

@@ -4270,7 +4270,8 @@ public partial class Hud : CanvasLayer
         int me = PlayerControl.LocalPlayer;
         var powers = _sim.Powers;
         var def = powers.PowerOf(me);
-        bool show = def != null && !_sim.Match.Over;
+        // Shown once it starts charging (or is called, or set on auto), so it takes no room on the bar before it matters.
+        bool show = def != null && !_sim.Match.Over && (powers.Charge(me) > 0 || powers.CallOf(me) != null || powers.Auto(me));
         _powerButton.Visible = show;
         _powerAutoButton.Visible = show;
         if (!show) return;

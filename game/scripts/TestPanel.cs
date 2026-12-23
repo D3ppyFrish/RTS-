@@ -438,15 +438,6 @@ public partial class TestPanel : CanvasLayer
             give.AddChild(Small($"+1000 goods: {who}", $"test_goods_{p}", () => Issue(new SandboxGoodsCommand(PlayerControl.LocalPlayer, pp, 1000))));
             give.AddChild(Small($"All techs: {who}", $"test_techs_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "all"))));
         }
-        // Faction powers charged at once (and awake from the first minute).
-        var charge = Grid(2);
-        page.AddChild(charge);
-        foreach (int p in Owners)
-        {
-            if (p == Simulation.WildPlayer) continue;
-            int pp = p;
-            charge.AddChild(Small($"Charge power: {_sim.Economy.Player(p).Faction.Name}", $"test_power_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "power"))));
-        }
         return page;
     }
 
@@ -471,6 +462,15 @@ public partial class TestPanel : CanvasLayer
                 g.AddChild(b);
                 _cheats.Add((b, p, cheat));
             }
+        }
+        // Faction powers charged at once (and awake from the first minute), on this short page so the panel grows no taller.
+        var charge = Grid(2);
+        page.AddChild(charge);
+        foreach (int p in Owners)
+        {
+            if (p == Simulation.WildPlayer) continue;
+            int pp = p;
+            charge.AddChild(Small($"Charge power: {_sim.Economy.Player(p).Faction.Name}", $"test_power_{p}", () => Issue(new SandboxTechCommand(PlayerControl.LocalPlayer, pp, "power"))));
         }
         return page;
     }
