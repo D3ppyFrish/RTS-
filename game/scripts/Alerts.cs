@@ -415,6 +415,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
+            GameEventKind.GeneralNews => (_sim.Armies.NewsText(e), (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TownTaken or Rts.Sim.Units.GeneralNote.Attacking or Rts.Sim.Units.GeneralNote.StrikingBack ? GoodColour : (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TookCharge or Rts.Sim.Units.GeneralNote.NoTown ? Hud.PlainColour : AttackColour),
             GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
             GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
                 : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),

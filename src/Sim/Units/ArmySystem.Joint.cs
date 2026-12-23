@@ -104,10 +104,19 @@ public sealed partial class ArmySystem
         foreach (int id in c.Armies)
             if (Get(id) is { } a && a.Owner == c.PlayerId && !armies.Contains(a)) armies.Add(a);
         if (armies.Count == 0) return;
+        foreach (var a in armies) TakeCharge(a); // the player's own say over an army the general had (ArmySystem.General.cs)
+        Join(c.PlayerId, armies);
+    }
+
+    /// <summary>The armies leave their hosts and, two or more, form a new one (its id; 0 with fewer than two).</summary>
+    private int Join(int owner, List<Army> armies)
+    {
+        int made = 0;
         foreach (var a in armies) LeaveHost(a);
         if (armies.Count >= 2)
         {
-            var h = new ArmyHost { Id = _nextHost++, Owner = c.PlayerId };
+            var h = new ArmyHost { Id = _nextHost++, Owner = owner };
+            made = h.Id;
             armies.Sort((p, q) => p.Id.CompareTo(q.Id));
             foreach (var a in armies)
             {
@@ -125,6 +134,7 @@ public sealed partial class ArmySystem
             }
         }
         _hosts.RemoveAll(h => h.Ids.Count < 2 && Dissolve(h));
+        return made;
     }
 
     private void LeaveHost(Army a)

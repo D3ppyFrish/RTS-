@@ -1395,7 +1395,7 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
         if (tool != ToolMode.PatrolArea) _areaDragging = false;
-        if (tool != ToolMode.ArmyGoal) _roadEnd = null;
+        if (tool != ToolMode.ArmyGoal) { _roadEnd = null; GeneralTool = false; }
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
@@ -3280,6 +3280,7 @@ public partial class PlayerControl : Node
     {
         var army = SelectedArmy();
         if (army == null) return;
+        GeneralTool = false;
         if (goal == ArmyGoal.None)
         {
             _sim.Schedule(_sim.Tick, new ArmyGoalCommand(LocalPlayer, army.Id, ArmyGoal.None, 0, 0));
@@ -3301,9 +3302,19 @@ public partial class PlayerControl : Node
     private void ArmyGoalAt(Vector2 screen)
     {
         var army = SelectedArmy();
-        if (army == null) { SetTool(ToolMode.Select); return; }
+        if (army == null && !GeneralTool) { SetTool(ToolMode.Select); return; }
         if (!GroundUnder(screen, out int x, out int y, out int z)) return;
         var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (GeneralTool)
+        {
+            // The general's town to take (ArmySystem.General.cs).
+            _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, WarStrategy.TakeTown, x, z));
+            _rings.ShowMarker(spot, SelectionRenderer.Other);
+            GeneralTool = false;
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (army == null) return;
         if (GoalTool == ArmyGoal.GuardRoad && _roadEnd == null)
         {
             _roadEnd = (x, z);
@@ -3318,6 +3329,38 @@ public partial class PlayerControl : Node
             : new ArmyGoalCommand(LocalPlayer, army.Id, GoalTool, x, z));
         _rings.ShowMarker(spot, GoalTool == ArmyGoal.AttackTown ? SelectionRenderer.Other : SelectionRenderer.Own);
         SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The army goal tool is picking the general's town to take, not a goal (see <see cref="SetStrategy"/>).</summary>
+    public bool GeneralTool { get; private set; }
+
+    /// <summary>The selected army goes under the general, or (under it already) comes out (see <see cref="ArmyGeneralCommand"/>).</summary>
+    public void ToggleUnderGeneral()
+    {
+        var army = SelectedArmy();
+        if (army == null) return;
+        _sim.Schedule(_sim.Tick, new ArmyGeneralCommand(LocalPlayer, new[] { army.Id }, !army.UnderGeneral));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The general's strategy (see <see cref="GeneralCommand"/>): defending or wearing them down at once; taking a town
+    /// starts (or stops) the tool that clicks the town; None dismisses the general.
+    /// </summary>
+    public void SetStrategy(WarStrategy strategy)
+    {
+        if (strategy == WarStrategy.TakeTown)
+        {
+            if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); return; }
+            GeneralTool = true;
+            _roadEnd = null;
+            if (Tool != ToolMode.ArmyGoal) SetTool(ToolMode.ArmyGoal);
+            else Changed?.Invoke();
+            return;
+        }
+        if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); }
+        _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, strategy));
+        Changed?.Invoke();
     }
 
     /// <summary>Sets the selected army's fighting setup (see <see cref="ArmySetupCommand"/>).</summary>
@@ -5212,6 +5255,8 @@ public partial class PlayerControl : Node
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
+               $"general={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Strategy ?? WarStrategy.None)} general_note={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Note ?? GeneralNote.None)} " +
+               $"under_general={_sim.Armies.Commanded(LocalPlayer).Count} army_under_general={(a?.UnderGeneral == true ? 1 : 0)} army_task={Lower(a?.Task ?? GeneralTask.None)} general_tries={_sim.Armies.GeneralOf(LocalPlayer)?.Tries ?? 0} " +
                $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
                $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
                $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
