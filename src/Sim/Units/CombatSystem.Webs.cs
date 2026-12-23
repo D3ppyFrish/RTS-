@@ -39,7 +39,7 @@ public sealed partial class CombatSystem
     public long Numbings { get; private set; }
 
     /// <summary>The web unit i's blows wrap whom they strike in: its relic's, else null (a spider spits its own, see <see cref="StepWebs"/>).</summary>
-    public WebDef? WebOf(int i, UnitDef def) => def.Web is { Range.Raw: 0 } own ? own : _sim.RelicOf(i)?.Web;
+    public WebDef? WebOf(int i, UnitDef def) => def.Web is { Range.Raw: 0 } own ? own : _sim.RelicWeb(i);
 
     /// <summary>True if unit i is caught in a web now.</summary>
     public bool IsWebbed(int i) => (uint)i < (uint)U.Count && U.Webbed[i] > 0;

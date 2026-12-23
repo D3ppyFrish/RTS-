@@ -440,6 +440,11 @@ public partial class Alerts : VBoxContainer
             GameEventKind.AmbushSpotted => ($"Your scouts spotted {e.Detail} {Lower(content.Units[e.Def].Name)}s lying in wait by the road", ScoutColour),
             GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
             GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),
+            GameEventKind.MissionStage when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count => ($"New objective: {m.Stages[e.Def].Text}", OmenColour),
+            GameEventKind.MissionStageDone when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count => ($"Objective done: {m.Stages[e.Def].Text}", GoodColour),
+            GameEventKind.MissionForce when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count && e.Subject >= 0 && e.Subject < m.Stages[e.Def].Forces.Count =>
+                (m.Stages[e.Def].Forces[e.Subject].Text is { Length: > 0 } t ? $"{t}: {e.Detail} of them" : $"{e.Detail} enemies come out of the wild", AttackColour),
+            GameEventKind.MissionLost when _sim.Mission is { } m => ("Mission failed: " + MissionPanel.LossText((Rts.Sim.World.MissionLoss)e.Def, m), AttackColour),
             GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
             GameEventKind.ArmyAmbush => ((ArmyAmbushNews)e.Def switch
             {

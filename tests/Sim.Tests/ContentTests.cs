@@ -21,7 +21,7 @@ public class ContentTests
     }
 
     /// <summary>Replaces the first occurrence of <paramref name="old"/> in one file.</summary>
-    private static void Edit(Dictionary<string, string> files, string file, string old, string replacement)
+    internal static void Edit(Dictionary<string, string> files, string file, string old, string replacement)
     {
         string text = files[file];
         int at = text.IndexOf(old, StringComparison.Ordinal);
@@ -586,7 +586,10 @@ public class ContentTests
         Assert.Contains(e.Errors, m => m.StartsWith("techs.json: tech 'orc_skyreavers': \"faction\" is \"orcs\", which is not a faction"));
         // And the achievement for winning as the Orcs.
         Assert.Contains(e.Errors, m => m.StartsWith("achievements.json: achievement 'win_orcs': \"faction\" is \"orcs\", which is not a faction"));
-        Assert.Equal(45, e.Errors.Count);
+        // And the campaign's last mission, against Korrak's Orcs: its rival, so its conquer stage has none.
+        Assert.Contains(e.Errors, m => m.StartsWith("missions.json: mission 'firstblood': \"rival\" is \"orcs\", which is not in factions.json"));
+        Assert.Contains(e.Errors, m => m.StartsWith("missions.json: mission 'firstblood'") && m.Contains("a \"conquer\" stage needs a \"rival\""));
+        Assert.Equal(47, e.Errors.Count);
     }
 
     [Fact]

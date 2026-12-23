@@ -13,6 +13,10 @@ namespace Rts.Game;
 ///   wait N               let N frames pass
 ///   ticks N              let the simulation run N ticks, or until the match is over for you or a replay ends (gives up
 ///                        after a few seconds if paused)
+///   untilmission WHAT [N] a story mission: until stage N starts (stage N), a force of the current stage is out (force),
+///                        it is won (won) or over (over)
+///   lookmission [YAW PITCH DISTANCE]   the camera where the mission panel's Look button takes it
+///   missionmarch         every soldier of yours on an attack-move to the mission's objective
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
 ///   key SPEC[*N]         press and release a key N times: space, pagedown, t, 1, ctrl+1, minus, ...
@@ -200,6 +204,45 @@ public sealed class InputScript
                 _untilWhat = $"Survival's waves: {what}";
                 _untilLeft = 20000;
                 return false;
+            }
+            case "untilmission" when parts.Length > 1:
+            {
+                // untilmission stage N | force | won | over: a story mission's stage N started, one of the current stage's
+                // forces out, the mission won, or over either way (see Rts.Sim.World.CampaignSystem).
+                string what = parts[1].ToLowerInvariant();
+                int stage = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && sim.Mission != null && what switch
+                {
+                    "stage" => sim.Campaign.Stage >= stage,
+                    "force" => sim.Campaign.Forces.Any(f => f.Came && f.Stage == sim.Campaign.Stage),
+                    "won" => sim.Campaign.Won,
+                    _ => sim.Campaign.Over,
+                };
+                _untilWhat = $"the story mission: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
+            case "lookmission":
+            {
+                // lookmission [YAW PITCH DISTANCE]: the camera where the mission's Look button takes it.
+                if (main.Sim is not { Campaign: var c }) return true;
+                var m = c.Mark() ?? (c.StartX, c.StartZ);
+                main.FocusCamera(m.X, m.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "missionmarch":
+            {
+                // missionmarch: every soldier of yours on an attack-move to where the mission's objective is (as a player would).
+                if (main.Sim is not { } sim || sim.Campaign.Mark() is not { } m) return true;
+                var u = sim.Units;
+                var ids = new List<int>();
+                for (int i = 0; i < u.Count; i++)
+                    if (u.Owner[i] == PlayerControl.LocalPlayer && sim.Content.Units[u.Def[i]].Role is not (Rts.Sim.Units.UnitRole.Worker
+                        or Rts.Sim.Units.UnitRole.Trader or Rts.Sim.Units.UnitRole.Hauler or Rts.Sim.Units.UnitRole.Boat)) ids.Add(u.Id[i]);
+                if (ids.Count > 0) sim.Schedule(sim.Tick, new AttackMoveCommand(PlayerControl.LocalPlayer, ids.ToArray(), m.X, m.Z));
+                return true;
             }
             case "untilcombo":
             {
@@ -594,6 +637,15 @@ public sealed class InputScript
                 var xz = parts[1].Split(',');
                 sim.Schedule(sim.Tick, new SandboxLightningCommand(PlayerControl.LocalPlayer, int.Parse(xz[0], CultureInfo.InvariantCulture),
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
+                return true;
+            }
+            case "relic":
+            {
+                // relic ID: your first hero with room for it takes up the relic (scripted runs only; see "Hero relics").
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2 || !sim.Content.TryGetRelic(parts[1], out var relic)) return true;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer && sim.Heroes.IsHero(i) && sim.GiveRelic(i, relic)) break;
                 return true;
             }
             case "renown":

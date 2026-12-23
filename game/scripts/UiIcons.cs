@@ -996,6 +996,36 @@ public static class UiIcons
             "............", ".k...kk...k.", ".kk.kSSk.kk.", ".kSkkSSkkSk.", ".kSSSSSSSSk.", ".kSCSSSSCSk.",
             ".kSSSrrSSSk.", ".kSSrRRrSSk.", ".kSSSrrSSSk.", ".kkkkkkkkkk.", ".kRRRRRRRRk.", "..kkkkkkkk..",
         },
+        // Earthsplitter: a grey stone hammer head on an iron haft, cracks of orange light in it.
+        ["earthsplitter"] = new[]
+        {
+            "..kkkkkkk...", ".kSsssssSk..", ".ksSfsSssk..", ".kssfSsfsk..", ".kSsssssSk..", "..kkkSkkk...",
+            ".....kIk....", ".....kIk....", ".....kik....", "....kfIfk...", "...kfk.kfk..", "....k...k...",
+        },
+        // Wyrmscale aegis: a round shield of a pale blue crystal scale in a dark rim, a white gleam on it.
+        ["wyrmscale_aegis"] = new[]
+        {
+            "...kkkkkk...", "..kittttik..", ".kittwwttik.", ".kitwwtttik.", ".kittttttik.", ".kIittttiIk.",
+            ".kIiittiiIk.", "..kIittiIk..", "..kIIiiIIk..", "...kIIIIk...", "....kIIk....", ".....kk.....",
+        },
+        // Hydra-hide hauberk: a green coat of scales with barbs sticking out at the edges.
+        ["hydra_hauberk"] = new[]
+        {
+            ".w.kk..kk.w.", "..kGGkkGGk..", ".kGgGggGgGk.", "wkGgggggggkw", ".kGgGgGgGGk.", "..kGgggggk..",
+            "..kGgGgGGk..", ".wkGgggggkw.", "..kGgGgGGk..", "..kGgggggk..", "..kkkkkkkk..", "............",
+        },
+        // Warlord's horn: a curled ram's horn banded in red, its mouth wide.
+        ["warlords_horn"] = new[]
+        {
+            "............", "........kkk.", ".......kwpwk", "......kppppk", ".....kRRkpk.", "....kppk.kk.",
+            "...kRRk.....", "..kppk......", ".kpppk......", "kpppk.......", "kkpk........", "..k.........",
+        },
+        // Grave-shroud: a grey hooded cloak fading into mist at its foot, two pale eyes in the hood.
+        ["grave_shroud"] = new[]
+        {
+            "....kkkk....", "...kSSSSk...", "..kSccccSk..", "..kSctctSk..", "..kSccccSk..", ".kSSSccSSSk.",
+            ".kSlSSSSlSk.", ".kSSlSSlSSk.", "kSlSSSSSSlSk", ".lSlSlSlSl..", "..l.l.l.l...", "............",
+        },
         // The bandit chief's hood: a green hood with a dark opening, a long knife crossed behind it.
         ["bandit_hood"] = new[]
         {

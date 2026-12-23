@@ -538,6 +538,7 @@ void fragment() {
         DrawCharges();
         DrawLoaded();
         DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
+        DrawRelicPowers(); // hero relics' quakes, wards, war horns and shrouds (CombatRenderer.Relics.cs)
         DrawCombos(now); // elemental combos: lightning in the water, the frozen, shattering, steam (CombatRenderer.Reactions.cs)
         _lights.Upload();
         _puffs.Upload();

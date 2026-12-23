@@ -105,7 +105,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// fog of war (see <see cref="Simulation.Fog"/>), and "daynight 1" (optional) with day, night and weather
 /// (see <see cref="Simulation.DayNight"/>), starting at minute M of the day with "daystart M" (optional, 480 if not given), and
 /// "test-mode 1" (optional) in test mode, "dominion 1" (optional) with dominion, the ancient sites' win (see
-/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), and "trees N" for trees N times the first size (optional, 1 if not
+/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
@@ -147,6 +147,8 @@ public sealed class CommandLog
     public bool Landfall { get; init; }
     /// <summary>The player holding out in Survival, or -1 for the usual match (see <see cref="Simulation.Survival"/>).</summary>
     public int Survival { get; init; } = -1;
+    /// <summary>The story mission played ("mission ID" in the log), or null (see <see cref="Simulation.Mission"/>).</summary>
+    public string? Mission { get; init; }
     /// <summary>
     /// How big the map's trees grow (see <see cref="VoxelWorld.TreeScale"/>): "trees N" in the log, and 1, the
     /// first trees, for logs recorded before trees grew bigger.
@@ -222,14 +224,14 @@ public sealed class CommandLog
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
-        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1)
+        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null)
     {
         content ??= ContentDb.Default;
         return new CommandLog
         {
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
-            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival,
+            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
             MapName = mapName, MapHash = mapHash,
         };
@@ -264,6 +266,8 @@ public sealed class CommandLog
         sim.Awakening = Awakening;
         sim.Landfall = Landfall;
         sim.Survival = Survival;
+        if (Mission != null)
+            sim.Mission = content.Mission(Mission) ?? throw new InvalidOperationException($"This match was played as a story mission this game does not have: {Mission}");
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id)
@@ -291,7 +295,7 @@ public sealed class CommandLog
         {
             Seed = Seed, SizeX = SizeX, SizeY = SizeY, SizeZ = SizeZ, Ticks = Ticks, StartUnits = StartUnits,
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
-            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, Survival = Survival, TreeScale = TreeScale,
+            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, Survival = Survival, Mission = Mission, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
             MapName = MapName, MapHash = MapHash,
         };
@@ -328,6 +332,7 @@ public sealed class CommandLog
         if (Awakening) w.WriteLine("awakening 1");
         if (Landfall) w.WriteLine("landfall 1");
         if (Survival >= 0) w.WriteLine(string.Create(ci, $"survival {Survival}"));
+        if (Mission != null) w.WriteLine($"mission {Mission}");
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
@@ -516,6 +521,7 @@ public sealed class CommandLog
         int startUnits = 0;
         bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false;
         int survival = -1;
+        string? mission = null;
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
@@ -561,6 +567,10 @@ public sealed class CommandLog
                     case "awakening": awakening = Flag(f); break;
                     case "landfall": landfall = Flag(f); break;
                     case "survival": survival = Int(f[1]); break;
+                    case "mission":
+                        if (!ContentLoader.IsId(f[1])) throw new FormatException($"mission: bad mission id {f[1]}");
+                        mission = f[1];
+                        break;
                     case "trees": treeScale = Int(f[1]); break;
                     case "map":
                         if (!IsMapName(f[1])) throw new FormatException($"map: bad map name {f[1]}");
@@ -786,6 +796,7 @@ public sealed class CommandLog
             Awakening = awakening,
             Landfall = landfall,
             Survival = survival,
+            Mission = mission,
             TreeScale = treeScale,
             Players = players,
             MapName = mapName,

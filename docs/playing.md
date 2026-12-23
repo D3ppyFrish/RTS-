@@ -58,6 +58,13 @@ easy computer rival: a panel on the right shows one step at a time, from moving 
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
 do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
 
+The **Campaign** button, beside Tutorial, opens *The Ashmane War*: five story missions played in order, each opening
+once the one before it is won (kept on this computer). A mission sets up its own match, and a panel on the right
+gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
+its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective and each
+enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
+panel offers it again. See [Story missions](rules.md#story-missions).
+
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with
@@ -164,6 +171,7 @@ Controls:
 | Shift+V | hand the selected soldiers to the governor of your nearest governed town hall (also the Defend the town button): they become its town guard and defend the whole town, chasing raiders you can see within 24 columns of the hall; while the town is quiet their archers man the town's towers and the rest walk rounds of the town (see [Automation](rules.md#automation)) |
 | Evolve buttons | in the selection panel, for your units with the experience (they have a gold ring under them): a button per form evolves the selected units of that type into it, and Auto picks the form that type takes on its own (see [Evolution](rules.md#evolution)) |
 | Hero skills | in the selection panel, for a hero of yours: its hero level; when it reaches a level (a ring under it, an alert), a button per skill offered learns that one for good, and Auto skills lets the game pick for all your heroes by the fight each is in (see [Hero levels and skills](rules.md#hero-levels-and-skills)) |
+| Hero relics | a hero bears up to three relics: walk it over one lying on the ground to take it up. Their icons turn over its head and the selection panel's hero line lists them, with what each hero relic's power does and when it is ready. With Auto skills on, your idle heroes go for relics lying near them on their own (see [Hero relics](rules.md#hero-relics)) |
 | Beaten, Ride, Recruit | Orcs only: the top bar's Beaten button selects your next beaten monster (it has a gold ring under it); in its panel, Ride has the nearest spearman climb on and become a wolf rider, and Recruit makes it one of your units (see [Monsters and taming](rules.md#monsters-and-taming)). With units selected near a cleared den, the Orcs' panel has a button to make the den a wolf lodge, and the Settlers' a button to make the selected spearman nearest it a Wolfheart (see [Cleared dens](rules.md#cleared-dens)) |
 | Town buttons, Hire | the top bar has a button per city-state's town saying who holds it; it (or clicking the town) selects the town, whose panel shows its totem and guards and, for its holder, has a Hire button per mercenary. Right-click the totem with soldiers to break it and take the town; the troll bridge's panel shows its toll, what it took for you and any feud with you, the centaur camp's how far its scouts show its holder the land, and the merfolk cove's how much more its holder's fishing huts catch (see [City-states](rules.md#city-states)) |
 | Right-click the dusk tree, `,` | once its warden is gone: battle priests heal the tree and one gets the Dusk Staff (a bearer that dies drops it, or its relic, where it fell: walk a unit over it to pick it up); Orc fighters hack it down instead. With the staff's bearer selected, the Dusk Bloom button or `,` heals every ally near it (see [The dusk tree](rules.md#the-dusk-tree)) |

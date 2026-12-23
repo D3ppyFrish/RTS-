@@ -417,6 +417,14 @@ public sealed class UnitStore
     public bool[] Subdued = Array.Empty<bool>();
     /// <summary>The relic the unit bears (its index in <see cref="Content.ContentDb.Relics"/> plus one), or 0 for none.</summary>
     public short[] Relic = Array.Empty<short>();
+    /// <summary>A hero's second and third relics, as <see cref="Relic"/> (see <see cref="Simulation.RelicSlotsOf"/>); 0 for none.</summary>
+    public short[] Relic2 = Array.Empty<short>(), Relic3 = Array.Empty<short>();
+    /// <summary>True if unit i bears any relic.</summary>
+    public bool BearsAnyRelic(int i) => Relic[i] != 0 || Relic2[i] != 0 || Relic3[i] != 0;
+    /// <summary>The ticks a relic's power can come again: a quake, a ward, a war horn (see <see cref="CombatSystem"/>'s Relics part).</summary>
+    public long[] QuakeReady = Array.Empty<long>(), WardReady = Array.Empty<long>(), HornReady = Array.Empty<long>();
+    /// <summary>Ticks left of the charge a war horn relic's bearer is sounding (0 if none).</summary>
+    public int[] HornLeft = Array.Empty<int>();
     /// <summary>
     /// The boat the unit rides in (its id, see <see cref="BoatSystem"/>), or 0 on foot. A unit aboard goes where the boat
     /// goes and takes no orders until it is put ashore.
@@ -732,7 +740,9 @@ public sealed class UnitStore
         Renown[i] = Learned[i] = 0;
         WindReady[i] = 0;
         Subdued[i] = false;
-        Relic[i] = 0;
+        Relic[i] = Relic2[i] = Relic3[i] = 0;
+        QuakeReady[i] = WardReady[i] = HornReady[i] = 0;
+        HornLeft[i] = 0;
         Aboard[i] = 0;
         Town[i] = 0;
         Array.Clear(Wounds, i * Body.Parts, Body.Parts);
@@ -859,6 +869,8 @@ public sealed class UnitStore
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            if (Relic2[i] != 0 || Relic3[i] != 0 || HornLeft[i] != 0) { Mix(Relic2[i]); Mix(Relic3[i]); Mix(HornLeft[i]); }
+            if (QuakeReady[i] != 0 || WardReady[i] != 0 || HornReady[i] != 0) { Mix(QuakeReady[i]); Mix(WardReady[i]); Mix(HornReady[i]); }
             for (int p = 0; p < Body.Parts; p++)
                 Mix(Wounds[i * Body.Parts + p] | ExtraArmour[i * Body.Parts + p] << 8 | BleedLeft[i * Body.Parts + p] << 16);
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
@@ -901,6 +913,8 @@ public sealed class UnitStore
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
         Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Relic2[to] = Relic2[from]; Relic3[to] = Relic3[from]; HornLeft[to] = HornLeft[from];
+        QuakeReady[to] = QuakeReady[from]; WardReady[to] = WardReady[from]; HornReady[to] = HornReady[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
         Array.Copy(ExtraArmour, from * Body.Parts, ExtraArmour, to * Body.Parts, Body.Parts);
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
@@ -948,7 +962,8 @@ public sealed class UnitStore
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
         Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity);
         Array.Resize(ref Renown, capacity); Array.Resize(ref Learned, capacity); Array.Resize(ref WindReady, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
-        Array.Resize(ref Relic, capacity);
+        Array.Resize(ref Relic, capacity); Array.Resize(ref Relic2, capacity); Array.Resize(ref Relic3, capacity);
+        Array.Resize(ref QuakeReady, capacity); Array.Resize(ref WardReady, capacity); Array.Resize(ref HornReady, capacity); Array.Resize(ref HornLeft, capacity);
         Array.Resize(ref Aboard, capacity);
         Array.Resize(ref Wounds, capacity * Body.Parts); Array.Resize(ref ExtraArmour, capacity * Body.Parts);
         Array.Resize(ref Bleeding, capacity); Array.Resize(ref BleedLeft, capacity * Body.Parts);

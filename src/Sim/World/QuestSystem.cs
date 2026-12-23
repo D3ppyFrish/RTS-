@@ -179,7 +179,7 @@ public sealed class QuestSystem
     {
         var u = U;
         for (int i = 0; i < u.Count; i++)
-            if (u.Relic[i] == relic.Index + 1 && u.Hp[i] > 0) return i;
+            if (_sim.Bears(i, relic) && u.Hp[i] > 0) return i;
         return -1;
     }
 

@@ -41,6 +41,7 @@ scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the 
 scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
+scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-fog-screenshots.sh         # scripted fog of war: the start screen switch, enemies hidden until in sight
@@ -136,7 +137,7 @@ ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion
 omen of the waking with that id in `data/omens.json` 5 seconds in (see [Omens of the waking](docs/rules.md#omens-of-the-waking)); the match
 runner takes `--awakening` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
 ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. The match runner's `--survival` with
-`--ai` plays Survival with the first computer player holding out alone, printing each wave as it comes and is beaten. `--daynight` plays with day, night and weather, and
+`--ai` plays Survival with the first computer player holding out alone, printing each wave as it comes and is beaten. `--mission=ID` starts the campaign's story mission with that id in `data/missions.json` (see [Story missions](docs/rules.md#story-missions)). `--daynight` plays with day, night and weather, and
 `--time-of-day=H` does too, starting at hour H (8 morning, 13 noon, 19.3 dusk, 0 midnight);
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
 torches and a campfire around your town hall, and `--focus=swamp` or `--focus=lava` looks at the swamp
@@ -174,7 +175,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens, quests, achievements and the computer players' leaders, `data/leaders.json`, in their own files)
+(with relics, ruin finds, lost bands, omens, quests, achievements, the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and

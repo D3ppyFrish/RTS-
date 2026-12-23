@@ -1850,7 +1850,28 @@ public partial class Hud : CanvasLayer
             if (heroes.LearnedAt(i, l) is { } s) learned.Add(s.Name);
         if (learned.Count > 0) text.Append("    skills: ").Append(string.Join(", ", learned));
         if (heroes.PickLevel(i) > 0) text.Append("    a skill to pick!");
+        // Its relics (up to three), and what the powers of hero relics do in a fight (CombatSystem.Relics.cs).
+        var borne = _sim.RelicsOf(i);
+        text.Append($"\nRelics {borne.Count}/{Simulation.HeroRelicSlots}");
+        foreach (var r in borne)
+            text.Append(r.Power is { } p ? $"    {r.Name} ({PowerText(i, p)})" : $"    {r.Name}");
         return text.ToString();
+    }
+
+    /// <summary>What a hero relic's power does, in a few words, and whether it is ready.</summary>
+    private string PowerText(int i, RelicPowerDef p)
+    {
+        var u = _sim.Units;
+        long tick = _sim.Tick;
+        string Wait(long ready) => ready > tick ? $", ready in {(ready - tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s" : "";
+        return p.Kind switch
+        {
+            RelicPowerKind.Quake => "a felling blow shakes the ground" + Wait(u.QuakeReady[i]),
+            RelicPowerKind.Ward => "turns a blow aside" + Wait(u.WardReady[i]),
+            RelicPowerKind.Veil => _sim.Combat.RelicVeiled(i) ? "hides those by it: hidden" : "hides those by it",
+            RelicPowerKind.Thorns => $"cuts melee strikers for {p.Percent}%",
+            _ => u.HornLeft[i] > 0 ? "sounding the charge" : "sounds the charge" + Wait(u.HornReady[i]),
+        };
     }
 
     /// <summary>The evolve buttons for one type of selected unit: what they are, a button per form, and the form they take on their own.</summary>
@@ -5146,7 +5167,9 @@ public partial class Hud : CanvasLayer
                 : hurt >= Rts.Sim.World.HazardSystem.LavaDamage ? " (scorched by lava)"
                 : _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] - 1, u.Z[i].FloorToInt()) == BlockType.Quicksand ? " (caught in quicksand)" : " (poisoned by the bog)";
             string staff = _sim.DuskTree.HasStaff(i) ? " with the Dusk Staff" : "";
-            if (_sim.RelicOf(i) is { } relic) staff += $" with the {relic.Name}";
+            var borne = _sim.RelicsOf(i);
+            for (int r = 0; r < borne.Count; r++)
+                staff += (r == 0 ? " with the " : r == borne.Count - 1 ? " and the " : ", the ") + borne[r].Name;
             int tend = _sim.DuskTree.TendProgress(u.Id[i]);
             int talking = _sim.Bands.Talking(u.Id[i]);
             if (talking >= 0)
