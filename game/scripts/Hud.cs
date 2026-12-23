@@ -2015,7 +2015,7 @@ public partial class Hud : CanvasLayer
                                          "enemies you have seen lately (spearmen against riders, riders against archers, archers against spear lines), " +
                                          "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
         _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
-        setup.AddChild(_armyCounterButton);
+        goalRow!.AddChild(_armyCounterButton); // on the last goal row, which has room, so the panel keeps its width
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
