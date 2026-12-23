@@ -649,7 +649,7 @@
   // The great herd of a world event (data/events.json, "migration"): it crosses the land and turns on its hunters.
   { "id": "elk", "name": "Elk", "role": "monster",
     "description": "A great northern elk of the herd that crosses the whole land once in a lifetime. It walks on through anything in its way, but hurt one and the elk round it turn on whoever did with their antlers. Each one killed pays its meat and hide into the killer's nearest storage.",
-    "speed": 3.5, "hp": 120, "model": "deer", "damage": 10, "attackTime": 1.5, "range": 1.25, "sight": 9,
+    "speed": 3.5, "hp": 90, "model": "deer", "damage": 10, "attackTime": 1.5, "range": 1.25, "sight": 9,
     "attack": "pierce", "body": "beast", "armor": { "body": 1 }, "bounty": { "food": 60, "gold": 2 } },
 
   // The Deepfolk's hive (see "replaces" in factions.json): cheap insects hatched in batches at a brood chamber, weak one
@@ -951,5 +951,13 @@
       "grow": 90, "growTo": 4,
       "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
       "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
-      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } }
+      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+  // The vaults' guardians: stone sentinels the vault-builders left standing in each sealed vault in the deep caves'
+  // lower level (World/RuinSystem.cs). Nobody can search a vault while one stands. "vault" keeps their lair there only.
+  { "id": "vault_sentinel", "name": "Vault sentinel", "role": "monster",
+    "description": "A hulking guardian of black stone and old bronze, left standing in a sealed vault of the deep caves by the people who cut it. Slow and hard to hurt, its fists come down like a falling roof. Nobody searches the vault while one stands.",
+    "speed": 3, "hp": 360, "model": "vault_sentinel", "damage": 24, "attackTime": 2, "range": 1.75, "sight": 10,
+    "attack": "crush", "bleeds": false, "armor": { "head": 5, "torso": 6, "arms": 4, "legs": 4 },
+    "lair": { "lore": "The last sentinel grinds to its knees and the crystal in its brow goes dark. The vault's door stands open to whoever comes.",
+      "pack": 2, "guard": 9, "leash": 12, "reward": { "gold": 60, "crystal": 30 }, "vault": true } }
 ]

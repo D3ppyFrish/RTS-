@@ -760,7 +760,7 @@ public partial class Hud : CanvasLayer
         _sitesButton.Visible = false;
         _sitesButton.Pressed += () =>
         {
-            int n = _sim.Ruins.Ruins.Count;
+            int n = _sim.Ruins.Sites.Count;
             if (n == 0) return;
             _control.FocusSite(_nextSite % n);
             _nextSite = (_nextSite + 1) % n;
@@ -1055,8 +1055,18 @@ public partial class Hud : CanvasLayer
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         keys.ThemeTypeVariation = UiStyle.Dim;
         column.AddChild(keys);
+        // Down to the selection: one press cuts the land away just over the heads of the selected units underground.
+        var down = new Button { Text = "Below", FocusMode = Control.FocusModeEnum.None, Name = "slice_selection" };
+        down.Icon = UiIcons.Get("vault");
+        down.Pressed += () => _control.SliceToSelection();
+        column.AddChild(down);
         // The slice keys, as the player has them.
-        void ShowSliceKeys() => keys.Text = $"{KeyOf("slice_raise")} / {KeyOf("slice_lower")}\n{KeyOf("slice_off")}: off";
+        void ShowSliceKeys()
+        {
+            keys.Text = $"{KeyOf("slice_raise")} / {KeyOf("slice_lower")}\n{KeyOf("slice_off")}: off";
+            down.TooltipText = $"Cut the land away just over the heads of your selected units underground, in a tunnel or the deep " +
+                               $"caves (or over the cave under the camera), to see and order them there ({KeyOf("slice_selection")}; again: off)";
+        }
         ShowSliceKeys();
         KeyBindings.Changed += ShowSliceKeys;
         keys.TreeExiting += () => KeyBindings.Changed -= ShowSliceKeys;
@@ -4229,7 +4239,7 @@ public partial class Hud : CanvasLayer
         var sites = _sim.Sites;
         _sitesButton.Visible = sites.Active;
         if (!sites.Active) return;
-        int me = PlayerControl.LocalPlayer, count = _sim.Ruins.Ruins.Count;
+        int me = PlayerControl.LocalPlayer, count = _sim.Ruins.Sites.Count;
         if (sites.Leader >= 0)
         {
             int left = (sites.TicksLeft + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
@@ -4786,6 +4796,21 @@ public partial class Hud : CanvasLayer
         _ruinButton.Visible = ruin != null;
         if (ruin == null) return;
         int done = _sim.Ruins.Progress(PlayerControl.LocalPlayer, ruin.Index) * 100 / RuinSystem.SearchTicks;
+        if (ruin.Deep)
+        {
+            bool guarded = _sim.Ruins.Guarded(ruin);
+            _ruinButton.Disabled = guarded;
+            _ruinButton.Icon = UiIcons.Get("vault");
+            _ruinButton.Text = guarded ? "Open the sealed vault (its sentinels stand guard)"
+                : done > 0 ? $"Open the sealed vault ({done}% searched)" : "Open the sealed vault";
+            _ruinButton.TooltipText = "A vault cut into the deep caves by an older people, holding more than any ruin above. " +
+                                      (guarded ? "Its sentinels must all fall before anyone can search it: right click on them to attack. " : "") +
+                                      $"Your selected units walk in and search it: {RuinSystem.SearchTicks / Simulation.TicksPerSecond} s for one, " +
+                                      $"faster with up to {RuinSystem.MaxHands} together. The first side to finish gets it, once a match.";
+            return;
+        }
+        _ruinButton.Disabled = false;
+        _ruinButton.Icon = UiIcons.Get("ruin");
         _ruinButton.Text = done > 0 ? $"Search the old ruin ({done}% searched)" : "Search the old ruin";
         _ruinButton.TooltipText = "Your selected units walk into the old ruin and search it for what its builders left behind: " +
                                   $"{RuinSystem.SearchTicks / Simulation.TicksPerSecond} s for one, faster with up to {RuinSystem.MaxHands} together. " +

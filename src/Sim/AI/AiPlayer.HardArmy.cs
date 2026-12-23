@@ -172,6 +172,7 @@ public sealed partial class AiPlayer
         ScoutStep(sim, hall, home, issue);
         Explore(sim, hall, home, issue);
         HuntStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        DelveStep(sim, hall, home, HomeGuardPercent(sim), issue);
         EventStep(sim, hall, home, HomeGuardPercent(sim), issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
