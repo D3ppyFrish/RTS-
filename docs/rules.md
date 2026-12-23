@@ -3875,7 +3875,10 @@ is worth an army and not only a tunnel.
   once the guards are gone.
 - **Guards** (`vault: true` on a lair in `data/units.json`, `ContentDb.VaultGuards`, placed last of all lairs by
   `RuinSystem.PlaceGuards`): 2 vault sentinels, bronze-bound stone guardians (360 hit points, 24 crushing damage every
-  2 seconds, heavy armour, slow, no blood) standing at the vault and keeping within 12 columns of it. Beating both pays
+  2 seconds, heavy armour, slow, no blood) standing at the vault and keeping within 12 columns of it. They sleep
+  in the stone until a unit first comes within 14 columns (and 6 levels) of the vault underground, and only then
+  step out (`RuinSystem.Dormant`, `Wake`); a sleeping vault counts as guarded, so hearing of it from a surface ruin
+  is not enough to open it. Beating both pays
   the usual lair bounty (60 gold, 30 crystal). While either stands the vault cannot be searched: the order is refused,
   and searchers already inside add no work.
 - **Finding one** (`RuinSystem.LookForVaults`, `Knows`, `KnownBy`): a vault is hidden from each player until they find it.
@@ -5091,10 +5094,11 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
   while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
   **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
-  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
-  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
-  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
-  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
+  times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
+  it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
+  with their time counted afresh), and come home when there is none, when what they see round them (within 18
+  columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers

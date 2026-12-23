@@ -39,8 +39,12 @@ public sealed partial class AiPlayer
     private readonly List<(int Vault, long Until)> _shunnedVaults = new();
 
     /// <summary>What the vault's sentinels left are worth (0 once they are dead).</summary>
-    private static long SentinelWorth(Simulation sim, AncientRuin vault) =>
-        sim.Ruins.Guarded(vault) && sim.Monsters.GetLair(vault.Guards) is { } lair ? PackWorth(sim, lair) : 0;
+    private static long SentinelWorth(Simulation sim, AncientRuin vault)
+    {
+        if (vault.Guards == RuinSystem.Dormant) // not woken yet: a full pack of them, as they will step out
+            return sim.Content.VaultGuards.Count > 0 && sim.Content.VaultGuards[0] is { Lair: { } l } g ? Power(g, g.MaxHp) * l.Pack : 0;
+        return sim.Ruins.Guarded(vault) && sim.Monsters.GetLair(vault.Guards) is { } lair ? PackWorth(sim, lair) : 0;
+    }
 
     /// <summary>The delving party: see the class notes. The party is taken out of <paramref name="home"/>.</summary>
     private void DelveStep(Simulation sim, Building hall, List<int> home, int guardPercent, Action<Command> issue)

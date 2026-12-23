@@ -119,8 +119,13 @@ public class VaultTests
         Assert.Equal(sim.Ruins.Vaults.Count, sim.Ruins.Vaults.Select(v => v.Find!.Id).Distinct().Count());
         Assert.Single(sim.Ruins.Vaults, v => v.Find!.Relic?.Id == "deepking_hammer");
         sim.Ruins.PlaceGuards();
+        // Asleep in their niches at first: nothing of theirs in the match, but the vaults count as guarded.
+        Assert.DoesNotContain(sim.Monsters.Lairs, l => l.Monster.Lair is { Vault: true });
         foreach (var v in sim.Ruins.Vaults)
         {
+            Assert.Equal(RuinSystem.Dormant, v.Guards);
+            Assert.True(sim.Ruins.Guarded(v));
+            sim.Ruins.Wake(v);
             var lair = sim.Monsters.GetLair(v.Guards)!;
             Assert.Equal("vault_sentinel", lair.Monster.Id);
             Assert.Equal(2, lair.Pack.Count);
@@ -255,14 +260,38 @@ public class VaultTests
     }
 
     [Fact]
+    public void TheSentinelsSleepUntilAUnitComesNearUnderground()
+    {
+        var sim = WithVault();
+        var vault = TheVault(sim);
+        Assert.Equal(RuinSystem.Dormant, vault.Guards);
+        // Told of it by a ruin's writing far off: still asleep.
+        var ruin = sim.Ruins.Sites[0];
+        int a = Spawn(sim, P1, "spearman", RuinX, RuinZ - 6);
+        sim.Schedule(sim.Tick, new SearchRuinCommand(P1, [a], ruin.Index));
+        RunUntil(sim, () => ruin.Searched, 60 * Tps, "the ruin searched");
+        Assert.True(sim.Ruins.Knows(P1, vault));
+        Assert.Equal(RuinSystem.Dormant, vault.Guards);
+        Assert.DoesNotContain(sim.Monsters.Lairs, l => l.Monster.Lair is { Vault: true });
+        // The player who knows of it comes near: they wake, two of them, and stand guard.
+        Spawn(sim, P1, "spearman", VaultX, VaultZ - 12);
+        RunUntil(sim, () => vault.Guards != RuinSystem.Dormant, 4 * RuinSystem.FindEvery, "the sentinels woken");
+        var lair = sim.Monsters.GetLair(vault.Guards)!;
+        Assert.Equal("vault_sentinel", lair.Monster.Id);
+        Assert.Equal(2, lair.Pack.Count);
+        Assert.True(sim.Ruins.Guarded(vault));
+    }
+
+    [Fact]
     public void BeatingTheSentinelsAndSearchingTheVaultGivesItsFind()
     {
         var sim = WithVault();
         var vault = TheVault(sim);
-        var lair = sim.Monsters.GetLair(vault.Guards)!;
-        foreach (int id in lair.Pack) sim.Units.Hp[Index(sim, id)] = 1;
         var knights = new List<int>();
         for (int k = 0; k < 4; k++) knights.Add(Spawn(sim, P0, "knight", VaultX - 2 + k, VaultZ - 10));
+        RunUntil(sim, () => vault.Guards > 0, 4 * RuinSystem.FindEvery, "the sentinels woken");
+        var lair = sim.Monsters.GetLair(vault.Guards)!;
+        foreach (int id in lair.Pack) sim.Units.Hp[Index(sim, id)] = 1;
         sim.Schedule(sim.Tick, new AttackMoveCommand(P0, knights.ToArray(), VaultX, VaultZ, Ground + 1));
         RunUntil(sim, () => !sim.Ruins.Guarded(vault), 60 * Tps, "the sentinels beaten");
         Assert.True(sim.Ruins.Knows(P0, vault));

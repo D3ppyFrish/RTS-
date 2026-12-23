@@ -72,11 +72,33 @@ public class AiForayTests
     [Fact]
     public void NoForayAtABuildingItsArmyGuards()
     {
-        // The same, but their soldiers stand by the storehouse: nothing there it outweighs.
+        // The same, but their soldiers stand by the storehouse: nothing there it outweighs (and a few by the town
+        // hall, so that is not left unguarded either).
         var (sim, _) = Scene(24, 30, byStore: true);
+        var few = new int[3];
+        for (int k = 0; k < few.Length; k++) few[k] = sim.SpawnUnit(1, "spearman", 160 + k, 108);
+        sim.Schedule(0, new StanceCommand(1, few, Units.UnitStance.Hold));
         var ai = new AiPlayer(0, 1, AiLevel.Hard);
         Play(sim, ai, () => ai.Forays > 0, AiPlayer.ForayTicks + 30 * Tps);
         Assert.Equal(0, ai.Forays);
+    }
+
+    [Fact]
+    public void AForayGoesForATownHallNobodyGuardsAndStaysAtItPastItsTime()
+    {
+        // Their 30 stand by their storehouse, nobody by their town hall: the party goes for the hall, the bigger prize.
+        var (sim, _) = Scene(24, 30, byStore: true);
+        var hall = sim.Buildings.All.First(b => b.Owner == 1 && b.Def.Kind == BuildingKind.TownHall);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        Assert.True(Play(sim, ai, () => ai.Forays > 0, AiPlayer.ForayTicks + 30 * Tps), "a foray");
+        Assert.Equal(hall.Id, ai.ForayTarget);
+        Assert.Equal(0, ai.Waves);
+
+        // A town hall takes long to knock down: a party still hitting it when its time is up keeps at it.
+        Assert.True(Play(sim, ai, () => hall.LastHitBy == 0, 2 * 60 * Tps), "the hall under attack");
+        Play(sim, ai, () => ai.ForayPartyIds.Count == 0, AiPlayer.ForayGiveUpTicks);
+        Assert.True(ai.ForayPartyIds.Count > 0 || sim.Buildings.Get(hall.Id) == null, string.Join("\n", ai.Journal.Select(j => j.Text)));
+        Assert.DoesNotContain(ai.Journal, j => j.Text.Contains("gives up"));
     }
 
     [Fact]

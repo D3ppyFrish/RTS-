@@ -337,14 +337,6 @@
         { "id": "sweep", "name": "Tail sweep", "at": "self", "radius": 4, "windup": 15, "damage": 45, "attack": "crush", "every": 10, "first": 5, "exposed": 25, "down": 8 },
         { "id": "crystal", "name": "Crystal shards", "at": "far", "range": 12, "radius": 2.5, "windup": 18, "damage": 35, "attack": "pierce", "every": 9, "first": 3, "wounded": true } ],
       "wounded": { "at": 50, "faster": 20, "summon": { "unit": "cave_crawler", "count": 4 }, "say": "The cave wyrm shrieks and its brood swarms out of the rock to its side" } } },
-  // The vaults' guardians: stone sentinels the vault-builders left standing in each sealed vault in the deep caves'
-  // lower level (World/RuinSystem.cs). Nobody can search a vault while one stands. "vault" keeps their lair there only.
-  { "id": "vault_sentinel", "name": "Vault sentinel", "role": "monster",
-    "description": "A hulking guardian of black stone and old bronze, left standing in a sealed vault of the deep caves by the people who cut it. Slow and hard to hurt, its fists come down like a falling roof. Nobody searches the vault while one stands.",
-    "speed": 3, "hp": 360, "model": "vault_sentinel", "damage": 24, "attackTime": 2, "range": 1.75, "sight": 10,
-    "attack": "crush", "bleeds": false, "armor": { "head": 5, "torso": 6, "arms": 4, "legs": 4 },
-    "lair": { "lore": "The last sentinel grinds to its knees and the crystal in its brow goes dark. The vault's door stands open to whoever comes.",
-      "pack": 2, "guard": 9, "leash": 12, "reward": { "gold": 60, "crystal": 30 }, "vault": true } },
   { "id": "dusk_warden", "name": "Dusk Warden", "role": "monster",
     "description": "A hulking husk of bark and bone that guards the dusk tree. Only once it falls can a battle priest heal the tree.",
     "speed": 3.5, "hp": 500, "model": "dusk_warden", "damage": 18, "attackTime": 1.5, "range": 1.75, "sight": 10,
@@ -954,5 +946,13 @@
       "grow": 90, "growTo": 4,
       "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
       "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
-      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } }
+      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+  // The vaults' guardians: stone sentinels the vault-builders left standing in each sealed vault in the deep caves'
+  // lower level (World/RuinSystem.cs). Nobody can search a vault while one stands. "vault" keeps their lair there only.
+  { "id": "vault_sentinel", "name": "Vault sentinel", "role": "monster",
+    "description": "A hulking guardian of black stone and old bronze, left standing in a sealed vault of the deep caves by the people who cut it. Slow and hard to hurt, its fists come down like a falling roof. Nobody searches the vault while one stands.",
+    "speed": 3, "hp": 360, "model": "vault_sentinel", "damage": 24, "attackTime": 2, "range": 1.75, "sight": 10,
+    "attack": "crush", "bleeds": false, "armor": { "head": 5, "torso": 6, "arms": 4, "legs": 4 },
+    "lair": { "lore": "The last sentinel grinds to its knees and the crystal in its brow goes dark. The vault's door stands open to whoever comes.",
+      "pack": 2, "guard": 9, "leash": 12, "reward": { "gold": 60, "crystal": 30 }, "vault": true } }
 ]

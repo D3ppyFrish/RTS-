@@ -33,7 +33,10 @@ public sealed class AncientRuin
     /// site, known to a player only once found (see <see cref="RuinSystem.Knows"/>), and guarded.
     /// </summary>
     public bool Deep { get; init; }
-    /// <summary>The lair (id) of the vault's guardians, or 0 (a ruin on the surface, or a vault with none).</summary>
+    /// <summary>
+    /// The lair (id) of the vault's guardians, 0 (a ruin on the surface, or a vault with none), or
+    /// <see cref="RuinSystem.Dormant"/> while they have not woken.
+    /// </summary>
     public int Guards { get; internal set; }
     /// <summary>For a vault: a bit for each player who knows where it is (see <see cref="RuinSystem.Knows"/>).</summary>
     public int KnownBy { get; internal set; }
@@ -133,9 +136,13 @@ public sealed class RuinSystem
         return null;
     }
 
-    /// <summary>True while the vault's guardians are not all dead (always false for a ruin on the surface).</summary>
+    /// <summary>
+    /// True while the vault's guardians are not all dead (always false for a ruin on the surface), and while they still
+    /// stand asleep in their niches, not yet woken (<see cref="Dormant"/>).
+    /// </summary>
     public bool Guarded(AncientRuin ruin)
     {
+        if (ruin.Guards == Dormant) return true;
         if (ruin.Guards == 0 || _sim.Monsters.GetLair(ruin.Guards) is not { Cleared: false } lair) return false;
         foreach (int id in lair.Pack)
             if (U.IndexOf(id) is var i and >= 0 && U.Hp[i] > 0 && !U.Subdued[i]) return true;
@@ -252,9 +259,22 @@ public sealed class RuinSystem
     public void PlaceGuards()
     {
         if (_sim.Content.VaultGuards.Count == 0) return;
-        var guard = _sim.Content.VaultGuards[0];
-        foreach (var vault in _vaults)
-            if (_sim.Monsters.Place(guard, vault.X, vault.Z, near: vault.Y + 1) is { } lair) vault.Guards = lair.Id;
+        foreach (var vault in _vaults) vault.Guards = Dormant;
+    }
+
+    /// <summary>
+    /// <see cref="AncientRuin.Guards"/> of a vault whose guardians have not woken yet: they step out of the walls (their lair
+    /// is placed) the first time a player's unit underground comes within <see cref="FindReach"/> of the vault (see
+    /// <see cref="LookForVaults"/>). Until then nothing of theirs is in the match, so a match nobody delves in plays as it
+    /// would with no vaults at all, and they cost nothing to step.
+    /// </summary>
+    public const int Dormant = -1;
+
+    /// <summary>A vault's dormant guardians wake: their lair is placed at the vault (none if there is no room).</summary>
+    public void Wake(AncientRuin vault)
+    {
+        if (vault.Guards != Dormant) return;
+        vault.Guards = _sim.Monsters.Place(_sim.Content.VaultGuards[0], vault.X, vault.Z, near: vault.Y + 1) is { } lair ? lair.Id : 0;
     }
 
     /// <summary>
@@ -269,15 +289,17 @@ public sealed class RuinSystem
         foreach (var vault in _vaults)
         {
             int all = (1 << Simulation.WildPlayer) - 1;
-            if ((vault.KnownBy & all) == all) continue;
+            if ((vault.KnownBy & all) == all && vault.Guards != Dormant) continue;
             for (int i = 0; i < u.Count; i++)
             {
                 int p = u.Owner[i];
-                if (p < 0 || p >= Simulation.WildPlayer || (vault.KnownBy & (1 << p)) != 0 || u.Hp[i] <= 0 || u.Town[i] != 0) continue;
+                if (p < 0 || p >= Simulation.WildPlayer || u.Hp[i] <= 0 || u.Town[i] != 0) continue;
+                if ((vault.KnownBy & (1 << p)) != 0 && vault.Guards != Dormant) continue;
                 if (Math.Abs(u.Y[i] - (vault.Y + 1)) > FindHeight) continue;
                 int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
                 if (Math.Abs(x - vault.X) > FindReach || Math.Abs(z - vault.Z) > FindReach) continue;
                 if (!VisionSystem.Covered(_sim.World, x, u.Y[i], z)) continue;
+                Wake(vault);
                 Learn(p, vault, told: false);
             }
         }
