@@ -278,6 +278,39 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   burn it otherwise. The wave's orders leave the raiders alone until the storehouse is taken or burned, a rival
   soldier comes within 10 blocks of it, or 30 seconds pass; then they are the wave's again. One raid at a time.
 
+## Town specialities
+
+(`Economy/EconomySystem.Specialities.cs`, `SpecialityTests`.) A town grows good at what it actually does. A town is a
+finished town hall and its owner's buildings within 48 columns of it (the nearer hall where two reach, as on the
+empire panel). The work done at its buildings counts for the hall, in seconds: the time a smelter or workshop works
+(**Forge**), a barracks, dock, siege workshop or brood chamber trains (**War**) or a shrine or fairy ring channels
+(**Magic**); an eighth of each round of farm work and of each orchard basket (**Farm**, since a town has many
+farmers); and ten seconds for each lot traded at a market (**Trade**).
+
+- Every 10 seconds each hall looks at its counts. Once one kind has 300 seconds it is the town's speciality, rank 1;
+  at 1500 seconds the town is renowned, rank 2. It keeps it until another kind has half again as much.
+- Its buildings of that kind then work 20% faster (35% when renowned): smelters and workshops make, barracks train
+  and shrines channel faster, a round of farm work takes less time, and a lot sold at its market brings that much
+  more gold (never more than buying it back costs). Orchards count toward Farm but are not sped up.
+- **A reason to raid**: every finished building of the town that is lost (burned, captured or knocked down; walls
+  and bridges aside) takes 15% of all its counts, and with its hall knocked down the speciality is gone. A town that
+  falls below 300 seconds loses its speciality. Its owner hears when a town earns, grows or loses one.
+- **Governors** pick one on their own: a governor's aim is the town's speciality, else the work it has done most,
+  else its focus's lean (Growth: Forge once you have a smelter, Farm before; Army and Defence: War); the hall's panel
+  shows it. Once the town has earned its speciality and you have 12 workers, with nothing more pressing (no building,
+  wall, upgrade or strengthening wanted) it grows it out of spare goods only (100 wood and 60 stone stay in hand, as
+  for upgrades): up to 2 smelters (while 20 iron ore waits), 6 farms (while every farm place is worked), a market,
+  2 barracks, or a shrine (while 10 crystal waits) in the town (`AutomationSystem.GovernorSpeciality.cs`).
+- **Computer players** go for a rival's valuable town: a town hall with a speciality counts as a quarter nearer (two
+  fifths when renowned) when they pick which hall a wave or raid goes for, so they will go a third further for one
+  (two thirds for a renowned one). Their own towns earn specialities from the work they do like anyone's.
+- The hall's panel says its speciality and how far along it is; any building getting the bonus says so; the empire
+  panel names each town's speciality; and banners in the speciality's colour fly by the hall (two for a renowned
+  town) with its sign on top (`game/scripts/SpecialityRenderer.cs`). Test mode's World page makes your towns
+  renowned for any of them (`SandboxTechCommand` with `speciality-KIND`).
+
+All the numbers are first guesses for playtesting.
+
 ## Moving
 
 `src/Sim/Units/UnitMovement.cs` moves units along flow fields (`FlowField.cs`) over the walk graph

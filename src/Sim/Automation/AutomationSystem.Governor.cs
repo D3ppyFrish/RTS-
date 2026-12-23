@@ -160,6 +160,7 @@ public sealed partial class AutomationSystem
                 : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) { Refresh(); Note(hall, s, GovernorTask.Walling); }
             else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Upgrading); } // issue #445
             else if (StrengthenWall(p, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Strengthening); } // issue #423
+            else if (GrowSpeciality(p, hall, s, mode, cx, cz) is { } grown) { Refresh(); Note(hall, s, GovernorTask.Building, grown); } // AutomationSystem.GovernorSpeciality.cs
             else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) { Refresh(); Note(hall, s, GovernorTask.Paving); } // roads (GovernorRoads)
         }
         else if (SiteGoingUp(p, cx, cz) is { } going) Note(hall, s, GovernorTask.Building, going);

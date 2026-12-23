@@ -352,6 +352,12 @@ public enum GameEventKind : byte
     /// told of it. (x, y, z) is the vault's floor, <see cref="GameEvent.Def"/> its index in <see cref="World.RuinSystem.Ruins"/>.
     /// </summary>
     VaultFound,
+    /// <summary>
+    /// A town of the player's earned, grew or lost its speciality (see EconomySystem.Specialities.cs). (x, y, z) is its
+    /// hall, <see cref="GameEvent.Subject"/> the hall's id, <see cref="GameEvent.Def"/> the speciality
+    /// (<see cref="Economy.Speciality"/>) and <see cref="GameEvent.Detail"/> its rank now (0: lost).
+    /// </summary>
+    TownSpeciality,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -672,6 +678,9 @@ public sealed partial class EventLog
     /// <summary>The player's general has news (see <see cref="GameEventKind.GeneralNews"/>).</summary>
     internal void GeneralNews(int player, int x, int y, int z, Units.GeneralNote note, int army, int detail) =>
         Add(player, GameEventKind.GeneralNews, x, y, z, army, (int)note, detail);
+
+    internal void TownSpeciality(Economy.Building hall, Economy.Speciality speciality, int rank) =>
+        Add(hall.Owner, GameEventKind.TownSpeciality, hall.X + hall.Def.SizeX / 2, hall.Y, hall.Z + hall.Def.SizeZ / 2, hall.Id, (int)speciality, rank);
 
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);

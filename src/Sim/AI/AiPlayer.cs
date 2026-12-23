@@ -1323,13 +1323,17 @@ public sealed partial class AiPlayer
     /// and whether it is finished. The classic player reads these off the game; the smart levels remember
     /// them from when they last saw it (see <see cref="Look"/>).
     /// </summary>
-    private readonly record struct Foe(int Id, int Owner, BuildingKind Kind, int X, int Z, int AX, int AZ, bool Active);
+    /// <summary>
+    /// An enemy building as it knows it; <see cref="Rank"/> is a town hall's speciality rank (0 to 2, see
+    /// EconomySystem.Specialities.cs), seen from its banners: a town worth hitting.
+    /// </summary>
+    private readonly record struct Foe(int Id, int Owner, BuildingKind Kind, int X, int Z, int AX, int AZ, bool Active, int Rank = 0);
 
     private static Foe AsFoe(Simulation sim, Building b)
     {
         var (mx, mz) = Middle(b);
         var (ax, az) = Approach(sim, b);
-        return new Foe(b.Id, b.Owner, b.Def.Kind, mx, mz, ax, az, b.Active);
+        return new Foe(b.Id, b.Owner, b.Def.Kind, mx, mz, ax, az, b.Active, b.SpecialityRank);
     }
 
     /// <summary>The enemy building with this id as the player knows it, or null if there is none (any more).</summary>
@@ -1339,7 +1343,10 @@ public sealed partial class AiPlayer
         return sim.Buildings.Get(id) is { } b && Rival(b.Owner) ? AsFoe(sim, b) : null;
     }
 
-    /// <summary>The nearest town hall of a player still in the match (any other player in a sandbox), or null.</summary>
+    /// <summary>The id of the enemy town hall it would go for from (x, z), or 0 (see <see cref="EnemyHall"/>).</summary>
+    public int HallToHit(Simulation sim, int x, int z) => EnemyHall(sim, x, z)?.Id ?? 0;
+
+    /// <summary>The nearest town hall of a player still in the match (any other player in a sandbox), a town with a speciality counting as nearer; or null.</summary>
     private Foe? EnemyHall(Simulation sim, int x, int z)
     {
         if (Smart) return KnownHall(x, z);
@@ -1350,11 +1357,17 @@ public sealed partial class AiPlayer
             if (!Rival(b.Owner) || !b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
             if (sim.Match.Players.Count > 0 && !sim.Match.InPlay(b.Owner)) continue;
             var (bx, bz) = Middle(b);
-            long d = Dist2(bx, bz, x, z);
+            long d = ValuedDist2(Dist2(bx, bz, x, z), b.SpecialityRank);
             if (d < bestD) (bestD, best) = (d, b);
         }
         return best != null ? AsFoe(sim, best) : null;
     }
+
+    /// <summary>
+    /// How far off a town hall counts as when choosing which to go for: a town with a speciality (see
+    /// EconomySystem.Specialities.cs) is worth going further for: a third further at rank 1 and two thirds further at rank 2.
+    /// </summary>
+    private static long ValuedDist2(long d2, int rank) => rank <= 0 ? d2 : d2 * 9 / (rank >= 2 ? 25 : 16);
 
     /// <summary>What a wave goes for next: the nearest enemy town hall, or failing that the nearest enemy building.</summary>
     private Foe? NextTarget(Simulation sim, int x, int z)

@@ -110,6 +110,7 @@ public sealed partial class EconomySystem
     private void Bear(Building b)
     {
         if (!b.Grown || Baskets(b) >= OrchardBaskets) return;
+        b.TownWork += b.Def.YieldTicks / FarmShare; // toward a Farm town (EconomySystem.Specialities.cs)
         var p = Player(b.Owner);
         foreach (var g in b.Def.Yield)
         {

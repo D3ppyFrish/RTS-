@@ -273,7 +273,7 @@ public sealed partial class AiPlayer
         foreach (int id in _forget) _spotted.Remove(id);
     }
 
-    /// <summary>The nearest enemy town hall it knows of (finished when it last saw it), or null.</summary>
+    /// <summary>The nearest enemy town hall it knows of (finished when it last saw it), a town with a speciality counting as nearer; or null.</summary>
     private Foe? KnownHall(int x, int z)
     {
         Foe? best = null;
@@ -281,7 +281,7 @@ public sealed partial class AiPlayer
         foreach (var k in _known.Values)
         {
             if (k.Kind != BuildingKind.TownHall || !k.Active || !Rival(k.Owner)) continue;
-            long d = Dist2(k.X, k.Z, x, z);
+            long d = ValuedDist2(Dist2(k.X, k.Z, x, z), k.Rank); // a rival's valuable town first (EconomySystem.Specialities.cs)
             if (d < bestD) (bestD, best) = (d, k);
         }
         return best;

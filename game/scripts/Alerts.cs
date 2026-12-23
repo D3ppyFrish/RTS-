@@ -417,6 +417,9 @@ public partial class Alerts : VBoxContainer
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
             GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan or GameEventKind.WorldEventEnded => (WorldEventText(e), WorldEventColour),
+            GameEventKind.TownSpeciality => e.Detail > 0
+                ? ($"Your town is now a {SpecialityLook.Title((Speciality)e.Def, e.Detail).ToLowerInvariant()}: {SpecialityLook.Effect((Speciality)e.Def, e.Detail)}", GoodColour)
+                : ($"Your town is no longer a {SpecialityLook.Name((Speciality)e.Def).ToLowerInvariant()}: raids cost it too much", AttackColour),
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
