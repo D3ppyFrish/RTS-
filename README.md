@@ -574,6 +574,20 @@ material so fog, the height slice and lamplight work on it; `--dressing=off` lea
 `dressed`, `dressing_tris` and `scaffolds`. Building windows count only the sides open to the outside, so room
 walls get their windows.
 
+Towns are lived in (`TownLife.cs`, with `TownLife.Folk.cs`, `TownLife.Goods.cs` and `TownLife.Looks.cs`): each
+town hall the player has seen gets a 64 by 64 walking grid round it (the ground level in each column, building
+footprints shut), townsfolk (the faction's worker model, its team colour toned to cloth) walking it by
+breadth-first search between homes, the market, the well, fires, workshops and storehouses, the faction's animals
+wandering in straight lines (a hand-made hen and dog, else the boar, deer, pack pony and wisp models), and goods
+pieces heaped beside workshops and storehouses by their `Stock`. The mood: enemies fighting near the hall, the
+governor's alarm or a building hit in the last 5 seconds make it raided (folk run in), the end of a raid or an
+enemy town hall taken or destroyed sets it cheering for 24 seconds, the night sends home all but the faction's
+night owls. All of it is drawn as `UnitRenderer.Extras` (detailed near, plain far), on the frame's time scaled
+by the game speed, with its own random numbers; nothing is written to the simulation. The Town life option or
+`--town-life=off|low|full` sets how much; `--town-life-check` compares the match's checksum before and after its
+frame every 20 frames (`life_checks`, `life_changed`); `print` gives `life_towns`, `folk_out`, `folk_inside`,
+`town_animals`, `goods_piles`, `towns_raided`, `towns_cheering` and `town_life_ms` (its cost a frame, averaged).
+
 Some kinds of building have a sculpted model in place of their blocks (`BuildingModels.cs`, models in
 `game/models/buildings/*.msh.gz` made in Blender by `scripts/restyle/buildings.py`, run with
 `python3 scripts/restyle/buildings.py [NAME ...]` after `pip install bpy`): the house (a storybook cottage, its

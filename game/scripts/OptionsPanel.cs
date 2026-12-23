@@ -16,7 +16,7 @@ public partial class OptionsPanel : CanvasLayer
     private static OptionsPanel? _open;
 
     private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!;
-    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!;
+    private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
     private bool _filling;
@@ -92,6 +92,9 @@ public partial class OptionsPanel : CanvasLayer
         Row(column, "Shadows", _shadows, "High: sharp shadows far out. Low: softer and nearer, faster. Off: no shadows from the sun or moon, fastest.", withValue: false);
         _lighting = Choice("options_lighting", new[] { 0, 1, 2, 3 }, q => ((LightingQuality)q).ToString(), i => GameSettings.SetLighting((LightingQuality)i));
         Row(column, "Lighting", _lighting, "High: traced light that bounces off the land and buildings, shade under trees and roofs, and shadows from the 8 nearest torches, fires and spells. Ultra: more rays, finer and steadier, 12 lamps casting shadows. Medium: the sun's shafts and the glow of lanterns in the haze, 4 lamps casting shadows, no bounced light. Low: the sun's light and shadows only, fastest. Until you pick one, it is turned down by itself if the game runs slowly.", withValue: false);
+
+        _townLife = Choice("options_town_life", new[] { 0, 1, 2 }, q => ((TownLifeLevel)q).ToString(), i => GameSettings.SetTownLife((TownLifeLevel)i));
+        Row(column, "Town life", _townLife, "Full: townsfolk stroll between homes, market and well, animals wander, and goods pile up outside busy workshops; folk run indoors in a raid, cheer after it and go home at night. Low: fewer of them. Off: empty streets, a little faster. The look only: the game plays the same.", withValue: false);
 
         Heading(column, "Camera");
         _pan = Slider("options_pan", 25, 300, 25, GameSettings.SetPanSpeed);
@@ -314,6 +317,7 @@ public partial class OptionsPanel : CanvasLayer
         _scale.Select(Array.IndexOf(GameSettings.RenderScales, GameSettings.RenderScale));
         _shadows.Select((int)GameSettings.Shadows);
         _lighting.Select((int)GameSettings.Lighting);
+        _townLife.Select((int)GameSettings.TownLife);
         _pan.Value = GameSettings.PanSpeed;
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;

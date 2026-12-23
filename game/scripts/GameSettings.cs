@@ -13,6 +13,16 @@ public enum ShadowQuality
 }
 
 /// <summary>
+/// How lived-in towns look (see <see cref="TownLife"/>): no townsfolk, goods or animals, a few of them, or all (the default).
+/// </summary>
+public enum TownLifeLevel
+{
+    Off,
+    Low,
+    Full,
+}
+
+/// <summary>
 /// How much the lighting does (see <see cref="WorldLighting"/>). Low: the sun's shadows, soft corner shading and glow.
 /// Medium adds light shafts and glowing haze, light bleeding between nearby surfaces, and shadows cast by the lamps
 /// nearest where the camera looks (lanterns, torches, fires, spells: 4, then 8 at High and 12 at Ultra, see
@@ -51,6 +61,8 @@ public static class GameSettings
     public static int RenderScale { get; private set; } = 100;
     public static ShadowQuality Shadows { get; private set; } = ShadowQuality.High;
     public static LightingQuality Lighting { get; private set; } = LightingQuality.High;
+    /// <summary>Townsfolk, animals and goods piles in towns (the look only, see <see cref="TownLife"/>).</summary>
+    public static TownLifeLevel TownLife { get; private set; } = TownLifeLevel.Full;
     /// <summary>How fast the keys and the screen edge pan the camera, in percent of the usual speed.</summary>
     public static int PanSpeed { get; private set; } = 100;
     /// <summary>How fast Q, E, R, F and the middle mouse turn the camera, in percent of the usual speed.</summary>
@@ -89,6 +101,7 @@ public static class GameSettings
                 Lighting = (LightingQuality)Math.Clamp((int)cfg.GetValue("graphics", "lighting", (int)Lighting), 0, 3);
                 LightingChosen = true;
             }
+            TownLife = (TownLifeLevel)Math.Clamp((int)cfg.GetValue("graphics", "town_life", (int)TownLife), 0, 2);
             PanSpeed = Math.Clamp((int)cfg.GetValue("camera", "pan_speed", PanSpeed), 25, 300);
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
@@ -102,6 +115,9 @@ public static class GameSettings
     public static void SetRenderScale(int percent) { RenderScale = Nearest(RenderScales, percent); Done(window: true); }
     public static void SetShadows(ShadowQuality q) { Shadows = q; Done(); }
     public static void SetLighting(LightingQuality q) { Lighting = q; LightingChosen = true; _lightingForced = false; Done(); }
+    public static void SetTownLife(TownLifeLevel level) { TownLife = level; Done(); }
+    /// <summary>The town life for this run whatever is saved (<c>--town-life=off|low|full</c>), for screenshots and timing.</summary>
+    public static void ForceTownLife(TownLifeLevel level) { TownLife = level; Changed?.Invoke(); }
     public static void SetPanSpeed(int percent) { PanSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetRotateSpeed(int percent) { RotateSpeed = Math.Clamp(percent, 25, 300); Done(); }
     public static void SetEdgeScroll(bool on) { EdgeScroll = on; Done(); }
@@ -149,6 +165,7 @@ public static class GameSettings
         Shadows = ShadowQuality.High;
         Lighting = UseSaved ? SuitedLighting() : LightingQuality.High;
         LightingChosen = false;
+        TownLife = TownLifeLevel.Full;
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
         Done(window: true);
@@ -180,6 +197,7 @@ public static class GameSettings
         cfg.SetValue("graphics", "render_scale", RenderScale);
         cfg.SetValue("graphics", "shadows", (int)Shadows);
         if (LightingChosen && !_lightingForced) cfg.SetValue("graphics", "lighting", (int)Lighting);
+        cfg.SetValue("graphics", "town_life", (int)TownLife);
         cfg.SetValue("camera", "pan_speed", PanSpeed);
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
@@ -215,6 +233,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} " +
         $"volume={Sound.SoundSettings.Volume}");
 }
