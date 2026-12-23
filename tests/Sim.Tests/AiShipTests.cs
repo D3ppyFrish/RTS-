@@ -231,4 +231,33 @@ public class AiShipTests
         Assert.DoesNotContain(log, e => e.C is BoardCommand);
         Assert.DoesNotContain(log, e => e.C is TrainCommand t && t.Unit is "ship" or "bombard_ship");
     }
+    [Fact]
+    public void ItsWarshipsGoOnWatchOffItsDockAndItsDockBuildsMoreOnceItMeetsRivalsAtSea()
+    {
+        var sim = Strait(fleet: true);
+        int schooner = sim.SpawnUnit(0, "schooner", SeaX0 + 3, 46);
+        Assert.True(schooner > 0);
+        // An enemy boat it can see out on the strait.
+        Assert.True(sim.SpawnUnit(1, "fishing_boat", SeaX0 + 6, 40) > 0);
+        var ai = new AiPlayer(0, 1, AiLevel.Normal) { Bridging = false };
+        var log = new List<(long, Command)>();
+        Assert.True(Play(sim, ai, () => sim.Boats.DutyOf(sim.Units.IndexOf(schooner)) == SeaDuty.Blockade, AiPlayer.SeaLookTicks + 10 * Tps, log),
+            "its schooner to go on watch");
+        Assert.True(Play(sim, ai, () => ai.SeaFoes, AiPlayer.SeaLookTicks * 2, log), "it to see a rival at sea");
+        Assert.True(Play(sim, ai, () => log.Any(e => e.Item2 is TrainCommand t && t.Unit == "schooner"), AiPlayer.SeaLookTicks * 2, log),
+            "its dock to build another schooner");
+    }
+
+    [Fact]
+    public void HardBlockadesTheRivalDockItKnows()
+    {
+        var sim = Strait(fleet: true);
+        var rival = sim.Economy.PlaceFinished(1, sim.Content.Building("dock"), SeaX1 + 1, 60);
+        Assert.NotNull(rival);
+        int schooner = sim.SpawnUnit(0, "schooner", SeaX0 + 3, 46);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { Bridging = false };
+        Assert.True(Play(sim, ai, () => sim.Boats.DutyOf(sim.Units.IndexOf(schooner)) == SeaDuty.Blockade
+            && sim.Boats.WatchPost(sim.Units.IndexOf(schooner), out int ax, out _, out _, out _) && ax > (SeaX0 + SeaX1) / 2,
+            AiPlayer.SeaLookTicks * 3, null), "its schooner to blockade the rival dock");
+    }
 }
