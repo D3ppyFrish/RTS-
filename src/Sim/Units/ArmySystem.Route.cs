@@ -28,6 +28,8 @@ public sealed partial class ArmySystem
     public const int TownPeril = DefendRadius + 16;
     /// <summary>The army is at its waypoint once its main body is this near it (columns).</summary>
     public const int ViaRadius = 10;
+    /// <summary>An army that has got no nearer its waypoint for this long (seconds) gives it up (it cannot get there) and goes on.</summary>
+    public const int ViaStuckSeconds = 20;
     /// <summary>A plan is for the place it was made for: a goal moved further than this (columns) is planned again.</summary>
     private const int ReplanAfter = 16;
 
@@ -153,6 +155,17 @@ public sealed partial class ArmySystem
             PlanLeg(a);
             a.Fresh = true;
         }
+        else if (a.ViaX >= 0)
+        {
+            // No nearer it for a while (water or a cliff in the way): it gives the waypoint up and goes on from where it is.
+            long d = Dist2(a.PosX, a.PosZ, a.ViaX, a.ViaZ);
+            if (d + 4 * 4 < a.ViaBest) (a.ViaBest, a.ViaTick) = (d, _sim.Tick);
+            else if (_sim.Tick - a.ViaTick > (long)ViaStuckSeconds * Tps)
+            {
+                PlanLeg(a);
+                a.Fresh = true;
+            }
+        }
         return a.ViaX >= 0 ? (a.ViaX, a.ViaZ) : (x, z);
     }
 
@@ -168,6 +181,7 @@ public sealed partial class ArmySystem
                 if (perils[k].X == px && perils[k].Z == pz) skip.Add(k);
         if (Detour(perils, a.PosX, a.PosZ, a.RouteX, a.RouteZ, out int round, skip) is not var (vx, vz)) return;
         (a.ViaX, a.ViaZ) = (vx, vz);
+        (a.ViaBest, a.ViaTick) = (long.MaxValue, _sim.Tick);
         a.Skirted.Add((perils[round].X, perils[round].Z));
     }
 
@@ -176,7 +190,7 @@ public sealed partial class ArmySystem
         foreach (var a in _armies)
         {
             if (!a.RouteSet) continue;
-            mix(a.Id); mix(a.RouteX); mix(a.RouteZ); mix(a.ViaX); mix(a.ViaZ); mix(a.Skirted.Count);
+            mix(a.Id); mix(a.RouteX); mix(a.RouteZ); mix(a.ViaX); mix(a.ViaZ); mix(a.Skirted.Count); mix(a.ViaBest); mix(a.ViaTick);
         }
     }
 }

@@ -1807,7 +1807,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   attacking a town, still goes there), it marches first to a waypoint beside it (`Army.ViaX`, `ViaZ`): to the side
   the way already leans, 1 to 2.5 times the danger's reach out from its middle, on dry ground, with both legs and the
   waypoint clear of every danger (or crossing just one other, when nothing better is found). From there it plans the
-  next leg, up to 4 waypoints a march. It plans once for each place it is sent and again when it goes out after
+  next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
   falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
   to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
 

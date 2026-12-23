@@ -216,6 +216,8 @@ public sealed class Army
     public int ViaX { get; internal set; } = -1;
     public int ViaZ { get; internal set; } = -1;
     internal readonly List<(int X, int Z)> Skirted = new();
+    /// <summary>The nearest it has got to its waypoint (squared columns), and when it last got nearer (tick).</summary>
+    internal long ViaBest, ViaTick;
 
     /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
     public bool UnderGeneral { get; internal set; }
