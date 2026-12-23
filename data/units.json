@@ -875,7 +875,7 @@
       "pack": 3, "guard": 12, "leash": 20, "reward": { "food": 80, "stone": 120, "iron": 60 }, "biome": "hills", "count": 1, "totem": "maw_pit",
       "grow": 90, "growTo": 4,
       "raid": { "first": 960, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
-      "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 4, "warn": 40, "knock": 20, "daze": 6 },
+      "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
       "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
 
   // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the

@@ -64,7 +64,7 @@ public sealed partial class MonsterSystem
     private readonly List<(int X, int Z, long Tick)> _churn = new();
     // Where burrowers burst or were driven up (column, level, tick, burst or not), newest last, for the look.
     private readonly List<(int X, int Y, int Z, long Tick, bool Burst)> _ups = new();
-    private readonly List<int> _burstHit = new();
+    private readonly List<int> _burstHit = new(), _burstStruck = new();
 
     /// <summary>The burrowers digging in or under the ground now, by unit id.</summary>
     public IReadOnlyList<Delve> Delves => _delves;
@@ -323,6 +323,7 @@ public sealed partial class MonsterSystem
         if (ny >= 0) u.Y[i] = ny;
         _ups.Add((sx, u.Y[i], sz, _sim.Tick, true));
         _burstHit.Clear();
+        _burstStruck.Clear();
         Fix64 r2 = Fix64.FromInt(def.Radius * def.Radius);
         for (int j = 0; j < u.Count; j++)
         {
@@ -334,23 +335,23 @@ public sealed partial class MonsterSystem
             // Holding its ground (a shield wall, the hold stance, a soldier standing still), it takes half and keeps its feet.
             bool braced = u.ShieldWall[j] || _sim.Combat.Holding(j) || StandsBraced(j, jd);
             _sim.Combat.Crush(j, braced ? def.Burst / 2 : def.Burst);
+            _burstStruck.Add(j);
             if (braced || jd.Machine || jd.Hero) continue;
             u.Stunned[j] = Math.Max(u.Stunned[j], def.KnockTicks);
             u.Cooldown[j] = Math.Max(u.Cooldown[j], def.KnockTicks);
             _burstHit.Add(j);
         }
-        // Each player it came up among hears of it, with how many of theirs it threw down.
-        int told = -1;
+        // Each player it came up among, or by whose storage, hears of it, with how many of theirs it threw down.
         for (int p = 0; p < Simulation.WildPlayer; p++)
         {
             int n = 0;
+            bool struck = false;
             foreach (int j in _burstHit) if (u.Owner[j] == p) n++;
+            foreach (int j in _burstStruck) struck |= u.Owner[j] == p;
             bool raided = lair.RaidPlayer == p && lair.RaidTarget != 0 && _sim.Buildings.Get(lair.RaidTarget) is { } t && t.ColumnDistance(sx, sz) <= SurfaceRoom;
-            if (n == 0 && !raided) continue;
+            if (!struck && !raided) continue;
             _sim.Events.BurstUp(p, sx, u.Y[i], sz, lair, n);
-            told = p;
         }
-        _ = told;
     }
 
     // Unit j, a soldier (no worker, hauler or trader) standing still with no order, braced for what comes up under it.

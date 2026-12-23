@@ -2156,7 +2156,7 @@ areas, and Orcs who beat a wolf keep it.
     ("The ground rumbles under your town: 2 rockmaws are about to burst up by your storage"), and from then on feels the
     burrowers coming even through the fog (`MonsterSystem.Felt`).
   - **Bursting up** (`Surface`): a burrower comes up within 2 columns of the storage, or earlier **under an army in its
-    way**: 4 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
+    way**: 3 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
     3 seconds more. It throws up a crater a column round and **throws everyone within 3 columns off their feet** for 2
     seconds (no walking, no blows), with a crushing blow of 30. Soldiers that are **braced** take half and keep their feet:
     in a shield wall, holding a wall, or standing idle with nothing to do. Siege engines and heroes are never thrown. The

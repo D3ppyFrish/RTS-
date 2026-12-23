@@ -59,7 +59,7 @@ public class RockmawTests
         Assert.Same(db.Building("maw_pit"), lair.Totem);
         Assert.NotNull(lair.Raid);
         var b = lair.Burrow!;
-        Assert.Equal((Fix64.FromInt(3), 4 * Tps, 30, 3, 4, 40), (b.Speed, b.DigTicks, b.Burst, b.Radius, b.Army, b.Warn));
+        Assert.Equal((Fix64.FromInt(3), 4 * Tps, 30, 3, 3, 40), (b.Speed, b.DigTicks, b.Burst, b.Radius, b.Army, b.Warn));
         Assert.Contains(maw, db.WildMonsters);
         Assert.Same(db.Relic("maw_tooth"), lair.PrizeFor(db.Faction("settlers"))!.Relic);
         // Only the rockmaws burrow.
@@ -177,11 +177,12 @@ public class RockmawTests
         var (sim, hall, lair) = Setup(wall: false);
         var u = sim.Units;
         var army = new int[6];
-        for (int k = 0; k < army.Length; k++) army[k] = sim.SpawnUnit(Settlers, "spearman", 74 + k % 3, 42 + k / 3 * 2);
-        sim.Schedule(sim.Tick, new MoveCommand(Settlers, army, 112, 44));
+        for (int k = 0; k < army.Length; k++) army[k] = sim.SpawnUnit(Settlers, "spearman", 42 + k % 3, 42 + k / 3 * 2);
+        sim.Schedule(sim.Tick, new MoveCommand(Settlers, army, 116, 44));
         RunUntil(sim, () => sim.Monsters.Bursts > 0, 60 * Tps, "it bursts up");
         var burst = sim.Events.All.First(e => e.Kind == GameEventKind.BurstUp);
         Assert.True(burst.Detail >= 1, "it threw some of the marching army down");
+        Assert.Contains(army, id => u.IndexOf(id) is var i && i >= 0 && u.Order[i] != UnitOrder.Idle);
         Assert.Contains(army, id => u.IndexOf(id) is var i && i >= 0 && u.Stunned[i] > 0);
         Assert.True(hall.ColumnDistance(burst.X, burst.Z) > 20, "out on the way, not at the hall");
     }
@@ -192,6 +193,7 @@ public class RockmawTests
     {
         var (sim, _, lair) = Setup(wall: false);
         sim.Fog = false;
+        sim.Economy.Grant(Settlers, sim.Content.Tech("settler_drill")); // the shield wall
         var u = sim.Units;
         var ids = new int[8];
         for (int k = 0; k < ids.Length; k++) ids[k] = sim.SpawnUnit(Settlers, "spearman", 80 + k % 4 * 2, 42 + k / 4 * 2);
