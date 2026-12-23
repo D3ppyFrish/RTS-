@@ -225,7 +225,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   storage, then sets out from the lodge again. Hunters leave the last two of a herd alone, so a herd worked by lodges
   only always grows back; soldiers sent at it can still kill it off, and a herd killed to the last is gone for good.
   With no deer in reach, hunters wait at the lodge. A herd gives roughly 25 food a minute for as long as it lasts, more
-  while it is full. Automatic workers hunt there when food is the good needed most. Computer players (Easy and up) build a lodge
+  while it is full. Automatic workers hunt there when food is the good needed most and the lodge has more than two deer
+  in reach (with fewer they would only wait there, so they gather food some other way). Computer players (Easy and up) build a lodge
   by a herd too (see "Hunting deer" under computer players). All numbers are first guesses.
 - **Population**: the town hall houses 25 (every town hall, including one built later) and each house 5; the town hall trains workers for 30 food
   and the barracks trains soldiers (`TrainCommand`) while there is room. A building that trains units can have a
@@ -2451,8 +2452,13 @@ areas, and Orcs who beat a wolf keep it.
   with 1 hit point, now the Orc player's, and does nothing until they choose (`TameCommand`): **ride**
   it (the nearest spearman of theirs within 12 blocks climbs on and becomes a wolf rider, with speed 9
   instead of 4, keeping its share of hit points; the wolf is gone) or **recruit** it (it joins
-  the army as it is, back at full health). Beaten wolves count as a kill, take housing and eat; an
-  explicit attack order or a blast can still finish them.
+  the army as it is, at half its hit points, healing the rest as any unit does: `MonsterSystem.RecruitHpPercent`).
+  Beaten wolves count as a kill, take housing and eat; an explicit attack order or a blast can still finish them.
+- **At most six beasts** (`tameMost` in `data/factions.json`, `MonsterSystem.Tamed`; tests in `MonsterTests`): an Orc
+  player keeps at most 6 tamed beasts at once, recruited or beaten and waiting (ridden ones are gone and do not count).
+  A monster an Orc unit beats while they have 6 is killed, as anyone else would kill it. Both this and the half hit points
+  are faction balance: Hard Orcs that tamed every hatching hornet, growing stalker pack and gnoll raider won 80% of
+  their matches against the other factions (`scripts/ai-pairs.sh`).
 - **Data**: a monster is a unit with the `monster` role and a `lair` (pack size, guard and leash
   radius, reward); `ride` says which unit rides it and what that unit becomes (the wolf rider is an
   Orc unit that is not trained). A faction with `tamesMonsters` beats monsters instead of killing them.
@@ -2904,8 +2910,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   **elf archers** instead of archers, and **druids** instead of mages and healers. Riders, sappers, workers and the
   rest are everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **glade warden** (line infantry, 80 hit points, 9 slashing damage a second, speed 4.5, armoured like a
-    spearman) is quicker and harder-hitting than a spearman, and dearer (45 food, 30 wood).
-  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 35 food and 40 wood) shoots **12 blocks**, a third further than an
+    spearman) is quicker and harder-hitting than a spearman, and dearer (40 food, 25 wood).
+  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 30 food and 35 wood) shoots **12 blocks**, a third further than an
     archer, and sees 13; she wears no armour. Needs Archery, like the archer.
   - The **druid** (caster, 40 hit points) heals the most hurt ally within 7 blocks by 6 every 2 seconds and stems its
     bleeding, shoots thorny bolts (5 damage at 7 blocks) and casts Grow Forest (see [Terrain magic](#terrain-magic)),
@@ -3170,7 +3176,7 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   those they replace, so four scale guards where the others have two spearmen and two riders.
   - The **scale guard** (line infantry, 85 hit points, speed 4, 9 slashing damage every 1.1 seconds, thick scales on
     head and torso) is a little sturdier and dearer than a spearman (45 food, 20 wood).
-  - The **blowpiper** (ranged, 40 hit points, 4 damage a second at 8 blocks) shoots a block shorter than an archer and
+  - The **blowpiper** (ranged, 40 hit points, 5 damage a second at 8 blocks) shoots a block shorter than an archer and
     lighter but more often, and every dart is venomed: 1 more a second for 6 seconds (`poison`). 30 food and 30 wood;
     needs Archery.
   - The **marsh shaman** (caster, 45 hit points) spits swamp bile (8 crushing damage at 8 blocks, splashing) and casts
@@ -3605,11 +3611,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
   everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **sprite** (line infantry, 60 hit points, speed 6, 6 piercing damage every 0.8 seconds) is a little winged fey
-    with a thorn for a spear: cheap (25 food and 10 wood), trained in 8 seconds and quick on its feet, but no match for
+    with a thorn for a spear: cheap (30 food and 15 wood), trained in 8 seconds and quick on its feet, but no match for
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 25 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
     knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
     and 20 mana; needs Basic magic.
@@ -4217,8 +4223,15 @@ story missions.
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
-  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
-  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  has landed while workers dig its lode: 4 (`StarDiggers`) and one more for each 40 columns the ore has to go to their
+  nearest storage (`StarDiggerSpan`), up to 10 and a quarter of their workers (`Diggers`). Those diggers dig on after
+  the event is over until the ore is all out, and are pulled back to other work while stronger enemy soldiers they can
+  see hold the crater (`HoldReach`). A party waits for the herd where its path passes nearest their town hall, off the
+  shadowed wilds and away from the lairs they know of (`Perilous`), goes to meet elk within 200 columns of there
+  (`MeetReach`) as they come, since the herd strays round woods and water, and hunts the band in front of it while it is
+  not outmatched (`HerdOddsPercent`), breaking off when it is and coming home once it is too weak for a band, or once the
+  whole herd is past the middle and none of it is within their reach. They walk out ready to fight, since rivals come
+  to the same ground. A
   few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
   `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
   (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
@@ -4866,7 +4879,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
   the den: a worker for a building (the wolf lodge, a boar pen, crab pots; only once it can pay for it, and the worker
-  builds it), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
+  builds it; it keeps on, and waits at the den, if the town spends the goods meanwhile), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
   not hurt and bearing no relic, for a relic (its hunting party is nearest a den it has just cleared). The unit is
   left out of the army while it is on its way, and uses the den once in reach. One unit is out at a time; one killed on
   the way, or not there within 3 minutes, gives up and that den is left alone for 10 minutes. The classic level leaves
@@ -5261,6 +5274,45 @@ the matches are Hard against Classic with fog of war; Hard plays the Settlers th
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
 
+## Faction powers
+
+`src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in
+`data/factions.json`, `PowerDef`), charged by playing the faction its way and called down on a spot to turn a battle.
+
+- **Charge**: a power fills to 1000 points from what its side does, never from waiting. Each faction's `charge` says
+  what counts: hit points its units take off enemy units (`damage`, with `ranged` on top for its ranged units and
+  `water` for units standing in water), hit points its units lose (`taken`), enemy units killed (`kill`), units of its
+  own lost (`loss`), monsters tamed (`tame`), units trained or hatched (`trained`), mana spent (`mana`) and clan
+  honour earned (`honour`). Units a power made give no charge.
+- **When**: once it is full and the match is 8 minutes old, the power button on the top bar lights up (Ctrl+A). Click
+  it, then a spot you see; it is called on that spot. Calling it empties the charge, which starts filling again.
+- **The warning**: every player sees a ring on the ground where it will land, its name in an alert, for 4 or 5
+  seconds before it lands (`warn`), so the enemy can get out of it, pull back or ready the counter. Computer players
+  from Normal up walk their units out of a rival's ring (but not out of a banner or a wood, which help the caller).
+- **A power that does nothing** (the brood under stone, no trees for the forest) gives the whole charge back.
+- **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+A) calls it by itself once charged, on the biggest
+  crowd of enemy fighters you see (at least 6; for a power that helps your own side, at least 4 of yours in a
+  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way, Normal and Hard waiting for a bigger fight (10 enemy fighters for a power that strikes, 7 a side for one that helps), and Hard keeping the banner, the dark and the forest for fights on the rivals' side of the map, nearer a rival's town hall than its own.
+
+The powers (radius in columns round the spot):
+
+| Faction | Power | Charged by | What it does | The counter |
+| --- | --- | --- | --- | --- |
+| Settlers | Hour of Legends (12) | fighting: 40 per 100 damage, 10 a kill | A banner of the old heroes: your units round it are healed 40% of their hit points, rallied, strike 40% harder and take 25% less, for 20 seconds | Tear the banner down: an enemy fighter within 3 columns of it with none of yours there ends it |
+| Orcs | Beast-King's Roar (12) | killing (30 a kill), taming (150 a monster), 10 per 100 damage | Enemy fighters round it break and run (heroes, machines and great monsters stand); your fighters there strike 30% harder for 15 seconds | A hero of theirs within 8 columns steadies their units: none of them run |
+| Deepfolk | The Hive Erupts (5) | the swarm: 12 a unit hatched, 8 a unit lost, 10 per 100 damage | Up to 12 skitterlings burst out of the soft ground, each striking enemies within 2 columns for 20 and knocking them down; they fight 45 seconds and burrow home | Stone, roads, buildings and water keep the brood under |
+| Elves | Wake the Forest (14) | the bow: 20 per 100 damage, 30 more by archers | A treant steps out beside each tree trunk round it, up to 8; they fight 45 seconds and take root as new trees | Fight it away from the woods, or cut the woods down: no trees, no treants |
+| Dwarves | Crack the Earth (8) | the anvil: 50 per 100 damage taken, 15 a unit lost | Chasms split the ground in a star, swallowing whoever stands on them, and every enemy round it is thrown down for 2 seconds | Stone buildings and water hold; units out of the ring before it lands are spared |
+| Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
+| Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
+| Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+
+In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
+and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
+charged a hint points at the button, and the first time a rival's power comes down near you another warns of it;
+both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
+Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
+
 ## Terrain magic
 
 `src/Sim/Units/SpellSystem.cs`: spells that reshape the ground, made of the same blocks digging and building
@@ -5559,6 +5611,36 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
 - **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.
+
+## Conquest
+
+`src/Sim/World/ConquestRun.cs`, `src/Sim/World/ConquestSystem.cs` (`ConquestTests`), regions in `data/conquest.json`
+(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`): a short run of linked battles across the map of the
+Sundered Realm, played from the start screen's **Conquest** button with one faction for the whole run.
+
+- **The map.** Seven regions, each a match against the rivals who hold it (one or two computer players at their own
+  level and leader), on its own land (`ConquestRun.BattleSeed`: from the run's seed and the region, the same each
+  time it is fought) with its twist: fog and night (Mistfen), a walled, well-stocked foe (Ironcrag Pass, `rivalGoods`),
+  the ancient sites to hold (the Old Crown Lands, dominion), the Awakening (Heartscar Hollow), two rivals each against
+  all (the Burning Steppe), and the last battle against a Hard Korrak Ashmane (the Ashen Throne). A region can be
+  attacked if it is a start or borders one taken (links are read both ways). Taking the final region wins the conquest.
+- **A battle** (`Simulation.ConquestBattle`, set before the first tick; "conquest BATTLE" in the command log, so replays
+  and saved games start it the same way) is played as player 0 in the west, and won as any match is: every rival out,
+  or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard and every boon picked so far
+  beside the town hall, and each rival the region's `rivalGoods` and 40 each of food, wood, stone and gold for every
+  region already taken (`RallyGoods`: the realm rallies against the conqueror).
+- **Rewards.** Taking a region (not the last) offers three boons, drawn by the run's seed from those not used up, and the
+  next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units (base units, the faction's
+  own in their place, some at a veteran rank) at the start of every battle after, or a banner back once (at most 5).
+  `once` boons are offered no more after they are picked.
+- **The honour guard** (`ConquestSystem.Survivors`): after a battle won, every hero of the player's still alive and up to 6
+  of their other soldiers with the most valour (more than none; oldest first on a tie) carry over to the next battle
+  with their valour, experience, renown and hero skills. A battle lost leaves the guard as it was.
+- **Banners.** A run starts with 3. Each battle lost costs one; with none left the conquest is lost.
+- Kept between sessions in `user://conquest.cfg` (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`); a scripted run
+  starts with none and saves nothing. Game: `ConquestPanel.cs` (the map; it opens again on coming back from a
+  conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted input: `surrender rivals`,
+  `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`.
 
 ## Story missions
 

@@ -564,8 +564,7 @@ public sealed partial class UnitMovement
         if (start < 0) return -1;
         // One bit a node: a big map's few million nodes fit in half a megabyte, which stays in cache.
         int words = (g.NodeCount + 63) >> 6;
-        if (_seen.Length < words) _seen = new ulong[words];
-        else Array.Clear(_seen, 0, words);
+        if (_seen.Length < words) _seen = new ulong[words]; // all clear: each search clears the bits it set
         var seen = _seen;
         var open = _open;
         int head = 0, tail = 0;
@@ -597,6 +596,9 @@ public sealed partial class UnitMovement
                 open[tail++] = b;
             }
         }
+        // Clear the bits this search set (every node it saw is in open), not the whole map's: this runs for
+        // every unit giving up on its way, and a big map's bits are a few hundred kilobytes.
+        for (int k = 0; k < tail; k++) seen[open[k] >> 6] = 0;
         // The nearest of them, but not on a ledge or in a hole it could not walk out of again (#319): a few tries,
         // each ruling out the whole trap the last one was in, then it stays where it is.
         bool startTrapped = !OutInTheOpen(start, _beyond);

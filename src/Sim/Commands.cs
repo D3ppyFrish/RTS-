@@ -860,6 +860,12 @@ public sealed record StampedeCommand(int PlayerId, int Building, int X1, int Z1,
 /// </summary>
 public sealed record GazeCommand(int PlayerId, int Building, int X, int Z) : Command(PlayerId);
 
+/// <summary>Call the player's faction power down on column (X, Z), once it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Turn auto-cast of the player's faction power on or off: called down by itself the moment it is charged (see <see cref="Units.PowerSystem"/>).</summary>
+public sealed record PowerAutoCommand(int PlayerId, bool On) : Command(PlayerId);
+
 /// <summary>The beasts kept in the player's beast pen <paramref name="Building"/> are let out, free to take orders again.</summary>
 public sealed record UnpenCommand(int PlayerId, int Building) : Command(PlayerId);
 
@@ -888,7 +894,7 @@ public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {
-    /// <summary>It joins the player's army as it is, back at full health.</summary>
+    /// <summary>It joins the player's army as it is, at half its hit points (see <see cref="Units.MonsterSystem.RecruitHpPercent"/>).</summary>
     Recruit,
     /// <summary>The nearest of the player's units that can ride it climbs on and becomes its rider; the monster is gone.</summary>
     Ride,

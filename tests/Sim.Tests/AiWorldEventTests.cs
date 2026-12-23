@@ -15,11 +15,11 @@ public class AiWorldEventTests
     private const int Ground = 3;
     private const int Tps = Simulation.TicksPerSecond;
 
-    /// <summary>One town in the west of a flat map with soldiers and workers at home, world events on.</summary>
-    private static (Simulation Sim, Building Hall) Town(int soldiers = 10, int workers = 6)
+    /// <summary>One town in the west of a flat map (<paramref name="size"/> columns square) with soldiers and workers at home, world events on.</summary>
+    private static (Simulation Sim, Building Hall) Town(int soldiers = 10, int workers = 6, int size = 256)
     {
-        var sim = TestWorlds.Sim(TestWorlds.Flat(256, 16, 256, Ground));
-        sim.Map.Starts.Add(new StartArea(0, 40, Ground + 1, 128));
+        var sim = TestWorlds.Sim(TestWorlds.Flat(size, 16, size, Ground));
+        sim.Map.Starts.Add(new StartArea(0, 40, Ground + 1, size / 2));
         sim.PlaceStartingBuildings();
         sim.WorldEvents = true;
         for (int k = 0; k < soldiers; k++) sim.SpawnUnit(0, "spearman", 48 + k % 5, 120 + k / 5);
@@ -56,6 +56,24 @@ public class AiWorldEventTests
         Assert.NotEmpty(ai.StarDiggerIds);
         Assert.True(e.Left < e.Lode.Count, "its workers dig the lode");
         Assert.Contains(ai.EventPartyIds, id => IntMath.Distance(u.X[u.IndexOf(id)].FloorToInt(), u.Z[u.IndexOf(id)].FloorToInt(), e.X, e.Z) <= e.Def.Radius + 6);
+    }
+
+    [Fact]
+    public void ItKeepsItsWorkersOffACraterAStrongerEnemyHolds()
+    {
+        var (sim, _) = Town();
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        Play(sim, ai, 5 * Tps);
+        var e = sim.Happenings.Announce(Def(sim, WorldEventKind.Starfall))!;
+        Play(sim, ai, (int)(e.StartsAt - sim.Tick) + 2 * Tps);
+        Assert.True(e.Landed);
+        Play(sim, ai, 30 * Tps);
+        Assert.NotEmpty(ai.StarDiggerIds);
+        // A rival's army, far stronger than its party, walks in and stands on the crater, in sight of the diggers.
+        for (int k = 0; k < 40; k++) sim.SpawnUnit(1, "spearman", e.X - 4 + k % 8, e.Z + 6 + k / 8);
+        Play(sim, ai, 10 * Tps);
+        Assert.Empty(ai.StarDiggerIds);
+        Assert.Contains(ai.Journal, j => j.Text.Contains("keeps its workers off the fallen star's crater"));
     }
 
     [Fact]
@@ -106,6 +124,46 @@ public class AiWorldEventTests
         Assert.True(e.Hunted > 0, log.ToString());
         Assert.True(ai.EventParties > 0, string.Join("; ", ai.Journal.Select(j => $"{j.Tick / Tps}: {j.Text}")));
         Assert.True(e.Hunted > 0, string.Join("; ", ai.Journal.Select(j => $"{j.Tick / Tps}: {j.Text}")));
+    }
+
+    [Fact]
+    public void OnABigMapItsHuntersWaitForTheHerdAndDoNotGoHomeBeforeItComes()
+    {
+        // On a map the size of the game's, the last band comes on long before the first reaches the middle: the party
+        // must not take "all of it has come on and none is near" as the herd having passed.
+        var (sim, _) = Town(soldiers: 15, size: 512);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var e = sim.Happenings.Announce(Def(sim, WorldEventKind.Migration))!;
+        Play(sim, ai, (int)(e.StartsAt - sim.Tick) + e.Def.Count / WorldEventSystem.BandSize * WorldEventSystem.BandTicks + 5 * Tps);
+        Assert.True(e.Came >= e.Def.Count);
+        Assert.NotEmpty(ai.EventPartyIds);
+        Play(sim, ai, (int)(e.EndsAt - sim.Tick), () => e.Hunted >= 3);
+        Assert.True(e.Hunted >= 3, $"hunted {e.Hunted}: " + string.Join("; ", ai.Journal.Select(j => $"{j.Tick / Tps}: {j.Text}")));
+    }
+
+    [Fact]
+    public void ForAFarCraterItSendsMoreDiggersAndTheyDigOnAfterTheEventUntilTheLodeIsOut()
+    {
+        // Each load is five blocks and a far crater's loads spend most of their time on the road: more diggers, and the
+        // ore left in the crater when the event is over is still dug out.
+        var (sim, hall) = Town(workers: 24, size: 512);
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        Play(sim, ai, 5 * Tps);
+        var e = sim.Happenings.Announce(Def(sim, WorldEventKind.Starfall))!;
+        int far = sim.Economy.NearestStorage(0, e.X, e.Z)!.ColumnDistance(e.X, e.Z);
+        Assert.True(far > 4 * AiPlayer.StarDiggerSpan, $"the crater is {far} from storage");
+        int most = 0;
+        Play(sim, ai, (int)(e.StartsAt - sim.Tick) + 30 * Tps, () => (most = Math.Max(most, ai.StarDiggerIds.Count)) < 0);
+        Assert.True(most > AiPlayer.StarDiggers, $"{most} diggers");
+        Play(sim, ai, (int)(e.EndsAt - sim.Tick) + Tps);
+        Assert.Null(sim.Happenings.Current);
+        int left = e.Lode.Count(b => sim.World.Get(b.X, b.Y, b.Z) == b.Block);
+        Assert.True(left > 0, "ore is left when the event is over");
+        Assert.NotEmpty(ai.StarDiggerIds);
+        Play(sim, ai, 600 * Tps, () => ai.StarDiggerIds.Count == 0);
+        Assert.Equal(0, e.Lode.Count(b => sim.World.Get(b.X, b.Y, b.Z) == b.Block));
+        Assert.Empty(ai.StarDiggerIds); // back to their work
+        Assert.Empty(ai.EventPartyIds);
     }
 
     [Fact]

@@ -105,7 +105,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// fog of war (see <see cref="Simulation.Fog"/>), and "daynight 1" (optional) with day, night and weather
 /// (see <see cref="Simulation.DayNight"/>), starting at minute M of the day with "daystart M" (optional, 480 if not given), and
 /// "test-mode 1" (optional) in test mode, "dominion 1" (optional) with dominion, the ancient sites' win (see
-/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "events 1" (optional) with world events (see <see cref="Simulation.WorldEvents"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), and "trees N" for trees N times the first size (optional, 1 if not
+/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "events 1" (optional) with world events (see <see cref="Simulation.WorldEvents"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), "mission ID" (optional) played as that story mission (see <see cref="Simulation.Mission"/>), "conquest BATTLE" (optional) played as that conquest battle (see <see cref="Simulation.ConquestBattle"/>, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
@@ -151,6 +151,8 @@ public sealed class CommandLog
     public int Survival { get; init; } = -1;
     /// <summary>The story mission played ("mission ID" in the log), or null (see <see cref="Simulation.Mission"/>).</summary>
     public string? Mission { get; init; }
+    /// <summary>The conquest battle played ("conquest BATTLE" in the log, <see cref="Rts.Sim.World.ConquestBattle.Encode"/>), or null.</summary>
+    public string? Conquest { get; init; }
     /// <summary>
     /// How big the map's trees grow (see <see cref="VoxelWorld.TreeScale"/>): "trees N" in the log, and 1, the
     /// first trees, for logs recorded before trees grew bigger.
@@ -226,14 +228,14 @@ public sealed class CommandLog
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
-        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false)
+        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false, string? conquest = null)
     {
         content ??= ContentDb.Default;
         return new CommandLog
         {
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
-            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission, WorldEvents = worldEvents,
+            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission, WorldEvents = worldEvents, Conquest = conquest,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
             MapName = mapName, MapHash = mapHash,
         };
@@ -271,6 +273,9 @@ public sealed class CommandLog
         sim.Survival = Survival;
         if (Mission != null)
             sim.Mission = content.Mission(Mission) ?? throw new InvalidOperationException($"This match was played as a story mission this game does not have: {Mission}");
+        if (Conquest != null)
+            sim.ConquestBattle = Rts.Sim.World.ConquestBattle.Parse(content, Conquest)
+                ?? throw new InvalidOperationException($"This match was played as a conquest battle this game cannot set up: {Conquest}");
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id)
@@ -298,7 +303,7 @@ public sealed class CommandLog
         {
             Seed = Seed, SizeX = SizeX, SizeY = SizeY, SizeZ = SizeZ, Ticks = Ticks, StartUnits = StartUnits,
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
-            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, WorldEvents = WorldEvents, Survival = Survival, Mission = Mission, TreeScale = TreeScale,
+            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, WorldEvents = WorldEvents, Survival = Survival, Mission = Mission, Conquest = Conquest, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
             MapName = MapName, MapHash = MapHash,
         };
@@ -337,6 +342,7 @@ public sealed class CommandLog
         if (WorldEvents) w.WriteLine("events 1");
         if (Survival >= 0) w.WriteLine(string.Create(ci, $"survival {Survival}"));
         if (Mission != null) w.WriteLine($"mission {Mission}");
+        if (Conquest != null) w.WriteLine($"conquest {Conquest}");
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
@@ -431,6 +437,8 @@ public sealed class CommandLog
                 PenCommand pn => string.Create(ci, $"{tick} pen {pn.PlayerId} {pn.Building} {Ids(pn.Units)}"),
                 StampedeCommand sd => string.Create(ci, $"{tick} stampede {sd.PlayerId} {sd.Building} {sd.X1} {sd.Z1} {sd.X2} {sd.Z2}"),
                 GazeCommand gz => string.Create(ci, $"{tick} gaze {gz.PlayerId} {gz.Building} {gz.X} {gz.Z}"),
+                PowerCommand pw => string.Create(ci, $"{tick} power {pw.PlayerId} {pw.X} {pw.Z}"),
+                PowerAutoCommand pa => string.Create(ci, $"{tick} power-auto {pa.PlayerId} {OnOff(pa.On)}"),
                 UnpenCommand up => string.Create(ci, $"{tick} unpen {up.PlayerId} {up.Building}"),
                 AutomateCommand au => string.Create(ci, $"{tick} automate {au.PlayerId} {OnOff(au.On)} {Ids(au.Units)}"),
                 AutomateAllCommand aa => string.Create(ci, $"{tick} automate-all {aa.PlayerId} {OnOff(aa.On)}"),
@@ -530,6 +538,7 @@ public sealed class CommandLog
         bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false, worldEvents = false;
         int survival = -1;
         string? mission = null;
+        string? conquest = null;
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
@@ -579,6 +588,10 @@ public sealed class CommandLog
                     case "mission":
                         if (!ContentLoader.IsId(f[1])) throw new FormatException($"mission: bad mission id {f[1]}");
                         mission = f[1];
+                        break;
+                    case "conquest":
+                        if (f[1].Length == 0 || f[1].Length > 4000) throw new FormatException("conquest: bad battle");
+                        conquest = f[1];
                         break;
                     case "trees": treeScale = Int(f[1]); break;
                     case "map":
@@ -693,6 +706,8 @@ public sealed class CommandLog
                             "pen" => new PenCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "stampede" => new StampedeCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6]), Int(f[7])),
                             "gaze" => new GazeCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5])),
+                            "power" => new PowerCommand(Int(f[2]), Int(f[3]), Int(f[4])),
+                            "power-auto" => new PowerAutoCommand(Int(f[2]), ParseOnOff(f[3])),
                             "unpen" => new UnpenCommand(Int(f[2]), Int(f[3])),
                             "automate" => new AutomateCommand(Int(f[2]), ParseIds(f[4]), ParseOnOff(f[3])),
                             "automate-all" => new AutomateAllCommand(Int(f[2]), ParseOnOff(f[3])),
@@ -811,6 +826,7 @@ public sealed class CommandLog
             WorldEvents = worldEvents,
             Survival = survival,
             Mission = mission,
+            Conquest = conquest,
             TreeScale = treeScale,
             Players = players,
             MapName = mapName,

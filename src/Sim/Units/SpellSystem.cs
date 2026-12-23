@@ -755,11 +755,17 @@ public sealed class SpellSystem
     /// standing on it fall in and take <see cref="FallDamage"/>. False (nothing opens, nothing is spent) if no
     /// column has room.
     /// </summary>
-    private bool Open(int i, int casters, int x1, int z1, int x2, int z2)
+    private bool Open(int i, int casters, int x1, int z1, int x2, int z2) => OpenChasm(U.Owner[i], casters, x1, z1, x2, z2);
+
+    /// <summary>
+    /// A chasm of <paramref name="owner"/>'s opens along the line, as a group spell of <paramref name="casters"/> opens one (the
+    /// Dwarves' Crack the Earth, <see cref="PowerSystem"/>, opens three at once). False if no column has room.
+    /// </summary>
+    internal bool OpenChasm(int owner, int casters, int x1, int z1, int x2, int z2)
     {
         var w = World;
         PlanChasm(x1, z1, x2, z2, _icePlan, casters);
-        var chasm = new Chasm { Owner = U.Owner[i], Opened = _sim.Tick, Closes = _sim.Tick + ChasmLastsTicks };
+        var chasm = new Chasm { Owner = owner, Opened = _sim.Tick, Closes = _sim.Tick + ChasmLastsTicks };
         var opened = new HashSet<long>();
         foreach (var (x, z, g, room) in _icePlan)
         {
@@ -815,6 +821,54 @@ public sealed class SpellSystem
         {
             int x = u.X[k].FloorToInt(), z = u.Z[k].FloorToInt(), y = u.Y[k];
             if (flooded.Contains(((long)z << 20) | (long)x) && w.Get(x, y - 1, z) == BlockType.Water && Walk.CanStand(w, x, y - 1, z)) u.Y[k] = y - 1;
+        }
+        return true;
+    }
+
+    /// <summary>True if the top block of column (x, z) is soft natural ground (what floods: grass, soil, sand, mud, gloom moss).</summary>
+    internal bool SoftGround(int x, int z)
+    {
+        var w = World;
+        if (!w.InBounds(x, 1, z)) return false;
+        int g = Walk.GroundLevel(w, x, z);
+        return g >= 1 && Soaks(w.Get(x, g - 1, z));
+    }
+
+    /// <summary>
+    /// The swamp rises (the Reptilians' power, <see cref="PowerSystem"/>): every column within <paramref name="radius"/> of
+    /// (x, z) that floods (<see cref="FloodRoom"/>) turns to water for <paramref name="ticks"/>, and whoever stands there sinks
+    /// into it. The columns flooded go into <paramref name="flooded"/>; false if none did.
+    /// </summary>
+    internal bool FloodArea(int owner, int x, int z, int radius, int ticks, HashSet<long> flooded)
+    {
+        var w = World;
+        var pool = new FloodPool { Owner = owner, Flooded = _sim.Tick, Drains = _sim.Tick + Math.Max(1, ticks) };
+        var cols = new List<(int X, int Z, int G)>();
+        for (int dz = -radius; dz <= radius; dz++)
+        for (int dx = -radius; dx <= radius; dx++)
+        {
+            if (dx * dx + dz * dz > radius * radius || !w.InBounds(x + dx, 1, z + dz)) continue;
+            int g = Walk.GroundLevel(w, x + dx, z + dz);
+            if (FloodRoom(x + dx, z + dz, g)) cols.Add((x + dx, z + dz, g));
+        }
+        foreach (var (cx, cz, g) in cols)
+        {
+            pool.Blocks.Add((cx, g - 1, cz));
+            pool.Was.Add(w.Get(cx, g - 1, cz));
+        }
+        if (pool.Blocks.Count == 0) return false;
+        foreach (var (bx, by, bz) in pool.Blocks)
+        {
+            w.Set(bx, by, bz, BlockType.Water);
+            flooded.Add(((long)bz << 20) | (long)bx);
+        }
+        LastFlood = _sim.Tick;
+        _floods.Add(pool);
+        var u = U;
+        for (int k = 0; k < u.Count; k++)
+        {
+            int ux = u.X[k].FloorToInt(), uz = u.Z[k].FloorToInt(), y = u.Y[k];
+            if (flooded.Contains(((long)uz << 20) | (long)ux) && w.Get(ux, y - 1, uz) == BlockType.Water && Walk.CanStand(w, ux, y - 1, uz)) u.Y[k] = y - 1;
         }
         return true;
     }

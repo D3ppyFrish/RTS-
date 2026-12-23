@@ -23,6 +23,11 @@ public sealed class FactionDef
     /// for clearing it.
     /// </summary>
     public bool TamesMonsters { get; init; }
+    /// <summary>
+    /// With <see cref="TamesMonsters"/>: the most tamed beasts (recruited or beaten, see <see cref="Units.MonsterSystem.Tamed"/>)
+    /// a player of the faction keeps at once; a monster beaten while it has that many is killed instead. 0: no limit.
+    /// </summary>
+    public int TameMost { get; init; }
     /// <summary>What its players can do to the dusk tree once its warden is gone (see <see cref="Units.DuskTreeSystem"/>).</summary>
     public DuskTreeUse DuskTree { get; init; }
     /// <summary>How a computer player plays it (see <see cref="AI.AiPlayer"/>).</summary>
@@ -49,6 +54,11 @@ public sealed class FactionDef
     /// <see cref="Economy.EconomySystem.Honour"/>).
     /// </summary>
     public HonourRules? Honour { get; init; }
+    /// <summary>
+    /// The faction's power (<c>"power"</c> in the data; null for none): one spectacular move charged by playing the faction its
+    /// own way (see <see cref="Units.PowerSystem"/>).
+    /// </summary>
+    public PowerDef? Power { get; init; }
     /// <summary>
     /// The units it has its own in place of (<c>"replaces"</c> in the data), from the replaced one to its own, in data
     /// order: its players cannot train the replaced one, and its matches start with its own instead (see

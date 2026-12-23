@@ -70,6 +70,8 @@ public sealed class Simulation
     public DroppedItemSystem Items { get; }
     /// <summary>Terrain magic: earth walls (see <see cref="SpellSystem"/>).</summary>
     public SpellSystem Spells { get; }
+    /// <summary>Faction powers: charged, called down, warned of, landing (see <see cref="PowerSystem"/>).</summary>
+    public PowerSystem Powers { get; }
     /// <summary>Boats: sailing on water, units boarding them and being put ashore (see <see cref="BoatSystem"/>).</summary>
     public BoatSystem Boats { get; }
     /// <summary>The Landfall start: ships bringing the starting units ashore, and each side's camp, with <see cref="Landfall"/> on.</summary>
@@ -78,6 +80,8 @@ public sealed class Simulation
     public SurvivalSystem Waves { get; }
     /// <summary>Story missions: the stages, forces and story of the mission played, with <see cref="Mission"/> set.</summary>
     public CampaignSystem Campaign { get; }
+    /// <summary>A conquest battle: the honour guard and boons given at the start, with <see cref="ConquestBattle"/> set.</summary>
+    public ConquestSystem Conquest { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -164,10 +168,12 @@ public sealed class Simulation
         Happenings = new WorldEventSystem(this);
         Items = new DroppedItemSystem(this);
         Spells = new SpellSystem(this);
+        Powers = new PowerSystem(this);
         Boats = new BoatSystem(this);
         Landings = new LandfallSystem(this);
         Waves = new SurvivalSystem(this);
         Campaign = new CampaignSystem(this);
+        Conquest = new ConquestSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -322,10 +328,27 @@ public sealed class Simulation
     }
 
     /// <summary>
+    /// The conquest battle played (see <see cref="ConquestSystem"/>, <see cref="ConquestRun"/>), or null (the usual match).
+    /// Set before the first tick, with <see cref="ConquestSystem.Player"/> playing the conquest's faction; the rest of the
+    /// match (rivals, fog, night, the Awakening, world events, the ancient sites) is set up as the region says by whoever
+    /// starts the match. Not in Survival or a story mission.
+    /// </summary>
+    public ConquestBattle? ConquestBattle
+    {
+        get => Conquest.Battle;
+        set
+        {
+            if (value != Conquest.Battle && Tick != 0) throw new InvalidOperationException("The conquest battle is set before the first tick");
+            if (value != null && (_survival >= 0 || _mission != null)) throw new InvalidOperationException("A conquest battle is not played in Survival or a story mission");
+            Conquest.Battle = value;
+        }
+    }
+
+    /// <summary>
     /// True if player p's start is set up at match start: every player's, with <see cref="Survival"/> only the survivor's,
     /// and in a story mission the player's and its rival's.
     /// </summary>
-    private bool Plays(int p) =>
+    internal bool Plays(int p) =>
         _mission != null ? p == CampaignSystem.Player || _mission.Rival != null && p == 1 - CampaignSystem.Player : _survival < 0 || p == _survival;
 
     /// <summary>
@@ -650,9 +673,11 @@ public sealed class Simulation
         Happenings.Step();
         Waves.Step();
         Campaign.Step();
+        Conquest.Step();
         Lap(8);
         Boats.Step();
         Landings.Step();
+        Powers.Step(); // faction powers landing, their made going back (PowerSystem.cs)
         Lap(9);
         Combat.Step();
         Lap(10);
@@ -717,10 +742,12 @@ public sealed class Simulation
         ^ (Quests.Quests.Count > 0 ? Quests.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
+        ^ (Powers.Called > 0 || Powers.Charging ? Powers.ComputeHash() * 0x7A3F0E1D5C9B2867UL : 0)
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
         ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
         ^ (_mission != null ? 0x3C6EF372FE94F82AUL ^ Campaign.ComputeHash() * 0xA54FF53A5F1D36F1UL : 0)
+        ^ (Conquest.Battle != null ? 0x1F83D9ABFB41BD6BUL ^ Conquest.ComputeHash() * 0x5BE0CD19137E2179UL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (_worldEvents || Happenings.Past.Count > 0 ? 0x3E7E4751D0A1B2C5UL ^ Happenings.ComputeHash() * 0x9E3779B97F4A7C51UL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
@@ -859,6 +886,8 @@ public sealed class Simulation
             case PenCommand pn: ApplyPen(pn); break;
             case StampedeCommand sd: Combat.Apply(sd); break;
             case GazeCommand gz: Economy.Apply(gz); break;
+            case PowerCommand pw: Powers.Apply(pw); break;
+            case PowerAutoCommand pa: Powers.Apply(pa); break;
             case UnpenCommand up: Combat.Apply(up); break;
             case FellCommand fl: Economy.Apply(fl); break;
             case KindleCommand kc: Economy.Apply(kc); break;

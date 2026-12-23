@@ -42,6 +42,7 @@ scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's g
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
+scripts/ui-conquest-screenshots.sh   # scripted conquest: the faction pick, the map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-events-screenshots.sh      # scripted world events (--event=ID): a great starfall and its crater, a travelling fair traded at, a blood moon, a great herd of elk
@@ -59,6 +60,7 @@ scripts/ai-matches.sh               # Hard computer against Classic, five matche
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
+scripts/ai-pairs.sh [SEEDS] [OUT]   # faction balance head to head: every pair of factions 1v1 at LEVEL (default hard) over SEEDS seeds, both ways round; a win table
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
 scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 ```
@@ -290,7 +292,12 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
 mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers
 on automatic, and `--soldiers=N` (default 80) of its own soldiers attack-moving into one battle in the middle of the
 starts, sent in again whenever they stand idle; `--minutes` defaults to 3. With `--profile` any replay (a `--log`, or
-`--battle`) prints each game minute the time a tick took, the slowest tick and what took it, and the biggest systems.
+`--battle`) prints how long the match took to build (map, walk graph, wilds), then each game minute the time a tick took,
+the slowest tick and what took it, the memory the rules hold (`heap`, after a full collection) and allocated that minute
+(`made`), and the biggest systems; at the end, the average and slowest tick after the first minute (the first ticks
+warm the code up). `--max-tick-ms=N` and `--max-slowest-ms=N` fail the run (exit code 1, `TOO SLOW`) when those are
+over N: CI's speed check runs the battle bench with `--max-tick-ms=8 --max-slowest-ms=150`, about four and ten times
+what it takes on a 4-core machine.
 The first line names the battlefield's column. `--record=FILE` saves the battle as a scenario for the game's drawing benchmark (see Benchmark):
 
 ```bash
@@ -304,6 +311,16 @@ evenly from north to south. A command log records it as `players N`. For example
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40
+```
+
+For balance runs with `--ai`: `--runs=0` plays the match without replaying it (half the time), `--armies` prints each
+player's soldiers by kind and its tamed monsters every 5 game minutes, and `--mission=ID` plays a story mission from
+`data/missions.json` (give its factions, leaders and levels too). Campaign mission 5, Hard Settlers against its Normal
+Orc rival:
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --ai --mission=firstblood --factions=settlers,orcs --leaders=none,korrak \
+  --levels=hard,normal --fog --daynight --minutes=60 --runs=0 --armies
 ```
 
 Scripted players dig and build near their home and, once a second, send a slice of their army (100
