@@ -24,6 +24,7 @@ public sealed partial class AiPlayer
 
     private long _watchLook;
     private bool _seaFoes;
+    private int _boatsLost;
 
     /// <summary>True if its last look at the sea found a rival's dock it knows or an enemy boat it sees.</summary>
     public bool SeaFoes => _seaFoes;
@@ -46,10 +47,13 @@ public sealed partial class AiPlayer
         return n;
     }
 
+    // Once met, rivals at sea are not forgotten: a pirate sloop that sank a fishing boat by the dock and sailed off out of
+    // sight is still out there (looked at only every SeaLookTicks, it was seldom in sight at the look, and the docks went on
+    // building fishing boats for it to sink). Its own boats sunk count too (see BoatSunk).
     private void LookForSeaFoes(Simulation sim)
     {
-        _seaFoes = false;
-        if (RivalDock(sim, 0, 0) != null) { _seaFoes = true; return; }
+        if (_seaFoes) return;
+        if (_boatsLost > 0 || RivalDock(sim, 0, 0) != null) { _seaFoes = true; return; }
         var u = sim.Units;
         for (int j = 0; j < u.Count; j++)
         {

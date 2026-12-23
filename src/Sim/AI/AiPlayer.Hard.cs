@@ -85,11 +85,12 @@ public sealed partial class AiPlayer
     private long _assignAt;
 
     // Its workers' lists stop at food and wood: one with neither in reach stands idle, and is sent to trees
-    // further off (see Assign) rather than wandering off to dig whatever is near.
+    // further off (see Assign) rather than wandering off to dig whatever is near. Workshops and smelters (Smelt) come
+    // after the farms: without it nobody ever worked its sawmill, so it never had the planks for a dock or a siege engine.
     private static readonly ulong FoodFirst = Automation.WorkPriorities.Pack(Automation.WorkKind.Build, Automation.WorkKind.Farm,
-        Automation.WorkKind.Food, Automation.WorkKind.Wood);
+        Automation.WorkKind.Smelt, Automation.WorkKind.Food, Automation.WorkKind.Wood);
     private static readonly ulong WoodFirst = Automation.WorkPriorities.Pack(Automation.WorkKind.Build, Automation.WorkKind.Wood,
-        Automation.WorkKind.Farm, Automation.WorkKind.Food);
+        Automation.WorkKind.Farm, Automation.WorkKind.Smelt, Automation.WorkKind.Food);
     // Its quarry (the pit's corners and floor), if it has marked one out, and every pit it has dug (nothing
     // is built in them: a building's footing would level the stair the diggers climb out by).
     private (int X1, int Z1, int X2, int Z2, int Floor)? _quarry;
@@ -279,6 +280,8 @@ public sealed partial class AiPlayer
         }
 
         Lap("economy: houses, workers, stores", ref clock);
+        // Its dock (and the sawmill for it), cheap and wanted once: before research and all below save the goods up.
+        if (calm) PlanDock(sim, hall, c.Workers, issue);
         // Research, one tech at a time, in order. The first two (fields, and better tools) come before
         // anything below; then the discovery techs it has opened (see InLine), which it saves up for at once;
         // for the rest it saves up once it has a barracks.

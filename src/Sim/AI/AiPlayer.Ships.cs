@@ -32,8 +32,11 @@ public sealed partial class AiPlayer
 {
     /// <summary>Workers it has before it lays out a dock.</summary>
     public const int DockWorkers = 14;
-    /// <summary>How far (columns) from its town hall it looks for the shore to put a dock on.</summary>
-    public const int DockRadius = 48;
+    /// <summary>
+    /// How far (columns) from its town hall it looks for the shore to put a dock on. The generated map puts every start
+    /// about 50 columns from its coast (more on the large map), so this reaches the sea there.
+    /// </summary>
+    public const int DockRadius = 80;
     /// <summary>Columns of water a ship from a dock must be able to sail for the dock to be worth it.</summary>
     public const int OpenWater = 300;
     /// <summary>Ticks between its looks at the sea: room for a dock, and whether it needs ships.</summary>
@@ -59,6 +62,10 @@ public sealed partial class AiPlayer
     public const int ShipHurtPercent = 35;
 
     private long _seaLook, _dockLook;
+    // Where it means to put its dock (see DockSpot), looked for afresh every SeaLookTicks.
+    private (int X, int Z)? _dockSpot;
+    // Its boats (ids, sorted) at its last look at its docks.
+    private List<int> _boats = new();
     private bool _seaWanted, _shoreTargets;
     /// <summary>A crossing by sea under way: where its soldiers board, where they are put ashore, its ships, and who has been aboard.</summary>
     private sealed class Crossing
@@ -149,29 +156,11 @@ public sealed partial class AiPlayer
     /// </summary>
     private void Shipyard(Simulation sim, Building hall, int workers, Action<Command> issue)
     {
-        if (!Smart) return;
-        var dockDef = DockDef(sim);
-        if (dockDef == null) return;
-        Building? dock = null;
-        bool site = false, sawmill = false, barracks = false;
-        foreach (var b in sim.Buildings.All)
+        if (!Smart || DockDef(sim) is not { } dockDef) return;
+        if (OwnDock(sim, out bool site, out bool sawmill, out bool barracks) is not { } dock)
         {
-            if (b.Owner != Player) continue;
-            if (Docks(sim, b.Def))
-            {
-                if (b.Active) dock ??= b;
-                else site = true;
-            }
-            else if (b.Def.Kind == BuildingKind.Workshop && b.Def.Makes == Good.Planks) sawmill = true;
-            else if (IsBarracks(sim, b.Def) && b.Active) barracks = true;
-        }
-        if (dock == null)
-        {
-            if (site || !barracks || workers < DockWorkers || sim.Tick < _dockLook) return;
-            _dockLook = sim.Tick + SeaLookTicks;
-            long clock = Clock();
-            LayOutDock(sim, hall, dockDef, sawmill, issue);
-            Lap("economy: dock", ref clock); // within "economy" (AiPlayer.Timings.cs)
+            // Hard lays out its dock early in its look (see PlanDock), before what it wants less spends the goods.
+            if (!Hard) PlanDock(sim, hall, workers, issue);
             return;
         }
         if (sim.Tick >= _seaLook)
@@ -183,32 +172,94 @@ public sealed partial class AiPlayer
         WatchTheSea(sim, dock, issue);
     }
 
-    /// <summary>A dock on the shore near the town hall, onto open water; with no sawmill, the sawmill first.</summary>
-    private void LayOutDock(Simulation sim, Building hall, BuildingDef dockDef, bool sawmill, Action<Command> issue)
+    /// <summary>
+    /// With no dock: once it has a finished barracks and <see cref="DockWorkers"/> workers, every
+    /// <see cref="SeaLookTicks"/>, a dock on the shore near its town hall (its sawmill first). Hard calls this early in its
+    /// look, before its research, farms and wall, so the planks and the dock are not put off for good by what comes first.
+    /// </summary>
+    private void PlanDock(Simulation sim, Building hall, int workers, Action<Command> issue)
+    {
+        if (!Smart || DockDef(sim) is not { } dockDef) return;
+        if (OwnDock(sim, out bool site, out bool sawmill, out bool barracks) != null) return;
+        if (site || !barracks || workers < DockWorkers) return;
+        if (sim.Tick >= _dockLook)
+        {
+            _dockLook = sim.Tick + SeaLookTicks;
+            long clock = Clock();
+            _dockSpot = DockSpot(sim, hall, dockDef);
+            Lap("economy: dock", ref clock); // within "economy" (AiPlayer.Timings.cs)
+        }
+        if (_dockSpot is var (x, z)) LayOutDock(sim, hall, dockDef, x, z, sawmill, issue);
+    }
+
+    /// <summary>Its first finished dock, or null; and whether it has a dock site, a sawmill and a finished barracks.</summary>
+    private Building? OwnDock(Simulation sim, out bool site, out bool sawmill, out bool barracks)
+    {
+        Building? dock = null;
+        site = sawmill = barracks = false;
+        foreach (var b in sim.Buildings.All)
+        {
+            if (b.Owner != Player) continue;
+            if (Docks(sim, b.Def))
+            {
+                if (b.Active) dock ??= b;
+                else site = true;
+            }
+            else if (b.Def.Kind == BuildingKind.Workshop && b.Def.Makes == Good.Planks) sawmill = true;
+            else if (IsBarracks(sim, b.Def) && b.Active) barracks = true;
+        }
+        return dock;
+    }
+
+    /// <summary>
+    /// Room for a dock on the shore near the town hall, onto open water (not a pond), or null. Room it cannot pay for yet
+    /// counts: with no sawmill it has no planks for a dock until it lays out the sawmill (see <see cref="LayOutDock"/>).
+    /// </summary>
+    private (int X, int Z)? DockSpot(Simulation sim, Building hall, BuildingDef dockDef)
     {
         var at = Middle(hall);
         if (!sim.Automation.FindRoom(Player, dockDef, at.X, at.Z, DockRadius, out int x, out int z,
-                (bx, bz) => WaterBy(sim.World, bx, bz, bx + dockDef.SizeX - 1, bz + dockDef.SizeZ - 1) && ShoreGround(sim, dockDef, bx, bz))) return;
-        // Water a ship can get out onto from there: not a pond.
+                (bx, bz) => WaterBy(sim.World, bx, bz, bx + dockDef.SizeX - 1, bz + dockDef.SizeZ - 1) && ShoreGround(sim, dockDef, bx, bz),
+                unpaid: true)) return null;
         Chart(sim);
         if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz) < OpenWater)
         {
             _dockLook = sim.Tick + 10 * SeaLookTicks;
-            return;
+            return null;
         }
+        return (x, z);
+    }
+
+    /// <summary>
+    /// The dock at (x, z); with no sawmill, the sawmill first. Hard saves up for whichever it cannot pay for yet, every look.
+    /// </summary>
+    private void LayOutDock(Simulation sim, Building hall, BuildingDef dockDef, int x, int z, bool sawmill, Action<Command> issue)
+    {
+        var at = Middle(hall);
         BuildingDef next = dockDef;
         if (!sawmill)
         {
             if (Making(sim, Good.Planks) is not { } mill) return;
             next = mill;
         }
-        if (!Affordable(sim, next.Cost)) return;
+        if (!Affordable(sim, next.Cost))
+        {
+            if (Hard) SaveUp(sim, next.Cost);
+            return;
+        }
         if (next == dockDef)
         {
+            if (sim.Economy.CanPlace(Player, dockDef, x, z, out _, checkPlayer: false) != PlaceResult.Ok) { _dockSpot = null; return; }
             issue(new BuildCommand(Player, Array.Empty<int>(), dockDef.Id, x, z));
+            _dockSpot = null;
             if (Hard) Spend(dockDef.Cost);
         }
-        else if (Hard) Want(sim, next, hall, HardTownRadius, false, issue);
+        else if (Hard)
+        {
+            if (!Room(sim, next, at, HardTownRadius, out int mx, out int mz)) return;
+            issue(new BuildCommand(Player, Array.Empty<int>(), next.Id, mx, mz));
+            Spend(next.Cost);
+        }
         else PlaceNear(sim, next, at, Automation.AutomationSystem.PlanRadius, issue);
         Note(sim, next == dockDef ? $"lays out a dock at {x},{z}" : "lays out a sawmill for the planks of a dock");
     }
@@ -276,14 +327,21 @@ public sealed partial class AiPlayer
     {
         int transports = 0, bombards = 0, fishers = 0;
         var u = sim.Units;
+        var boats = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != Player) continue;
             var d = sim.Content.Units[u.Def[i]];
+            if (d.IsBoat) boats.Add(u.Id[i]);
             if (Transport(d)) transports++;
             else if (Bombarder(d)) bombards++;
             else if (d.IsFisher) fishers++;
         }
+        // A boat of its own gone since the last look (sunk, or taken) means foes at sea (see LookForSeaFoes).
+        boats.Sort();
+        foreach (int id in _boats)
+            if (boats.BinarySearch(id) < 0) { _boatsLost++; _seaFoes = true; }
+        _boats = boats;
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !Docks(sim, b.Def)) continue;
