@@ -528,6 +528,20 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   workers. A unit chasing an enemy it cannot reach yet looks again a few times a second and turns on an enemy it can
   hit from where it stands, rather than walk past it. An attack order, a guard order and holding ground are left as
   they are, and wild monsters keep to the nearest. The weights are first guesses for playtesting.
+- **Reading the fight** (`CombatSystem.Openings.cs`, `OpeningsTests`): a player's soldier fighting on its own (a
+  computer player's too) goes for the enemy that has left itself open and keeps out of harm it can see coming.
+  In battle sense an enemy that cannot fight back for a moment (staggered, knocked down, rooted, frozen, asleep, a
+  boss cracked open, but not a boss winding up) or a melee enemy with a slow blow (1.5 seconds or slower) in the half
+  second after it lands counts a half, and an enemy with no other unit of its side within 5 columns 0.7. A soldier
+  already fighting an enemy that can fight back, with a helpless enemy within its reach (staggered, knocked down,
+  rooted, frozen, asleep or a boss cracked open; not one only recovering from a blow), turns on that one (looked at a
+  few times a second). A soldier in a fight standing where the ground hurts it (bog, quicksand, beside lava, beside a
+  burning tree) steps to the nearest safe column within 3, the one nearest its foe, and fights on from there; a melee
+  soldier whose foe stands in the same harm fights it there. Half a second before an enemy catapult, bombard or other
+  splash shooter with 3 seconds or more between shots looses at a unit, the soldiers round its target that are not
+  locked in a melee of their own step out of the splash (its target is struck all the same). A soldier on an attack
+  order or a guard keeps to its target, and none steps out holding ground, on the hold stance, in a shield wall, on a
+  wall or walking where it was sent, as with a boss's ring. The numbers are first guesses for playtesting.
 - **Skirmishing** (`CombatSystem.BattleSense.cs`, `StepBack`, `UnitStore.Kite`): a player's unit of the ranged role
   (archers, crossbowmen and the like; not casters, machines or ships) that has just shot an enemy unit, with a melee
   enemy within 3 columns that is no faster than it (its target, or the one that last hit it; not a worker), steps 4
@@ -3906,6 +3920,49 @@ builders left, and a line of their writing, so the land tells its own story (the
   the computer players). The classic level leaves ruins be. All numbers are first
   guesses for playtesting.
 
+## Sealed vaults in the deep caves
+
+`src/Sim/World/RegionGenerator.Vaults.cs`, `src/Sim/World/RuinSystem.cs` (tests in `VaultTests`): the old builders
+walled up their richest stores far under the land, in the chambers of the lower deep caves, so going below the surface
+is worth an army and not only a tunnel.
+
+- **Where** (`RegionGenerator.PlaceVaults`, the last thing a map is built with, from its own random stream so the rest
+  of the map is unchanged; `RegionMap.Vaults`, map files from format 7): 2 for every 512 by 512 blocks of map (4 on the
+  default map), in the lower deep caves' chambers, never a crawler nest, the heart's chamber or one near it, at least
+  150 columns apart and 110 from every start, the fairest chambers first (as near to the furthest start as to the
+  nearest). Each is a square stone-brick room 9 across with walls 4 high, a doorway 3 wide, crystal on its corners and
+  pillars, a gold-ore altar and fallen stone, on a cleared apron of floor. The cave rock within 16 columns facing the open
+  is gold ore one time in five and crystal one time in five (the floor one time in twenty each): rich veins to mine
+  once the guards are gone.
+- **Guards** (`vault: true` on a lair in `data/units.json`, `ContentDb.VaultGuards`, placed last of all lairs by
+  `RuinSystem.PlaceGuards`): 2 vault sentinels, bronze-bound stone guardians (360 hit points, 24 crushing damage every
+  2 seconds, heavy armour, slow, no blood) standing at the vault and keeping within 12 columns of it. They sleep
+  in the stone until a unit first comes within 14 columns (and 6 levels) of the vault underground, and only then
+  step out (`RuinSystem.Dormant`, `Wake`); a sleeping vault counts as guarded, so hearing of it from a surface ruin
+  is not enough to open it. Beating both pays
+  the usual lair bounty (60 gold, 30 crystal). While either stands the vault cannot be searched: the order is refused,
+  and searchers already inside add no work.
+- **Finding one** (`RuinSystem.LookForVaults`, `Knows`, `KnownBy`): a vault is hidden from each player until they find it.
+  A unit of theirs with rock over its head within 14 columns and 6 levels of it finds it (checked every 8 ticks), and
+  searching a surface ruin tells the finder where the nearest vault they do not know of lies (the ruin's writing points
+  the way). Either way an alert says so (`GameEventKind.VaultFound`). Vaults are not ancient sites (`RuinSystem.Sites`
+  holds those) and count for nothing toward dominion.
+- **What they hold** (`"deep": true` in `data/ruins.json`; only vaults get these, surface ruins never): a deep-king's hoard
+  (300 gold, 60 crystal, 60 iron), a crystal cutter's cache (200 crystal, 80 gold), a sealed forge (200 iron, 150 coal, 100
+  stone) and a deep-king's tomb (120 gold and the **Deepking's hammer**, a relic: +40 hit points, +5 damage, +1 armour).
+  Searching works as at a surface ruin once the guards are beaten.
+- **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): with no wave out, from 12 minutes in, they send a
+  delving party of spare soldiers (at least 2, strong enough by their lair odds) at the nearest vault they know of within
+  320 columns, fight the sentinels and search it; a party that takes 6 minutes gives up and tries again 90 seconds later,
+  shunning that vault. Their hunting and ruin parties leave vaults be. Your armies with the goal "clear the lairs" go for
+  the sentinels of a vault you know of too.
+- **In the game**: a known, unsearched vault has a blue-lit tablet over it while the height slice shows its level. Right
+  click on it, or the "Open the sealed vault" button, sends the selected units to search it (greyed while the sentinels
+  stand, saying so). The alert that one was found looks there with the slice cut over it. End, or the Below button in the
+  height slice panel, cuts the slice just over the feet of your selected units underground (with none selected, over the
+  cave under the camera), so a band in the deep caves is seen and ordered as easily as on the land; again turns it off.
+  All numbers are first guesses for playtesting.
+
 ## Lost bands
 
 `src/Sim/World/BandSystem.cs` (tests in `BandTests`, `AiBandTests`): people driven from their homes (a burned village,
@@ -5161,10 +5218,11 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
   while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
   **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
-  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
-  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
-  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
-  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
+  times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
+  it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
+  with their time counted afresh), and come home when there is none, when what they see round them (within 18
+  columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers

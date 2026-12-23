@@ -347,6 +347,12 @@ public enum GameEventKind : byte
     /// <summary>The player's Hour of Legends banner at (x, y, z) was torn down by the enemy.</summary>
     PowerEnded,
     /// <summary>
+    /// The player learned where a sealed vault lies in the deep caves (see <see cref="World.RuinSystem.Vaults"/>): one of
+    /// their units underground came near it, or (<see cref="GameEvent.Detail"/> 1) the writing in an old ruin they searched
+    /// told of it. (x, y, z) is the vault's floor, <see cref="GameEvent.Def"/> its index in <see cref="World.RuinSystem.Ruins"/>.
+    /// </summary>
+    VaultFound,
+    /// <summary>
     /// The player saw one of their workers walking in from the wilds that they never trained: a skinchanger in disguise
     /// (see <c>Units/MonsterSystem.Skinchangers.cs</c>). (x, y, z) is where it was seen, <see cref="GameEvent.Subject"/> the
     /// lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
@@ -580,6 +586,10 @@ public sealed partial class EventLog
     /// <summary>The player's unit (id) found what the ruin held.</summary>
     internal void RuinSearched(int player, World.AncientRuin ruin, int unitId) =>
         Add(player, GameEventKind.RuinSearched, ruin.X, ruin.Y + 1, ruin.Z, unitId, ruin.Index);
+
+    /// <summary>The player learned where the vault lies, from the writing in a ruin (<paramref name="told"/>) or by coming near it.</summary>
+    internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
+        Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
 
     /// <summary>The lost band joined the player; the unit (id) talked it round.</summary>
     internal void BandJoined(int player, World.LostBand band, int unitId) =>

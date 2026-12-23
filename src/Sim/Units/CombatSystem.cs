@@ -391,6 +391,8 @@ public sealed partial class CombatSystem
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
         StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
+        MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
+        Scatter(tick); // soldiers stepping out of a big shot's splash (CombatSystem.Openings.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
@@ -495,6 +497,8 @@ public sealed partial class CombatSystem
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
             return;
         }
+        // In a fight on ground that hurts it, it steps off to safe ground first (CombatSystem.Openings.cs).
+        if (Shun(i, def)) return;
         if (!FindTarget(i, def, out int t, out var b))
         {
             if (u.Order[i] == UnitOrder.Chase) Halt(i);
@@ -586,6 +590,14 @@ public sealed partial class CombatSystem
                 {
                     t = n;
                     u.Target[i] = u.Id[n];
+                    u.ChaseRetry[i] = 0;
+                    u.LosBlocked[i] = false;
+                }
+                // An enemy within its reach that has left itself open: punish it (CombatSystem.Openings.cs).
+                else if (Seize(i, def, t) is var o && o >= 0)
+                {
+                    t = o;
+                    u.Target[i] = u.Id[o];
                     u.ChaseRetry[i] = 0;
                     u.LosBlocked[i] = false;
                 }

@@ -12,9 +12,10 @@ namespace Rts.Sim.AI;
 /// because the enemy army is too strong to take on at their door, it sends a foray party of its fastest soldiers
 /// at an enemy building it knows of that stands away from that army: from <see cref="ForayTicks"/> into the match,
 /// with at least <see cref="ForayParty"/> soldiers to spare beyond the guard, at the building the party outweighs
-/// the guard of by <see cref="ForayEdgePercent"/> that is nearest home (town halls, walls and towers are left to
-/// the waves). The party knocks it down, then goes on to the next such building within <see cref="ForayHop"/>
-/// columns, and comes home when there is none, when what it sees round it outweighs it, or after
+/// the guard of by <see cref="ForayEdgePercent"/> that is nearest home (walls and towers are left to the waves, and
+/// town halls too unless it has seen nobody at all round one lately: an unguarded town hall comes first, wherever it
+/// is). The party knocks it down, then goes on to the next such building within <see cref="ForayHop"/> columns (or to
+/// an unguarded town hall, with its time counted afresh), and comes home when there is none, when what it sees round it outweighs it, or after
 /// <see cref="ForayGiveUpTicks"/>; a soldier of it badly hurt comes home on its own. A building it broke off from
 /// is left alone for <see cref="ForayShunTicks"/>, and the next party sets out <see cref="ForayAgainTicks"/> after.
 /// </summary>
@@ -35,6 +36,8 @@ public sealed partial class AiPlayer
     public const int ForayHop = 40;
     /// <summary>A party gives up after this long; one that broke off leaves that building alone for this long; the next sets out this long after.</summary>
     public const int ForayGiveUpTicks = 4 * 60 * Tps, ForayShunTicks = 5 * 60 * Tps, ForayAgainTicks = 90 * Tps;
+    /// <summary>A party that has hit its building within this many ticks is still at work there and does not give up.</summary>
+    public const int ForayHitTicks = 10 * Tps;
     /// <summary>A soldier of the party below this share (percent) of its hit points comes home on its own.</summary>
     public const int ForayHurtPercent = 40;
 
@@ -158,8 +161,8 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>
-    /// The enemy building a party worth <paramref name="worth"/> at (x, z) goes for: of those it knows of that are not
-    /// town halls, walls or towers, nor shunned, nor <paramref name="not"/>, and whose guard the party outweighs by
+    /// The enemy building a party worth <paramref name="worth"/> at (x, z) goes for: an unguarded town hall if it knows
+    /// of one (see the class notes), else of those it knows of that are not town halls, walls or towers, nor shunned, nor <paramref name="not"/>, and whose guard the party outweighs by
     /// <see cref="ForayEdgePercent"/>, the nearest (within <paramref name="reach"/> columns if that is above 0). Null if none.
     /// </summary>
     private Foe? ForayGoal(Simulation sim, int x, int z, long worth, int reach, int not = 0)
@@ -169,13 +172,18 @@ public sealed partial class AiPlayer
         long bestD = reach > 0 ? (long)reach * reach + 1 : long.MaxValue;
         foreach (var k in _known.Values)
         {
-            if (!Rival(k.Owner) || k.Id == not || k.Kind is BuildingKind.TownHall or BuildingKind.Tower or BuildingKind.Wall
+            if (!Rival(k.Owner) || k.Id == not || k.Kind is BuildingKind.Tower or BuildingKind.Wall
                 or BuildingKind.Gate or BuildingKind.Bridge) continue;
             if (sim.Buildings.Get(k.Id) is { } b && b.Def.IsRampart) continue;
             if (_shunnedForays.Exists(s => s.Building == k.Id)) continue;
-            long d = Dist2(k.X, k.Z, x, z);
+            long guard = Guard(k.X, k.Z, tower);
+            // A town hall is left to the waves, unless it has seen nobody at all round it lately: then it is
+            // the first thing a party goes for.
+            bool hall = k.Kind == BuildingKind.TownHall;
+            if (hall && (guard > 0 || !k.Active)) continue;
+            long d = hall ? 0 : Dist2(k.X, k.Z, x, z);
             if (d >= bestD) continue;
-            if (Guard(k.X, k.Z, tower) * ForayEdgePercent > worth * 100) continue;
+            if (guard * ForayEdgePercent > worth * 100) continue;
             (bestD, best) = (d, k);
         }
         return best;
@@ -215,7 +223,9 @@ public sealed partial class AiPlayer
                 near += Power(def, u.Hp[i]);
         }
         bool outweighed = near > worth;
-        bool late = sim.Tick - _foraySent > ForayGiveUpTicks;
+        // Late, unless it is still knocking its building down.
+        bool late = sim.Tick - _foraySent > ForayGiveUpTicks
+            && !(sim.Buildings.Get(_forayTarget) is { } hit && hit.LastHitBy == Player && sim.Tick - hit.LastHit <= ForayHitTicks);
         if (outweighed || late)
         {
             Note(sim, outweighed ? $"its foray party of {_foray.Count} breaks off: it sees {near / 1000}k of theirs round it"
@@ -232,6 +242,7 @@ public sealed partial class AiPlayer
             {
                 Note(sim, $"its foray party goes on to their {next.Kind} at {next.X},{next.Z}");
                 _forayTarget = next.Id;
+                if (next.Kind == BuildingKind.TownHall) _foraySent = sim.Tick; // the way there may be long: time afresh
                 issue(new AttackMoveCommand(Player, _foray.ToArray(), next.AX, next.AZ));
                 return;
             }

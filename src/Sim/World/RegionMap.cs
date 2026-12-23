@@ -33,7 +33,7 @@ public readonly record struct StartArea(int Player, int X, int Y, int Z);
 /// </summary>
 public sealed class RegionMap
 {
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("RTSMAP");
 
     public ulong Seed { get; }
@@ -66,6 +66,12 @@ public sealed class RegionMap
     /// the chamber's open middle.
     /// </summary>
     public List<(int X, int Y, int Z)> Deeps { get; } = new();
+
+    /// <summary>
+    /// The sealed vaults the generator built in chambers of the deep caves' lower level (see
+    /// <see cref="RegionGenerator.VaultsPer512"/>): the middle of each one's floor, standing on the block at Y, as a ruin's.
+    /// </summary>
+    public List<(int X, int Y, int Z)> Vaults { get; } = new();
 
     /// <summary>
     /// The mountain passes, one through the stone ridge across each hill range (see
@@ -120,8 +126,8 @@ public sealed class RegionMap
     /// Binary format, little-endian: "RTSMAP", u16 version, u64 seed, i32 sizeX/Y/Z, u8 tree scale (see
     /// <see cref="VoxelWorld.TreeScale"/>; before version 6 there was none, and such maps load with 1), i32 start count,
     /// then (i32 player, x, y, z) per start, i32 cavern count then (i32 x, y, z) per cavern, the same for ruins
-    /// for the deep caves' chambers, the mountain passes, the hill caves and their mouths (version 1 had u8 hasCavern (+ i32 x, y, z) and no ruins,
-    /// version 2 no deep caves, version 3 no passes, version 4 no hill caves; all still load), the biome map run-length
+    /// for the deep caves' chambers, the mountain passes, the hill caves and their mouths, the deep vaults (version 1 had u8 hasCavern (+ i32 x, y, z) and no ruins,
+    /// version 2 no deep caves, version 3 no passes, version 4 no hill caves, before version 7 no vaults; all still load), the biome map run-length
     /// encoded, then every block in (y, z, x) order run-length encoded. Runs are (u16 length, u8 value).
     /// </summary>
     public void Save(Stream stream)
@@ -134,7 +140,7 @@ public sealed class RegionMap
         w.Write((byte)World.TreeScale);
         w.Write(Starts.Count);
         foreach (var s in Starts) { w.Write(s.Player); w.Write(s.X); w.Write(s.Y); w.Write(s.Z); }
-        foreach (var list in new[] { Caverns, Ruins, Deeps, Passes, HillCaves, HillCaveMouths })
+        foreach (var list in new[] { Caverns, Ruins, Deeps, Passes, HillCaves, HillCaveMouths, Vaults })
         {
             w.Write(list.Count);
             foreach (var c in list) { w.Write(c.X); w.Write(c.Y); w.Write(c.Z); }
@@ -175,7 +181,8 @@ public sealed class RegionMap
                          2 => new[] { map.Caverns, map.Ruins },
                          3 => new[] { map.Caverns, map.Ruins, map.Deeps },
                          4 => new[] { map.Caverns, map.Ruins, map.Deeps, map.Passes },
-                         _ => new[] { map.Caverns, map.Ruins, map.Deeps, map.Passes, map.HillCaves, map.HillCaveMouths },
+                         5 or 6 => new[] { map.Caverns, map.Ruins, map.Deeps, map.Passes, map.HillCaves, map.HillCaveMouths },
+                         _ => new[] { map.Caverns, map.Ruins, map.Deeps, map.Passes, map.HillCaves, map.HillCaveMouths, map.Vaults },
                      })
             {
                 int n = r.ReadInt32();

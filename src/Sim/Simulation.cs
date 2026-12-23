@@ -533,7 +533,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>); after the quests, the burrowers (<see cref="MonsterSystem.PlaceBurrowers"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>); after the quests, the burrowers (<see cref="MonsterSystem.PlaceBurrowers"/>), and then the vaults' guardians (<see cref="World.RuinSystem.PlaceGuards"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -553,7 +553,8 @@ public sealed class Simulation
             if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
             Quests.Place(); // so everything else is where it would be without quests
             Monsters.PlaceBurrowers(); // the rockmaws' pits leave the rest where it was before them
-            Monsters.PlaceSkinchangers(); // last of all: so do the skinchangers' hollows
+            Ruins.PlaceGuards(); // the vaults' guardians after even those, so every other lair is where it was
+            Monsters.PlaceSkinchangers(); // last of all: the skinchangers' hollows, only marked until they come
         }
         return towns;
     }

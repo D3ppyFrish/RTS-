@@ -1074,6 +1074,18 @@ public static class UiIcons
             ".....kk.....", "....kvvk....", "...kvttvk...", "...kvwtvk...", "..kvtwwtvk..", "..kvtwwtvk..",
             "..kvttttvk..", "..kvttttvk..", "...kvttvk...", "...kvttvk...", "....kvvk....", ".....kk.....",
         },
+        // The Deepking's hammer: a black iron hammer head banded with gold, on a long haft.
+        ["deepking_hammer"] = new[]
+        {
+            "..kkkkkkkk..", ".kCCCCCCCCk.", ".kcCyyyyCck.", ".kcCyyyyCck.", ".kCCCCCCCCk.", "..kkkbBkkk..",
+            ".....bBk....", ".....bBk....", ".....bBk....", ".....bBk....", ".....yyk....", ".....kkk....",
+        },
+        // A sealed vault: a door of dark stone under a carved arch, a gold seal across it, crystal lamps at its sides.
+        ["vault"] = new[]
+        {
+            "....kkkk....", "..kkSSSSkk..", ".kSSkkkkSSk.", ".kSkCCCCkSk.", "tkSkCCCCkSkt", "tkSkyyyykSkt",
+            ".kSkCyyCkSk.", ".kSkCCCCkSk.", ".kSkCCCCkSk.", "kkSkCCCCkSkk", "kssssssssssk", "kkkkkkkkkkkk",
+        },
         // A crown: the great works (see Rts.Sim.World.AscendancySystem) and the final techs that open them.
         ["crown"] = new[]
         {

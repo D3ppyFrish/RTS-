@@ -96,5 +96,8 @@
     "hp": 20, "damage": 2, "power": { "kind": "horn", "radius": 7, "percent": 40, "speed": 30, "time": 5, "every": 25 } },
   { "id": "grave_shroud", "name": "Grave-shroud", "icon": "grave_shroud", "hero": true, "drops": "necromancer",
     "description": "The necromancer's shroud, grey as fog and cold to the touch. Its bearer and the soldiers waiting by it fade from sight until they strike.",
-    "hp": 20, "damage": 2, "power": { "kind": "veil", "radius": 5 } }
+    "hp": 20, "damage": 2, "power": { "kind": "veil", "radius": 5 } },
+  { "id": "deepking_hammer", "name": "Deepking's hammer", "icon": "deepking_hammer",
+    "description": "A war hammer of black iron banded with gold, from a tomb in a sealed vault of the deep caves. Its bearer hits like a falling stone and shrugs off what would fell another.",
+    "hp": 40, "damage": 5, "armor": 1 }
 ]

@@ -185,7 +185,7 @@ public class DeepCaveTests
     {
         var sim = CavernTests.DefaultMatch();
         int deep = RegionGenerator.DeepLayers(sim.World.SizeY);
-        var nests = sim.Monsters.Lairs.Where(l => l.Y < deep).ToList();
+        var nests = sim.Monsters.Lairs.Where(l => l.Y < deep && !l.Monster.Lair!.Vault).ToList(); // the vaults' sentinels are no nest
         Assert.InRange(nests.Count, 8, 30);
         Assert.All(nests, l => Assert.Equal(CavernSpot.Along, l.Monster.Lair!.Cavern));
         foreach (var l in nests)

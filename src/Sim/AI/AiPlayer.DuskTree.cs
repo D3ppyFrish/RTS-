@@ -110,7 +110,7 @@ public sealed partial class AiPlayer
             {
                 if (u.Owner[i] != Player || sim.Content.Units[u.Def[i]].Heal <= 0 || !tree.CanWork(i)) continue;
                 int id = u.Id[i];
-                if (u.Aboard[i] != 0 || u.Job[i] != UnitJob.None || _wave.Contains(id) || _joining.Contains(id) || _huntParty.Contains(id)) continue;
+                if (u.Aboard[i] != 0 || u.Job[i] != UnitJob.None || _wave.Contains(id) || _joining.Contains(id) || _huntParty.Contains(id) || _delveParty.Contains(id)) continue;
                 long d = Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), tree.X, tree.Z);
                 if (d < bestD) (bestD, best) = (d, id);
             }
