@@ -16,6 +16,7 @@ namespace Rts.Game;
 ///   untilmission WHAT [N] a story mission: until stage N starts (stage N), a force of the current stage is out (force),
 ///                        it is won (won) or over (over)
 ///   lookmission [YAW PITCH DISTANCE]   the camera where the mission panel's Look button takes it
+///   lookconquest [YAW PITCH DISTANCE]  the camera on the honour guard a conquest battle started with
 ///   missionmarch         every soldier of yours on an attack-move to the mission's objective
 ///   waitmatch            wait until a match is running (after Start match on the start screen; gives up
 ///                        after a minute)
@@ -45,6 +46,7 @@ namespace Rts.Game;
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
 ///                        ("event" for X,Z: by the world event coming or on)
 ///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
+///   surrender [rivals]           you give up the match, or with "rivals" every other player in it does
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
 ///   site ID X,Z          all your workers start building that building, its corner at column (X, Z)
@@ -244,6 +246,17 @@ public sealed class InputScript
                 var m = c.Mark() ?? (c.StartX, c.StartZ);
                 main.FocusCamera(m.X, m.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookconquest":
+            {
+                // lookconquest [YAW PITCH DISTANCE]: the camera on the honour guard a conquest battle started with.
+                if (main.Sim is not { } sim || sim.Conquest.GuardIds.Count == 0) return true;
+                int i = sim.Units.IndexOf(sim.Conquest.GuardIds[0]);
+                if (i < 0) return true;
+                main.FocusCamera(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : 30f,
+                    parts.Length > 3 ? Float(parts[2]) : 45f, parts.Length > 3 ? Float(parts[3]) : 34f);
                 _waitFrames = 2;
                 return false;
             }
@@ -928,6 +941,16 @@ public sealed class InputScript
             case "print":
                 GD.Print("UI " + main.DescribeUi());
                 return true;
+            case "surrender":
+            {
+                // surrender [rivals]: you give up the match, or with "rivals" every other player in it does (scripted runs only).
+                var sim = main.Sim;
+                if (sim == null) return true;
+                bool rivals = parts.Length > 1 && parts[1] == "rivals";
+                foreach (int p in sim.Match.Players)
+                    if ((p == PlayerControl.LocalPlayer) != rivals && sim.Match.InPlay(p)) sim.Schedule(sim.Tick, new SurrenderCommand(p));
+                return true;
+            }
             case "quit":
                 _steps.Clear();
                 return true;

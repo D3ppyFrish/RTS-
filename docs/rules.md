@@ -5598,6 +5598,36 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.
 
+## Conquest
+
+`src/Sim/World/ConquestRun.cs`, `src/Sim/World/ConquestSystem.cs` (`ConquestTests`), regions in `data/conquest.json`
+(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`): a short run of linked battles across the map of the
+Sundered Realm, played from the start screen's **Conquest** button with one faction for the whole run.
+
+- **The map.** Seven regions, each a match against the rivals who hold it (one or two computer players at their own
+  level and leader), on its own land (`ConquestRun.BattleSeed`: from the run's seed and the region, the same each
+  time it is fought) with its twist: fog and night (Mistfen), a walled, well-stocked foe (Ironcrag Pass, `rivalGoods`),
+  the ancient sites to hold (the Old Crown Lands, dominion), the Awakening (Heartscar Hollow), two rivals each against
+  all (the Burning Steppe), and the last battle against a Hard Korrak Ashmane (the Ashen Throne). A region can be
+  attacked if it is a start or borders one taken (links are read both ways). Taking the final region wins the conquest.
+- **A battle** (`Simulation.ConquestBattle`, set before the first tick; "conquest BATTLE" in the command log, so replays
+  and saved games start it the same way) is played as player 0 in the west, and won as any match is: every rival out,
+  or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard and every boon picked so far
+  beside the town hall, and each rival the region's `rivalGoods` and 40 each of food, wood, stone and gold for every
+  region already taken (`RallyGoods`: the realm rallies against the conqueror).
+- **Rewards.** Taking a region (not the last) offers three boons, drawn by the run's seed from those not used up, and the
+  next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units (base units, the faction's
+  own in their place, some at a veteran rank) at the start of every battle after, or a banner back once (at most 5).
+  `once` boons are offered no more after they are picked.
+- **The honour guard** (`ConquestSystem.Survivors`): after a battle won, every hero of the player's still alive and up to 6
+  of their other soldiers with the most valour (more than none; oldest first on a tie) carry over to the next battle
+  with their valour, experience, renown and hero skills. A battle lost leaves the guard as it was.
+- **Banners.** A run starts with 3. Each battle lost costs one; with none left the conquest is lost.
+- Kept between sessions in `user://conquest.cfg` (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`); a scripted run
+  starts with none and saves nothing. Game: `ConquestPanel.cs` (the map; it opens again on coming back from a
+  conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted input: `surrender rivals`,
+  `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`.
+
 ## Story missions
 
 `src/Sim/World/CampaignSystem.cs` (`CampaignTests`), missions in `data/missions.json` (`MissionDef`): a campaign of story

@@ -589,7 +589,10 @@ public class ContentTests
         // And the campaign's last mission, against Korrak's Orcs: its rival, so its conquer stage has none.
         Assert.Contains(e.Errors, m => m.StartsWith("missions.json: mission 'firstblood': \"rival\" is \"orcs\", which is not in factions.json"));
         Assert.Contains(e.Errors, m => m.StartsWith("missions.json: mission 'firstblood'") && m.Contains("a \"conquer\" stage needs a \"rival\""));
-        Assert.Equal(47, e.Errors.Count);
+        // And the conquest's two regions held by the Orcs.
+        Assert.Contains(e.Errors, m => m.Contains("'border_marches' rival 1: \"faction\" is \"orcs\""));
+        Assert.Contains(e.Errors, m => m.Contains("'ashen_throne' rival 1: \"faction\" is \"orcs\""));
+        Assert.Equal(49, e.Errors.Count);
     }
 
     [Fact]
