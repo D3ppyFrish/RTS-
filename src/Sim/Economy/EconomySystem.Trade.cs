@@ -19,8 +19,8 @@ public sealed partial class EconomySystem
     /// </summary>
     public const int CaravanReserve = 100;
 
-    /// <summary>True if the player can spare a load of the good for an automatic caravan: a whole load and <see cref="CaravanReserve"/> besides.</summary>
-    public bool CanSpare(int player, Good good, int load) => Stock(player, good) >= load + CaravanReserve;
+    /// <summary>True if the player can spare a load of the good for an automatic caravan: a whole load and <see cref="CaravanReserve"/> besides (or the player's reserve of it, if more: see <see cref="ReserveCommand"/>).</summary>
+    public bool CanSpare(int player, Good good, int load) => Stock(player, good) >= load + Math.Max(CaravanReserve, Reserve(player, good));
 
     /// <summary>True if unit i may take a load of the good: any caravan sent by hand, an automatic one only from what its player can spare.</summary>
     private bool MayLoad(int i, Good good, int load) => !U.Auto[i] || CanSpare(U.Owner[i], good, load);

@@ -843,6 +843,7 @@ public sealed class Simulation
             case AutoCastCommand ac: Automation.Apply(ac); break;
             case AutoCastAllCommand ac: Automation.Apply(ac); break;
             case RebuildCommand rb: Automation.Apply(rb); break;
+            case ReserveCommand rs: Economy.Apply(rs); break;
             case TakeCoverCommand tc: Automation.Apply(tc); break;
             case GovernCommand gv: Automation.Apply(gv); break;
             case TownDefenceCommand td: Automation.Apply(td); break;

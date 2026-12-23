@@ -33,10 +33,12 @@ clickworld 94,g,390
 ticks 4
 print
 key escape
+camera 124,388 60 55 24
+wait 5
 clickworld 131,g,384
 wait 3
 clickui train_pack_pony
-mouse 800,200
+mouse 800,500
 ticks 2
 print
 key plus*2

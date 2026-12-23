@@ -51,7 +51,7 @@ ticks 2
 key escape
 wait 2
 print
-mouse 800,200
+mouse 800,500
 key k
 wait 3
 clickui tech_farming
@@ -61,9 +61,11 @@ wait 2
 key plus*2
 ticks 3000
 ticks 3000
+camera 124,388 40 55 32
+wait 5
 clickworld 131,g,384
 wait 3
-mouse 800,200
+mouse 800,500
 wait 2
 print
 shot $OUT/ui-zones-built.png

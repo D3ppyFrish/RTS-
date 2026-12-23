@@ -99,7 +99,7 @@ public sealed partial class AutomationSystem
                 else walls++;
             }
             if (gates + walls == 0) continue;
-            if (!Economy.CanAfford(p, Times(ownWall.Cost, walls, ownGate.Cost, gates))) return false; // saves up for this side
+            if (!Economy.CanAffordKeeping(p, Times(ownWall.Cost, walls, ownGate.Cost, gates))) return false; // saves up for this side
             var g0 = cols[Math.Max(0, mid - h)];
             var g1 = cols[Math.Min(cols.Count - 1, mid + h)];
             if (gates > 0) Issue(new WallCommand(p, Array.Empty<int>(), gate.Id, g0.X, g0.Z, g1.X, g1.Z));

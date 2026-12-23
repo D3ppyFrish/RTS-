@@ -471,6 +471,17 @@ public sealed record SupplyCommand(int PlayerId, int Building, Economy.Good Good
 public sealed record RebuildCommand(int PlayerId, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Keeps <paramref name="Amount"/> of a good in reserve for the player (0 to <see cref="Most"/>; 0 keeps none): their
+/// governors, rebuild orders, the houses and farms of all-automatic workers and automatic caravans spend none of it,
+/// and wait instead. The player's own orders still may.
+/// </summary>
+public sealed record ReserveCommand(int PlayerId, Economy.Good Good, int Amount) : Command(PlayerId)
+{
+    /// <summary>The most a reserve may be.</summary>
+    public const int Most = 5000;
+}
+
+/// <summary>
 /// Turns take cover on or off for the player (issue #439): with it on, their automatic workers run from enemies near
 /// them to a safe storage building, go back to work once it is safe, and are sent into no danger (see
 /// <c>Automation/AutomationSystem.Cover.cs</c>). It is on from the start.

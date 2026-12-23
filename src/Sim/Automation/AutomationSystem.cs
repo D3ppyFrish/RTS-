@@ -779,7 +779,7 @@ public sealed partial class AutomationSystem
         bool foodShort = s.Stock[(int)Good.Food] < FoodShort;
         if (def == null && !s.FarmSite && foodShort && s.FreeFarmSlots == 0 && s.FarmSlots < Math.Max(2, s.Workers / 3))
             def = Unlocked(p, BuildingKind.Farm);
-        if (def == null || !Economy.CanAfford(p, def.Cost)) return;
+        if (def == null || !Economy.CanAffordKeeping(p, def.Cost)) return;
         if (Room(p, def, hall, out int x, out int z)) Issue(new BuildCommand(p, Array.Empty<int>(), def.Id, x, z));
         else _planRetry[p] = tick + PlanRetryTicks;
     }
@@ -807,10 +807,11 @@ public sealed partial class AutomationSystem
     /// blocked. False if there is no such spot. Computer players place their buildings with this too, and
     /// can rule spots out with <paramref name="allowed"/> (given the footprint's corner). With
     /// <paramref name="growRoom"/>, only spots that leave every building room for all its upgrades count (see
-    /// <see cref="LeavesRoomToGrow"/>).
+    /// <see cref="LeavesRoomToGrow"/>). With <paramref name="unpaid"/>, a spot counts even if the player cannot pay
+    /// for the building yet: a governor finds where its next building goes and then saves up for it.
     /// </summary>
     public bool FindRoom(int p, BuildingDef def, int cx, int cz, int radius, out int bx, out int bz, Func<int, int, bool>? allowed = null,
-        bool growRoom = false)
+        bool growRoom = false, bool unpaid = false)
     {
         bx = bz = -1;
         TownPlan? plan = null;
@@ -827,7 +828,7 @@ public sealed partial class AutomationSystem
                     if (ring == null && d >= best) continue;
                     int x = cx + dx - def.SizeX / 2, z = cz + dz - def.SizeZ / 2;
                     if (allowed != null && !allowed(x, z)) continue;
-                    if (Economy.CanPlace(p, def, x, z, out _) != PlaceResult.Ok || BlocksDoor(def, x, z)) continue;
+                    if (Economy.CanPlace(p, def, x, z, out _) is var fit && fit != PlaceResult.Ok && !(unpaid && fit == PlaceResult.CannotAfford) || BlocksDoor(def, x, z)) continue;
                     if (growRoom && !LeavesRoomToGrow(def, x, z)) continue;
                     if (ring != null)
                     {
