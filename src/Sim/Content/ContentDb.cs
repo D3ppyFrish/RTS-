@@ -36,6 +36,8 @@ public sealed class ContentDb
     private readonly List<HeroSkillDef> _heroSkills = new();
     private readonly List<LeaderDef> _leaders = new();
     private readonly List<MissionDef> _missions = new();
+    private readonly List<ConquestRegionDef> _regions = new();
+    private readonly List<BoonDef> _boons = new();
 
     internal ContentDb() { }
 
@@ -92,6 +94,28 @@ public sealed class ContentDb
 
     /// <summary>The story missions of the campaign, in its order (see <see cref="MissionDef"/>, <see cref="World.CampaignSystem"/>).</summary>
     public IReadOnlyList<MissionDef> Missions => _missions;
+
+    /// <summary>The regions of the conquest map, in the data's order (see <see cref="ConquestRegionDef"/>, <see cref="World.ConquestRun"/>).</summary>
+    public IReadOnlyList<ConquestRegionDef> Regions => _regions;
+
+    /// <summary>The conquest's lasting rewards, in the data's order (see <see cref="BoonDef"/>).</summary>
+    public IReadOnlyList<BoonDef> Boons => _boons;
+
+    /// <summary>The conquest region with this id, or null.</summary>
+    public ConquestRegionDef? Region(string id)
+    {
+        foreach (var r in _regions)
+            if (r.Id == id) return r;
+        return null;
+    }
+
+    /// <summary>The conquest boon with this id, or null.</summary>
+    public BoonDef? Boon(string id)
+    {
+        foreach (var b in _boons)
+            if (b.Id == id) return b;
+        return null;
+    }
 
     /// <summary>The story mission with this id, or null.</summary>
     public MissionDef? Mission(string id)
@@ -272,6 +296,18 @@ public sealed class ContentDb
     {
         def.Index = _worldEvents.Count;
         _worldEvents.Add(def);
+    }
+
+    internal void Add(ConquestRegionDef def)
+    {
+        def.Index = _regions.Count;
+        _regions.Add(def);
+    }
+
+    internal void Add(BoonDef def)
+    {
+        def.Index = _boons.Count;
+        _boons.Add(def);
     }
 
     internal void Add(MissionDef def)

@@ -668,6 +668,9 @@ public partial class Main : Node3D
             _sim.Survival = setup.Survival ? setup.Player : -1;
             // A story mission sets its own factions and rules (see Rts.Sim.Simulation.Mission).
             if (setup.Mission != null && resumed == null && scenario == null && _content.Mission(setup.Mission) is { } mission) _sim.Mission = mission;
+            // A conquest battle: the honour guard and boons given at the start (see Rts.Sim.World.ConquestSystem).
+            if (setup.Conquest != null && resumed == null && scenario == null && Rts.Sim.World.ConquestBattle.Parse(_content, setup.Conquest) is { } battle)
+                _sim.ConquestBattle = battle;
         }
         // Each player's faction, from the start screen or --factions (a scenario's come from its header).
         if (scenario == null && resumed == null && watching == null && _netStart == null && setup.Factions != null)
@@ -1141,6 +1144,36 @@ public partial class Main : Node3D
                 summary = $"{mission.Name}: {MissionPanel.LossText(story.Loss, mission)} Try it again from the Campaign list.";
             }
         }
+        else if (_sim.ConquestBattle is { } battle && playing)
+        {
+            // A conquest battle (see Rts.Sim.World.ConquestRun): taken, it offers a reward on the conquest map; lost, a banner.
+            bool won = match.Over && match.Winner == me;
+            var survivors = won ? Rts.Sim.World.ConquestSystem.Survivors(_sim, me) : Array.Empty<Rts.Sim.World.CarriedUnit>();
+            bool counted = !_hud.Watching && ConquestBook.Record(_content, battle, _sim.FactionOf(me), won, survivors);
+            var run = ConquestBook.Run(_content);
+            if (counted) ConquestPanel.ReopenOnMenu = true;
+            string guard = survivors.Count == 0 ? "" : $" {survivors.Count} of your heroes and veterans march on with you.";
+            if (won && run?.State == Rts.Sim.World.ConquestState.Won)
+            {
+                (title, color) = ("The realm is yours", MatchEndPanel.VictoryColor);
+                summary = $"{battle.Region.Name} has fallen, and with it the last of the Sundered Realm. The conquest is won in {run.Fought} battles.";
+            }
+            else if (won)
+            {
+                (title, color) = ("Region taken", MatchEndPanel.VictoryColor);
+                summary = $"{battle.Region.Name} is yours.{guard} Choose your reward on the conquest map.";
+            }
+            else if (run?.State == Rts.Sim.World.ConquestState.Lost && counted)
+            {
+                (title, color) = ("The conquest is over", MatchEndPanel.DefeatColor);
+                summary = $"Driven back from {battle.Region.Name}, and that was the last banner.";
+            }
+            else
+            {
+                (title, color) = ("Battle lost", MatchEndPanel.DefeatColor);
+                summary = $"Driven back from {battle.Region.Name}. A banner is lost" + (run != null && counted ? $": {run.Banners} left." : ".") + " Your honour guard falls back alive.";
+            }
+        }
         else if (_sim.Survival >= 0)
         {
             // Survival (see Rts.Sim.World.SurvivalSystem): nobody wins; how long the town held is the result.
@@ -1179,6 +1212,7 @@ public partial class Main : Node3D
                 ? $"The {Name(match.Winner)}' {Work(match.Winner)} stood in the deep caves for {AscendancyMinutes} minutes." : Fall(me);
         }
         string outcome = _sim.Mission != null ? $"mission {_sim.Mission.Id} {(_sim.Campaign.Won ? "won" : $"lost ({_sim.Campaign.Loss})")}"
+            : _sim.ConquestBattle is { } fought && playing ? $"conquest {fought.Region.Id} {(match.Over && match.Winner == me ? "won" : "lost")}"
             : _sim.Survival >= 0 ? $"survival, {_sim.Waves.Beaten} waves beaten, score {_sim.Waves.Score}"
             : !match.Over ? $"player {me} is out" : match.Winner >= 0 ? $"player {match.Winner} won{(match.ByDominion ? " by dominion" : match.ByAscendancy ? " by ascendancy" : "")}" : "a draw";
 
@@ -1196,6 +1230,8 @@ public partial class Main : Node3D
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
         _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements);
+        // Back from a conquest battle to its map, not a new match.
+        if (ConquestPanel.ReopenOnMenu && _endPanel.FindChild("end_new", true, false) is Button toMap) toMap.Text = "To the conquest map";
         _endPanel.NewMatchPressed += NewMatch;
         _endPanel.WatchPressed += () =>
         {
@@ -1416,7 +1452,7 @@ public partial class Main : Node3D
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
             log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0, Mission: log.Mission,
-            WorldEvents: log.WorldEvents);
+            WorldEvents: log.WorldEvents, Conquest: log.Conquest);
         _resume = null;
         _resumeScreen?.QueueFree();
         _resumeScreen = null;
@@ -1485,7 +1521,7 @@ public partial class Main : Node3D
         if (odd.Count == 0) _sim.Recording = CommandLog.UsualStart(setup.Seed, WorldX, WorldY, WorldZ, _content, setup.Fog,
             setup.DayNight, _sim.DayStart, setup.TestMode, _sim.World.TreeScale, setup.Dominion, setup.Awakening, ChosenFactions(),
             handmade ? _sim.Map.Starts.Count : setup.Players, handmade ? setup.Map : null, handmade ? _mapHash : 0, setup.Landfall, setup.Survival ? setup.Player : -1, _sim.Mission?.Id,
-            setup.WorldEvents);
+            setup.WorldEvents, _sim.ConquestBattle?.Encode());
     }
 
     /// <summary>Each player's faction as set for the match, for its replay (null when every player has the one in data order).</summary>
@@ -1620,7 +1656,7 @@ public partial class Main : Node3D
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
-               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + " " + DescribeOptions() + DescribeNet();
+               (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 
     /// <summary>

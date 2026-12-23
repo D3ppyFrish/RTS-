@@ -1,0 +1,31 @@
+// The conquest's lasting rewards (see "Conquest" in docs/rules.md, World/ConquestRun.cs). Taking a region offers three of
+// these, picked by the run's seed, and the one the player picks is given at the start of every battle after: "goods" put in
+// the town hall, "units" given beside the start (base units: the faction's own in their place) starting with "valor"
+// valour (120 makes a Veteran, 320 an Elite), or "banners" given back once, when picked (at most 5 held; not offered with
+// 5). "once": it is offered no more after it is picked. "icon" is the picture shown for it.
+[
+  { "id": "war_chest", "name": "War chest", "icon": "gold", "text": "200 gold and 200 food in the town hall at the start of every battle.",
+    "goods": { "gold": 200, "food": 200 } },
+  { "id": "timber_and_stone", "name": "Timber and stone", "icon": "wood", "text": "250 wood and 200 stone at the start of every battle.",
+    "goods": { "wood": 250, "stone": 200 } },
+  { "id": "iron_hoard", "name": "Iron hoard", "icon": "iron", "text": "120 iron and 80 gold at the start of every battle.",
+    "goods": { "iron": 120, "gold": 80 } },
+  { "id": "sellswords", "name": "Sellswords", "icon": "barracks", "text": "4 spearmen at the Veteran rank join you at the start of every battle.",
+    "units": { "spearman": 4 }, "valor": 120 },
+  { "id": "longbows", "name": "Company of longbows", "icon": "barracks", "text": "4 archers at the Veteran rank join you at the start of every battle.",
+    "units": { "archer": 4 }, "valor": 120 },
+  { "id": "outriders", "name": "Outriders", "icon": "barracks", "text": "3 riders at the Veteran rank join you at the start of every battle.",
+    "units": { "rider": 3 }, "valor": 120 },
+  { "id": "field_surgeons", "name": "Field surgeons", "icon": "bandage", "text": "2 healers march with you into every battle.",
+    "units": { "healer": 2 } },
+  { "id": "siege_train", "name": "Siege train", "icon": "catapult", "text": "2 catapults roll onto every field with you.",
+    "units": { "catapult": 2 } },
+  { "id": "more_hands", "name": "Camp followers", "icon": "people", "text": "4 more workers at the start of every battle.",
+    "units": { "worker": 4 } },
+  { "id": "war_mages", "name": "War mages", "icon": "mana", "text": "2 mages at the Veteran rank join you at the start of every battle.",
+    "units": { "mage": 2 }, "valor": 120 },
+  { "id": "elite_captains", "name": "Elite captains", "icon": "veterans", "text": "2 spearmen at the Elite rank lead your line in every battle.",
+    "units": { "spearman": 2 }, "valor": 320, "once": true },
+  { "id": "fresh_banner", "name": "Fresh banner", "icon": "people", "text": "The land rallies to you: one banner back, a battle more you may lose.",
+    "banners": 1 }
+]
