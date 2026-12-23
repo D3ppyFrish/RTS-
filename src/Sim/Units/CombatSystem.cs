@@ -267,6 +267,8 @@ public sealed partial class CombatSystem
         Mix(_kills.Count);
         foreach (int n in _kills) Mix(n);
         HashStampedes(Mix);
+        Mix(_primed.Count);
+        for (int k = 0; k < _primed.Count; k++) { Mix(_primed[k]); Mix(_primedUntil[k]); }
         Mix(_lurkers.Count);
         foreach (int id in _lurkers) Mix(id);
         HashSmoke(Mix);
@@ -284,6 +286,7 @@ public sealed partial class CombatSystem
         HashTrails(Mix);
         HashScouting(Mix);
         HashHerbs(Mix);
+        HashBosses(Mix);
         return h;
     }
 
@@ -383,6 +386,7 @@ public sealed partial class CombatSystem
         if (tick % Tps == 0) RecoverMorale();
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
+        StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
@@ -499,7 +503,7 @@ public sealed partial class CombatSystem
             u.ChaseRetry[i] = 0;
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
             {
-                u.Cooldown[i] = def.AttackTicks;
+                u.Cooldown[i] = BossPace(i, def.AttackTicks); // a wounded boss strikes faster (CombatSystem.Bosses.cs)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
@@ -596,7 +600,8 @@ public sealed partial class CombatSystem
         if (by >= 0 && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
-        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i))
+        // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
+        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i) && !_sim.Armies.HoldsFire(i))
         {
             t = Nearest(i, def);
             if (guarding && t >= 0 && !NearCharge(i, t, RangeOf(i))) t = -1;
@@ -635,6 +640,9 @@ public sealed partial class CombatSystem
         if (InSmoke(i)) return -1;
         bool smoke = _clouds.Count > 0;
         bool scent = _scented.Count > 0;
+        // Soldiers of an army lying in cover are spotted from close by, or further with keen eyes (ArmySystem.Ambush.cs).
+        bool ambushes = _sim.Armies.AnyLying;
+        Fix64 spotHidden = ArmySystem.Keen(def) ? Fix64.FromInt(ArmySystem.KeenSpot * ArmySystem.KeenSpot) : Spot2;
         // In the dark it sees less far, but a target in the light as far as by day (see Conditions).
         var cond = _sim.Conditions;
         int ox = x.FloorToInt(), oz = z.FloorToInt();
@@ -685,6 +693,7 @@ public sealed partial class CombatSystem
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
+                    if (ambushes && d > spotHidden && _sim.Armies.Hidden(j)) continue;
                     if (smoke && InSmoke(j)) continue;
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
@@ -1194,7 +1203,8 @@ public sealed partial class CombatSystem
             return (part, 0, false);
         }
         // A lurking monster's first blow coming up out of the water is an ambush (see MonsterSystem.Spring).
-        int ambush = splash ? 0 : Math.Max(_sim.Monsters.Spring(i), SpringLurker(i));
+        // An army's soldier's first blow out of its ambush is a surprise too (CombatSystem.Ambush.cs).
+        int ambush = splash ? 0 : Math.Max(Math.Max(_sim.Monsters.Spring(i), SpringLurker(i)), SpringAmbush(i));
         bool blocked = !splash && Shielded(i, t);
         // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
         bool danced = !blocked && !splash && DancesAside(i, t);
@@ -1203,6 +1213,7 @@ public sealed partial class CombatSystem
         else
         {
             damage = HitDamage(i, def, t, part);
+            damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
@@ -1382,7 +1393,7 @@ public sealed partial class CombatSystem
         Tender(t, Body.Damage(Damage(i, def, t), Def(t).Body, part, def.Attack, Armour(t, part)));
 
     /// <summary>Unit i's armour on the part: its type's, any it has of its own, and its relic's; none while it molts or is soft.</summary>
-    public int Armour(int i, BodyPart part) => ShellArmour(i, part);
+    public int Armour(int i, BodyPart part) => BossArmour(i, ShellArmour(i, part));
 
     /// <summary>How unit i stands against unit t for a hit: see <see cref="Body.Angle"/>.</summary>
     public Body.Angle AngleOf(int i, int t)

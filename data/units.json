@@ -292,12 +292,17 @@
     "ride": { "rider": "spearman", "becomes": "tusker" } },
   { "id": "stone_giant", "name": "Stone giant", "role": "monster",
     "description": "A hulk of living rock that guards a pass in the hills, a match for a whole late army: slow, but each blow crushes and sweeps aside whoever stands round its target. It leaves stone, iron and gold behind. Orcs who beat one keep it or ride it; Settlers take up its glowing heart.",
-    "speed": 3, "hp": 2000, "model": "stone_giant", "damage": 45, "attackTime": 1.75, "range": 2, "sight": 10, "splash": 2,
+    "speed": 3, "hp": 2400, "model": "stone_giant", "damage": 50, "attackTime": 1.75, "range": 2, "sight": 10, "splash": 2,
     "attack": "crush", "armor": { "head": 4, "torso": 4, "arms": 4, "legs": 4 },
     "lair": { "lore": "The giant crumbles where it fell, and the pass it held for a hundred years is open. Its lair is a cleft heaped with what it took from those who tried the road: cut stone, iron and the gold of caravans that never came down the other side. In the rubble of its chest something still glows.",
       "pack": 1, "guard": 10, "leash": 14, "reward": { "stone": 600, "iron": 200, "gold": 100 }, "biome": "hills", "count": 1, "pass": true,
       "prizes": { "settlers": { "relic": "giant_heart" } } },
-    "ride": { "rider": "spearman", "becomes": "giant_rider" } },
+    "ride": { "rider": "spearman", "becomes": "giant_rider" }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "slam", "name": "Ground slam", "at": "foe", "range": 3, "radius": 4, "windup": 16, "damage": 80, "attack": "crush", "every": 14, "first": 6, "exposed": 10, "down": 10 },
+        { "id": "boulder", "name": "Hurled boulder", "at": "far", "range": 16, "radius": 2.5, "windup": 15, "damage": 60, "attack": "crush", "every": 7, "first": 2, "wounded": true } ],
+      "wounded": { "at": 50, "armour": 1, "faster": 25, "say": "The stone giant's hide cracks open: softer now, it tears up boulders and hurls them at your archers" } } },
   { "id": "bog_horror", "name": "Bog horror", "role": "monster",
     "description": "A hunched thing of mud and reeds that lurks under the swamp's pools in pairs, comes up out of the water at whoever wades too near, heals in the muck and follows the smell of blood. Whoever clears a pair takes up its bog lantern.",
     "speed": 4, "hp": 140, "model": "bog_horror", "damage": 12, "attackTime": 1.25, "range": 1.5, "sight": 9,
@@ -324,7 +329,12 @@
     "attack": "crush", "body": "beast", "armor": { "head": 4, "body": 4, "legs": 3 },
     "lair": { "lore": "The wyrm's coils go slack across the deepest chamber, and the cavern is silent for the first time in an age. It lay on a bed of stone and ore it had ground smooth with its belly, and the crystal grown through its skull still hums.",
       "pack": 1, "guard": 12, "leash": 18, "reward": { "stone": 150, "iron": 120 }, "cavern": "deepest", "count": 1,
-      "prizes": { "orcs": { "relic": "wyrm_crystal" }, "settlers": { "relic": "wyrm_crystal" } } } },
+      "prizes": { "orcs": { "relic": "wyrm_crystal" }, "settlers": { "relic": "wyrm_crystal" } } }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "sweep", "name": "Tail sweep", "at": "self", "radius": 4, "windup": 15, "damage": 45, "attack": "crush", "every": 10, "first": 5, "exposed": 25, "down": 8 },
+        { "id": "crystal", "name": "Crystal shards", "at": "far", "range": 12, "radius": 2.5, "windup": 18, "damage": 35, "attack": "pierce", "every": 9, "first": 3, "wounded": true } ],
+      "wounded": { "at": 50, "faster": 20, "summon": { "unit": "cave_crawler", "count": 4 }, "say": "The cave wyrm shrieks and its brood swarms out of the rock to its side" } } },
   { "id": "dusk_warden", "name": "Dusk Warden", "role": "monster",
     "description": "A hulking husk of bark and bone that guards the dusk tree. Only once it falls can a battle priest heal the tree.",
     "speed": 3.5, "hp": 500, "model": "dusk_warden", "damage": 18, "attackTime": 1.5, "range": 1.75, "sight": 10,
@@ -398,7 +408,12 @@
     "attack": "pierce", "body": "beast", "armor": { "body": 3 },
     "lair": { "lore": "The last head sinks into the mud and the hydra is still at last. Its wallow in the reeds is ringed with the wreckage of the towns it walked through: a cart wheel, a bell, shields of every colour, and gold, sunk in the silt where it slept on it.",
       "pack": 1, "guard": 12, "leash": 20, "reward": { "gold": 400, "food": 200, "iron": 100 }, "biome": "swamp", "count": 1,
-      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } } },
+      "rampage": { "first": 1200, "stay": 60, "rest": 150, "give": 300, "relic": "hydra_scale" } }
+    ,"boss": { "open": 50,
+      "moves": [
+        { "id": "bite", "name": "Triple bite", "at": "foe", "range": 4, "radius": 3.5, "windup": 12, "damage": 65, "attack": "pierce", "every": 12, "first": 4, "exposed": 10 },
+        { "id": "venom", "name": "Venom spray", "at": "far", "range": 14, "radius": 3, "windup": 18, "damage": 40, "attack": "pierce", "every": 9, "first": 2, "wounded": true } ],
+      "wounded": { "at": 50, "faster": 30, "say": "The hydra's cut heads grow back two for one: it strikes faster and spits venom at your back line" } } },
 
   // Pirates: cutthroats in a hideout on the coast, round a lookout of driftwood that takes in a new hand every "grow"
   // seconds while it stands. Their sloop lies at the cove's berth; from the "first" second on, every "every" seconds after
@@ -465,6 +480,21 @@
     "rally": 14, "inspire": 2,
     "drums": { "speed": 40, "blow": 50, "time": 6, "wait": 60, "heard": 40 },
     "cost": { "food": 40, "wood": 30 }, "trainTime": 15, "trainedAt": "barracks", "requires": "orc_war_drums", "start": false },
+
+  // Flyers the players train (see "Flyers" under Combat in docs/rules.md; how they fly is "flies", from the harpies).
+  // The glider: anyone's scout over the walls. The skyreaver: the Orcs' raider from the sky.
+  { "id": "glider", "name": "Glider", "role": "flyer",
+    "description": "A light scout strapped into wings of oiled canvas on cane spars. Gliders fly straight over walls, rivers and cliffs, 7 blocks up, and see far: send them ahead to find the enemy's town and army. Out of reach of swords and spears in the air, they dive on workers, casters and siege engines with a short spear and climb away. Frail: archers and towers shoot them down at double damage.",
+    "speed": 9, "hp": 45, "model": "glider", "damage": 5, "attackTime": 1.2, "range": 1.5, "sight": 18,
+    "attack": "pierce",
+    "flies": { "height": 7, "low": 12 },
+    "cost": { "food": 40, "wood": 35 }, "trainTime": 18, "trainedAt": "barracks", "requires": "gliding", "start": false },
+  { "id": "skyreaver", "name": "Skyreaver", "faction": "orcs", "role": "flyer",
+    "description": "A big orc in a harness of stitched hide wings on bone spars, a heavy cleaver in the fist. Skyreavers fly over walls and water and fall on what lies behind them: workers in the fields, casters, healers and siege engines. Tough for a flyer, but slow to climb away after each blow, when spears and swords get their chance, and archers and towers shoot them down at double damage.",
+    "speed": 7, "hp": 130, "model": "skyreaver", "damage": 13, "attackTime": 1.8, "range": 1.5, "sight": 12,
+    "attack": "slash", "armor": { "torso": 1 },
+    "flies": { "height": 6, "low": 18 },
+    "cost": { "food": 70, "wood": 40, "iron": 15 }, "trainTime": 28, "trainedAt": "barracks", "requires": "orc_skyreavers", "start": false },
 
   // The delver (Cave guides, a discovery tech): a scout for the deep caves.
   { "id": "delver", "name": "Delver", "role": "line_infantry",
@@ -872,7 +902,11 @@
               "escaped": [ "I'll lick my wounds. Then I'll lick your town clean." ],
               "return": [ "Your {foe} won't save your granary this time." ],
               "cornered": [ "Nowhere to run? Good. I never liked running." ],
-              "fallen": [ "The fires... go out..." ] } } ] } } },
+              "fallen": [ "The fires... go out..." ] } } ] } },
+    "boss": { "open": 40,
+      "moves": [
+        { "id": "whirl", "name": "Whirlwind", "at": "self", "radius": 3, "windup": 12, "damage": 40, "attack": "slash", "every": 10, "first": 4, "exposed": 20 } ],
+      "wounded": { "at": 60, "faster": 25, "say": "The warlord roars, bleeding: he swings his cleaver faster now" } } },
   // The warlord's warband (see "warlord" above): raiders he musters at his war camp. The plain marauders first; once he has
   // been beaten, the ones he trains against what beat him: shield-bearers for bowmen and casters, pikemen for riders and
   // bowmen for foot soldiers. Each of those strikes its own kind of foe 40% harder (MonsterSystem.WarbandEdge).

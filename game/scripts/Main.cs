@@ -253,6 +253,9 @@ public partial class Main : Node3D
     private ItemRenderer _itemRenderer = null!;
     private PenRenderer _penRenderer = null!;
     private BuildingDressing _dressing = null!;
+    private TownLife _townLife = null!;
+    private bool _lifeCheck;
+    private int _lifeFrame, _lifeChecks, _lifeChanged;
     private OreRenderer _oreRenderer = null!;
     private TownSiteRenderer _townSiteRenderer = null!;
     private UnitIcons _unitIcons = null!;
@@ -768,6 +771,13 @@ public partial class Main : Node3D
             GD.Print($"Keeps: {spots.Count} placed, first at {(spots.Count > 0 ? spots[0].ToString() : "-")}, " +
                      $"{Detail.DetailedKeep.Voxels} voxels and {Detail.DetailedKeep.Triangles} triangles each ({Detail.DetailedKeep.FarTriangles} far out), built in {Detail.DetailedKeep.BuildMs:F0} ms");
         }
+        // Townsfolk, their animals and goods piles (the look only): --town-life=off|low|full for this run.
+        if (_args.TryGetValue("town-life", out var lifeArg) && Enum.TryParse<TownLifeLevel>(lifeArg, ignoreCase: true, out var life))
+            GameSettings.ForceTownLife(life);
+        _lifeCheck = _args.ContainsKey("town-life-check");
+        _townLife = new TownLife();
+        _match.AddChild(_townLife);
+        _townLife.Init(_sim, _fog, _unitRenderer);
         _selectionRenderer = new SelectionRenderer();
         _match.AddChild(_selectionRenderer);
         _selectionRenderer.Init(_sim);
@@ -898,7 +908,7 @@ public partial class Main : Node3D
                 $"keeps={_args.GetValueOrDefault("keeps", "0")} keep_tris={Detail.DetailedKeep.Triangles}/{Detail.DetailedKeep.FarTriangles} keep_lod={(Detail.DetailedKeep.Lod ? "on" : "off")} " +
                 $"unit_build_ms={Detail.DetailedUnits.BuildMs:F0} unit_tris={string.Join(",", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}:{t.Value}"))} " +
                 $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count} " +
-                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count}";
+                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count} {_townLife.Describe()} town_folk={_townLife.FolkOut}";
         }
     }
 
@@ -979,6 +989,15 @@ public partial class Main : Node3D
         _ambience.UpdateFrame((float)delta);
         _atmosphere.UpdateFrame((float)delta);
         _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
+        if (_lifeCheck && ++_lifeFrame % 20 == 0)
+        {
+            // --town-life-check: the match's checksum before and after town life's frame, to show it changes nothing.
+            ulong before = _sim.StateHash();
+            _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
+            _lifeChecks++;
+            if (_sim.StateHash() != before) _lifeChanged++;
+        }
+        else _townLife.UpdateFrame((float)_clock.Scale(delta), (float)delta);
         _unitRenderer.UpdateInstances(alpha, (float)delta);
         if (_canopy != null)
         {
@@ -1524,7 +1543,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + " " + DescribeOptions() + DescribeNet();
     }
 

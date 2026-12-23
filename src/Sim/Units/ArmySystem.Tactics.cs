@@ -177,8 +177,8 @@ public sealed partial class ArmySystem
     private static bool Soft(UnitDef def) =>
         !def.IsBoat && (def.Role is UnitRole.Caster or UnitRole.Siege || def.Heal > 0 || def.Machine);
 
-    /// <summary>True if a unit of this kind is a rider that hunts: a melee unit of the cavalry role.</summary>
-    private static bool Hunter(UnitDef def) => def.Role == UnitRole.Cavalry && !def.IsRanged && def.CanAttack && !def.IsBoat;
+    /// <summary>True if a unit of this kind hunts: a melee rider (the cavalry role) or a flyer, which goes over the line to them.</summary>
+    private static bool Hunter(UnitDef def) => def.Role is (UnitRole.Cavalry or UnitRole.Flyer) && !def.IsRanged && def.CanAttack && !def.IsBoat;
 
     /// <summary>True if a unit of this kind is an archer that keeps away from slow foes: of the ranged role, not a machine.</summary>
     private static bool Skirmisher(UnitDef def) => def.Role == UnitRole.Ranged && def.IsRanged && !def.Machine && !def.IsBoat && def.MinRange == Fix64.Zero;
@@ -212,6 +212,10 @@ public sealed partial class ArmySystem
     private bool Adapt(Army a, List<int> fit)
     {
         _taken.Clear();
+        // Soldiers stepping out of a boss's ring keep at it: no tactic or goal calls them back in (CombatSystem.Bosses.cs).
+        if (_sim.Combat.Windups.Count > 0)
+            foreach (int id in a.Members)
+                if (U.IndexOf(id) is var k && k >= 0 && _sim.Combat.Dodging(k)) _taken.Add(id);
         var was = a.Tactics;
         // The rule of its battle plan it acts on forces some tactics on and keeps others off (ArmySystem.Plans.cs).
         var (planOn, planOff) = a.State == ArmyState.Advancing ? PlanTactics(a) : (ArmyTactic.None, ArmyTactic.None);

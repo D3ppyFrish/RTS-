@@ -268,11 +268,27 @@ public enum GameEventKind : byte
     /// </summary>
     BattleReported,
     /// <summary>
+    /// A boss near the player's units was wounded and changed how it fights (see <c>CombatSystem.Bosses.cs</c>). (x, y, z)
+    /// is where it stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BossWounded,
+    /// <summary>
     /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
     /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
     /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
     /// </summary>
     LeaderSays,
+    /// <summary>
+    /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
+    /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
+    /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
+    /// </summary>
+    ArmyAmbush,
+    /// <summary>
+    /// The player's units found an enemy army lying in wait in cover. (x, y, z) is the unit that found it,
+    /// <see cref="GameEvent.Subject"/> the army's owner, <see cref="GameEvent.Detail"/> how many lay there.
+    /// </summary>
+    ArmyAmbushFound,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -353,6 +369,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Boss i (an index) was wounded near the player's units.</summary>
+    internal void BossWounded(int player, int i)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BossWounded, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
     }
 
     /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
@@ -544,6 +567,12 @@ public sealed partial class EventLog
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
 
     /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
+    internal void ArmyAmbush(int player, int army, int x, int z, int foes, Units.ArmyAmbushNews news) =>
+        Add(player, GameEventKind.ArmyAmbush, x, _sim.World.SurfaceHeight(x, z), z, army, (int)news, foes);
+
+    internal void AmbushFound(int player, int owner, int army, int x, int z, int count) =>
+        Add(player, GameEventKind.ArmyAmbushFound, x, _sim.World.SurfaceHeight(x, z), z, owner, army, count);
+
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
 

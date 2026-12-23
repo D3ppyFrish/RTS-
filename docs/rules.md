@@ -681,6 +681,25 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   war, so it gives away where the army is. A drummer that is broken itself, beaten or aboard a ship does not drum.
   Computer players train one drummer, send it with each wave, and beat the charge once the wave is near its target.
   All numbers are first guesses for playtesting (`"drums": { "speed", "blow", "time", "wait", "heard" }`).
+- **Flyers** (`FlyerTests`; `glider` and `skyreaver` in `data/units.json`, the `flyer` role in `data/roles.json`,
+  `UnitRole.Flyer`; how they fly is the harpies', `flies` on a unit, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`):
+  units the players train at the barracks that fly straight over walls, water, cliffs and chasms, out of reach of blows
+  struck hand to hand. The **glider** (Gliding, after Tools: 40 food and 60 wood, 35 seconds; every faction with a
+  barracks) is the scout: a light soldier on canvas wings, 45 hit points, 5 damage, the fastest unit on the map (9
+  blocks a second) and seeing 18 columns, flying 7 blocks up, for 40 food and 35 wood. The **skyreaver** (the Orcs'
+  Skyreavers, after Gliding: 80 food and 60 wood, 45 seconds) is the raider: a big orc on hide wings with a cleaver, 130
+  hit points, 13 damage, 7 blocks a second, flying 6 up, for 70 food, 40 wood and 15 iron. Both dive to strike and stay
+  low after each blow (1.2 seconds for the glider, 1.8 for the skyreaver), when spears and swords by their prey get
+  their hits in, then climb away. The flyer role is strong against workers, caravans, carts, casters and siege engines
+  and weak against ranged units, so archers, crossbows and the archers on towers hit flyers twice as hard; against
+  buildings a flyer deals a quarter. **Fighting them**: a player's ranged soldier fighting on its own weighs an enemy
+  flyer up in the air as if it were half as far off (`CombatSystem.SkyWeight`), so archers turn on the flyers
+  first; a flyer weighs workers, carts and caravans as it weighs soldiers (it is a raider), not as harmless. An army
+  that adapts sends its flyers, with its riders, after the enemy's casters, healers and engines (`ArmyTactic.Hunt`);
+  an army set to counter answers flyers it has seen with archers (`ArmySystem.Counter.cs`), and computer players from
+  Normal up train more archers when they see flyers (the role table in `Weight`). Computer players research Gliding
+  (Hard after Basic magic, the others after Sapping) and train a few gliders, the Orcs' Skyreavers last of their
+  own techs. The glider has no forms to evolve into yet. All numbers are first guesses for playtesting.
 - **Healing**: a unit that has not hit anything or been hit for 10 seconds gets back a quarter of a
   percent of its hit points a second (from half health, full in 3 minutes 20 seconds), or 2% a second
   within 12 columns of a town hall or house of its own, or near a goblin town it holds (full in 25 seconds), so a wounded army is
@@ -1439,6 +1458,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     one gone after, sends the whole main body at once. With every site in reach held it walks back to its post and holds
     it, so a site a rival takes back is retaken in turn. With dominion not played it only holds its post, and its button
     is hidden. The selection panel shows which site it is taking. All numbers are first guesses.
+  - *Set an ambush* (`ArmySystem.Ambush.cs`, `ArmyAmbushTests`): the player clicks the trap, a spot on a road, in a pass or
+    anywhere the enemy will come by.
+    - **Cover**: a column is in cover from the trap where a trunk, leaves or a bush stands at a soldier's height in two or more
+      of it and the eight round it, or leaves hang over its head (woods, bushes), or natural ground rises over a soldier's knees
+      one or two columns toward the trap (behind a ridge). Over ground walkable from the trap within 14 columns each way
+      (`HideReach`), dry and safe, at least 4 from the trap's spot (`HideGap`), the army takes as the middle of its cover the
+      covered column with the most covered columns within 3 of it (`HideSpread`), less a column for each column it lies from
+      the trap, and each soldier gets a covered column of its own round that middle, nearest first. With no cover at all it
+      lies on the trap's best ground, in plain sight. Worked out when the goal is set.
+    - **Getting into cover**: each soldier walks to its column without picking a fight. Set upon on the way, the ambush is
+      off and it fights. Once all are there (or after 30 seconds, `HideSeconds`) it lies in wait.
+    - **Lying in wait**: its soldiers hold their fire (they go for nobody on their own; one that is hit answers). A soldier
+      lying still in cover is hidden: an enemy sees it only from 3 columns (`VisionSystem.SpotSubmerged`, as a bog horror in
+      its pool), or from 8 (`KeenSpot`) with keen eyes, riders, flyers, heroes and anything that sees 12 columns or more
+      (`Keen`), and then only where it sees anyway (woods still screen sight); nobody goes for it on their own from further.
+      The army does not read the battle or adapt while it lies hidden. It knows of the enemy its player sees, and hears
+      those within 10 columns of one of its soldiers (`HearRadius`).
+    - **Springing it**: once the enemy is well inside the trap (one within 4 columns of its spot, `TrapInside`, with at least
+      60% of the enemy within 20 of the spot inside 8 of it, `TrapRadius`), or one comes within 4 of a soldier
+      (`AlertRadius`), or a soldier is hit, it strikes together: every soldier goes for the nearest enemy in the trap, war
+      drums beating. With the surprise, each soldier's first blow within 30 seconds (`SurpriseSeconds`) is 50% harder
+      (`SurprisePercent`) and every enemy in the trap loses 30 morale (`SurpriseMorale`; not monsters, heroes, ships or
+      machines). Sprung, it fights round the trap as any army does (reading the battle, adapting, its plan); once no enemy
+      has been round the trap for 8 seconds (`QuietSeconds`) it goes back into cover and waits for the next.
+    - **Too strong**: an enemy weighing 150% of its fit soldiers or more (`OutnumberedPercent`, the armies of its host by it
+      counting as its own) is let pass, the army keeping hidden, unless its battle plan says to fight (below).
+    - **Found**: once an enemy player sees one of its soldiers (with fog of war off: a soldier in cover from as near as it
+      would be found with it on, one in the open within an enemy's sight) the finder is warned ("Your scouts found 8 enemy
+      soldiers lying in wait") and the army fights at once, without the surprise, or slips away if the enemy outnumbers it
+      and its plan says so: the plan's rule for being outnumbered if it has one (a fall-back slips away, anything else
+      fights), otherwise any fall-back rule in it; with no plan, its own judgment (it slips away while it reads the battle).
+      Called to charge, it fights. Slipping away it walks, without fighting, to cover by the trap at least 12 columns from
+      whoever found it (`SlipGap`) and lies in wait there; with none it falls back to regroup as reading the battle does and
+      sets the trap again once it is back.
+    - The selection panel says where it stands ("lying in wait by 226,398, 8 of 8 hidden in cover", "letting 12 enemies pass:
+      too strong for it", "ambush sprung"), and the owner hears when it springs, lets an enemy pass or is found. Computer
+      players do not set ambushes yet. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
@@ -1670,7 +1726,8 @@ fighting, so an army kept alive is worth more than a fresh one.
     struck (nearest first), at `percent` of the damage, as a blast's splash is (Sweeping blows, Split shot, Trample,
     Chain fire...).
   - *finisher*: a blow that leaves an enemy unit at or under `percent` of its hit points kills it outright; never a
-    hero, a machine or a boat. A red ring snaps shut where it falls.
+    hero, a machine or a boat. A red ring snaps shut where it falls. A wild boss is not finished off: the finisher lands a
+    crushing blow on it instead (see Boss fights, below).
   - *lifesteal*: `percent` of the damage its blows, splash and strikes deal to units comes back to it as hit points.
   - *second wind*: brought under `below` percent of its hit points and still standing, it gets `percent` of them back
     and full morale, at most once every `seconds`.
@@ -1838,7 +1895,7 @@ areas, and Orcs who beat a wolf keep it.
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
   Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
-  `StoneGiantTests`): 2000 hit points, slow, heavy armour (4 on every part) and crushing blows of 45
+  `StoneGiantTests`): 2400 hit points, slow, heavy armour (4 on every part) and crushing blows of 50
   every 1.75 seconds that sweep (`splash` 2: everyone within 2 blocks of whom it strikes is struck too), so the army a
   match starts with, or twice it, falls before it, and it takes a late army (ten knights, ten longbowmen, six
   lancers, six battle mages and three healers beat it). It pays 600
@@ -2201,6 +2258,35 @@ areas, and Orcs who beat a wolf keep it.
     more for each time he got away, his warband goes wild as a plain pack, and the War-crown falls where he died. Neither
     he nor his warband can be tamed: the Orcs take the reward instead. Computer players fight a warband hunting them as
     raiders (`AiPlayer.Raided.cs`). All numbers are first guesses for playtesting.
+- **Boss fights** (`BossTests`; `boss` on a monster in `data/units.json`, `BossDef`, `BossMoveDef`,
+  `Units/CombatSystem.Bosses.cs`; game: `CombatRenderer.Bosses.cs`, `Alerts.cs`, `ui-boss-screenshots.sh`): the stone
+  giant, the cave wyrm, the hydra and the warlord fight with telegraphed moves, change as they weaken, and can be answered.
+  Only a wild boss fights so: one the Orcs keep or ride fights as an ordinary unit.
+  - **Telegraphed moves**: now and then a boss in a fight stops and winds up while a red ring on the ground shows where
+    the move will land, a glow filling it from the middle out, and light gathers on the boss. Then every foe still in the
+    ring takes the blow (armour counts; no shield stops it), and some knock the struck down. A move lands round the foe
+    the boss fights (`foe`), round the boss itself (`self`) or on the furthest foe within its reach, at least 6 columns
+    off (`far`: the archers at the back). The stone giant's **ground slam** (1.6 s wind-up, 4 columns, 80 crushing, knocks
+    down for 1 s, every 14 s); the wyrm's **tail sweep** round itself; the hydra's **triple bite**; the warlord's
+    **whirlwind** round himself.
+  - **Cracked open**: after its main move a boss stands spent for a moment (1 s for the giant), neither walking nor
+    striking, and takes 50% more from every hit (`open`; 40% for the warlord). That is the moment to pile in.
+  - **Wounded**: brought to half its hit points (60% for the warlord) a boss changes for good, and the players with units
+    within 32 columns are told (`GameEventKind.BossWounded`): the giant's hide cracks (armour 1 less everywhere), it
+    strikes 25% faster and starts hurling boulders at the back line; the wyrm calls up 4 cave crawlers and spits crystal
+    shards; the hydra strikes 30% faster and sprays venom at the back line; the warlord swings 25% faster. One already low
+    when first met is wounded quietly.
+  - **Answers**: a player's soldier in a ring steps out of it on its own once it has seen the wind-up (0.3 s; battle
+    sense), straight away from the ring's middle to just past its edge, and stays out until the move lands, then fights
+    on. It does not while holding its ground (the hold stance, a shield wall, on a wall), in a tunnel, or walking where it
+    was sent, so the player can keep a line standing. An army leaves its soldiers stepping out be. Slow soldiers deep in
+    the ring may not make it. A boss staggered as it winds up (the Dwarves' Staggering blows) loses the move. A hero's
+    finisher on a boss that is cracked open or at or under the finisher's mark is a crushing blow: 8% of the boss's hit
+    points at once, at most once every 10 seconds for each boss, and it breaks the boss's wind-up and staggers it for a
+    second (a gold burst where it lands).
+  - The stone giant was given 2400 hit points and 50-damage blows with these: an army of about twenty minutes (twelve
+    spearmen, ten archers, six mages, six knights, three healers) beats it in Survival's wave 10 most times, the army a
+    match starts with never. All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's
@@ -4529,6 +4615,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
+  a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use

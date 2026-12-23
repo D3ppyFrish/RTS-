@@ -108,6 +108,40 @@ public partial class UnitRenderer : Node3D
     public readonly record struct Poser(string Model, Vector3 At, float Yaw, Color Team, Strike Style, bool Shield,
         string Mode = "strike", float Period = PoseSeconds, int Kind = 0);
     public readonly List<Poser> Posers = new();
+
+    /// <summary>
+    /// A figure or thing drawn this frame that is not a unit of the rules: townsfolk, their animals and goods piled
+    /// outside workshops (see <see cref="TownLife"/>). Drawn detailed with <see cref="Motion"/> where its model has a
+    /// rig and it is near and in view, else with its plain model (tipped forward by <see cref="Tip"/> radians,
+    /// stretched upright by <see cref="Tall"/>). <see cref="Id"/> keeps its pose from frame to frame: negative, and
+    /// unique among the extras. Positions in metres. The list is filled again every frame by whoever owns it.
+    /// </summary>
+    public readonly record struct Extra(string Model, Vector3 At, float Yaw, Color Team, DetailedUnits.Motion Motion, int Id,
+        float Tip = 0f, float Tall = 1f);
+    public readonly List<Extra> Extras = new();
+
+    /// <summary>Adds a plain model that extras can be drawn with (a hen, a crate), if there is none of that name yet.</summary>
+    public void AddModel(string name, ArrayMesh? mesh)
+    {
+        if (mesh == null || _batches.ContainsKey(name)) return;
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            Mesh = mesh,
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _material, CustomAabb = _worldBox });
+        _batches[name] = new Batch { Mesh = mm };
+    }
+
+    /// <summary>Whether extras can be drawn with <paramref name="model"/> (plain, or detailed near).</summary>
+    public bool CanDraw(string model) => _batches.ContainsKey(model) || DetailedUnits.Has(model);
+
+    private Aabb _worldBox;
+
+    /// <summary>Blocks walked per stride by a model's walk cycle.</summary>
+    public float StrideBlocks(string model) => _detail.StrideBlocks(model);
     /// <summary>Seconds from one fall of a dying poser to the next, and from one round of a reel to the next.</summary>
     public const float FallLoopSeconds = 3.6f, ReelSeconds = 12f;
 
@@ -556,6 +590,7 @@ void fragment() {
             new Vector3(sim.World.SizeX + 16, sim.World.SizeY + 16, sim.World.SizeZ + 16) * ChunkMesher.BlockSize);
         _batchByOwnerDef = new Batch[Simulation.WildPlayer + 1][];
         _modelByOwnerDef = new string[Simulation.WildPlayer + 1][];
+        _worldBox = worldBox;
         _detail = new DetailedUnits();
         AddChild(_detail);
         _detail.Init(worldBox);
@@ -686,6 +721,8 @@ void fragment() {
         foreach (var corpse in _corpses) _batchByOwnerDef[corpse.Death.Owner & 7][corpse.Death.Def].Count++;
         foreach (var piece in Showpieces)
             if (_batches.TryGetValue(piece.Model, out var plain)) plain.Count++;
+        foreach (var extra in Extras)
+            if (_batches.TryGetValue(extra.Model, out var plain)) plain.Count++;
         foreach (var town in _sim.Cities.Towns)
         {
             if (town.Def.Totem is not { } t) continue;
@@ -748,7 +785,7 @@ void fragment() {
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
-            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
+            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
             _sinkById[id] = Mathf.MoveToward(_sinkById[id], sinkTo, delta * 3f);
             y -= _sinkById[id];
             float dx = cx - px, dz = cz - pz;
@@ -970,6 +1007,13 @@ void fragment() {
             var (mo, round) = PoseOf(poser, k);
             // A new id each round, so it stands up again at once rather than easing up off the ground.
             _detail.Add(poser.Model, poser.At, poser.At.DistanceSquaredTo(eye), poser.Yaw, poser.Team, in mo, _time, -1000 - k - 100000 * (round & 1));
+        }
+        foreach (var e in Extras)
+        {
+            if (detailed && camera != null && InView(e.At)
+                && _detail.Add(e.Model, e.At, e.At.DistanceSquaredTo(eye), e.Yaw, e.Team, e.Motion, _time, e.Id)) continue;
+            if (_batches.TryGetValue(e.Model, out var plain))
+                Write(plain, Mathf.Cos(e.Yaw), Mathf.Sin(e.Yaw), e.At.X, e.At.Y, e.At.Z, e.Team, tall: e.Tall, tip: e.Tip);
         }
         AddDens();
         foreach (var (node, lair) in _dens) node.Visible = !lair.Used && _fog.HasSeen(lair.X, lair.Z); // a used den is gone

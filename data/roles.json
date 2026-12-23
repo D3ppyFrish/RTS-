@@ -1,5 +1,5 @@
 // Combat roles, from the design doc's role table. Every role is listed once: worker, line_infantry,
-// heavy_infantry, ranged, cavalry, sapper, caster, siege, monster, trader, hauler, boat. A unit's attacks deal "strong" times
+// heavy_infantry, ranged, cavalry, sapper, caster, siege, monster, trader, hauler, boat, flyer. A unit's attacks deal "strong" times
 // their damage to the roles its role is strongAgainst, and to the roles that list its role in
 // weakAgainst (the same relation, written from the other side). Against buildings, a role with
 // "structures" in strongAgainst deals full damage and every other role deals "structures" times its
@@ -163,6 +163,12 @@
       "weakAgainst": ["line_infantry", "heavy_infantry", "ranged", "cavalry", "sapper", "caster", "siege", "monster"] },
     { "role": "boat", "job": "Carry units across water, or fish",
       "strongAgainst": [],
-      "weakAgainst": ["ranged", "siege"] }
+      "weakAgainst": ["ranged", "siege"] },
+    // Flyers a player trains (the glider, the skyreaver): they fly over walls and water, out of reach of blows struck
+    // hand to hand, and dive on the soft targets behind the line and on caravans and carts. Archers, crossbows and the archers on towers bring
+    // them down, at double damage.
+    { "role": "flyer", "job": "Scout and raid over walls",
+      "strongAgainst": ["worker", "trader", "hauler", "siege", "caster"],
+      "weakAgainst": ["ranged"] }
   ]
 }

@@ -263,6 +263,28 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "untilboss" when parts.Length > 1:
+            {
+                // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands
+                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    return state switch
+                    {
+                        "windup" => c.Windups.Count > 0,
+                        "landed" => c.Landings.Count > 0,
+                        "open" => Enumerable.Range(0, sim.Units.Count).Any(c.IsOpen),
+                        "wounded" => Enumerable.Range(0, sim.Units.Count).Any(i => c.IsBoss(i) && c.IsWounded(i)),
+                        _ => true,
+                    };
+                };
+                _untilWhat = $"a boss to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilnecro" when parts.Length > 1:
             {
                 // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).
@@ -292,6 +314,22 @@ public sealed class InputScript
                     return got >= want;
                 };
                 _untilWhat = $"flyers to carry {want} loads";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilambush" when parts.Length > 1:
+            {
+                // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,
+                // sprung, slipping; ArmySystem.Ambush.cs).
+                var wanted = parts[1];
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Ambush.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to be {wanted} in its ambush";
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
@@ -636,17 +674,20 @@ public sealed class InputScript
             }
             case "lookflyers":
             {
-                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies).
+                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies), or with
+                // none raiding, of the players' flyers up in the air (gliders and skyreavers).
                 if (main.Sim is not { } sim) return true;
                 long sx = 0, sz = 0;
                 int n = 0;
-                for (int i = 0; i < sim.Units.Count; i++)
-                {
-                    if (!sim.Content.Units[sim.Units.Def[i]].Flies || !Raiding(sim, sim.Units.Id[i])) continue;
-                    sx += sim.Units.X[i].FloorToInt();
-                    sz += sim.Units.Z[i].FloorToInt();
-                    n++;
-                }
+                for (int pass = 0; pass < 2 && n == 0; pass++)
+                    for (int i = 0; i < sim.Units.Count; i++)
+                    {
+                        if (!sim.Content.Units[sim.Units.Def[i]].Flies) continue;
+                        if (pass == 0 ? !Raiding(sim, sim.Units.Id[i]) : sim.Units.Owner[i] >= Simulation.WildPlayer || !sim.Combat.Aloft(i)) continue;
+                        sx += sim.Units.X[i].FloorToInt();
+                        sz += sim.Units.Z[i].FloorToInt();
+                        n++;
+                    }
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);

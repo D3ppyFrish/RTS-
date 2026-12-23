@@ -25,7 +25,7 @@ public sealed partial class CombatSystem
 
     /// <summary>True if the role is one of the fighting roles Combined arms counts (not workers, monsters, caravans, carts or boats).</summary>
     public static bool IsArm(UnitRole role) => role is UnitRole.LineInfantry or UnitRole.HeavyInfantry or UnitRole.Ranged
-        or UnitRole.Cavalry or UnitRole.Sapper or UnitRole.Caster or UnitRole.Siege;
+        or UnitRole.Cavalry or UnitRole.Sapper or UnitRole.Caster or UnitRole.Siege or UnitRole.Flyer;
 
     /// <summary>Works out who fights in combined arms this tick (see the top of this file). After the grid is built.</summary>
     private void StepCombinedArms()
