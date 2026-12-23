@@ -11,6 +11,9 @@
 // player then has each one ridden or recruited (see "lair" and "ride" in units.json). Other factions get
 // a lair's reward for clearing it. What each faction makes of a cleared lair's den is the lair's
 // "prizes" in units.json.
+// tameMost (optional, with tamesMonsters; 0 or left out for no limit): the most tamed beasts (monsters recruited
+// or beaten and waiting) a player of the faction keeps at once. A monster beaten while it has that many is killed
+// as any other faction would kill it, and pays its bounty, but no lair's reward.
 // duskTree (optional): what the faction's players can do to the map's dusk tree once its warden is gone:
 // heal (a unit that heals tends it, grows its canopy and takes up the Dusk Staff) or raze (any of their
 // fighting units hack it down, so nobody gets the staff). See "Dusk tree" in docs/rules.md.
@@ -35,7 +38,7 @@
   { "id": "settlers", "name": "Settlers", "uiLook": "stone", "description": "Humans who grow their units into new forms through experience.",
     "experience": { "levels": [150, 500], "perDamage": 1, "perKill": 10, "perBuildSecond": 1, "perMinute": 5 },
     "duskTree": "heal", "aiStyle": "balanced" },
-  { "id": "orcs", "name": "Orcs", "uiLook": "timber", "description": "Clans who tame and ride the monsters they defeat.", "tamesMonsters": true,
+  { "id": "orcs", "name": "Orcs", "uiLook": "timber", "description": "Clans who tame and ride the monsters they defeat.", "tamesMonsters": true, "tameMost": 6,
     "duskTree": "raze", "aiStyle": "waves" },
   { "id": "deepfolk", "name": "Deepfolk", "uiLook": "crystal", "description": "An insect hive that hatches swarms in batches and burrows under walls unseen.", "look": "mound",
     "replaces": { "barracks": "brood_chamber", "spearman": "skitterling", "archer": "spitter", "rider": "skitterling",

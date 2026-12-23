@@ -58,6 +58,7 @@ scripts/ai-matches.sh               # Hard computer against Classic, five matche
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
 scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
+scripts/ai-pairs.sh [SEEDS] [OUT]   # faction balance head to head: every pair of factions 1v1 at LEVEL (default hard) over SEEDS seeds, both ways round; a win table
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
 scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 ```
@@ -303,6 +304,16 @@ evenly from north to south. A command log records it as `players N`. For example
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40
+```
+
+For balance runs with `--ai`: `--runs=0` plays the match without replaying it (half the time), `--armies` prints each
+player's soldiers by kind and its tamed monsters every 5 game minutes, and `--mission=ID` plays a story mission from
+`data/missions.json` (give its factions, leaders and levels too). Campaign mission 5, Hard Settlers against its Normal
+Orc rival:
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --ai --mission=firstblood --factions=settlers,orcs --leaders=none,korrak \
+  --levels=hard,normal --fog --daynight --minutes=60 --runs=0 --armies
 ```
 
 Scripted players dig and build near their home and, once a second, send a slice of their army (100
