@@ -698,7 +698,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   that adapts sends its flyers, with its riders, after the enemy's casters, healers and engines (`ArmyTactic.Hunt`);
   an army set to counter answers flyers it has seen with archers (`ArmySystem.Counter.cs`), and computer players from
   Normal up train more archers when they see flyers (the role table in `Weight`). Computer players research Gliding
-  early (Hard after Archery, the others after Sapping) and train a few gliders, the Orcs' Skyreavers last of their
+  (Hard after Basic magic, the others after Sapping) and train a few gliders, the Orcs' Skyreavers last of their
   own techs. The glider has no forms to evolve into yet. All numbers are first guesses for playtesting.
 - **Healing**: a unit that has not hit anything or been hit for 10 seconds gets back a quarter of a
   percent of its hit points a second (from half health, full in 3 minutes 20 seconds), or 2% a second
