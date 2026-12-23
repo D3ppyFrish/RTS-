@@ -116,6 +116,8 @@ public partial class Hud : CanvasLayer
     private Button _greatWorkButton = null!;
     private Button _darkPowerButton = null!;
     private int _darkPowerFramed = -1;
+    private Button _waveButton = null!;
+    private int _waveFramed = -1;
     // The owner the great work button was last framed for (-1 nobody, -2 not yet).
     private int _greatWorkFramedFor = -2;
     private int _nextSite;
@@ -569,6 +571,22 @@ public partial class Hud : CanvasLayer
             _control.LookAt(dp.HeartX, dp.ScarY, dp.HeartZ);
         };
         under.AddChild(_darkPowerButton);
+
+        // Survival (see Rts.Sim.World.SurvivalSystem): the next wave, or the waves out, and the score.
+        _waveButton = MakeButton("");
+        _waveButton.Name = "wave_button";
+        _waveButton.ToggleMode = false;
+        _waveButton.Icon = UiIcons.Get("horde");
+        _waveButton.Visible = false;
+        _waveButton.Pressed += () =>
+        {
+            var waves = _sim.Waves;
+            if (waves.Warned && waves.NextX >= 0)
+                _control.LookAt(waves.NextX, Math.Max(0, _sim.World.SurfaceHeight(waves.NextX, waves.NextZ)), waves.NextZ);
+            else if (waves.Out.Count > 0 && _sim.Units.IndexOf(waves.Out[^1].Monsters[0]) is int i and >= 0)
+                _control.LookAt(_sim.Units.X[i].FloorToInt(), _sim.Units.Y[i], _sim.Units.Z[i].FloorToInt());
+        };
+        under.AddChild(_waveButton);
         Place(under, Control.LayoutPreset.CenterTop, 0, 54);
         under.GrowHorizontal = Control.GrowDirection.Both;
         bar.GetParent().AddChild(under);
@@ -3030,6 +3048,7 @@ public partial class Hud : CanvasLayer
         RefreshSites();
         RefreshGreatWork();
         RefreshDarkPower();
+        RefreshWaves();
     }
 
 
@@ -3372,6 +3391,40 @@ public partial class Hud : CanvasLayer
                 ? $"\nOmens of its waking come every {OmenSystem.OmenGapTicks / (60 * Simulation.TicksPerSecond)} minutes or so until it stirs: falling stars, beasts and folk fleeing the heart, the sun going dark. The next comes in about {Clock(_sim.Omens.NextAt - _sim.Tick)}."
                 : "") +
             "\nClick to look at the Heartscar.";
+    }
+
+    /// <summary>
+    /// The wave button, in Survival: the next wave and how long until it comes (where from once you are told), or how many
+    /// of the waves are still out (red while they are), with the score. Click it to look where the next wave comes from,
+    /// or at the last wave out.
+    /// </summary>
+    private void RefreshWaves()
+    {
+        var waves = _sim.Waves;
+        _waveButton.Visible = _sim.Survival >= 0 && !_sim.Match.Over;
+        if (!_waveButton.Visible) return;
+        long s = (waves.TicksToNext + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond;
+        string clock = $"{s / 60}:{s % 60:00}";
+        int next = waves.Came + 1;
+        int left = waves.MonstersOut;
+        string from = waves.Warned && waves.NextBearing >= 0 ? $" from the {SurvivalSystem.BearingNames[waves.NextBearing]}" : "";
+        bool boss = waves.WaveOf(next).Def.Boss;
+        _waveButton.Text = left > 0
+            ? $"Wave {waves.Came}: {left} left   ·   next in {clock}   ·   score {waves.Score:N0}"
+            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}   ·   score {waves.Score:N0}";
+        int framed = left > 0 ? 2 : waves.Warned ? 1 : 0;
+        if (_waveFramed != framed)
+        {
+            _waveFramed = framed;
+            Frame(_waveButton, framed == 2 ? MatchEndPanel.DefeatColor.Darkened(0.45f) : framed == 1 ? MatchEndPanel.VictoryColor.Darkened(0.5f) : PlainColour);
+        }
+        var (def, _) = waves.WaveOf(next);
+        _waveButton.TooltipText =
+            $"Survival: hold your town against the wild. Wave {next}, {def.Name}{(def.Boss ? " (a boss wave)" : "")}: {waves.Describe(next)}." +
+            (waves.Warned && waves.NextBearing >= 0 ? $"\nIt comes{from} in {clock}." : $"\nYou will be told where it comes from {SurvivalSystem.WarnTicks / Simulation.TicksPerSecond} seconds before it comes.") +
+            (left > 0 ? $"\n{left} of the waves out are still coming for you; a wave not beaten in {SurvivalSystem.HoldTicks / (60 * Simulation.TicksPerSecond)} minutes does not hold the next back." : "") +
+            $"\nBeaten: {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")}, {waves.Slain} monsters slain. Score {waves.Score:N0}." +
+            "\nEach wave beaten leaves goods in your town hall and a quiet spell before the next. Click to look where it comes from.";
     }
 
     /// <summary>Who holds the town, as the player sees it: neutral, yours, or another player's.</summary>

@@ -63,6 +63,12 @@ ships off your coast and come ashore, the workers build your town hall where you
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with
 their town hall up. See [Landfall](rules.md#landfall).
 
+Tick **Survival: hold out against the horde** for a match on your own with no rivals: waves of monsters and raiders
+come for your town hall, bigger each time, with a boss every fifth wave. The button under the top bar counts down to
+the next wave and, once you are told 40 seconds before, says where it comes from (click it to look there); during a
+wave it shows how many are left. Each wave beaten leaves goods in your town hall and a quiet spell to rebuild. It goes
+on until your town falls, and the end panel gives your score. See [Survival](rules.md#survival).
+
 Unless you untick **Automatic workers and governor** on the start screen, your workers start automatic (and so
 does every worker you train) and your town hall starts with a governor on Growth, so the town grows while you
 see to the army. Shift+J turns your workers back to waiting for orders, and Shift+U (or the

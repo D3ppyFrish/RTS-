@@ -4886,6 +4886,35 @@ saved games ("landfall 1" in the log), and the host's choice holds for every PC 
   camp as at the usual start; the camp still has to be built.
 - **Computer players** play it at every level: their workers come ashore, build the camp and the town grows from it.
 
+## Survival
+
+`src/Sim/World/SurvivalSystem.cs` (`SurvivalTests`): a match setting for one player, holding a town against growing
+waves of the wild until it falls. Off unless the start screen's **Survival: hold out against the horde** box is ticked
+(or `--survival`). It is set before the match starts (`Simulation.Survival`, the player holding out, -1 off), counts in
+the state hash and is kept in replays and saved games ("survival P" in the log). It is not offered for network matches.
+
+- **Alone**: only the survivor's start gets a town hall and units; the other starts stay empty, and there are no
+  computer rivals. The lairs, herds, city-states and the rest of the map are as usual.
+- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a stone giant (a
+  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a cave wyrm (a boss).
+  After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
+  the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
+  from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
+  can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
+  nothing can walk to gets no wave that time.
+- **The attack**: the wave's monsters (wild, so the Orcs beat and can tame them, and bounties are paid) come out of the
+  wild there and make for the survivor's town hall nearest them, fighting what they meet, and batter it from 10 columns
+  out; with it down, the next of the player's buildings.
+- **Quiet**: a wave is beaten when the last of it is killed or beaten. Its goods (`"reward"`) go into the town hall, and
+  with no other wave out the next comes 75 seconds later (2 minutes after a boss wave). A wave not beaten in 4 minutes
+  does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
+- **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
+  beaten 100 times its number, a boss wave 500 more.
+- **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
+  being built keeps them in) or surrenders; the end panel says how far they got and the score.
+- All numbers are first guesses for playtesting.
+
 ## Start screen, match end and replays
 
 Started without command-line options (or with `--menu`), the game opens on the start screen

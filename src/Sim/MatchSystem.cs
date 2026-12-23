@@ -11,7 +11,8 @@ namespace Rts.Sim;
 /// match with fewer than two players (a sandbox, most tests) never ends. Checked at the end of every tick. With
 /// <see cref="Simulation.Dominion"/> on, a player holding most of the ancient sites long enough wins at once
 /// (<see cref="World.DominionSystem"/>), and so does a player whose great work stands finished long enough
-/// (<see cref="World.AscendancySystem"/>).
+/// (<see cref="World.AscendancySystem"/>). In Survival (<see cref="Simulation.Survival"/>) the one player in the match
+/// holds out until they have no town hall left or surrender, and nobody wins.
 /// </summary>
 public sealed class MatchSystem
 {
@@ -97,7 +98,13 @@ public sealed class MatchSystem
 
     internal void Step()
     {
-        if (Over || _players.Count < 2) return;
+        if (Over) return;
+        if (_sim.Survival >= 0)
+        {
+            StepSurvival();
+            return;
+        }
+        if (_players.Count < 2) return;
         System.Array.Clear(_halls);
         foreach (var b in _sim.Buildings.All)
             if (b.Active && b.Def.Kind == BuildingKind.TownHall && b.Owner >= 0 && b.Owner < _halls.Length) _halls[b.Owner]++;
@@ -117,6 +124,21 @@ public sealed class MatchSystem
         if (left > 1) return;
         Over = true;
         Winner = last;
+        EndTick = _sim.Tick;
+    }
+
+    /// <summary>
+    /// Survival (see <see cref="World.SurvivalSystem"/>): the match ends, won by nobody, once the survivor surrendered or
+    /// has no finished town hall left.
+    /// </summary>
+    private void StepSurvival()
+    {
+        int k = _players.IndexOf(_sim.Survival);
+        if (k < 0) return;
+        if (_outAt[k] < 0 && (_sim.Economy.TownHall(_sim.Survival) != null || _sim.Landfall && _sim.Landings.Camp(_sim.Survival) != null)) return;
+        if (_outAt[k] < 0) _outAt[k] = _sim.Tick;
+        Over = true;
+        Winner = -1;
         EndTick = _sim.Tick;
     }
 
