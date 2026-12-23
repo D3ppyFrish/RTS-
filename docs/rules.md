@@ -2310,11 +2310,13 @@ areas, and Orcs who beat a wolf keep it.
 - **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
   `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
   deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with
-  flayed hides round a skull post (placed after every other lair, so the rest lie where they did). Skinchangers are
-  grey, hairless things that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not
-  force: two keep the hollow, a third joins them every 4 minutes, and at home they go only for those within 4 columns
+  flayed hides round a skull post. Its place is marked at the start, but nothing of it is in the world until minute 23
+  (`MonsterSystem.ComingHollows`), when it comes with its first skinchanger, so the first part of a match plays as it
+  would without it; it never comes if someone has built by its place by then. Skinchangers are grey, hairless things
+  that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not force: more join the
+  first a minute apart, up to three, and at home they go only for those within 4 columns
   (leash 10).
-  - **In disguise** (`raid` and `guise` in its lair): from minute 20, every 6 minutes, one sets out for the nearest
+  - **In disguise** (`raid` and `guise` in its lair): from minute 25, every 6 minutes, one sets out for the nearest
     player's storage looking like one of that player's own **workers**: your colour, a worker's model, a worker's
     panel (`UnitStore.Guise`). Your soldiers, towers, town guard and workers take no notice of it, it fights nobody,
     and your own gates open for it (paths are found as the side it poses as: `UnitMovement.GateSide`). No raid alert is

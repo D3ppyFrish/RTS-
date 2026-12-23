@@ -582,8 +582,14 @@ public sealed partial class MonsterSystem
                 {
                     int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                     if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
-                    // A skin hollow keeps deep in its wood, the biome all round it (MonsterSystem.Skinchangers.cs).
-                    if (def.Guise != null && !DeepIn(x, z, def.Biome!.Value)) continue;
+                    // A skin hollow keeps deep in its wood, the biome all round it, and is only marked now: it comes into
+                    // the world with its first skinchanger (MonsterSystem.Skinchangers.cs).
+                    if (def.Guise != null)
+                    {
+                        if (!DeepIn(x, z, def.Biome!.Value) || _hollows.Exists(h => IntMath.Distance(x, z, h.X, h.Z) < WildGap)) continue;
+                        _hollows.Add((k, x, z, Math.Max(1, (def.Raid?.FirstTicks ?? 0) - (long)def.Pack * def.GrowTicks)));
+                        return true;
+                    }
                     if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
                     // An eyrie goes up on the hilltop: the highest ground round where it would be (MonsterSystem.Flyers.cs).
                     if (def.Perch && !Perch(ref x, ref z, def.Biome!.Value, aim, def.Raid)) continue;
@@ -1156,6 +1162,7 @@ public sealed partial class MonsterSystem
         if (_ambush.Count > 0) _ambush.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i) || (U.Target[i] == 0 && !Submerged(i))));
         // A bandit lying in wait that died or was beaten lies in wait no more.
         if (_waiting.Count > 0) _waiting.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i)));
+        if (_hollows.Count > 0) ComeHome(tick); // skin hollows coming into the world (MonsterSystem.Skinchangers.cs)
         _founded.Clear();
         foreach (var lair in _lairs)
         {

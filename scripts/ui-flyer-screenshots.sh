@@ -2,7 +2,7 @@
 # Scripted-input screenshot test for the players' flyers (data/units.json glider and skyreaver, the flyer role in
 # data/roles.json; flight in UnitMovement.Flight.cs and CombatSystem.Flight.cs). Seed 1234 in test mode: by the west
 # town (Settlers) four archers and two gliders are spawned, and on the grass east of them four of the Orcs' skyreavers.
-# The flyers take wing (player_flying >= 2) and fight, the archers shoot the skyreavers (some fall: player_flyers fewer
+# The flyers take wing (the script waits for two of them aloft, untilaloft, rather than a fixed time) and fight, the archers shoot the skyreavers (some fall: player_flyers fewer
 # than the 6 at the start).
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-flyer-screenshots.sh [OUT_DIR]
@@ -28,7 +28,7 @@ spawn skyreaver 160,404 4 1
 key escape
 key f1
 key f5
-ticks 14
+untilaloft 2 900
 print
 lookflyers 250 12 16
 wait 10

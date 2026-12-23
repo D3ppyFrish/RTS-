@@ -968,8 +968,8 @@
     "attack": "slash", "bleeds": true, "armor": { "torso": 1 },
     "lair": { "lore": "The last skinchanger falls and its borrowed faces slide off it like wet cloth. The hollow under the old tree is hung with skins stretched on bent sticks, a worker's apron, a soldier's cloak, a trader's hat, each kept as carefully as a coat, and heaped in the dark at the back is all it carried off from the towns it walked into, sacks and tools and coin.",
       "pack": 2, "guard": 4, "leash": 10, "reward": { "food": 60, "wood": 40, "gold": 80 }, "biome": "forest", "count": 1, "totem": "skin_hollow",
-      "grow": 240, "growTo": 3,
-      "raid": { "first": 1200, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
+      "grow": 60, "growTo": 3,
+      "raid": { "first": 1500, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
       "guise": { "spot": 4, "watch": 5, "acts": 2, "work": 6, "stall": 60, "spoil": 25, "caught": 20, "town": 30 },
       "prizes": { "orcs": { "relic": "face_of_many" }, "settlers": { "relic": "face_of_many" } } } }
 ]

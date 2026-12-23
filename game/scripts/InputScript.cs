@@ -391,6 +391,16 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilaloft":
+            {
+                // untilaloft [N [FRAMES]]: until N of the players' flyers are up in the air (UnitMovement.Flight.cs).
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && Enumerable.Range(0, sim.Units.Count).Count(i =>
+                    sim.Units.Owner[i] < Rts.Sim.Simulation.WildPlayer && sim.Combat.Aloft(i)) >= want;
+                _untilWhat = $"{want} of the players' flyers aloft";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilmischief":
             {
                 // untilmischief [N [FRAMES]]: until skinchangers have done N acts of mischief (MonsterSystem.Skinchangers.cs).

@@ -69,7 +69,7 @@ public class SkinchangerTests
     public void AGuiseNeedsARaid()
     {
         var files = ContentTests.Files();
-        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 1200, \"every\": 360, \"party\": 1, \"range\": 220, \"carry\": 30, \"give\": 420 },", "");
+        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 1500, \"every\": 360, \"party\": 1, \"range\": 220, \"carry\": 30, \"give\": 420 },", "");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.Contains("a lair that goes in \"guise\" needs a \"raid\""));
     }
@@ -198,7 +198,7 @@ public class SkinchangerTests
         RunUntil(sim, () => barracks.Sabotaged > 0, 150 * Tps, "in through the gate to wreck the barracks");
     }
 
-    /// <summary>The default map has skin hollows deep in the forest, the forest all round each, the same for the same seed.</summary>
+    /// <summary>The default map has skin hollows deep in the forest, the forest all round each, empty at first, the same for the same seed.</summary>
     [Fact]
     public void TheDefaultMapHasSkinHollowsDeepInTheForest()
     {
@@ -212,17 +212,24 @@ public class SkinchangerTests
             return sim;
         }
         var a = Match();
-        var hollows = a.Monsters.Lairs.Where(l => l.Monster.Id == "skinchanger").ToList();
+        // Only marked at first: nothing of a hollow is in the world until its first skinchanger comes home.
+        Assert.DoesNotContain(a.Monsters.Lairs, l => l.Monster.Id == "skinchanger");
+        var hollows = a.Monsters.ComingHollows.ToList();
         Assert.NotEmpty(hollows);
         int d = MonsterSystem.HollowDepth;
-        foreach (var l in hollows)
-        {
-            Assert.NotNull(a.Monsters.TotemOf(l));
-            Assert.Equal(2, l.Pack.Count);
+        foreach (var (x, z, _) in hollows)
             foreach (var (dx, dz) in new[] { (0, 0), (d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d) })
-                Assert.Equal(Biome.Forest, a.Map.BiomeAt(l.X + dx, l.Z + dz));
-        }
+                Assert.Equal(Biome.Forest, a.Map.BiomeAt(x + dx, z + dz));
         var b = Match();
-        Assert.Equal(hollows.Select(l => (l.X, l.Z)), b.Monsters.Lairs.Where(l => l.Monster.Id == "skinchanger").Select(l => (l.X, l.Z)));
+        Assert.Equal(hollows, b.Monsters.ComingHollows);
+        // It comes "pack" times "grow" seconds before the first raid, so the pack is whole by then.
+        var def = a.Content.WildMonsters.First(m => m.Id == "skinchanger").Lair!;
+        long at = def.Raid!.FirstTicks - def.Pack * def.GrowTicks;
+        Assert.All(hollows, h => Assert.Equal(at, h.At));
+        while (b.Tick <= at) b.Step();
+        Assert.Empty(b.Monsters.ComingHollows);
+        var come = b.Monsters.Lairs.Where(l => l.Monster.Id == "skinchanger").ToList();
+        Assert.Equal(hollows.Select(h => (h.X, h.Z)), come.Select(l => (l.X, l.Z)));
+        Assert.All(come, l => { Assert.NotNull(b.Monsters.TotemOf(l)); Assert.Single(l.Pack); });
     }
 }

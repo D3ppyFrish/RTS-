@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Rts.Sim.Economy;
 
 namespace Rts.Sim.Units;
@@ -406,8 +407,48 @@ public sealed partial class MonsterSystem
         if (_raidHome.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, _raidHome.ToArray(), lair.HomeX, lair.HomeZ, lair.HomeY));
     }
 
+    // The skin hollows marked at match setup that are not in the world yet: the wild monster (its index in
+    // ContentDb.WildMonsters), the den's column and the tick it comes with its first skinchanger.
+    private readonly List<(int Monster, int X, int Z, long At)> _hollows = new();
+
+    /// <summary>
+    /// The skin hollows marked at match setup that are not in the world yet: (x, z) the den's column and the tick its first
+    /// skinchanger comes home and the hollow with it. Until then nothing of it is in the world, so a match is played as it
+    /// would be without it (no building, no unit to shift the others' ids).
+    /// </summary>
+    public IEnumerable<(int X, int Z, long At)> ComingHollows => _hollows.Select(h => (h.X, h.Z, h.At));
+
+    // The hollows whose tick has come are placed empty (their totem raised, unless someone has built by it since: then it
+    // never comes) and their first skinchanger comes home at once.
+    private void ComeHome(long tick)
+    {
+        for (int n = 0; n < _hollows.Count; n++)
+        {
+            var (k, x, z, at) = _hollows[n];
+            if (tick < at) continue;
+            _hollows.RemoveAt(n--);
+            if (BuiltBy(x, z) || Place(_sim.Content.WildMonsters[k], x, z, pack: false) is not { } lair) continue;
+            lair.NextBirth = tick;
+        }
+    }
+
+    // True if a building or a town stands within BuildingGap of column (x, z).
+    private bool BuiltBy(int x, int z)
+    {
+        foreach (var b in _sim.Buildings.All)
+            if (b.ColumnDistance(x, z) <= BuildingGap) return true;
+        foreach (var town in _sim.Cities.Towns)
+            if (!town.Deep && town.ColumnDistance(x, z) <= BuildingGap) return true;
+        return false;
+    }
+
     private void HashImpostors(Action<long> mix)
     {
+        if (_hollows.Count > 0)
+        {
+            mix(_hollows.Count);
+            foreach (var (k, x, z, at) in _hollows) { mix(k); mix(x); mix(z); mix(at); }
+        }
         mix(_impostors.Count);
         foreach (var m in _impostors)
         {

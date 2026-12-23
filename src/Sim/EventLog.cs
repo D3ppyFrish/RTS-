@@ -296,24 +296,6 @@ public enum GameEventKind : byte
     /// </summary>
     DrivenUp,
     /// <summary>
-    /// The player saw one of their workers walking in from the wilds that they never trained: a skinchanger in disguise
-    /// (see <c>Units/MonsterSystem.Skinchangers.cs</c>). (x, y, z) is where it was seen, <see cref="GameEvent.Subject"/> the
-    /// lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
-    /// </summary>
-    StrangerSeen,
-    /// <summary>
-    /// Mischief in the player's town by someone who looked like one of their workers (a skinchanger in disguise). (x, y, z)
-    /// is the building, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> the monster's unit type and
-    /// <see cref="GameEvent.Detail"/> what was done (<see cref="Units.MischiefKind"/>).
-    /// </summary>
-    Mischief,
-    /// <summary>
-    /// A skinchanger posing as one of the player's workers was unmasked. (x, y, z) is where, <see cref="GameEvent.Subject"/>
-    /// the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how: 0 watched
-    /// too long by a soldier, 1 caught in the act, 2 struck.
-    /// </summary>
-    Unmasked,
-    /// <summary>
     /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
     /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
     /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
@@ -364,6 +346,24 @@ public enum GameEventKind : byte
     PowerLanded,
     /// <summary>The player's Hour of Legends banner at (x, y, z) was torn down by the enemy.</summary>
     PowerEnded,
+    /// <summary>
+    /// The player saw one of their workers walking in from the wilds that they never trained: a skinchanger in disguise
+    /// (see <c>Units/MonsterSystem.Skinchangers.cs</c>). (x, y, z) is where it was seen, <see cref="GameEvent.Subject"/> the
+    /// lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    StrangerSeen,
+    /// <summary>
+    /// Mischief in the player's town by someone who looked like one of their workers (a skinchanger in disguise). (x, y, z)
+    /// is the building, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> what was done (<see cref="Units.MischiefKind"/>).
+    /// </summary>
+    Mischief,
+    /// <summary>
+    /// A skinchanger posing as one of the player's workers was unmasked. (x, y, z) is where, <see cref="GameEvent.Subject"/>
+    /// the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how: 0 watched
+    /// too long by a soldier, 1 caught in the act, 2 struck.
+    /// </summary>
+    Unmasked,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
