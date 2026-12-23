@@ -3,6 +3,7 @@ using Godot;
 using Rts.Sim;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
+using Rts.Sim.Units;
 
 namespace Rts.Game;
 
@@ -344,6 +345,8 @@ public partial class Alerts : VBoxContainer
             GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
             GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),
             GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
+            GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
+                $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
