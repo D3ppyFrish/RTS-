@@ -855,12 +855,12 @@
   // is the troops his warband is ready for.
   { "id": "warlord", "name": "Warlord", "role": "monster",
     "description": "A raider chief in black iron and a red cloak, with a horned helm, a great cleaver and a war banner on his back, who keeps a war camp out in the grassland. He gathers a warband, picks a rival and hunts them. Beat him and he runs for his camp, and comes back with more raiders trained against whatever beat him. Catch him before he gets home, or knock his camp down so he has nowhere to run, and kill him for a bounty that grows each time he got away.",
-    "speed": 5.5, "hp": 1100, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
+    "speed": 5.5, "hp": 800, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
     "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "fear": 6,
     "lair": { "lore": "The warlord goes down at last, and his banner with him. His war camp is a ring of hide tents round a fire, and in the biggest of them is everything his warband took: coin, iron, and the trophies of every fight he ran from. His war-crown rolls in the dust where he fell.",
       "pack": 1, "guard": 12, "leash": 18, "reward": { "gold": 300, "iron": 120, "food": 150 }, "biome": "grassland", "count": 1,
       "totem": "war_camp",
-      "warlord": { "first": 600, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
+      "warlord": { "first": 1200, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
         "give": 300, "prepared": 35, "hardened": 10, "bounty": 50, "relic": "warlord_crown",
         "recruits": { "axe": "marauder", "shield": "marauder_shield", "pike": "marauder_pike", "bow": "marauder_bow" },
         "chiefs": [

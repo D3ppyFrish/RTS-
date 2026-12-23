@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -668,6 +669,7 @@ public sealed partial class AiPlayer
                 EndWave();
             }
             RecallJoint(sim, hall, true, issue); // a joint attack still near home comes back too (AiPlayer.Joint.cs)
+            if (u.Owner[threat] < Simulation.WildPlayer) Say(sim, LeaderMoment.Defend, issue);
             var free = Unordered(sim, home, tx, tz);
             if (free.Count > 0) issue(new AttackMoveCommand(Player, free.ToArray(), tx, tz));
             if (Skilled) Micro(sim, home, issue);
@@ -710,12 +712,16 @@ public sealed partial class AiPlayer
         // A wave sets out when it is big enough, or clearly stronger than the enemy army it knows of.
         home.RemoveAll(_mending.Contains);
         var enemyHall = EnemyHall(sim, hx, hz);
+        // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
+        bool opening = enemyHall is { } oh && Opening(sim, oh.X, oh.Z, oh.Owner);
         int size = Math.Min(BiggestWave, FirstWave + WaveGrowth * _waves);
         if (sim.Tick >= LateTicks) size = Math.Max(FirstWave / 2, size / 2);
-        int guard = Math.Max(LeastGuard, home.Count * GuardPercent / 100);
+        int baseSize = Math.Max(LeastWave, size);
+        size = Math.Max(LeastWave, size + WaveShift(opening)); // its leader's temperament
+        int guard = Math.Max(LeastGuard, home.Count * Math.Max(0, GuardPercent + GuardShift) / 100);
         int ready = home.Count - guard;
         var goal = enemyHall is { } eh ? (eh.AX, eh.AZ) : SearchGoal(sim, hx, hz, hx, hz);
-        if (goal is var (ex, ez) && sim.Tick >= SmartFirstWaveTicks && ready > 0)
+        if (goal is var (ex, ez) && sim.Tick >= FirstWaveAt && ready > 0)
         {
             home.Sort((a, b) =>
             {
@@ -728,11 +734,14 @@ public sealed partial class AiPlayer
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), theirs = EnemyPower(enemyHall?.Owner ?? -1);
             bool fresh = enemyHall != null && sim.Tick - _hallSeen <= SpotMemoryTicks;
-            if (((ready >= size && mine * 4 >= theirs * 3) || (ready >= LeastWave && fresh && mine > 2 * theirs))
+            // A schemer done waiting for an opening goes at the size its level asks (AiPlayer.Leader.cs).
+            if (OutOfPatience(sim, opening, ready >= baseSize && mine * 4 >= theirs * 3)) size = baseSize;
+            if (((ready >= size && (mine * 4 >= theirs * 3 || opening && mine * 2 >= theirs)) || (ready >= LeastWave && fresh && mine > 2 * theirs))
                 && !(Skilled && MudHolds(sim, mine, theirs)))
             {
                 // Normal splits a big wave into a joint attack (AiPlayer.Joint.cs); otherwise it goes as one.
                 if (!LaunchJoint(sim, wave, enemyHall?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
+                WaveSent();
                 return;
             }
         }
@@ -844,6 +853,7 @@ public sealed partial class AiPlayer
         _waveBest = int.MaxValue;
         _waves++;
         var (ex, ez) = goal;
+        Say(sim, LeaderMoment.Attack, issue);
         GazeAt(sim, ex, ez, issue); // the crystal lens shows where it is going
         var (cx, cz) = Centroid(sim, _wave);
         var w = sim.World;
@@ -1260,7 +1270,7 @@ public sealed partial class AiPlayer
         if (!Skilled) return;
         long tick = sim.Tick;
         if (tick >= ExpandTicks) Expand(sim, hall, issue);
-        if (!_walled && tick >= WallTicks && Style(sim) == Content.AiStyle.Balanced) Wall(sim, hall, issue);
+        if (!_walled && tick >= WallTicks && WallsTown(sim)) Wall(sim, hall, issue);
         else if (_walled && tick >= _wallUpgradeAt)
         {
             _wallUpgradeAt = tick + WallUpgradeTicks;

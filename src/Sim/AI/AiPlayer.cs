@@ -165,6 +165,7 @@ public sealed partial class AiPlayer
     };
 
     private readonly DeterministicRandom _rng;
+    private readonly ulong _seed;
     private bool _started;
     // The wave out (unit ids), what it is after (a building id, or a lair id for the opening raid), and how big it set out.
     private readonly List<int> _wave = new();
@@ -192,10 +193,16 @@ public sealed partial class AiPlayer
     private readonly Dictionary<int, long> _rallied = new();
     private readonly List<int> _scratch = new();
 
-    public AiPlayer(int player, ulong seed, AiLevel level = AiLevel.Classic)
+    /// <param name="leader">
+    /// Its leader's id (see <c>AiPlayer.Leader.cs</c>, <c>data/leaders.json</c>), <see cref="AnyLeader"/> for one by chance,
+    /// or null for none (it plays as its level always has, and says nothing). Classic never has one.
+    /// </param>
+    public AiPlayer(int player, ulong seed, AiLevel level = AiLevel.Classic, string? leader = null)
     {
         Player = player;
         Level = level;
+        _seed = seed;
+        _leaderWanted = leader;
         _rng = new DeterministicRandom(seed ^ 0xA1u ^ (ulong)(player + 1) * 0x9E3779B97F4A7C15UL);
     }
 
@@ -253,8 +260,10 @@ public sealed partial class AiPlayer
         {
             AnswerTruces(sim, issue);
             AnswerDeals(sim, issue);
+            LeaderStep(sim, issue); // its leader's greeting, and what it says of town halls won and lost
         }
         if (Smart && (sim.Tick + Player * 11) % TradeTicks == 0) Trade(sim, hall, issue);
+        StartLeader(sim, issue); // its leader, once (AiPlayer.Leader.cs)
         if (!_started)
         {
             _started = true;
@@ -985,6 +994,7 @@ public sealed partial class AiPlayer
         }
         if (_wave.Count * 100 < _waveSize * RetreatPercent)
         {
+            Say(sim, LeaderMoment.Beaten, issue);
             var (rx, rz) = RallyAt(sim, hall, Spot(EnemyHall(sim, hx, hz)));
             issue(new MoveCommand(Player, _wave.ToArray(), rx, rz));
             EndWave();

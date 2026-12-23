@@ -209,6 +209,8 @@ select start_rival3_faction Fey
 wait 2
 print
 shot $OUT/ui-start-rivals.png
+showui start_button
+wait 2
 clickui start_button
 waitmatch
 wait 10
