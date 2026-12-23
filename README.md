@@ -269,7 +269,12 @@ back to watch (`ReplayPlayback`, `game/scripts/ReplayBar.cs`; `scripts/ui-replay
 
 `--profile` with `--ai` prints, every five game minutes and at the end, where the time went: the
 simulation's systems one by one (`Simulation.Timings`), the computer players' thinking, and how many
-path nodes were searched. For example, the large map with everything on:
+path nodes were searched. Each computer player's thinking is timed by part too (`AiTimings`, set on
+`AiPlayer.Timings`; timing changes nothing in the match): every five minutes its slowest single think and the
+part, and the part within it, that took most of it (`p3 46.7 (economy, shipyard 23.4)`), and at the end every
+part's time in all and slowest once (a part after a colon, `economy: bridges`, is within the one before it). A
+stutter in a match is usually one slow think; to see inside a part, sample the match runner with `dotnet-trace`
+(`--profile dotnet-sampled-thread-time --format Speedscope`). For example, the large map with everything on:
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --world=1024x128x1024 \

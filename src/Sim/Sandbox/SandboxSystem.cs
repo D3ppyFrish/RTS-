@@ -203,6 +203,8 @@ public sealed class SandboxSystem
         if (def.Lair.Barrow != null) _sim.Monsters.RouseBarrow(lair);
         // A necromancer placed in test mode looks for a battlefield at once (see MonsterSystem.Necromancers.cs).
         if (def.Lair.Necro != null) _sim.Monsters.RouseNecromancer(lair);
+        // A warlord placed in test mode has his whole warband and sets out at once (see MonsterSystem.Warlord.cs).
+        if (def.Lair.Warlord != null) _sim.Monsters.RouseWarlord(lair);
     }
 
     private void Blood(SandboxBloodCommand c)

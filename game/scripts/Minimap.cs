@@ -223,6 +223,17 @@ public partial class Minimap : PanelContainer
             view.DrawRect(new Rect2(at - new Vector2(1.5f, 1.5f), new Vector2(3f, 3f)), colour);
             _unitsShown++;
         }
+        // Each warlord in sight, as a red diamond ringed in black, so he stands out from his warband (MonsterSystem.Warlord.cs).
+        foreach (var camp in _sim.Monsters.Warlords)
+        {
+            if (camp.Cleared || camp.Pack.Count == 0) continue;
+            int i = u.IndexOf(camp.Pack[0]);
+            if (i < 0 || !fog.Shows(i)) continue;
+            var at = ToMap(u.X[i].ToFloat(), u.Z[i].ToFloat());
+            var diamond = new[] { at + new Vector2(0, -5), at + new Vector2(5, 0), at + new Vector2(0, 5), at + new Vector2(-5, 0), at + new Vector2(0, -5) };
+            view.DrawColoredPolygon(diamond[..4], new Color(0.9f, 0.15f, 0.1f));
+            view.DrawPolyline(diamond, Colors.Black, 1.5f);
+        }
 
         foreach (var (x, z, colour, age) in _alerts.Recent(PingSeconds))
         {

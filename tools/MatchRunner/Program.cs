@@ -145,6 +145,7 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
 long[]? lastTimings = null;
 long profileWall = 0, profileStart = 0, lastExpansions = 0;
 Simulation? profiled = null;
+IReadOnlyList<AiPlayer> profiledAis = Array.Empty<AiPlayer>();
 // --standings: the match as it last stood.
 Simulation? watched = null;
 (int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
@@ -179,8 +180,17 @@ void Standings(Simulation sim)
 void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
 {
     long now = Stopwatch.GetTimestamp();
-    if (sim.Timings == null) { sim.Timings = new long[Simulation.StepNames.Length]; profileStart = now; profiled = sim; return; }
+    if (sim.Timings == null)
+    {
+        sim.Timings = new long[Simulation.StepNames.Length];
+        profileStart = now;
+        profiled = sim;
+        foreach (var ai in players) ai.Timings = new AiTimings();
+        profiledAis = players;
+        return;
+    }
     if (!end && sim.Tick % (5 * 60 * Simulation.TicksPerSecond) != 0) return;
+    AiThinking(end);
     long wall = now - profileStart;
     long[] t = sim.Timings;
     if (end) { lastTimings = null; profileWall = 0; lastExpansions = 0; }
@@ -209,6 +219,37 @@ void Profile(Simulation sim, IReadOnlyList<AiPlayer> players, bool end = false)
     }
     profileWall = wall;
     lastTimings = (long[])t.Clone();
+}
+// --profile with --ai: each computer player's slowest think in the span (and the part that took most of it); at the
+// end, its thinking by part (AiTimings).
+void AiThinking(bool end)
+{
+    double Ms(long x) => x * 1000.0 / Stopwatch.Frequency;
+    if (!end)
+    {
+        var slow = new List<string>();
+        foreach (var ai in profiledAis)
+        {
+            var t = ai.Timings!;
+            string sub = t.SlowestSub.Length > 0 ? string.Create(ci, $", {t.SlowestSub[(t.SlowestSub.IndexOf(':') + 2)..]} {Ms(t.SlowestSubTicks):F1}") : "";
+            slow.Add(string.Create(ci, $"p{ai.Player} {Ms(t.Slowest):F1} ({t.SlowestPart}{sub})"));
+            t.ClearSlowest();
+        }
+        Console.WriteLine("  slowest think (ms): " + string.Join(", ", slow));
+        return;
+    }
+    var parts = new SortedDictionary<string, (long Total, long Slowest)>();
+    long all = 0;
+    foreach (var ai in profiledAis)
+    {
+        all += ai.Timings!.Total;
+        foreach (var (k, v) in ai.Timings.Parts)
+            parts[k] = parts.TryGetValue(k, out var p) ? (p.Total + v.Total, Math.Max(p.Slowest, v.Slowest)) : v;
+    }
+    var order = new List<KeyValuePair<string, (long Total, long Slowest)>>(parts);
+    order.Sort((a, b) => b.Value.Total.CompareTo(a.Value.Total));
+    Console.WriteLine(string.Create(ci, $"  computer players' thinking {Ms(all):F0} ms, by part (in all / slowest once; a part after a colon is within the one before it):"));
+    foreach (var (k, v) in order) Console.WriteLine(string.Create(ci, $"    {k,-28} {Ms(v.Total),8:F0} / {Ms(v.Slowest),6:F1}"));
 }
 // --profile on a replay: per game minute, the wall time of the ticks, the slowest tick, units alive, by system.
 long replaySum = 0, replaySlowest = 0, replayTick = 0;

@@ -128,7 +128,9 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[0]}" own)" -eq 24 ] && [ "$(field "${UI[0]}" wild)" -ge 12 ] && [ "$(field "${UI[0]}" lairs)" -ge 3 ] \
   || fail "the Orcs' starting units are not selected, or the three packs are not there: ${UI[0]}"
 # The Orcs beat the whole pack: the four wolves are theirs, waiting, the lair is cleared and pays nothing.
-[ "$(field "${UI[1]}" beaten)" -eq 4 ] && [ "$(field "${UI[1]}" wild)" -eq $(( $(field "${UI[0]}" wild) - 4 )) ] \
+# The warlord's warband grows at his war camp meanwhile (MonsterSystem.Warlord.cs), so his recruits are left out of the count.
+[ "$(field "${UI[1]}" beaten)" -eq 4 ] \
+  && [ $(( $(field "${UI[1]}" wild) - $(field "${UI[1]}" warband) )) -eq $(( $(field "${UI[0]}" wild) - $(field "${UI[0]}" warband) - 4 )) ] \
   && [ "$(field "${UI[1]}" lairs)" -eq $(( $(field "${UI[0]}" lairs) - 1 )) ] \
   && [ "$(field "${UI[1]}" food)" -eq "$(field "${UI[0]}" food)" ] || fail "the Orcs did not beat the pack: ${UI[1]}"
 [[ ",$(field "${UI[1]}" alert_kinds)," == *,LairCleared,* ]] || fail "no alert for the lair the Orcs cleared: ${UI[1]}"
@@ -143,7 +145,7 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[7]}" den_buildings)" -eq 1 ] || fail "the wolf lodge was not built: ${UI[7]}"
 # The Settlers kill the pack instead and get the lair's reward: 150 food and 20 iron.
 [ "$(field "${UI[8]}" own)" -eq 24 ] && [ "$(field "${UI[8]}" lairs)" -eq "$(field "${UI[0]}" lairs)" ] || fail "the Settlers' starting units are not selected: ${UI[8]}"
-[ "$(field "${UI[9]}" lairs)" -eq $(( $(field "${UI[8]}" lairs) - 1 )) ] && [ "$(field "${UI[9]}" wild)" -eq $(( $(field "${UI[8]}" wild) - 4 )) ] \
+[ "$(field "${UI[9]}" lairs)" -eq $(( $(field "${UI[8]}" lairs) - 1 )) ] && [ $(( $(field "${UI[9]}" wild) - $(field "${UI[9]}" warband) )) -eq $(( $(field "${UI[8]}" wild) - $(field "${UI[8]}" warband) - 4 )) ] \
   && [ "$(field "${UI[9]}" beaten)" -eq 0 ] \
   && [ "$(field "${UI[9]}" food)" -eq $(( $(field "${UI[8]}" food) + 150 )) ] && [ "$(field "${UI[9]}" iron)" -eq $(( $(field "${UI[8]}" iron) + 20 )) ] \
   || fail "the Settlers did not clear the lair for its reward: ${UI[9]}"
