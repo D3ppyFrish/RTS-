@@ -62,6 +62,15 @@ public sealed partial class AiPlayer
     /// <summary>The army (id) feinting for its joint attack, or 0.</summary>
     public int FeintArmy => _feint;
 
+    /// <summary>
+    /// A town with walls, gates or towers it knows of within this many columns of the building it goes for is attacked by
+    /// one wave, which brings its whole siege (ladders, tunnels, climbers, bombard ships) to one breach.
+    /// </summary>
+    public const int WalledReach = 40;
+
+    /// <summary>Whether it attacks this way at all (on by default; off to play the one-wave attacks alone, as before).</summary>
+    public bool JointAttacks { get; set; } = true;
+
     /// <summary>True while a joint attack of its is out (or its armies are being formed).</summary>
     public bool JointOut => _joint.Count > 0 || _feint != 0 || _forming.Count > 0;
 
@@ -95,7 +104,7 @@ public sealed partial class AiPlayer
     private bool LaunchJoint(Simulation sim, List<int> wave, int building, Action<Command> issue)
     {
         var (armies, feint) = JointPlan(Level, wave.Count);
-        if (armies == 0 || building == 0 || Target(sim, building) is not { } foe) return false;
+        if (!JointAttacks || armies == 0 || building == 0 || Target(sim, building) is not { } foe || Walled(foe.X, foe.Z)) return false;
         var u = sim.Units;
         var (cx, cz) = Centroid(sim, wave);
         // Across the water, or a long way round by land: the wave goes as one, by ship (AiPlayer.Ships.cs).
@@ -140,6 +149,15 @@ public sealed partial class AiPlayer
         Note(sim, $"splits its wave of {wave.Count} into a joint attack of {armies} armies" + (feint ? $" and a feint of {feinters!.Count}" : "")
             + $" on their {foe.Kind} at {foe.X},{foe.Z}");
         return true;
+    }
+
+    /// <summary>True if it knows of a rival wall, gate or tower within <see cref="WalledReach"/> columns of column (x, z).</summary>
+    private bool Walled(int x, int z)
+    {
+        foreach (var k in _known.Values)
+            if (k.Kind is BuildingKind.Wall or BuildingKind.Gate or BuildingKind.Tower && Rival(k.Owner)
+                && Dist2(k.X, k.Z, x, z) <= (long)WalledReach * WalledReach) return true;
+        return false;
     }
 
     /// <summary>
