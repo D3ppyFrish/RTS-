@@ -847,6 +847,7 @@ public partial class Main : Node3D
         if (!(_args.TryGetValue("canopy", out var canopyArg) && canopyArg == "off"))
             _canopy = new CanopyMask(_sim, _fog, _slice);
         _control = new PlayerControl();
+        _combatRenderer.Control = _control; // the power's ring under the mouse (CombatRenderer.Powers.cs)
         _match.AddChild(_control);
         _control.Init(_sim, _rig, _clock, _slice, _selectionRenderer, _fog);
         UiStyle.UseFor(_sim.Economy.Faction(PlayerControl.LocalPlayer));

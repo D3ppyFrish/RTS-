@@ -299,6 +299,19 @@ public enum GameEventKind : byte
     MissionForce,
     /// <summary>Story missions: the mission is lost (<see cref="GameEvent.Def"/> is the <see cref="World.MissionLoss"/>).</summary>
     MissionLost,
+    /// <summary>
+    /// A faction's power is coming down at (x, y, z) (<see cref="Units.PowerSystem"/>): <see cref="GameEvent.Subject"/> is the
+    /// player who called it (the player told may be that one), <see cref="GameEvent.Def"/> its <see cref="Content.PowerKind"/>,
+    /// <see cref="GameEvent.Detail"/> the ticks before it lands.
+    /// </summary>
+    PowerComing,
+    /// <summary>
+    /// The player's power landed at (x, y, z): <see cref="GameEvent.Def"/> its kind, <see cref="GameEvent.Detail"/> what it
+    /// did (see <see cref="Units.PowerSystem.Call.Count"/>), or -1 if it found nothing to work on and its charge came back.
+    /// </summary>
+    PowerLanded,
+    /// <summary>The player's Hour of Legends banner at (x, y, z) was torn down by the enemy.</summary>
+    PowerEnded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -485,6 +498,15 @@ public sealed partial class EventLog
 
     /// <summary>The building type a <see cref="GameEventKind.ResearchRecommended"/> event's tech leads to, or -1.</summary>
     public static int AdviceBuilding(GameEvent e) => e.Detail <= -2 ? -2 - e.Detail : -1;
+
+    internal void PowerComing(int player, int caller, int x, int y, int z, Content.PowerKind kind, int ticks) =>
+        Add(player, GameEventKind.PowerComing, x, y, z, caller, (int)kind, ticks);
+
+    internal void PowerLanded(int player, int x, int y, int z, Content.PowerKind kind, int count, bool did) =>
+        Add(player, GameEventKind.PowerLanded, x, y, z, player, (int)kind, did ? count : -1);
+
+    internal void PowerEnded(int player, int x, int y, int z, Content.PowerKind kind) =>
+        Add(player, GameEventKind.PowerEnded, x, y, z, player, (int)kind);
 
     internal void TechDiscovered(int player, int tech) =>
         Add(player, GameEventKind.TechDiscovered, -1, -1, -1, 0, tech);

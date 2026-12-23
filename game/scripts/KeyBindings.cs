@@ -186,6 +186,8 @@ public static class KeyBindings
             new("stampede", Powers, "Stampede", Ctrl(Key.S)),
             new("gaze", Powers, "Gaze", Ctrl(Key.G)),
             new("shadow_step", Powers, "Shadow step", Ctrl(Key.H)),
+            new("faction_power", Powers, "Faction power", Ctrl(Key.A)),
+            new("faction_power_auto", Powers, "Faction power auto-cast", CtrlShift(Key.A)),
             new("darkness", Powers, "Blinding dark", Ctrl(Key.T)),
             new("curse", Powers, "Curse of ruin", Ctrl(Key.R)),
             new("slumber", Powers, "Enchanted sleep", Ctrl(Key.Q)),

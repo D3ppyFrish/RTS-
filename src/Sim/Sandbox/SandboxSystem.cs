@@ -252,6 +252,13 @@ public sealed class SandboxSystem
     private void Tech(SandboxTechCommand c)
     {
         if (!ValidOwner(c.Owner)) return;
+        if (c.Tech == "power")
+        {
+            // The player's faction power charged, and every power awake at once (Units/PowerSystem.cs).
+            _sim.Powers.WakeTicks = 0;
+            _sim.Powers.Fill(c.Owner);
+            return;
+        }
         foreach (var t in _sim.Content.Techs)
             if (c.Tech == "all" || t.Id == c.Tech) _sim.Economy.Grant(c.Owner, t);
     }

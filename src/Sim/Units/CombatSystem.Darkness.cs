@@ -38,8 +38,21 @@ public enum DarkResult
 /// </summary>
 public sealed partial class CombatSystem
 {
-    /// <summary>A pall of darkness: whose it is, its middle (a column and level), the ticks it has left, and when it was cast.</summary>
-    public readonly record struct DarkPall(int Owner, int X, int Y, int Z, int Left, long Cast);
+    /// <summary>
+    /// A pall of darkness: whose it is, its middle (a column and level), the ticks it has left, and when it was cast; and the
+    /// columns it reaches if not the usual (<see cref="DarknessRules.Radius"/>; Clan Kage's Night of Blades is wider).
+    /// </summary>
+    public readonly record struct DarkPall(int Owner, int X, int Y, int Z, int Left, long Cast, int Radius = 0);
+
+    /// <summary>The columns pall p reaches.</summary>
+    public int RadiusOf(in DarkPall p) => p.Radius > 0 ? p.Radius : Rules.Darkness.Radius;
+
+    /// <summary>Hangs a pall of darkness of <paramref name="owner"/>'s over (x, y, z) for the ticks, reaching the radius (Night of Blades, <see cref="PowerSystem"/>).</summary>
+    internal void HangPall(int owner, int x, int y, int z, int ticks, int radius)
+    {
+        _palls.Add(new DarkPall(owner, x, y, z, Math.Max(1, ticks), _sim.Tick, radius));
+        PallsCast++;
+    }
 
     // The palls hanging now, in the order they were cast.
     private readonly List<DarkPall> _palls = new();
@@ -96,7 +109,7 @@ public sealed partial class CombatSystem
     {
         var rules = Rules.Darkness;
         if (Math.Abs(y - p.Y) > rules.Height) return false;
-        Fix64 r = Fix64.FromInt(rules.Radius);
+        Fix64 r = Fix64.FromInt(RadiusOf(p));
         Fix64 dx = x - (Fix64.FromInt(p.X) + Fix64.Half), dz = z - (Fix64.FromInt(p.Z) + Fix64.Half);
         if (Fix64.Abs(dx) > r || Fix64.Abs(dz) > r) return false;
         return dx * dx + dz * dz <= r * r;
@@ -182,6 +195,7 @@ public sealed partial class CombatSystem
         foreach (var p in _palls)
         {
             mix(p.Owner); mix(p.X); mix(p.Y); mix(p.Z); mix(p.Left); mix(p.Cast);
+            if (p.Radius > 0) mix(p.Radius);
         }
         mix(PallsCast);
     }
