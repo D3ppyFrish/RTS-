@@ -133,7 +133,7 @@ public sealed partial class AiPlayer
     private int WaveShift(bool opening) => Temperament switch
     {
         Temperament.Raider => -4,
-        Temperament.Builder => 2,
+        Temperament.Builder => 0,
         Temperament.Schemer => opening ? -4 : 4,
         _ => 0,
     };
@@ -145,7 +145,7 @@ public sealed partial class AiPlayer
     private int EdgePercent(bool opening) => Temperament switch
     {
         Temperament.Raider => 135,
-        Temperament.Builder => 158,
+        Temperament.Builder => HardEdgePercent,
         Temperament.Schemer => opening ? 120 : 175,
         _ => HardEdgePercent,
     };
@@ -173,9 +173,7 @@ public sealed partial class AiPlayer
     private bool WallsTown(Simulation sim) => Style(sim) == AiStyle.Balanced || Temperament == Temperament.Builder;
 
     /// <summary>Ticks into the match before it goes for a great work of its own (Normal and Hard; a builder sooner).</summary>
-    private int AscendAt => Temperament == Temperament.Builder
-        ? (Hard ? 15 : 18) * 60 * Tps
-        : Hard ? HardAscendTicks : AscendTicks;
+    private int AscendAt => Hard ? HardAscendTicks : AscendTicks;
 
     /// <summary>
     /// A schemer's opening at the enemy town at (x, z) of <paramref name="owner"/> (-1: any rival): most of their army was

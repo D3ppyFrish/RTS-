@@ -3,8 +3,8 @@
 // each rival while there are enough). The temperament is how it plays:
 //   steady    as its level always has; its armies' battle plans picked by the enemy alone
 //   raider    harasses early: earlier, smaller waves, foray parties from early on, aggressive armies
-//   builder   turtles: walls its town whatever its faction, keeps a bigger guard, goes for its great work early,
-//             attacks late and big, armies that hold the line
+//   builder   turtles: walls its town whatever its faction, keeps a bigger guard,
+//             attacks and forays later, armies that hold the line
 //   schemer   waits for the enemy army to be seen away from the town it means to hit, then strikes with less; feints
 //             sooner; cautious armies that run the broken down
 // No temperament gives a leader anything its level does not have. Lines are what it says to its rivals, as alerts, at
@@ -28,7 +28,7 @@
   },
   {
     "id": "maudrin", "name": "Old Maudrin", "title": "Keeper of the Stone Gate", "temperament": "builder",
-    "description": "Walls in and builds up: a guarded town, an early great work, one late and heavy blow.",
+    "description": "Walls in and builds up: a walled, well-guarded town and armies that hold their ground.",
     "lines": {
       "greeting": [ "Build what you like. Mine will still be standing after.", "Stone first. Then we talk." ],
       "attack": [ "The walls are done. Now the hammer.", "We march, slow and sure, like the mountain." ],

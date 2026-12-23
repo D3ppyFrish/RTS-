@@ -968,7 +968,7 @@ public partial class StartScreen : CanvasLayer
             if (def.Id == _rivals[k].Leader) leader.Select(l + 1);
         }
         if (_rivals[k].Leader == AiPlayer.AnyLeader) leader.Select(0);
-        leader.TooltipText = "Who leads this rival, and so how it plays: a raider harasses early, a builder walls in and goes for its great work, " +
+        leader.TooltipText = "Who leads this rival, and so how it plays: a raider harasses early, a builder walls in and holds its ground, " +
             "a schemer strikes where your army is not, a steady leader plays a straight game. Its leader also speaks to you through your alerts.";
         leader.Disabled = !_computer.ButtonPressed || _rivals[k].Level == AiLevel.Classic;
         leader.ItemSelected += l =>

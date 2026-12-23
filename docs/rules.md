@@ -4851,9 +4851,9 @@ level, not how well:
 - **Raider** (Vessa Quickbrand, Korrak Ashmane): its first wave sets off at 4 minutes instead of 5, waves go 4 soldiers
   smaller, Hard's attacks at 135% of the enemy's seen strength instead of 150% (and with 10 soldiers, not 12), a 5% smaller
   home guard, and Hard's first foray at 6 minutes instead of 10, again every minute.
-- **Builder** (Old Maudrin, Talia Greywall): first wave at 5 and a half minutes, waves 2 bigger, Hard attacking only at
-  158%, a 5% bigger home guard, a wall round the town whatever the faction's style, forays later (12 minutes), and its great work
-  started at 15 minutes on Hard and 18 on Normal.
+- **Builder** (Old Maudrin, Talia Greywall): a wall round the town whatever the faction's style (so the Orcs wall up too),
+  a 5% bigger home guard, its first wave at 5 and a half minutes and Hard's forays later (12 minutes), and its armies
+  holding the line.
 - **Schemer** (Sel Varrow, Ilsabet Thorne): waits for an opening, a rival with at least half its seen strength seen away
   from home (beyond 48 columns of the town hall it means to hit) in the last minute and at most 30% near it: then it goes
   with 4 fewer, at 120%
