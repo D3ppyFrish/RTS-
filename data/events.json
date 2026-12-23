@@ -10,7 +10,8 @@
 //       radius: the crater's reach (columns); damage: hit points lost by everyone in it; lode: blocks of gold, crystal
 //       and iron_ore left in the crater's floor, the first listed nearest the middle. It is over once the lode is dug
 //       out, or when its time is up (the ore left stays).
-//     migration: a herd crosses the land from one edge to the other through the middle; each beast killed pays its
+//     migration: a herd crosses the land from one edge to the other through the middle, coming on in bands of 4 every
+//       12 seconds; each beast killed pays its
 //       bounty; hurt one and the beasts near it turn on whoever did. Those that reach the far edge leave, and any left
 //       when its time is up go with them.
 //       beast: the unit (a monster with a bounty and no lair); count: how many

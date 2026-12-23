@@ -50,6 +50,8 @@ public sealed class WorldEvent
     public bool Landed { get; internal set; }
     /// <summary>A starfall: the lode's blocks still in the ground; a migration: the herd still on the land; a fair: lots left.</summary>
     public int Left { get; internal set; }
+    /// <summary>A migration: beasts come onto the land so far (they come in bands, see <see cref="WorldEventSystem.BandSize"/>).</summary>
+    public int Came { get; internal set; }
     /// <summary>A migration: beasts killed or beaten.</summary>
     public int Hunted { get; internal set; }
     /// <summary>A fair: lots left of each offer.</summary>
@@ -127,6 +129,9 @@ public sealed class WorldEventSystem
     public const int AngryTicks = 8 * Tps;
     /// <summary>Columns round a hurt beast that the herd turns with it.</summary>
     public const int AngryReach = 10;
+    /// <summary>A migration's herd comes onto the land in bands of this many, one every <see cref="BandTicks"/>.</summary>
+    public const int BandSize = 4;
+    public const int BandTicks = 12 * Tps;
     /// <summary>Columns from a waypoint that a beast has reached it.</summary>
     public const int ArriveReach = 6;
     /// <summary>Nearest a spot comes to anyone's building or town (columns).</summary>
@@ -179,7 +184,7 @@ public sealed class WorldEventSystem
         foreach (var e in _past)
         {
             Mix(e.Def.Index); Mix(e.Tick); Mix(e.StartsAt); Mix(e.EndsAt); Mix(e.EndedAt); Mix((int)e.Phase);
-            Mix(e.X); Mix(e.Z); Mix(e.Left); Mix(e.Hunted); Mix(e.Landed ? 1 : 0);
+            Mix(e.X); Mix(e.Z); Mix(e.Left); Mix(e.Hunted); Mix(e.Came); Mix(e.Landed ? 1 : 0);
             foreach (int s in e.Stock) Mix(s);
             foreach (int id in e.HerdIds) Mix(id);
             foreach (long a in e.HerdAngry) Mix(a);
@@ -270,7 +275,7 @@ public sealed class WorldEventSystem
         switch (e.Def.Kind)
         {
             case WorldEventKind.Starfall: Land(e); break;
-            case WorldEventKind.Migration: Spawn(e); break;
+            case WorldEventKind.Migration: break; // its first band comes this tick (see StepHerd)
             case WorldEventKind.Fair: e.Left = Sum(e.Stock); break;
         }
         foreach (int p in Players()) _sim.Events.WorldEvent(p, GameEventKind.WorldEventBegan, e);
@@ -290,7 +295,7 @@ public sealed class WorldEventSystem
     private static bool Done(WorldEvent e) => e.Def.Kind switch
     {
         WorldEventKind.Starfall => e.Landed && e.Left == 0,
-        WorldEventKind.Migration => e.HerdIds.Count == 0,
+        WorldEventKind.Migration => e.HerdIds.Count == 0 && e.Came >= e.Def.Count,
         WorldEventKind.Fair => Sum(e.Stock) == 0,
         _ => false,
     };
@@ -534,15 +539,19 @@ public sealed class WorldEventSystem
         return null;
     }
 
-    /// <summary>The herd comes in at its edge, in a loose bunch, holding its ground (it walks on until hurt).</summary>
+    /// <summary>
+    /// The next band of the herd comes in at its edge, in a loose bunch, holding its ground (it walks on until hurt).
+    /// </summary>
     private void Spawn(WorldEvent e)
     {
         var w = _sim.World;
         var beast = e.Def.Beast!;
-        int n = e.Def.Count;
-        for (int r = 0; r <= 6 && e.HerdIds.Count < n; r++)
-        for (int dz = -r; dz <= r && e.HerdIds.Count < n; dz++)
-        for (int dx = -r; dx <= r && e.HerdIds.Count < n; dx++)
+        int n = Math.Min(BandSize, e.Def.Count - e.Came);
+        var band = new List<int>();
+        e.Came += n; // whether or not there is room for them all
+        for (int r = 0; r <= 6 && band.Count < n; r++)
+        for (int dz = -r; dz <= r && band.Count < n; dz++)
+        for (int dx = -r; dx <= r && band.Count < n; dx++)
         {
             if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r || ((dx + dz) & 1) != 0) continue;
             int x = e.FromX + dx, z = e.FromZ + dz;
@@ -554,12 +563,13 @@ public sealed class WorldEventSystem
             int i = _sim.Units.IndexOf(id);
             _sim.Units.Stance[i] = UnitStance.Hold;
             e.HerdIds.Add(id);
+            band.Add(id);
             e.HerdStage.Add(0);
             e.HerdHp.Add(_sim.Units.Hp[i]);
             e.HerdAngry.Add(0);
         }
         e.Left = e.HerdIds.Count;
-        if (e.HerdIds.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, e.HerdIds.ToArray(), e.X, e.Z));
+        if (band.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, band.ToArray(), e.X, e.Z));
     }
 
     /// <summary>
@@ -570,6 +580,7 @@ public sealed class WorldEventSystem
     {
         var u = _sim.Units;
         long t = _sim.Tick;
+        if (e.Came < e.Def.Count && (t - e.StartsAt) % BandTicks == 0) Spawn(e);
         for (int k = e.HerdIds.Count - 1; k >= 0; k--)
         {
             int i = u.IndexOf(e.HerdIds[k]);

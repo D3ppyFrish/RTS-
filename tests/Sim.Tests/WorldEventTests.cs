@@ -145,7 +145,9 @@ public class WorldEventTests
     {
         var sim = WithStarts();
         var e = Come(sim, WorldEventKind.Migration);
-        Assert.Equal(e.Def.Count, e.Herd.Count);
+        Assert.Equal(WorldEventSystem.BandSize, e.Herd.Count); // it comes in bands
+        sim.Run(WorldEventSystem.BandTicks);
+        Assert.Equal(2 * WorldEventSystem.BandSize, e.Herd.Count);
         // Its way crosses the line between the halls (west and east), so it runs north to south or the other way.
         Assert.True(Math.Abs(e.FromX - e.ToX) < Math.Abs(e.FromZ - e.ToZ), $"from {e.FromX},{e.FromZ} to {e.ToX},{e.ToZ} by {e.X},{e.Z}");
         var u = sim.Units;
