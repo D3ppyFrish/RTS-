@@ -288,13 +288,27 @@ right with the camera and fade the further off they are and the higher you zoom 
 stab, clubs thud, shields knock, bows twang and arrows land, blasts boom, the fallen groan and drop, and stones
 fall from murder holes, and a heal lands with a soft chime. Axes knock in wood, picks ring on stone and ore, spades crunch in earth, and builders
 hammer. Trees crash down, falling ground rumbles and splashes, and lightning thunders. Many blows at once are
-thinned to the nearest few, and the rest of a big fight comes through as the din of battle swelling and dying away.
+thinned to the ones that matter most (the nearest, those on screen, and the big moments before the small), and the
+rest of a big fight comes through as the din of battle swelling and dying away. A blow on a unit sounds by its
+weapon and by the armour where it lands: steel rings on plate, chinks on mail and leather and thuds into flesh and
+hide, and the heavier a blow (the more of its target's life it takes) the lower and louder it lands, with a deep
+thump under the heaviest. Lightning mages' blasts crack, a hero's finishing blow lands with a rush and a crushing,
+ringing impact, a boss gathering itself growls and swells until its move lands in a ground-shaking slam, lightning
+crackles through water, ice creaks as it freezes, bursts when shattered and hisses as it melts, earth walls and
+chasms grind, floods surge, sleep spells shimmer down, palls of darkness breathe over, smoke pots burst and ward
+runes chime.
 Under it all the wind blows (stronger high up and in a storm), birds sing by day, crickets chirp at night,
-rain hisses, and fire crackles near the camera. Your alerts sound wherever the camera is: a war horn when your
+rain hisses, fire crackles near the camera, and round your own town folk talk in the street, a smith hammers and
+a cart rolls by (by day, hushed in a fight). **Music** plays under it all, made by the game like the rest: one
+piece in three layers that stay in step, calm strings and a lute while nothing threatens, a pulsing bass and drum
+coming in when enemy fighters show up near the camera, and war drums, brass and driving strings swelling over it
+as blows land and a boss winds up, settling slowly back once the fighting is over. Your alerts sound wherever the camera is: a war horn when your
 units or buildings are attacked (at most every 20 seconds), a bell when a building is finished, a rising chime
 when research is done or a discovery made, a pluck when a unit is trained, a low falling horn when a town hall,
-a town or a site is lost, and a rising horn when you take or bring down one of the enemy's. F12, or the Sound
-button at the top right, steps the sound on, quiet and off. Levels are first guesses for playtesting.
+a town or a site is lost, a rising horn when you take or bring down one of the enemy's, a drum and a clashing brass
+stab when an ambush is sprung (on your caravan or by your army), and a bright arpeggio when one of yours is promoted
+or a hero levels up. F12, or the Sound button at the top right, steps the sound on, quiet and off; the Options panel
+has the volume and, under it, the effects, the ambience and the music each on its own slider. Levels are first guesses for playtesting.
 
 **Achievements** (issue #407). Winning in new ways earns achievements: a first victory, beating Hard rivals, winning
 as each faction, by dominion or ascendancy, quickly or without losing a building, and big matches (200 kills, 150
@@ -319,7 +333,8 @@ nothing in it; Esc or Close shuts it. Everything on it is read from `data/*.json
 (top right) and, in a match, the Options button beside Sound or F11 open the Options panel. Every choice takes
 effect at once and is kept for the next time you play (in `settings.cfg` and `sound.cfg` beside the replays,
 user://). The match goes on behind the panel.
-- **Sound:** a volume slider, under F12's on, quiet and off.
+- **Sound:** a volume slider, under F12's on, quiet and off, and under it effects, ambience and music sliders (music
+  starts at 70%).
 - **Graphics:** full screen or a window; vertical sync; a frame cap (none, 30, 60, 120 or 144 a second); render
   scale (the world drawn at 50% to 100% of the window's pixels and stretched to fit, faster on a weak graphics
   card, while the HUD stays sharp); shadows: high (the usual look), low (a smaller shadow map out to 90
