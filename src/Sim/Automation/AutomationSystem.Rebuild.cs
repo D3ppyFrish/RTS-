@@ -40,6 +40,11 @@ public sealed partial class AutomationSystem
         public int Z { get; init; }
         /// <summary>Tick it fell.</summary>
         public long Since { get; init; }
+        /// <summary>
+        /// The governed town hall whose town it stood in when it fell (0 for none): while that hall stands with a governor,
+        /// the ruin is rebuilt even with the player's rebuild orders off (see <see cref="GoverningHall"/>).
+        /// </summary>
+        public int Hall { get; init; }
         public int MaxX => X + Def.SizeX - 1;
         public int MaxZ => Z + Def.SizeZ - 1;
         public bool Covers(int x, int z) => x >= X && x <= MaxX && z >= Z && z <= MaxZ;
@@ -51,12 +56,12 @@ public sealed partial class AutomationSystem
     /// <summary>The ruins automation still means to rebuild, oldest first (the HUD marks them).</summary>
     public IReadOnlyList<Ruin> Ruins => _ruins;
 
-    /// <summary>Turns the player's rebuild orders on or off; off forgets their ruins.</summary>
+    /// <summary>Turns the player's rebuild orders on or off; off forgets their ruins, but those of a governed town.</summary>
     internal void Apply(RebuildCommand c)
     {
         if (!Economy.HasPlayer(c.PlayerId)) return;
         Economy.Player(c.PlayerId).Rebuild = c.On;
-        if (!c.On) _ruins.RemoveAll(r => r.Owner == c.PlayerId);
+        if (!c.On) _ruins.RemoveAll(r => r.Owner == c.PlayerId && !Rebuilt(r)); // a governed town's ruins stay
     }
 
     /// <summary>
@@ -66,11 +71,13 @@ public sealed partial class AutomationSystem
     internal void Destroyed(Building b)
     {
         int p = b.Owner;
-        if (p < 0 || p >= Economy.PlayerCount || !Economy.Player(p).Rebuild || !b.Active) return;
+        if (p < 0 || p >= Economy.PlayerCount || !b.Active) return;
+        int hall = b.Def.Kind == BuildingKind.TownHall ? 0 : GoverningHall(p, b.X + b.Def.SizeX / 2, b.Z + b.Def.SizeZ / 2);
+        if (!Economy.Player(p).Rebuild && hall == 0) return;
         var def = b.Def;
         while (def.UpgradeOf != null) def = def.UpgradeOf;
         if (def.IsBridge || def.FacingOf != null) return;
-        _ruins.Add(new Ruin { Owner = p, Def = def, X = b.X, Y = b.Y, Z = b.Z, Since = _sim.Tick });
+        _ruins.Add(new Ruin { Owner = p, Def = def, X = b.X, Y = b.Y, Z = b.Z, Since = _sim.Tick, Hall = hall });
     }
 
     /// <summary>Each player's ruins, every <see cref="RebuildTicks"/>: forget, wait, or place the site again.</summary>
@@ -82,7 +89,7 @@ public sealed partial class AutomationSystem
         {
             var r = _ruins[k];
             if ((tick + r.Owner * 5) % RebuildTicks != 0) continue;
-            if (!Economy.Player(r.Owner).Rebuild || tick - r.Since > RebuildGiveUpTicks)
+            if (!Rebuilt(r) || tick - r.Since > RebuildGiveUpTicks)
             {
                 _ruins.RemoveAt(k--);
                 continue;
@@ -93,6 +100,7 @@ public sealed partial class AutomationSystem
             switch (Economy.CanPlace(r.Owner, r.Def, r.X, r.Z, out _, level: level))
             {
                 case PlaceResult.Ok:
+                    if (!Economy.CanAffordKeeping(r.Owner, r.Def.Cost)) break; // wait for the goods, reserves kept
                     Issue(new BuildCommand(r.Owner, Array.Empty<int>(), r.Def.Id, r.X, r.Z, level));
                     _ruins.RemoveAt(k--);
                     break;
@@ -102,6 +110,31 @@ public sealed partial class AutomationSystem
                 // Cannot afford it yet, or the ground is not ready: wait.
             }
         }
+    }
+
+    /// <summary>True if the ruin is still to be rebuilt: its player has rebuild orders on, or the hall governing its town still does.</summary>
+    private bool Rebuilt(Ruin r)
+    {
+        if (Economy.Player(r.Owner).Rebuild) return true;
+        return r.Hall != 0 && Buildings.Get(r.Hall) is { Active: true, Governor: not GovernorFocus.None } h && h.Owner == r.Owner;
+    }
+
+    /// <summary>
+    /// The id of the player's finished, governed town hall whose town holds column (x, z): its middle within
+    /// <see cref="GovernFar"/> columns, the nearest such hall where two reach; 0 if none. A governor puts back
+    /// what its town loses (issue: town steward), as rebuild orders would.
+    /// </summary>
+    public int GoverningHall(int p, int x, int z)
+    {
+        long best = 4L * GovernFar * GovernFar;
+        int id = 0;
+        foreach (var h in Buildings.All)
+        {
+            if (h.Owner != p || !h.Active || h.Def.Kind != BuildingKind.TownHall || h.Governor == GovernorFocus.None) continue;
+            long d = h.CentreDistance2(x, z); // in half-columns
+            if (d <= best && (id == 0 || d < best)) { best = d; id = h.Id; }
+        }
+        return id;
     }
 
     /// <summary>True if a unit hostile to the ruin's owner is within <see cref="RebuildThreatRadius"/> columns of its middle.</summary>

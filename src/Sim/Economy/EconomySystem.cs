@@ -83,6 +83,11 @@ public sealed class PlayerEconomy
     public ulong DefaultPriorities { get; internal set; } = Automation.WorkPriorities.Standard;
     /// <summary>Its destroyed buildings are put back (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuild { get; internal set; }
+    /// <summary>
+    /// Goods its automation keeps in reserve, by <see cref="Good"/> (see <see cref="ReserveCommand"/>): governors, rebuild
+    /// orders, the houses and farms of all-automatic workers and automatic caravans never spend below them.
+    /// </summary>
+    public int[] Reserve { get; } = new int[Goods.Count];
     /// <summary>Its automatic workers run from danger and keep out of it (see <see cref="TakeCoverCommand"/>); on from the start.</summary>
     public bool TakeCover { get; internal set; } = true;
     /// <summary>
@@ -438,6 +443,29 @@ public sealed partial class EconomySystem
     /// <summary>True if the player has rebuild orders on (see <see cref="RebuildCommand"/>).</summary>
     public bool Rebuilds(int player) => player >= 0 && player < _players.Count && _players[player].Rebuild;
 
+    /// <summary>How much of the good the player's automation keeps in reserve (see <see cref="ReserveCommand"/>).</summary>
+    public int Reserve(int player, Good good) => player >= 0 && player < _players.Count ? _players[player].Reserve[(int)good] : 0;
+
+    /// <summary>
+    /// True if the player can pay the cost and keep what their automation holds in reserve (see <see cref="ReserveCommand"/>):
+    /// what automation spends on its own (governors, rebuild orders, automatic houses and farms) goes through this.
+    /// </summary>
+    public bool CanAffordKeeping(int player, GoodAmount[] cost)
+    {
+        if (cost.Length == 0) return true;
+        var stock = Stockpile(player);
+        foreach (var c in cost)
+            if (stock[(int)c.Good] < c.Amount + Reserve(player, c.Good)) return false;
+        return true;
+    }
+
+    /// <summary>Sets the amount of a good the player's automation keeps in reserve, clamped to 0 to <see cref="ReserveCommand.Most"/>.</summary>
+    internal void Apply(ReserveCommand c)
+    {
+        if (!HasPlayer(c.PlayerId) || !Enum.IsDefined(c.Good)) return;
+        Player(c.PlayerId).Reserve[(int)c.Good] = Math.Clamp(c.Amount, 0, ReserveCommand.Most);
+    }
+
     /// <summary>
     /// The player's workers with nothing to do, by id: standing with no order and no job (automatic ones too,
     /// while they find no work), not running away and not beaten monsters.
@@ -527,6 +555,7 @@ public sealed partial class EconomySystem
             Mix(p.Faction.Index);
             Mix(p.AutoWorkers ? 1 : 0);
             Mix(p.Rebuild ? 1 : 0);
+            foreach (int r in p.Reserve) Mix(r);
             Mix(p.TakeCover ? 1 : 0);
             Mix(p.AutoCast ? 1 : 0);
             Mix((long)p.DefaultPriorities);
