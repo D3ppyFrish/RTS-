@@ -33,7 +33,7 @@ public sealed class MatchResume
     {
         _log = log;
         Sim = log.CreateSimulation(content);
-        foreach (var (player, level) in log.Computers) _computers.Add(new AiPlayer(player, log.Seed, level));
+        foreach (var (player, level, leader) in log.Computers) _computers.Add(new AiPlayer(player, log.Seed, level, leader));
         if (Target <= 0) Finish();
     }
 
@@ -90,7 +90,7 @@ public sealed class MatchResume
         saved.Ticks = sim.Tick;
         saved.You = you;
         saved.Computers.Clear();
-        foreach (var ai in computers) saved.Computers.Add((ai.Player, ai.Level));
+        foreach (var ai in computers) saved.Computers.Add((ai.Player, ai.Level, ai.LeaderId));
         saved.Computers.Sort((a, b) => a.Player.CompareTo(b.Player));
         saved.StateHash = sim.StateHash();
         foreach (var queued in sim.Queued()) saved.Add(queued.Tick, queued.Command);

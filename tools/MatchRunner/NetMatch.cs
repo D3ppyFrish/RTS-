@@ -101,7 +101,7 @@ internal static class NetMatch
             var sim = setup.CreateSimulation(content);
             var session = new LockstepSession(sim, link, setup);
             var ais = new List<AiPlayer>();
-            foreach (int p in session.Controlled) ais.Add(new AiPlayer(p, setup.Header.Seed, level));
+            foreach (int p in session.Controlled) ais.Add(new AiPlayer(p, setup.Header.Seed, level, AiPlayer.AnyLeader));
             session.BeforeTick = () => { foreach (var ai in ais) ai.Think(sim, session.Issue); };
             Console.WriteLine(session.Watching
                 ? $"Peer {session.Peer} watches on a {setup.Header.SizeX}x{setup.Header.SizeZ} map"

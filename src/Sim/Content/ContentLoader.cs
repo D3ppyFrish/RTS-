@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -170,6 +170,7 @@ public static class ContentLoader
                 ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
                 ReadFile("heroskills.json", "hero skill", ReadHeroSkill);
+                ReadFile("leaders.json", "leader", ReadLeader);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -1693,6 +1694,53 @@ public static class ContentLoader
                 MaxLost = o.Int("maxLost", 0, 100000, -1),
             };
             _db.Add(def);
+        }
+
+        /// <summary>The most a leader says: lines are short, and a few for each moment are plenty.</summary>
+        private const int MostLines = 40;
+
+        private void ReadLeader(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "title", "temperament", "description", "lines");
+            if (id == null) return;
+            if (_db.Leader(id) != null)
+            {
+                o.Error("another leader already has this id");
+                return;
+            }
+            var lines = new List<LeaderLine>();
+            if (!o.E.TryGetProperty("lines", out var map) || map.ValueKind != JsonValueKind.Object)
+                o.Error("needs \"lines\": { \"greeting\": [ \"...\" ], \"attack\": [ ... ], ... }");
+            else
+                foreach (var p in map.EnumerateObject())
+                {
+                    if (!TryEnum<LeaderMoment>(p.Name, out var when))
+                    {
+                        o.Error($"\"lines\": \"{p.Name}\" is not a moment (greeting, attack, raid, beaten, defend, triumph, losing)");
+                        continue;
+                    }
+                    if (p.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        o.Error($"\"lines\": \"{p.Name}\" should list lines in quotes");
+                        continue;
+                    }
+                    foreach (var item in p.Value.EnumerateArray())
+                        if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 and <= 120 } text) lines.Add(new LeaderLine(when, text));
+                        else o.Error($"\"lines\": \"{p.Name}\" should list lines in quotes, each at most 120 characters");
+                }
+            if (lines.Count > MostLines) o.Error($"a leader says at most {MostLines} lines");
+            foreach (var when in Enum.GetValues<LeaderMoment>())
+                if (!lines.Exists(l => l.When == when)) o.Error($"\"lines\" needs at least one line for \"{SnakeName(when)}\"");
+            _db.Add(new LeaderDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Title = o.Str("title", false) ?? "",
+                Temperament = o.Enum("temperament", Temperament.Steady, required: true),
+                Description = o.Str("description", false) ?? "",
+                Lines = lines,
+            });
         }
 
         private void ReadHeroSkill(Obj o)
@@ -3691,6 +3739,14 @@ public static class ContentLoader
                 h.Add(q.Relic?.Index ?? -1);
                 h.Add(q.Joins?.Index ?? -1);
                 h.Add(q.Count);
+            }
+            h.Add(db.Leaders.Count);
+            foreach (var l in db.Leaders)
+            {
+                h.Add(l.Id);
+                h.Add((int)l.Temperament);
+                h.Add(l.Lines.Count);
+                foreach (var line in l.Lines) h.Add((int)line.When);
             }
             h.Add(db.HeroSkills.Count);
             foreach (var k in db.HeroSkills)

@@ -33,6 +33,7 @@ public sealed class ContentDb
     private readonly List<QuestDef> _quests = new();
     private readonly List<AchievementDef> _achievements = new();
     private readonly List<HeroSkillDef> _heroSkills = new();
+    private readonly List<LeaderDef> _leaders = new();
 
     internal ContentDb() { }
 
@@ -82,6 +83,16 @@ public sealed class ContentDb
     public IReadOnlyList<AchievementDef> Achievements => _achievements;
     /// <summary>The skills heroes learn as they level, in the data's order (see <see cref="HeroSkillDef"/>, <see cref="Units.HeroSystem"/>).</summary>
     public IReadOnlyList<HeroSkillDef> HeroSkills => _heroSkills;
+    /// <summary>The computer players' leaders, in the data's order (see <see cref="LeaderDef"/>, <see cref="LeaderSystem"/>).</summary>
+    public IReadOnlyList<LeaderDef> Leaders => _leaders;
+
+    /// <summary>The leader with this id, or null.</summary>
+    public LeaderDef? Leader(string id)
+    {
+        foreach (var l in _leaders)
+            if (l.Id == id) return l;
+        return null;
+    }
 
     /// <summary>The skills a hero of this type is offered at this hero level, in the data's order (none for most).</summary>
     public List<HeroSkillDef> SkillsAt(UnitDef hero, int level)
@@ -222,6 +233,12 @@ public sealed class ContentDb
     {
         def.Index = _bands.Count;
         _bands.Add(def);
+    }
+
+    internal void Add(LeaderDef def)
+    {
+        def.Index = _leaders.Count;
+        _leaders.Add(def);
     }
 
     internal void Add(HeroSkillDef def)
