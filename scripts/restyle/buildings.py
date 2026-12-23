@@ -1583,11 +1583,431 @@ def dock():
     barrel(-0.35, 1.6)
 
 
+# --- batch 3 ----------------------------------------------------------------------------------------------------
+
+def merlons(x0, y0, x1, y1, z, h=0.45, w=0.45, gap=0.4, t=0.35, col=STONE):
+    """A crenellated parapet round the top of a stone block x0..x1 by y0..y1 at height z."""
+    for (a, b, fixed, along_x) in ((x0, x1, y0, True), (x0, x1, y1, True), (y0, y1, x0, False), (y0, y1, x1, False)):
+        box(*(((a, fixed - t / 2, z, b, fixed + t / 2, z + 0.25) if along_x else (fixed - t / 2, a, z, fixed + t / 2, b, z + 0.25))), STONE_L, 0.04)
+        n = max(1, int((b - a) / (w + gap)))
+        for k in range(n + 1):
+            u = a + k * (b - a - w) / n
+            if along_x:
+                box(u, fixed - t / 2, z + 0.25, u + w, fixed + t / 2, z + 0.25 + h, rng.choice((col, STONE_L)), 0.05)
+            else:
+                box(fixed - t / 2, u, z + 0.25, fixed + t / 2, u + w, z + 0.25 + h, rng.choice((col, STONE_L)), 0.05)
+
+
+def arch_window(x, y, z, w, h, facing):
+    """A tall arched window in a stone wall: dark glass under a round head, a stone surround."""
+    d = {'+y': 1, '-y': -1}[facing]
+    pts = [(x - w / 2, z - h / 2), (x + w / 2, z - h / 2), (x + w / 2, z + h / 2 - w / 2)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((x + math.cos(a) * w / 2, z + h / 2 - w / 2 + math.sin(a) * w / 2))
+    pts.append((x - w / 2, z + h / 2 - w / 2))
+    if d > 0:
+        prism(pts, y - 0.02, y + 0.03, GLASS, 0.0)
+    else:
+        prism(pts[::-1], y - 0.03, y + 0.02, GLASS, 0.0)
+    for i in range(7):
+        a = math.pi * i / 6
+        cx, cz = x + math.cos(a) * (w / 2 + 0.08), z + h / 2 - w / 2 + math.sin(a) * (w / 2 + 0.08)
+        box(cx - 0.08, y - 0.03 if d > 0 else y - 0.1, cz - 0.08, cx + 0.08, y + 0.1 if d > 0 else y + 0.03, cz + 0.08, STONE_L, 0.03)
+    box(x - w / 2 - 0.1, min(y, y + d * 0.15), z - h / 2 - 0.12, x + w / 2 + 0.1, max(y, y + d * 0.15), z - h / 2, STONE_L, 0.03)
+    beam((x, y + d * 0.03, z - h / 2), (x, y + d * 0.03, z + h / 2 - 0.05), 0.04, IRON)
+
+
+def great_hall():
+    """The great hall, 9 by 9: a long timbered hall on a tall stone floor under red tiles, a round stone tower
+    with a conical slate roof at one corner, a gabled porch, tall windows, chimneys, banners and a flag."""
+    W, D = 9.0, 9.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 2.8)
+    box(0.0, 0.0, 2.7, W, D, 2.9, STONE_L, 0.04)
+    wall_box(0.1, 0.1, W - 0.1, D - 0.1, 2.9, 5.95, PLASTER, lean=0.01)
+    frame(0.1, 0.1, W - 0.1, D - 0.1, 2.9, 5.95, posts=(1.8, 3.6, 5.4, 7.2), rail=4.4)
+    for x, o in ((0.12, -1), (W - 0.12, 1)):
+        gable_end(x, 0.15, D - 0.15, 5.95, 10.0, out=o)
+    gable_roof(-0.4, W + 0.4, 0.1, D - 0.1, 5.7, 10.4, 0.28, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.08, over=0.65, rows=10,
+               lumpy=False, kind='tile')
+    beam((-0.45, D / 2, 10.42), (W + 0.45, D / 2, 10.42), 0.24, TILE_D)
+    for x in (1.0, 3.0, 6.0, 8.0):
+        arch_window(x, D - 0.17, 1.4, 0.55, 1.4, '+y')
+        arch_window(x, 0.17, 1.4, 0.55, 1.4, '-y')
+    for x in (1.8, 3.6, 5.4, 7.2):
+        window(x - 0.9, D + 0.02, 4.4, 0.55, 0.8, '+y')
+        window(x - 0.9, -0.02, 4.4, 0.55, 0.8, '-y')
+    for y in (2.0, 4.5, 7.0):
+        window(W + 0.02, y, 4.4, 0.55, 0.8, '+x')
+        window(-0.02, y, 4.4, 0.55, 0.8, '-x')
+    # A round tower at the front left corner.
+    tx, ty = 0.9, D - 0.9
+    z = 0.0
+    for k in range(13):
+        cyl(tx, ty, z + 0.3, 1.3, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=12)
+        z += 0.58
+    cyl(tx, ty, z + 0.1, 1.42, 0.2, STONE_L, verts=12)
+    for k in range(6):
+        r = 1.6 - k * 0.27
+        cyl(tx, ty, z + 0.3 + k * 0.5, r, 0.55, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.3))
+    flag(tx, ty, z + 3.3, 1.4)
+    for zz in (2.0, 4.3, 6.4):
+        window(tx, ty + 1.3, zz, 0.3, 0.55, '+y', shutters=None)
+    # The porch and door.
+    px = W / 2
+    stone_wall(px - 1.3, D - 0.3, px + 1.3, D + 1.3, 0.0, 2.6, quoins=False)
+    box(px - 0.75, D + 1.25, 0.0, px + 0.75, D + 1.36, 2.0, (0.08, 0.06, 0.05))
+    door(px, D + 1.32, 1.3, 1.95)
+    since = len(parts)
+    gable_roof(D - 0.6, D + 1.65, px - 1.4, px + 1.4, 2.4, 4.1, 0.22, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.0, over=0.35,
+               rows=4, lumpy=False, kind='tile')
+    swap_xy(since)
+    prism([(px - 1.3, 2.6), (px + 1.3, 2.6), (px, 3.9)], D + 1.25, D + 1.33, STONE, 0.03)
+    cyl(px, D + 1.36, 3.15, 0.3, 0.05, GOLD, verts=10, axis='Y')
+    for x in (px - 2.0, px + 2.0):
+        banner(x, D + 0.02, 5.6, 0.7, 2.2)
+    chimney(W - 0.55, 0.55, 3.0, 11.6)
+    chimney(W - 3.0, 0.55, 3.0, 11.0)
+    for x in (px - 1.9, px + 1.9):
+        cyl(x, D + 1.6, 0.4, 0.3, 0.8, STONE, verts=8, r2=0.36)
+        blob(x, D + 1.6, 0.95, 0.35, 0.35, 0.3, LEAF, lump=0.25)
+
+
+def warehouse():
+    """The warehouse, 7 by 7: a big barn of weathered planks on a stone footing under a tile roof, a loft door with
+    a hoist beam, a wide double door, a loading platform with sacks, crates and barrels."""
+    W, D = 7.0, 7.0
+    WEATHER, WEATHER_D = (0.60, 0.56, 0.50), (0.45, 0.42, 0.38)
+    stone_wall(0.15, 0.15, W - 0.15, D - 0.15, 0.0, 0.9, quoins=False)
+    for k in range(int((W - 0.4) / 0.33)):
+        x = 0.2 + k * 0.33
+        for y in (0.2, D - 0.26):
+            box(x, y, 0.9, x + 0.32, y + 0.06, 3.95, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    for k in range(int((D - 0.4) / 0.33)):
+        y = 0.2 + k * 0.33
+        for x in (0.2, W - 0.26):
+            box(x, y, 0.9, x + 0.06, y + 0.32, 3.95, rng.choice((WEATHER, WEATHER_D)), jitter=0.05)
+    box(0.26, 0.26, 0.9, W - 0.26, D - 0.26, 3.9, WEATHER_D)
+    frame(0.18, 0.18, W - 0.18, D - 0.18, 0.9, 3.95, posts=(W / 2,), braces=True, rail=2.4)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        prism_x([(0.2, 3.95), (D - 0.2, 3.95), (D / 2, 7.1)], x - 0.04, x + 0.04, WEATHER, 0.04)
+    gable_roof(-0.35, W + 0.35, 0.2, D - 0.2, 3.7, 7.5, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.1, over=0.55, rows=8,
+               lumpy=False, kind='tile')
+    beam((-0.4, D / 2, 7.52), (W + 0.4, D / 2, 7.52), 0.22, TILE_D)
+    # A wide double door and a loft door with a hoist beam over it.
+    for x0, x1 in ((W / 2 - 1.1, W / 2), (W / 2, W / 2 + 1.1)):
+        box(x0 + 0.02, D - 0.2, 0.9, x1 - 0.02, D - 0.1, 3.0, DOOR, 0.02, jitter=0.03)
+        beam((x0 + 0.05, D - 0.07, 1.0), (x1 - 0.05, D - 0.07, 2.9), 0.08, TIMBER_D)
+    beam((W / 2 - 1.2, D - 0.05, 3.05), (W / 2 + 1.2, D - 0.05, 3.05), 0.16, TIMBER_D)
+    box(W / 2 - 0.5, D - 0.22, 3.3, W / 2 + 0.5, D - 0.12, 4.5, DOOR, 0.02)
+    beam((W / 2, D - 0.3, 4.8), (W / 2, D + 1.1, 4.8), 0.16, TIMBER_D)
+    beam((W / 2, D + 1.0, 4.75), (W / 2, D + 1.0, 2.6), 0.025, (0.75, 0.65, 0.45))
+    cyl(W / 2, D + 1.0, 4.65, 0.1, 0.12, IRON, verts=8, axis='X')
+    for k in range(2):
+        blob(W / 2 + (k - 0.5) * 0.2, D + 1.0, 2.4, 0.2, 0.2, 0.25, (0.78, 0.68, 0.48), lump=0.2)
+    # A loading platform with goods.
+    box(0.4, D - 0.1, 0.0, 2.3, D + 1.0, 0.85, TIMBER, 0.02)
+    for x in (0.5, 2.2):
+        beam((x, D + 0.9, 0.0), (x, D + 0.9, 0.8), 0.12, TIMBER_D)
+    for x in (0.8, 1.4):
+        sack(x, D + 0.5, 1.1)
+    crate(1.95, D + 0.5, 0.85, 0.25)
+    for (x, y) in ((W - 0.9, D + 0.5), (W - 0.35, D + 0.55), (W - 0.6, D + 1.05)):
+        barrel(x, y)
+    crate(W + 0.4, 2.0, 0.0, 0.3); crate(W + 0.4, 2.0, 0.6, 0.22); crate(W + 0.4, 2.8, 0.0, 0.28)
+    for y in (4.0, 4.6, 5.2):
+        sack(W + 0.35, y)
+    for k in range(3):
+        window(1.5 + k * 2.0, -0.02, 3.0, 0.5, 0.45, '-y', shutters=None)
+
+
+def great_barracks():
+    """The great barracks, 8 by 7: a long stone hall with a timbered upper floor under red tiles, a gatehouse front
+    with a battlemented top, weapon racks, a training dummy and targets, banners."""
+    W, D = 8.0, 7.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 2.2)
+    wall_box(0.1, 0.1, W - 0.1, D - 0.1, 2.2, 3.95, PLASTER, lean=0.0)
+    frame(0.1, 0.1, W - 0.1, D - 0.1, 2.2, 3.95, posts=(1.6, 3.2, 4.8, 6.4))
+    for x, o in ((0.12, -1), (W - 0.12, 1)):
+        gable_end(x, 0.15, D - 0.15, 3.95, 6.9, out=o)
+    gable_roof(-0.35, W + 0.35, 0.1, D - 0.1, 3.7, 7.3, 0.26, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.08, over=0.55, rows=8,
+               lumpy=False, kind='tile')
+    beam((-0.4, D / 2, 7.32), (W + 0.4, D / 2, 7.32), 0.22, TILE_D)
+    # A gatehouse in front: a square stone tower with an arched door and battlements.
+    gx0, gx1 = W / 2 - 1.3, W / 2 + 1.3
+    stone_wall(gx0, D - 0.6, gx1, D + 0.9, 0.0, 4.6)
+    merlons(gx0 - 0.05, D - 0.65, gx1 + 0.05, D + 0.95, 4.6)
+    pts = [(W / 2 - 0.7, 0.0), (W / 2 + 0.7, 0.0), (W / 2 + 0.7, 1.6)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((W / 2 + math.cos(a) * 0.7, 1.6 + math.sin(a) * 0.7))
+    pts.append((W / 2 - 0.7, 1.6))
+    prism(pts, D + 0.85, D + 0.97, (0.08, 0.06, 0.05), 0.0)
+    door(W / 2, D + 0.9, 1.2, 1.9)
+    box(W / 2 - 0.15, D + 0.94, 2.55, W / 2 + 0.15, D + 1.0, 3.7, TEAM)
+    prism([(W / 2 - 0.55, 2.7), (W / 2 + 0.55, 2.7), (W / 2 + 0.55, 3.6), (W / 2, 3.35), (W / 2 - 0.55, 3.6)], D + 0.92, D + 1.0, TEAM, 0.0)
+    for zz in (3.2, ):
+        for x in (gx0 + 0.4, gx1 - 0.4):
+            box(x - 0.06, D + 0.88, zz - 0.3, x + 0.06, D + 0.96, zz + 0.3, (0.08, 0.06, 0.05))
+    flag(W / 2, D + 0.15, 5.3, 1.3)
+    for x in (1.2, 2.6, 5.4, 6.8):
+        window(x, D - 0.18, 1.2, 0.35, 0.6, '+y', shutters=None)
+        window(x, D + 0.02, 3.1, 0.5, 0.65, '+y')
+        window(x, -0.02, 3.1, 0.5, 0.65, '-y')
+    for x in (1.9, 6.1):
+        banner(x, D + 0.02, 2.15, 0.55, 1.6)
+    # A weapon rack, a dummy, a target.
+    box(-0.9, 1.0, 0.6, -0.3, 3.0, 0.7, TIMBER, 0.02)
+    for x in (-0.85, -0.35):
+        for y in (1.05, 2.95):
+            beam((x, y, 0.0), (x, y, 0.7), 0.05, TIMBER_D)
+    for k in range(5):
+        y = 1.3 + k * 0.35
+        beam((-0.6, y, 0.05), (-0.6, y + 0.05, 1.9), 0.04, TIMBER)
+        prism([(-0.66, 1.9), (-0.54, 1.9), (-0.6, 2.15)], y - 0.02 + 0.05, y + 0.02 + 0.05, (0.75, 0.76, 0.8), 0.0)
+    beam((W + 0.7, 2.0, 0.0), (W + 0.7, 2.0, 1.6), 0.1, TIMBER)
+    beam((W + 0.7, 1.6, 1.25), (W + 0.7, 2.4, 1.25), 0.08, TIMBER)
+    blob(W + 0.7, 2.0, 1.2, 0.22, 0.22, 0.32, (0.78, 0.68, 0.48), lump=0.2)
+    blob(W + 0.7, 2.0, 1.7, 0.15, 0.15, 0.16, (0.78, 0.68, 0.48), lump=0.2)
+    cyl(W + 0.6, 4.5, 0.8, 0.5, 0.15, (0.85, 0.8, 0.65), verts=14, axis='X')
+    cyl(W + 0.67, 4.5, 0.8, 0.34, 0.03, RED, verts=12, axis='X')
+    cyl(W + 0.69, 4.5, 0.8, 0.14, 0.03, (0.85, 0.8, 0.65), verts=10, axis='X')
+    beam((W + 0.5, 4.5, 0.0), (W + 0.55, 4.5, 0.5), 0.06, TIMBER)
+
+
+def castle_keep():
+    """The castle keep, 11 by 11: a great square stone keep with a battlemented top, round towers on its corners
+    with slate cones, arrow slits, a gatehouse with a portcullis in front, a hall roof inside, banners and flags."""
+    W, D = 11.0, 11.0
+    stone_wall(1.0, 1.0, W - 1.0, D - 1.0, 0.0, 7.6)
+    for zz in (2.6, 5.2):
+        box(0.9, 0.9, zz, W - 0.9, D - 0.9, zz + 0.15, STONE_L, 0.03)
+    merlons(1.0, 1.0, W - 1.0, D - 1.0, 7.6, t=0.4)
+    gable_roof(1.5, W - 1.5, 1.5, D - 1.5, 7.4, 10.2, 0.26, SLATE, SLATE_D, (0.36, 0.40, 0.48), sag=0.0, over=0.1, rows=7,
+               lumpy=False, kind='slate')
+    for x, o in ((1.5, -1), (W - 1.5, 1)):
+        prism_x([(1.5, 7.6), (D - 1.5, 7.6), (D / 2, 10.0)], x - 0.08, x + 0.08, STONE, 0.04)
+    for (tx, ty) in ((1.3, 1.3), (W - 1.3, 1.3), (1.3, D - 1.3), (W - 1.3, D - 1.3)):
+        z = 0.0
+        for k in range(16):
+            cyl(tx, ty, z + 0.3, 1.25, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=12)
+            z += 0.58
+        cyl(tx, ty, z + 0.12, 1.4, 0.25, STONE_L, verts=12)
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            box(tx + math.cos(a) * 1.25 - 0.2, ty + math.sin(a) * 1.25 - 0.2, z + 0.25, tx + math.cos(a) * 1.25 + 0.2, ty + math.sin(a) * 1.25 + 0.2, z + 0.7, STONE, 0.04)
+        for k in range(6):
+            r = 1.2 - k * 0.2
+            cyl(tx, ty, z + 0.5 + k * 0.45, r, 0.5, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.22))
+        flag(tx, ty, z + 3.1, 1.3)
+        for zz in (2.5, 5.0, 7.5):
+            for a in (0.25, 0.75, 1.25, 1.75):
+                ang = math.pi * a
+                box(tx + math.cos(ang) * 1.27 - 0.06, ty + math.sin(ang) * 1.27 - 0.06, zz - 0.35, tx + math.cos(ang) * 1.27 + 0.06, ty + math.sin(ang) * 1.27 + 0.06, zz + 0.35, (0.07, 0.06, 0.05))
+    for x in (3.5, 5.5, 7.5):
+        for zz in (3.8, 6.4):
+            arch_window(x, D - 0.97, zz, 0.45, 1.0, '+y')
+            arch_window(x, 0.97, zz, 0.45, 1.0, '-y')
+    # The gatehouse with a portcullis.
+    gx0, gx1 = W / 2 - 1.6, W / 2 + 1.6
+    stone_wall(gx0, D - 1.2, gx1, D + 0.4, 0.0, 5.2)
+    merlons(gx0 - 0.05, D - 1.25, gx1 + 0.05, D + 0.45, 5.2)
+    pts = [(W / 2 - 0.9, 0.0), (W / 2 + 0.9, 0.0), (W / 2 + 0.9, 2.0)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((W / 2 + math.cos(a) * 0.9, 2.0 + math.sin(a) * 0.9))
+    pts.append((W / 2 - 0.9, 2.0))
+    prism(pts, D + 0.35, D + 0.47, (0.06, 0.05, 0.04), 0.0)
+    for k in range(6):
+        x = W / 2 - 0.75 + k * 0.3
+        beam((x, D + 0.5, 0.6), (x, D + 0.5, 2.6), 0.06, IRON)
+    for z in (0.9, 1.5, 2.1):
+        beam((W / 2 - 0.85, D + 0.52, z), (W / 2 + 0.85, D + 0.52, z), 0.05, IRON)
+    for i in range(7):
+        a = math.pi * i / 6
+        cx, cz = W / 2 + math.cos(a) * 1.05, 2.0 + math.sin(a) * 1.05
+        box(cx - 0.14, D + 0.38, cz - 0.14, cx + 0.14, D + 0.55, cz + 0.14, STONE_L, 0.03)
+    for x in (W / 2 - 2.4, W / 2 + 2.4):
+        banner(x, D - 0.97, 7.3, 0.9, 3.0)
+    box(W / 2 - 0.4, D + 0.45, 3.4, W / 2 + 0.4, D + 0.52, 4.4, TEAM)
+    cyl(W / 2, D + 0.53, 3.9, 0.25, 0.04, GOLD, verts=10, axis='Y')
+    chimney(W - 0.55, 0.55, 4.0, 13.0)
+
+
+def shrine():
+    """The shrine, 3 by 3: a little round temple of pale stone on steps, columns holding up a domed tile roof, a
+    glowing crystal on an altar inside, candles and offerings."""
+    W, D = 3.0, 3.0
+    MARBLE, MARBLE_D = (0.86, 0.84, 0.80), (0.74, 0.72, 0.68)
+    CRYSTAL = (0.55, 0.75, 0.95)
+    for k in range(3):
+        cyl(W / 2, D / 2, 0.1 + k * 0.2, 1.48 - k * 0.12, 0.2, MARBLE_D if k % 2 else MARBLE, verts=16)
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        x, y = W / 2 + math.cos(a) * 1.05, D / 2 + math.sin(a) * 1.05
+        cyl(x, y, 0.65, 0.16, 0.12, MARBLE_D, verts=8)
+        cyl(x, y, 1.55, 0.12, 1.8, MARBLE, verts=8)
+        cyl(x, y, 2.5, 0.17, 0.12, MARBLE_D, verts=8)
+    cyl(W / 2, D / 2, 2.65, 1.3, 0.2, MARBLE, verts=16)
+    for k in range(5):
+        a0 = math.pi / 2 * k / 5
+        a1 = math.pi / 2 * (k + 1) / 5
+        cyl(W / 2, D / 2, 2.75 + math.sin(a0) * 1.0 + (math.sin(a1) - math.sin(a0)) * 0.5, 1.35 * math.cos(a0) + 0.02,
+            (math.sin(a1) - math.sin(a0)) * 1.0 + 0.02, rng.choice((TILE, TILE_D)), verts=16, r2=1.35 * math.cos(a1) + 0.02)
+    cyl(W / 2, D / 2, 3.85, 0.1, 0.3, GOLD, verts=8)
+    blob(W / 2, D / 2, 4.05, 0.12, 0.12, 0.14, GOLD, lump=0.05)
+    # The altar and its crystal glowing.
+    box(W / 2 - 0.35, D / 2 - 0.35, 0.6, W / 2 + 0.35, D / 2 + 0.35, 1.25, MARBLE_D, 0.05)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        beam((W / 2, D / 2, 1.25), (W / 2 + math.cos(a) * 0.15, D / 2 + math.sin(a) * 0.15, 1.6 + (k % 2) * 0.15), 0.12, CRYSTAL)
+    beam((W / 2, D / 2, 1.25), (W / 2, D / 2, 2.0), 0.16, CRYSTAL)
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.25) / 4
+        x, y = W / 2 + math.cos(a) * 0.55, D / 2 + math.sin(a) * 0.55
+        cyl(x, y, 0.75, 0.04, 0.2, (0.95, 0.92, 0.82), verts=6)
+        blob(x, y, 0.9, 0.03, 0.03, 0.05, EMBER, lump=0.0)
+    for (x, y, c) in ((0.6, D + 0.25, RED), (W - 0.6, D + 0.3, YELLOW)):
+        cyl(x, y, 0.1, 0.17, 0.2, (0.75, 0.6, 0.38), verts=8)
+        blob(x, y, 0.25, 0.1, 0.1, 0.08, c, lump=0.3)
+
+
+def sanctum():
+    """The sanctum, 5 by 5: a stone temple with a columned front porch and pediment under red tiles, a round
+    window of glowing glass, a small bell cupola, crystal shards set before it and braziers burning."""
+    W, D = 5.0, 5.0
+    MARBLE, MARBLE_D = (0.86, 0.84, 0.80), (0.74, 0.72, 0.68)
+    CRYSTAL = (0.55, 0.75, 0.95)
+    for k in range(3):
+        box(0.0 + k * 0.1, 0.0 + k * 0.1, k * 0.18, W - k * 0.1, D + 0.6 - k * 0.15, k * 0.18 + 0.18, MARBLE_D if k % 2 else MARBLE, 0.03)
+    box(0.5, 0.4, 0.54, W - 0.5, D - 1.2, 3.8, MARBLE, 0.06)
+    for x in (0.5, W - 0.5):
+        for y in (0.4, D - 1.2):
+            box(x - 0.18, y - 0.18, 0.54, x + 0.18, y + 0.18, 3.8, MARBLE_D, 0.04)
+    box(0.3, 0.2, 3.75, W - 0.3, D + 0.2, 4.0, MARBLE_D, 0.04)
+    since = len(parts)
+    gable_roof(0.2, D + 0.3, 0.2, W - 0.2, 3.85, 5.4, 0.2, TILE, TILE_D, (0.68, 0.40, 0.29), sag=0.0, over=0.3, rows=5,
+               lumpy=False, kind='tile')
+    swap_xy(since)
+    for k in range(4):
+        x = 0.8 + k * (W - 1.6) / 3
+        cyl(x, D - 0.1, 0.62, 0.22, 0.16, MARBLE_D, verts=10)
+        cyl(x, D - 0.1, 2.15, 0.16, 2.9, MARBLE, verts=10)
+        cyl(x, D - 0.1, 3.68, 0.22, 0.16, MARBLE_D, verts=10)
+    prism([(0.3, 4.0), (W - 0.3, 4.0), (W / 2, 5.25)], D + 0.18, D + 0.26, MARBLE, 0.03)
+    cyl(W / 2, D + 0.27, 4.45, 0.35, 0.04, GLASS, verts=12, axis='Y')
+    cyl(W / 2, D + 0.25, 4.45, 0.42, 0.04, MARBLE_D, verts=12, axis='Y')
+    door(W / 2, D - 1.18, 1.0, 2.0)
+    for x in (1.3, W - 1.3):
+        arch_window(x, D - 1.18, 2.2, 0.45, 1.2, '+y')
+    for y in (1.3, 2.6):
+        box(W - 0.48, y - 0.22, 1.4, W - 0.44, y + 0.22, 2.8, GLASS)
+        box(0.44, y - 0.22, 1.4, 0.48, y + 0.22, 2.8, GLASS)
+    # A cupola with a bell over the back.
+    for (x, y) in ((W / 2 - 0.4, 1.0), (W / 2 + 0.4, 1.0), (W / 2 - 0.4, 1.8), (W / 2 + 0.4, 1.8)):
+        beam((x, y, 4.7), (x, y, 5.8), 0.08, MARBLE)
+    cyl(W / 2, 1.4, 5.3, 0.2, 0.35, GOLD, verts=8, r2=0.1)
+    for k in range(3):
+        cyl(W / 2, 1.4, 5.9 + k * 0.25, 0.65 - k * 0.2, 0.3, TILE_D, verts=8, r2=max(0.05, 0.45 - k * 0.2))
+    # Crystal shards and braziers before the steps.
+    for x in (0.4, W - 0.4):
+        cyl(x, D + 0.9, 0.4, 0.08, 0.8, IRON, verts=6)
+        cyl(x, D + 0.9, 0.85, 0.25, 0.15, IRON, verts=8, r2=0.18)
+        blob(x, D + 0.9, 0.98, 0.17, 0.17, 0.12, EMBER, lump=0.3)
+    for (x, y) in ((1.4, D + 1.0), (W - 1.4, D + 1.0)):
+        for k in range(3):
+            a = 2 * math.pi * k / 3
+            beam((x, y, 0.0), (x + math.cos(a) * 0.12, y + math.sin(a) * 0.12, 0.45 + k * 0.12), 0.1, CRYSTAL)
+
+
+def foundry():
+    """The foundry, 5 by 5: a stone hall under stone slabs, two tall chimney stacks, a great glowing furnace mouth
+    with a crucible pouring, ingots stacked, coal heaps and a water trough."""
+    W, D = 5.0, 5.0
+    stone_wall(0.2, 0.2, W - 0.2, D - 0.2, 0.0, 3.8)
+    box(0.05, 0.05, 3.75, W - 0.05, D - 0.05, 3.95, STONE_D, 0.05)
+    for x, o in ((0.2, -1), (W - 0.2, 1)):
+        prism_x([(0.2, 3.9), (D - 0.2, 3.9), (D / 2, 5.4)], x - 0.05, x + 0.05, STONE, 0.04)
+    gable_roof(-0.25, W + 0.25, 0.2, D - 0.2, 3.75, 5.6, 0.24, STONE_D, (0.36, 0.35, 0.35), STONE, sag=0.0, over=0.45, rows=5,
+               lumpy=False, kind='slate')
+    chimney(W - 0.55, 0.55, 3.0, 7.2)
+    chimney(0.8, 0.8, 3.0, 6.6)
+    # The furnace mouth in the front, glowing, an arch of brick, a crucible pouring into a mould.
+    cx = W / 2
+    pts = [(cx - 0.6, 0.0), (cx + 0.6, 0.0), (cx + 0.6, 1.2)]
+    for i in range(1, 6):
+        a = math.pi * i / 6
+        pts.append((cx + math.cos(a) * 0.6, 1.2 + math.sin(a) * 0.5))
+    pts.append((cx - 0.6, 1.2))
+    prism(pts, D - 0.25, D - 0.1, EMBER, 0.0)
+    for i in range(9):
+        a = math.pi * i / 8
+        bx, bz = cx + math.cos(a) * 0.75, 1.2 + math.sin(a) * 0.65
+        box(bx - 0.1, D - 0.2, bz - 0.1, bx + 0.1, D + 0.02, bz + 0.1, (0.62, 0.32, 0.24), 0.03)
+    for x in (cx - 0.8, cx + 0.8):
+        box(x - 0.1, D - 0.2, 0.0, x + 0.1, D + 0.02, 1.2, (0.62, 0.32, 0.24), 0.03)
+    beam((cx - 1.0, D + 0.6, 0.0), (cx - 1.0, D + 0.6, 1.6), 0.08, IRON)
+    beam((cx - 1.0, D + 0.6, 1.6), (cx - 0.3, D + 0.6, 1.6), 0.06, IRON)
+    cyl(cx - 0.3, D + 0.6, 1.3, 0.2, 0.35, IRON, verts=8, r2=0.24)
+    beam((cx - 0.15, D + 0.6, 1.25), (cx + 0.05, D + 0.6, 0.35), 0.06, EMBER)
+    box(cx - 0.25, D + 0.4, 0.0, cx + 0.45, D + 0.8, 0.3, STONE_D, 0.03)
+    box(cx - 0.15, D + 0.48, 0.3, cx + 0.35, D + 0.72, 0.32, EMBER)
+    for x in (0.9, W - 0.9):
+        window(x, D - 0.18, 2.4, 0.5, 0.6, '+y', shutters=None)
+    # Ingots stacked, coal, a trough.
+    for k in range(3):
+        for j in range(4 - k):
+            box(W + 0.15, 0.8 + j * 0.28 + k * 0.14, k * 0.12, W + 0.65, 0.8 + j * 0.28 + k * 0.14 + 0.24, k * 0.12 + 0.12, (0.5, 0.52, 0.56), 0.02)
+    for k in range(8):
+        blob(W + 0.4 + rng.uniform(-0.25, 0.25), 2.8 + rng.uniform(-0.4, 0.4), 0.1 + rng.uniform(0, 0.1), 0.18, 0.18, 0.12, (0.13, 0.12, 0.12), lump=0.3)
+    box(-0.8, 1.0, 0.0, -0.2, 3.0, 0.5, TIMBER, 0.02)
+    box(-0.72, 1.08, 0.42, -0.28, 2.92, 0.46, (0.3, 0.42, 0.5))
+
+
+def crystal_lens():
+    """The crystal lens, 3 by 3: a slender stone tower on a footing, a balcony of timber near the top, a great
+    glowing crystal lens in a brass ring on top under a little conical roof on posts."""
+    W, D = 3.0, 3.0
+    BRASS = (0.78, 0.6, 0.3)
+    CRYSTAL = (0.6, 0.82, 0.98)
+    stones(0.0, 0.0, W, D, 0.5, courses=1)
+    z = 0.4
+    for k in range(9):
+        cyl(W / 2, D / 2, z + 0.3, 1.1 - k * 0.02, 0.6, rng.choice((STONE, STONE_L, STONE_D)), verts=10)
+        z += 0.58
+    cyl(W / 2, D / 2, z, 1.45, 0.15, TIMBER_D, verts=12)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        beam((W / 2 + math.cos(a) * 1.38, D / 2 + math.sin(a) * 1.38, z), (W / 2 + math.cos(a) * 1.38, D / 2 + math.sin(a) * 1.38, z + 0.55), 0.04, TIMBER)
+    cyl(W / 2, D / 2, z + 0.55, 1.42, 0.06, TIMBER, verts=12)
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.5) / 4
+        beam((W / 2 + math.cos(a) * 0.85, D / 2 + math.sin(a) * 0.85, z - 0.9), (W / 2 + math.cos(a) * 1.35, D / 2 + math.sin(a) * 1.35, z - 0.05), 0.08, TIMBER_D)
+    door(W / 2, D / 2 + 1.07, 0.6, 1.3)
+    for zz in (2.2, 3.6):
+        window(W / 2, D / 2 + 1.08, zz, 0.3, 0.45, '+y', shutters=None)
+    # The lens: a glowing disc in a brass ring on a yoke, under a roof on posts.
+    lz = z + 1.1
+    for x in (W / 2 - 0.55, W / 2 + 0.55):
+        beam((x, D / 2, z), (x, D / 2, lz), 0.07, BRASS)
+    cyl(W / 2, D / 2, lz, 0.55, 0.12, BRASS, verts=16, axis='X')
+    cyl(W / 2, D / 2, lz, 0.45, 0.2, (0.6, 0.82, 0.98), verts=16, axis='X')
+    for k in range(4):
+        a = 2 * math.pi * (k + 0.5) / 4
+        beam((W / 2 + math.cos(a) * 1.2, D / 2 + math.sin(a) * 1.2, z), (W / 2 + math.cos(a) * 1.2, D / 2 + math.sin(a) * 1.2, z + 1.85), 0.07, TIMBER_D)
+    for k in range(4):
+        r = 1.55 - k * 0.38
+        cyl(W / 2, D / 2, z + 2.0 + k * 0.32, r, 0.35, rng.choice((SLATE, SLATE_D)), verts=12, r2=max(0.05, r - 0.4))
+    blob(W / 2, D / 2, z + 3.25, 0.12, 0.12, 0.2, CRYSTAL, lump=0.05)
+
+
 MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storehouse': storehouse,
           'large_house': large_house, 'manor': manor, 'market': market, 'smelter': smelter, 'sawmill': sawmill,
           'mason_yard': mason_yard, 'hunting_lodge': hunting_lodge, 'forester_lodge': forester_lodge,
           'fishing_hut': fishing_hut, 'quarry': quarry, 'mine': mine, 'siege_workshop': siege_workshop,
-          'field_hospital': field_hospital, 'listening_post': listening_post, 'dock': dock}
+          'field_hospital': field_hospital, 'listening_post': listening_post, 'dock': dock,
+          'great_hall': great_hall, 'warehouse': warehouse, 'great_barracks': great_barracks, 'castle_keep': castle_keep,
+          'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens}
 
 
 # --- writing -------------------------------------------------------------------------------------------------------
