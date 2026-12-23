@@ -278,6 +278,23 @@ public enum GameEventKind : byte
     /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
     /// </summary>
     LeaderSays,
+    /// <summary>
+    /// The ground rumbles under the player's town: burrowing raiders (see <see cref="Units.MonsterSystem"/>, burrowers) are
+    /// tunnelling close under it. (x, y, z) is the storage they are coming for, <see cref="GameEvent.Subject"/> the lair's
+    /// id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how many come.
+    /// </summary>
+    Rumbling,
+    /// <summary>
+    /// A burrowing monster burst up out of the ground among the player's units or buildings. (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> how many of the player's units it threw down.
+    /// </summary>
+    BurstUp,
+    /// <summary>
+    /// One of the player's listening posts heard a burrowing monster and drove it up out of the ground, dazed. (x, y, z) is
+    /// where it came up, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    DrivenUp,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -536,6 +553,18 @@ public sealed partial class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>Tells the player the ground rumbles: <paramref name="count"/> of the lair's burrowers are close under their storage b.</summary>
+    internal void Rumbling(int player, Economy.Building b, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.Rumbling, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>Tells the player one of the lair's burrowers burst up at (x, y, z), throwing down <paramref name="thrown"/> of theirs.</summary>
+    internal void BurstUp(int player, int x, int y, int z, Units.Lair lair, int thrown) =>
+        Add(player, GameEventKind.BurstUp, x, y, z, lair.Id, lair.Monster.Index, thrown);
+
+    /// <summary>Tells the player their listening post drove one of the lair's burrowers up at (x, y, z).</summary>
+    internal void DrivenUp(int player, int x, int y, int z, Units.Lair lair) =>
+        Add(player, GameEventKind.DrivenUp, x, y, z, lair.Id, lair.Monster.Index);
 
     /// <summary>The lair's bandits fell on the player's caravan or cart, unit c.</summary>
     internal void Ambushed(int player, int c, Units.Lair lair, int count)

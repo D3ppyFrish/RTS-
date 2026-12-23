@@ -107,6 +107,9 @@ public sealed partial class VisionSystem
         if (Units.CombatSystem.Bears(u, player, i)) return true; // a grudge is never forgotten (the Dwarves' Book of Grudges)
         if (_sim.Combat.Scents(player, i)) return true; // blood in the water (the Reptilians' Blood in the water)
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+        // A monster tunnelling under the ground shows by the earth it churns up over itself, where that is in sight; it
+        // is heard as any digger is, and felt by the town it is coming for once the ground rumbles (Units/MonsterSystem.Burrows.cs).
+        if (u.Delving[i]) return Sees(player, x, z) || Hears(player, x, z) || _sim.Monsters.Felt(player, i);
         if (Underground(i)) return Hears(player, x, z);
         if (_sim.Monsters.Hidden(i) || _sim.Combat.Lurking(i)) return Close(player, x, z); // a Reptilian lying in the water too
         return Sees(player, x, z);

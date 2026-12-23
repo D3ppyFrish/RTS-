@@ -313,6 +313,16 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilburst":
+            {
+                // untilburst [N [FRAMES]]: until burrowers (rockmaws) have burst up out of the ground N times
+                // (MonsterSystem.Burrows.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Bursts >= want;
+                _untilWhat = $"burrowers to burst up {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilacting":
             {
                 // untilacting [FRAMES]: until an army of yours acts on a rule of its battle plan (ArmySystem.Plans.cs).
@@ -654,6 +664,28 @@ public sealed class InputScript
                         sz += sim.Units.Z[i].FloorToInt();
                         n++;
                     }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookburrow":
+            {
+                // lookburrow [YAW PITCH DISTANCE]: the camera on the middle of the burrowers under the ground (rockmaws,
+                // MonsterSystem.Burrows.cs), or with none under it, on where the last one came up.
+                if (main.Sim is not { } sim) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (var d in sim.Monsters.Delves)
+                {
+                    int i = sim.Units.IndexOf(d.Id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0 && sim.Monsters.Ups.Count > 0) (sx, sz, n) = (sim.Monsters.Ups[^1].X, sim.Monsters.Ups[^1].Z, 1);
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);

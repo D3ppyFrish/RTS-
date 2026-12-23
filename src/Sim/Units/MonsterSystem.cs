@@ -109,6 +109,14 @@ public sealed class Lair
     public IReadOnlyList<(int Id, Good Good, int Amount)> Loads => LoadList;
     internal readonly List<(int Id, Good Good, int Amount)> LoadList = new();
     /// <summary>
+    /// A burrowing lair's raiders a listening post drove up on this raid (ids, ascending): they walk the rest of it (see
+    /// <c>MonsterSystem.Burrows.cs</c>).
+    /// </summary>
+    public IReadOnlyList<int> Walkers => WalkerIds;
+    internal readonly List<int> WalkerIds = new();
+    /// <summary>True once the ground has rumbled under the town a burrowing lair's raid is coming for (this raid).</summary>
+    public bool Rumbled { get; internal set; }
+    /// <summary>
     /// Goods the raiders brought home, by <see cref="Good"/>: whoever clears the lair takes them back with its reward.
     /// </summary>
     public int[] Hoard { get; } = new int[Goods.Count];
@@ -396,6 +404,12 @@ public sealed partial class MonsterSystem
             foreach (int id in lair.RaiderIds) Mix(id);
             Mix(lair.LoadList.Count);
             foreach (var (id, g, n) in lair.LoadList) { Mix(id); Mix((int)g); Mix(n); }
+            if (lair.Monster.Lair!.Burrow != null)
+            {
+                Mix(lair.Rumbled ? 1 : 0);
+                Mix(lair.WalkerIds.Count);
+                foreach (int id in lair.WalkerIds) Mix(id);
+            }
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
@@ -432,6 +446,7 @@ public sealed partial class MonsterSystem
         Mix(_waiting.Count);
         foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
+        HashBurrows(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -1100,6 +1115,7 @@ public sealed partial class MonsterSystem
     /// </summary>
     public void Step()
     {
+        if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_herds.Count > 0) StepHerds();
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;

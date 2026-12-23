@@ -35,7 +35,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private void Listen(Simulation sim, int i, UnitDef def)
     {
-        if (def.Role != UnitRole.Sapper && !sim.Vision.Underground(i)) return;
+        if (def.Role != UnitRole.Sapper && !sim.Vision.Underground(i) && !sim.Units.Delving[i]) return;
         var u = sim.Units;
         if (!Diggers(sim)) Note(sim, sim.Vision.Underground(i) ? "hears enemies digging underground" : "sees enemy sappers");
         _diggers = (u.X[i].FloorToInt(), u.Z[i].FloorToInt());

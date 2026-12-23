@@ -1026,6 +1026,12 @@ public static class UiIcons
             "..........k.", ".........ksk", "........kslk", ".......kslsk", "......kslsk.", ".....kslsk..",
             "....kSlsk...", "...kSlsk....", "..kSlsk..t..", ".kSsk...ttt.", ".kk......t..", "k...........",
         },
+        // The maw tooth: a rockmaw's great grinding fang, stone-grey at its root.
+        ["maw_tooth"] = new[]
+        {
+            "....kkkk....", "...kSSSSk...", "..kSsssSSk..", "..kwwwwwlk..", "..kwwwwwlk..", "..kwwwwllk..",
+            "...kwwwlk...", "...kwwwlk...", "....kwlk....", "....kwlk....", ".....kk.....", "............",
+        },
         // The wyrm crystal: a violet crystal, glowing at its heart.
         ["wyrm_crystal"] = new[]
         {

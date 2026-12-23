@@ -264,6 +264,13 @@ public sealed partial class ArmySystem
             if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
         }
+        // A burrower tunnelling at it (MonsterSystem.Burrows.cs): it stops and braces where it stands, shields locked,
+        // so the burst finds it standing its ground rather than strung out on the march.
+        if (!a.Committed && !engaged && Burrower(a) is var (bx, bz))
+        {
+            t |= ArmyTactic.Brace;
+            mix = mix with { RiderX = bx, RiderZ = bz };
+        }
         if (!AdaptsNow(a)) t = ArmyTactic.None; // with adapting off, only what its plan forces
         t = (t | planOn) & ~planOff;
         // A spear wall with no riders faces the enemy's middle; a rush with no archers goes at it.
@@ -292,6 +299,31 @@ public sealed partial class ArmySystem
             return true;
         }
         return false;
+    }
+
+    /// <summary>How near (columns) to an army's main body a burrower it knows of tunnelling under the ground makes it brace.</summary>
+    public const int BurrowBraceRadius = 14;
+
+    /// <summary>
+    /// Where the nearest burrower is that the army's player knows of under the ground (see <c>MonsterSystem.Burrows.cs</c>:
+    /// the churned earth over it in sight, heard, or felt by the town it is coming for), not on its way home, within
+    /// <see cref="BurrowBraceRadius"/> of the army's main body; null for none.
+    /// </summary>
+    private (int X, int Z)? Burrower(Army a)
+    {
+        var u = U;
+        (int X, int Z)? best = null;
+        long bestD = (long)BurrowBraceRadius * BurrowBraceRadius;
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (!u.Delving[t] || u.Owner[t] != Simulation.WildPlayer || _sim.Monsters.DelveOf(u.Id[t]) is not { Home: false }) continue;
+            if (!_sim.Vision.SeesUnit(a.Owner, t)) continue;
+            int x = u.X[t].FloorToInt(), z = u.Z[t].FloorToInt();
+            long d = Dist2(x, z, a.PosX, a.PosZ);
+            if (d > bestD) continue;
+            (bestD, best) = (d, (x, z));
+        }
+        return best;
     }
 
     /// <summary>Each of the army's riders attacks the nearest soft foe (caster, healer, engine) in sight, unless on one already.</summary>

@@ -859,6 +859,25 @@
       "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
       "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
 
+  // Rockmaws: the enemy that goes under the walls (see "burrow" on a lair; MonsterSystem.Burrows.cs). A burrow of three in the
+  // hills round a maw pit that takes in a new one every "grow" seconds while it stands, up to four. From the sixteenth minute,
+  // every five minutes, a burrow more than two strong sends two at the nearest storage within 200 columns, under the ground:
+  // each digs in at the den for "dig" seconds, then tunnels "speed" blocks a second straight under walls, water and all,
+  // heaving up a trail of churned earth, and bursts up beside the storage (or under "army" or more soldiers on the way),
+  // striking everyone within "radius" for "burst" and throwing them down for "knock" tenths of a second, those holding
+  // their ground half and keeping their feet. The town feels the ground rumble "warn" columns out. A listening post that
+  // hears one drives it up where it is, dazed "daze" seconds, and it walks the rest of the raid. First guesses for playtesting.
+  { "id": "rockmaw", "name": "Rockmaw", "role": "monster",
+    "description": "A burrowing grub as long as a cart, armoured in plates of grey shell, with a round mouth ringed in grinding teeth that chews through earth and stone. Rockmaws den in pits in the hills and raid the nearest storehouse from below: they tunnel straight under walls and burst up beside it, or under an army in their way, throwing everyone round them off their feet. Watch for the trail of churned earth coming at you, and for the ground rumbling under your town; brace in a shield wall or hold your ground where they will come up. A listening post drives a rockmaw up out of the ground dazed wherever it hears one, so it has to walk the rest of the way. Catch a laden one as it digs in to go home.",
+    "speed": 3.5, "hp": 300, "model": "rockmaw", "damage": 16, "attackTime": 1.8, "range": 1.75, "sight": 9,
+    "attack": "crush", "body": "beast", "bleeds": true, "armor": { "head": 2, "body": 3, "legs": 2 },
+    "lair": { "lore": "The last rockmaw curls up in its pit and goes still, its plates grinding shut. The pit is a funnel of loose earth and broken rock going down into the dark, and at the bottom, chewed out of the hill, is everything the burrow dragged home: sacks and barrels gone soft with damp, lumps of iron ore and stone ground smooth, and a ring of shed teeth as long as daggers.",
+      "pack": 3, "guard": 12, "leash": 20, "reward": { "food": 80, "stone": 120, "iron": 60 }, "biome": "hills", "count": 1, "totem": "maw_pit",
+      "grow": 90, "growTo": 4,
+      "raid": { "first": 960, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
+      "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 4, "warn": 40, "knock": 20, "daze": 6 },
+      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+
   // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
   // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
   // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"

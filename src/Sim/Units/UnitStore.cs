@@ -460,6 +460,12 @@ public sealed class UnitStore
     /// look (<see cref="CombatSystem.StepBurst"/>), and the ticks its blows still deal more since it came up.
     /// </summary>
     public bool[] Burrowed = Array.Empty<bool>();
+    /// <summary>
+    /// True while a burrowing monster tunnels under the ground (see <c>MonsterSystem.Burrows.cs</c>): it is off the land,
+    /// moved by the monsters and not by walking, nobody can strike it or be struck by it, and only the churned earth
+    /// over it shows where it is.
+    /// </summary>
+    public bool[] Delving = Array.Empty<bool>();
     public int[] BurstLeft = Array.Empty<int>();
     /// <summary>
     /// The players who bear the unit a grudge, a bit (1 &lt;&lt; player) each (the Dwarves' Book of Grudges, see
@@ -732,6 +738,7 @@ public sealed class UnitStore
         StopBleeding(i);
         Cutter[i] = 0;
         Burrowed[i] = false;
+        Delving[i] = false;
         BurstLeft[i] = 0;
         Grudged[i] = 0;
         ShieldWall[i] = false;
@@ -853,7 +860,7 @@ public sealed class UnitStore
             for (int p = 0; p < Body.Parts; p++)
                 Mix(Wounds[i * Body.Parts + p] | ExtraArmour[i * Body.Parts + p] << 8 | BleedLeft[i * Body.Parts + p] << 16);
             Mix(Bleeding[i]); Mix(Grievous[i]); Mix(Cutter[i]);
-            Mix(Burrowed[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Grudged[i]);
+            Mix(Burrowed[i] ? 1 : 0); Mix(Delving[i] ? 1 : 0); Mix(BurstLeft[i]); Mix(Grudged[i]);
             Mix(ShieldWall[i] ? 1 : 0); Mix(WallX[i].Raw); Mix(WallZ[i].Raw); Mix(RootX[i].Raw); Mix(RootZ[i].Raw); Mix(Stunned[i]); Mix(Kite[i]);
             Mix(GoreX[i].Raw); Mix(GoreZ[i].Raw); Mix(GoreRun[i].Raw); Mix(GoreStill[i]); Mix(BraceX[i].Raw); Mix(BraceZ[i].Raw); Mix(Braced[i]);
             Mix(DrumLeft[i]); Mix(DrumWait[i]); Mix(ChargeMark[i]); Mix(ChargeLeft[i]); Mix(ChargeBlow[i]);
@@ -895,7 +902,7 @@ public sealed class UnitStore
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
         Array.Copy(ExtraArmour, from * Body.Parts, ExtraArmour, to * Body.Parts, Body.Parts);
         Bleeding[to] = Bleeding[from]; Grievous[to] = Grievous[from]; Cutter[to] = Cutter[from];
-        Burrowed[to] = Burrowed[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
+        Burrowed[to] = Burrowed[from]; Delving[to] = Delving[from]; BurstLeft[to] = BurstLeft[from]; Grudged[to] = Grudged[from];
         ShieldWall[to] = ShieldWall[from]; WallX[to] = WallX[from]; WallZ[to] = WallZ[from]; RootX[to] = RootX[from]; RootZ[to] = RootZ[from]; Stunned[to] = Stunned[from]; Kite[to] = Kite[from];
         GoreX[to] = GoreX[from]; GoreZ[to] = GoreZ[from]; GoreRun[to] = GoreRun[from]; GoreStill[to] = GoreStill[from]; BraceX[to] = BraceX[from]; BraceZ[to] = BraceZ[from]; Braced[to] = Braced[from];
         DrumLeft[to] = DrumLeft[from]; DrumWait[to] = DrumWait[from];
@@ -944,7 +951,7 @@ public sealed class UnitStore
         Array.Resize(ref Wounds, capacity * Body.Parts); Array.Resize(ref ExtraArmour, capacity * Body.Parts);
         Array.Resize(ref Bleeding, capacity); Array.Resize(ref BleedLeft, capacity * Body.Parts);
         Array.Resize(ref Cutter, capacity); Array.Resize(ref Grievous, capacity);
-        Array.Resize(ref Burrowed, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
+        Array.Resize(ref Burrowed, capacity); Array.Resize(ref Delving, capacity); Array.Resize(ref BurstLeft, capacity); Array.Resize(ref Grudged, capacity);
         Array.Resize(ref ShieldWall, capacity); Array.Resize(ref WallX, capacity); Array.Resize(ref WallZ, capacity); Array.Resize(ref RootX, capacity); Array.Resize(ref RootZ, capacity);
         Array.Resize(ref Stunned, capacity);
         Array.Resize(ref Kite, capacity);
