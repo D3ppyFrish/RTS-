@@ -133,7 +133,7 @@ public sealed partial class AutomationSystem
         for (int t = 0; t < u.Count; t++)
         {
             int owner = u.Owner[t];
-            if (owner == p || u.Hp[t] <= 0 || u.Subdued[t] || u.Aboard[t] != 0) continue;
+            if (owner == p || u.Hp[t] <= 0 || u.Subdued[t] || u.Aboard[t] != 0 || u.Guise[t] != 0) continue; // nor a skinchanger in disguise
             if (u.Town[t] != 0 && owner == Simulation.WildPlayer || !_sim.Truces.Hostile(p, owner)) continue;
             long power = _sim.Armies.Power(t);
             if (power <= 0) continue;

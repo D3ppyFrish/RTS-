@@ -778,6 +778,13 @@ public sealed class LairDef
     /// </summary>
     public BurrowDef? Burrow { get; init; }
     /// <summary>
+    /// The lair's raiders go in disguise (the skinchangers, see <c>MonsterSystem.Skinchangers.cs</c>): each takes the shape of
+    /// a worker of the player it raids at the den, walks into their town as one of theirs, does mischief there and slips
+    /// away with what it stole, until someone catches it; null for raiders that come as they are. Needs <see cref="Raid"/>.
+    /// <c>guise</c> in the data.
+    /// </summary>
+    public GuiseDef? Guise { get; init; }
+    /// <summary>
     /// The pack hunts by night (the werewolves, see <see cref="MonsterSystem"/>, "Night hunters"): by day it sleeps at its
     /// den, and by night it goes after units this far (blocks) from the den that stand out of the light; 0 for a pack that
     /// guards its den day and night. <c>hunt</c> in the data.
@@ -853,6 +860,33 @@ public sealed class RaidDef
     public int Carry { get; init; }
     /// <summary>Ticks a raid may last before the raiders who have not reached the storage give up and go home (<c>give</c>, in seconds).</summary>
     public int GiveUpTicks { get; init; }
+}
+
+/// <summary>
+/// How a lair's raiders go in disguise (see <see cref="LairDef.Guise"/>, the skinchangers): each takes the shape of a worker
+/// of the player it raids, does <see cref="Acts"/> acts of mischief in their town (wrecking a workshop, then stealing from
+/// the storage), each taking <see cref="WorkTicks"/>, and slips away home. A soldier of theirs that keeps within
+/// <see cref="Spot"/> columns of it for <see cref="WatchTicks"/> unmasks it, and so does any blow; right after an act it is
+/// caught in the act by any of theirs who sees it near.
+/// </summary>
+public sealed class GuiseDef
+{
+    /// <summary>Columns from it within which a soldier of the player it fools watches it (<c>spot</c>).</summary>
+    public int Spot { get; init; }
+    /// <summary>Ticks of being watched (a soldier within <see cref="Spot"/>) that unmask it (<c>watch</c>, in seconds); a guard watches twice as hard.</summary>
+    public int WatchTicks { get; init; }
+    /// <summary>Acts of mischief it does in the town before it slips away home (<c>acts</c>); the last is always a theft.</summary>
+    public int Acts { get; init; }
+    /// <summary>Ticks each act takes, standing at the building (<c>work</c>, in seconds).</summary>
+    public int WorkTicks { get; init; }
+    /// <summary>Ticks a workshop it wrecks stands idle (<c>stall</c>, in seconds).</summary>
+    public int StallTicks { get; init; }
+    /// <summary>Percent of each good in a workshop it wrecks that is spoiled (<c>spoil</c>).</summary>
+    public int Spoil { get; init; }
+    /// <summary>Ticks after an act it is caught in the act: any soldier of theirs within twice <see cref="Spot"/> that sees it unmasks it at once (<c>caught</c>, in seconds).</summary>
+    public int CaughtTicks { get; init; }
+    /// <summary>Columns from the storage it goes for beyond which a worker of theirs seen walking in from the wilds is a stranger to them (<c>town</c>).</summary>
+    public int Town { get; init; }
 }
 
 /// <summary>

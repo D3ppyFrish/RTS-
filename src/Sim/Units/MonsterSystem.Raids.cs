@@ -37,7 +37,9 @@ public sealed partial class MonsterSystem
             lair.WalkerIds.Clear();
             if (!lair.Cleared && _sim.Tick >= lair.NextRaid) SendRaid(lair, raid);
         }
-        if (lair.RaiderIds.Count > 0) DriveRaid(lair, raid);
+        if (lair.RaiderIds.Count == 0) return;
+        if (Guises(lair)) DriveGuise(lair, raid); // they go in disguise (MonsterSystem.Skinchangers.cs)
+        else DriveRaid(lair, raid);
     }
 
     /// <summary>The storage of any player's nearest (x, z) within the raid's range of the lair's den (ties to the lowest id), or null.</summary>
@@ -68,10 +70,13 @@ public sealed partial class MonsterSystem
         lair.RaidTarget = target.Id;
         lair.RaidEnds = _sim.Tick + raid.GiveUpTicks;
         var (gx, gz) = (target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
-        if (Burrows(lair))
+        if (Guises(lair))
+            foreach (int id in lair.RaiderIds) Disguise(lair, id, target.Owner); // they take a worker's shape (MonsterSystem.Skinchangers.cs)
+        else if (Burrows(lair))
             foreach (int id in lair.RaiderIds) StartDelve(lair, id, gx, gz, home: false); // they dig in at the den (MonsterSystem.Burrows.cs)
         else GoRaid(lair, lair.RaiderIds.ToArray(), gx, gz);
-        _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
+        // Nobody hears of a raid in disguise: they see only a worker walking in (MonsterSystem.Skinchangers.cs).
+        if (!Guises(lair)) _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
     }
 
     private void DriveRaid(Lair lair, RaidDef raid)

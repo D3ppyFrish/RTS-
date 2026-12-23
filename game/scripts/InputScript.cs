@@ -391,6 +391,24 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilmischief":
+            {
+                // untilmischief [N [FRAMES]]: until skinchangers have done N acts of mischief (MonsterSystem.Skinchangers.cs).
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Mischiefs >= want;
+                _untilWhat = $"skinchangers to do mischief {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilunmasked":
+            {
+                // untilunmasked [N [FRAMES]]: until N skinchangers have been unmasked.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Unmaskings >= want;
+                _untilWhat = $"{want} skinchangers unmasked";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilburst":
             {
                 // untilburst [N [FRAMES]]: until burrowers (rockmaws) have burst up out of the ground N times
@@ -697,6 +715,12 @@ public sealed class InputScript
                     if (sim.Happenings.Current is not { X: >= 0 } we) return true;
                     xz = new[] { (we.X + 3).ToString(CultureInfo.InvariantCulture), (we.Z + 3).ToString(CultureInfo.InvariantCulture) };
                 }
+                // "impostor" for X,Z: a few columns off the last skinchanger out on a raid (MonsterSystem.Skinchangers.cs).
+                if (parts[2] == "impostor")
+                {
+                    if (sim.Monsters.Impostors.Count == 0 || sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id) is not (>= 0 and var at)) return true;
+                    xz = new[] { (sim.Units.X[at].FloorToInt() + 3).ToString(CultureInfo.InvariantCulture), sim.Units.Z[at].FloorToInt().ToString(CultureInfo.InvariantCulture) };
+                }
                 sim.Schedule(sim.Tick, new SandboxUnitCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
@@ -802,6 +826,17 @@ public sealed class InputScript
                     }
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookimpostor":
+            {
+                // lookimpostor [YAW PITCH DISTANCE]: the camera on the last skinchanger out on a raid (MonsterSystem.Skinchangers.cs).
+                if (main.Sim is not { } sim || sim.Monsters.Impostors.Count == 0) return true;
+                int i = sim.Units.IndexOf(sim.Monsters.Impostors[^1].Id);
+                if (i < 0) return true;
+                main.FocusCamera(sim.Units.X[i].FloorToInt(), sim.Units.Z[i].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

@@ -951,5 +951,25 @@
       "grow": 90, "growTo": 4,
       "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
       "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
-      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } }
+      "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } },
+
+  // Skinchangers: the enemy that wins by deceit (see "guise" on a lair; MonsterSystem.Skinchangers.cs). A hollow of two in the
+  // forest round a stump of skins that takes in a new one every "grow" seconds while it stands, up to three. From the
+  // twentieth minute, every six minutes, a hollow more than one strong sends one at the nearest storage within 220 columns,
+  // in the shape of a worker of that storage's owner: it walks in through their gates as one of theirs, nobody fights it
+  // on their own, and it fights nobody. It wrecks the works of the unwatched workshop nearest the storage (idle "stall"
+  // seconds, "spoil" percent of its goods spoiled), then steals "carry" from the storage and slips away home. Any blow
+  // unmasks it; so does a soldier of theirs keeping within "spot" columns of it for "watch" seconds (a guard or patroller
+  // twice as fast), and for "caught" seconds after each act any soldier of theirs within twice that who sees it. A worker
+  // of theirs seen walking in further than "town" columns from the storage is a stranger to them. First guesses for playtesting.
+  { "id": "skinchanger", "name": "Skinchanger", "role": "monster",
+    "description": "A gaunt grey thing of loose skin and long fingers that dens in hollows deep in the forests and wears the faces of others. A skinchanger walks into a town in the shape of one of its workers, through the gates and past the guards, wrecks a workshop's works, steals from the storehouse and slips away home. Nobody fights a worker of their own, so watch for one that never works: a stranger walking in from the woods, mischief at a workshop, goods gone from the storehouse. Keep soldiers on guard or patrol about the town, since a soldier that stays by one long enough sees through it, and anyone near catches it in the act right after its mischief. Order an attack on a worker you doubt: the first blow shows what it is.",
+    "speed": 4, "hp": 140, "model": "skinchanger", "damage": 13, "attackTime": 1.1, "range": 1.5, "sight": 10,
+    "attack": "slash", "bleeds": true, "armor": { "torso": 1 },
+    "lair": { "lore": "The last skinchanger falls and its borrowed faces slide off it like wet cloth. The hollow under the old tree is hung with skins stretched on bent sticks, a worker's apron, a soldier's cloak, a trader's hat, each kept as carefully as a coat, and heaped in the dark at the back is all it carried off from the towns it walked into, sacks and tools and coin.",
+      "pack": 2, "guard": 10, "leash": 18, "reward": { "food": 60, "wood": 40, "gold": 80 }, "biome": "forest", "count": 1, "totem": "skin_hollow",
+      "grow": 120, "growTo": 3,
+      "raid": { "first": 1200, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
+      "guise": { "spot": 4, "watch": 5, "acts": 2, "work": 6, "stall": 60, "spoil": 25, "caught": 20, "town": 30 },
+      "prizes": { "orcs": { "relic": "face_of_many" }, "settlers": { "relic": "face_of_many" } } } }
 ]

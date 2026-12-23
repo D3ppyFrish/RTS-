@@ -296,6 +296,24 @@ public enum GameEventKind : byte
     /// </summary>
     DrivenUp,
     /// <summary>
+    /// The player saw one of their workers walking in from the wilds that they never trained: a skinchanger in disguise
+    /// (see <c>Units/MonsterSystem.Skinchangers.cs</c>). (x, y, z) is where it was seen, <see cref="GameEvent.Subject"/> the
+    /// lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    StrangerSeen,
+    /// <summary>
+    /// Mischief in the player's town by someone who looked like one of their workers (a skinchanger in disguise). (x, y, z)
+    /// is the building, <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> what was done (<see cref="Units.MischiefKind"/>).
+    /// </summary>
+    Mischief,
+    /// <summary>
+    /// A skinchanger posing as one of the player's workers was unmasked. (x, y, z) is where, <see cref="GameEvent.Subject"/>
+    /// the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how: 0 watched
+    /// too long by a soldier, 1 caught in the act, 2 struck.
+    /// </summary>
+    Unmasked,
+    /// <summary>
     /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
     /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
     /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
@@ -607,6 +625,18 @@ public sealed partial class EventLog
     /// <summary>Tells the player their listening post drove one of the lair's burrowers up at (x, y, z).</summary>
     internal void DrivenUp(int player, int x, int y, int z, Units.Lair lair) =>
         Add(player, GameEventKind.DrivenUp, x, y, z, lair.Id, lair.Monster.Index);
+
+    /// <summary>Tells the player they saw a worker they never trained walking in from the wilds at (x, y, z).</summary>
+    internal void StrangerSeen(int player, int x, int y, int z, Units.Lair lair) =>
+        Add(player, GameEventKind.StrangerSeen, x, y, z, lair.Id, lair.Monster.Index);
+
+    /// <summary>Tells the player of mischief done to their building b by one of the lair's skinchangers in disguise.</summary>
+    internal void Mischief(Economy.Building b, Units.Lair lair, Units.MischiefKind kind) =>
+        Add(b.Owner, GameEventKind.Mischief, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, b.Id, lair.Monster.Index, (int)kind);
+
+    /// <summary>Tells the player a skinchanger of the lair's posing as one of their workers was unmasked at (x, y, z).</summary>
+    internal void Unmasked(int player, int x, int y, int z, Units.Lair lair, int how) =>
+        Add(player, GameEventKind.Unmasked, x, y, z, lair.Id, lair.Monster.Index, how);
 
     /// <summary>The lair's bandits fell on the player's caravan or cart, unit c.</summary>
     internal void Ambushed(int player, int c, Units.Lair lair, int count)

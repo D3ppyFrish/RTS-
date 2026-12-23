@@ -1056,6 +1056,12 @@ public static class UiIcons
             "..........k.", ".........ksk", "........kslk", ".......kslsk", "......kslsk.", ".....kslsk..",
             "....kSlsk...", "...kSlsk....", "..kSlsk..t..", ".kSsk...ttt.", ".kk......t..", "k...........",
         },
+        // The face of many: a pale borrowed face, dried thin, with empty eyes.
+        ["face_of_many"] = new[]
+        {
+            "...kkkkkk...", "..kwwwwwwk..", ".kwwwwwwwwk.", ".kwkkwwkkwk.", ".kwkkwwkkwk.", ".kwwwwwwwwk.",
+            ".kwwwllwwwk.", ".kswwwwwwsk.", "..kswkkwsk..", "..kssssssk..", "...kssssk...", "....kkkk....",
+        },
         // The maw tooth: a rockmaw's great grinding fang, stone-grey at its root.
         ["maw_tooth"] = new[]
         {

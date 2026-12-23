@@ -96,6 +96,8 @@ public static partial class UnitModels
     private static readonly Color HornetBlack = new(0.11f, 0.08f, 0.06f);
     private static readonly Color HornetWing = new(0.8f, 0.86f, 0.9f);
     private static readonly Color HarpyFeather = new(0.38f, 0.42f, 0.49f);
+    private static readonly Color SkinGrey = new(0.6f, 0.58f, 0.55f), SkinFold = new(0.45f, 0.42f, 0.41f);
+    private static readonly Color SkinEye = new(0.82f, 0.9f, 0.62f), SkinWorn = new(0.73f, 0.58f, 0.46f), SkinApron = new(0.55f, 0.43f, 0.28f);
     private static readonly Color MawShell = new(0.42f, 0.41f, 0.38f), MawShellDark = new(0.27f, 0.26f, 0.25f);
     private static readonly Color MawFlesh = new(0.66f, 0.5f, 0.42f), MawGullet = new(0.32f, 0.08f, 0.08f);
     private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
@@ -1259,6 +1261,24 @@ public static partial class UnitModels
         // A gnoll: a lean, hunched raider taller than a person, with a hyena's head (a long dark muzzle, round ears pricked
         // up, amber eyes), a spotted tan hide, a bristling black mane down its neck and back, a hide kilt, a barbed flail of
         // iron on a bone haft in its right hand and an empty loot sack slung at its hip.
+        // A skinchanger in its own shape: tall and gaunt, grey skin hanging loose in folds, arms down past its knees ending
+        // in long fingers, a smooth face with no features but two pale eyes, and over its shoulder the worn skin of the
+        // last worker it was, face and apron and all, hung like a coat.
+        "skinchanger" => new Builder()
+            .Box(-3, 0, -1, -2, 7, 0, SkinGrey).Box(1, 0, -1, 2, 7, 0, SkinGrey)               // long thin legs
+            .Box(-3, 0, 0, -2, 0, 2, SkinFold).Box(1, 0, 0, 2, 0, 2, SkinFold)                 // long feet
+            .Box(-3, 8, -2, 2, 14, 1, SkinGrey)                                                // the narrow body
+            .Box(-3, 9, 1, 2, 9, 1, SkinFold).Box(-3, 11, 1, 2, 11, 1, SkinFold)               // loose folds of skin
+            .Box(-3, 13, 1, 2, 13, 1, SkinFold).Box(-3, 8, -2, 2, 8, 1, SkinFold)
+            .Box(-5, 4, -1, -4, 14, 0, SkinGrey).Box(3, 4, -1, 4, 14, 0, SkinGrey)             // arms down past the knees
+            .Box(-5, 1, 0, -5, 3, 1, SkinFold).Box(-4, 1, 0, -4, 2, 1, SkinFold)               // long fingers
+            .Box(4, 1, 0, 4, 3, 1, SkinFold).Box(3, 1, 0, 3, 2, 1, SkinFold)
+            .Box(-2, 15, -1, 1, 19, 2, SkinGrey).Box(-1, 20, 0, 0, 20, 1, SkinGrey)            // the long smooth head
+            .Box(-2, 17, 3, -2, 17, 3, SkinEye).Box(1, 17, 3, 1, 17, 3, SkinEye)               // two pale eyes, nothing else
+            .Box(-2, 15, 3, 1, 15, 3, SkinFold)                                                // a slit where a mouth would be
+            .Box(2, 9, -3, 3, 14, -2, SkinWorn).Box(3, 13, -3, 4, 15, -1, SkinWorn)            // a worker's skin over its shoulder
+            .Box(2, 8, -3, 3, 11, -3, SkinApron).Box(3, 15, -2, 3, 15, -2, Dark)               // its apron, its empty eye
+            .Box(-3, 12, -2, 2, 12, 1, TeamDark),                                              // a band, once it is someone's
         "gnoll" => new Builder()
             .Box(-3, 0, -1, -2, 5, 0, GnollFur).Box(1, 0, -1, 2, 5, 0, GnollFur)              // legs, digitigrade
             .Box(-3, 0, 0, -2, 1, 1, GnollSpot).Box(1, 0, 0, 2, 1, 1, GnollSpot)              // paws
@@ -1951,6 +1971,16 @@ public static partial class UnitModels
         // The gnolls' war totem: a pole of lashed spear shafts hung with flayed hides and strings of bones, ringed by
         // the camp's loot (sacks, a bundle of timber), and on top a hyena's skull with a crest of black mane and red cloth
         // streamers.
+        // The skinchangers' hollow: a split old stump hung with skins stretched on bent sticks, a dark hollow at its foot.
+        "skin_hollow_band" => new Builder()
+            .Box(-5, 0, -5, 4, 6, 4, DeadWood).Clear(-2, 0, 4, 1, 3, 4).Box(-2, 0, 3, 1, 3, 3, Dark)   // the stump and its hollow
+            .Box(-7, 1, -2, -6, 6, -2, Wood).Box(-7, 2, -1, -6, 5, 1, SkinWorn)                         // a skin on its frame
+            .Box(6, 1, -3, 6, 6, -3, Wood).Box(5, 2, -2, 6, 5, 0, SkinGrey)
+            .Box(-5, 5, -5, 4, 5, 4, Team),
+        "skin_hollow_head" => new Builder()
+            .Box(-5, 0, -5, 4, 3, 4, DeadWood).Box(-4, 4, -4, -1, 7, -1, DeadWood).Box(1, 4, 0, 3, 6, 3, DeadWood) // split top
+            .Box(-3, 4, 1, 0, 6, 3, SkinWorn).Box(-2, 5, 3, -2, 5, 3, Dark).Box(-1, 5, 3, -1, 5, 3, Dark)        // a face, empty
+            .Box(1, 7, 0, 2, 9, 1, SkinApron),
         "gnoll_camp_band" => new Builder()
             .Box(-5, 0, -5, 4, 7, 4, Wood).Box(-6, 1, -6, 5, 5, 5, GnollFur).Box(-6, 2, -6, 5, 2, 5, GnollSpot)
             .Box(-5, 6, -5, 4, 6, 4, Leather).Box(-5, 3, -5, 4, 4, 4, Team)

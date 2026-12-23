@@ -54,7 +54,7 @@ public sealed partial class EconomySystem
         var u = U;
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Aboard[i] != 0 || !_sim.Truces.Hostile(b.Owner, u.Owner[i]) || Content.Units[u.Def[i]].IsGame) continue;
+            if (u.Aboard[i] != 0 || u.Guise[i] != 0 || !_sim.Truces.Hostile(b.Owner, u.Owner[i]) || Content.Units[u.Def[i]].IsGame) continue;
             if (b.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= radius) return true;
         }
         return false;

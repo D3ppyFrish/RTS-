@@ -447,6 +447,7 @@ public sealed partial class MonsterSystem
         foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
         HashBurrows(Mix);
+        HashImpostors(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -544,7 +545,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceBurrowers() => PlaceWild(raiders: true, burrowers: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false)
+    /// <summary>
+    /// Match setup, after the burrowers: the lairs whose raiders go in disguise (<see cref="LairDef.Guise"/>, the
+    /// skinchangers' hollows), spread as <see cref="PlaceRaiders"/> spreads the raiding camps. Last, so everything else is
+    /// where it was before them. Returns the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceSkinchangers() => PlaceWild(raiders: true, guisers: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -553,7 +561,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -1123,6 +1131,7 @@ public sealed partial class MonsterSystem
     public void Step()
     {
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
+        if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
         if (_herds.Count > 0) StepHerds();
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;

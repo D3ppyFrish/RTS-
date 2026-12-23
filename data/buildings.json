@@ -269,6 +269,9 @@
   // The rockmaws' pit in the hills: a funnel of churned earth and broken rock. Knocking it down clears the burrow and ends its raids.
   { "id": "maw_pit", "name": "Rockmaw pit", "kind": "totem", "size": [3, 3], "wallHeight": 3,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
+  // The skinchangers' hollow in the forest: a stump hung with stretched skins. Knocking it down clears the hollow and ends its raids.
+  { "id": "skin_hollow", "name": "Skinchanger hollow", "kind": "totem", "size": [3, 3], "wallHeight": 4,
+    "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
   // The gnolls' war camp in the grassland: a totem of hides and skulls. Knocking it down clears the camp and ends its raids.
   { "id": "gnoll_camp", "name": "Gnoll war totem", "kind": "totem", "size": [3, 3], "wallHeight": 4,
     "wall": "planks", "footing": "stone_brick", "buildTime": 1, "sight": 8 },
