@@ -19,6 +19,11 @@ public sealed partial class AiPlayer
 
     /// <summary>Its leader says nothing within this long (ticks) of its last line, but for a greeting.</summary>
     public const int LineGapTicks = 30 * Tps;
+    /// <summary>
+    /// How long a schemer holds back a wave its level would send, waiting for an opening, before it gives up waiting and
+    /// goes as a steady leader would (an enemy who never leaves home gives it none).
+    /// </summary>
+    public const int PatienceTicks = 3 * 60 * Tps;
 
     /// <summary>It greets its rivals this long (ticks) into the match.</summary>
     public const int GreetTicks = 20 * Tps;
@@ -38,6 +43,7 @@ public sealed partial class AiPlayer
     private readonly long[] _lineAt = new long[Enum.GetValues<LeaderMoment>().Length];
     private readonly int[] _lines = new int[Enum.GetValues<LeaderMoment>().Length];
     private long _lastLine = long.MinValue / 2;
+    private long _heldSince = -1; // a schemer: since when it has held back a wave its level would send (-1: not)
     private bool _greeted;
     private long _eventSeq;
 
@@ -129,8 +135,22 @@ public sealed partial class AiPlayer
         _ => SmartFirstWaveTicks,
     };
 
+    /// <summary>
+    /// A schemer out of patience: true once it has held back for <see cref="PatienceTicks"/> a wave its level would send
+    /// (<paramref name="wouldGo"/>) for want of an opening; it then goes as a steady leader would until a wave sets out.
+    /// </summary>
+    public bool OutOfPatience(Simulation sim, bool opening, bool wouldGo)
+    {
+        if (Temperament != Temperament.Schemer || opening || !wouldGo) return false;
+        if (_heldSince < 0) _heldSince = sim.Tick;
+        return sim.Tick - _heldSince >= PatienceTicks;
+    }
+
+    /// <summary>A wave has set out: a schemer's patience starts again.</summary>
+    public void WaveSent() => _heldSince = -1;
+
     /// <summary>Easy and Normal: soldiers more (or fewer) a wave needs than its level asks.</summary>
-    private int WaveShift(bool opening) => Temperament switch
+    private int WaveShift(bool opening, bool tired = false) => tired ? 0 : Temperament switch
     {
         Temperament.Raider => -4,
         Temperament.Builder => 0,
@@ -142,7 +162,7 @@ public sealed partial class AiPlayer
     /// Hard: the share (percent) of the enemy army it reckons with that a wave must be worth to set out (see
     /// <see cref="HardEdgePercent"/>).
     /// </summary>
-    private int EdgePercent(bool opening) => Temperament switch
+    private int EdgePercent(bool opening, bool tired = false) => tired ? HardEdgePercent : Temperament switch
     {
         Temperament.Raider => 135,
         Temperament.Builder => HardEdgePercent,

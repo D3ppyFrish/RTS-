@@ -179,6 +179,28 @@ public class AiLeaderTests
     }
 
     [Fact]
+    public void ASchemerWithNoOpeningGivesUpWaitingAfterAWhile()
+    {
+        var sim = TwoTowns();
+        var schemer = new AiPlayer(1, 7, AiLevel.Normal, "selvarrow");
+        var steady = new AiPlayer(0, 7, AiLevel.Normal, "bram");
+        Play(sim, new[] { schemer, steady }, () => false, 2);
+        Assert.Equal(Temperament.Schemer, schemer.Temperament);
+
+        // Holding back a wave its level would send, it starts waiting; an opening or no wave to send is no wait.
+        Assert.False(schemer.OutOfPatience(sim, opening: false, wouldGo: true));
+        Assert.False(schemer.OutOfPatience(sim, opening: true, wouldGo: true));
+        Assert.False(schemer.OutOfPatience(sim, opening: false, wouldGo: false));
+        Play(sim, System.Array.Empty<AiPlayer>(), () => false, AiPlayer.PatienceTicks);
+        Assert.True(schemer.OutOfPatience(sim, opening: false, wouldGo: true));
+        Assert.False(steady.OutOfPatience(sim, opening: false, wouldGo: true));
+
+        // A wave sent, it waits again.
+        schemer.WaveSent();
+        Assert.False(schemer.OutOfPatience(sim, opening: false, wouldGo: true));
+    }
+
+    [Fact]
     public void ArmiesGetABattlePlanByTheirLeaderAndTheEnemy()
     {
         // Nothing known of the enemy: the temperament's own plan, and a steady leader's army its own judgment.
