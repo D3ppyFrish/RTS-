@@ -33,6 +33,8 @@ public sealed partial class MonsterSystem
             lair.RaidEnds = 0;
             lair.RaidPlayer = -1;
             lair.RaidTarget = 0;
+            lair.Rumbled = false;
+            lair.WalkerIds.Clear();
             if (!lair.Cleared && _sim.Tick >= lair.NextRaid) SendRaid(lair, raid);
         }
         if (lair.RaiderIds.Count > 0) DriveRaid(lair, raid);
@@ -66,7 +68,9 @@ public sealed partial class MonsterSystem
         lair.RaidTarget = target.Id;
         lair.RaidEnds = _sim.Tick + raid.GiveUpTicks;
         var (gx, gz) = (target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2);
-        GoRaid(lair, lair.RaiderIds.ToArray(), gx, gz);
+        if (Burrows(lair))
+            foreach (int id in lair.RaiderIds) StartDelve(lair, id, gx, gz, home: false); // they dig in at the den (MonsterSystem.Burrows.cs)
+        else GoRaid(lair, lair.RaiderIds.ToArray(), gx, gz);
         _sim.Events.LairRaid(target.Owner, target, lair, lair.RaiderIds.Count);
     }
 
@@ -82,6 +86,7 @@ public sealed partial class MonsterSystem
             lair.RaidTarget = target?.Id ?? 0;
         }
         bool givenUp = target == null || _sim.Tick >= lair.RaidEnds;
+        bool burrow = Burrows(lair);
         Fix64 home = Fix64.FromInt(HomeRadius);
         _raidWalk.Clear();
         _raidBatter.Clear();
@@ -91,6 +96,14 @@ public sealed partial class MonsterSystem
             int id = lair.RaiderIds[k];
             int i = u.IndexOf(id);
             int load = LoadOf(lair, id);
+            // A burrower under the ground (or digging in) goes on where it was going; once laden or the raid is over it
+            // turns for home under the ground (MonsterSystem.Burrows.cs).
+            if (burrow && DelveOf(id) is { } delve)
+            {
+                if ((load >= 0 || givenUp) && !delve.Home) StartDelve(lair, id, lair.HomeX, lair.HomeZ, home: true);
+                else if (!delve.Home && target != null && delve.GoalX != target.X + target.Def.SizeX / 2) StartDelve(lair, id, target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2, home: false);
+                continue;
+            }
             if (load >= 0 || givenUp)
             {
                 if (Distance2(i, lair) <= home * home)
@@ -105,6 +118,7 @@ public sealed partial class MonsterSystem
                     lair.RaiderIds.RemoveAt(k--);
                     continue;
                 }
+                if (burrow && DelveFor(lair, id, lair.HomeX, lair.HomeZ, home: true, target)) continue;
                 bool headed = u.Order[i] == UnitOrder.Move && u.OrderX[i] == lair.HomeX && u.OrderZ[i] == lair.HomeZ && !u.FightsOnTheWay(i);
                 if (!headed) _raidHome.Add(id);
                 continue;
@@ -125,6 +139,7 @@ public sealed partial class MonsterSystem
                 continue;
             }
             if (u.TargetBuilding[i] != 0 || u.Order[i] != UnitOrder.Idle) continue; // on its way
+            if (burrow && DelveFor(lair, id, target.X + target.Def.SizeX / 2, target.Z + target.Def.SizeZ / 2, home: false, target)) continue;
             _raidWalk.Add(id);
         }
         if (_raidHome.Count > 0) _sim.Issue(new MoveCommand(Simulation.WildPlayer, _raidHome.ToArray(), lair.HomeX, lair.HomeZ, lair.HomeY));

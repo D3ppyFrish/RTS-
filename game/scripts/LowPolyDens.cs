@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord,
+        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -336,6 +336,23 @@ public static class LowPolyDens
         foreach (var (a, b) in new[] { (V(-11, 0.15f, -18), V(-8.6f, 0.25f, -16.8f)), (V(9, 0.15f, 9), V(10.4f, 0.2f, 11.4f)),
                      (V(-6, 0.15f, 12.5f), V(-4.2f, 0.2f, 14.4f)) })
             k.Stick(a, b, 0.4f, 0.05f, HarpyFeather, 4);
+    }
+
+    // Rockmaws: spoil heaps of churned earth thrown up round their pit, broken rock, a fallen-in tunnel mouth and shed teeth.
+    private static readonly Color MawDirt = C(0.36f, 0.25f, 0.15f), MawDirtDark = C(0.24f, 0.16f, 0.1f), MawTooth = C(0.86f, 0.82f, 0.68f);
+
+    private static void Rockmaw(LowPolyKit k)
+    {
+        k.Blob(V(-16, 1.6f, -15.5f), V(3.6f, 2.2f, 3f), MawDirt, sides: 9, rough: 0.3f);
+        k.Blob(V(-13.6f, 0.8f, -18.4f), V(1.8f, 1f, 1.5f), MawDirtDark, sides: 7, rough: 0.3f);
+        k.Blob(V(15.5f, 1.4f, 14.5f), V(3.2f, 1.9f, 2.8f), MawDirt, sides: 9, rough: 0.3f);
+        k.Blob(V(-16.4f, 0.5f, 12.4f), V(2.6f, 0.7f, 2.6f), MawDirtDark, sides: 8, rough: 0.2f);
+        k.Blob(V(-16.4f, 0.55f, 12.4f), V(1.4f, 0.2f, 1.4f), Dark, sides: 7, rough: 0.1f); // the fallen-in mouth
+        k.Rock(V(15, 1.6f, -15), V(2.2f, 1.8f, 1.9f), GiantStoneDark, 0.3f, GiantStone);
+        k.Rock(V(17.6f, 0.8f, -12.6f), V(1.2f, 0.9f, 1f), GiantStone, 0.3f);
+        foreach (var (a, b) in new[] { (V(4.2f, 0.2f, 16.2f), V(4.8f, 1.9f, 16.8f)), (V(-8.6f, 0.2f, -17.4f), V(-8.2f, 1.6f, -18.2f)),
+                     (V(-1.6f, 0.2f, 15.4f), V(-0.8f, 1.2f, 16.6f)) })
+            k.Stick(a, b, 0.35f, 0.05f, MawTooth, 4);
     }
 
     private static void Gnoll(LowPolyKit k)

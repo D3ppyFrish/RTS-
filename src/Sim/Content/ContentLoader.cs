@@ -768,7 +768,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -846,6 +846,29 @@ public static class ContentLoader
                     if (biome == null) o.Error("a lair that \"raid\"s needs a \"biome\": only the lairs spread across the map raid");
                     if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
                         o.Error($"a raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                }
+            }
+            BurrowDef? burrow = null;
+            if (e.TryGetProperty("burrow", out var bue))
+            {
+                var r = new Obj(_errors, unit.File, "burrow", $"{unit.Where}, lair, burrow", bue);
+                if (bue.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"speed\": 3, \"dig\": 4, \"burst\": 30, \"radius\": 3, \"army\": 4, \"warn\": 40 }");
+                else
+                {
+                    r.Keys("speed", "dig", "burst", "radius", "army", "warn", "knock", "daze");
+                    burrow = new BurrowDef
+                    {
+                        Speed = r.Decimal("speed", Fix64.FromRaw(1), Fix64.FromInt(20), Fix64.FromInt(3), required: false),
+                        DigTicks = r.Int("dig", 1, 60, 4) * Simulation.TicksPerSecond,
+                        Burst = r.Int("burst", 0, 1000, 30),
+                        Radius = r.Int("radius", 1, 8, 3),
+                        Army = r.Int("army", 1, 50, 4),
+                        Warn = r.Int("warn", 4, 256, 40),
+                        KnockTicks = r.Int("knock", 0, 100, 20) * Simulation.TicksPerSecond / 10,
+                        DazeTicks = r.Int("daze", 0, 60, 5) * Simulation.TicksPerSecond,
+                    };
+                    if (raid == null) o.Error("a lair that \"burrow\"s needs a \"raid\": its raiders are the ones that go under the ground");
                 }
             }
             int hunt = o.Int("hunt", 0, 256, 0);
@@ -1105,6 +1128,7 @@ public static class ContentLoader
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
+                Burrow = biome != null && raid != null ? burrow : null,
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
@@ -1961,7 +1985,7 @@ public static class ContentLoader
         {
             var id = o.Id();
             o.Keys("id", "name", "description", "faction", "rival", "rivalLevel", "rivalLeader", "fog", "dayNight", "landfall", "awakening",
-                "units", "hero", "heroName", "keepHero", "goods", "stages", "victory");
+                "units", "hero", "heroName", "keepHero", "warband", "goods", "stages", "victory");
             if (id == null) return;
             if (_db.Mission(id) != null)
             {
@@ -2001,6 +2025,7 @@ public static class ContentLoader
                 Awakening = o.Bool("awakening"),
                 HeroName = o.Str("heroName", false) ?? "",
                 KeepHero = keep,
+                Warband = o.Int("warband", 0, 30, 0),
                 Goods = o.Cost("goods"),
                 Stages = stages,
                 Victory = Lines(o, "victory"),
@@ -4026,6 +4051,12 @@ public static class ContentLoader
                     h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
+                    if (lair.Burrow is { } burrowDef)
+                    {
+                        h.Add(211);
+                        h.Add(burrowDef.Speed.Raw); h.Add(burrowDef.DigTicks); h.Add(burrowDef.Burst); h.Add(burrowDef.Radius);
+                        h.Add(burrowDef.Army); h.Add(burrowDef.Warn); h.Add(burrowDef.KnockTicks); h.Add(burrowDef.DazeTicks);
+                    }
                     if (lair.Rampage is { } rampage)
                     {
                         h.Add(rampage.FirstTicks);
@@ -4215,7 +4246,7 @@ public static class ContentLoader
             {
                 h.Add(m.Id);
                 h.Add(m.Faction?.Index ?? -1); h.Add(m.Rival?.Index ?? -1);
-                h.Add(m.Hero?.Index ?? -1); h.Add(m.KeepHero ? 1 : 0); h.Add(m.Goods);
+                h.Add(m.Hero?.Index ?? -1); h.Add(m.KeepHero ? 1 : 0); h.Add(m.Warband); h.Add(m.Goods);
                 foreach (var (u, n) in m.Units) { h.Add(u.Index); h.Add(n); }
                 h.Add(m.Stages.Count);
                 foreach (var st in m.Stages)

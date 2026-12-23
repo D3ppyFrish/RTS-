@@ -50,6 +50,8 @@ public static class Hints
     public const int ArmySoldiers = 5;
     /// <summary>Enemies a player must have seen before the hint about training counters shows.</summary>
     public const int CounterFoesSeen = 3;
+    /// <summary>Armies a player has before the hint about appointing a general shows.</summary>
+    public const int GeneralArmies = 3;
     /// <summary>Seconds into a match before the hint about automation shows.</summary>
     public const int AutomationSeconds = 90;
 
@@ -124,6 +126,19 @@ public static class Hints
                     "the front while the others swing round the side. Armies standing near each other also send help to one that is losing.",
             Where = "select two armies, then Join forces",
             Keywords = "joint host flank help together combine",
+        },
+        new()
+        {
+            Id = "general", Title = "Appoint a general", Icon = "crown", Control = "army_general", NeedsControl = true,
+            Text = "Three armies is a war. Put them under your general and pick a strategy: it gives every army its goal and changes course when it must.",
+            Guide = "Select an army and press Under the general; do the same for each army you want it to command. Then pick its strategy on the General row: " +
+                    "Defend our lands posts the armies over your towns, sends help to a town that is outweighed and drives off enemy forces in your lands. " +
+                    "Wear them down keeps one army at home and sends the rest raiding the enemy's outlying buildings, never a fight they cannot win. " +
+                    "Take a town (click it on the map) gathers the armies short of it, waits until they are half again as strong as its defence, then strikes " +
+                    "with them all together; if the attack fails it pulls back and tries another side, then wears the town down first. " +
+                    "The General line says what it is doing and why. Give one of its armies an order yourself and that army leaves its command until you put it back.",
+            Where = "select an army, then Under the general",
+            Keywords = "general strategy war defend raid wear down take town command",
         },
         new()
         {
@@ -275,6 +290,8 @@ public static class Hints
                 return Armies(sim, player) > 0 && sim.Battles.Of(player).Count > 0;
             case "join_forces":
                 return Armies(sim, player) >= 2;
+            case "general":
+                return Armies(sim, player) >= GeneralArmies;
             case "battle_reports":
                 return sim.Battles.Of(player).Count > 0;
             case "spell_combos":

@@ -43,6 +43,7 @@ public sealed class SpatialGrid
         // Insert in reverse so each bucket lists units in ascending index order.
         for (int i = u.Count - 1; i >= 0; i--)
         {
+            if (u.Delving[i]) { _next[i] = -1; continue; } // under the ground: it shoves nobody, and nobody shoves it (MonsterSystem.Burrows.cs)
             int c = Cell(u.X[i].FloorToInt(), u.Z[i].FloorToInt());
             if (_head[c] < 0)
             {

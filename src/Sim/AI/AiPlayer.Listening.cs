@@ -10,9 +10,13 @@ namespace Rts.Sim.AI;
 // by diggers (it has seen an enemy sapper, or heard an enemy unit underground, in the last SpotMemoryTicks) it keeps
 // up to MostPosts: a new one goes where the diggers were last seen (no further than DiggerReach from its town hall),
 // unless a post of its already hears that spot. One at a time, as it can pay for it; Hard lays them out like the rest
-// of its town (clear of its wall line and pits).
+// of its town (clear of its wall line and pits). A storage of its that a burrowing camp has raided (the rockmaws,
+// AiPlayer.Raided.cs) gets a post of its own by it, however far from the town hall, unless one already hears it.
 public sealed partial class AiPlayer
 {
+    // The storage of its a burrowing camp last came for (building id, 0 for none): see SeeRaiders.
+    private int _burrowedAt;
+
     /// <summary>Listening posts it keeps while diggers threaten it (one otherwise).</summary>
     public const int MostPosts = 3;
     /// <summary>How far (columns) from its town hall's middle, towards the enemy, its first post goes.</summary>
@@ -35,7 +39,7 @@ public sealed partial class AiPlayer
     /// </summary>
     private void Listen(Simulation sim, int i, UnitDef def)
     {
-        if (def.Role != UnitRole.Sapper && !sim.Vision.Underground(i)) return;
+        if (def.Role != UnitRole.Sapper && !sim.Vision.Underground(i) && !sim.Units.Delving[i]) return;
         var u = sim.Units;
         if (!Diggers(sim)) Note(sim, sim.Vision.Underground(i) ? "hears enemies digging underground" : "sees enemy sappers");
         _diggers = (u.X[i].FloorToInt(), u.Z[i].FloorToInt());
@@ -59,6 +63,24 @@ public sealed partial class AiPlayer
                 posts++;
             }
             else if (IsBarracks(sim, b.Def) && b.Active) barracks = true;
+        }
+        // A storage raided from under the ground: a post right by it (no barracks needed: the raiders are already coming).
+        if (_burrowedAt != 0 && posts < MostPosts && sim.Buildings.Get(_burrowedAt) is { Active: true } raided && raided.Owner == Player)
+        {
+            var at = (raided.X + raided.Def.SizeX / 2, raided.Z + raided.Def.SizeZ / 2);
+            if (!Heard(sim, at.Item1, at.Item2))
+            {
+                if (!Affordable(sim, def.Cost)) return;
+                if (Hard)
+                {
+                    if (!Room(sim, def, at, PostRoom, out int px, out int pz)) return;
+                    issue(new BuildCommand(Player, Array.Empty<int>(), def.Id, px, pz));
+                    Spend(def.Cost);
+                }
+                else PlaceNear(sim, def, at, PostRoom, issue);
+                Note(sim, $"lays out a listening post by its {raided.Def.Name} at {at.Item1},{at.Item2}, raided from under the ground");
+                return;
+            }
         }
         bool threat = Diggers(sim);
         if ((!barracks && !threat) || posts >= (threat ? MostPosts : 1)) return;
