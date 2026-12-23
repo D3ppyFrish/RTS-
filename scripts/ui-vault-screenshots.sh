@@ -55,7 +55,7 @@ wait 5
 print
 shot $OUT/ui-vault-fight.png
 clickvault 0 right
-ticks 500
+untilsearched 3000
 wait 5
 print
 shot $OUT/ui-vault-opened.png

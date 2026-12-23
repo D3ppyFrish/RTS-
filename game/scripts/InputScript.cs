@@ -391,6 +391,15 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilsearched":
+            {
+                // untilsearched [FRAMES]: until the local player has searched a sealed vault (RuinSystem.Vaults),
+                // giving up after FRAMES frames.
+                _until = () => main.Sim is { } sim && sim.Ruins.Vaults.Any(v => v.SearchedBy == PlayerControl.LocalPlayer);
+                _untilWhat = "a sealed vault to be searched";
+                _untilLeft = Int(parts, 1, 1800);
+                return false;
+            }
             case "untilburst":
             {
                 // untilburst [N [FRAMES]]: until burrowers (rockmaws) have burst up out of the ground N times
