@@ -151,7 +151,7 @@ public static class BuildingStyles
                 key = key * 31 + b.X * 7919 + b.Z * 104729 + b.Y;
                 key = key * 31 + b.Def.Id.GetHashCode();
                 key = key * 31 + (int)b.Look;
-                key = key * 31 + (BuildingModels.Shows(b) ? 1 : 0);
+                key = key * 31 + (BuildingModels.Shows(sim, b) ? 1 : 0);
             }
         }
         if (key == _key) return;
@@ -161,9 +161,9 @@ public static class BuildingStyles
         var gables = new HashSet<long>();
         foreach (var b in sim.Buildings.All)
         {
-            if (b.Look != BuildingLook.Standard) continue;
+            bool modelled = BuildingModels.Shows(sim, b);
+            if (b.Look != BuildingLook.Standard && !modelled) continue;
             var style = Of(b.Def.Id);
-            bool modelled = BuildingModels.Shows(b);
             if (style == BuildingStyle.Plain && !modelled) continue;
             var e = new Entry(b.X, b.Y, b.Z, b.Def.SizeX, b.Def.SizeZ, b.Def.WallHeight, b.Def.Roof, style, modelled);
             now[b.Id] = e;
