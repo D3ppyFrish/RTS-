@@ -29,6 +29,7 @@ public static class AiMatch
     /// <param name="dominion">Play with dominion, the ancient sites' win (see <see cref="Simulation.Dominion"/>).</param>
     /// <param name="awakening">Play with the Awakening, the dark power waking late on (see <see cref="Simulation.Awakening"/>).</param>
     /// <param name="landfall">Play with the Landfall start, coming ashore by ship (see <see cref="Simulation.Landfall"/>).</param>
+    /// <param name="worldEvents">Play with world events (see <see cref="Simulation.WorldEvents"/>).</param>
     /// <param name="factions">The faction each player plays, by player id (see <see cref="Simulation.SetFaction(int, string)"/>); null, or a null entry, for the factions in data order.</param>
     /// <param name="players">How many computer players: the map gets a start for each (see <see cref="World.RegionGenerator.MaxStarts"/>), a free-for-all.</param>
     /// <param name="survival">Play Survival with this player holding out alone (see <see cref="Simulation.Survival"/>), or -1.</param>
@@ -42,11 +43,11 @@ public static class AiMatch
         IReadOnlyList<AiLevel>? levels = null, bool fog = false, bool dayNight = false, int dayStart = Conditions.StartMinute,
         Action<Simulation, IReadOnlyList<AiPlayer>>? watch = null, bool dominion = false,
         bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2, bool landfall = false,
-        IReadOnlyList<string?>? leaders = null, int survival = -1)
+        IReadOnlyList<string?>? leaders = null, int survival = -1, bool worldEvents = false)
     {
         content ??= ContentDb.Default;
         var log = CommandLog.UsualStart(seed, sizeX, sizeY, sizeZ, content, fog, dayNight, dayStart,
-            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall, survival: survival);
+            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall, survival: survival, worldEvents: worldEvents);
         var sim = log.CreateSimulation(content);
         sim.Recording = log;
         var ais = new List<AiPlayer>();

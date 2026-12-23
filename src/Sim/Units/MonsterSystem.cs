@@ -1396,6 +1396,12 @@ public sealed partial class MonsterSystem
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
+        if (_sim.Happenings.RewardPercent is var more and > 0) // a blood moon pays more (World/WorldEventSystem.cs)
+        {
+            var paid = new GoodAmount[reward.Length];
+            for (int k = 0; k < reward.Length; k++) paid[k] = reward[k] with { Amount = reward[k].Amount * (100 + more) / 100 };
+            reward = paid;
+        }
         // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
         if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
@@ -1424,7 +1430,9 @@ public sealed partial class MonsterSystem
         if (lair.Rampage is not (RampageState.Asleep or RampageState.Resting)) return;
         // A warlord out on a hunt goes where it takes him (see MonsterSystem.Warlord.cs), not home.
         if (def.Warlord != null && lair.Warlord != WarlordState.Mustering) return;
-        Fix64 leash = Fix64.FromInt(def.Leash), home = Fix64.FromInt(HomeRadius);
+        int leashCols = def.Leash;
+        if (_sim.Happenings.GuardPercent is var bold and > 0) leashCols = Math.Max(leashCols, def.Guard * (100 + bold) / 100 + def.Leash - def.Guard); // a blood moon
+        Fix64 leash = Fix64.FromInt(leashCols), home = Fix64.FromInt(HomeRadius);
         Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
         int intruder = -2; // not looked for yet
         bool fighting = false;
@@ -1539,6 +1547,7 @@ public sealed partial class MonsterSystem
     {
         var u = U;
         int g = lair.Monster.Lair!.Guard;
+        if (_sim.Happenings.GuardPercent is var bold and > 0 && !lair.Monster.IsGame) g = g * (100 + bold) / 100; // a blood moon
         Fix64 guard = Fix64.FromInt(g);
         Fix64 r2 = guard * guard;
         int best = -1;
