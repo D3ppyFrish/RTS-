@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Rts.Sim.Replay;
 using Rts.Sim.Units;
 using Xunit;
 
@@ -185,5 +186,15 @@ public class ArmyAmbushTests
         Assert.Equal(AmbushStep.None, army.Ambush);
         Assert.False(sim.Armies.AnyLying);
         Assert.DoesNotContain(men, id => sim.Armies.Hidden(sim.Units.IndexOf(id)));
+    }
+
+    [Fact]
+    public void TheAmbushGoalRoundTripsThroughTheLog()
+    {
+        var text = "rts-log 1\nseed 1\nworld 32 16 32\nticks 10\n5 army-goal 0 3 ambush 54 56\n";
+        var log = CommandLog.Parse(text);
+        var goal = Assert.IsType<ArmyGoalCommand>(log.Commands[0].Command);
+        Assert.Equal((ArmyGoal.Ambush, 54, 56), (goal.Goal, goal.X1, goal.Z1));
+        Assert.Equal(log.ToString(), CommandLog.Parse(log.ToString()).ToString());
     }
 }
