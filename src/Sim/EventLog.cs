@@ -217,6 +217,16 @@ public enum GameEventKind : byte
     /// (0 while they are still being raised).
     /// </summary>
     DeadRaised,
+    /// <summary>
+    /// Survival: wave <see cref="GameEvent.Def"/> is coming in <see cref="GameEvent.Detail"/> ticks from bearing
+    /// <see cref="GameEvent.Subject"/> (see <see cref="World.SurvivalSystem.BearingNames"/>; -1 if it has nowhere to come
+    /// from), out of the wild at (x, y, z).
+    /// </summary>
+    WaveComing,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> came out of the wild at (x, y, z) from bearing <see cref="GameEvent.Subject"/>, <see cref="GameEvent.Detail"/> monsters strong.</summary>
+    WaveCame,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
+    WaveBeaten,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -467,6 +477,15 @@ public sealed partial class EventLog
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>
         Add(player, GameEventKind.BroodRising, x, y, z, 0, count);
+
+    internal void WaveComing(int player, int x, int y, int z, int number, int bearing, int ticks) =>
+        Add(player, GameEventKind.WaveComing, x, y, z, bearing, number, ticks);
+
+    internal void WaveCame(int player, int x, int y, int z, int number, int bearing, int count) =>
+        Add(player, GameEventKind.WaveCame, x, y, z, bearing, number, count);
+
+    internal void WaveBeaten(int player, int number, int wave, int ticks) =>
+        Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);
 
     /// <summary>The player's prospector sounded the ground at (x, y, z) and found <paramref name="found"/> new blocks of ore.</summary>
     internal void Prospected(int player, int x, int y, int z, int found) =>

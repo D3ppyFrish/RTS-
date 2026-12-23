@@ -1557,7 +1557,7 @@ give, right after automation each tick, so a replay gives the same orders again.
     as its own, so it does not flee a fight its allies stand in; one regrouping counts those fighting where it fled, or standing by
     it, toward going back in.
   - The selection panel says who it fights with and where it stands ("With army 1: in place on its side, waiting for the others
-    (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). All numbers are first guesses.
+    (1 of 2 in place)", "striking together", "marching to help army 2, which is losing"). Computer players from Normal up attack this way too (see "Joint attacks" under Winning and computer players). All numbers are first guesses.
 - **Healing**: a soldier down to a third of its hit points leaves the body. With a healer of its side in sight it is
   patched up in the field (see *Patching up the wounded* in Combat); otherwise, or if that healer is lost, it walks
   home to the town hall nearest it. Once back to 90% it walks out to the army again.
@@ -4311,6 +4311,22 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   builds nothing there, and from 16 workers on keeps two to five of them digging it while stone is
   short. While enemies are at its buildings, and for 20 seconds after, it saves for nothing but
   soldiers.
+- **Joint attacks** (Normal and Hard; `AI/AiPlayer.Joint.cs`, tests in `AiJointTests`): a wave big enough, going
+  for an enemy building it knows of that it can walk to (not across the water or a long way round), does not set out
+  as one body. It is split into armies (see "Fighting as one" under Armies), dealt out kind by kind so each gets its
+  share, joined into a host and given the town to attack: each marches to a side of its own, they wait for each other
+  and strike together, and an army of the host that is losing gets help from the others. Normal splits a wave of 20 or
+  more into two armies. Hard splits a wave of 16 or more into two, of 24 or more into two and a **feint**, of 36 or
+  more into three. The feint is a fifth of the wave (at least 4), its fastest soldiers: it makes straight for the
+  front of their town, 12 columns out on the way the host comes from, and holds there, drawing the defenders out,
+  while the host comes in on the flanks; it joins the attack once the host strikes. While the attack is out Hard
+  sends the soldiers it trains (8 or more beyond its guard) to the army of it worst off, the one with the most enemy
+  weight round it for its own. The armies fight on their own, with the computer player's focus fire on top. When the
+  town falls the host goes on to the next enemy building it knows of. The attack is over, and its soldiers come home
+  out of their armies (one running away once it stops), when it is down to a quarter of the soldiers it set out
+  with, when every army has been falling back for 90 seconds, when it has taken nothing for 6 minutes, when nothing
+  of theirs it knows of is left, or when it is called home: by enemies at home while any of its armies is within 48
+  columns (Hard: as it calls a wave home). Easy and Classic never attack this way.
 - **Hunting parties** (Easy, Normal and Hard, issue #78; `AI/AiPlayer.Hunt.cs`, tests in `HuntTests`):
   from 4 minutes on, with no wave out, it clears the lairs spread across the map (boar, stone giants, bog
   horrors, crabs, wolves; not the cavern's, nor the dusk tree's warden unless it wants the tree: see "The dusk
@@ -4911,6 +4927,35 @@ saved games ("landfall 1" in the log), and the host's choice holds for every PC 
 - **No sea**: a start with no such water near it (a handmade map with its starts inland, say) has its people stand by the
   camp as at the usual start; the camp still has to be built.
 - **Computer players** play it at every level: their workers come ashore, build the camp and the town grows from it.
+
+## Survival
+
+`src/Sim/World/SurvivalSystem.cs` (`SurvivalTests`): a match setting for one player, holding a town against growing
+waves of the wild until it falls. Off unless the start screen's **Survival: hold out against the horde** box is ticked
+(or `--survival`). It is set before the match starts (`Simulation.Survival`, the player holding out, -1 off), counts in
+the state hash and is kept in replays and saved games ("survival P" in the log). It is not offered for network matches.
+
+- **Alone**: only the survivor's start gets a town hall and units; the other starts stay empty, and there are no
+  computer rivals. The lairs, herds, city-states and the rest of the map are as usual.
+- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a stone giant (a
+  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a cave wyrm (a boss).
+  After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
+  the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
+  from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
+  can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
+  nothing can walk to gets no wave that time.
+- **The attack**: the wave's monsters (wild, so the Orcs beat and can tame them, and bounties are paid) come out of the
+  wild there and make for the survivor's town hall nearest them, fighting what they meet, and batter it from 10 columns
+  out; with it down, the next of the player's buildings.
+- **Quiet**: a wave is beaten when the last of it is killed or beaten. Its goods (`"reward"`) go into the town hall, and
+  with no other wave out the next comes 75 seconds later (2 minutes after a boss wave). A wave not beaten in 4 minutes
+  does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
+- **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
+  beaten 100 times its number, a boss wave 500 more.
+- **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
+  being built keeps them in) or surrenders; the end panel says how far they got and the score.
+- All numbers are first guesses for playtesting.
 
 ## Start screen, match end and replays
 
