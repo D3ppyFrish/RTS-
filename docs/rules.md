@@ -1651,6 +1651,42 @@ fighting, so an army kept alive is worth more than a fresh one.
   and valour in the unit panel; the count of each rank in a group's panel. Test and scripted runs: `valor A,B,C` in
   `InputScript.cs`; `veterans`, `champions`, `promotions` in `print`.
 
+## Hero levels and skills
+
+`src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
+`data/heroskills.json`): every hero (the Settlers' six and Clan Kage's master ninja) grows as it fights, and picks how.
+
+- **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
+  unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
+  Master Builder rises too). It is apart from valour and experience: a hero earns all three.
+- **Levels**: a hero starts at level 1 and reaches level 2 at 150 renown, 3 at 400 and 4 at 800 (`HeroSystem.LevelRenown`).
+  Reaching a level it takes heart (full morale), its player gets an alert (`GameEventKind.HeroLevelled`), and two
+  gold-white rings swell out from under it.
+- **Skills**: at each level from 2 its type offers two skills (`HeroSkillDef`), and the player picks one, for good
+  (`LearnSkillCommand`). Picks are made in order: the level 3 pick waits on the level 2 one. A hero waiting on a pick
+  has a ring under it, the unit panel says so and the hero row has a button for each skill.
+- **What skills do** (the `kind` in the data, each with its own numbers; first guesses to be tuned in playtests):
+  - *strikes*: each blow or shot that lands on a unit also strikes up to `count` other enemies within `radius` of the
+    struck (nearest first), at `percent` of the damage, as a blast's splash is (Sweeping blows, Split shot, Trample,
+    Chain fire...).
+  - *finisher*: a blow that leaves an enemy unit at or under `percent` of its hit points kills it outright; never a
+    hero, a machine or a boat. A red ring snaps shut where it falls.
+  - *lifesteal*: `percent` of the damage its blows, splash and strikes deal to units comes back to it as hit points.
+  - *second wind*: brought under `below` percent of its hit points and still standing, it gets `percent` of them back
+    and full morale, at most once every `seconds`.
+  - *warcry*: each enemy unit it kills gives its side's units within `radius` `amount` morale and takes as much from the
+    enemies there (not from monsters, heroes, machines or boats).
+  - *dread*: each blow of its that lands takes `amount` morale from the struck, as a giant hornet's sting does.
+  - *aura*: its rally reaches `radius` blocks further and what it gives (steady, inspire, volley, spur, undermine,
+    quicken, hasten) is `percent` stronger; steady is at most 90.
+- **Letting the game choose** (`AutoSkillsCommand`, the hero row's Auto skills button): once a second each hero of the
+  player that waits on a pick takes the choice that best fits the fight round it (`HeroSystem.AutoPick`, within 10
+  blocks): strikes and dread are worth more with more enemies near, a finisher most against one to three, lifesteal and
+  second wind more the more the hero is hurt, aura and warcry more with more of its own side near. Ties go to the first
+  in the data. Computer players always let it choose (`AiPlayer.Start`).
+- Test and scripted runs: `renown N` in `InputScript.cs`; `hero_level`, `hero_pick`, `skills_learned`, `auto_skills`,
+  `hero_strikes`, `finishing_blows` in `print`; `scripts/ui-hero-skills-screenshots.sh`.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.

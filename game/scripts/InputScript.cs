@@ -437,6 +437,16 @@ public sealed class InputScript
                     int.Parse(xz[1], CultureInfo.InvariantCulture)));
                 return true;
             }
+            case "renown":
+            {
+                // renown N: your heroes earn N renown toward their hero levels (scripted runs only).
+                var sim = main.Sim;
+                if (sim == null || parts.Length < 2) return true;
+                int amount = int.Parse(parts[1], CultureInfo.InvariantCulture);
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Owner[i] == PlayerControl.LocalPlayer) sim.Heroes.Earn(i, amount);
+                return true;
+            }
             case "valor":
             {
                 // valor A,B,C: your newest soldiers earn A, B, C valour, newest first (veteran ranks; scripted runs only).

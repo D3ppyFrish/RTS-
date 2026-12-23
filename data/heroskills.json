@@ -1,0 +1,115 @@
+// Hero skills (see "Hero levels and skills" in docs/rules.md). A hero earns renown by fighting (and the Master Builder
+// by building too) and rises from level 1 to 4; at each level from 2 its type offers two or three of these, and the
+// player (or automation) picks one for good. hero names the hero type, level the hero level it is offered at (2-4).
+// kind and its numbers:
+//   strikes     each blow or shot that lands also strikes up to "count" other enemies within "radius" blocks of the
+//               struck, at "percent" of the damage (no shield stops it)
+//   finisher    a blow that leaves an enemy unit at or under "percent" of its hit points kills it (never a hero,
+//               machine or boat)
+//   lifesteal   "percent" of the damage its blows deal to units comes back to it as hit points
+//   second_wind brought under "below" percent of its hit points, it gets "percent" of them back and full morale, at
+//               most once every "seconds"
+//   warcry      each enemy unit it kills gives its side's units within "radius" blocks "amount" morale and takes as
+//               much from the enemies there
+//   dread       each blow of its that lands takes "amount" morale from the struck, as a giant hornet's sting
+//   aura        its rally reaches "radius" blocks further and what it gives is "percent" stronger
+// The numbers are first guesses to be tuned in playtests.
+[
+  // The Marshal: the knight's hero, who steadies its own side.
+  { "id": "marshal_sweep", "hero": "marshal", "level": 2, "kind": "strikes", "name": "Sweeping blows", "count": 2, "radius": 2, "percent": 50,
+    "description": "Each blow also cuts into the two enemies nearest the one it strikes, at half the damage." },
+  { "id": "marshal_banner", "hero": "marshal", "level": 2, "kind": "aura", "name": "Iron banner", "radius": 4, "percent": 50,
+    "description": "Its steadying reaches 4 blocks further, and its side near it hold half as firm again and get their nerve back sooner." },
+  { "id": "marshal_cry", "hero": "marshal", "level": 3, "kind": "warcry", "name": "Battle cry", "radius": 8, "amount": 15,
+    "description": "Each enemy it kills gives its side within 8 blocks 15 morale and takes 15 from the enemies there." },
+  { "id": "marshal_stand", "hero": "marshal", "level": 3, "kind": "second_wind", "name": "Unbreakable", "below": 25, "percent": 40, "seconds": 90,
+    "description": "Brought under a quarter of its hit points, it gets 40% of them back and full heart, once every 90 seconds." },
+  { "id": "marshal_execute", "hero": "marshal", "level": 4, "kind": "finisher", "name": "Coup de grace", "percent": 25,
+    "description": "A blow that leaves an enemy at a quarter of its hit points or less kills it outright." },
+  { "id": "marshal_blood", "hero": "marshal", "level": 4, "kind": "lifesteal", "name": "Bloodied blade", "percent": 30,
+    "description": "Gets back 30% of the damage its blows deal as hit points." },
+
+  // The Bowmaster: the longbowman's hero, who calls the volleys.
+  { "id": "bowmaster_split", "hero": "bowmaster", "level": 2, "kind": "strikes", "name": "Split shot", "count": 2, "radius": 3, "percent": 60,
+    "description": "Each shot that lands also strikes the two enemies nearest its mark, at 60% of the damage." },
+  { "id": "bowmaster_call", "hero": "bowmaster", "level": 2, "kind": "aura", "name": "Far-called volleys", "radius": 4, "percent": 40,
+    "description": "Its call reaches 4 blocks further, and the archers near it shoot 40% harder still." },
+  { "id": "bowmaster_heart", "hero": "bowmaster", "level": 3, "kind": "finisher", "name": "Heart-seeker", "percent": 20,
+    "description": "A shot that leaves an enemy at a fifth of its hit points or less kills it outright." },
+  { "id": "bowmaster_harrow", "hero": "bowmaster", "level": 3, "kind": "dread", "name": "Harrowing shafts", "amount": 8,
+    "description": "Each shot that lands takes 8 morale from the struck, so its marks break and run sooner." },
+  { "id": "bowmaster_hail", "hero": "bowmaster", "level": 4, "kind": "strikes", "name": "Hail of arrows", "count": 4, "radius": 3, "percent": 40,
+    "description": "Each shot that lands also strikes the four enemies nearest its mark, at 40% of the damage." },
+  { "id": "bowmaster_mend", "hero": "bowmaster", "level": 4, "kind": "second_wind", "name": "Hunter's patience", "below": 30, "percent": 40, "seconds": 75,
+    "description": "Brought under 30% of its hit points, it gets 40% of them back and full heart, once every 75 seconds." },
+
+  // The Horselord: the lancer's hero, who leads the charge.
+  { "id": "horselord_trample", "hero": "horselord", "level": 2, "kind": "strikes", "name": "Trample", "count": 2, "radius": 2, "percent": 60,
+    "description": "Each blow also tramples the two enemies nearest the one it strikes, at 60% of the damage." },
+  { "id": "horselord_host", "hero": "horselord", "level": 2, "kind": "aura", "name": "Thundering host", "radius": 4, "percent": 40,
+    "description": "Its spur reaches 4 blocks further, and the riders near it ride 40% faster still." },
+  { "id": "horselord_ride", "hero": "horselord", "level": 3, "kind": "finisher", "name": "Ride them down", "percent": 25,
+    "description": "A blow that leaves an enemy at a quarter of its hit points or less kills it outright." },
+  { "id": "horselord_terror", "hero": "horselord", "level": 3, "kind": "dread", "name": "Terror of the plains", "amount": 10,
+    "description": "Each blow that lands takes 10 morale from the struck." },
+  { "id": "horselord_horn", "hero": "horselord", "level": 4, "kind": "warcry", "name": "War horn", "radius": 10, "amount": 15,
+    "description": "Each enemy it kills gives its side within 10 blocks 15 morale and takes 15 from the enemies there." },
+  { "id": "horselord_seat", "hero": "horselord", "level": 4, "kind": "lifesteal", "name": "Iron seat", "percent": 30,
+    "description": "Gets back 30% of the damage its blows deal as hit points." },
+
+  // The Breachmaster: the demolisher's hero, who works the breach.
+  { "id": "breachmaster_blast", "hero": "breachmaster", "level": 2, "kind": "strikes", "name": "Blasting charge", "count": 3, "radius": 2, "percent": 50,
+    "description": "Each blow on a unit also catches the three enemies nearest it, at half the damage." },
+  { "id": "breachmaster_lodge", "hero": "breachmaster", "level": 2, "kind": "aura", "name": "Sapper's lodge", "radius": 4, "percent": 40,
+    "description": "Its breach-work reaches 4 blocks further, and the sappers near it work 40% faster still." },
+  { "id": "breachmaster_stubborn", "hero": "breachmaster", "level": 3, "kind": "second_wind", "name": "Hard as rock", "below": 25, "percent": 50, "seconds": 90,
+    "description": "Brought under a quarter of its hit points, it gets half of them back and full heart, once every 90 seconds." },
+  { "id": "breachmaster_shatter", "hero": "breachmaster", "level": 3, "kind": "dread", "name": "Shattering blows", "amount": 8,
+    "description": "Each blow that lands takes 8 morale from the struck." },
+  { "id": "breachmaster_due", "hero": "breachmaster", "level": 4, "kind": "finisher", "name": "Demolisher's due", "percent": 25,
+    "description": "A blow that leaves an enemy at a quarter of its hit points or less kills it outright." },
+  { "id": "breachmaster_cry", "hero": "breachmaster", "level": 4, "kind": "warcry", "name": "Through the breach", "radius": 8, "amount": 15,
+    "description": "Each enemy it kills gives its side within 8 blocks 15 morale and takes 15 from the enemies there." },
+
+  // The Archmage: the battle mage's hero, who quickens the spells.
+  { "id": "archmage_chain", "hero": "archmage", "level": 2, "kind": "strikes", "name": "Chain fire", "count": 2, "radius": 4, "percent": 50,
+    "description": "Each blast that lands arcs on to the two enemies nearest it within 4 blocks, at half the damage." },
+  { "id": "archmage_well", "hero": "archmage", "level": 2, "kind": "aura", "name": "Wellspring", "radius": 4, "percent": 50,
+    "description": "Its quickening reaches 4 blocks further, and the casters near it are ready again sooner still." },
+  { "id": "archmage_drain", "hero": "archmage", "level": 3, "kind": "lifesteal", "name": "Drain life", "percent": 30,
+    "description": "Gets back 30% of the damage its blasts deal as hit points." },
+  { "id": "archmage_dread", "hero": "archmage", "level": 3, "kind": "dread", "name": "Dread sorcery", "amount": 8,
+    "description": "Each blast that lands takes 8 morale from the struck." },
+  { "id": "archmage_unmake", "hero": "archmage", "level": 4, "kind": "finisher", "name": "Unmaking", "percent": 20,
+    "description": "A blast that leaves an enemy at a fifth of its hit points or less unmakes it." },
+  { "id": "archmage_ward", "hero": "archmage", "level": 4, "kind": "second_wind", "name": "Ward of renewal", "below": 30, "percent": 50, "seconds": 90,
+    "description": "Brought under 30% of its hit points, it gets half of them back and full heart, once every 90 seconds." },
+
+  // The Master Builder: the worker line's hero, who drives the work.
+  { "id": "builder_reach", "hero": "master_builder", "level": 2, "kind": "aura", "name": "Overseer", "radius": 6, "percent": 0,
+    "description": "Its driving of the work reaches 6 blocks further." },
+  { "id": "builder_drive", "hero": "master_builder", "level": 2, "kind": "aura", "name": "Hard driver", "radius": 0, "percent": 60,
+    "description": "The workers near it work 60% faster still." },
+  { "id": "builder_grit", "hero": "master_builder", "level": 3, "kind": "second_wind", "name": "Builder's grit", "below": 40, "percent": 50, "seconds": 60,
+    "description": "Brought under 40% of its hit points, it gets half of them back and full heart, once every 60 seconds." },
+  { "id": "builder_mallet", "hero": "master_builder", "level": 3, "kind": "strikes", "name": "Mallet swing", "count": 2, "radius": 2, "percent": 80,
+    "description": "Each blow also knocks the two enemies nearest the one it strikes, at 80% of the damage." },
+  { "id": "builder_master", "hero": "master_builder", "level": 4, "kind": "aura", "name": "Master of works", "radius": 4, "percent": 40,
+    "description": "Its driving of the work reaches 4 blocks further, and the workers near it work 40% faster still." },
+  { "id": "builder_call", "hero": "master_builder", "level": 4, "kind": "warcry", "name": "Call to the walls", "radius": 10, "amount": 20,
+    "description": "Each enemy it kills gives its side within 10 blocks 20 morale and takes 20 from the enemies there." },
+
+  // The master ninja: Clan Kage's hero, the clan's deadliest blade.
+  { "id": "ninja_whirl", "hero": "master_ninja", "level": 2, "kind": "strikes", "name": "Whirling blade", "count": 2, "radius": 2, "percent": 50,
+    "description": "Each blow also cuts the two enemies nearest the one it strikes, at half the damage." },
+  { "id": "ninja_terror", "hero": "master_ninja", "level": 2, "kind": "dread", "name": "Night terror", "amount": 10,
+    "description": "Each blow that lands takes 10 morale from the struck." },
+  { "id": "ninja_silent", "hero": "master_ninja", "level": 3, "kind": "finisher", "name": "Silent death", "percent": 30,
+    "description": "A blow that leaves an enemy at 30% of its hit points or less kills it outright." },
+  { "id": "ninja_drink", "hero": "master_ninja", "level": 3, "kind": "lifesteal", "name": "Shadow drinker", "percent": 30,
+    "description": "Gets back 30% of the damage its blows deal as hit points." },
+  { "id": "ninja_vanish", "hero": "master_ninja", "level": 4, "kind": "second_wind", "name": "Into the smoke", "below": 25, "percent": 40, "seconds": 75,
+    "description": "Brought under a quarter of its hit points, it gets 40% of them back and full heart, once every 75 seconds." },
+  { "id": "ninja_master", "hero": "master_ninja", "level": 4, "kind": "aura", "name": "Sensei", "radius": 4, "percent": 50,
+    "description": "Its steadying reaches 4 blocks further, and its side near it hold half as firm again." }
+]

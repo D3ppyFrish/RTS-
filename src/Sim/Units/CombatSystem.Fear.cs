@@ -19,7 +19,7 @@ public sealed partial class CombatSystem
     private int[] _fear = Array.Empty<int>();
 
     /// <summary>Morale unit i's blows take from whom they strike: its own sting and its relic's.</summary>
-    public int FearOf(int i, UnitDef def) => def.Fear + (_sim.RelicOf(i)?.Fear ?? 0);
+    public int FearOf(int i, UnitDef def) => def.Fear + (_sim.RelicOf(i)?.Fear ?? 0) + DreadOf(i); // and a hero's dread (CombatSystem.HeroSkills.cs)
 
     /// <summary>True if unit t's morale can be shaken by a sting.</summary>
     private bool Frightened(int t)
