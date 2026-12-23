@@ -515,7 +515,8 @@ public sealed partial class AutomationSystem
     /// <summary>
     /// The nearest of the player's finished quarries and mines to (x, z) that gives <paramref name="good"/> and has a
     /// free place, or null. Gathering a good such a building gives is done there rather than block by block: it
-    /// never runs out.
+    /// never runs out. A hunter's lodge counts only while it has game to spare in reach (more than
+    /// <see cref="EconomySystem.HerdKeep"/>).
     /// </summary>
     private Building? FreeQuarry(int owner, Good good, int x, int z, long tick)
     {
@@ -525,6 +526,8 @@ public sealed partial class AutomationSystem
         {
             if (b.Owner != owner || !b.Def.IsQuarry || !b.Active || !b.Def.Gives(good)) continue;
             if (_working.GetValueOrDefault(b.Id) >= b.Def.WorkerSlots || Avoided(-(long)b.Id, tick) || Unsafe(owner, b)) continue;
+            // A hunter's lodge with no game to spare in reach: a worker sent there would only stand and wait.
+            if (b.Def.Hunts > 0 && Economy.GameInReach(b) <= EconomySystem.HerdKeep) continue;
             long d = b.CentreDistance2(x, z);
             if (best != null && d >= bestD) continue;
             (best, bestD) = (b, d);

@@ -92,6 +92,28 @@ public class AiDenTests
     }
 
     [Fact]
+    public void ItsWorkerDoesNotTurnBackWhenTheTownSpendsTheGoodsForTheDensBuilding()
+    {
+        // The town's spending comes and goes: the worker on its way to build the wolf lodge keeps on, waits at the den for
+        // the goods, and builds it once they are back, rather than turning home and being sent out again.
+        var (sim, lair) = Map("orcs", "wolf");
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        Play(sim, ai, 30 * Tps, () => ai.DenRunner != 0);
+        int runner = ai.DenRunner;
+        Assert.NotEqual(0, runner);
+        var stores = sim.Buildings.All.Where(b => b.Owner == 0).ToList();
+        var saved = stores.Select(b => b.Stock.ToArray()).ToList();
+        foreach (var b in stores) Array.Clear(b.Stock);
+        Play(sim, ai, 10 * Tps, () => false);
+        Assert.Equal(runner, ai.DenRunner);
+        Assert.DoesNotContain(ai.Journal, j => j.Text.Contains("stops short"));
+        for (int k = 0; k < stores.Count; k++) saved[k].CopyTo(stores[k].Stock, 0);
+        Play(sim, ai, 3 * 60 * Tps, () => lair.Used);
+        Assert.True(lair.Used);
+        Assert.Equal(0, lair.UsedBy);
+    }
+
+    [Fact]
     public void ASettlerFighterTakesUpTheGiantsHeart()
     {
         var (sim, lair) = Map("settlers", "stone_giant");
