@@ -1903,7 +1903,7 @@ public static class ContentLoader
         {
             var id = o.Id();
             o.Keys("id", "name", "description", "faction", "rival", "rivalLevel", "rivalLeader", "fog", "dayNight", "landfall", "awakening",
-                "units", "hero", "heroName", "keepHero", "goods", "stages", "victory");
+                "units", "hero", "heroName", "keepHero", "warband", "goods", "stages", "victory");
             if (id == null) return;
             if (_db.Mission(id) != null)
             {
@@ -1943,6 +1943,7 @@ public static class ContentLoader
                 Awakening = o.Bool("awakening"),
                 HeroName = o.Str("heroName", false) ?? "",
                 KeepHero = keep,
+                Warband = o.Int("warband", 0, 30, 0),
                 Goods = o.Cost("goods"),
                 Stages = stages,
                 Victory = Lines(o, "victory"),
@@ -4157,7 +4158,7 @@ public static class ContentLoader
             {
                 h.Add(m.Id);
                 h.Add(m.Faction?.Index ?? -1); h.Add(m.Rival?.Index ?? -1);
-                h.Add(m.Hero?.Index ?? -1); h.Add(m.KeepHero ? 1 : 0); h.Add(m.Goods);
+                h.Add(m.Hero?.Index ?? -1); h.Add(m.KeepHero ? 1 : 0); h.Add(m.Warband); h.Add(m.Goods);
                 foreach (var (u, n) in m.Units) { h.Add(u.Index); h.Add(n); }
                 h.Add(m.Stages.Count);
                 foreach (var st in m.Stages)

@@ -5459,7 +5459,8 @@ played with Survival, and is not offered for network matches.
   beaten off), *The Long Road* (the marshal to an old waystone and back, past bandits lying in wait by the road, with
   wolves on the way home; he must live), *The Greywater Ford* (holding a ford for five and a half minutes against three
   waves of beasts, then a stone giant and its crawlers, a boss fight), *The Warlord's Due* (the warlord's war camp
-  razed, then the warlord himself slain) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
+  razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
+  in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
   a Normal computer rival).
 - Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
   it is won. Missions earn no achievements.

@@ -76,6 +76,7 @@ public sealed class CampaignSystem
     private int[] _seen = Array.Empty<int>();
     private int _stamp;
     private bool _begun;
+    private bool _warbandSet; // the mission's warband given to the warlord (MissionDef.Warband)
     private bool _won;
     private int _warlord;
 
@@ -214,6 +215,8 @@ public sealed class CampaignSystem
         if (Def is not { } def) return;
         if (!_begun) Begin(def);
         if (Over) return;
+        // The warlord's warband the mission gives him, once he has risen at his camp.
+        if (def.Warband > 0 && !_warbandSet && Warlord() is { } camp && _sim.Monsters.FillWarband(camp, def.Warband)) _warbandSet = true;
         long t = _sim.Tick;
         if (t % Tps != 0) return;
         int p = Player;
@@ -594,7 +597,7 @@ public sealed class CampaignSystem
     {
         ulong h = 0xCBF29CE484222325UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
-        Mix(Def?.Index ?? -1); Mix(Stage); Mix(StageStart); Mix(Hero); Mix(PlaceX); Mix(PlaceZ); Mix((int)_loss); Mix(_won ? 1 : 0); Mix(_warlord);
+        Mix(Def?.Index ?? -1); Mix(Stage); Mix(StageStart); Mix(Hero); Mix(PlaceX); Mix(PlaceZ); Mix((int)_loss); Mix(_won ? 1 : 0); Mix(_warlord); Mix(_warbandSet ? 1 : 0);
         foreach (var f in _forces)
         {
             Mix(f.Stage); Mix(f.Index); Mix(f.X); Mix(f.Z); Mix(f.Came ? 1 : 0);

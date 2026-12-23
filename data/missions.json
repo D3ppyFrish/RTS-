@@ -18,7 +18,8 @@
 // "reward" (goods put in the town hall when it is done) and "forces": wild monsters sent at the player, each coming
 // "delay" seconds after the stage starts from a "bearing" "distance" columns out, or lying in wait "along" percent of
 // the way to a reach stage's place until the hero comes within "trigger" columns; each makes for the town ("target":
-// "hall") or for the hero ("hero"). Every mission is lost when the player's last town hall falls.
+// "hall") or for the hero ("hero"). "warband" (optional) gives the map's warlord that many of his warband at his camp
+// from the start, beyond his usual few. Every mission is lost when the player's last town hall falls.
 [
   {
     "id": "ashes_on_the_shore",
@@ -147,7 +148,7 @@
     "faction": "settlers",
     "fog": true, "dayNight": true,
     "units": { "horselord": 1, "lancer": 6, "knight": 6, "longbowman": 6, "healer": 2 },
-    "hero": "horselord", "heroName": "Horselord Aedan Rook",
+    "hero": "horselord", "heroName": "Horselord Aedan Rook", "warband": 15,
     "goods": { "food": 300, "iron": 100 },
     "stages": [
       {
