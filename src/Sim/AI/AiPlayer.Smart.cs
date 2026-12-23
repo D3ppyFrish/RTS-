@@ -716,6 +716,7 @@ public sealed partial class AiPlayer
         bool opening = enemyHall is { } oh && Opening(sim, oh.X, oh.Z, oh.Owner);
         int size = Math.Min(BiggestWave, FirstWave + WaveGrowth * _waves);
         if (sim.Tick >= LateTicks) size = Math.Max(FirstWave / 2, size / 2);
+        int baseSize = Math.Max(LeastWave, size);
         size = Math.Max(LeastWave, size + WaveShift(opening)); // its leader's temperament
         int guard = Math.Max(LeastGuard, home.Count * Math.Max(0, GuardPercent + GuardShift) / 100);
         int ready = home.Count - guard;
@@ -733,11 +734,14 @@ public sealed partial class AiPlayer
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), theirs = EnemyPower(enemyHall?.Owner ?? -1);
             bool fresh = enemyHall != null && sim.Tick - _hallSeen <= SpotMemoryTicks;
+            // A schemer done waiting for an opening goes at the size its level asks (AiPlayer.Leader.cs).
+            if (OutOfPatience(sim, opening, ready >= baseSize && mine * 4 >= theirs * 3)) size = baseSize;
             if (((ready >= size && (mine * 4 >= theirs * 3 || opening && mine * 2 >= theirs)) || (ready >= LeastWave && fresh && mine > 2 * theirs))
                 && !(Skilled && MudHolds(sim, mine, theirs)))
             {
                 // Normal splits a big wave into a joint attack (AiPlayer.Joint.cs); otherwise it goes as one.
                 if (!LaunchJoint(sim, wave, enemyHall?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
+                WaveSent();
                 return;
             }
         }

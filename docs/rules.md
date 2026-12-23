@@ -4885,7 +4885,8 @@ level, not how well:
   from home (beyond 48 columns of the town hall it means to hit) in the last minute and at most 30% near it: then it goes
   with 4 fewer, at 120%
   (and from Easy up even at half the strength), otherwise it waits for 175% and 4 more. Its joint attacks split
-  smaller waves into a feint and the main blow.
+  smaller waves into a feint and the main blow. Its patience runs out: once it has held back for 3 minutes a wave its
+  level would send, it goes as a steady leader would until that wave sets out (`OutOfPatience`, `PatienceTicks`).
 - **Steady** (Bram Oakhelm, Ysolde Brightspear): plays as before.
 
 The armies of its joint attacks follow a battle plan (see [Armies](#armies)) chosen by `PlanFor` from the temperament
