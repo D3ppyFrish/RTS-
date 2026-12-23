@@ -83,6 +83,21 @@ public class AiItemTests
     }
 
     [Fact]
+    public void ItSendsASoldierOfTheLineForARelicRatherThanANearerSapper()
+    {
+        var (sim, _, scout) = Map();
+        int sapper = sim.SpawnUnit(0, "sapper", 76, ItemZ);
+        int spearman = sim.SpawnUnit(0, "spearman", 64, ItemZ);
+        var ai = Begin(sim, scout, AiLevel.Normal);
+        Play(sim, ai, 10 * Tps, () => ai.ItemRunner != 0);
+        Assert.NotEqual(0, ai.ItemRunner);
+        Assert.NotEqual(sapper, ai.ItemRunner);
+        var u = sim.Units;
+        Assert.NotEqual(UnitRole.Sapper, sim.Content.Units[u.Def[u.IndexOf(ai.ItemRunner)]].Role);
+        Assert.True(sim.Units.Exists(spearman));
+    }
+
+    [Fact]
     public void ItLeavesAnItemItHasNotSeen()
     {
         var (sim, item, scout) = Map(seen: false, x: 110, z: 24); // off the way its scout takes to the rival's town

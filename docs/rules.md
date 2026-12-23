@@ -1480,7 +1480,8 @@ give, right after automation each tick, so a replay gives the same orders again.
   - *Attack a town* at a spot: the army goes for the enemy town hall nearest the spot within 24 columns (or,
     with none, their nearest building there), among buildings the player has seen. It forms up 10 columns short
     of it, then attacks it, fighting whoever comes; then the next building of theirs there, and so on. With
-    nothing of theirs left there, it holds the place it took.
+    nothing of theirs left there, it holds the place it took. A town it has not seen yet it marches to first, and
+    picks what to attack once it sees the place.
   - *Hold a place*: it goes there and fights what comes; a soldier that has strayed more than 6 columns walks back.
   - *Guard a road*: it goes to the road's first end, then walks up and down between its two ends on patrol,
     fighting what it meets.
@@ -1767,9 +1768,12 @@ give, right after automation each tick, so a replay gives the same orders again.
   from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
   weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
-  it): all but one guard (with three or more) gather 36 columns short of it on the side of our nearest town, and once
-  they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in place)
-  they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
+  reach of its towers and the defenders that turn out round it; 110 columns short, never past our own town, while
+  they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's door),
+  and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
+  place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
+  still on the road) they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
   outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
   defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
   then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
@@ -3824,7 +3828,9 @@ how the hero fights.
   nearest dropped relic it can take up lying where they see within 20 columns, unless an enemy fighter stands within 8
   columns of it (`Automation/AutomationSystem.Relics.cs`). The powers themselves need no orders.
 - **Computer players** fetch dropped relics as before (`AI/AiPlayer.Items.cs`); only a hero can be sent for a hero relic,
-  and one may leave its wave from twice as far (48 columns) to fetch one.
+  and one may leave its wave from twice as far (48 columns) to fetch one. For any relic they send a hero before a
+  soldier four times as near (by distance squared) and a soldier of the line, a rider or a caster before a sapper,
+  a siege engine or a flyer four times as near (`BearerWeight`).
 - **In the game**: a hero's relics turn as small icons over its head; the unit panel's hero line lists them with what
   each power does and when it is ready. A quake throws a ring of dust and earth out from the fallen, a ward flashes a
   pale blue shield, a sounding horn sends gold rings rolling out from its bearer, and your own units under a shroud stand
@@ -4190,7 +4196,7 @@ story missions.
   (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
   then stays as ordinary ore. A race to dig it, and a place to fight over.
 - **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
-  in `data/units.json`: 120 hit points, quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  in `data/units.json`: 90 hit points (120 at first; lowered after playtests, when hunting parties too often broke off against a band), quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
   `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
   line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
   hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
