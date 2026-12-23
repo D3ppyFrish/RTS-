@@ -157,8 +157,8 @@ public class WildsTests
         {
             var def = lair.Monster.Lair!;
             Assert.Equal(def.Biome, sim.Map.BiomeAt(lair.X, lair.Z));
-            // A pirate cove's crew, a barrow's dead, a bandit hideout's outlaws and a necromancer come at its first step (see PirateTests, BarrowTests, BanditTests).
-            Assert.Equal(def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null ? 0 : def.Pack, lair.Pack.Count);
+            // A pirate cove's crew, a barrow's dead, a bandit hideout's outlaws, a necromancer and a warlord come at its first step (see PirateTests, BarrowTests, BanditTests, WarlordTests).
+            Assert.Equal(def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null ? 0 : def.Pack, lair.Pack.Count);
             foreach (var s in sim.Map.Starts)
                 Assert.True(IntMath.Distance(lair.X, lair.Z, s.X, s.Z) >= MonsterSystem.WildStartGap, $"{lair.Monster.Id} lair near a start");
             foreach (var other in sim.Monsters.Lairs)
@@ -250,7 +250,7 @@ public class WildsTests
         Assert.True(db.Unit("wolf").Lair!.Den);
         Assert.False(db.Unit("dusk_warden").Lair!.Den);
         Assert.Equal(new[] { "wolf" }, db.LairMonsters.Select(u => u.Id));
-        Assert.Equal(new[] { "wolf", "boar", "stone_giant", "bog_horror", "giant_crab", "shade_stalker", "giant_spider", "giant_hornet", "gnoll", "werewolf", "hydra", "pirate", "barrow_wight", "bandit", "necromancer" }, db.WildMonsters.Select(u => u.Id));
+        Assert.Equal(new[] { "wolf", "boar", "stone_giant", "bog_horror", "giant_crab", "shade_stalker", "giant_spider", "giant_hornet", "gnoll", "werewolf", "hydra", "pirate", "barrow_wight", "bandit", "necromancer", "warlord" }, db.WildMonsters.Select(u => u.Id));
 
         var hall = sim.Economy.PlaceFinished(Settlers, db.Building("town_hall"), 10, 40)!;
         var lair = sim.Monsters.Place(db.Unit("stone_giant"), 60, 48)!;

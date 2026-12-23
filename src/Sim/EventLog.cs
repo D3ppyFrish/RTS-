@@ -254,6 +254,13 @@ public enum GameEventKind : byte
     /// <see cref="GameEvent.Subject"/> its id, <see cref="GameEvent.Def"/> its type and <see cref="GameEvent.Detail"/> the level.
     /// </summary>
     HeroLevelled,
+    /// <summary>
+    /// A warlord says his piece to the player (see MonsterSystem.Warlord.cs): he sets out to hunt them, runs, got away,
+    /// comes back ready for their troops, is cornered, or falls. (x, y, z) is where he is, <see cref="GameEvent.Subject"/>
+    /// the camp's id, <see cref="GameEvent.Def"/> the warlord's unit type and <see cref="GameEvent.Detail"/> the moment
+    /// (<see cref="Units.WarlordMoment"/>) times 100 plus the line; <see cref="Units.MonsterSystem.TauntText"/> words it.
+    /// </summary>
+    WarlordTaunt,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -508,6 +515,9 @@ public sealed partial class EventLog
         Add(player, GameEventKind.AmbushSpotted, lair.WaylayX, lair.WaylayY, lair.WaylayZ, lair.Id, lair.Monster.Index, count);
 
     /// <summary>The lair's necromancer raises the dead of his battlefield against the player's town: <paramref name="count"/> march (0: rising now).</summary>
+    internal void WarlordTaunt(int player, Units.Lair lair, int x, int y, int z, int detail) =>
+        Add(player, GameEventKind.WarlordTaunt, x, y, z, lair.Id, lair.Monster.Index, detail);
+
     internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
 

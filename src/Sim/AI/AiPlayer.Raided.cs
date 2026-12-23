@@ -28,8 +28,15 @@ public sealed partial class AiPlayer
         {
             // A necromancer's dead marching on it count as raiders too, and his lair is hunted first (MonsterSystem.Necromancers.cs).
             bool marching = lair.MarchPlayer == Player && lair.Marching.Count > 0;
-            if ((lair.RaidPlayer != Player || lair.Raiders.Count == 0) && !marching) continue;
-            _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
+            // A warlord out hunting it, and his warband, count as raiders too, and his camp is hunted first (MonsterSystem.Warlord.cs).
+            bool hunted = lair.Monster.Lair?.Warlord != null && !lair.Cleared && lair.Rival == Player && lair.Warlord != WarlordState.Mustering;
+            if ((lair.RaidPlayer != Player || lair.Raiders.Count == 0) && !marching && !hunted) continue;
+            if (hunted)
+            {
+                _raiders.AddRange(lair.Pack);
+                _raiders.AddRange(lair.Band);
+            }
+            else _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
             if (!_raidedBy.Contains(lair.Id))
             {
                 _raidedBy.Add(lair.Id);
