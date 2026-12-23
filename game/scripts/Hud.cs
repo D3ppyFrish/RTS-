@@ -153,6 +153,10 @@ public partial class Hud : CanvasLayer
     private int _waveFramed = -1;
     // The owner the great work button was last framed for (-1 nobody, -2 not yet).
     private int _greatWorkFramedFor = -2;
+    // The faction power (Rts.Sim.Units.PowerSystem): its button, its auto-cast switch, and the colour it is framed in.
+    private Button _powerButton = null!;
+    private Button _powerAutoButton = null!;
+    private int _powerFramed = -1;
     private int _nextSite;
     // The leader the sites button was last framed for (-1 nobody, -2 not yet).
     private int _sitesFramedFor = -2;
@@ -787,6 +791,22 @@ public partial class Hud : CanvasLayer
             if (ShownGreatWork() is { } w) _control.FocusAt(w.X, w.Y, w.Z);
         };
         under.AddChild(_greatWorkButton);
+
+        // The faction power: its charge, then ready to call down (Ctrl+A); the Auto switch beside it (Ctrl+Shift+A).
+        _powerButton = MakeButton("");
+        _powerButton.Name = "power_button";
+        _powerButton.ToggleMode = false;
+        _powerButton.Icon = UiIcons.Get("power");
+        _powerButton.Visible = false;
+        _powerButton.Pressed += () => _control.TogglePower();
+        under.AddChild(_powerButton);
+        _powerAutoButton = MakeButton("Auto");
+        _powerAutoButton.Name = "power_auto";
+        _powerAutoButton.ToggleMode = true;
+        _powerAutoButton.Visible = false;
+        _powerAutoButton.TooltipText = "Auto-cast your faction's power: once it is charged it comes down by itself on the biggest fight you see.  [Ctrl+Shift+A]";
+        _powerAutoButton.Pressed += () => _control.TogglePowerAuto();
+        under.AddChild(_powerAutoButton);
 
         _darkPowerButton = MakeButton("");
         _darkPowerButton.Name = "dark_power_button";
@@ -3923,6 +3943,7 @@ public partial class Hud : CanvasLayer
         RefreshSites();
         RefreshQuests();
         RefreshGreatWork();
+        RefreshPower();
         RefreshDarkPower();
         RefreshWaves();
         RefreshWorldEvent();
@@ -4279,6 +4300,66 @@ public partial class Hud : CanvasLayer
             $"Great works: each faction's final tech opens its great work, built in the deep caves. Once one is finished, " +
             $"its owner wins if it still stands {minutes} minutes later; bring it down before then and the clock is gone with it." +
             "\nClick to look at it.";
+    }
+
+    /// <summary>
+    /// The faction power button: the power's name and how charged it is; once it is charged, ready (framed gold) and
+    /// pressed or Ctrl+A to aim it; while it comes down or works, that. The Auto switch beside it.
+    /// </summary>
+    private void RefreshPower()
+    {
+        int me = PlayerControl.LocalPlayer;
+        var powers = _sim.Powers;
+        var def = powers.PowerOf(me);
+        // Shown once it starts charging (or is called, or set on auto), so it takes no room on the bar before it matters.
+        bool show = def != null && !_sim.Match.Over && (powers.Charge(me) > 0 || powers.CallOf(me) != null || powers.Auto(me));
+        _powerButton.Visible = show;
+        _powerAutoButton.Visible = show;
+        if (!show) return;
+        var why = powers.CanCall(me);
+        int framed;
+        if (powers.CallOf(me) is { } call)
+        {
+            _powerButton.Text = call.Landed ? $"{def!.Name}: working" : $"{def!.Name}: coming down";
+            framed = 2;
+        }
+        else if (why == PowerResult.Ok)
+        {
+            _powerButton.Text = _control.Tool == PlayerControl.ToolMode.Power ? $"{def!.Name}: click where  [Ctrl+A]" : $"{def!.Name} ready  [Ctrl+A]";
+            framed = 1;
+        }
+        else
+        {
+            int pct = powers.Charge(me) * 100 / PowerSystem.Full;
+            long wake = Math.Max(0, powers.WakeTicks - _sim.Tick) / Simulation.TicksPerSecond;
+            _powerButton.Text = why == PowerResult.Asleep && powers.Charged(me) ? $"{def!.Name} in {wake / 60}:{wake % 60:00}" : $"{def!.Name} {pct}%";
+            framed = 0;
+        }
+        if (_powerFramed != framed)
+        {
+            _powerFramed = framed;
+            Frame(_powerButton, framed == 1 ? new Color(0.62f, 0.48f, 0.12f) : framed == 2 ? new Color(0.45f, 0.18f, 0.12f) : PlainColour);
+        }
+        _powerButton.TooltipText = $"{def!.Name}: {def.Description}\n\nCharged by {ChargedBy(def)}. Once full and {powers.WakeTicks / (60 * Simulation.TicksPerSecond)} minutes into the match, " +
+            $"click it (Ctrl+A), then a spot you see. Everyone sees it coming for {def.WarnTicks / Simulation.TicksPerSecond} seconds before it lands, {def.Radius} columns round.";
+        _powerAutoButton.SetPressedNoSignal(powers.Auto(me));
+    }
+
+    /// <summary>What fills the power, in words.</summary>
+    internal static string ChargedBy(PowerDef def)
+    {
+        var parts = new List<string>();
+        if (def.PerDamage > 0) parts.Add("your units' blows on the enemy");
+        if (def.PerRanged > 0) parts.Add("your archers' shots most of all");
+        if (def.PerWater > 0) parts.Add("blows struck from the water most of all");
+        if (def.PerTaken > 0) parts.Add("every blow your units take (a grudge borne)");
+        if (def.PerKill > 0) parts.Add("enemies slain");
+        if (def.PerLoss > 0) parts.Add("your own fallen");
+        if (def.PerTame > 0) parts.Add("monsters tamed");
+        if (def.PerTrained > 0) parts.Add("every unit hatched");
+        if (def.PerMana > 0) parts.Add("mana spent");
+        if (def.PerHonour > 0) parts.Add("clan honour earned");
+        return parts.Count == 0 ? "nothing" : parts.Count == 1 ? parts[0] : string.Join(", ", parts.GetRange(0, parts.Count - 1)) + " and " + parts[^1];
     }
 
     /// <summary>
@@ -5100,6 +5181,17 @@ public partial class Hud : CanvasLayer
                            _ => "Shadow step: click a spot you have seen, out of the daylight",
                        }) +
                        $"\nThe caster takes up to {rules.Carry - 1} of the selected units within {rules.Gather} columns of it   Right click or Esc to stop";
+            }
+            case PlayerControl.ToolMode.Power:
+            {
+                var def = _sim.Powers.PowerOf(PlayerControl.LocalPlayer);
+                string name = def?.Name ?? "Power";
+                return (_control.PowerHere() switch
+                       {
+                           PowerResult.Ok => $"{name}: click to call it down here",
+                           PowerResult.NotSeen => $"{name}: call it down where you can see",
+                           _ => $"{name}: click a spot you see",
+                       }) + $"\nEveryone sees it coming for {(def?.WarnTicks ?? 0) / Simulation.TicksPerSecond} seconds, {def?.Radius ?? 0} columns round   Right click or Esc to stop";
             }
             case PlayerControl.ToolMode.Darkness:
             {

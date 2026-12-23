@@ -1080,6 +1080,12 @@ public static class UiIcons
             "............", "............", "k....k....k.", "ky..kyk..yk.", "kyk.kyk.kyk.", "kyykyyykyyk.",
             "kyyyyryyyyk.", "kyyyrRryyyk.", "kyyyyryyyyk.", "kYYYYYYYYYk.", ".kkkkkkkkkk.", "............",
         },
+        // A faction power (see Rts.Sim.Units.PowerSystem): a burst of gold light with a white heart.
+        ["power"] = new[]
+        {
+            ".....kk.....", ".....yk.....", "..k..yy..k..", "...kyYYyk...", "...yYwwYy...", "kyyYwwwwYyyk",
+            "kyyYwwwwYyyk", "...yYwwYy...", "...kyYYyk...", "..k..yy..k..", ".....ky.....", ".....kk.....",
+        },
         ["paw"] = new[]
         {
             "............", "..kk....kk..", ".kBBk..kBBk.", ".kBBk..kBBk.", "..kkkkkkkk..", "kk.kBBBBk.kk",

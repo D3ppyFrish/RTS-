@@ -469,11 +469,38 @@ public partial class Alerts : VBoxContainer
             GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
                 $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
+            GameEventKind.PowerComing when e.Subject != e.Player =>
+                ($"{Possessive(_sim.FactionOf(e.Subject).Name)} {_sim.FactionOf(e.Subject).Power?.Name ?? "power"} is coming down in " +
+                 $"{(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds: get clear of the ring", AttackColour),
+            GameEventKind.PowerLanded => (PowerText(e), e.Detail < 0 ? ScoutColour : GoodColour),
+            GameEventKind.PowerEnded => ($"The enemy tore your {_sim.FactionOf(e.Player).Power?.Name ?? "power"} banner down", AttackColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),
             GameEventKind.Sighted => (Sighted(e), ScoutColour),
             GameEventKind.Prospected => (e.Def > 0 ? $"Your prospector sounded the ground: {e.Def} blocks of ore, coal, gold and crystal show through it"
                 : "Your prospector sounded the ground: no new ore there", GoodColour),
             _ => (null, Hud.PlainColour),
+        };
+    }
+
+    /// <summary>"Orcs'", "Clan Kage's".</summary>
+    private static string Possessive(string name) => name.EndsWith('s') ? $"The {name}'" : $"{name}'s";
+
+    /// <summary>What the player's power did where it landed.</summary>
+    private string PowerText(GameEvent e)
+    {
+        string name = _sim.FactionOf(e.Player).Power?.Name ?? "power";
+        int n = e.Detail;
+        if (n < 0) return $"Your {name} found nothing to work on there: its charge is back";
+        return (PowerKind)e.Def switch
+        {
+            PowerKind.Legends => $"{name}: {n} of yours rallied round the banner",
+            PowerKind.Roar => $"{name}: {n} enemies broke and ran",
+            PowerKind.Brood => $"{name}: {n} of the brood burst out of the ground",
+            PowerKind.Forest => $"{name}: {n} treants woke",
+            PowerKind.Quake => $"{name}: the earth split in {n} places",
+            PowerKind.Swamp => $"{name}: the swamp rose over {n} columns",
+            PowerKind.Night => $"{name}: {n} enemies blinded",
+            _ => $"{name}: {n} enemies fell asleep",
         };
     }
 

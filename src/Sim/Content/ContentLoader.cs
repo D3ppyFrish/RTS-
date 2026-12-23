@@ -237,7 +237,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -259,6 +259,7 @@ public static class ContentLoader
                 HiddenVillage = o.Int("hiddenVillage", 0, 40, 0),
                 Native = o.Bool("native"),
                 Honour = Honour(o),
+                Power = Power(o),
             };
             _db.Add(faction);
             Replacements(o, faction);
@@ -434,6 +435,63 @@ public static class ContentLoader
                 HallLost = o.Int("hallLost", 0, 10000, 20),
                 HeroLost = o.Int("heroLost", 0, 10000, 20),
             };
+        }
+
+        /// <summary>
+        /// A faction's power, <c>"power": { "kind": "quake", "name": "Crack the earth", "radius": 8, "warn": 5, "seconds": 2,
+        /// "amount": 15, "charge": { "taken": 60, "loss": 20 } }</c>, or null if it has none (see <see cref="PowerDef"/>).
+        /// </summary>
+        private PowerDef? Power(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("power", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "power", $"{faction.Where}, power", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"kind\": \"quake\", \"name\": \"...\", ... }");
+                return null;
+            }
+            o.Keys("kind", "name", "description", "radius", "warn", "seconds", "amount", "most", "unit", "charge");
+            int damage = 0, ranged = 0, water = 0, taken = 0, kill = 0, loss = 0, tame = 0, trained = 0, mana = 0, honour = 0;
+            if (e.TryGetProperty("charge", out var ce))
+            {
+                var c = new Obj(_errors, faction.File, "charge", $"{faction.Where}, power, charge", ce);
+                if (ce.ValueKind != JsonValueKind.Object) c.Error("should be an object: { \"damage\": 40, \"kill\": 10 }");
+                else
+                {
+                    c.Keys("damage", "ranged", "water", "taken", "kill", "loss", "tame", "trained", "mana", "honour");
+                    damage = c.Int("damage", 0, 10000, 0);
+                    ranged = c.Int("ranged", 0, 10000, 0);
+                    water = c.Int("water", 0, 10000, 0);
+                    taken = c.Int("taken", 0, 10000, 0);
+                    kill = c.Int("kill", 0, 10000, 0);
+                    loss = c.Int("loss", 0, 10000, 0);
+                    tame = c.Int("tame", 0, 10000, 0);
+                    trained = c.Int("trained", 0, 10000, 0);
+                    mana = c.Int("mana", 0, 10000, 0);
+                    honour = c.Int("honour", 0, 10000, 0);
+                }
+            }
+            var unit = o.Str("unit", false);
+            var def = new PowerDef
+            {
+                Kind = o.Enum("kind", PowerKind.Legends, required: true),
+                Name = o.Str("name", true) ?? "",
+                Description = o.Str("description", false) ?? "",
+                Radius = o.Int("radius", 1, 40, 12),
+                WarnTicks = o.Int("warn", 0, 60, 5) * Simulation.TicksPerSecond,
+                Ticks = o.Int("seconds", 0, 600, 20) * Simulation.TicksPerSecond,
+                Amount = o.Int("amount", 0, 10000, 0),
+                Most = o.Int("most", 0, 100, 0),
+                Unit = unit,
+                PerDamage = damage, PerRanged = ranged, PerWater = water, PerTaken = taken, PerKill = kill, PerLoss = loss,
+                PerTame = tame, PerTrained = trained, PerMana = mana, PerHonour = honour,
+            };
+            if (unit != null)
+                _resolve.Add(() =>
+                {
+                    if (!_db.TryGetUnit(unit, out _)) o.Error($"\"unit\" is \"{unit}\", which is no unit");
+                });
+            return def;
         }
 
         /// <summary>A monster's lairs, or null if it keeps none.</summary>

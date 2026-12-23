@@ -5285,6 +5285,45 @@ the matches are Hard against Classic with fog of war; Hard plays the Settlers th
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
 
+## Faction powers
+
+`src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in
+`data/factions.json`, `PowerDef`), charged by playing the faction its way and called down on a spot to turn a battle.
+
+- **Charge**: a power fills to 1000 points from what its side does, never from waiting. Each faction's `charge` says
+  what counts: hit points its units take off enemy units (`damage`, with `ranged` on top for its ranged units and
+  `water` for units standing in water), hit points its units lose (`taken`), enemy units killed (`kill`), units of its
+  own lost (`loss`), monsters tamed (`tame`), units trained or hatched (`trained`), mana spent (`mana`) and clan
+  honour earned (`honour`). Units a power made give no charge.
+- **When**: once it is full and the match is 8 minutes old, the power button on the top bar lights up (Ctrl+A). Click
+  it, then a spot you see; it is called on that spot. Calling it empties the charge, which starts filling again.
+- **The warning**: every player sees a ring on the ground where it will land, its name in an alert, for 4 or 5
+  seconds before it lands (`warn`), so the enemy can get out of it, pull back or ready the counter. Computer players
+  from Normal up walk their units out of a rival's ring (but not out of a banner or a wood, which help the caller).
+- **A power that does nothing** (the brood under stone, no trees for the forest) gives the whole charge back.
+- **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+A) calls it by itself once charged, on the biggest
+  crowd of enemy fighters you see (at least 6; for a power that helps your own side, at least 4 of yours in a
+  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way, Normal and Hard waiting for a bigger fight (10 enemy fighters for a power that strikes, 7 a side for one that helps), and Hard keeping the banner, the dark and the forest for fights on the rivals' side of the map, nearer a rival's town hall than its own.
+
+The powers (radius in columns round the spot):
+
+| Faction | Power | Charged by | What it does | The counter |
+| --- | --- | --- | --- | --- |
+| Settlers | Hour of Legends (12) | fighting: 40 per 100 damage, 10 a kill | A banner of the old heroes: your units round it are healed 40% of their hit points, rallied, strike 40% harder and take 25% less, for 20 seconds | Tear the banner down: an enemy fighter within 3 columns of it with none of yours there ends it |
+| Orcs | Beast-King's Roar (12) | killing (30 a kill), taming (150 a monster), 10 per 100 damage | Enemy fighters round it break and run (heroes, machines and great monsters stand); your fighters there strike 30% harder for 15 seconds | A hero of theirs within 8 columns steadies their units: none of them run |
+| Deepfolk | The Hive Erupts (5) | the swarm: 12 a unit hatched, 8 a unit lost, 10 per 100 damage | Up to 12 skitterlings burst out of the soft ground, each striking enemies within 2 columns for 20 and knocking them down; they fight 45 seconds and burrow home | Stone, roads, buildings and water keep the brood under |
+| Elves | Wake the Forest (14) | the bow: 20 per 100 damage, 30 more by archers | A treant steps out beside each tree trunk round it, up to 8; they fight 45 seconds and take root as new trees | Fight it away from the woods, or cut the woods down: no trees, no treants |
+| Dwarves | Crack the Earth (8) | the anvil: 50 per 100 damage taken, 15 a unit lost | Chasms split the ground in a star, swallowing whoever stands on them, and every enemy round it is thrown down for 2 seconds | Stone buildings and water hold; units out of the ring before it lands are spared |
+| Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
+| Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
+| Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+
+In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
+and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
+charged a hint points at the button, and the first time a rival's power comes down near you another warns of it;
+both are in the Encyclopedia's Guide. In test mode the "Charge power" buttons on the Cheats tab fill one at once.
+Tests in `tests/Sim.Tests/PowerTests.cs`; screenshots from `scripts/ui-powers-screenshots.sh`.
+
 ## Terrain magic
 
 `src/Sim/Units/SpellSystem.cs`: spells that reshape the ground, made of the same blocks digging and building

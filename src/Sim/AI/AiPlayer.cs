@@ -306,6 +306,7 @@ public sealed partial class AiPlayer
             CaveIns(sim, issue); // the Dwarves' sappers bringing roofs down on rival units underground (AiPlayer.CaveIn.cs)
             FairyPaths(sim, hall, issue); // the Fey's soldiers home through their fairy rings (AiPlayer.FairyPaths.cs)
             Bloom(sim, issue);
+            if (Smart) Powers(sim, raw); // its faction's power, and getting out from under a rival's (AiPlayer.Powers.cs)
             Lap("faction skills", ref t);
             if (Hard) HardArmy(sim, hall, issue);
             else if (Smart) SmartArmy(sim, hall, issue);
