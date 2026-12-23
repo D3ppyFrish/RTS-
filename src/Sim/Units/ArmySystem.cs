@@ -207,6 +207,16 @@ public sealed class Army
     internal int WalledTarget, WalledVersion;
     internal bool WalledResult;
 
+    /// <summary>
+    /// The way it plans round known dangers (see <c>ArmySystem.Route.cs</c>): where the plan goes (column X, Z), the waypoint
+    /// it marches to first (-1 with none), and the dangers (their middles) it has gone round on the way.
+    /// </summary>
+    internal bool RouteSet;
+    internal int RouteX, RouteZ;
+    public int ViaX { get; internal set; } = -1;
+    public int ViaZ { get; internal set; } = -1;
+    internal readonly List<(int X, int Z)> Skirted = new();
+
     /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
     public bool UnderGeneral { get; internal set; }
     /// <summary>What the general has it doing now, and at what (a town hall or a building, by id, or 0).</summary>
@@ -523,6 +533,8 @@ public sealed partial class ArmySystem
         a.Rally = RallyKind.None;
         a.Threat = 0;
         a.StockOurs = a.StockTheirs = a.StockTick = 0;
+        a.RouteSet = false; // planned again from where it stands (ArmySystem.Route.cs)
+        (a.ViaX, a.ViaZ) = (-1, -1);
     }
 
     private void Leave(Army a, int id)
@@ -536,8 +548,9 @@ public sealed partial class ArmySystem
     /// <summary>Once a second for each army (spread over the ticks): its soldiers get the orders their goal needs.</summary>
     public void Step()
     {
+        // A general looks at the war even with no armies left, so that it says so (ArmySystem.General.cs).
+        StepGenerals();
         if (_armies.Count == 0) return;
-        StepGenerals(); // a general directing the armies under it (ArmySystem.General.cs)
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         long tick = _sim.Tick;
@@ -960,6 +973,9 @@ public sealed partial class ArmySystem
     {
         x = Math.Clamp(x, 0, _sim.World.SizeX - 1);
         z = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
+        // Far off, round the dangers it knows of on the way (ArmySystem.Route.cs): to the waypoint first, facing on.
+        if (Far(a.PosX, a.PosZ, x, z, RouteMin) && Route(a, x, z) is var (rx, rz) && (rx != x || rz != z))
+            (x, z, fx, fz) = (rx, rz, x, z);
         // Facing area attacks, it marches spread out (ArmySystem.Tactics.cs).
         if ((spread ?? (a.Tactics & ArmyTactic.Spread) != 0) && ids.Count >= 2)
         {
@@ -1334,6 +1350,7 @@ public sealed partial class ArmySystem
         MixHosts(Mix);
         MixSightings(Mix);
         MixGenerals(Mix);
+        MixRoutes(Mix);
         return h;
     }
 }

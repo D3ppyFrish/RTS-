@@ -127,6 +127,9 @@ public sealed partial class AiPlayer
     // The wave's staging point while it marches there, and since when.
     private (int X, int Z)? _stage;
     private long _marchStart;
+    // The waypoint round a lair, camp or enemy town it knows of that the wave marches to first, or null (ArmySystem.Route.cs).
+    private (int X, int Z)? _via;
+    public static bool NoSafeMarch = System.Environment.GetEnvironmentVariable("NOSAFE") == "1"; // TEMP
     // Sappers to send at a building (see StepWave).
     private List<int>? _sappers;
     // Normal: the wall round the town hall has been laid out.
@@ -711,7 +714,7 @@ public sealed partial class AiPlayer
                 }
                 if (Skilled) Micro(sim, _wave, issue);
                 MarchToStage(sim, issue); // the Settlers' forced march on the long road to the staging point (AiPlayer.March.cs)
-                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim) || Seeking(sim, hall, issue)) return;
+                if (IceCross(sim, issue) || Ferry(sim, issue) || ShadowStepWave(sim, issue) || Marching(sim, issue) || Seeking(sim, hall, issue)) return;
             }
             StepWave(sim, hall, issue);
             return;
@@ -874,11 +877,27 @@ public sealed partial class AiPlayer
             return;
         }
         var (sx, sz) = Toward(ex, ez, cx, cz, StageDistance, w);
+        _stage = (sx, sz);
+        _marchStart = sim.Tick;
+        // From Normal up, round the lairs, camps and enemy towns it knows of on the way rather than through them.
+        _via = Level >= AiLevel.Normal && !NoSafeMarch ? sim.Armies.Detour(sim.Armies.Perils(Player), cx, cz, sx, sz, out _) : null;
+        if (_via is var (vx, vz))
+        {
+            Note(sim, $"marches round a danger on the way, by {vx},{vz}");
+            MarchLine(sim, vx, vz, cx, cz, issue);
+        }
+        else MarchLine(sim, sx, sz, cx, cz, issue);
+    }
+
+    /// <summary>The wave in formation to a line across the way from (cx, cz) at (sx, sz).</summary>
+    private void MarchLine(Simulation sim, int sx, int sz, int cx, int cz, Action<Command> issue)
+    {
+        var w = sim.World;
+        long dx = cx - sx, dz = cz - sz;
+        long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
         long half = Math.Max(3, _wave.Count / 4);
         int x1 = Math.Clamp(sx - (int)(dz * half / len), 1, w.SizeX - 2), z1 = Math.Clamp(sz + (int)(dx * half / len), 1, w.SizeZ - 2);
         int x2 = Math.Clamp(sx + (int)(dz * half / len), 1, w.SizeX - 2), z2 = Math.Clamp(sz - (int)(dx * half / len), 1, w.SizeZ - 2);
-        _stage = (sx, sz);
-        _marchStart = sim.Tick;
         if (x1 == x2 && z1 == z2) issue(new AttackMoveCommand(Player, _wave.ToArray(), sx, sz));
         else issue(new FormationMoveCommand(Player, _wave.ToArray(), x1, z1, x2, z2, Attack: true));
     }
@@ -887,10 +906,18 @@ public sealed partial class AiPlayer
     /// True while the wave marches to its staging point: until its middle gets there, it meets enemy
     /// soldiers, or <see cref="MarchTicks"/> pass. Then the classic wave takes over and attacks.
     /// </summary>
-    private bool Marching(Simulation sim)
+    private bool Marching(Simulation sim, Action<Command> issue)
     {
         if (_stage is not var (sx, sz)) return false;
         var (cx, cz) = Centroid(sim, _wave);
+        if (_via is var (vx, vz) && Dist2(cx, cz, vx, vz) <= 12 * 12)
+        {
+            // Round the danger: on to the staging point, with the time to march there afresh.
+            _via = null;
+            _marchStart = sim.Tick;
+            MarchLine(sim, sx, sz, cx, cz, issue);
+            return true;
+        }
         if (Dist2(cx, cz, sx, sz) <= 64 || sim.Tick - _marchStart > MarchTicks
             || NearestEnemy(sim, cx, cz, 12, soldiersOnly: true) >= 0)
         {
