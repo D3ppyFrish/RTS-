@@ -56,7 +56,7 @@ public sealed partial class AutomationSystem
             if (!Economy.HasZone(p, kind)) return false;
             return FindRoom(p, def, tx, tz, GovernFar + Math.Max(Math.Abs(tx - cx), Math.Abs(tz - cz)), out x, out z,
                 (bx, bz) => (allowed == null || allowed(bx, bz)) && Within(def, bx, bz, cx, cz, GovernFar) && InZone(p, def, bx, bz, kind),
-                growRoom: true);
+                growRoom: true, unpaid: true);
         }
         bool clear = Economy.HasZone(p, ZoneKind.KeepClear);
         Func<int, int, bool>? ok = clear ? (bx, bz) => (allowed == null || allowed(bx, bz)) && !OnKeepClear(p, def, bx, bz) : allowed;
@@ -67,8 +67,8 @@ public sealed partial class AutomationSystem
             int half = ((Wants(p, BuildingKind.Tower)?.SizeX ?? 3) + 1) / 2 + 1; // the tower and the column round it
             ok = (bx, bz) => (inner == null || inner(bx, bz)) && !OnTowerCorner(def, bx, bz, corners, half);
         }
-        if (FindRoom(p, def, tx, tz, radius, out x, out z, ok, growRoom: true)) return true;
-        return far && mode == GovernorMode.On && FindRoom(p, def, cx, cz, GovernFar, out x, out z, ok, growRoom: true);
+        if (FindRoom(p, def, tx, tz, radius, out x, out z, ok, growRoom: true, unpaid: true)) return true;
+        return far && mode == GovernorMode.On && FindRoom(p, def, cx, cz, GovernFar, out x, out z, ok, growRoom: true, unpaid: true);
     }
 
     /// <summary>The middles of the tower corners round the hall's middle (cx, cz) that have no tower of the player's yet.</summary>
@@ -153,14 +153,14 @@ public sealed partial class AutomationSystem
 
         if (s.Workers >= StorehouseWorkers && (def = Unlocked(p, BuildingKind.Storehouse)) != null && Ore() is { } o
             && !StorageNear(p, o.X, o.Z, OreStoreReach)
-            && FindRoom(p, def, o.X, o.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, def, bx, bz) : null, growRoom: true))
+            && FindRoom(p, def, o.X, o.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, def, bx, bz) : null, growRoom: true, unpaid: true))
             return (def, x, z);
 
         if (s.Smelter && s.Stock[(int)Good.IronOre] < SmelterOre && (def = QuarryFor(p, Good.IronOre)) != null
             && !HasQuarryNear(p, Good.IronOre, cx, cz, GovernFar))
         {
             var m = def;
-            if (Ore() is { } mo && FindRoom(p, m, mo.X, mo.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, m, bx, bz) : null, growRoom: true))
+            if (Ore() is { } mo && FindRoom(p, m, mo.X, mo.Z, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, m, bx, bz) : null, growRoom: true, unpaid: true))
                 return (m, x, z);
             if (Spot(p, m, hall, GovernorMode.On, out x, out z)) return (m, x, z);
         }
@@ -174,7 +174,7 @@ public sealed partial class AutomationSystem
                 int tx = cx + (int)(ex * OutpostRing / d), tz = cz + (int)(ez * OutpostRing / d);
                 var post = def;
                 if (!HasNear(p, BuildingKind.ListeningPost, tx, tz, 2 * OutpostSlack)
-                    && FindRoom(p, post, tx, tz, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, post, bx, bz) : null, growRoom: true))
+                    && FindRoom(p, post, tx, tz, OutpostSlack, out x, out z, clear ? (bx, bz) => !OnKeepClear(p, post, bx, bz) : null, growRoom: true, unpaid: true))
                     return (post, x, z);
             }
         }
@@ -266,7 +266,7 @@ public sealed partial class AutomationSystem
                 else walls++;
             }
             if (gates + walls == 0) continue;
-            if (!Economy.CanAfford(p, Times(ownWall.Cost, walls, ownGate.Cost, gates))) return false; // saves up for this zone
+            if (!Economy.CanAffordKeeping(p, Times(ownWall.Cost, walls, ownGate.Cost, gates))) return false; // saves up for this zone
             // Gates first, then each run of wall columns.
             for (int pass = 0; pass < 2; pass++)
             for (int k = 0; k < line.Count;)

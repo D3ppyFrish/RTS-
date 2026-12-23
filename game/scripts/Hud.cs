@@ -152,6 +152,11 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _scoutRow = null!, _fireRow = null!;
     private Button _prioritiesButton = null!, _workerPrioritiesButton = null!, _defendTownButton = null!, _exploreButton = null!, _patrolAreaButton = null!, _shieldWallButton = null!, _chargeButton = null!, _smokeButton = null!, _marchButton = null!, _caltropsButton = null!, _glamourButton = null!, _pathButton = null!, _stepButton = null!, _darkButton = null!, _sleepButton = null!, _curseButton = null!, _wardButton = null!, _autoCastButton = null!, _caveInButton = null!, _sabotageButton = null!, _cutRoadButton = null!, _climbButton = null!, _moltButton = null!, _stampedeButton = null!, _letOutButton = null!, _gazeButton = null!, _fellButton = null!, _prospectButton = null!, _kindleButton = null!;
     private Label _townGuardLabel = null!;
+    private Label _governorReportLabel = null!;
+    private VBoxContainer _reserveBox = null!;
+    private readonly List<(Button Button, Good Good)> _reserveButtons = new();
+    /// <summary>The goods the governor's Keep in reserve buttons offer.</summary>
+    private static readonly Good[] ReserveGoods = { Good.Food, Good.Wood, Good.Stone, Good.IronOre, Good.Gold };
     private Button _bellButton = null!;
     private Button _townDefenceButton = null!;
     private PrioritiesPanel _prioritiesPanel = null!;
@@ -2607,6 +2612,12 @@ public partial class Hud : CanvasLayer
         title.CustomMinimumSize = new Vector2(360, 0);
         title.ThemeTypeVariation = UiStyle.Dim;
         _governorBox.AddChild(title);
+        // What the governor is doing, in a line (AutomationSystem.Report).
+        _governorReportLabel = MakeLabel("", 14);
+        _governorReportLabel.Name = "governor_report";
+        _governorReportLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _governorReportLabel.CustomMinimumSize = new Vector2(360, 0);
+        _governorBox.AddChild(_governorReportLabel);
         var modes = new HBoxContainer();
         modes.AddThemeConstantOverride("separation", 4);
         _governorBox.AddChild(modes);
@@ -2686,6 +2697,7 @@ public partial class Hud : CanvasLayer
             _zoneButtons.Add((button, k));
         }
         _governorBox.AddChild(_zoneBox);
+        BuildReserveRow();
         _townGuardLabel = MakeLabel("", 13);
         _townGuardLabel.Name = "town_guard";
         _townGuardLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -2708,6 +2720,77 @@ public partial class Hud : CanvasLayer
         column.AddChild(_governorBox);
     }
 
+    /// <summary>
+    /// "Keep in reserve": a button per good with the amount your governors (and rebuild orders, automatic houses and farms,
+    /// automatic caravans) leave untouched (see <see cref="ReserveCommand"/>). Click for more, right click for less.
+    /// </summary>
+    private void BuildReserveRow()
+    {
+        _reserveBox = new VBoxContainer { Name = "reserve_box" };
+        _reserveBox.AddThemeConstantOverride("separation", 4);
+        var title = MakeLabel("Keep in reserve (the governor spends none of it; your own orders still may):", 13);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        title.CustomMinimumSize = new Vector2(360, 0);
+        title.ThemeTypeVariation = UiStyle.Dim;
+        _reserveBox.AddChild(title);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 4);
+        _reserveBox.AddChild(row);
+        foreach (var good in ReserveGoods)
+        {
+            var g = good;
+            var button = MakeToolButton("");
+            button.Name = "reserve_" + g.ToString().ToLowerInvariant();
+            button.Icon = UiIcons.For(g);
+            button.CustomMinimumSize = new Vector2(70, 0);
+            button.TooltipText = $"{Goods.Name(g)} your governors keep in reserve, in every town: they wait rather than spend it on buildings, " +
+                                 "upgrades, walls, roads or training, and so do rebuild orders, the houses and farms of automatic workers, " +
+                                 "and automatic caravans. Click for more, right click for less.";
+            button.Pressed += () => _control.CycleReserve(g);
+            button.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                    _control.CycleReserve(g, back: true);
+            };
+            row.AddChild(button);
+            _reserveButtons.Add((button, g));
+        }
+        _governorBox.AddChild(_reserveBox);
+    }
+
+    /// <summary>The governor's last report as a line: "Building a house: housing is nearly full (12 of 30 workers)".</summary>
+    private string GovernorReportText(Building hall)
+    {
+        if (_sim.Automation.Report(hall.Id) is not { } r) return "The governor is looking the town over.";
+        string what = r.Building == null ? "" : Article(r.Building.Name.ToLowerInvariant());
+        string why = r.Building == null ? "" : r.Building.IsQuarry ? ": the town is short of stone or ore" : r.Building.Kind switch
+        {
+            BuildingKind.House => ": housing is nearly full",
+            BuildingKind.Farm => ": food is running short",
+            BuildingKind.Storehouse => ": to keep stores near the work",
+            BuildingKind.Smelter => ": there is iron ore to smelt",
+            BuildingKind.Barracks => ": to train the town's soldiers",
+            BuildingKind.Tower => ": to watch the town's corners",
+            BuildingKind.ListeningPost => ": to listen toward the enemy",
+            _ => "",
+        };
+        string line = r.Task switch
+        {
+            GovernorTask.Building => $"Building {what}{why}",
+            GovernorTask.Saving => $"Saving for {what}{why}: {r.Need} more {Goods.Name(r.Short).ToLowerInvariant()}" +
+                                   (r.Reserved ? " (you keep it in reserve)" : ""),
+            GovernorTask.Rebuilding => $"Putting back the {r.Building?.Name.ToLowerInvariant() ?? "building"} the town lost",
+            GovernorTask.Walling => "Walling the town",
+            GovernorTask.Upgrading => "Upgrading the town's buildings out of spare goods",
+            GovernorTask.Strengthening => "Strengthening the town's wall out of spare goods",
+            GovernorTask.Paving => "Paving a road",
+            _ => "All is well: the town has what it needs",
+        };
+        return $"{line} ({r.Workers} of {r.WorkerTarget} workers).";
+    }
+
+    private static string Article(string name) => (name.Length > 0 && "aeiou".Contains(name[0]) ? "an " : "a ") + name;
+
     /// <summary>Shows the governor buttons for a town hall of yours.</summary>
     private void RefreshGovernor(Building? b)
     {
@@ -2718,6 +2801,14 @@ public partial class Hud : CanvasLayer
         foreach (var (button, focus) in _governorButtons) button.SetPressedNoSignal(b!.Governor == focus);
         bool painting = _control.Tool == PlayerControl.ToolMode.Zone;
         _zoneBox.Visible = b!.GovernorMode != GovernorMode.Off || painting;
+        _governorReportLabel.Visible = _reserveBox.Visible = b.Governor != GovernorFocus.None;
+        if (_governorReportLabel.Visible) _governorReportLabel.Text = GovernorReportText(b);
+        foreach (var (button, good) in _reserveButtons)
+        {
+            int keep = _sim.Economy.Reserve(PlayerControl.LocalPlayer, good);
+            button.Text = keep.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            button.SetPressedNoSignal(keep > 0);
+        }
         foreach (var (button, kind) in _zoneButtons) button.SetPressedNoSignal(painting && _control.PaintZone == kind);
         int guard = _sim.Combat.TownGuardCount(b!);
         _townGuardLabel.Visible = b.Governor != GovernorFocus.None || guard > 0;

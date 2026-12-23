@@ -53,7 +53,7 @@ public sealed partial class AutomationSystem
         {
             int blocks = RoadBlocks(p, x1, z1, x2, z2);
             if (blocks < RoadLeast) continue;
-            if (stone < blocks * EconomySystem.StonePerRoad + RoadSpareStone) return false; // wait for the stone
+            if (stone < blocks * EconomySystem.StonePerRoad + Math.Max(RoadSpareStone, Economy.Reserve(p, Good.Stone))) return false; // wait for the stone
             Issue(new RoadCommand(p, x1, z1, x2, z2));
             return true;
         }
