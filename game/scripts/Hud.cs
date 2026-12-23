@@ -128,6 +128,7 @@ public partial class Hud : CanvasLayer
     private Button _unloadButton = null!;
     private Button _fishButton = null!;
     private Button _seaWatchButton = null!;
+    private Button _blockadeButton = null!, _raidButton = null!, _supportButton = null!;
     private Button _digButton = null!;
     private readonly List<(Button Button, UnitDef Unit)> _trainButtons = new();
     private readonly List<(Button Button, CityState Town)> _cityButtons = new();
@@ -1686,6 +1687,11 @@ public partial class Hud : CanvasLayer
         _seaWatchButton.Visible = false;
         _seaWatchButton.Pressed += () => _control.ToggleSeaWatch();
         abilities.AddChild(_seaWatchButton);
+
+        // Fleet goals (BoatSystem.Fleet.cs): each starts a click tool for its spot (Support: the army).
+        (_blockadeButton, _raidButton, _supportButton) = (FleetButton("Blockade", "fleet_blockade", SeaDuty.Blockade),
+            FleetButton("Raid", "fleet_raid", SeaDuty.Raid), FleetButton("Support army", "fleet_support", SeaDuty.Support));
+        foreach (var b in new[] { _blockadeButton, _raidButton, _supportButton }) abilities.AddChild(b);
 
         _bloomButton = MakeToolButton("Dusk Bloom [,]");
         _bloomButton.Name = "dusk_bloom";
@@ -4423,6 +4429,17 @@ public partial class Hud : CanvasLayer
               "a dug channel, a pit or the enemy's tunnels. The top board stays, so units still walk across.";
     }
 
+    private Button FleetButton(string text, string name, SeaDuty duty)
+    {
+        var b = MakeToolButton(text);
+        b.Name = name;
+        b.Icon = UiIcons.Get("ship");
+        b.ToggleMode = false;
+        b.Visible = false;
+        b.Pressed += () => _control.ToggleFleetGoal(duty);
+        return b;
+    }
+
     private void RefreshShips()
     {
         var (boats, fishing) = _control.SelectedFishers();
@@ -4446,7 +4463,24 @@ public partial class Hud : CanvasLayer
                   BoatSystem.WatchRange + " columns (pirates too), answer whoever hits them, and give up a chase more than " +
                   BoatSystem.WatchLeash + " columns out. Badly hurt (" + BoatSystem.WatchRetreatPercent + "% or less) they pull back to " +
                   "your nearest dock to be mended, then go back. Alt+right-click water to patrol there and back, or one of your boats " +
-                  "to escort it. Any other order ends the watch.";
+                  "to escort it. Any other order ends the watch. On watch they fight well: they turn their broadside to what they shoot (" +
+                  BoatSystem.BroadsidePercent + "% damage abeam), join their fleet mates' fire, keep at range from foes they outrange, " +
+                  "close in under a bombard ship's guns, and board an enemy boat when their boarders can take it.";
+        }
+        foreach (var b in new[] { _blockadeButton, _raidButton, _supportButton }) b.Visible = warships > 0;
+        if (warships > 0)
+        {
+            var tool = _control.Tool == PlayerControl.ToolMode.FleetGoal ? _control.FleetTool : SeaDuty.None;
+            _blockadeButton.Text = tool == SeaDuty.Blockade ? "Blockade: click the water" : "Blockade";
+            _blockadeButton.TooltipText = "Click a harbour: your selected warships hold the water off it, sink every enemy boat within " +
+                BoatSystem.BlockadeRange + " columns, and with nothing afloat shell the enemy docks there.";
+            _raidButton.Text = tool == SeaDuty.Raid ? "Raid: click a spot" : "Raid";
+            _raidButton.TooltipText = "Click a spot by the enemy's shore: your selected warships sail there and fall on the boats that do " +
+                "not fight (fishing boats, transports), then the buildings they can shoot from the water. They leave warships be, and " +
+                "run for home when a stronger fleet comes at them.";
+            _supportButton.Text = tool == SeaDuty.Support ? "Support army: click the army" : "Support army";
+            _supportButton.TooltipText = "Click one of your armies (or near it): your selected warships keep to the water nearest it and " +
+                "shoot the enemies fighting it within " + BoatSystem.SupportRange + " columns, from the water.";
         }
         var (ships, aboard, seats) = _control.SelectedShips();
         _unloadButton.Visible = ships > 0;
@@ -4648,6 +4682,13 @@ public partial class Hud : CanvasLayer
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.FleetGoal:
+                return (_control.FleetTool switch
+                {
+                    SeaDuty.Blockade => "Blockade: click the harbour or water your warships hold",
+                    SeaDuty.Raid => "Raid: click the enemy shore or water your warships raid",
+                    _ => "Support army: click one of your armies (or near it) for your warships to support from the water",
+                }) + "\nThe buttons pick another goal   Right click or Esc to stop";
             case PlayerControl.ToolMode.PatrolArea:
                 return (_control.AreaStarted
                            ? "Patrol an area: let go to send the selected soldiers on rounds of it"
@@ -5632,6 +5673,10 @@ public partial class Hud : CanvasLayer
         return duty switch
         {
             SeaDuty.Patrol => "sea watch: patrolling",
+            SeaDuty.Blockade => "sea watch: blockading",
+            SeaDuty.Raid when _sim.Boats.Fleeing(i) => "sea watch: raiding, running from a stronger fleet",
+            SeaDuty.Raid => "sea watch: raiding",
+            SeaDuty.Support => "sea watch: supporting an army",
             SeaDuty.Escort when w >= 0 => $"sea watch: escorting a {_sim.Content.Units[u.Def[w]].Name.ToLowerInvariant()}",
             _ => "sea watch: keeping station",
         };

@@ -110,7 +110,8 @@ public sealed partial class AiPlayer
         return true;
     }
 
-    private static bool Transport(UnitDef def) => def.Role == UnitRole.Boat && def.Seats > 0;
+    // A ship that carries soldiers and does not fight (a schooner is a warship: see AiPlayer.SeaWatch.cs).
+    private static bool Transport(UnitDef def) => def.Role == UnitRole.Boat && def.Seats > 0 && !def.CanAttack;
     private static bool Bombarder(UnitDef def) => def.Sails && def.CanAttack;
 
     private BuildingDef? DockDef(Simulation sim)
@@ -179,6 +180,7 @@ public sealed partial class AiPlayer
             LookAtSea(sim, hall, dock);
         }
         TrainShips(sim, issue);
+        WatchTheSea(sim, dock, issue);
     }
 
     /// <summary>A dock on the shore near the town hall, onto open water; with no sawmill, the sawmill first.</summary>
@@ -245,6 +247,7 @@ public sealed partial class AiPlayer
             int g = sim.Walkable.NearestNode(sx, sz, hall.Y);
             _seaWanted = ByLandFar(sim, g, gx, gz) && Shore(sim, gx, gz, FerryLook, true, out _, out _);
         }
+        LookForSeaFoes(sim);
         _shoreTargets = false;
         var bombard = ShipDef(sim, dock.Def, Bombarder);
         if (bombard == null || !sim.Economy.Unlocked(Player, bombard)) return;
@@ -297,13 +300,15 @@ public sealed partial class AiPlayer
             UnitDef? next = null;
             if (_seaWanted && transports < ShipsWanted) next = ShipDef(sim, b.Def, Transport);
             if (next == null && _shoreTargets && bombards < BombardShipsWanted) next = ShipDef(sim, b.Def, Bombarder);
+            // Warships to guard the water, before fishing boats for it to be safe in.
+            if (next == null && WantsWarships && Count(sim, Cruiser) < WarshipsWanted) next = ShipDef(sim, b.Def, Cruiser);
             if (next == null && fishers < FishingBoatsWanted) next = ShipDef(sim, b.Def, d => d.IsFisher);
             if (next == null || !sim.Economy.Unlocked(Player, next) || !Affordable(sim, next.Cost)) continue;
             issue(new TrainCommand(Player, b.Id, next.Id));
             if (Hard) Spend(next.Cost);
             if (Transport(next)) transports++;
             else if (next.IsFisher) fishers++;
-            else bombards++;
+            else if (Bombarder(next)) bombards++;
             Note(sim, $"has its dock build a {next.Name.ToLowerInvariant()}");
         }
     }
@@ -562,7 +567,7 @@ public sealed partial class AiPlayer
         {
             int i = u.IndexOf(id);
             if (u.Hp[i] * 100 >= sim.Content.Units[u.Def[i]].MaxHp * ShipHurtPercent) fit.Add(id);
-            else Home(sim, i, hx, hz, issue);
+            else if (sim.Boats.DutyOf(i) == SeaDuty.None) Home(sim, i, hx, hz, issue); // on watch, it pulls back to be mended by itself
         }
         int goal = _wave.Count > 0 && _waveLair == 0 && fit.Count > 0 ? FleetGoal(sim, fit[0]) : 0;
         if (goal != 0)
@@ -573,7 +578,8 @@ public sealed partial class AiPlayer
         }
         else
         {
-            foreach (int id in fit) Home(sim, u.IndexOf(id), hx, hz, issue);
+            foreach (int id in fit)
+                if (sim.Boats.DutyOf(u.IndexOf(id)) == SeaDuty.None) Home(sim, u.IndexOf(id), hx, hz, issue);
             if (_escort != 0)
             {
                 int e = u.IndexOf(_escort);

@@ -417,7 +417,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     - **Plunder at sea** (`CombatSystem.SeaPlunder.cs`): a boat sunk with goods aboard (a schooner's cargo, a fishing
       boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
       more of the same good if it already carries one).
-  - Computer players do not build schooners yet. All numbers are first guesses.
+  - Computer players from Normal up build 2 schooners once they meet rivals at sea (see Fleet goals below). All numbers are first guesses.
 - **Sea watch** (fleet automation; `SeaWatchTests`, `SeaWatchCommand`, `SeaDuty`, `Units/BoatSystem.Watch.cs`): a **warship** (a
   boat that fights: the schooner, the bombard ship, a taken pirate sloop) can be left to act on its own. Boats that do not
   fight ignore these orders.
@@ -438,8 +438,38 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - **Pulling back**: down to **35% of its hit points** it breaks off, sails for its owner's nearest dock that mends it (the
     dock's yard, see Field repairs and yards) it can reach by water, and fights nothing on the way or while it lies there;
     once mended whole it goes back to its watch. With no such dock in reach (a taken pirate sloop has none) it fights on.
-  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "pulling back to the dock",
-    "being mended at the dock"). Computer players do not use it yet. All numbers are first guesses.
+  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "blockading", "raiding",
+    "supporting an army", "pulling back to the dock", "being mended at the dock"). All numbers are first guesses.
+- **Fleet goals and fleet tactics** (`FleetTests`, `Units/BoatSystem.Fleet.cs`; computer players: `AI/AiPlayer.SeaWatch.cs`):
+  three more sea watch goals, each a button that starts a click tool, and how a warship on watch fights.
+  - **Blockade** (click a harbour): it holds the water nearest the click (within 12 columns), goes after every enemy boat
+    within **18 columns** of it (a station's reach is 14) and, with nothing afloat to fight, **shells the enemy docks** it
+    sees there.
+  - **Raid** (click the enemy shore): it sails to the water nearest the click and falls on the enemy **boats that do not
+    fight** (fishing boats, transports; four times nearer) within 16 columns, then the buildings it can shoot from the water
+    (not walls, gates, towers or lights). It **never seeks out a warship**, and once the enemy warships within 10 columns
+    outweigh its side's it **runs for where it set out from** for 20 seconds, fighting nothing, then goes back.
+  - **Support army** (click one of your armies, or near it): it keeps to the water nearest the army's main body (within 12
+    columns) and shoots the enemies it sees within **12 columns of the army** that it can reach from the water, those
+    attacking the army four times nearer. With the army gone it keeps station where it is.
+  - A far target (more than 14 columns off) is sailed towards first and taken on once near.
+  - **Focus fire**: an enemy its fleet mates (its side's warships within 10 columns) already shoot at counts as a third as
+    far with one mate, a fifth with two; one shooting at something nobody else is on switches to a target its mates shoot,
+    unless what it shoots at is hitting it.
+  - **Broadsides**: a warship's shot at a unit **abeam** (60 to 120 degrees off its bow) deals **125%**. A warship on watch
+    in reach and lying still turns to put its target (or the building it shells) abeam.
+  - **Keeping at range**: one that outranges its foe by 3 or more stands off once the foe comes within 2 of its own reach,
+    or once a grappler closes to board it, sailing back to its own range less one; a ship with a least range (the bombard
+    ship) backs off from any enemy boat that fights inside it. One that can shoot inside a bombard ship's least range
+    **closes in under its guns**.
+  - **Boarding**: one with melee fighters aboard grapples the enemy boat it fights instead of shooting it when that wins:
+    the boat has no deck (a fishing boat, a bombard ship strikes its colours), or its boarders' hit points are at least
+    **150%** of the crew's; and no stronger enemy fleet lies round it. It tries each boat once.
+  - **Computer players**: from Normal up, once they have seen a rival's dock or an enemy boat, their docks keep **2
+    schooners** (before fishing boats). Their warships escort a ferry's lead ship while it crosses; otherwise **Hard
+    blockades the rival dock** it knows nearest its own and the rest blockade the water off their own dock. Bombard ships at
+    home and not out with a wave go on the same watch, and pull back to be mended on their own.
+  - All numbers are first guesses for playtesting.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat

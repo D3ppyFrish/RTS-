@@ -14,6 +14,21 @@ public enum SeaDuty : byte
     Patrol,
     /// <summary>It sails with one of its owner's boats and fights whatever comes at it.</summary>
     Escort,
+    /// <summary>
+    /// It holds the water off a spot (an enemy harbour), sinks every enemy boat that comes within
+    /// <see cref="BoatSystem.BlockadeRange"/> of it and, with no boat to fight, shells the enemy docks there (BoatSystem.Fleet.cs).
+    /// </summary>
+    Blockade,
+    /// <summary>
+    /// It sails to a spot and falls on the enemy's boats that do not fight and on the buildings it can shoot from the water
+    /// there, shunning warships; met by a stronger fleet it runs for where it set out from (BoatSystem.Fleet.cs).
+    /// </summary>
+    Raid,
+    /// <summary>
+    /// It keeps to the water nearest one of its owner's armies and shoots the enemies fighting it near the shore
+    /// (BoatSystem.Fleet.cs). With the army gone it keeps station where it is.
+    /// </summary>
+    Support,
 }
 
 /// <summary>
@@ -67,6 +82,11 @@ public sealed partial class BoatSystem
         // Pulling back to the dock to be mended.
         public bool Mending;
         public int Dock;
+        // Support: the army (its id). Raid: running from a stronger fleet until this tick.
+        public int Army;
+        public long FleeUntil;
+        // The enemy boat (unit id) it last went to board: it does not try that one again.
+        public int Boarded;
     }
 
     // Watching warships by unit id: sorted, so they are seen to in the same order everywhere.
@@ -92,9 +112,9 @@ public sealed partial class BoatSystem
     public bool WatchPost(int i, out int ax, out int az, out int bx, out int bz)
     {
         ax = az = bx = bz = -1;
-        if ((uint)i >= (uint)U.Count || !_watches.TryGetValue(U.Id[i], out var w) || w.Duty is SeaDuty.None or SeaDuty.Escort) return false;
+        if ((uint)i >= (uint)U.Count || !_watches.TryGetValue(U.Id[i], out var w) || w.Duty is SeaDuty.None or SeaDuty.Escort or SeaDuty.Support) return false;
         (ax, az) = (w.AX, w.AZ);
-        (bx, bz) = w.Duty == SeaDuty.Patrol ? (w.BX, w.BZ) : (w.AX, w.AZ);
+        (bx, bz) = w.Duty is SeaDuty.Patrol or SeaDuty.Raid ? (w.BX, w.BZ) : (w.AX, w.AZ);
         return true;
     }
 
@@ -125,6 +145,14 @@ public sealed partial class BoatSystem
                     int ward = u.IndexOf(c.Unit);
                     if (ward < 0 || ward == i || u.Owner[ward] != c.PlayerId || !Def(ward).IsBoat) continue;
                     Start(i, new Watch { Duty = SeaDuty.Escort, Charge = c.Unit, AX = x, AZ = z });
+                    break;
+                case SeaDuty.Blockade:
+                case SeaDuty.Raid:
+                    StartAt(i, c.Duty, c.X, c.Z);
+                    break;
+                case SeaDuty.Support:
+                    if (_sim.Armies.Get(c.Unit) is not { } army || army.Owner != c.PlayerId) continue;
+                    Start(i, new Watch { Duty = SeaDuty.Support, Army = army.Id, AX = x, AZ = z });
                     break;
             }
         }
@@ -192,12 +220,15 @@ public sealed partial class BoatSystem
     }
 
     // The column a boat of the kind floats on nearest (x, z), within UnloadReach columns (ties in a fixed order).
-    private bool NearestWater(UnitDef def, int x, int z, out int wx, out int wz)
+    private bool NearestWater(UnitDef def, int x, int z, out int wx, out int wz) => NearestWater(def, x, z, UnloadReach, out wx, out wz);
+
+    // The column a boat of the kind floats on nearest (x, z), within r columns (ties in a fixed order).
+    private bool NearestWater(UnitDef def, int x, int z, int r, out int wx, out int wz)
     {
         wx = wz = -1;
         int best = int.MaxValue;
-        for (int dz = -UnloadReach; dz <= UnloadReach; dz++)
-        for (int dx = -UnloadReach; dx <= UnloadReach; dx++)
+        for (int dz = -r; dz <= r; dz++)
+        for (int dx = -r; dx <= r; dx++)
         {
             int d = dx * dx + dz * dz;
             if (d >= best || !Floats(def, x + dx, z + dz)) continue;
@@ -239,7 +270,7 @@ public sealed partial class BoatSystem
             int i = u.IndexOf(id);
             // Sunk, taken by boarders, or no longer a warship: the watch is over.
             if (i < 0 || u.Owner[i] != w.Owner || !Warship(Def(i))) { (_gone ??= new()).Add(id); continue; }
-            if (w.Mending) Calm(i);
+            if (w.Mending || w.FleeUntil > _sim.Tick) Calm(i);
             if ((_sim.Tick + id) % WatchInterval == 0) StepWatch(i, w);
         }
         if (_gone != null) foreach (int id in _gone) _watches.Remove(id);
@@ -296,6 +327,7 @@ public sealed partial class BoatSystem
         // Its post: where it keeps watch from.
         int px = w.AX, pz = w.AZ, slack = 0;
         int ward = -1;
+        Army? army = null;
         if (w.Duty == SeaDuty.Escort)
         {
             ward = u.IndexOf(w.Charge);
@@ -314,8 +346,46 @@ public sealed partial class BoatSystem
             (px, pz) = ((w.AX + w.BX) / 2, (w.AZ + w.BZ) / 2);
             slack = (Math.Max(Math.Abs(w.BX - w.AX), Math.Abs(w.BZ - w.AZ)) + 1) / 2;
         }
+        else if (w.Duty == SeaDuty.Raid) (px, pz) = (w.BX, w.BZ);
+        else if (w.Duty == SeaDuty.Support)
+        {
+            army = _sim.Armies.Get(w.Army);
+            if (army == null || army.Owner != u.Owner[i] || army.Count == 0)
+            {
+                // Its army is gone: it keeps station where it is.
+                (w.Duty, w.Army, w.AX, w.AZ) = (SeaDuty.Station, 0, x, z);
+                (px, pz) = (x, z);
+                army = null;
+            }
+            else (px, pz) = (army.PosX, army.PosZ);
+        }
 
-        // Fighting: let the fight go on unless it has taken it too far from its post.
+        // A raider met by a stronger fleet runs for where it set out from, and fights nothing on the way.
+        if (w.Duty == SeaDuty.Raid && Outmatched(i, w))
+        {
+            Calm(i);
+            if (Math.Max(Math.Abs(x - w.AX), Math.Abs(z - w.AZ)) > 2 && (u.Order[i] == UnitOrder.Idle || u.OrderX[i] != w.AX || u.OrderZ[i] != w.AZ))
+                Steer(i, w.AX, w.AZ);
+            return;
+        }
+
+        // A ship with a least range crowded by an enemy boat inside it backs off first (BoatSystem.Fleet.cs).
+        if (def.MinRange > Fix64.Zero && !(u.Kite[i] > 0 && u.Order[i] == UnitOrder.Move) && Crowding(i, def) is var near && near >= 0 && StandOff(i, def, near))
+            return;
+
+        // Boarding: the grapples go on until the enemy boat is taken or sunk, unless it has been led too far off.
+        if (u.Job[i] == UnitJob.Grapple)
+        {
+            int g = u.IndexOf(u.JobTarget[i]);
+            if (g < 0 || Math.Max(Math.Abs(u.X[g].FloorToInt() - px), Math.Abs(u.Z[g].FloorToInt() - pz)) <= WatchLeash + slack) return;
+            u.ClearJob(i);
+            u.CombatWait[i] = LeashWait;
+            if (u.Order[i] is UnitOrder.Chase or UnitOrder.Move) u.Order[i] = UnitOrder.Idle;
+        }
+
+        int range = (w.Duty == SeaDuty.Blockade ? BlockadeRange : w.Duty == SeaDuty.Raid ? RaidRange : WatchRange) + slack;
+
+        // Fighting: let the fight go on unless it has taken it too far from its post, and fight it well (BoatSystem.Fleet.cs).
         if (u.Target[i] != 0 || u.TargetBuilding[i] != 0)
         {
             int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
@@ -323,16 +393,28 @@ public sealed partial class BoatSystem
             int tx = t >= 0 ? u.X[t].FloorToInt() : b != null ? (b.X + b.MaxX) / 2 : x;
             int tz = t >= 0 ? u.Z[t].FloorToInt() : b != null ? (b.Z + b.MaxZ) / 2 : z;
             int far = Math.Max(Math.Max(Math.Abs(tx - px), Math.Abs(tz - pz)), Math.Max(Math.Abs(x - px), Math.Abs(z - pz)));
-            if (far <= WatchLeash + slack) return;
+            if (far <= WatchLeash + slack)
+            {
+                if (t >= 0) Fight(i, def, w, t, ward, army, px, pz, range);
+                else if (b != null) FaceBuilding(i, def, b);
+                return;
+            }
             u.ClearCombat(i);
             u.CombatWait[i] = LeashWait;
             if (u.Order[i] == UnitOrder.Chase) u.Order[i] = UnitOrder.Idle;
         }
 
         // A threat to go for.
-        int threat = Threat(i, def, ward, px, pz, WatchRange + slack);
+        int threat = Threat(i, def, w.Duty, ward, army, px, pz, range);
         if (threat >= 0)
         {
+            int ttx = u.X[threat].FloorToInt(), ttz = u.Z[threat].FloorToInt();
+            if (Math.Max(Math.Abs(ttx - x), Math.Abs(ttz - z)) > WatchRange && u.HitBy[i] != u.Id[threat])
+            {
+                // Far off yet (a raid's or a blockade's spot): it sails that way first, and takes it on once near.
+                if (u.Order[i] == UnitOrder.Idle || Math.Max(Math.Abs(u.OrderX[i] - ttx), Math.Abs(u.OrderZ[i] - ttz)) > 4) Steer(i, ttx, ttz);
+                return;
+            }
             u.Target[i] = u.Id[threat];
             u.ChaseRetry[i] = 0;
             u.CombatWait[i] = 0;
@@ -341,11 +423,25 @@ public sealed partial class BoatSystem
         }
         if (u.Order[i] == UnitOrder.Chase) return;
 
+        // Nothing afloat to fight: a blockade shells the docks by its post, a raid what it can hit from the water there.
+        if (w.Duty is SeaDuty.Blockade or SeaDuty.Raid && u.CombatWait[i] == 0 && ShoreTarget(i, def, px, pz, range, w.Duty == SeaDuty.Blockade) is { } shore)
+        {
+            u.TargetBuilding[i] = shore.Id;
+            u.ChaseRetry[i] = 0;
+            if (u.Order[i] == UnitOrder.Move) u.Order[i] = UnitOrder.Idle;
+            return;
+        }
+
         // On with its duty.
         switch (w.Duty)
         {
             case SeaDuty.Station:
+            case SeaDuty.Blockade:
                 if (Math.Max(Math.Abs(x - w.AX), Math.Abs(z - w.AZ)) > 2 && u.Order[i] == UnitOrder.Idle) Steer(i, w.AX, w.AZ);
+                break;
+            case SeaDuty.Raid:
+                if (Math.Max(Math.Abs(x - w.BX), Math.Abs(z - w.BZ)) > 2 && (u.Order[i] == UnitOrder.Idle || u.OrderX[i] != w.BX || u.OrderZ[i] != w.BZ))
+                    Steer(i, w.BX, w.BZ);
                 break;
             case SeaDuty.Patrol:
             {
@@ -370,6 +466,9 @@ public sealed partial class BoatSystem
                 else if (u.Order[i] == UnitOrder.Move && off <= 1) u.Order[i] = UnitOrder.Idle;
                 break;
             }
+            case SeaDuty.Support:
+                SupportStation(i, def, w, px, pz);
+                break;
         }
     }
 
@@ -385,10 +484,13 @@ public sealed partial class BoatSystem
     /// <summary>
     /// The enemy watching warship i should go for, or -1: whoever hits it or its charge (<paramref name="ward"/>) and is
     /// within the leash of its post, else an enemy boat its owner sees within <paramref name="range"/> columns of its post
-    /// (px, pz), on water it floats on; those hitting it or its charge count as four times nearer, a badly hurt one as twice.
+    /// (px, pz), on water it floats on; those hitting it or its charge count as four times nearer, a badly hurt one as twice,
+    /// and one its fleet mates already shoot at nearer again (focus fire, see <see cref="FocusShare"/>).
     /// A boat in a fleet that outguns its side (see <see cref="Outgunned"/>) is let be unless it is hitting them.
+    /// A raider seeks out only boats that do not fight (four times nearer); one supporting an army (<paramref name="army"/>)
+    /// also goes for the enemies on land round it that it can shoot from the water, those hitting the army four times nearer.
     /// </summary>
-    private int Threat(int i, UnitDef def, int ward, int px, int pz, int range)
+    private int Threat(int i, UnitDef def, SeaDuty duty, int ward, Army? army, int px, int pz, int range)
     {
         var u = U;
         int owner = u.Owner[i];
@@ -397,6 +499,7 @@ public sealed partial class BoatSystem
         int best = -1;
         long bestD = long.MaxValue;
         long mine = -1;
+        int reach = ReachOf(def);
         for (int j = 0; j < u.Count; j++)
         {
             if (u.Hp[j] <= 0 || u.Subdued[j] || u.Aboard[j] != 0 || !_sim.Truces.Hostile(owner, u.Owner[j])) continue;
@@ -404,15 +507,31 @@ public sealed partial class BoatSystem
             var dj = Def(j);
             int jx = u.X[j].FloorToInt(), jz = u.Z[j].FloorToInt();
             int fromPost = Math.Max(Math.Abs(jx - px), Math.Abs(jz - pz));
-            if (hitting ? fromPost > WatchLeash : !dj.IsBoat || fromPost > range) continue;
-            if (!hitting && (!Floats(def, jx, jz) || !_sim.Vision.SeesUnit(owner, j))) continue;
-            if (def.MinRange > Fix64.Zero && _sim.Combat.TooClose(i, def, j)) continue;
+            bool ashore = !dj.IsBoat;
+            if (hitting) { if (fromPost > WatchLeash) continue; }
+            else if (ashore)
+            {
+                // Supporting an army: the enemies round it it can shoot from the water.
+                if (army == null || fromPost > SupportRange || !_sim.Vision.SeesUnit(owner, j) || dj.Role == UnitRole.Monster && u.Target[j] == 0) continue;
+                if (!NearestWater(def, jx, jz, reach, out _, out _)) continue;
+            }
+            else
+            {
+                if (fromPost > range || !Floats(def, jx, jz) || !_sim.Vision.SeesUnit(owner, j)) continue;
+                // A raider leaves warships be.
+                if (duty == SeaDuty.Raid && Warship(dj)) continue;
+            }
+            if (def.MinRange > Fix64.Zero && _sim.Combat.TooClose(i, def, j) && !hitting) continue;
             long dx = (u.X[j] - u.X[i]).Raw >> 16, dz = (u.Z[j] - u.Z[i]).Raw >> 16;
             long d = dx * dx + dz * dz + 1;
             if (hitting) d /= 4;
             else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) d /= 2;
+            if (duty == SeaDuty.Raid && !dj.CanAttack) d /= 4;
+            if (ashore && army != null && u.Target[j] != 0 && army.Find(u.Target[j]) >= 0) d /= 4;
+            int focus = Focused(i, j);
+            if (focus > 0) d = d * FocusShare / (FocusShare + 100L * focus);
             if (d > bestD || (d == bestD && u.Id[j] >= u.Id[best])) continue;
-            if (!hitting)
+            if (!hitting && !ashore)
             {
                 if (mine < 0) mine = FleetHp(owner, u.X[i], u.Z[i], ally: true);
                 if (FleetHp(owner, u.X[j], u.Z[j], ally: false) > mine * Outgunned) continue;
@@ -468,9 +587,9 @@ public sealed partial class BoatSystem
         foreach (var (id, w) in _watches)
         {
             Mix(id); Mix((int)w.Duty); Mix(w.Owner); Mix(w.AX); Mix(w.AZ); Mix(w.BX); Mix(w.BZ);
-            Mix(w.Out ? 1 : 0); Mix(w.Charge); Mix(w.Mending ? 1 : 0); Mix(w.Dock);
+            Mix(w.Out ? 1 : 0); Mix(w.Charge); Mix(w.Mending ? 1 : 0); Mix(w.Dock); Mix(w.Army); Mix(w.FleeUntil); Mix(w.Boarded);
         }
-        Mix(PullBacks);
+        Mix(PullBacks); Mix(Boardings); Mix(StandOffs); Mix(Flights);
         return h;
     }
 }
