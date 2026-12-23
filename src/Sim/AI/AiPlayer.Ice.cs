@@ -363,6 +363,9 @@ public sealed partial class AiPlayer
     {
         public int[] Steps = Array.Empty<int>();
         public readonly List<int> Done = new();
+        // The nodes a walk is to reach (see untilAny): those marked with the walk's id.
+        public int[] Wanted = Array.Empty<int>();
+        public int WantedId;
     }
 
     /// <summary>
@@ -385,30 +388,48 @@ public sealed partial class AiPlayer
         else foreach (int n in queue) map.Steps[n] = -1; // only the nodes the last walk reached have a count
         queue.Clear();
         var into = map.Steps;
+        // The nodes to reach, marked: reaching one is noted as it happens, instead of looking through them all
+        // for every node walked past within (the same answer, as each node's count is set once).
+        bool anyReached = false;
+        if (untilAny != null)
+        {
+            if (map.Wanted.Length != g.NodeCount) map.Wanted = new int[g.NodeCount];
+            map.WantedId++;
+            foreach (int e in untilAny) map.Wanted[e] = map.WantedId;
+        }
+        var wanted = map.Wanted;
+        int wantedId = untilAny != null ? map.WantedId : 0;
         foreach (int n in from)
             if (into[n] < 0)
             {
                 into[n] = 0;
                 queue.Add(n);
+                if (wantedId != 0 && wanted[n] == wantedId) anyReached = true;
             }
         bool reached = untilAny == null;
+        Span<int> offsets = stackalloc int[8];
+        for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
         int head = 0;
         for (; head < queue.Count; head++)
         {
             int n = queue[head];
-            if (into[n] > within)
+            int next = into[n] + 1;
+            if (next - 1 > within)
             {
-                if (!reached)
-                    foreach (int e in untilAny!)
-                        if (into[e] >= 0) { reached = true; break; }
+                if (!reached) reached = anyReached;
                 if (reached) break;
             }
-            for (int d = 0; d < WalkGraph.Dirs.Length; d++)
+            // As g.Step(n, d) for each direction in turn, read from the node's edges at once.
+            uint edges = g.Edges(n);
+            int slot0 = n & ~(WalkGraph.MaxLevels - 1);
+            for (int d = 0; d < 8; d++, edges >>= 3)
             {
-                int m = g.Step(n, d);
-                if (m < 0 || into[m] >= 0) continue;
-                into[m] = into[n] + 1;
+                if ((edges & 4) == 0) continue;
+                int m = slot0 + offsets[d] + (int)(edges & 3);
+                if (into[m] >= 0) continue;
+                into[m] = next;
                 queue.Add(m);
+                if (wantedId != 0 && wanted[m] == wantedId) anyReached = true;
             }
         }
         if (near != null)

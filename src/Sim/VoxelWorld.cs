@@ -251,10 +251,23 @@ public sealed class VoxelWorld
         }
     }
 
+    /// <summary>
+    /// A level at or above the highest block in column (x, z) that is not air: the top of the highest chunk there
+    /// that holds anything (-1 if none does). Every block above it is air, so a scan down a column can start there.
+    /// </summary>
+    public int TopBound(int x, int z)
+    {
+        if ((uint)x >= (uint)SizeX || (uint)z >= (uint)SizeZ) return -1;
+        int cx = x >> ChunkShift, cz = z >> ChunkShift;
+        for (int cy = ChunksY - 1; cy >= 0; cy--)
+            if (_chunks[ChunkIndex(cx, cy, cz)] is not null) return Math.Min(SizeY - 1, (cy + 1) * ChunkSize - 1);
+        return -1;
+    }
+
     /// <summary>Highest solid block in a column, or -1 if the column is empty.</summary>
     public int SurfaceHeight(int x, int z)
     {
-        for (int y = SizeY - 1; y >= 0; y--)
+        for (int y = TopBound(x, z); y >= 0; y--)
             if (BlockInfo.IsSolid(Get(x, y, z))) return y;
         return -1;
     }

@@ -38,16 +38,18 @@ public static class AiMatch
     /// leader's id, <see cref="AiPlayer.AnyLeader"/> for one by chance, or null for none. Null, or a missing entry, for one by
     /// chance, as in the game.
     /// </param>
+    /// <param name="mission">Play this story mission (see <see cref="Simulation.Mission"/>), or null.</param>
     /// <param name="watch">Called before every tick with the match as it stands and the computer players, to report on it (it must change nothing).</param>
     public static AiMatchResult Play(ulong seed, int sizeX, int sizeY, int sizeZ, long maxTicks, ContentDb? content = null,
         IReadOnlyList<AiLevel>? levels = null, bool fog = false, bool dayNight = false, int dayStart = Conditions.StartMinute,
         Action<Simulation, IReadOnlyList<AiPlayer>>? watch = null, bool dominion = false,
         bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2, bool landfall = false,
-        IReadOnlyList<string?>? leaders = null, int survival = -1, bool worldEvents = false)
+        IReadOnlyList<string?>? leaders = null, int survival = -1, string? mission = null, bool worldEvents = false)
     {
         content ??= ContentDb.Default;
         var log = CommandLog.UsualStart(seed, sizeX, sizeY, sizeZ, content, fog, dayNight, dayStart,
-            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall, survival: survival, worldEvents: worldEvents);
+            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall, survival: survival,
+            mission: mission, worldEvents: worldEvents);
         var sim = log.CreateSimulation(content);
         sim.Recording = log;
         var ais = new List<AiPlayer>();

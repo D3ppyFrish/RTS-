@@ -237,7 +237,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -252,6 +252,7 @@ public static class ContentLoader
                 UiLook = o.Str("uiLook", false) ?? "",
                 Experience = Experience(o),
                 TamesMonsters = o.Bool("tamesMonsters"),
+                TameMost = o.Int("tameMost", 0, 1000, 0),
                 DuskTree = o.Enum("duskTree", DuskTreeUse.None, required: false),
                 AiStyle = o.Enum("aiStyle", AiStyle.Waves, required: false),
                 Look = o.Enum("look", BuildingLook.Standard, required: false),
@@ -3872,6 +3873,7 @@ public static class ContentLoader
             {
                 h.Add(f.Id);
                 h.Add(f.TamesMonsters ? 1 : 0);
+                h.Add(f.TameMost);
                 h.Add((int)f.DuskTree);
                 h.Add((int)f.AiStyle);
                 h.Add((int)f.Look);
