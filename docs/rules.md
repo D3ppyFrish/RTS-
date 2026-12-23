@@ -2148,7 +2148,7 @@ areas, and Orcs who beat a wolf keep it.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
-  one rival and hunts them, and he learns from every fight. He has 1,100 hit points, a cleaving blow of 26 every 1.4
+  one rival and hunts them, and he learns from every fight. He has 800 hit points, a cleaving blow of 26 every 1.4
   seconds that hits whoever stands within 1.5 of his target, armour, and stings morale (`fear`). He bears the
   **War-crown** (a relic: +50 hit points, +6 damage).
   - **His name and temper** come from the data (`chiefs` in his lair, one picked by where his camp lies): **Skarn
@@ -2160,7 +2160,7 @@ areas, and Orcs who beat a wolf keep it.
   - **He musters a warband at his camp** (`Mustering`): marauders, shield-bearers, pikemen and bowmen, one joining every
     30 seconds up to 6 (3 more for each time he got away, at most 15). They guard the camp with him and march with him.
     He and they heal 2% a second at the camp.
-  - **From the tenth minute he hunts** (`Hunting`, `"first": 600`): the rival owning the storage nearest his camp at
+  - **From the twentieth minute he hunts** (`Hunting`, `"first": 1200`): the rival owning the storage nearest his camp at
     first, after a getaway whoever beat him. He chases his prey with the warband round him, giving up after five
     minutes and going home to muster again for two and a half (`"rest": 150`).
   - **Beaten, he runs** (`Fleeing`): brought to 30% of his hit points while his camp stands and he has got away fewer
