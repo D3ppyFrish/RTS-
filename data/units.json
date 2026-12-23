@@ -466,6 +466,21 @@
     "drums": { "speed": 40, "blow": 50, "time": 6, "wait": 60, "heard": 40 },
     "cost": { "food": 40, "wood": 30 }, "trainTime": 15, "trainedAt": "barracks", "requires": "orc_war_drums", "start": false },
 
+  // Flyers the players train (see "Flyers" under Combat in docs/rules.md; how they fly is "flies", from the harpies).
+  // The glider: anyone's scout over the walls. The skyreaver: the Orcs' raider from the sky.
+  { "id": "glider", "name": "Glider", "role": "flyer",
+    "description": "A light scout strapped into wings of oiled canvas on cane spars. Gliders fly straight over walls, rivers and cliffs, 7 blocks up, and see far: send them ahead to find the enemy's town and army. Out of reach of swords and spears in the air, they dive on workers, casters and siege engines with a short spear and climb away. Frail: archers and towers shoot them down at double damage.",
+    "speed": 9, "hp": 45, "model": "glider", "damage": 5, "attackTime": 1.2, "range": 1.5, "sight": 18,
+    "attack": "pierce",
+    "flies": { "height": 7, "low": 12 },
+    "cost": { "food": 40, "wood": 35 }, "trainTime": 18, "trainedAt": "barracks", "requires": "gliding", "start": false },
+  { "id": "skyreaver", "name": "Skyreaver", "faction": "orcs", "role": "flyer",
+    "description": "A big orc in a harness of stitched hide wings on bone spars, a heavy cleaver in the fist. Skyreavers fly over walls and water and fall on what lies behind them: workers in the fields, casters, healers and siege engines. Tough for a flyer, but slow to climb away after each blow, when spears and swords get their chance, and archers and towers shoot them down at double damage.",
+    "speed": 7, "hp": 130, "model": "skyreaver", "damage": 13, "attackTime": 1.8, "range": 1.5, "sight": 12,
+    "attack": "slash", "armor": { "torso": 1 },
+    "flies": { "height": 6, "low": 18 },
+    "cost": { "food": 70, "wood": 40, "iron": 15 }, "trainTime": 28, "trainedAt": "barracks", "requires": "orc_skyreavers", "start": false },
+
   // The delver (Cave guides, a discovery tech): a scout for the deep caves.
   { "id": "delver", "name": "Delver", "role": "line_infantry",
     "description": "A guide who has walked the deep caves. Sees in the dark and twice as far underground, hears units underground within 16 columns like a listening post, and walks past lava's heat and the deep caves' nests without being set upon. A light fighter: a scout, not a soldier.",

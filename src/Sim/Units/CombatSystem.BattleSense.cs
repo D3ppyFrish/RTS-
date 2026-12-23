@@ -26,6 +26,12 @@ public sealed partial class CombatSystem
     /// <summary>Weight of an enemy that has broken and runs: let it go and fight those still fighting.</summary>
     public const int RoutingWeight = 400;
 
+    /// <summary>
+    /// Weight of an enemy flyer up in the air, for a unit that shoots: only shots reach it there, so archers and towers
+    /// turn on flyers first and leave the enemy on foot to their own melee (see "Flyers" under Combat in docs/rules.md).
+    /// </summary>
+    public const int SkyWeight = 25;
+
     /// <summary>True if unit i weighs its targets (a player's unit), false if it takes the nearest (wild monsters).</summary>
     private bool Sensible(int i) => U.Owner[i] < Simulation.WildPlayer && U.Town[i] == 0;
 
@@ -48,7 +54,9 @@ public sealed partial class CombatSystem
         if (Flanks(def) && InBackLine(j)) w = w * FlankWeight / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
-        if (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler) w = w * HarmlessWeight / 100;
+        if (def.IsRanged && target.Flies && Aloft(j)) w = w * SkyWeight / 100;
+        // A flyer is a raider: it goes over the line for the workers, carts and caravans as readily as for soldiers.
+        if (def.Role != UnitRole.Flyer && (!target.CanAttack || target.Role is UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler)) w = w * HarmlessWeight / 100;
         return w == 100 ? d : d * w / 100;
     }
 

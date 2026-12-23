@@ -1002,6 +1002,18 @@ public static class UiIcons
             "........kkk.", ".......kyyk.", "......kyYyk.", ".....kkkkk..", "....kyyyk...", "...kkkkk....",
             "..kyyyk.....", "..kkkk......", ".kkk........", ".kk.........", "kgk.........", ".k..........",
         },
+        // Gliding: a glider seen from below, canvas wings spread wide on cane spars, the scout hanging under them.
+        ["glider"] = new[]
+        {
+            "............", "............", "kk........kk", "kwkk....kkwk", "kwwwkkkkwwwk", "kwwwwbbwwwwk",
+            ".kwwkppkwwk.", "..kk.kk.kk..", ".....kk.....", ".....kk.....", "....k..k....", "............",
+        },
+        // Skyreavers: dark ragged bat wings on bone spars, a green orc between them, a red eye.
+        ["skyreaver"] = new[]
+        {
+            "............", "l..........l", "kl........lk", "kBl..gg..lBk", "kBBlkgrklBBk", "kBBBkggkBBBk",
+            "kBkBkggkBkBk", ".k.kkBBkk.k.", ".....kk.....", ".....kk.....", "....k..k....", "............",
+        },
         // The storm pinion: a long storm-grey harpy feather, a spark crackling off it.
         ["storm_pinion"] = new[]
         {

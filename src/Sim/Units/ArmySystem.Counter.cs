@@ -185,6 +185,7 @@ public sealed partial class ArmySystem
         UnitRole.Caster => "casters",
         UnitRole.Siege => "siege engines",
         UnitRole.Monster => "monsters",
+        UnitRole.Flyer => "flyers",
         _ => "enemies",
     };
 

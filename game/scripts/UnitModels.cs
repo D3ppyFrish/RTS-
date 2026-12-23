@@ -926,6 +926,19 @@ public static partial class UnitModels
             .Box(-4, 6, 0, -4, 12, 0, Bone).Box(3, 6, 0, 3, 12, 0, Bone)                // drumsticks
             .Box(-4, 13, 0, -4, 13, 0, Hide).Box(3, 13, 0, 3, 13, 0, Hide),
 
+        // The glider (Gliding): a scout in a leather cap and goggles, its wings of cream canvas on cane spars behind its arms.
+        "glider" => new Builder().Humanoid()
+            .Box(-2, 13, -2, 1, 14, 1, Leather).Box(-2, 13, 2, 1, 13, 2, Iron)            // cap and goggles
+            .Box(-4, 4, -3, -4, 10, -1, Cloth).Box(3, 4, -3, 3, 10, -1, Cloth)            // the canvas wings
+            .Box(-4, 10, -1, -4, 10, -1, Team).Box(3, 10, -1, 3, 10, -1, Team)            // the owner's stripe
+            .Box(-4, 3, -3, -4, 10, -3, Wood).Box(3, 3, -3, 3, 10, -3, Wood),             // cane spars
+        // The Orcs' skyreaver (Skyreavers): a big orc on bat wings of dark hide over bone spars, an iron cleaver in its fist.
+        "skyreaver" => new Builder().Orc()
+            .Box(-4, 3, -3, -4, 11, -1, Hide).Box(3, 3, -3, 3, 11, -1, Hide)              // the hide wings
+            .Box(-4, 11, -3, -4, 11, -1, Bone).Box(3, 11, -3, 3, 11, -1, Bone)            // bone spars
+            .Box(-4, 2, -2, -4, 2, -2, Hide).Box(3, 2, -2, 3, 2, -2, Hide)
+            .Box(3, 3, 1, 3, 6, 2, Iron),                                                 // cleaver
+
         // The delver (Cave guides): a hooded guide with a lamp on its brow, a pack with a coil of rope and a crystal-tipped staff.
         "delver" => new Builder().Humanoid()
             .Box(-2, 13, -3, 1, 14, 1, DarkRock).Box(-2, 15, -2, 1, 15, 0, DarkRock)      // a dark hood

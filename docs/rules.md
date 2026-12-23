@@ -681,6 +681,25 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   war, so it gives away where the army is. A drummer that is broken itself, beaten or aboard a ship does not drum.
   Computer players train one drummer, send it with each wave, and beat the charge once the wave is near its target.
   All numbers are first guesses for playtesting (`"drums": { "speed", "blow", "time", "wait", "heard" }`).
+- **Flyers** (`FlyerTests`; `glider` and `skyreaver` in `data/units.json`, the `flyer` role in `data/roles.json`,
+  `UnitRole.Flyer`; how they fly is the harpies', `flies` on a unit, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`):
+  units the players train at the barracks that fly straight over walls, water, cliffs and chasms, out of reach of blows
+  struck hand to hand. The **glider** (Gliding, after Tools: 40 food and 60 wood, 35 seconds; every faction with a
+  barracks) is the scout: a light soldier on canvas wings, 45 hit points, 5 damage, the fastest unit on the map (9
+  blocks a second) and seeing 18 columns, flying 7 blocks up, for 40 food and 35 wood. The **skyreaver** (the Orcs'
+  Skyreavers, after Gliding: 80 food and 60 wood, 45 seconds) is the raider: a big orc on hide wings with a cleaver, 130
+  hit points, 13 damage, 7 blocks a second, flying 6 up, for 70 food, 40 wood and 15 iron. Both dive to strike and stay
+  low after each blow (1.2 seconds for the glider, 1.8 for the skyreaver), when spears and swords by their prey get
+  their hits in, then climb away. The flyer role is strong against workers, caravans, carts, casters and siege engines
+  and weak against ranged units, so archers, crossbows and the archers on towers hit flyers twice as hard; against
+  buildings a flyer deals a quarter. **Fighting them**: a player's ranged soldier fighting on its own weighs an enemy
+  flyer up in the air as if it were half as far off (`CombatSystem.SkyWeight`), so archers turn on the flyers
+  first; a flyer weighs workers, carts and caravans as it weighs soldiers (it is a raider), not as harmless. An army
+  that adapts sends its flyers, with its riders, after the enemy's casters, healers and engines (`ArmyTactic.Hunt`);
+  an army set to counter answers flyers it has seen with archers (`ArmySystem.Counter.cs`), and computer players from
+  Normal up train more archers when they see flyers (the role table in `Weight`). Computer players research Gliding
+  early (Hard after Archery, the others after Sapping) and train a few gliders, the Orcs' Skyreavers last of their
+  own techs. The glider has no forms to evolve into yet. All numbers are first guesses for playtesting.
 - **Healing**: a unit that has not hit anything or been hit for 10 seconds gets back a quarter of a
   percent of its hit points a second (from half health, full in 3 minutes 20 seconds), or 2% a second
   within 12 columns of a town hall or house of its own, or near a goblin town it holds (full in 25 seconds), so a wounded army is
