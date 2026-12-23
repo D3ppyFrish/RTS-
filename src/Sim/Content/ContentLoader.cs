@@ -2490,11 +2490,14 @@ public static class ContentLoader
                 WorldEventKind.Starfall => new[] { "radius", "damage", "lode" },
                 WorldEventKind.Migration => new[] { "beast", "count" },
                 WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
+                WorldEventKind.Wreck => new[] { "radius", "lode", "count" },
                 _ => new[] { "radius", "offers" },
             };
             foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
                 if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
-            var lode = kind == WorldEventKind.Starfall ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            var lode = kind is WorldEventKind.Starfall or WorldEventKind.Wreck ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            if (kind == WorldEventKind.Wreck && lode.Length == 0) o.Error("needs a \"lode\": the hoard in the wreck's hold, { \"gold\": 300 }");
+            if (kind == WorldEventKind.Starfall)
             foreach (var g in lode)
                 if (g.Good is not (Good.Gold or Good.Crystal or Good.IronOre)) o.Error($"\"lode\" has \"{g.Good}\": a star leaves only gold, crystal and iron_ore");
             if (kind == WorldEventKind.Starfall && lode.Length == 0) o.Error("needs a \"lode\": the ore left in the crater, { \"gold\": 40 }");
@@ -2527,10 +2530,11 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
                 Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
-                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10) : 0,
+                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10)
+                    : kind == WorldEventKind.Wreck ? o.Int("radius", 2, 12, 4) : 0,
                 Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
                 Lode = lode,
-                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : 0,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : kind == WorldEventKind.Wreck ? o.Int("count", 1, 200, 10) : 0,
                 Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
                 Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
                 Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,

@@ -21,6 +21,11 @@
 //     fair: a travelling fair camps on the marked spot: a player with any unit within radius trades there, a lot at a
 //       time, while its lots last (all players together)
 //       radius: how near to trade; offers: [ { give, get, lots } ]
+//     wreck: a treasure galleon founders out at sea (only once someone has a dock): every 3 seconds each boat with a deck
+//       lying at it hauls goods up from its hold into its owner's storage nearest the wreck, but nobody hauls while a
+//       warship hostile to them (a pirate sloop too) lies within 10 columns of it. Over once the hold is empty.
+//       radius: how near (columns) a boat must lie to haul; lode: the hoard, hauled up in the order listed;
+//       count: goods a boat hauls up each time
 //   name: what the alerts and the top bar call it; hint: what it means for you, said when it is announced
 //   lore: a line of the land's story, read on hovering the alert
 //   warn: seconds it is announced before it comes; seconds: how long it lasts once it has come
@@ -46,5 +51,10 @@
       { "give": { "food": 100 }, "get": { "iron": 30 }, "lots": 4 },
       { "give": { "wood": 100 }, "get": { "gold": 20 }, "lots": 4 },
       { "give": { "stone": 80 }, "get": { "crystal": 20 }, "lots": 3 },
-      { "give": { "gold": 20 }, "get": { "herbs": 30 }, "lots": 3 } ] }
+      { "give": { "gold": 20 }, "get": { "herbs": 30 }, "lots": 3 } ] },
+  { "id": "treasure_wreck", "kind": "wreck", "name": "A treasure galleon founders at sea",
+    "hint": "boats with a deck lying at the wreck haul its gold up, but not while an enemy warship is near it: send your fleet",
+    "lore": "The plate fleet of the old kings ran before the storm and lost its flagship on the shoals, hold full of tribute. Her masts still show at low tide, and every captain on the coast has heard.",
+    "warn": 60, "seconds": 300, "radius": 4, "count": 10, "lode": { "gold": 300, "iron": 60 } }
+
 ]

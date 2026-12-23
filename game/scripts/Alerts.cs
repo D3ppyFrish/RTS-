@@ -609,6 +609,7 @@ public partial class Alerts : VBoxContainer
             WorldEventKind.Starfall => "The great star's crater is dug out or gone cold",
             WorldEventKind.Migration => "The great herd has passed",
             WorldEventKind.BloodMoon => "The blood moon sets: the wild calms",
+            WorldEventKind.Wreck => "The treasure wreck is stripped bare or gone under for good",
             _ => "The travelling fair packs up and moves on",
         };
         return def.Kind switch
@@ -616,6 +617,7 @@ public partial class Alerts : VBoxContainer
             WorldEventKind.Starfall => "The great star has fallen: dig the gold and crystal out of its crater",
             WorldEventKind.Migration => "The great herd is on the move: hunt it as it passes, but mind its temper",
             WorldEventKind.BloodMoon => "The blood moon is up: the wild strikes harder and its lairs pay double",
+            WorldEventKind.Wreck => "The galleon has foundered: lie boats with a deck at the wreck to haul up its gold, and drive off enemy warships",
             _ => "The travelling fair is open: bring a unit to its tents to trade (top bar)",
         };
     }

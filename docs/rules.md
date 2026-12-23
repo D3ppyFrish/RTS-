@@ -466,8 +466,12 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - **Boarding**: one with melee fighters aboard grapples the enemy boat it fights instead of shooting it when that wins:
     the boat has no deck (a fishing boat, a bombard ship strikes its colours), or its boarders' hit points are at least
     **150%** of the crew's; and no stronger enemy fleet lies round it. It tries each boat once.
-  - **Computer players**: from Normal up, once they have seen a rival's dock or an enemy boat, their docks keep **2
-    schooners** (before fishing boats). Their warships escort a ferry's lead ship while it crosses; otherwise **Hard
+  - **Computer players**: from Normal up, once they have met rivals at sea (seen a rival's dock or an enemy boat, pirates
+    too, or lost a boat of their own; remembered for the rest of the match, `SeaFoes`), and while a treasure wreck is
+    announced or on, their docks keep **2 schooners** (before fishing boats; Hard saves up for them, and none trains carts
+    while it wants a schooner and has none, since both take the sawmill's planks). Their warships escort a ferry's lead
+    ship while it crosses; otherwise, while a **treasure wreck** is announced or on (see World events), they all blockade
+    the wreck, hauling its hoard while no enemy warship is near and fighting off those that come; otherwise **Hard
     blockades the rival dock** it knows nearest its own and the rest blockade the water off their own dock. Bombard ships at
     home and not out with a wave go on the same watch, and pull back to be mended on their own.
   - All numbers are first guesses for playtesting.
@@ -4283,6 +4287,19 @@ story missions.
   (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
   goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
   100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **A treasure galleon founders at sea** (`wreck`, `WorldEventSystem.Wreck.cs`, `WreckTests`, warned 60 seconds ahead):
+  only once a player has a finished dock (nobody else could reach it). It lies out on the open sea (every column within 2
+  water at one level, reached by a deep-draft ship from the sea off the map's west edge: never the river, a coast channel
+  or a lake), at least 12 columns from the map's edge and 24 from any building, on the spot nearest equally far from the
+  players' town halls. For 5 minutes, every 3 seconds (`HaulTicks`) each player's boat with a deck (seats: a ship, a
+  schooner, a taken sloop) lying within **4 columns** of it (`radius`) and not held fast by grapples hauls up **10 goods**
+  (`count`) of its hoard (**300 gold, then 60 iron**, `lode`) into its owner's storage nearest the wreck. **Nobody hauls
+  while a warship hostile to them (a pirate sloop too) lies within 10 columns of it** (`ContestReach`): the enemy has to
+  be driven off or sunk first, so fleets fight over it, and the pirates' sloops hunt the boats gathered there. Over once
+  the hold is empty, or when its time is up (what is left goes down for good). The wreck is drawn listing in the water,
+  masts awry, barrels afloat round it and gold in its hold, settling lower as it is emptied; the top bar counts what is
+  left and says when enemy warships are at it. Computer players send their warships, not a party on foot (see Fleet goals
+  under Ships and docks).
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
@@ -5037,9 +5054,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   seconds, up to 3 a wave. With no burrower, or no crossing, a ladder goes up as before. The classic level never digs
   them. All numbers are first guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
-  workers it lays out a dock on the shore within 48 columns of its town hall, where the water by the dock opens onto
+  workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
+  every start about 50 columns from its coast), where the water by the dock opens onto
   at least 300 columns a ship can sail (not a pond); with no sawmill yet it lays that out first, for the planks
-  (Hard: only while no enemies are at its buildings). A dock is not counted as one of its barracks, and ships are
+  (Hard: only while no enemies are at its buildings, early in its look, before research, farms and its wall, saving up
+  for whichever it cannot pay for yet; `PlanDock`). Room it cannot pay for yet counts while it looks for the spot, since
+  with no sawmill it has no planks for the dock. Hard's workers work its workshops and smelters (`Smelt` in their
+  lists, after the farms), so its sawmill makes the planks. A dock is not counted as one of its barracks, and ships are
   not soldiers: barracks training and waves leave them out. Its docks keep 2 fishing boats, one at a time as it can
   pay, which fish on their own (`FishingBoatsWanted`). Every 30 seconds it looks at the sea. While its way by
   land to the enemy (the town hall it knows, or where it guesses one stands) is cut off or more than twice the
