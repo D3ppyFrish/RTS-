@@ -466,8 +466,12 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - **Boarding**: one with melee fighters aboard grapples the enemy boat it fights instead of shooting it when that wins:
     the boat has no deck (a fishing boat, a bombard ship strikes its colours), or its boarders' hit points are at least
     **150%** of the crew's; and no stronger enemy fleet lies round it. It tries each boat once.
-  - **Computer players**: from Normal up, once they have seen a rival's dock or an enemy boat, their docks keep **2
-    schooners** (before fishing boats). Their warships escort a ferry's lead ship while it crosses; otherwise **Hard
+  - **Computer players**: from Normal up, once they have met rivals at sea (seen a rival's dock or an enemy boat, pirates
+    too, or lost a boat of their own; remembered for the rest of the match, `SeaFoes`), and while a treasure wreck is
+    announced or on, their docks keep **2 schooners** (before fishing boats; Hard saves up for them, and none trains carts
+    while it wants a schooner and has none, since both take the sawmill's planks). Their warships escort a ferry's lead
+    ship while it crosses; otherwise, while a **treasure wreck** is announced or on (see World events), they all blockade
+    the wreck, hauling its hoard while no enemy warship is near and fighting off those that come; otherwise **Hard
     blockades the rival dock** it knows nearest its own and the rest blockade the water off their own dock. Bombard ships at
     home and not out with a wave go on the same watch, and pull back to be mended on their own.
   - All numbers are first guesses for playtesting.
@@ -3885,6 +3889,49 @@ builders left, and a line of their writing, so the land tells its own story (the
   the computer players). The classic level leaves ruins be. All numbers are first
   guesses for playtesting.
 
+## Sealed vaults in the deep caves
+
+`src/Sim/World/RegionGenerator.Vaults.cs`, `src/Sim/World/RuinSystem.cs` (tests in `VaultTests`): the old builders
+walled up their richest stores far under the land, in the chambers of the lower deep caves, so going below the surface
+is worth an army and not only a tunnel.
+
+- **Where** (`RegionGenerator.PlaceVaults`, the last thing a map is built with, from its own random stream so the rest
+  of the map is unchanged; `RegionMap.Vaults`, map files from format 7): 2 for every 512 by 512 blocks of map (4 on the
+  default map), in the lower deep caves' chambers, never a crawler nest, the heart's chamber or one near it, at least
+  150 columns apart and 110 from every start, the fairest chambers first (as near to the furthest start as to the
+  nearest). Each is a square stone-brick room 9 across with walls 4 high, a doorway 3 wide, crystal on its corners and
+  pillars, a gold-ore altar and fallen stone, on a cleared apron of floor. The cave rock within 16 columns facing the open
+  is gold ore one time in five and crystal one time in five (the floor one time in twenty each): rich veins to mine
+  once the guards are gone.
+- **Guards** (`vault: true` on a lair in `data/units.json`, `ContentDb.VaultGuards`, placed last of all lairs by
+  `RuinSystem.PlaceGuards`): 2 vault sentinels, bronze-bound stone guardians (360 hit points, 24 crushing damage every
+  2 seconds, heavy armour, slow, no blood) standing at the vault and keeping within 12 columns of it. They sleep
+  in the stone until a unit first comes within 14 columns (and 6 levels) of the vault underground, and only then
+  step out (`RuinSystem.Dormant`, `Wake`); a sleeping vault counts as guarded, so hearing of it from a surface ruin
+  is not enough to open it. Beating both pays
+  the usual lair bounty (60 gold, 30 crystal). While either stands the vault cannot be searched: the order is refused,
+  and searchers already inside add no work.
+- **Finding one** (`RuinSystem.LookForVaults`, `Knows`, `KnownBy`): a vault is hidden from each player until they find it.
+  A unit of theirs with rock over its head within 14 columns and 6 levels of it finds it (checked every 8 ticks), and
+  searching a surface ruin tells the finder where the nearest vault they do not know of lies (the ruin's writing points
+  the way). Either way an alert says so (`GameEventKind.VaultFound`). Vaults are not ancient sites (`RuinSystem.Sites`
+  holds those) and count for nothing toward dominion.
+- **What they hold** (`"deep": true` in `data/ruins.json`; only vaults get these, surface ruins never): a deep-king's hoard
+  (300 gold, 60 crystal, 60 iron), a crystal cutter's cache (200 crystal, 80 gold), a sealed forge (200 iron, 150 coal, 100
+  stone) and a deep-king's tomb (120 gold and the **Deepking's hammer**, a relic: +40 hit points, +5 damage, +1 armour).
+  Searching works as at a surface ruin once the guards are beaten.
+- **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): with no wave out, from 12 minutes in, they send a
+  delving party of spare soldiers (at least 2, strong enough by their lair odds) at the nearest vault they know of within
+  320 columns, fight the sentinels and search it; a party that takes 6 minutes gives up and tries again 90 seconds later,
+  shunning that vault. Their hunting and ruin parties leave vaults be. Your armies with the goal "clear the lairs" go for
+  the sentinels of a vault you know of too.
+- **In the game**: a known, unsearched vault has a blue-lit tablet over it while the height slice shows its level. Right
+  click on it, or the "Open the sealed vault" button, sends the selected units to search it (greyed while the sentinels
+  stand, saying so). The alert that one was found looks there with the slice cut over it. End, or the Below button in the
+  height slice panel, cuts the slice just over the feet of your selected units underground (with none selected, over the
+  cave under the camera), so a band in the deep caves is seen and ordered as easily as on the land; again turns it off.
+  All numbers are first guesses for playtesting.
+
 ## Lost bands
 
 `src/Sim/World/BandSystem.cs` (tests in `BandTests`, `AiBandTests`): people driven from their homes (a burned village,
@@ -4226,6 +4273,19 @@ story missions.
   (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
   goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
   100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **A treasure galleon founders at sea** (`wreck`, `WorldEventSystem.Wreck.cs`, `WreckTests`, warned 60 seconds ahead):
+  only once a player has a finished dock (nobody else could reach it). It lies out on the open sea (every column within 2
+  water at one level, reached by a deep-draft ship from the sea off the map's west edge: never the river, a coast channel
+  or a lake), at least 12 columns from the map's edge and 24 from any building, on the spot nearest equally far from the
+  players' town halls. For 5 minutes, every 3 seconds (`HaulTicks`) each player's boat with a deck (seats: a ship, a
+  schooner, a taken sloop) lying within **4 columns** of it (`radius`) and not held fast by grapples hauls up **10 goods**
+  (`count`) of its hoard (**300 gold, then 60 iron**, `lode`) into its owner's storage nearest the wreck. **Nobody hauls
+  while a warship hostile to them (a pirate sloop too) lies within 10 columns of it** (`ContestReach`): the enemy has to
+  be driven off or sunk first, so fleets fight over it, and the pirates' sloops hunt the boats gathered there. Over once
+  the hold is empty, or when its time is up (what is left goes down for good). The wreck is drawn listing in the water,
+  masts awry, barrels afloat round it and gold in its hold, settling lower as it is emptied; the top bar counts what is
+  left and says when enemy warships are at it. Computer players send their warships, not a party on foot (see Fleet goals
+  under Ships and docks).
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
@@ -4980,9 +5040,13 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   seconds, up to 3 a wave. With no burrower, or no crossing, a ladder goes up as before. The classic level never digs
   them. All numbers are first guesses.
 - **Ships** (Easy, Normal and Hard; `AI/AiPlayer.Ships.cs`, tests in `AiShipTests`): with a finished barracks and 14
-  workers it lays out a dock on the shore within 48 columns of its town hall, where the water by the dock opens onto
+  workers it lays out a dock on the shore within 80 columns of its town hall (`DockRadius`: the generated map puts
+  every start about 50 columns from its coast), where the water by the dock opens onto
   at least 300 columns a ship can sail (not a pond); with no sawmill yet it lays that out first, for the planks
-  (Hard: only while no enemies are at its buildings). A dock is not counted as one of its barracks, and ships are
+  (Hard: only while no enemies are at its buildings, early in its look, before research, farms and its wall, saving up
+  for whichever it cannot pay for yet; `PlanDock`). Room it cannot pay for yet counts while it looks for the spot, since
+  with no sawmill it has no planks for the dock. Hard's workers work its workshops and smelters (`Smelt` in their
+  lists, after the farms), so its sawmill makes the planks. A dock is not counted as one of its barracks, and ships are
   not soldiers: barracks training and waves leave them out. Its docks keep 2 fishing boats, one at a time as it can
   pay, which fish on their own (`FishingBoatsWanted`). Every 30 seconds it looks at the sea. While its way by
   land to the enemy (the town hall it knows, or where it guesses one stands) is cut off or more than twice the
@@ -5140,10 +5204,11 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   of with the least guard (the nearer of two guarded within a tenth of each other), not just the nearest one. And
   while no wave is out because their army is too strong to take on at their town, from 10 minutes on it sends a
   **foray**: its 6 to 10 fastest soldiers it can spare beyond the guard (no siege engines, healers or hurt soldiers)
-  at the nearest enemy building it knows of (not a town hall, wall, gate, tower or bridge) whose guard they
-  outweigh 2.5 times. They knock it down, go on to the next such building within 40 columns, and come home when
-  there is none, when what they see round them (within 18 columns) is worth more than they are, or after 4
-  minutes; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
+  at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
+  times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
+  it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
+  with their time counted afresh), and come home when there is none, when what they see round them (within 18
+  columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
   The Orcs are played in **waves**: no walls, and nearly every soldier goes with the wave. The Settlers

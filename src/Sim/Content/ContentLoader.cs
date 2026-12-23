@@ -773,7 +773,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -805,7 +805,10 @@ public static class ContentLoader
             if (grow > 0 && (refills ? growTo < pack : growTo <= pack))
                 o.Error($"\"growTo\" is {growTo}, but the pack starts {pack} strong, so it should be {(refills ? "at least that" : "more")}");
             if (grow > 0 && dusk) o.Error("the dusk tree's warden does not \"grow\"");
-            bool atStarts = !dusk && (e.TryGetProperty("atStarts", out _) ? o.Bool("atStarts") : biome == null && cavern == CavernSpot.None);
+            bool vault = o.Bool("vault");
+            if (vault && (dusk || biome != null || cavern != CavernSpot.None || o.Bool("atStarts")))
+                o.Error("a lair with \"vault\" guards the sealed vaults in the deep caves only: no \"duskTree\", \"biome\", \"cavern\" or \"atStarts\"");
+            bool atStarts = !dusk && !vault && (e.TryGetProperty("atStarts", out _) ? o.Bool("atStarts") : biome == null && cavern == CavernSpot.None);
             if (dusk && (biome != null || cavern != CavernSpot.None || o.Bool("atStarts") || e.TryGetProperty("prizes", out _)))
                 o.Error("a lair with \"duskTree\" guards the dusk tree only: no \"biome\", \"cavern\", \"atStarts\" or \"prizes\"");
             bool lurk = o.Bool("lurk");
@@ -1118,6 +1121,7 @@ public static class ContentLoader
                 Reward = o.Cost("reward"),
                 Lore = o.Str("lore", false) ?? "",
                 DuskTree = dusk,
+                Vault = vault && !dusk && biome == null && cavern == CavernSpot.None,
                 Biome = biome,
                 Count = biome != null || cavern != CavernSpot.None ? count : 0,
                 AtStarts = atStarts,
@@ -1783,7 +1787,7 @@ public static class ContentLoader
         private void ReadRuinFind(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "lore", "goods", "relic");
+            o.Keys("id", "name", "lore", "goods", "relic", "deep");
             if (id == null) return;
             foreach (var f in _db.RuinFinds)
                 if (f.Id == id)
@@ -1803,6 +1807,7 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 Goods = goods,
                 Relic = relic,
+                Deep = o.Bool("deep"),
             });
         }
 
@@ -2485,11 +2490,14 @@ public static class ContentLoader
                 WorldEventKind.Starfall => new[] { "radius", "damage", "lode" },
                 WorldEventKind.Migration => new[] { "beast", "count" },
                 WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
+                WorldEventKind.Wreck => new[] { "radius", "lode", "count" },
                 _ => new[] { "radius", "offers" },
             };
             foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
                 if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
-            var lode = kind == WorldEventKind.Starfall ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            var lode = kind is WorldEventKind.Starfall or WorldEventKind.Wreck ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            if (kind == WorldEventKind.Wreck && lode.Length == 0) o.Error("needs a \"lode\": the hoard in the wreck's hold, { \"gold\": 300 }");
+            if (kind == WorldEventKind.Starfall)
             foreach (var g in lode)
                 if (g.Good is not (Good.Gold or Good.Crystal or Good.IronOre)) o.Error($"\"lode\" has \"{g.Good}\": a star leaves only gold, crystal and iron_ore");
             if (kind == WorldEventKind.Starfall && lode.Length == 0) o.Error("needs a \"lode\": the ore left in the crater, { \"gold\": 40 }");
@@ -2522,10 +2530,11 @@ public static class ContentLoader
                 Lore = o.Str("lore", false) ?? "",
                 WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
                 Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
-                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10) : 0,
+                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10)
+                    : kind == WorldEventKind.Wreck ? o.Int("radius", 2, 12, 4) : 0,
                 Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
                 Lode = lode,
-                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : 0,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : kind == WorldEventKind.Wreck ? o.Int("count", 1, 200, 10) : 0,
                 Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
                 Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
                 Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,
@@ -3975,6 +3984,7 @@ public static class ContentLoader
             var wild = new List<UnitDef>();
             var cavern = new List<UnitDef>();
             var game = new List<UnitDef>();
+            var vaultGuards = new List<UnitDef>();
             foreach (var u in _db.Units)
             {
                 var forms = new List<UnitDef>();
@@ -3987,6 +3997,7 @@ public static class ContentLoader
                 if (u.IsGame && u.Lair is { Count: > 0 }) game.Add(u);
                 if (u.Lair is { DuskTree: false, Count: > 0, Cavern: not CavernSpot.None }) cavern.Add(u);
                 if (u.Lair is { DuskTree: true }) _db.DuskWarden = u;
+                if (u.Lair is { Vault: true }) vaultGuards.Add(u);
             }
             _db.BaseUnits = bases.ToArray();
             _db.StartUnits = bases.FindAll(u => u.InStart && u.Faction == null).ToArray();
@@ -4001,6 +4012,7 @@ public static class ContentLoader
             _db.WildMonsters = wild.ToArray();
             _db.CavernMonsters = cavern.ToArray();
             _db.GameAnimals = game.ToArray();
+            _db.VaultGuards = vaultGuards.ToArray();
             foreach (var c in _db.CityStates)
             {
                 var hired = new List<UnitDef>();
@@ -4265,6 +4277,7 @@ public static class ContentLoader
                     h.Add(lair.Leash);
                     h.Add(lair.Reward);
                     h.Add(lair.DuskTree ? 1 : 0);
+                    h.Add(lair.Vault ? 1 : 0);
                     h.Add(lair.Biome is { } b ? (int)b : -1);
                     h.Add(lair.Count);
                     h.Add(lair.AtStarts ? 1 : 0);
@@ -4427,6 +4440,7 @@ public static class ContentLoader
                 h.Add(f.Id);
                 h.Add(f.Relic?.Index ?? -1);
                 h.Add(f.Goods);
+                h.Add(f.Deep ? 1 : 0);
             }
             h.Add(db.Bands.Count);
             foreach (var b in db.Bands)

@@ -257,7 +257,7 @@ public sealed partial class CombatSystem
             list.Add((bx, bz));
         }
         foreach (var l in _sim.Monsters.Lairs)
-            if (!l.Cleared && !l.Used && l.Monster.CanAttack && _sim.Vision.At(player, l.X, l.Z) != Rts.Sim.Sight.Unseen)
+            if (!l.Cleared && !l.Used && l.Monster.CanAttack && l.Monster.Lair is not { Vault: true } && _sim.Vision.At(player, l.X, l.Z) != Rts.Sim.Sight.Unseen)
                 list.Add((l.X, l.Z));
         return list;
     }

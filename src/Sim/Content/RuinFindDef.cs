@@ -19,6 +19,11 @@ public sealed class RuinFindDef
     public GoodAmount[] Goods { get; init; } = System.Array.Empty<GoodAmount>();
     /// <summary>A relic the searcher takes up (or leaves lying for one who can), or null.</summary>
     public RelicDef? Relic { get; init; }
+    /// <summary>
+    /// Found only in a sealed vault in the deep caves (see <see cref="World.RuinSystem.Vaults"/>), never in a ruin on
+    /// the surface; the vaults hold only these.
+    /// </summary>
+    public bool Deep { get; init; }
     /// <summary>Position in <see cref="ContentDb.RuinFinds"/>.</summary>
     public int Index { get; internal set; }
 }

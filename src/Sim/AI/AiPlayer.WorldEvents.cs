@@ -138,7 +138,8 @@ public sealed partial class AiPlayer
             if (e == null) return;
         }
         if (e.Def.Kind == WorldEventKind.Starfall && e.Phase == WorldEventPhase.Coming) ClearBlast(sim, e, issue);
-        if (!Skilled || e.Def.Kind == WorldEventKind.BloodMoon) return;
+        // A wreck is its warships' to fight over (see WatchTheSea), not a party's on foot.
+        if (!Skilled || e.Def.Kind is WorldEventKind.BloodMoon or WorldEventKind.Wreck) return;
         home.RemoveAll(_eventParty.Contains);
         if (_eventParty.Count == 0 && _eventFor != e.Index) Gather(sim, hall, home, guardPercent, e, issue);
         if (_eventParty.Count == 0 && _starDiggers.Count == 0) return;

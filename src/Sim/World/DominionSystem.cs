@@ -37,10 +37,10 @@ public sealed class DominionSystem
     }
 
     /// <summary>True when dominion is played: <see cref="Simulation.Dominion"/> on and at least <see cref="MinSites"/> sites.</summary>
-    public bool Active => _sim.Dominion && _sim.Ruins.Ruins.Count >= MinSites;
+    public bool Active => _sim.Dominion && _sim.Ruins.Sites.Count >= MinSites;
 
     /// <summary>Sites a player must hold to start the dominion clock: more than half.</summary>
-    public int Needed => _sim.Ruins.Ruins.Count / 2 + 1;
+    public int Needed => _sim.Ruins.Sites.Count / 2 + 1;
 
     /// <summary>The player whose dominion clock is running, or -1.</summary>
     public int Leader { get; private set; } = -1;
@@ -55,7 +55,7 @@ public sealed class DominionSystem
     public int Held(int player)
     {
         int n = 0;
-        foreach (var r in _sim.Ruins.Ruins)
+        foreach (var r in _sim.Ruins.Sites)
             if (r.Holder == player) n++;
         return n;
     }
@@ -77,7 +77,7 @@ public sealed class DominionSystem
         if (!_sim.Dominion) return 0;
         ulong h = 0x84222325CBF29CE4UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
-        foreach (var r in _sim.Ruins.Ruins)
+        foreach (var r in _sim.Ruins.Sites)
         {
             Mix(r.Holder); Mix(r.Claimant); Mix(r.Claim); Mix(r.HeldSince);
         }
@@ -92,7 +92,7 @@ public sealed class DominionSystem
     internal void Step()
     {
         if (!Active || _sim.Match.Over || _sim.Match.Players.Count < 2) return;
-        var ruins = _sim.Ruins.Ruins;
+        var ruins = _sim.Ruins.Sites;
         var u = _sim.Units;
         // Who has fighting units inside each site: one player's (their number), several (-2) or nobody (-1).
         Span<int> inside = stackalloc int[ruins.Count];

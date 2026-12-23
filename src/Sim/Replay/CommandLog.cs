@@ -385,6 +385,7 @@ public sealed class CommandLog
                 GrappleCommand gr => string.Create(ci, $"{tick} grapple {gr.PlayerId} {gr.Boat} {Ids(gr.Units)}"),
                 FishCommand fi => string.Create(ci, $"{tick} fish {fi.PlayerId} {fi.Dock} {Ids(fi.Units)}"),
                 ShipGoodsCommand sg => string.Create(ci, $"{tick} shipgoods {sg.PlayerId} {sg.Dock} {Ids(sg.Units)}"),
+                SeaWatchCommand sw => string.Create(ci, $"{tick} seawatch {sw.PlayerId} {sw.Duty.ToString().ToLowerInvariant()} {sw.X} {sw.Z} {sw.Unit} {Ids(sw.Units)}"),
                 RoadCommand r => string.Create(ci, $"{tick} road {r.PlayerId} {r.X1} {r.Z1} {r.X2} {r.Z2}"),
                 TrainCommand t => string.Create(ci, $"{tick} train {t.PlayerId} {t.Building} {Name(t.Unit)}"),
                 ResearchCommand rs => string.Create(ci, $"{tick} research {rs.PlayerId} {Name(rs.Tech)}"),
@@ -656,6 +657,7 @@ public sealed class CommandLog
                             "grapple" => new GrappleCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "fish" => new FishCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
                             "shipgoods" => new ShipGoodsCommand(Int(f[2]), ParseIds(f[4]), Int(f[3])),
+                            "seawatch" => new SeaWatchCommand(Int(f[2]), ParseIds(f[7]), ParseDuty(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "road" => new RoadCommand(Int(f[2]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "train" => new TrainCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "research" => new ResearchCommand(Int(f[2]), Name(f[3])),
@@ -964,6 +966,10 @@ public sealed class CommandLog
         "ambush" => ArmyGoal.Ambush,
         _ => throw new FormatException($"Unknown army goal '{s}'"),
     };
+
+    private static SeaDuty ParseDuty(string s) =>
+        Enum.TryParse<SeaDuty>(s, ignoreCase: true, out var d) && Enum.IsDefined(d) && s == s.ToLowerInvariant() && !char.IsDigit(s[0])
+            ? d : throw new FormatException($"Unknown sea duty '{s}'");
 
     private static ArmyCall ParseCall(string s) => s switch
     {

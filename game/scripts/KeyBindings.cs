@@ -110,6 +110,7 @@ public static class KeyBindings
             new("slice_lower", GameGroup, "Height slice down", K(Key.Pagedown)),
             new("slice_raise", GameGroup, "Height slice up", K(Key.Pageup)),
             new("slice_off", GameGroup, "Height slice off", K(Key.Home)),
+            new("slice_selection", GameGroup, "Height slice to the selection's level", K(Key.End)),
             new("save", GameGroup, "Save the match", K(Key.F10)),
             new("sound", GameGroup, "Sound on, quiet, off", K(Key.F12)),
 

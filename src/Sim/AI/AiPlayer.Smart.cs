@@ -302,7 +302,9 @@ public sealed partial class AiPlayer
     }
 
     /// <summary>True if it has seen the lair's den (the column it is on).</summary>
-    private bool LairKnown(Simulation sim, Lair lair) => sim.Vision.At(Player, lair.X, lair.Z) != Sight.Unseen;
+    private bool LairKnown(Simulation sim, Lair lair) =>
+        lair.Monster.Lair is { Vault: true } ? sim.Ruins.VaultGuardedBy(lair.Id) is { } v && sim.Ruins.Knows(Player, v) // seen from underground only
+            : sim.Vision.At(Player, lair.X, lair.Z) != Sight.Unseen;
 
     /// <summary>The wave is the starting soldiers, out looking for a lair they have not seen yet (see <see cref="FindLair"/>).</summary>
     private const int LairSearch = -1;
@@ -653,6 +655,7 @@ public sealed partial class AiPlayer
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
         HuntStep(sim, hall, home, GuardPercent, issue);
+        DelveStep(sim, hall, home, GuardPercent, issue);
         EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);

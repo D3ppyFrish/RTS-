@@ -48,14 +48,18 @@ public sealed class WorldEvent
     public long LandsAt => Def.Kind == WorldEventKind.Starfall ? StartsAt : -1;
     /// <summary>A starfall: true once it has landed.</summary>
     public bool Landed { get; internal set; }
-    /// <summary>A starfall: the lode's blocks still in the ground; a migration: the herd still on the land; a fair: lots left.</summary>
+    /// <summary>A starfall: the lode's blocks still in the ground; a migration: the herd still on the land; a fair: lots left; a wreck: goods left in its hold.</summary>
     public int Left { get; internal set; }
     /// <summary>A migration: beasts come onto the land so far (they come in bands, see <see cref="WorldEventSystem.BandSize"/>).</summary>
     public int Came { get; internal set; }
     /// <summary>A migration: beasts killed or beaten.</summary>
     public int Hunted { get; internal set; }
-    /// <summary>A fair: lots left of each offer.</summary>
+    /// <summary>A fair: lots left of each offer; a wreck: goods left of each good of its hoard.</summary>
     public int[] Stock { get; init; } = Array.Empty<int>();
+    /// <summary>A wreck: goods each player's boats have hauled up from it.</summary>
+    public int[] Salvaged { get; } = new int[Simulation.WildPlayer];
+    /// <summary>A wreck: the players (bits by player) whose boats hauled at its last haul.</summary>
+    public int Hauling { get; internal set; }
     /// <summary>A fair: lots each player has traded there.</summary>
     public int[] Traded { get; } = new int[Simulation.WildPlayer];
     /// <summary>A migration: the herd (ids), in the order they came.</summary>
@@ -113,10 +117,13 @@ public enum FairResult : byte
 /// <item><b>A travelling fair</b>: a camp on the marked spot; a player with any unit within its radius trades there, a lot
 /// at a time (<see cref="FairTradeCommand"/>), from and into their storage nearest the fair, while its lots last. Over
 /// when they are all gone or its time is up.</item>
+/// <item><b>A treasure wreck</b>: a galleon founders out at sea (once someone has a dock); boats with a deck lying at it
+/// haul its hoard up into their owner's storage while no warship hostile to them is near it (WorldEventSystem.Wreck.cs).
+/// Over once its hold is empty or its time is up.</item>
 /// </list>
 /// All numbers are first guesses for playtesting.
 /// </summary>
-public sealed class WorldEventSystem
+public sealed partial class WorldEventSystem
 {
     private const int Tps = Simulation.TicksPerSecond;
     /// <summary>Ticks into the match that the first event is announced, at the earliest: 15 minutes.</summary>
@@ -190,6 +197,7 @@ public sealed class WorldEventSystem
             Mix(e.Def.Index); Mix(e.Tick); Mix(e.StartsAt); Mix(e.EndsAt); Mix(e.EndedAt); Mix((int)e.Phase);
             Mix(e.X); Mix(e.Z); Mix(e.Left); Mix(e.Hunted); Mix(e.Came); Mix(e.Landed ? 1 : 0);
             foreach (int s in e.Stock) Mix(s);
+            foreach (int s in e.Salvaged) Mix(s);
             foreach (int id in e.HerdIds) Mix(id);
             foreach (long a in e.HerdAngry) Mix(a);
         }
@@ -228,6 +236,7 @@ public sealed class WorldEventSystem
             if (cur.Phase == WorldEventPhase.On)
             {
                 if (cur.Def.Kind == WorldEventKind.Migration) StepHerd(cur);
+                if (cur.Def.Kind == WorldEventKind.Wreck && (t - cur.StartsAt) % HaulTicks == HaulTicks - 1) Haul(cur);
                 if ((t - cur.StartsAt) % Tps == 0) Count(cur);
                 if (t >= cur.EndsAt || Done(cur)) End(cur);
             }
@@ -254,12 +263,14 @@ public sealed class WorldEventSystem
         int warn = Math.Max(def.WarnTicks, def.Kind == WorldEventKind.Starfall ? StarFallTicks : 1);
         // Ground every side can walk to, or the event cannot come (it gives way to the next).
         _shared = null;
-        if (def.Kind != WorldEventKind.BloodMoon && (_shared = SharedGround()) == null) return null;
+        // (A wreck lies out on the sea, which joins every coast: its fairness is by water, see Wreck.)
+        if (def.Kind is not (WorldEventKind.BloodMoon or WorldEventKind.Wreck) && (_shared = SharedGround()) == null) return null;
         WorldEvent? e = def.Kind switch
         {
             WorldEventKind.Starfall => Spotted(def, warn, StarFits, 0x57A2FA11UL),
             WorldEventKind.Fair => Spotted(def, warn, FairFits, 0xFA1EUL),
             WorldEventKind.Migration => Crossing(def, warn),
+            WorldEventKind.Wreck => SinkWreck(def, warn),
             _ => new WorldEvent { Index = _past.Count, Def = def, Tick = t, StartsAt = t + warn, EndsAt = t + warn + def.Ticks },
         };
         _shared = null;
@@ -304,7 +315,7 @@ public sealed class WorldEventSystem
     {
         WorldEventKind.Starfall => e.Landed && e.Left == 0,
         WorldEventKind.Migration => e.HerdIds.Count == 0 && e.Came >= e.Def.Count,
-        WorldEventKind.Fair => Sum(e.Stock) == 0,
+        WorldEventKind.Fair or WorldEventKind.Wreck => Sum(e.Stock) == 0,
         _ => false,
     };
 
@@ -358,9 +369,10 @@ public sealed class WorldEventSystem
 
     /// <summary>
     /// Of spots drawn from the map's seed and the salt that fit, the one whose distances to the players' seats (see
-    /// <see cref="Seats"/>) differ least, the nearer the middle of the map of two alike; its ground level.
+    /// <see cref="Seats"/>) differ least, the nearer the middle of the map of two alike; its ground level (with
+    /// <paramref name="afloat"/>, the level just over its water).
     /// </summary>
-    public (bool Found, int X, int Y, int Z) FairSpot(ulong salt, Func<int, int, bool> fits)
+    public (bool Found, int X, int Y, int Z) FairSpot(ulong salt, Func<int, int, bool> fits, bool afloat = false)
     {
         var w = _sim.World;
         var seats = Seats();
@@ -371,7 +383,7 @@ public sealed class WorldEventSystem
         {
             int x = rng.Range(0, w.SizeX), z = rng.Range(0, w.SizeZ);
             if (!fits(x, z)) continue;
-            int y = Walk.GroundLevel(w, x, z);
+            int y = afloat ? _sim.Boats.Surface(x, z) + 1 : Walk.GroundLevel(w, x, z);
             if (y < 0) continue;
             int lo = int.MaxValue, hi = 0;
             foreach (var (sx, sz) in seats)

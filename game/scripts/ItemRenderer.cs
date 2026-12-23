@@ -99,16 +99,18 @@ public partial class ItemRenderer : Node3D
         foreach (var ruin in _sim.Ruins.Ruins)
         {
             float bottom = (ruin.Y + 6) * s;
-            if (bottom > _sliceY || !_fog.HasSeen(ruin.X, ruin.Z)) continue;
+            // A vault in the deep caves only once you know of it, and only while the cut shows it (it is under the land).
+            if (bottom > _sliceY || (ruin.Deep ? !_sim.Ruins.Knows(PlayerControl.LocalPlayer, ruin) : !_fog.HasSeen(ruin.X, ruin.Z))) continue;
+            if (ruin.Deep && _sliceY > (ruin.Y + 14) * s) continue;
             if (ruin.Searched && (ruin.SearchedBy == PlayerControl.LocalPlayer || _fog.Sees(ruin.X, ruin.Z))) continue;
             if (shown == _pool.Count) _pool.Add(Make());
             var (sprite, light) = _pool[shown++];
-            sprite.Texture = UiIcons.Get("ruin");
+            sprite.Texture = UiIcons.Get(ruin.Deep ? "vault" : "ruin");
             sprite.PixelSize = RuinSize;
             float bob = 0.12f * s * MathF.Sin(_time * 1.4f + ruin.Index);
             sprite.Position = new Vector3((ruin.X + 0.5f) * s, bottom + bob, (ruin.Z + 0.5f) * s);
             light.Position = sprite.Position;
-            light.LightColor = new Color(1f, 0.92f, 0.65f);
+            light.LightColor = ruin.Deep ? new Color(0.7f, 0.85f, 1f) : new Color(1f, 0.92f, 0.65f);
             sprite.Visible = light.Visible = true;
         }
         int camps = 0;
@@ -192,20 +194,33 @@ public partial class ItemRenderer : Node3D
         // World events (see Rts.Sim.World.WorldEventSystem): the spot a great star will strike, and the travelling
         // fair, marked for everyone through the fog once they are announced; the fair's pavilions while it is open.
         bool fairShown = false;
-        if (_sim.Happenings.Current is { X: >= 0 } we && we.Def.Kind is WorldEventKind.Starfall or WorldEventKind.Fair
+        bool wreckShown = false;
+        if (_sim.Happenings.Current is { X: >= 0 } we && we.Def.Kind is WorldEventKind.Starfall or WorldEventKind.Fair or WorldEventKind.Wreck
             && we.Y * s <= _sliceY && !(we.Def.Kind == WorldEventKind.Starfall && we.Landed))
         {
-            bool fair = we.Def.Kind == WorldEventKind.Fair;
+            bool fair = we.Def.Kind == WorldEventKind.Fair, wreck = we.Def.Kind == WorldEventKind.Wreck;
             if (shown == _pool.Count) _pool.Add(Make());
             var (sprite, light) = _pool[shown++];
-            sprite.Texture = UiIcons.Get(fair ? "market" : "star");
+            sprite.Texture = UiIcons.Get(fair ? "market" : wreck ? "gold" : "star");
             float pulse = fair ? 1f : 1f + 0.25f * MathF.Sin(_time * 5f);
             sprite.PixelSize = RuinSize * 1.3f * pulse;
             float bob = 0.2f * s * MathF.Sin(_time * 1.8f + we.Index);
             sprite.Position = new Vector3((we.X + 0.5f) * s, (we.Y + (fair ? 7f : 6f)) * s + bob, (we.Z + 0.5f) * s);
             light.Position = sprite.Position;
-            light.LightColor = fair ? new Color(1f, 0.85f, 0.5f) : new Color(1f, 0.5f, 0.25f);
+            light.LightColor = fair ? new Color(1f, 0.85f, 0.5f) : wreck ? new Color(1f, 0.8f, 0.35f) : new Color(1f, 0.5f, 0.25f);
             sprite.Visible = light.Visible = true;
+            if (wreck && we.On)
+            {
+                // The wreck lies in the water; it settles lower as its hold is emptied.
+                _wreck ??= MakeWreck();
+                int total = 0;
+                foreach (var g in we.Def.Lode) total += g.Amount;
+                float sunk = total > 0 ? 1f - (float)we.Left / total : 1f;
+                float rock = 0.04f * MathF.Sin(_time * 0.9f);
+                _wreck.Position = new Vector3((we.X + 0.5f) * s, (we.Y - 0.7f - 0.6f * sunk) * s, (we.Z + 0.5f) * s);
+                _wreck.Rotation = new Vector3(rock, 0.6f, 0.18f + rock * 0.5f);
+                _wreck.Visible = wreckShown = true;
+            }
             if (fair && we.On)
             {
                 _fair ??= MakeFair();
@@ -214,6 +229,7 @@ public partial class ItemRenderer : Node3D
             }
         }
         if (!fairShown && _fair != null) _fair.Visible = false;
+        if (!wreckShown && _wreck != null) _wreck.Visible = false;
         for (int k = givers; k < _givers.Count; k++) _givers[k].Visible = false;
         for (int k = wagons; k < _wagons.Count; k++) _wagons[k].Visible = false;
         for (int k = camps; k < _camps.Count; k++)
@@ -254,7 +270,60 @@ public partial class ItemRenderer : Node3D
         return (tentA, tentB, fire, glow);
     }
 
-    private Node3D? _fair;
+    private Node3D? _fair, _wreck;
+
+    /// <summary>
+    /// The treasure wreck: a galleon's stern castle and bow out of the water, listing, two masts at angles with torn sails
+    /// and a broken yard, barrels and a chest bobbing round it, and the gleam of gold in its open hold.
+    /// </summary>
+    private Node3D MakeWreck()
+    {
+        float s = ChunkMesher.BlockSize;
+        var root = new Node3D { Scale = new Vector3(1.6f, 1.6f, 1.6f) };
+        var hull = new Color(0.28f, 0.19f, 0.12f);
+        var plank = new Color(0.42f, 0.3f, 0.19f);
+        var sail = new Color(0.82f, 0.76f, 0.62f);
+        // The hull: a long low box, the stern castle higher at one end, the bow pointing up out of the water.
+        Box(root, new Vector3(2.4f * s, 1.2f * s, 7f * s), new Vector3(0, 0.2f * s, 0), hull);
+        Box(root, new Vector3(2.6f * s, 1.4f * s, 2f * s), new Vector3(0, 0.9f * s, 2.6f * s), hull.Lightened(0.06f));
+        Box(root, new Vector3(1.8f * s, 0.9f * s, 2.2f * s), new Vector3(0, 0.7f * s, -3.8f * s), hull, new Vector3(-0.45f, 0, 0));
+        Box(root, new Vector3(2.5f * s, 0.12f * s, 6.6f * s), new Vector3(0, 0.82f * s, 0), plank);
+        // Rails along the deck, stove in on one side.
+        Box(root, new Vector3(0.12f * s, 0.4f * s, 5.5f * s), new Vector3(1.2f * s, 1.05f * s, -0.4f * s), plank.Darkened(0.2f));
+        Box(root, new Vector3(0.12f * s, 0.4f * s, 2.2f * s), new Vector3(-1.2f * s, 1.05f * s, 1.2f * s), plank.Darkened(0.2f));
+        // Two masts at angles, a broken yard, torn sails.
+        Box(root, new Vector3(0.22f * s, 6.5f * s, 0.22f * s), new Vector3(0.2f * s, 4f * s, 1f * s), plank.Darkened(0.1f), new Vector3(0.12f, 0, -0.28f));
+        Box(root, new Vector3(0.18f * s, 4.5f * s, 0.18f * s), new Vector3(-0.1f * s, 3f * s, -1.8f * s), plank.Darkened(0.1f), new Vector3(-0.2f, 0, 0.35f));
+        Box(root, new Vector3(3.2f * s, 0.14f * s, 0.14f * s), new Vector3(0.9f * s, 5.6f * s, 1.2f * s), plank, new Vector3(0, 0, 0.5f));
+        Box(root, new Vector3(2.6f * s, 1.8f * s, 0.05f * s), new Vector3(1f * s, 4.6f * s, 1.15f * s), sail, new Vector3(0.1f, 0, 0.42f));
+        Box(root, new Vector3(1.6f * s, 1.2f * s, 0.05f * s), new Vector3(-0.6f * s, 3.3f * s, -1.85f * s), sail.Darkened(0.1f), new Vector3(-0.15f, 0.2f, 0.3f));
+        // Gold in the open hold, glowing a little.
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new BoxMesh { Size = new Vector3(1.4f * s, 0.35f * s, 1.6f * s) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1f, 0.78f, 0.25f), Metallic = 0.8f, Roughness = 0.35f,
+                EmissionEnabled = true, Emission = new Color(1f, 0.7f, 0.2f), EmissionEnergyMultiplier = 0.6f,
+            },
+            Position = new Vector3(0.1f * s, 0.95f * s, 0.6f * s),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+        // Barrels and a chest afloat round it.
+        var wood = new Color(0.55f, 0.38f, 0.22f);
+        (float X, float Z, float Turn)[] floats = { (2.8f, 1.5f, 0.3f), (-2.6f, -1f, 1.2f), (1.9f, -3.4f, 0.8f), (-2.2f, 3.2f, 2f) };
+        foreach (var (x, z, turn) in floats)
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.35f * s, BottomRadius = 0.35f * s, Height = 0.9f * s, RadialSegments = 10 },
+                MaterialOverride = Matte(wood),
+                Position = new Vector3(x * s, 0.55f * s, z * s),
+                Rotation = new Vector3(Mathf.Pi / 2, turn, 0),
+            });
+        Box(root, new Vector3(0.8f * s, 0.5f * s, 0.55f * s), new Vector3(-3f * s, 0.6f * s, 1.4f * s), wood.Darkened(0.25f), new Vector3(0.1f, 0.7f, 0));
+        AddChild(root);
+        return root;
+    }
 
     /// <summary>
     /// The travelling fair: three round pavilions striped in bright cloth under pointed roofs, pennants on poles between
@@ -418,7 +487,7 @@ public partial class ItemRenderer : Node3D
         float s = ChunkMesher.BlockSize;
         int shown = 0;
         if (_sim.Sites.Active)
-            foreach (var ruin in _sim.Ruins.Ruins)
+            foreach (var ruin in _sim.Ruins.Sites)
             {
                 float bottom = (ruin.Y + 1) * s;
                 if (bottom > _sliceY || !_fog.HasSeen(ruin.X, ruin.Z)) continue;

@@ -349,6 +349,7 @@ public static partial class RegionGenerator
             PlaceWilds();
             CarveHillCaves();
             PlaceHerbs();
+            PlaceVaults(); // last of all: the rest of the map is as it was before the vaults
             return _map;
         }
 
