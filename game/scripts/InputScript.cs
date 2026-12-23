@@ -197,6 +197,22 @@ public sealed class InputScript
                 _untilLeft = 20000;
                 return false;
             }
+            case "untilcombo":
+            {
+                // untilcombo KIND [N]: until N (1) elemental combos of that kind (conduct, freeze, shatter, melt) have gone off (CombatSystem.Elements.cs).
+                string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "conduct";
+                int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && kind switch
+                {
+                    "freeze" => sim.Combat.FrozenFast,
+                    "shatter" => sim.Combat.Shattered,
+                    "melt" => sim.Combat.Melted,
+                    _ => sim.Combat.Conducted,
+                } >= most;
+                _untilWhat = $"{most} elemental combo(s): {kind}";
+                _untilLeft = 3600;
+                return false;
+            }
             case "untilbuilt":
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
                 _until = () =>

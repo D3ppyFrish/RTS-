@@ -1377,7 +1377,8 @@ its commands played back ends the same. An order of the player's always comes fi
   from the start for every unit a player trains (`PlayerEconomy.AutoCast`, `UnitStore.AutoCast`); computer players
   turn it off, since they cast their own. Every half second, for each player with a caster on auto-cast, automation
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
-  open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
+  freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
+  [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
   nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
@@ -5095,6 +5096,47 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 - **In the game**: the Earth Wall button (Shift+Y), the Ice Bridge button (Shift+'), the Chasm button (Shift+Z) and the Grow
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
+
+## Elemental combos
+
+`src/Sim/Units/CombatSystem.Elements.cs` (tests in `ElementTests`): spells, weapons and the ground react with each other,
+so one can be set up with another. All the numbers are first guesses for playtesting.
+
+- **Lightning through water** (`CombatSystem.Conduct`): the mages' blasts are charged with lightning (`"lightning"` in
+  `data/units.json`: the mage, the battle mage and the Archmage). A blast that lands on a unit with its feet in water
+  (wading a ford, a flooded pool, a shallow river) runs through the water to every other enemy of the mage's standing in
+  water within 5 columns (and a level), at 60% of the hit as a splash (shields do not stop it), and jolts them all and
+  the struck for a second: they neither walk nor strike. Heroes, machines and ships are not jolted.
+- **A storm's bolt in the water** (`CombatSystem.StrikeWater`, called by [Lightning](#lightning)): a bolt that strikes
+  water, or a unit standing in it, runs through the water to everyone standing in it within 6 columns, whoever they
+  are: 20 damage each by no one, and a jolt.
+- **Frozen in the ice** (`SpellSystem.FreezeWaders`, `CombatSystem.Freeze`): an [ice bridge](#terrain-magic) frozen
+  over shallow water where units wade (their feet in the block that freezes) lifts them onto the ice; the caster's
+  enemies are frozen fast in it for 6 seconds (`UnitStore.Frozen`): they neither walk nor strike nor heal, as if
+  asleep, but stay awake. Heroes, machines, ships and illusions are never frozen. One goes free when the time is up
+  or the ice under it is gone. Its unit panel says "frozen fast in the ice".
+- **Shattered** (`CombatSystem.Shatter`): a heavy blow (any crushing hit, a mage's blast on the one it strikes too, or any
+  blow of heavy infantry such as knights) that lands on a frozen unit shatters the ice round it: it deals twice as much,
+  and the unit is free.
+- **Melted** (`SpellSystem.MeltAround`): fire that lands within 2 columns of an ice bridge's ice (a siege engineer's fire
+  pot, a powder keg going up) melts it there at once, back into water, so whoever stands on it falls in (into deep
+  water: drowned), and the frozen there go free. A wave crossing on ice can be dropped into the river.
+- **Looking for them**: battle sense (see [Combat](#combat)) counts an enemy a soldier can set off a combo on as
+  nearer (40% of the distance): a mage's lightning on an enemy in the water, a heavy blow on a frozen one, a fire pot on
+  one standing on ice (`CombatSystem.Combo`). The computer players' fighting from Normal up goes for such an enemy as
+  for one it is strong against.
+- **Auto-cast** (see [Automation](#automation)): mages on auto-cast already in range freeze an ice bridge from bank to bank
+  over the water where it freezes at least 2 enemy fighters fast (`AutomationSystem.AutoFreeze`, `SpellSystem.BestFreeze`),
+  before they look at a chasm or an earth wall.
+- **Computer players** (`src/Sim/AI/AiPlayer.IceTraps.cs`), from Normal up, in the fighting: their ready mages freeze the
+  water under the rival soldiers wading near them, if it freezes at least 2 (`IceTraps`, `IceTrapLeast`).
+- **In the game** (`game/scripts/CombatRenderer.Reactions.cs`): a jagged, flickering blue-white arc runs low over the
+  water from the struck to each one jolted, a ring of light opening on the water under them; frost bursts up round a
+  wader as it freezes; the frozen stand in a crust of pale blue ice to the knees that glints; a shattering blow throws
+  a white flare and a spray of tumbling ice chunks; fire on the ice hisses up in steam. Test and scripted runs:
+  `untilcombo KIND [N]` in `InputScript.cs`; `conducted`, `frozen_fast`, `frozen_now`, `shattered`, `melted`,
+  `combo_effects`, `iced_drawn` in `print`; `scripts/ui-combo-screenshots.sh`.
+- The combos are counted in the state hash, and the frozen with the units, so replays react the same.
 
 ## Fog of war
 

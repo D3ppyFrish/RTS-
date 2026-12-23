@@ -1087,6 +1087,7 @@ public sealed partial class AiPlayer
         ShieldWalls(sim, ids, enemies, walled, issue);
         if (enemies.Count == 0) return;
         int before = walled.Count;
+        IceTraps(sim, ids, enemies, walled, issue); // mages freeze the rival soldiers wading the river (AiPlayer.IceTraps.cs)
         Chasms(sim, ids, enemies, walled, issue); // mages that open a chasm are left to it, like a shield wall
         if (walled.Count == before) EarthWalls(sim, ids, enemies, walled, issue); // or raise a wall before a charge
         Floods(sim, ids, enemies, walled, issue); // shamans flood the ground under them
@@ -1107,7 +1108,8 @@ public sealed partial class AiPlayer
                 long d = Dist2(ux, uz, u.X[e].FloorToInt(), u.Z[e].FloorToInt());
                 if (d > reach * reach) continue;
                 var role = sim.Content.Units[u.Def[e]].Role;
-                bool strong = combat.StrongAgainst(def.Role, role);
+                // An elemental combo counts as a counter: lightning into the water, a heavy blow on the frozen, fire on the ice.
+                bool strong = combat.StrongAgainst(def.Role, role) || sim.Combat.Combo(i, def, e);
                 long hp = u.Hp[e];
                 if (best >= 0 && (strong != bestStrong ? !strong : hp != bestHp ? hp > bestHp : d >= bestD)) continue;
                 (best, bestStrong, bestHp, bestD) = (e, strong, hp, d);

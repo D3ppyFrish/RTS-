@@ -898,8 +898,126 @@ public sealed class SpellSystem
             ice.Blocks.Add((x, stand - 1, z));
             ice.Water.Add(wet);
         }
-        if (ice.Blocks.Count > 0) _ice.Add(ice);
+        if (ice.Blocks.Count > 0)
+        {
+            _ice.Add(ice);
+            FreezeWaders(ice, stand);
+        }
         return true;
+    }
+
+    /// <summary>Units frozen fast in ice bridges since the match began (see <see cref="CombatSystem.Freeze"/>).</summary>
+    public long FrozenIn { get; private set; }
+
+    /// <summary>
+    /// Whoever was wading where the ice has just formed (its feet in a block that is ice now) is lifted onto it; the
+    /// caster's enemies are frozen fast in it (see "Elemental combos" in docs/rules.md).
+    /// </summary>
+    private void FreezeWaders(IceBridge ice, int stand)
+    {
+        var u = U;
+        var frozen = new SortedSet<long>();
+        foreach (var (x, y, z) in ice.Blocks) frozen.Add(Key(x, y, z));
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (u.Aboard[t] != 0 || u.Hp[t] <= 0 || u.Y[t] != stand - 1) continue;
+            if (!frozen.Contains(Key(u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt()))) continue;
+            u.Y[t] = stand;
+            if (_sim.Combat.Freeze(ice.Owner, t)) FrozenIn++;
+        }
+    }
+
+    private readonly List<(int X, int Z, int Y, bool Room)> _trapPlan = new();
+
+    /// <summary>
+    /// For automation and the computer players: the ice bridge, from bank to bank across or along the water through one
+    /// of the <paramref name="targets"/> wading (unit indices), that would freeze the most of them fast (see
+    /// <see cref="CombatSystem.Freeze"/>), cast by as many of <paramref name="free"/> (caster indices) as stand within
+    /// range of its middle now, at most <paramref name="most"/>. How many it would freeze (0 for none), its ends and
+    /// how many casters cast it.
+    /// </summary>
+    public int BestFreeze(int owner, List<int> free, int most, List<int> targets, out int x1, out int z1, out int x2, out int z2, out int casters)
+    {
+        (x1, z1, x2, z2, casters) = (0, 0, 0, 0, 0);
+        var u = U;
+        var w = World;
+        var combat = _sim.Combat;
+        long range2 = (long)(CastRange - 1) * (CastRange - 1);
+        int best = 0;
+        var cols = new SortedSet<long>();
+        foreach (int t in targets)
+        {
+            if (!combat.InWater(t) || !combat.Freezable(t) || !_sim.Truces.Hostile(owner, u.Owner[t])) continue;
+            int tx = u.X[t].FloorToInt(), tz = u.Z[t].FloorToInt(), feet = u.Y[t];
+            for (int axis = 0; axis < 2; axis++)
+            {
+                int dx = axis == 0 ? 1 : 0, dz = 1 - dx;
+                // The bank each way: the first column whose ground is higher than the wader's feet.
+                int Bank(int sign)
+                {
+                    for (int n = 1; n <= IceLength; n++)
+                    {
+                        int x = tx + sign * dx * n, z = tz + sign * dz * n;
+                        if (!w.InBounds(x, 1, z)) return -1;
+                        if (Walk.GroundLevel(w, x, z) > feet) return n;
+                    }
+                    return -1;
+                }
+                int a = Bank(-1), b = Bank(1);
+                if (a < 0 || b < 0 || a + b - 1 > IceLength) continue;
+                int ax = tx - dx * a, az = tz - dz * a, bx = tx + dx * b, bz = tz + dz * b;
+                int mx = (ax + bx) / 2, mz = (az + bz) / 2;
+                int k = 0;
+                foreach (int c in free)
+                {
+                    long ddx = u.X[c].FloorToInt() - mx, ddz = u.Z[c].FloorToInt() - mz;
+                    if (ddx * ddx + ddz * ddz <= range2) k++;
+                }
+                k = Math.Min(k, most);
+                if (k == 0) continue;
+                int stand = PlanIce(ax, az, bx, bz, _trapPlan, k);
+                if (stand < 0) continue;
+                cols.Clear();
+                foreach (var col in _trapPlan)
+                    if (col.Room) cols.Add(((long)col.X << 32) | (uint)col.Z);
+                int caught = 0;
+                foreach (int o in targets)
+                    if (u.Y[o] == stand - 1 && combat.Freezable(o) && _sim.Truces.Hostile(owner, u.Owner[o])
+                        && cols.Contains(((long)u.X[o].FloorToInt() << 32) | (uint)u.Z[o].FloorToInt())) caught++;
+                if (caught <= best) continue;
+                (best, x1, z1, x2, z2, casters) = (caught, ax, az, bx, bz, k);
+            }
+        }
+        return best;
+    }
+
+    private static long Key(int x, int y, int z) => ((long)y << 40) | ((long)z << 20) | (long)x;
+
+    /// <summary>
+    /// Fire landed on (x, y, z): the ice of every ice bridge within <paramref name="radius"/> columns (and 2 levels) of it
+    /// melts at once, as it does when the bridge thaws, dropping whoever stands on it. How many blocks melted.
+    /// </summary>
+    public int MeltAround(int x, int y, int z, int radius)
+    {
+        var w = World;
+        var melted = new HashSet<long>();
+        foreach (var ice in _ice)
+            for (int k = ice.Blocks.Count - 1; k >= 0; k--)
+            {
+                var (bx, by, bz) = ice.Blocks[k];
+                if (Math.Abs(bx - x) > radius || Math.Abs(bz - z) > radius || Math.Abs(by - y) > 2) continue;
+                if (w.Get(bx, by, bz) == BlockType.Ice)
+                {
+                    w.Set(bx, by, bz, ice.Water[k] ? BlockType.Water : BlockType.Air);
+                    if (ice.Water[k]) _sim.Physics.WakeWater(bx, by, bz);
+                    melted.Add(Key(bx, by, bz));
+                }
+                ice.Blocks.RemoveAt(k);
+                ice.Water.RemoveAt(k);
+            }
+        _ice.RemoveAll(i => i.Blocks.Count == 0);
+        if (melted.Count > 0) DropFrom(melted);
+        return melted.Count;
     }
 
     /// <summary>
@@ -1004,6 +1122,13 @@ public sealed class SpellSystem
             thawed.Add(((long)y << 40) | ((long)z << 20) | (long)x);
         }
         if (thawed.Count == 0) return;
+        DropFrom(thawed);
+    }
+
+    /// <summary>Units standing on the blocks just melted fall to whatever is under them; one with only deep water under it drowns.</summary>
+    private void DropFrom(HashSet<long> thawed)
+    {
+        var w = World;
         var u = U;
         for (int i = 0; i < u.Count; i++)
         {
@@ -1038,6 +1163,7 @@ public sealed class SpellSystem
             Mix(id); Mix(t);
         }
         Mix(LastFreeze);
+        Mix(FrozenIn);
         Mix(_pending.Count);
         foreach (var p in _pending)
         {
