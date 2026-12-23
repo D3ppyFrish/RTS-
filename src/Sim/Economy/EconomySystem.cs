@@ -656,6 +656,9 @@ public sealed partial class EconomySystem
     /// <paramref name="level"/> (0 or more) the ground is the standing level nearest it in each column rather than the
     /// top of the ground, for ground under other ground (a great work in the deep caves).
     /// </summary>
+    // The buildings near a footprint CanPlace looks at, reused (the rules run on one thread).
+    private readonly List<Building> _placeNear = new();
+
     public PlaceResult CanPlace(int player, BuildingDef def, int x, int z, out int baseY, bool checkPlayer = true, Building? ignore = null,
         int level = -1)
     {
@@ -668,7 +671,8 @@ public sealed partial class EconomySystem
         int x1 = x + def.SizeX - 1, z1 = z + def.SizeZ - 1;
         if (x < 1 || z < 1 || x1 > w.SizeX - 2 || z1 > w.SizeZ - 2) return PlaceResult.OutOfBounds;
         List<Building>? taken = null;
-        foreach (var b in Buildings.All)
+        // Only the buildings near it can be in the way (a gap of a column at most): asked of the store's cells, not all.
+        foreach (var b in Buildings.Near(x - 1, z - 1, x1 + 1, z1 + 1, _placeNear))
         {
             if (b == ignore) continue;
             // Walls, gates and towers join up with each other; everything else keeps a gap of a column (from the
