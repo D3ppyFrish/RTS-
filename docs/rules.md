@@ -898,6 +898,30 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   unheld gate drops nothing, so the attacker's answer is to clear the walls first. Masonry no longer makes
   houses hold more: that bonus is gone (the manor and castle keep it unlocks are the roomier houses).
   Hard posts a ranged soldier from home by each of its gates that has murder holes, so they are held.
+- **Boiling oil** (every faction, no tech; `boilingOil` in `data/roles.json`, `OilRules`, `CombatSystem.Oil.cs`, `OilTests`):
+  any unit but a machine standing on a finished wall, gate or tower of its own side tips a pot of boiling oil onto the
+  enemy at the foot of it, on its own. Once a second each one that is ready looks at the ground within 2 columns of its
+  column, at least two levels below it and not under a building, for the 3 by 3 patch where the enemy is thickest: a
+  unit counts 1, a unit raising a ladder 2 and a machine (a battering ram, a siege tower, a catapult) 3, and it pours
+  only on a patch worth 2 or more that no oil is already falling or burning on. Each pot costs 4 wood from its side's
+  storage (with none, nothing is poured). The pot tips for a second, then the oil lands: everyone hostile in the patch is
+  scalded for 18 (no armour stops it; the kill is the pourer's), ladders raised there by hand catch and fall (a siege
+  tower's bridge, faced with hides, does not), and the oil burns there for 6 seconds, 7 a second to anyone hostile
+  standing in it. Machines, all timber, take three times both, so two pots burn a ram out. In rain or a storm the oil
+  scalds but does not catch. The pourer then waits 20 seconds. Those caught in burning oil who are free to move (not
+  holding their ground, not walking where they were sent, not machines, not on a wall) scramble out of it on their own,
+  keeping their orders, and come back at the wall once it has burnt out. So oil is the answer to a ram at the gate or
+  a crowd at a ladder, and the attacker's answer is to clear the walls first, or to come in the rain. Computer players
+  pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
+  says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
+  draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+- **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
+  shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
+  knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
+  further gone, so cracks spread out from a breach. Every block any building loses throws out chips of what it was made
+  of, tumbling and bouncing to the ground, and a puff of dust, and a wall, gate or tower knocked down raises a cloud of
+  dust along its whole length.
 - **Repair** (issue #150; `RepairCommand`, `UnitJob.Repair`, `EconomySystem.Repair.cs`, `RepairTests`): every
   player's workers, of every faction, repair their own damaged buildings, walls, gates and towers, with no tech
   needed. (It was first the Settlers' Craft guilds tech; Craft guilds gives salvage now, below.) Everyone gathers and

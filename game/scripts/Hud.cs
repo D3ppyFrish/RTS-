@@ -5202,6 +5202,12 @@ public partial class Hud : CanvasLayer
             if (u.Poisoned[i] > 0) heals += $" (poisoned, {(u.Poisoned[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             if (u.Plagued[i] > 0) heals += $" (sick with the plague, {(u.Plagued[i] + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)";
             else if (_sim.Combat.PlagueImmune(i)) heals += " (over the plague)";
+            if (_sim.Combat.InBurningOil(i)) heals += " (burning in boiling oil)";
+            if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.CanPourOil(i))
+            {
+                long oilAt = _sim.Combat.OilReadyAt(i);
+                heals += oilAt > 0 ? $" (heating oil, {(oilAt - _sim.Tick + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s)" : " (boiling oil ready)";
+            }
             int hurt = _sim.Hazards.DamageAt(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt());
             if (hurt > 0) heals += _sim.World.Get(u.X[i].FloorToInt(), u.Y[i] + 1, u.Z[i].FloorToInt()) == BlockType.Water ? " (drowning)"
                 : _sim.Fire.HeatAt(u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt()) > 0 ? " (burning in the fire)"
