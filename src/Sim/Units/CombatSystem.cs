@@ -267,6 +267,8 @@ public sealed partial class CombatSystem
         Mix(_kills.Count);
         foreach (int n in _kills) Mix(n);
         HashStampedes(Mix);
+        Mix(_primed.Count);
+        for (int k = 0; k < _primed.Count; k++) { Mix(_primed[k]); Mix(_primedUntil[k]); }
         Mix(_lurkers.Count);
         foreach (int id in _lurkers) Mix(id);
         HashSmoke(Mix);
@@ -598,7 +600,8 @@ public sealed partial class CombatSystem
         if (by >= 0 && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
-        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i))
+        // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
+        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i) && !_sim.Armies.HoldsFire(i))
         {
             t = Nearest(i, def);
             if (guarding && t >= 0 && !NearCharge(i, t, RangeOf(i))) t = -1;
@@ -637,6 +640,9 @@ public sealed partial class CombatSystem
         if (InSmoke(i)) return -1;
         bool smoke = _clouds.Count > 0;
         bool scent = _scented.Count > 0;
+        // Soldiers of an army lying in cover are spotted from close by, or further with keen eyes (ArmySystem.Ambush.cs).
+        bool ambushes = _sim.Armies.AnyLying;
+        Fix64 spotHidden = ArmySystem.Keen(def) ? Fix64.FromInt(ArmySystem.KeenSpot * ArmySystem.KeenSpot) : Spot2;
         // In the dark it sees less far, but a target in the light as far as by day (see Conditions).
         var cond = _sim.Conditions;
         int ox = x.FloorToInt(), oz = z.FloorToInt();
@@ -687,6 +693,7 @@ public sealed partial class CombatSystem
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
+                    if (ambushes && d > spotHidden && _sim.Armies.Hidden(j)) continue;
                     if (smoke && InSmoke(j)) continue;
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
@@ -1196,7 +1203,8 @@ public sealed partial class CombatSystem
             return (part, 0, false);
         }
         // A lurking monster's first blow coming up out of the water is an ambush (see MonsterSystem.Spring).
-        int ambush = splash ? 0 : Math.Max(_sim.Monsters.Spring(i), SpringLurker(i));
+        // An army's soldier's first blow out of its ambush is a surprise too (CombatSystem.Ambush.cs).
+        int ambush = splash ? 0 : Math.Max(Math.Max(_sim.Monsters.Spring(i), SpringLurker(i)), SpringAmbush(i));
         bool blocked = !splash && Shielded(i, t);
         // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
         bool danced = !blocked && !splash && DancesAside(i, t);

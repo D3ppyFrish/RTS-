@@ -434,6 +434,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.WaveComing => (WaveComingText(e), OmenColour),
             GameEventKind.WaveCame => ($"Wave {e.Def}{(e.Subject >= 0 ? $" comes out of the wild from the {Rts.Sim.World.SurvivalSystem.BearingNames[e.Subject]}" : " comes")}: {e.Detail} of them, making for your town hall", AttackColour),
             GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
+            GameEventKind.ArmyAmbush => ((ArmyAmbushNews)e.Def switch
+            {
+                ArmyAmbushNews.Sprung => $"Army {e.Subject} sprang its ambush on {e.Detail} enemies",
+                ArmyAmbushNews.LetPass => $"Army {e.Subject} lets {e.Detail} enemies pass its ambush: too strong for it",
+                ArmyAmbushNews.Found => $"Army {e.Subject}'s ambush was found: it fights",
+                _ => $"Army {e.Subject}'s ambush was found: it slips away",
+            }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass ? ScoutColour : AttackColour),
+            GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
                 $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
             GameEventKind.BroodRising => ($"A brood of {e.Def} corrupted beasts rises from the Heartscar and comes for you", AttackColour),

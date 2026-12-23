@@ -1458,6 +1458,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     one gone after, sends the whole main body at once. With every site in reach held it walks back to its post and holds
     it, so a site a rival takes back is retaken in turn. With dominion not played it only holds its post, and its button
     is hidden. The selection panel shows which site it is taking. All numbers are first guesses.
+  - *Set an ambush* (`ArmySystem.Ambush.cs`, `ArmyAmbushTests`): the player clicks the trap, a spot on a road, in a pass or
+    anywhere the enemy will come by.
+    - **Cover**: a column is in cover from the trap where a trunk, leaves or a bush stands at a soldier's height in two or more
+      of it and the eight round it, or leaves hang over its head (woods, bushes), or natural ground rises over a soldier's knees
+      one or two columns toward the trap (behind a ridge). Over ground walkable from the trap within 14 columns each way
+      (`HideReach`), dry and safe, at least 4 from the trap's spot (`HideGap`), the army takes as the middle of its cover the
+      covered column with the most covered columns within 3 of it (`HideSpread`), less a column for each column it lies from
+      the trap, and each soldier gets a covered column of its own round that middle, nearest first. With no cover at all it
+      lies on the trap's best ground, in plain sight. Worked out when the goal is set.
+    - **Getting into cover**: each soldier walks to its column without picking a fight. Set upon on the way, the ambush is
+      off and it fights. Once all are there (or after 30 seconds, `HideSeconds`) it lies in wait.
+    - **Lying in wait**: its soldiers hold their fire (they go for nobody on their own; one that is hit answers). A soldier
+      lying still in cover is hidden: an enemy sees it only from 3 columns (`VisionSystem.SpotSubmerged`, as a bog horror in
+      its pool), or from 8 (`KeenSpot`) with keen eyes, riders, flyers, heroes and anything that sees 12 columns or more
+      (`Keen`), and then only where it sees anyway (woods still screen sight); nobody goes for it on their own from further.
+      The army does not read the battle or adapt while it lies hidden. It knows of the enemy its player sees, and hears
+      those within 10 columns of one of its soldiers (`HearRadius`).
+    - **Springing it**: once the enemy is well inside the trap (one within 4 columns of its spot, `TrapInside`, with at least
+      60% of the enemy within 20 of the spot inside 8 of it, `TrapRadius`), or one comes within 4 of a soldier
+      (`AlertRadius`), or a soldier is hit, it strikes together: every soldier goes for the nearest enemy in the trap, war
+      drums beating. With the surprise, each soldier's first blow within 30 seconds (`SurpriseSeconds`) is 50% harder
+      (`SurprisePercent`) and every enemy in the trap loses 30 morale (`SurpriseMorale`; not monsters, heroes, ships or
+      machines). Sprung, it fights round the trap as any army does (reading the battle, adapting, its plan); once no enemy
+      has been round the trap for 8 seconds (`QuietSeconds`) it goes back into cover and waits for the next.
+    - **Too strong**: an enemy weighing 150% of its fit soldiers or more (`OutnumberedPercent`, the armies of its host by it
+      counting as its own) is let pass, the army keeping hidden, unless its battle plan says to fight (below).
+    - **Found**: once an enemy player sees one of its soldiers (with fog of war off: a soldier in cover from as near as it
+      would be found with it on, one in the open within an enemy's sight) the finder is warned ("Your scouts found 8 enemy
+      soldiers lying in wait") and the army fights at once, without the surprise, or slips away if the enemy outnumbers it
+      and its plan says so: the plan's rule for being outnumbered if it has one (a fall-back slips away, anything else
+      fights), otherwise any fall-back rule in it; with no plan, its own judgment (it slips away while it reads the battle).
+      Called to charge, it fights. Slipping away it walks, without fighting, to cover by the trap at least 12 columns from
+      whoever found it (`SlipGap`) and lies in wait there; with none it falls back to regroup as reading the battle does and
+      sets the trap again once it is back.
+    - The selection panel says where it stands ("lying in wait by 226,398, 8 of 8 hidden in cover", "letting 12 enemies pass:
+      too strong for it", "ambush sprung"), and the owner hears when it springs, lets an enemy pass or is found. Computer
+      players do not set ambushes yet. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
