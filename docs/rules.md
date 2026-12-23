@@ -4985,6 +4985,16 @@ and a computer player at most once in 30 but for its greeting. The leader is rec
 and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
 and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
 
+**Ambushes** (`src/Sim/AI/AiPlayer.Ambush.cs`). Where it suits the leader, a computer player sends a small party out as
+an army to set an ambush (see [Armies](#armies)) on the straight way from its town hall to the nearest rival town hall it
+knows of, with the same battle plan its joint attacks get, archers picked first, never machines or the hurt, and only
+with at least 6 soldiers left at home besides. A schemer does it from Normal up, from 4 minutes, with 5 soldiers (6 at
+Hard) 40 columns out; at Hard a raider from 4 minutes with 8 soldiers 56 columns out, on the rival's side, and a builder
+from 8 minutes with 6 soldiers 28 columns out, guarding the way to its town. A steady leader, Easy, Classic and a
+computer with no leader never do. The party is its own: no wave, hunt or defence takes it. It comes home (out of its
+army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
+orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after.
+
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
 line, prints the winner and fails if there is none:

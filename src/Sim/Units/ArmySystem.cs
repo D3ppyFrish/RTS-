@@ -241,6 +241,9 @@ public sealed class Army
     internal readonly List<int> Lying = new(), Hidden = new();
     /// <summary>How many of its soldiers are hidden in cover now.</summary>
     public int HiddenCount => Ambush == AmbushStep.Waiting ? Hidden.Count : 0;
+
+    /// <summary>How many hiding places in cover it found round its spot (0: none, it waits in the open).</summary>
+    public int CoverCount => Hides.Count;
     /// <summary>When its ambush last changed step (or, sprung, when it last had an enemy round the trap); its hit points at its last look lying in wait.</summary>
     internal long AmbushTick;
     internal int AmbushHp;
