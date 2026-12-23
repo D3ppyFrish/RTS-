@@ -112,6 +112,13 @@ public static partial class UnitModels
     private static readonly Color BanditGreenDark = new(0.16f, 0.24f, 0.14f);
     private static readonly Color BanditScarf = new(0.2f, 0.16f, 0.13f);
     private static readonly Color WightEye = new(0.6f, 0.86f, 1f);
+    private static readonly Color WarRed = new(0.62f, 0.12f, 0.1f);
+    private static readonly Color WarRedDark = new(0.4f, 0.07f, 0.06f);
+    private static readonly Color WarIron = new(0.2f, 0.2f, 0.23f);
+    private static readonly Color WarSteel = new(0.55f, 0.56f, 0.6f);
+    private static readonly Color WarSkin = new(0.66f, 0.47f, 0.36f);
+    private static readonly Color WarHide = new(0.45f, 0.34f, 0.24f);
+    private static readonly Color WarEye = new(1f, 0.55f, 0.15f);
     private static readonly Color NecroRobe = new(0.17f, 0.13f, 0.22f);
     private static readonly Color NecroRobeLight = new(0.32f, 0.24f, 0.4f);
     private static readonly Color NecroSkin = new(0.66f, 0.68f, 0.6f);
@@ -607,6 +614,20 @@ public static partial class UnitModels
     public const float TowerBridgeVoxels = 32f;
 
     /// <summary>The siege tower, its drawbridge up or let down forward (+Z) at the platform's height (see "siege_tower").</summary>
+    /// <summary>The body every one of the warlord's marauders shares; each adds his own gear.</summary>
+    private static Builder Marauder() => new Builder()
+        .Box(-2, 0, -1, -1, 5, 0, Leather).Box(1, 0, -1, 2, 5, 0, Leather)                      // legs wrapped in hide
+        .Box(-2, 0, -1, -1, 0, 1, Dark).Box(1, 0, -1, 2, 0, 1, Dark)                            // boots
+        .Box(-3, 5, -1, 2, 11, 1, WarRed).Box(-3, 5, -1, 2, 5, 1, Leather)                      // rust-red rags, a belt
+        .Box(-3, 9, -1, 2, 11, 1, WarHide).Box(-2, 6, 2, 1, 7, 2, WarRedDark)                   // a hide vest, a ragged hem
+        .Box(-4, 6, -1, -4, 10, 0, WarHide).Box(3, 6, -1, 3, 10, 0, WarHide)                    // arms
+        .Box(-4, 5, 0, -4, 5, 0, WarSkin).Box(3, 5, 0, 3, 5, 0, WarSkin)                        // hands
+        .Box(-2, 12, -1, 1, 15, 1, WarSkin)                                                     // the head
+        .Box(-2, 14, 2, 1, 14, 2, WarRed)                                                       // a stripe of war paint
+        .Box(-1, 13, 2, -1, 13, 2, Dark).Box(0, 13, 2, 0, 13, 2, Dark)                          // eyes
+        .Box(-2, 16, -1, 1, 16, 1, Iron).Box(-3, 16, 0, -3, 18, 0, Bone).Box(2, 16, 0, 2, 18, 0, Bone) // the horned cap
+        .Box(-3, 9, -1, 2, 9, 0, TeamDark);                                                     // a band, once it is someone's
+
     private static Builder SiegeTower(bool down)
     {
         var b = new Builder()
@@ -1255,6 +1276,49 @@ public static partial class UnitModels
         // A necromancer: a gaunt sorcerer in a tattered black robe trailing to the ground, a deep hood over a grey, sunken
         // face with green witch-light for eyes, a bone necklace, and a tall blackened staff crowned with a skull whose eyes
         // burn green.
+        // The warlord: a big raider chief in black iron plate, a skull on his breastplate, spiked pauldrons, a red cloak, a
+        // horned helm crowned with iron spikes and a slit his eyes burn orange through, a great cleaver in his right fist, and a
+        // tall war banner on his back, red with a white skull, so he is known across the field.
+        "warlord" => new Builder()
+            .Box(-3, 0, -1, -1, 6, 1, WarIron).Box(1, 0, -1, 3, 6, 1, WarIron)                 // armoured legs
+            .Box(-3, 0, -1, -1, 1, 2, Dark).Box(1, 0, -1, 3, 1, 2, Dark)                       // boots
+            .Box(-4, 5, -2, 4, 8, 2, WarRed).Box(-4, 5, 3, -3, 6, 3, WarRedDark).Box(2, 5, 3, 3, 6, 3, WarRedDark) // the war-kilt
+            .Box(-5, 3, -3, 5, 15, -3, WarRed).Box(-5, 2, -3, -4, 2, -3, WarRedDark).Box(3, 2, -3, 4, 2, -3, WarRedDark) // the cloak
+            .Box(-4, 8, -2, 4, 15, 2, WarIron).Box(-4, 8, -2, 4, 8, 2, Leather).Box(0, 8, 3, 0, 8, 3, Gold) // plate, belt, buckle
+            .Box(-3, 10, 3, 3, 14, 3, WarSteel).Box(-1, 11, 4, 1, 13, 4, Bone)                 // breastplate, its skull
+            .Box(-1, 12, 4, -1, 12, 4, Dark).Box(1, 12, 4, 1, 12, 4, Dark)
+            .Box(-6, 14, -2, -5, 16, 2, WarIron).Box(5, 14, -2, 6, 16, 2, WarIron)             // spiked pauldrons
+            .Box(-6, 17, 0, -6, 18, 0, Bone).Box(6, 17, 0, 6, 18, 0, Bone)
+            .Box(-6, 8, -1, -5, 13, 1, WarIron).Box(5, 8, -1, 6, 13, 1, WarIron)               // arms
+            .Box(-6, 7, 0, -5, 7, 1, WarSkin).Box(5, 7, 0, 6, 7, 1, WarSkin)                   // fists
+            .Box(-2, 16, -2, 2, 19, 2, WarIron).Box(-2, 17, 3, 2, 17, 3, Dark)                 // the helm and its slit
+            .Box(-1, 17, 3, -1, 17, 3, WarEye).Box(1, 17, 3, 1, 17, 3, WarEye)                 // eyes burning through it
+            .Box(-4, 19, 0, -3, 20, 0, Bone).Box(-5, 21, 0, -5, 23, 0, Bone)                   // horns
+            .Box(3, 19, 0, 4, 20, 0, Bone).Box(5, 21, 0, 5, 23, 0, Bone)
+            .Box(-2, 20, -2, 2, 20, 2, WarIron).Box(-2, 21, 0, -2, 21, 0, WarIron)             // the crown of spikes
+            .Box(0, 21, 1, 0, 22, 1, WarIron).Box(2, 21, 0, 2, 21, 0, WarIron)
+            .Box(6, 4, 1, 6, 9, 1, Wood).Box(6, 9, 2, 6, 16, 4, WarSteel).Box(6, 9, 5, 6, 15, 5, Steel) // the great cleaver
+            .Box(0, 10, -4, 0, 34, -4, Wood).Box(-5, 33, -4, 5, 33, -4, Wood)                  // the banner pole on his back
+            .Box(-5, 24, -4, 5, 32, -4, WarRed).Box(-5, 23, -4, -4, 23, -4, WarRed).Box(4, 22, -4, 5, 23, -4, WarRed)
+            .Box(-2, 28, -5, 2, 30, -5, Bone).Box(-1, 26, -5, 1, 27, -5, Bone)                 // its white skull, both sides
+            .Box(-1, 29, -5, -1, 29, -5, Dark).Box(1, 29, -5, 1, 29, -5, Dark)
+            .Box(-2, 28, -3, 2, 30, -3, Bone).Box(-1, 26, -3, 1, 27, -3, Bone)
+            .Box(-1, 29, -3, -1, 29, -3, Dark).Box(1, 29, -3, 1, 29, -3, Dark)
+            .Box(-4, 9, -2, 4, 9, 2, TeamDark),                                                // a band, once it is someone's
+        // The warlord's marauders: rust-red rags over hide, an iron cap with two short horns, a red stripe of war paint, and
+        // each the gear of what he is: a broad axe; a great round shield and a club; a long pike; a horn bow and a quiver.
+        "marauder" => Marauder()
+            .Box(3, 4, 1, 3, 11, 1, Wood).Box(3, 10, 2, 3, 12, 3, Steel).Box(3, 10, 4, 3, 11, 4, WarSteel),
+        "marauder_shield" => Marauder()
+            .Box(-6, 3, 2, -1, 12, 2, WarHide).Box(-6, 3, 2, -1, 3, 2, Iron).Box(-6, 12, 2, -1, 12, 2, Iron)
+            .Box(-6, 4, 2, -6, 11, 2, Iron).Box(-1, 4, 2, -1, 11, 2, Iron).Box(-4, 7, 3, -3, 8, 3, Iron)
+            .Box(-5, 9, 3, -2, 9, 3, WarRed)
+            .Box(3, 4, 1, 3, 9, 1, Wood).Box(3, 9, 1, 3, 10, 2, Iron),
+        "marauder_pike" => Marauder()
+            .Box(3, 1, 1, 3, 22, 1, Wood).Box(3, 23, 1, 3, 25, 1, Steel).Box(3, 21, 1, 3, 21, 2, WarRed),
+        "marauder_bow" => Marauder()
+            .Box(3, 4, 2, 3, 13, 2, Wood).Box(3, 5, 3, 3, 12, 3, Rope).Box(3, 3, 3, 3, 4, 3, Bone).Box(3, 13, 3, 3, 14, 3, Bone)
+            .Box(-1, 8, -2, 0, 14, -2, Leather).Box(-1, 15, -2, 0, 15, -2, Bone),
         "necromancer" => new Builder()
             .Box(-3, 0, -2, 2, 9, 1, NecroRobe).Box(-2, 0, 2, 1, 1, 2, NecroRobe)              // the robe to the ground
             .Box(-3, 0, -2, -3, 1, -2, NecroRobeLight).Box(2, 0, 1, 2, 2, 1, NecroRobeLight)    // tattered hem
@@ -1825,6 +1889,22 @@ public static partial class UnitModels
 
         // The bandits' hideout: a lookout platform of lashed poles hung with a green cloak for cover, a rope ladder up its
         // side and a stack of stolen crates and sacks at its foot; on top a lean-to roof of brush and a lantern hooded dark.
+        // The warlord's war camp: a thick pole wrapped in hides and lashed with the shields of beaten foes, and on top his
+        // red war banner hung from a crossbar, a white skull on it, over a ring of spikes.
+        "war_camp_band" => new Builder()
+            .Box(-2, 0, -2, 1, 7, 1, Wood).Box(-3, 1, -3, 2, 5, 2, WarHide).Box(-3, 3, -3, 2, 3, 2, Rope)
+            .Box(-6, 2, -1, -4, 5, 1, Iron).Box(-6, 3, 0, -6, 4, 0, Steel)                                                    // a beaten foe's shield
+            .Box(3, 1, -2, 5, 4, 0, Team).Box(5, 2, -1, 5, 3, -1, Gold)                                                      // another, in its owner's colour
+            .Box(-1, 5, 3, 0, 7, 5, Bone)                                                                                     // a skull on a stake
+            .Box(-3, 6, -3, 2, 6, 2, Team),
+        "war_camp_head" => new Builder()
+            .Box(-2, 0, -2, 1, 14, 1, Wood).Box(-7, 13, -1, 6, 13, 0, Wood)                                                   // pole and crossbar
+            .Box(-7, 4, 0, 6, 12, 0, WarRed).Box(-7, 3, 0, -6, 3, 0, WarRedDark).Box(5, 2, 0, 6, 3, 0, WarRedDark)            // the banner
+            .Box(-2, 8, 1, 1, 10, 1, Bone).Box(-1, 6, 1, 0, 7, 1, Bone).Box(-1, 9, 1, -1, 9, 1, Dark).Box(0, 9, 1, 0, 9, 1, Dark)
+            .Box(-2, 8, -1, 1, 10, -1, Bone).Box(-1, 6, -1, 0, 7, -1, Bone)
+            .Box(-5, 0, -5, -5, 3, -5, Iron).Box(4, 0, -5, 4, 3, -5, Iron).Box(-5, 0, 4, -5, 3, 4, Iron).Box(4, 0, 4, 4, 3, 4, Iron) // spikes
+            .Box(-2, 15, -1, 1, 16, 0, Iron).Box(-1, 17, -1, 0, 18, 0, Iron)                                                   // an iron finial
+            .Box(-4, 0, -4, 3, 0, 3, Team),
         "bandit_hideout_band" => new Builder()
             .Box(-5, 0, -5, -4, 7, -4, Wood).Box(3, 0, -5, 4, 7, -4, Wood).Box(-5, 0, 3, -4, 7, 4, Wood).Box(3, 0, 3, 4, 7, 4, Wood) // the poles
             .Box(-5, 2, -5, 4, 2, 4, Rope).Box(-5, 5, -5, 4, 5, 4, Rope)

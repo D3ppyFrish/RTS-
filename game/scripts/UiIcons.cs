@@ -966,6 +966,12 @@ public static class UiIcons
             "......kkkk..", ".....kwwwwk.", ".....kgwgwk.", ".....kwwwwk.", "......kwwk..", "......kBk...",
             ".....kBk....", "....kBk.....", "...kBk......", "..kBk.......", ".kBk........", "kBk.........",
         },
+        // The war-crown: a warlord's crown of black iron spikes, a red stone set in it, on a red band.
+        ["warlord_crown"] = new[]
+        {
+            "............", ".k...kk...k.", ".kk.kSSk.kk.", ".kSkkSSkkSk.", ".kSSSSSSSSk.", ".kSCSSSSCSk.",
+            ".kSSSrrSSSk.", ".kSSrRRrSSk.", ".kSSSrrSSSk.", ".kkkkkkkkkk.", ".kRRRRRRRRk.", "..kkkkkkkk..",
+        },
         // The bandit chief's hood: a green hood with a dark opening, a long knife crossed behind it.
         ["bandit_hood"] = new[]
         {

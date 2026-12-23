@@ -49,6 +49,7 @@ public partial class ItemRenderer : Node3D
     public void UpdateFrame(float delta)
     {
         _time += delta;
+        DrawWarlords();
         float s = ChunkMesher.BlockSize;
         int shown = 0;
         foreach (var item in _sim.Items.Items)
@@ -178,6 +179,44 @@ public partial class ItemRenderer : Node3D
                 pole.Visible = flag.Visible = true;
             }
         for (int k = shown; k < _banners.Count; k++) _banners[k].Pole.Visible = _banners[k].Flag.Visible = _banners[k].Label.Visible = false;
+    }
+
+    // Over each warlord the player can see, his name, in the red of his banner (see MonsterSystem.Warlord.cs).
+    private readonly List<Label3D> _names = new();
+
+    private void DrawWarlords()
+    {
+        float s = ChunkMesher.BlockSize;
+        var u = _sim.Units;
+        int shown = 0;
+        foreach (var camp in _sim.Monsters.Warlords)
+        {
+            if (camp.Cleared || camp.Pack.Count == 0) continue;
+            int i = u.IndexOf(camp.Pack[0]);
+            if (i < 0) continue;
+            int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
+            if (u.Y[i] * s > _sliceY || !_fog.Sees(x, z)) continue;
+            if (shown == _names.Count)
+            {
+                var made = new Label3D
+                {
+                    Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                    PixelSize = 0.011f * s,
+                    FontSize = 48,
+                    OutlineSize = 12,
+                    NoDepthTest = true,
+                    Modulate = new Color(1f, 0.55f, 0.42f),
+                };
+                AddChild(made);
+                _names.Add(made);
+            }
+            var label = _names[shown++];
+            var chief = MonsterSystem.ChiefOf(camp);
+            label.Text = chief?.FullName ?? "Warlord";
+            label.Position = new Vector3(u.X[i].ToFloat() * s, (u.Y[i] + 3.2f) * s, u.Z[i].ToFloat() * s);
+            label.Visible = true;
+        }
+        for (int k = shown; k < _names.Count; k++) _names[k].Visible = false;
     }
 
     private (MeshInstance3D, MeshInstance3D, Label3D) MakeBanner()

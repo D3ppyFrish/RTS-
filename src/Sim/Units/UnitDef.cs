@@ -974,7 +974,7 @@ public sealed class WarlordChief
     /// <summary>What he says, by <see cref="WarlordMoment"/>: one or more lines each. "{foe}" stands for the troops his warband is ready for.</summary>
     public IReadOnlyList<string>[] Taunts { get; init; } = Array.Empty<IReadOnlyList<string>>();
     /// <summary>His name with his title.</summary>
-    public string FullName => Title.Length > 0 ? $"{Name} {Title}" : Name;
+    public string FullName => Title.Length == 0 ? Name : Title.StartsWith("the ", StringComparison.Ordinal) ? $"{Name} {Title}" : $"{Name}, {Title}";
 }
 
 /// <summary>Where in the map's cavern a monster's lairs lie (see <see cref="LairDef.Cavern"/>).</summary>
