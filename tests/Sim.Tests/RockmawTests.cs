@@ -70,7 +70,7 @@ public class RockmawTests
     public void ABurrowNeedsARaid()
     {
         var files = ContentTests.Files();
-        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 960, \"every\": 300, \"party\": 2, \"range\": 200, \"carry\": 25, \"give\": 200 },", "");
+        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 1080, \"every\": 300, \"party\": 2, \"range\": 200, \"carry\": 25, \"give\": 200 },", "");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.Contains("a lair that \"burrow\"s needs a \"raid\""));
     }

@@ -2252,7 +2252,7 @@ areas, and Orcs who beat a wolf keep it.
   keep it: grubs as long as a cart in plates of grey shell, 300 hit points, speed 3.5, crushing bites of 16 every 1.8
   seconds, armour 2 to 3, sight 9; the pit breeds another every 90 seconds while it stands, up to four, so only
   **knocking the pit down** clears it.
-  - **Raids from below** (`raid` and `burrow` in its lair): from minute 16, every 5 minutes, two rockmaws set out for the
+  - **Raids from below** (`raid` and `burrow` in its lair): from minute 18, every 5 minutes, two rockmaws set out for the
     storage of the nearest player within 200 columns. Each **digs in** where it stands (4 seconds, sinking into the
     ground, open to blows the while), then **tunnels** straight at the storage at speed 3 under everything: walls,
     gates, towers and rivers are nothing to it, and nothing on the surface can strike it (`UnitStore.Delving`). It goes

@@ -930,7 +930,7 @@
     "attack": "pierce", "armor": { "torso": 1 } },
 
   // Rockmaws: the enemy that goes under the walls (see "burrow" on a lair; MonsterSystem.Burrows.cs). A burrow of three in the
-  // hills round a maw pit that takes in a new one every "grow" seconds while it stands, up to four. From the sixteenth minute,
+  // hills round a maw pit that takes in a new one every "grow" seconds while it stands, up to four. From the eighteenth minute,
   // every five minutes, a burrow more than two strong sends two at the nearest storage within 200 columns, under the ground:
   // each digs in at the den for "dig" seconds, then tunnels "speed" blocks a second straight under walls, water and all,
   // heaving up a trail of churned earth, and bursts up beside the storage (or under "army" or more soldiers on the way),
@@ -944,7 +944,7 @@
     "lair": { "lore": "The last rockmaw curls up in its pit and goes still, its plates grinding shut. The pit is a funnel of loose earth and broken rock going down into the dark, and at the bottom, chewed out of the hill, is everything the burrow dragged home: sacks and barrels gone soft with damp, lumps of iron ore and stone ground smooth, and a ring of shed teeth as long as daggers.",
       "pack": 3, "guard": 12, "leash": 20, "reward": { "food": 80, "stone": 120, "iron": 60 }, "biome": "hills", "count": 1, "totem": "maw_pit",
       "grow": 90, "growTo": 4,
-      "raid": { "first": 960, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
+      "raid": { "first": 1080, "every": 300, "party": 2, "range": 200, "carry": 25, "give": 200 },
       "burrow": { "speed": 3, "dig": 4, "burst": 30, "radius": 3, "army": 3, "warn": 40, "knock": 20, "daze": 6 },
       "prizes": { "orcs": { "relic": "maw_tooth" }, "settlers": { "relic": "maw_tooth" } } } }
 ]
