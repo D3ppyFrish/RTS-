@@ -272,4 +272,19 @@ public class WarlordTests
         Assert.Equal(3, camps[0].Band.Count);
         Assert.Equal(Biome.Grassland, sim.Map.BiomeAt(camps[0].X, camps[0].Z));
     }
+
+    [Fact]
+    public void Survival_has_no_warlord_since_its_waves_are_the_hunters_there()
+    {
+        // In Survival the warlord's first hunt (10 minutes) fell on the only player during the first boss wave, and
+        // every playtest run fell to the two together.
+        var sim = new Simulation(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize);
+        sim.Survival = 0;
+        sim.PlaceStartingBuildings();
+        sim.SpawnStartingUnits(24);
+        sim.SpawnLairs();
+        sim.SpawnCities();
+        Assert.DoesNotContain(sim.Monsters.Lairs, l => l.Monster.Lair!.Warlord != null);
+        Assert.False(sim.Monsters.AnyWarlord);
+    }
 }

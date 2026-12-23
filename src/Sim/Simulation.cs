@@ -471,7 +471,7 @@ public sealed class Simulation
             Monsters.PlaceBarrows();
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
-            Monsters.PlaceWarlords();
+            if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
             Quests.Place(); // last, so everything else is where it would be without quests
         }
         return towns;

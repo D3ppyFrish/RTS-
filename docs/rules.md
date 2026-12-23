@@ -2146,8 +2146,8 @@ areas, and Orcs who beat a wolf keep it.
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
-  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map
-  (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
+  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
+  Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
   one rival and hunts them, and he learns from every fight. He has 1,100 hit points, a cleaving blow of 26 every 1.4
   seconds that hits whoever stands within 1.5 of his target, armour, and stings morale (`fear`). He bears the
   **War-crown** (a relic: +50 hit points, +6 damage).
@@ -5090,9 +5090,12 @@ waves of the wild until it falls. Off unless the start screen's **Survival: hold
 the state hash and is kept in replays and saved games ("survival P" in the log). It is not offered for network matches.
 
 - **Alone**: only the survivor's start gets a town hall and units; the other starts stay empty, and there are no
-  computer rivals. The lairs, herds, city-states and the rest of the map are as usual.
-- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a stone giant (a
-  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a cave wyrm (a boss).
+  computer rivals. The lairs, herds, city-states and the rest of the map are as usual, but for the warlord: there is no
+  war camp in Survival, since the waves are the hunters there (his first hunt fell on the one player during the first
+  boss wave).
+- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
+  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
+  armoured against everything but crushing blows).
   After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
   the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
 - **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
