@@ -217,6 +217,21 @@ public enum GameEventKind : byte
     /// (0 while they are still being raised).
     /// </summary>
     DeadRaised,
+    /// <summary>
+    /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
+    /// giver, <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestTaken,
+    /// <summary>
+    /// The player finished a quest and has its reward. (x, y, z) is the giver, <see cref="GameEvent.Subject"/> the unit
+    /// that brought a relic back (0 for none), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestDone,
+    /// <summary>
+    /// A quest the player took is gone: another finished it, or it can no longer be done. (x, y, z) is the goal,
+    /// <see cref="GameEvent.Subject"/> the player who ended it (-1 for nobody), <see cref="GameEvent.Def"/> the quest's index.
+    /// </summary>
+    QuestLost,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -409,6 +424,18 @@ public sealed partial class EventLog
     /// <summary>The lost band waits for the player to have room for it.</summary>
     internal void BandNeedsRoom(int player, World.LostBand band) =>
         Add(player, GameEventKind.BandNeedsRoom, band.X, band.Y, band.Z, 0, band.Index);
+
+    /// <summary>The player took the quest.</summary>
+    internal void QuestTaken(int player, World.Quest q) =>
+        Add(player, GameEventKind.QuestTaken, q.X, q.Y, q.Z, 0, q.Index);
+
+    /// <summary>The player finished the quest (the unit, an id or 0, brought its relic back).</summary>
+    internal void QuestDone(int player, World.Quest q, int unitId) =>
+        Add(player, GameEventKind.QuestDone, q.X, q.Y, q.Z, unitId, q.Index);
+
+    /// <summary>The quest the player took is gone; <paramref name="by"/> ended it (-1 for nobody).</summary>
+    internal void QuestLost(int player, World.Quest q, int by) =>
+        Add(player, GameEventKind.QuestLost, q.GoalX, q.GoalY, q.GoalZ, by, q.Index);
 
     /// <summary>The player cleared the lair.</summary>
     internal void LairCleared(int player, Units.Lair lair) =>
