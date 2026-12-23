@@ -112,6 +112,14 @@ public sealed class Army
     /// </summary>
     public bool Keep { get; internal set; }
     internal readonly List<ArmyKind> Kinds = new();
+    /// <summary>
+    /// Trains counters (see <c>ArmySystem.Counter.cs</c>, <see cref="ArmyCounterCommand"/>): its losses are trained again as
+    /// the kind that best beats the enemies its player has seen, rather than in kind. Off unless the player turns it on.
+    /// </summary>
+    public bool Counters { get; internal set; }
+    /// <summary>The kind (unit definition index) it last trained as a counter, or -1; and the enemy role it was against.</summary>
+    public int CounterDef { get; internal set; } = -1;
+    public UnitRole CounterFoe { get; internal set; }
 
     /// <summary>
     /// What a kept army is kept at: how many soldiers of each kind (unit definition index), in ascending order of kind.
@@ -476,6 +484,7 @@ public sealed partial class ArmySystem
     {
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
+        StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         long tick = _sim.Tick;
         for (int k = 0; k < _armies.Count; k++)
         {
@@ -1240,11 +1249,12 @@ public sealed partial class ArmySystem
             Mix(a.Host); Mix((int)a.Joint); Mix(a.SideX); Mix(a.SideZ); Mix(a.HelpFor);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
-            Mix(a.Keep ? 1 : 0);
+            Mix(a.Keep ? 1 : 0); Mix(a.Counters ? 1 : 0); Mix(a.CounterDef); Mix((int)a.CounterFoe);
             Mix(a.Kinds.Count);
             foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
         }
         MixHosts(Mix);
+        MixSightings(Mix);
         return h;
     }
 }

@@ -569,6 +569,12 @@ public sealed record ArmySiegeCommand(int PlayerId, int Army, bool On) : Command
 public sealed record ArmyTacticsCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
 
 /// <summary>
+/// Turns training counters on or off for the player's army (see <see cref="Units.ArmySystem"/>, ArmySystem.Counter.cs): on,
+/// it is kept up to strength and its losses are trained again as the kind that best beats the enemies the player has seen.
+/// </summary>
+public sealed record ArmyCounterCommand(int PlayerId, int Army, bool On) : Command(PlayerId);
+
+/// <summary>
 /// Joins the player's armies into one host that fights as one (see <see cref="Units.ArmySystem"/>, ArmySystem.Joint.cs): with
 /// two or more, they agree on a target, wait on their sides and strike together, and send help to one of them that is losing.
 /// With one army, it leaves its host and fights alone.
