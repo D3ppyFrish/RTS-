@@ -1176,3 +1176,15 @@ public sealed record ShipGoodsCommand(int PlayerId, int[] Units, int Dock) : Uni
     public bool Equals(ShipGoodsCommand? other) => base.Equals(other) && Dock == other!.Dock;
     public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Dock);
 }
+
+/// <summary>
+/// Names the player's leader (see <see cref="LeaderSystem"/>): an index into <see cref="Content.ContentDb.Leaders"/>, or -1 for
+/// none. A computer player gives it once, as it starts.
+/// </summary>
+public sealed record LeaderCommand(int PlayerId, int Leader) : Command(PlayerId);
+
+/// <summary>
+/// The player's leader says one of its lines (an index into <see cref="Content.LeaderDef.Lines"/>) to every other player in the
+/// match, as an alert (see <see cref="LeaderSystem"/>).
+/// </summary>
+public sealed record LeaderSaysCommand(int PlayerId, int Line) : Command(PlayerId);

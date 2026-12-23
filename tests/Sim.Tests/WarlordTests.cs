@@ -49,7 +49,7 @@ public class WarlordTests
         Assert.Equal(1, lair.Pack);
         Assert.Equal("war_camp", lair.Totem!.Id);
         var war = lair.Warlord!;
-        Assert.Equal((600 * Tps, 150 * Tps, 30 * Tps, 6, 3, 15), (war.FirstTicks, war.RestTicks, war.MusterTicks, war.Band, war.Grow, war.Most));
+        Assert.Equal((1200 * Tps, 150 * Tps, 30 * Tps, 6, 3, 15), (war.FirstTicks, war.RestTicks, war.MusterTicks, war.Band, war.Grow, war.Most));
         Assert.Equal((30, 3, 300 * Tps, 35, 10, 50), (war.Flee, war.Escapes, war.GiveUpTicks, war.Prepared, war.Hardened, war.Bounty));
         Assert.Same(db.Relic("warlord_crown"), war.Relic);
         Assert.Equal(new[] { "marauder", "marauder_shield", "marauder_pike", "marauder_bow" }, new[] { war.Axe.Id, war.Shield.Id, war.Pike.Id, war.Bow.Id });
@@ -88,7 +88,7 @@ public class WarlordTests
         var lair = sim.Monsters.Place(sim.Content.Unit("warlord"), 150, 48)!;
         int lord = Warlord(lair);
         Assert.Same(sim.Content.Relic("warlord_crown"), sim.RelicOf(Index(sim, lord)));
-        Assert.Equal(1100 + 50, sim.Units.Hp[Index(sim, lord)]);
+        Assert.Equal(800 + 50, sim.Units.Hp[Index(sim, lord)]);
         Assert.Equal(3, lair.Band.Count);
         Assert.NotNull(MonsterSystem.ChiefOf(lair));
         Assert.Equal(WarlordState.Mustering, lair.Warlord);
@@ -96,7 +96,7 @@ public class WarlordTests
         sim.Run(300 * Tps);
         Assert.Equal(6, lair.Band.Count); // mustered up to his first warband, no more
         Assert.Equal(WarlordState.Mustering, lair.Warlord);
-        RunUntil(sim, () => lair.Warlord == WarlordState.Hunting, 310 * Tps, "the warlord sets out");
+        RunUntil(sim, () => lair.Warlord == WarlordState.Hunting, (1200 - 300 + 10) * Tps, "the warlord sets out");
         Assert.Equal(Settlers, lair.Rival);
         var taunt = Assert.Single(sim.Events.All, ev => ev.Kind == GameEventKind.WarlordTaunt);
         Assert.Equal((Settlers, lair.Id, (int)WarlordMoment.Hunt), (taunt.Player, taunt.Subject, taunt.Detail / 100));
@@ -271,5 +271,20 @@ public class WarlordTests
         Assert.Single(camps[0].Pack);
         Assert.Equal(3, camps[0].Band.Count);
         Assert.Equal(Biome.Grassland, sim.Map.BiomeAt(camps[0].X, camps[0].Z));
+    }
+
+    [Fact]
+    public void Survival_has_no_warlord_since_its_waves_are_the_hunters_there()
+    {
+        // In Survival the warlord's first hunt (10 minutes) fell on the only player during the first boss wave, and
+        // every playtest run fell to the two together.
+        var sim = new Simulation(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize);
+        sim.Survival = 0;
+        sim.PlaceStartingBuildings();
+        sim.SpawnStartingUnits(24);
+        sim.SpawnLairs();
+        sim.SpawnCities();
+        Assert.DoesNotContain(sim.Monsters.Lairs, l => l.Monster.Lair!.Warlord != null);
+        Assert.False(sim.Monsters.AnyWarlord);
     }
 }

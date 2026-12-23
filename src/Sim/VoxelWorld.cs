@@ -266,8 +266,13 @@ public sealed class VoxelWorld
         for (int i = 0; i < _chunks.Length; i++)
         {
             var chunk = _chunks[i];
-            if (chunk is null) { h = (h ^ 0xFF) * 1099511628211UL; continue; }
-            foreach (var b in chunk) h = (h ^ (byte)b) * 1099511628211UL;
+            // A chunk whose blocks have all been cleared (a glade cut, say) hashes as one never filled, as it is
+            // after the map is saved and loaded again.
+            ulong c = h;
+            bool any = false;
+            if (chunk is not null)
+                foreach (var b in chunk) { c = (c ^ (byte)b) * 1099511628211UL; any |= b != BlockType.Air; }
+            h = any ? c : (h ^ 0xFF) * 1099511628211UL;
         }
         return h;
     }

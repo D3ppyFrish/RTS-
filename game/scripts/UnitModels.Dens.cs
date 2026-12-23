@@ -139,6 +139,17 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Harpies: round their eyrie on its crag, rocks split off it, white droppings streaked down them, cracked bones and
+        // what they dropped from a height: a torn sack, an ingot, a worker's spade.
+        "harpy" => new Builder()
+            .Box(-19, 0, -18, -13, 6, -13, Rock).Box(-18, 7, -17, -14, 7, -14, DarkRock)            // split rocks
+            .Box(-17, 4, -13, -16, 6, -13, Bone)                                                     // white streaks
+            .Box(13, 0, 12, 18, 4, 17, Rock).Box(14, 5, 13, 17, 5, 16, DarkRock).Box(15, 2, 17, 16, 4, 17, Bone)
+            .Box(-18, 0, 10, -15, 2, 14, DarkRock)
+            .Box(12, 0, -14, 14, 1, -12, Bone).Box(16, 0, -18, 18, 0, -18, Bone)                     // cracked bones
+            .Box(-4, 0, 15, 0, 1, 18, Leather).Box(2, 0, 16, 4, 0, 17, Iron)                         // a torn sack, an ingot
+            .Box(6, 0, 15, 6, 0, 19, Wood).Box(5, 0, 19, 7, 0, 20, Iron)                             // a spade
+            .Box(-11, 0, -18, -9, 0, -17, HarpyFeather).Box(9, 0, 9, 10, 0, 11, HarpyFeather),       // dropped feathers
         // Gnolls: round their war totem, a ring of hide lean-tos, a fire pit of cracked bones and stolen sacks heaped up.
         "gnoll" => new Builder()
             .Box(-19, 0, -18, -13, 5, -13, Hide).Box(-18, 6, -17, -14, 6, -14, Leather)                // lean-tos of hide

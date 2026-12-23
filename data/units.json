@@ -810,6 +810,25 @@
     "description": "A corpse off an old battlefield, raised by a necromancer: grey flesh and bare bone in the rags and rusted gear it died in, shambling on whatever town he sends it at. Slow and weak alone, but never tired and never afraid, and they come in numbers wherever much blood was spilled. They do not bleed. Kill the necromancer and they all fall.",
     "speed": 4, "hp": 70, "model": "risen_dead", "damage": 7, "attackTime": 1.5, "range": 1.5, "sight": 9,
     "attack": "slash", "bleeds": false, "undead": true },
+
+  // Harpies: the first flyers (see "flies"; UnitMovement.Flight.cs). An eyrie of three on the highest ground of the hills
+  // ("perch"), round a nest of sticks and bones that takes in a new harpy every "grow" seconds while it stands. They fly
+  // "height" blocks over the ground, over walls, water and cliffs, out of reach of anyone fighting on foot, and dive to
+  // strike, staying down "low" tenths of a second after each blow. They go for workers, carts and stragglers before
+  // soldiers in company; a harpy that strikes a worker or cart carrying goods snatches them ("snatch") and flies them home.
+  // From the twelfth minute an eyrie more than three strong sends three on a raid of the nearest storage every four
+  // minutes, over the walls (see "raid" on a lair). First guesses for playtesting.
+  { "id": "harpy", "name": "Harpy", "role": "monster",
+    "description": "A shrieking bird-woman with storm-grey wings and hooked talons, nesting in eyries on the highest hilltops. Harpies fly over walls and water, out of reach of swords and spears: only archers, towers and spells reach them up there. They dive on workers and stragglers, rake them and climb away, and snatch whatever a worker carries to hoard at the eyrie. From the twelfth minute they raid the nearest storehouse over the walls. Shoot down a laden harpy to get its load back; knock the nest down to clear the eyrie.",
+    "speed": 6, "hp": 70, "model": "harpy", "damage": 9, "attackTime": 2.2, "range": 1.5, "sight": 14,
+    "attack": "slash", "body": "beast", "armor": { "body": 1 },
+    "flies": { "height": 6, "low": 15, "snatch": true },
+    "lair": { "lore": "The nest of sticks and bones tumbles off the crag and the last of the harpies wheels away shrieking over the hills. Wedged among the bones is everything they snatched: sacks torn open, ingots, gold, a worker's tools, all of it dropped from a height. Caught in the sticks is a long storm-grey pinion, still crackling faintly.",
+      "pack": 3, "guard": 14, "leash": 24, "reward": { "food": 60, "iron": 40, "gold": 60 }, "biome": "hills", "count": 2, "totem": "harpy_eyrie",
+      "grow": 45, "growTo": 6, "perch": true,
+      "raid": { "first": 720, "every": 240, "party": 3, "range": 180, "carry": 20, "give": 150 },
+      "prizes": { "orcs": { "relic": "storm_pinion" }, "settlers": { "relic": "storm_pinion" } } } },
+
   // The warlord: a named raider chief in a war camp out in the grassland, one on every map. He musters a warband at the
   // camp ("band" recruits, one every "muster" seconds while the camp stands), and from the "first" second on hunts a rival
   // player with it: the player whose storage is nearest his camp at first, after that whoever beat him last. Hurt to "flee"
@@ -821,12 +840,12 @@
   // is the troops his warband is ready for.
   { "id": "warlord", "name": "Warlord", "role": "monster",
     "description": "A raider chief in black iron and a red cloak, with a horned helm, a great cleaver and a war banner on his back, who keeps a war camp out in the grassland. He gathers a warband, picks a rival and hunts them. Beat him and he runs for his camp, and comes back with more raiders trained against whatever beat him. Catch him before he gets home, or knock his camp down so he has nowhere to run, and kill him for a bounty that grows each time he got away.",
-    "speed": 5.5, "hp": 1100, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
+    "speed": 5.5, "hp": 800, "model": "warlord", "damage": 26, "attackTime": 1.4, "range": 1.75, "sight": 13, "splash": 1.5,
     "attack": "slash", "armor": { "head": 3, "torso": 4, "arms": 2, "legs": 2 }, "fear": 6,
     "lair": { "lore": "The warlord goes down at last, and his banner with him. His war camp is a ring of hide tents round a fire, and in the biggest of them is everything his warband took: coin, iron, and the trophies of every fight he ran from. His war-crown rolls in the dust where he fell.",
       "pack": 1, "guard": 12, "leash": 18, "reward": { "gold": 300, "iron": 120, "food": 150 }, "biome": "grassland", "count": 1,
       "totem": "war_camp",
-      "warlord": { "first": 600, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
+      "warlord": { "first": 1200, "rest": 150, "muster": 30, "band": 6, "grow": 3, "most": 15, "flee": 30, "escapes": 3,
         "give": 300, "prepared": 35, "hardened": 10, "bounty": 50, "relic": "warlord_crown",
         "recruits": { "axe": "marauder", "shield": "marauder_shield", "pike": "marauder_pike", "bow": "marauder_bow" },
         "chiefs": [

@@ -306,6 +306,14 @@ public sealed class UnitDef
     /// </summary>
     public GoreDef? Gore { get; init; }
     /// <summary>
+    /// Flight (<c>"flies"</c>, the harpies; see <c>UnitMovement.Flight.cs</c>): it flies straight wherever it goes, over
+    /// walls, water and cliffs, <see cref="FlightDef.Height"/> blocks over the ground, out of reach of blows struck
+    /// hand to hand, and comes down to strike, staying low <see cref="FlightDef.LowTicks"/> after. Null for every other unit.
+    /// </summary>
+    public FlightDef? Flight { get; init; }
+    /// <summary>True if the unit flies (see <see cref="Flight"/>).</summary>
+    public bool Flies => Flight != null;
+    /// <summary>
     /// A powder keg it carries (<c>"keg"</c>, the goblins' gadget; see <c>CombatSystem.Kegs.cs</c>): its first blow at a
     /// building lights it, and it blows up there and dies with it. Null for every other unit.
     /// </summary>
@@ -528,6 +536,20 @@ public sealed class BewitchDef
     public int Ticks { get; init; } = 3 * Simulation.TicksPerSecond;
 }
 
+/// <summary>Flight (<c>"flies"</c> on a unit): how high it flies and how long it stays low after a blow.</summary>
+public sealed class FlightDef
+{
+    /// <summary>Blocks over the highest ground under it and ahead that it flies at (<c>"height"</c>).</summary>
+    public int Height { get; init; } = 6;
+    /// <summary>Ticks it stays down after striking a blow before it climbs again (<c>"low"</c> in the data, tenths of a second).</summary>
+    public int LowTicks { get; init; } = 3 * Simulation.TicksPerSecond / 2;
+    /// <summary>
+    /// True if it snatches what a worker it strikes carries (<c>"snatch"</c>) and flies it home to its lair's hoard,
+    /// as a raider does (see <c>MonsterSystem.Raids.cs</c>).
+    /// </summary>
+    public bool Snatch { get; init; }
+}
+
 /// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>
 public sealed class GoreDef
 {
@@ -633,6 +655,11 @@ public sealed class LairDef
     /// over the <see cref="Biome"/>, which they fall back to on a map with no hill caves. <c>cave</c> in the data.
     /// </summary>
     public bool Cave { get; init; }
+    /// <summary>
+    /// True if its den is put on high ground (<c>perch</c> in the data, the harpies' eyries): of the columns of its
+    /// biome that would do, only one at least as high as the ground for <see cref="MonsterSystem.PerchRadius"/> round it.
+    /// </summary>
+    public bool Perch { get; init; }
     /// <summary>
     /// A totem the wild side raises at each lair spread across the map (see <see cref="MonsterSystem"/>): at the back
     /// of a hill cave's chamber, else beside the den. The lair is cleared, and its reward paid, only when the totem is

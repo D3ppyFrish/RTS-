@@ -104,7 +104,8 @@ public sealed partial class AiPlayer
 
     /// <summary>Hard: the share (percent) of its soldiers at home that a wave leaves behind, by how it plays its faction and how many rivals are left.</summary>
     private int HomeGuardPercent(Simulation sim) =>
-        (Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent) + (RivalsInPlay(sim) >= 2 ? FreeForAllGuardPercent : 0);
+        (Style(sim) == AiStyle.Balanced ? KeepGuardPercent : HardGuardPercent) + (RivalsInPlay(sim) >= 2 ? FreeForAllGuardPercent : 0)
+        + GuardShift; // its leader's temperament (AiPlayer.Leader.cs)
 
     /// <summary>How many rivals (players not at peace with it) are still in the match.</summary>
     public int RivalsInPlay(Simulation sim)
@@ -131,7 +132,7 @@ public sealed partial class AiPlayer
     {
         if (_ringPlanned) return;
         _ringPlanned = true;
-        if (Style(sim) != AiStyle.Balanced) return;
+        if (!WallsTown(sim)) return; // a builder walls its town whatever its faction (AiPlayer.Leader.cs)
         int x0 = hall.X - KeepGap, z0 = hall.Z - KeepGap, x1 = hall.MaxX + KeepGap, z1 = hall.MaxZ + KeepYard;
         var w = sim.World;
         if (x0 < 2 || z0 < 2 || x1 > w.SizeX - 3 || z1 > w.SizeZ - 3) return;

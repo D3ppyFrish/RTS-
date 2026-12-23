@@ -99,8 +99,12 @@ public sealed class Simulation
     public Sandbox.SandboxSystem Sandbox { get; }
     /// <summary>What players should hear about: attacks, buildings finished, research, training, town halls lost.</summary>
     public EventLog Events { get; }
+    /// <summary>Who leads each player, and what their leaders say (see <see cref="LeaderSystem"/>).</summary>
+    public LeaderSystem Leaders { get; }
     /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
     public MatchStats Stats { get; }
+    /// <summary>Battle reports: what each battle came to for each player in it (read-only; see <see cref="BattleReports"/>).</summary>
+    public BattleReports Battles { get; }
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
@@ -170,7 +174,9 @@ public sealed class Simulation
         Fire = new FireSystem(this);
         Lightning = new LightningSystem(this);
         Events = new EventLog(this);
+        Leaders = new LeaderSystem(this);
         Stats = new MatchStats(this);
+        Battles = new BattleReports(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
         _movement = new UnitMovement(this);
@@ -468,7 +474,7 @@ public sealed class Simulation
             Monsters.PlaceBarrows();
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
-            Monsters.PlaceWarlords();
+            if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
             Quests.Place(); // last, so everything else is where it would be without quests
         }
         return towns;
@@ -624,6 +630,7 @@ public sealed class Simulation
         Lap(24);
         Events.Step();
         Stats.Step(); // reads only (issue #388)
+        Battles.Step(); // reads only (BattleReports.cs)
         Lap(25);
         Tick++;
         if (_recording != null) _recording.Ticks = Tick;
@@ -718,6 +725,8 @@ public sealed class Simulation
             case ArmyCounterCommand acc: Armies.Apply(acc); break;
             case ArmyHostCommand ah: Armies.Apply(ah); break;
             case ArmyPlanCommand apl: Armies.Apply(apl); break;
+            case LeaderCommand ld: Leaders.Apply(ld); break;
+            case LeaderSaysCommand ls: Leaders.Apply(ls); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;

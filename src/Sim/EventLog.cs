@@ -261,6 +261,18 @@ public enum GameEventKind : byte
     /// (<see cref="Units.WarlordMoment"/>) times 100 plus the line; <see cref="Units.MonsterSystem.TauntText"/> words it.
     /// </summary>
     WarlordTaunt,
+    /// <summary>
+    /// A battle the player fought in is over and they have its report (see <see cref="BattleReports"/>). (x, y, z) is the
+    /// middle of its ground, <see cref="GameEvent.Subject"/> the report's number, <see cref="GameEvent.Def"/> how it went
+    /// (<see cref="BattleOutcome"/>) and <see cref="GameEvent.Detail"/> the player's own units lost.
+    /// </summary>
+    BattleReported,
+    /// <summary>
+    /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
+    /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
+    /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
+    /// </summary>
+    LeaderSays,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -343,12 +355,22 @@ public sealed partial class EventLog
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
     }
 
+    /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
+    internal void LeaderSays(int player, int speaker, int leader, int line)
+    {
+        var hall = _sim.Economy.TownHall(speaker);
+        Add(player, GameEventKind.LeaderSays, hall != null ? hall.X : 0, hall != null ? hall.Y : 0, hall != null ? hall.Z : 0, speaker, leader, line);
+    }
+
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>
     internal void HeroLevelled(int i, int level)
     {
         var u = _sim.Units;
         Add(u.Owner[i], GameEventKind.HeroLevelled, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i], level);
     }
+
+    internal void BattleReported(BattleReport r) =>
+        Add(r.Player, GameEventKind.BattleReported, r.X, r.Y, r.Z, r.Number, (int)r.Outcome, r.LostCount);
 
     internal void UnitPromoted(int i, int rank)
     {

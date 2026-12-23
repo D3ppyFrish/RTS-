@@ -19,14 +19,14 @@ public class SaveGameTests
         var log = CommandLog.UsualStart(42, 128, 64, 128, fog: true, players: 3);
         log.Ticks = 600;
         log.You = 1;
-        log.Computers.Add((0, AiLevel.Hard));
-        log.Computers.Add((2, AiLevel.Easy));
+        log.Computers.Add((0, AiLevel.Hard, "vessa"));
+        log.Computers.Add((2, AiLevel.Easy, null));
         log.StateHash = 0xDEADBEEF01234567UL;
         log.Add(10, new ResearchCommand(1, "farming"));
 
         var read = CommandLog.Parse(log.ToString());
         Assert.Equal(1, read.You);
-        Assert.Equal(new[] { (0, AiLevel.Hard), (2, AiLevel.Easy) }, read.Computers);
+        Assert.Equal(new (int, AiLevel, string?)[] { (0, AiLevel.Hard, "vessa"), (2, AiLevel.Easy, null) }, read.Computers);
         Assert.Equal(0xDEADBEEF01234567UL, read.StateHash);
         Assert.Equal(600, read.Ticks);
         Assert.Equal(3, read.Players);

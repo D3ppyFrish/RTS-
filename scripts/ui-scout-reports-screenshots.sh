@@ -25,7 +25,10 @@ clickui explore
 ticks 2
 wait 2
 print
-ticks 2400
+ticks 800
+wait 2
+print
+ticks 1600
 wait 4
 print
 shot $OUT/ui-scout-reports.png
@@ -39,8 +42,11 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
   godot --path game --rendering-driver opengl3 -- --seed=1234 --focus=260,416 --battle=8 --fog --input="$STEPS" 2>&1 | grep -E "^(UI|Saved|Screenshot)" | tee "$LOG"
 
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 3 ] || fail "expected 3 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" exploring)" -ge 1 ] || fail "nobody is exploring: ${UI[0]}"
-[[ "$(field "${UI[1]}" alert_kinds)" == *Sighted* ]] || fail "no scout report among the alerts: ${UI[1]}"
+# A report shows for a while and then goes: one among the alerts at either look will do (which lairs the scouts come
+# upon first, and when, changes as the wilds do).
+[[ "$(field "${UI[1]}" alert_kinds)" == *Sighted* || "$(field "${UI[2]}" alert_kinds)" == *Sighted* ]] ||
+  fail "no scout report among the alerts: ${UI[1]} ${UI[2]}"
 [ "$(grep -c '^Saved screenshot' "$LOG")" -eq 2 ] || fail "missing screenshots"
 echo "UI scout reports screenshot test OK: $OUT"

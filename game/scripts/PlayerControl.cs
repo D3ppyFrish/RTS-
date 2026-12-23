@@ -2239,6 +2239,9 @@ public partial class PlayerControl : Node
     private IEnumerable<Rts.Sim.Units.Lair> Necromancers() => _sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Necro != null && !l.Cleared);
 
     // The bandit hideouts not yet cleared (MonsterSystem.Bandits.cs).
+    /// <summary>The units alive that fly (the harpies), by index.</summary>
+    private IEnumerable<int> Flyers() => Enumerable.Range(0, _sim.Units.Count).Where(i => _sim.Content.Units[_sim.Units.Def[i]].Flies);
+
     private IEnumerable<Rts.Sim.Units.Lair> Hideouts() => _sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Waylay != null && !l.Cleared);
 
     /// <summary>Monsters of the lairs that hunt by night (the werewolves) going after someone now.</summary>
@@ -4804,6 +4807,7 @@ public partial class PlayerControl : Node
                $"necromancers={Necromancers().Count()} necro_state={Necromancers().Select(l => l.Necro.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} raisings={_sim.Monsters.Lairs.Sum(l => l.Raisings)} necro_raised={_sim.Monsters.Lairs.Sum(l => l.Raised)} risen={_sim.Monsters.Lairs.Sum(l => l.Risen.Count)} risen_marching={_sim.Monsters.Lairs.Sum(l => l.Marching.Count)} necros_slain={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Necro != null && l.Cleared)} " +
                $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
                $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +
+               $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
                $"saboteurs={OwnSaboteurs().Count} sabotaging={Jobs(UnitJob.Sabotage)} sabotages={_sim.Economy.Sabotages} goods_spoiled={_sim.Economy.GoodsSpoiled} stalled={_sim.Buildings.All.Count(b => _sim.Economy.Stalled(b))} " +

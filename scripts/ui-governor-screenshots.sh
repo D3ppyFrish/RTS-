@@ -94,7 +94,10 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 # The town guard is not in the army any more: F2 selects none of it, and its own button selects it all (#318).
 guard="$(field "${UI[3]}" defenders)"
 [ "$guard" -eq "$(field "${UI[3]}" town_guard)" ] || fail "the town guard is not counted as the town's defenders: ${UI[3]}"
-[ "$guard" -ge 2 ] && [ "$(field "${UI[4]}" selected)" -eq "$(field "${UI[4]}" army)" ] && [ "$(field "${UI[4]}" defenders)" -eq "$guard" ] \
+# The hall goes on training soldiers, so one can join the army between F2 and the look: the selection is then one
+# short of the army (none at all when the governor took every soldier), never the guard's size.
+sel="$(field "${UI[4]}" selected)"
+[ "$guard" -ge 2 ] && [ "$sel" -le "$(field "${UI[4]}" army)" ] && [ "$(field "${UI[4]}" defenders)" -eq "$guard" ] \
   || fail "F2 still selects the town guard: ${UI[4]}"
 [ "$(field "${UI[5]}" selected)" -eq "$guard" ] || fail "the Town guard button did not select the town guard: ${UI[5]}"
 [ "$(field "${UI[6]}" governor)" = none ] || fail "Shift+U did not step the governor to off: ${UI[6]}"

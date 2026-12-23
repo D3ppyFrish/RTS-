@@ -2092,6 +2092,33 @@ areas, and Orcs who beat a wolf keep it.
   caravans (see Armies) answers an ambush, and Clear the lairs finds the hideout once its den is known. A hideout placed in
   test mode takes in the bandits it needs and lays an ambush as soon as a caravan or cart is on the move. Orcs beat bandits
   as they beat any monster, and keep them. All numbers are first guesses for playtesting.
+- **Harpies fly over the walls** (`HarpyTests`; `harpy` in `data/units.json`, `flies` on a unit, `UnitDef.Flight`/`FlightDef`,
+  `perch` in its lair, `harpy_eyrie` in `data/buildings.json`, `UnitMovement.Flight.cs`, `CombatSystem.Flight.cs`,
+  `MonsterSystem.Flyers.cs`): the first flyers. Two **harpy eyries** for each 512 by 512 blocks of map stand in the hills,
+  each climbed to the highest ground within 6 columns of where it was dealt (`MonsterSystem.Perch`), a ring of planks round
+  a nest on a stone footing. Three **harpies** keep one: winged women in slate feathers with yellow talons, 70 hit points,
+  speed 6, slashing blows of 9 every 2.2 seconds, sight 14; the eyrie hatches another every 45 seconds while it stands, up
+  to six, so only **knocking the eyrie down** clears it.
+  - **Flight** (`flies` with `height`, `low`, `snatch`): a flyer takes no path. It flies straight at where it is going, 6
+    blocks over the highest ground under it and up to 6 columns ahead, so walls, cliffs, rivers and the sea are nothing to
+    it; it does not fall, and rising ground lifts it at once. It climbs a level every 3 ticks (back up in about a second) and
+    drops a level a tick. With nothing to do it lands where it is.
+  - **Out of reach in the air**: while a flyer is more than 3 levels over the ground (`Aloft`) no one fighting on foot can
+    strike it; only shots (archers, towers, mages, siege engines) reach it. To strike, it **dives** at its foe, strikes from
+    beside it, and **stays down** for 1.5 seconds after each blow (`low`, `UnitStore.Low`), which is when spearmen and
+    swordsmen get their blows in; then it climbs away again.
+  - **Picking off the weak** (`CombatSystem.PreyWeight`): harpies go for workers, carts, herds and stragglers before
+    soldiers; a soldier with another of its side within 4 columns counts as 4 times as far off.
+  - **Snatching**: a harpy out on a raid with nothing in its talons that strikes a worker or cart carrying goods takes up
+    to 20 of them (`MonsterSystem.Snatch`), joins the raid if it was not on one, and flies them straight home to the hoard.
+  - **Raids** (`raid` in its lair, as the gnolls'): from minute 12, every 4 minutes, three harpies fly at the storage of
+    any player within 180 columns of the eyrie, straight over any wall round it and over anyone in the way (raiding
+    harpies are after the goods, not a fight: `MonsterSystem.GoRaid`), and carry off 20 goods each. The owner is warned
+    ("3 harpies from an eyrie are flying at your town"). A laden harpy killed on the way pays its load into its killer's
+    storage. An eyrie placed in test mode hatches up to raiding strength at once and sends its first raid within 5 seconds.
+  **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
+  **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
+  ground. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -2146,9 +2173,9 @@ areas, and Orcs who beat a wolf keep it.
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
-  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map
-  (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
-  one rival and hunts them, and he learns from every fight. He has 1,100 hit points, a cleaving blow of 26 every 1.4
+  `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
+  Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
+  one rival and hunts them, and he learns from every fight. He has 800 hit points, a cleaving blow of 26 every 1.4
   seconds that hits whoever stands within 1.5 of his target, armour, and stings morale (`fear`). He bears the
   **War-crown** (a relic: +50 hit points, +6 damage).
   - **His name and temper** come from the data (`chiefs` in his lair, one picked by where his camp lies): **Skarn
@@ -2160,7 +2187,7 @@ areas, and Orcs who beat a wolf keep it.
   - **He musters a warband at his camp** (`Mustering`): marauders, shield-bearers, pikemen and bowmen, one joining every
     30 seconds up to 6 (3 more for each time he got away, at most 15). They guard the camp with him and march with him.
     He and they heal 2% a second at the camp.
-  - **From the tenth minute he hunts** (`Hunting`, `"first": 600`): the rival owning the storage nearest his camp at
+  - **From the twentieth minute he hunts** (`Hunting`, `"first": 1200`): the rival owning the storage nearest his camp at
     first, after a getaway whoever beat him. He chases his prey with the warband round him, giving up after five
     minutes and going home to muster again for two and a half (`"rest": 150`).
   - **Beaten, he runs** (`Fleeing`): brought to 30% of his hit points while his camp stands and he has got away fewer
@@ -4843,6 +4870,35 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   Before issue #2 Normal (then called Hard) was told where the enemy starts and beat Classic in 15:
   finding the enemy itself costs it and Easy some of that, and Classic still sees through the fog.
 
+**Leaders** (`src/Sim/AI/AiPlayer.Leader.cs`, `data/leaders.json`, `src/Sim/LeaderSystem.cs`). Every computer
+player but Classic is led by a named leader with a temperament, picked on the start screen or dealt by chance (no two
+neighbours alike, and drawing on none of the match's random numbers). The temperament changes how it plays at its
+level, not how well:
+
+- **Raider** (Vessa Quickbrand, Korrak Ashmane): its first wave sets off at 4 minutes instead of 5, waves go 4 soldiers
+  smaller, Hard's attacks at 135% of the enemy's seen strength instead of 150% (and with 10 soldiers, not 12), a 5% smaller
+  home guard, and Hard's first foray at 6 minutes instead of 10, again every minute.
+- **Builder** (Old Maudrin, Talia Greywall): a wall round the town whatever the faction's style (so the Orcs wall up too),
+  a 5% bigger home guard, its first wave at 5 and a half minutes and Hard's forays later (12 minutes), and its armies
+  holding the line.
+- **Schemer** (Sel Varrow, Ilsabet Thorne): waits for an opening, a rival with at least half its seen strength seen away
+  from home (beyond 48 columns of the town hall it means to hit) in the last minute and at most 30% near it: then it goes
+  with 4 fewer, at 120%
+  (and from Easy up even at half the strength), otherwise it waits for 175% and 4 more. Its joint attacks split
+  smaller waves into a feint and the main blow. Its patience runs out: once it has held back for 3 minutes a wave its
+  level would send, it goes as a steady leader would until that wave sets out (`OutOfPatience`, `PatienceTicks`).
+- **Steady** (Bram Oakhelm, Ysolde Brightspear): plays as before.
+
+The armies of its joint attacks follow a battle plan (see [Armies](#armies)) chosen by `PlanFor` from the temperament
+(the raider Aggressive, the builder Hold the line, the schemer Cautious with a chase when the enemy breaks) with rules
+for the enemy it has seen put first: archers shot at 50% or more of their strength rushed, cavalry at 30% met with a
+spear wall, area attackers at 20% spread against, and a regroup when the army is the weaker. A leader speaks through
+the alerts of every other player (`LeaderSaysCommand`, `GameEventKind.LeaderSays`, a line a moment from its data:
+greeting, attacking, raiding, beaten, defending, a triumph and losing a town hall), never more than once in 15 seconds,
+and a computer player at most once in 30 but for its greeting. The leader is recorded in the command log as `leader P L`
+and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
+and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
+
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
 line, prints the winner and fails if there is none:
@@ -5090,9 +5146,12 @@ waves of the wild until it falls. Off unless the start screen's **Survival: hold
 the state hash and is kept in replays and saved games ("survival P" in the log). It is not offered for network matches.
 
 - **Alone**: only the survivor's start gets a town hall and units; the other starts stay empty, and there are no
-  computer rivals. The lairs, herds, city-states and the rest of the map are as usual.
-- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a stone giant (a
-  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a cave wyrm (a boss).
+  computer rivals. The lairs, herds, city-states and the rest of the map are as usual, but for the warlord: there is no
+  war camp in Survival, since the waves are the hunters there (his first hunt fell on the one player during the first
+  boss wave).
+- **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
+  boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
+  armoured against everything but crushing blows).
   After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
   the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
 - **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
@@ -5437,6 +5496,38 @@ tree once instead of coming back after every tech (the player decides what, the 
   that cannot start yet (another is being researched, goods are short or it needs other techs), queues it. Queued
   techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
   what it waits for ("Next: Masonry, waiting for 20 stone").
+
+## Battle reports
+
+`src/Sim/BattleReports.cs` (`Simulation.Battles`), like the match statistics, only reads the game: nothing in it changes
+what happens, it is not part of the state hash, and a replay writes the same reports again. Once a second every unit that
+hit or was hit in the last second, and every unit that died, joins the battle whose ground it is on (the box round
+everything already in it, 20 columns wider) or starts a new one. A battle is over 12 seconds after the last blow in it,
+or when the match ends. It is reported only if at least 6 units of two hostile sides fought in it and at least 3 died, so
+skirmishes are left out; game animals and illusions never count. Each player of the match who fought there gets a
+`BattleReport` and a `BattleReported` event (the game lights up its Battles button, see playing.md); the last 30 are kept
+for each player.
+
+- **Who won**: the side holding the field, with units alive on the battle's ground and not running. If both or neither
+  hold it, the side whose losses come to 150% or more of the other's, counted in hit points' worth of units, lost;
+  otherwise it is a draw.
+- **Losses** by unit type on both sides; allies' losses together.
+- **Standouts**: up to 4 of the player's units by the valour they earned there (a point a hit point taken off an enemy,
+  25 a kill, as for veteran ranks), then kills; every hero that fought is among them. With each, its kills, whether it
+  rose a rank and whether it fell. The enemy unit that killed most of the player's (2 or more) is named too, and the one
+  enemy role that dealt at least 40% of the player's losses.
+- **What the armies decided**: for each army of the player's with soldiers in the battle, how it went in (its battle
+  plan, adapting, reading the battle, Counter), how many fought and fell, and, in order and at most 8 each, the plan rules
+  that started acting, falling back on its own judgment and going back in, the tactics it switched on (bracing, spreading
+  out, rushing, keeping away, hunting casters, ganging up) and a new kind it trains as a counter.
+- **Suggestions**, at most 2, most useful first: one enemy role did most of the killing, so turn on Counter for an army
+  of the player's there that does not train counters, or with none, train 3 of a soldier strong against that role at the
+  player's first building that trains one; an army with no plan was beaten and lost half its soldiers, so give it the
+  Cautious plan; an army that does not adapt lost to riders, archers, casters or siege, so turn adapting on; soldiers
+  fought and fell outside any army, so put them in one (text only). `BattleReports.Commands` gives the commands that
+  carry out a suggestion, the same commands as the army panel's and the barracks' buttons.
+
+`BattleReportTests` checks it.
 
 ## Alerts and idle workers
 
