@@ -138,6 +138,7 @@ namespace Rts.Game;
 ///   --autosave=off        no autosave every five minutes of a match
 ///   --sound=on|quiet|off  the volume for this run, not saved (F12 and the Sound button step it in a match; see Sound/Sounds;
 ///                        the Options panel, F11, has a volume slider and the graphics and camera options: GameSettings)
+///   --hints              first-time hints in a scripted run too (they are off there), none counted seen
 ///   --edge-scroll        edge scrolling in a scripted run too (it is off there, so the mouse can't scroll the view)
 ///   --detail[=off]        detailed, animated units near the camera (on unless =off; F7 toggles it in a match;
 ///                         see Detail/DetailedUnits)
@@ -322,6 +323,7 @@ public partial class Main : Node3D
         // and save nothing, so what they show doesn't depend on what a player picked.
         GameSettings.Init(useSaved: _script == null && _screenshotPath == null && !_args.ContainsKey("benchmark"));
         GameSettings.EdgeScrollTest = _args.ContainsKey("edge-scroll");
+        if (_args.ContainsKey("hints")) GameSettings.ForceHints();
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
@@ -876,6 +878,13 @@ public partial class Main : Node3D
             _tutorial = new TutorialPanel { Name = "Tutorial" };
             _match.AddChild(_tutorial);
             _tutorial.Init(_sim, PlayerControl.LocalPlayer, _rig, _control);
+        }
+        // First-time hints (see HintPopup): for whoever plays, not for a replay or a spectator.
+        if (watching == null && !Spectating)
+        {
+            var hints = new HintPopup { Name = "Hints" };
+            _match.AddChild(hints);
+            hints.Init(_sim, PlayerControl.LocalPlayer, _hud);
         }
         // A story mission: its objectives and story (a saved mission carries on with them too).
         if (_sim.Mission != null && watching == null)
@@ -1565,7 +1574,7 @@ public partial class Main : Node3D
 
     /// <summary>The Options panel and what it has set (issue #398), for scripted tests.</summary>
     private static string DescribeOptions() =>
-        $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()}";
+        $"options={(OptionsPanel.IsOpen ? 1 : 0)} hotkeys_page={(OptionsPanel.HotkeysShown ? 1 : 0)} {GameSettings.Describe()} {KeyBindings.Describe()} {HintPopup.Describe()}";
 
     /// <summary>UI state for scripted tests.</summary>
     public string DescribeUi()

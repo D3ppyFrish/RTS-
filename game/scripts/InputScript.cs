@@ -54,6 +54,8 @@ namespace Rts.Game;
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
 ///                        (else to the first monster of the last wave out)
+///   hintsseen ID,ID      count those first-time hints seen already, so they never show
+///   hint ID              show that first-time hint now (see HintPopup; ids in Rts.Sim.Tutorial.Hints)
 ///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
 ///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
 ///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
@@ -820,6 +822,14 @@ public sealed class InputScript
                     parts.Length > 5 ? Float(parts[5]) : 0.5f);
                 _waitFrames = 2;
                 return false;
+            case "hintsseen":
+                // hintsseen ID,ID...: count those first-time hints seen already, so they don't show.
+                foreach (var id in parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries)) GameSettings.SeeHint(id);
+                return true;
+            case "hint":
+                // hint ID: show that first-time hint now, whatever the match says (for its screenshots).
+                if (!HintPopup.ShowNow(parts[1])) GD.PrintErr($"Input script: no hint '{parts[1]}'");
+                return true;
             case "lighting":
                 // lighting LEVEL: the Options panel's Lighting choice, for this run.
                 if (Enum.TryParse<LightingQuality>(parts[1], ignoreCase: true, out var quality)) GameSettings.ForceLighting(quality);
