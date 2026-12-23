@@ -73,7 +73,7 @@ public class WarlordTests
     {
         var files = ContentTests.Files();
         int at = files["units.json"].IndexOf("\"chiefs\": [", StringComparison.Ordinal);
-        int end = files["units.json"].IndexOf("] } } },", at, StringComparison.Ordinal);
+        int end = files["units.json"].IndexOf("] } },\n    \"boss\"", at, StringComparison.Ordinal); // the chiefs' end, then the warlord's and the lair's
         files["units.json"] = files["units.json"][..at] + "\"chiefs\": [" + files["units.json"][end..];
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.Contains("needs \"chiefs\""));

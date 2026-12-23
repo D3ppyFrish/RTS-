@@ -212,6 +212,10 @@ public sealed partial class ArmySystem
     private bool Adapt(Army a, List<int> fit)
     {
         _taken.Clear();
+        // Soldiers stepping out of a boss's ring keep at it: no tactic or goal calls them back in (CombatSystem.Bosses.cs).
+        if (_sim.Combat.Windups.Count > 0)
+            foreach (int id in a.Members)
+                if (U.IndexOf(id) is var k && k >= 0 && _sim.Combat.Dodging(k)) _taken.Add(id);
         var was = a.Tactics;
         // The rule of its battle plan it acts on forces some tactics on and keeps others off (ArmySystem.Plans.cs).
         var (planOn, planOff) = a.State == ArmyState.Advancing ? PlanTactics(a) : (ArmyTactic.None, ArmyTactic.None);

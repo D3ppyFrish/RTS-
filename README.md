@@ -38,6 +38,7 @@ scripts/ui-achievements-screenshots.sh # scripted achievements: a win against a 
 scripts/ui-save-screenshots.sh        # scripted save and carry on: a match saved, Continue on the start screen plays it back to the same state, --load
 scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk into a ruin and take it; its banner, the sites button, the alert
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
+scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
@@ -134,7 +135,8 @@ ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion
 [The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; `--omen=ID` calls the
 omen of the waking with that id in `data/omens.json` 5 seconds in (see [Omens of the waking](docs/rules.md#omens-of-the-waking)); the match
 runner takes `--awakening` with `--ai`. `--landfall` starts with the Landfall start, every side but Clan Kage coming ashore by
-ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. `--daynight` plays with day, night and weather, and
+ship to build its first town hall (see [Landfall](docs/rules.md#landfall)); the match runner takes it with `--ai` too. The match runner's `--survival` with
+`--ai` plays Survival with the first computer player holding out alone, printing each wave as it comes and is beaten. `--daynight` plays with day, night and weather, and
 `--time-of-day=H` does too, starting at hour H (8 morning, 13 noon, 19.3 dusk, 0 midnight);
 `--weather=W` makes the first day's weather W (clear, cloudy, rain, storm or fog), `--wet=N` starts the ground N% wet (soft ground turns to mud from 30; screenshots only, not in the command log), `--lights=N` puts N
 torches and a campfire around your town hall, and `--focus=swamp` or `--focus=lava` looks at the swamp

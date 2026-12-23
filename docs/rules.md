@@ -1670,7 +1670,8 @@ fighting, so an army kept alive is worth more than a fresh one.
     struck (nearest first), at `percent` of the damage, as a blast's splash is (Sweeping blows, Split shot, Trample,
     Chain fire...).
   - *finisher*: a blow that leaves an enemy unit at or under `percent` of its hit points kills it outright; never a
-    hero, a machine or a boat. A red ring snaps shut where it falls.
+    hero, a machine or a boat. A red ring snaps shut where it falls. A wild boss is not finished off: the finisher lands a
+    crushing blow on it instead (see Boss fights, below).
   - *lifesteal*: `percent` of the damage its blows, splash and strikes deal to units comes back to it as hit points.
   - *second wind*: brought under `below` percent of its hit points and still standing, it gets `percent` of them back
     and full morale, at most once every `seconds`.
@@ -1838,7 +1839,7 @@ areas, and Orcs who beat a wolf keep it.
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
   Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
-  `StoneGiantTests`): 2000 hit points, slow, heavy armour (4 on every part) and crushing blows of 45
+  `StoneGiantTests`): 2400 hit points, slow, heavy armour (4 on every part) and crushing blows of 50
   every 1.75 seconds that sweep (`splash` 2: everyone within 2 blocks of whom it strikes is struck too), so the army a
   match starts with, or twice it, falls before it, and it takes a late army (ten knights, ten longbowmen, six
   lancers, six battle mages and three healers beat it). It pays 600
@@ -2201,6 +2202,35 @@ areas, and Orcs who beat a wolf keep it.
     more for each time he got away, his warband goes wild as a plain pack, and the War-crown falls where he died. Neither
     he nor his warband can be tamed: the Orcs take the reward instead. Computer players fight a warband hunting them as
     raiders (`AiPlayer.Raided.cs`). All numbers are first guesses for playtesting.
+- **Boss fights** (`BossTests`; `boss` on a monster in `data/units.json`, `BossDef`, `BossMoveDef`,
+  `Units/CombatSystem.Bosses.cs`; game: `CombatRenderer.Bosses.cs`, `Alerts.cs`, `ui-boss-screenshots.sh`): the stone
+  giant, the cave wyrm, the hydra and the warlord fight with telegraphed moves, change as they weaken, and can be answered.
+  Only a wild boss fights so: one the Orcs keep or ride fights as an ordinary unit.
+  - **Telegraphed moves**: now and then a boss in a fight stops and winds up while a red ring on the ground shows where
+    the move will land, a glow filling it from the middle out, and light gathers on the boss. Then every foe still in the
+    ring takes the blow (armour counts; no shield stops it), and some knock the struck down. A move lands round the foe
+    the boss fights (`foe`), round the boss itself (`self`) or on the furthest foe within its reach, at least 6 columns
+    off (`far`: the archers at the back). The stone giant's **ground slam** (1.6 s wind-up, 4 columns, 80 crushing, knocks
+    down for 1 s, every 14 s); the wyrm's **tail sweep** round itself; the hydra's **triple bite**; the warlord's
+    **whirlwind** round himself.
+  - **Cracked open**: after its main move a boss stands spent for a moment (1 s for the giant), neither walking nor
+    striking, and takes 50% more from every hit (`open`; 40% for the warlord). That is the moment to pile in.
+  - **Wounded**: brought to half its hit points (60% for the warlord) a boss changes for good, and the players with units
+    within 32 columns are told (`GameEventKind.BossWounded`): the giant's hide cracks (armour 1 less everywhere), it
+    strikes 25% faster and starts hurling boulders at the back line; the wyrm calls up 4 cave crawlers and spits crystal
+    shards; the hydra strikes 30% faster and sprays venom at the back line; the warlord swings 25% faster. One already low
+    when first met is wounded quietly.
+  - **Answers**: a player's soldier in a ring steps out of it on its own once it has seen the wind-up (0.3 s; battle
+    sense), straight away from the ring's middle to just past its edge, and stays out until the move lands, then fights
+    on. It does not while holding its ground (the hold stance, a shield wall, on a wall), in a tunnel, or walking where it
+    was sent, so the player can keep a line standing. An army leaves its soldiers stepping out be. Slow soldiers deep in
+    the ring may not make it. A boss staggered as it winds up (the Dwarves' Staggering blows) loses the move. A hero's
+    finisher on a boss that is cracked open or at or under the finisher's mark is a crushing blow: 8% of the boss's hit
+    points at once, at most once every 10 seconds for each boss, and it breaks the boss's wind-up and staggers it for a
+    second (a gold burst where it lands).
+  - The stone giant was given 2400 hit points and 50-damage blows with these: an army of about twenty minutes (twelve
+    spearmen, ten archers, six mages, six knights, three healers) beats it in Survival's wave 10 most times, the army a
+    match starts with never. All numbers are first guesses for playtesting.
 - **Silk knives** (`silk_knives` in `data/techs.json`, the `cut_webs` effect, `EconomySystem.CutsWebs`; tests in
   `SpiderTests`): a shared tech after Better tools (30 wood, 30 stone, 30 seconds), for every faction. The player's
   units cut themselves out of a web the moment it lands: the giant spiders' bites and the blows of a spider silk's

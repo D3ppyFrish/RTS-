@@ -268,6 +268,11 @@ public enum GameEventKind : byte
     /// </summary>
     BattleReported,
     /// <summary>
+    /// A boss near the player's units was wounded and changed how it fights (see <c>CombatSystem.Bosses.cs</c>). (x, y, z)
+    /// is where it stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BossWounded,
+    /// <summary>
     /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
     /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
     /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
@@ -353,6 +358,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Boss i (an index) was wounded near the player's units.</summary>
+    internal void BossWounded(int player, int i)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BossWounded, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
     }
 
     /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>

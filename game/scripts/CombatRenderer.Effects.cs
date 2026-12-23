@@ -537,6 +537,7 @@ void fragment() {
         _fx.RemoveRange(kept, _fx.Count - kept);
         DrawCharges();
         DrawLoaded();
+        DrawBossMoves(); // bosses' warning rings, their moves landing, and a boss cracked open (CombatRenderer.Bosses.cs)
         _lights.Upload();
         _puffs.Upload();
         _pieces = _lights.Count + _puffs.Count + _shots.Count;

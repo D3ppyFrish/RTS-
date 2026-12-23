@@ -416,6 +416,8 @@ public partial class Alerts : VBoxContainer
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
             GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
+            GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
+                : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
             GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
             GameEventKind.LairRaid => (content.Units[e.Def].Lair?.Barrow != null
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
