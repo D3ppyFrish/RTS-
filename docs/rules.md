@@ -4779,7 +4779,9 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   lay the bridge, and sends spare workers again while no one is building a column of it that can be built. Its waves
   then walk over it like any ground, so they need no ice or ships there; the enemy can walk over it too. One bridge at
   a time: while it stands whole it lays no other, and once a column of it is knocked out it looks afresh. A look that
-  finds no bridge worth laying waits 2 minutes before the next. Hard lays bridges only while no enemies are at its
+  finds no bridge worth laying waits 2 minutes before the next, 4 after two such looks in a row and 8 after three or
+  more, until the town hall it makes for changes (a look walks most of the map: on a big map with four Hard players, each
+  look was a stutter of up to a tenth of a second). Hard lays bridges only while no enemies are at its
   buildings. The classic level never lays bridges. All numbers are first guesses.
 - **Pack ponies** (Easy, Normal and Hard; `AiPlayer.Ponies` in `AI/AiPlayer.Carts.cs`, tests in `AiCartTests`): once
   it has Handcarts and a finished sawmill it trains 2 pack ponies at the town hall while it has room and the goods
