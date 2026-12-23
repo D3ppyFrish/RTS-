@@ -180,7 +180,7 @@ public class HardAiTests
         sim.Fog = true;
         int rider = sim.SpawnUnit(0, "rider", 24, 104);
         for (int k = 0; k < 19; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10);
-        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false }; // the one-wave attack (joint attacks: AiJointTests)
         var players = new[] { ai };
         var log = new List<Command>();
 
@@ -326,7 +326,7 @@ public class HardAiTests
         sim.TestMode = true;
         sim.SpawnUnit(0, "rider", 24, 104);
         for (int k = 0; k < 19; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 106 + k / 10);
-        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard) { JointAttacks = false }; // the one-wave attack (joint attacks: AiJointTests)
         var players = new[] { ai };
         Play(sim, players, () => false, 2 * Tps);
         for (int k = 0; k < 24; k++) sim.SpawnUnit(0, "spearman", 10 + k % 10, 110 + k / 10);
@@ -938,7 +938,7 @@ public class HardAiTests
             var hall = sim.Economy.TownHall(player)!;
             sim.SpawnUnit(player, "rider", hall.X + 7, hall.MaxZ + 5);
             for (int k = 0; k < 19; k++) sim.SpawnUnit(player, "spearman", hall.X - 7 + k % 10, hall.MaxZ + 7 + k / 10);
-            var ai = new AiPlayer(player, 1, AiLevel.Hard);
+            var ai = new AiPlayer(player, 1, AiLevel.Hard) { JointAttacks = false }; // the one-wave attack (joint attacks: AiJointTests)
             var players = new[] { ai };
             Play(sim, players, () => false, 1); // it takes stock of what it starts with
             for (int k = 0; k < 40; k++) sim.SpawnUnit(player, "spearman", hall.X - 7 + k % 10, hall.MaxZ + 11 + k / 10);

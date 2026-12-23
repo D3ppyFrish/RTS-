@@ -625,6 +625,7 @@ public sealed partial class AiPlayer
         Look(sim);
         SmartTrain(sim, issue);
         Tame(sim, issue);
+        LeaveArmies(sim, issue); // soldiers of a joint attack that is over (AiPlayer.Joint.cs)
 
         var u = sim.Units;
         var (hx, hz) = Middle(hall);
@@ -664,9 +665,16 @@ public sealed partial class AiPlayer
                 home.AddRange(_wave);
                 EndWave();
             }
+            RecallJoint(sim, hall, true, issue); // a joint attack still near home comes back too (AiPlayer.Joint.cs)
             var free = Unordered(sim, home, tx, tz);
             if (free.Count > 0) issue(new AttackMoveCommand(Player, free.ToArray(), tx, tz));
             if (Skilled) Micro(sim, home, issue);
+            return;
+        }
+
+        if (JointOut)
+        {
+            JointStep(sim, hall, home, issue); // the armies of a joint attack fight on their own (AiPlayer.Joint.cs)
             return;
         }
 
@@ -721,7 +729,8 @@ public sealed partial class AiPlayer
             if (((ready >= size && mine * 4 >= theirs * 3) || (ready >= LeastWave && fresh && mine > 2 * theirs))
                 && !(Skilled && MudHolds(sim, mine, theirs)))
             {
-                Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
+                // Normal splits a big wave into a joint attack (AiPlayer.Joint.cs); otherwise it goes as one.
+                if (!LaunchJoint(sim, wave, enemyHall?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);
                 return;
             }
         }
