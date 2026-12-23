@@ -2001,13 +2001,510 @@ def crystal_lens():
     blob(W / 2, D / 2, z + 3.25, 0.12, 0.12, 0.2, CRYSTAL, lump=0.05)
 
 
+# --- faction buildings and great works -------------------------------------------------------------------------
+
+HIDE, HIDE_D, HIDE_L = (0.62, 0.46, 0.32), (0.46, 0.33, 0.23), (0.72, 0.58, 0.42)
+BONE = (0.88, 0.84, 0.72)
+LACQUER, LACQUER_D = (0.62, 0.20, 0.16), (0.42, 0.14, 0.12)
+DARKWOOD, DARKWOOD_D = (0.26, 0.20, 0.17), (0.18, 0.14, 0.12)
+PAPER = (0.92, 0.88, 0.76)
+RUNE = (1.0, 0.72, 0.3)
+MUD, MUD_D, REED = (0.42, 0.34, 0.24), (0.32, 0.26, 0.18), (0.62, 0.60, 0.36)
+MOSSY, BARK, BARK_D = (0.40, 0.55, 0.26), (0.42, 0.32, 0.22), (0.30, 0.23, 0.16)
+GRASS, GRASS_D = (0.38, 0.58, 0.24), (0.28, 0.46, 0.18)
+
+
+def hip_roof(cx, cy, w, d, z0, h, col, col_d, flare=0.35, rings=6, thick=0.12, power=1.5, peak=0.1):
+    """A hipped roof over a w by d box centred at (cx, cy) from z0, rising h: rings of corners narrowing in a curve,
+    the corners swept up at the eaves (flare), laid as bands of alternate shade like courses of tiles."""
+    def ring(t, lift=0.0):
+        k = (1 - t) ** power
+        hw, hd = peak + (w / 2 - peak) * k, peak + (d / 2 - peak) * k
+        z = z0 + h * t + lift
+        up = flare * (1 - t) ** 3
+        pts = []
+        for (sx, sy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            pts.append((cx + sx * hw, cy + sy * hd, z + up))
+        return pts
+    for k in range(rings):
+        t0, t1 = k / rings, (k + 1) / rings
+        piece(ring(t0, -thick), ring(t1), col if k % 2 == 0 else col_d, 0.03)
+    cyl(cx, cy, z0 + h + 0.05, peak + 0.06, 0.2, col_d, verts=4)
+
+
+def tusk(x, y, z, length, dirx, diry, r=0.08):
+    """A curved tusk or horn of bone from (x, y, z) out along (dirx, diry), curling up."""
+    p = Vector((x, y, z))
+    for k in range(4):
+        t = (k + 1) / 4
+        q = Vector((x + dirx * length * t, y + diry * length * t, z + length * 0.6 * t * t))
+        beam(tuple(p), tuple(q), r * (1.1 - t * 0.6), BONE)
+        p = q
+
+
+def spikes(x0, y0, x1, y1, z, h, n, col=LOG):
+    """A row of sharpened stakes from (x0, y0) to (x1, y1) standing on z."""
+    for k in range(n):
+        t = (k + 0.5) / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        hh = h * rng.uniform(0.85, 1.1)
+        cyl(x, y, z + hh / 2, 0.11, hh, col, verts=6)
+        cyl(x, y, z + hh + 0.12, 0.11, 0.24, LOG_END, verts=6, r2=0.01)
+
+
+def hide_tent(cx, cy, r, h, z0=0.0, cols=(HIDE, HIDE_D, HIDE_L)):
+    """A conical tent of stitched hides on poles poking out of its top."""
+    for k in range(8):
+        a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
+        lo = [(cx + math.cos(a0) * r, cy + math.sin(a0) * r, z0), (cx + math.cos(a1) * r, cy + math.sin(a1) * r, z0),
+              (cx + math.cos(a1) * r * 0.97, cy + math.sin(a1) * r * 0.97, z0 + 0.06), (cx + math.cos(a0) * r * 0.97, cy + math.sin(a0) * r * 0.97, z0 + 0.06)]
+        hi = [(cx + math.cos(a0) * 0.12, cy + math.sin(a0) * 0.12, z0 + h), (cx + math.cos(a1) * 0.12, cy + math.sin(a1) * 0.12, z0 + h),
+              (cx + math.cos(a1) * 0.1, cy + math.sin(a1) * 0.1, z0 + h + 0.02), (cx + math.cos(a0) * 0.1, cy + math.sin(a0) * 0.1, z0 + h + 0.02)]
+        piece(lo, hi, cols[k % 3], 0.03)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + 0.3
+        beam((cx + math.cos(a) * 0.05, cy + math.sin(a) * 0.05, z0 + h - 0.3), (cx + math.cos(a) * 0.35, cy + math.sin(a) * 0.35, z0 + h + 0.6), 0.05, LOG_D)
+
+
+def wolf_lodge():
+    """The Orcs' wolf lodge, 4 by 4: a long low lodge of dark logs under shaggy hides, a ridge of tusks and a wolf
+    skull over the door, a kennel of stakes beside it, bones and a chain on a post."""
+    W, D = 4.0, 4.0
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.3, courses=1)
+    for y in (0.35, D - 0.35):
+        log_wall(0.35, W - 0.35, y, 0.25, 1.9, True, cols=(LOG_D, TIMBER, LOG_D))
+    for x in (0.35, W - 0.35):
+        log_wall(0.35, D - 0.35, x, 0.25, 1.9, False, cols=(LOG_D, TIMBER, LOG_D))
+    box(0.4, 0.4, 0.25, W - 0.4, D - 0.4, 1.9, TIMBER_D)
+    for x, o in ((0.35, -1), (W - 0.35, 1)):
+        prism_x([(0.3, 1.9), (D - 0.3, 1.9), (D / 2, 3.3)], x - 0.05, x + 0.05, LOG_D, 0.04)
+    gable_roof(-0.3, W + 0.3, 0.3, D - 0.3, 1.65, 3.55, 0.3, HIDE, HIDE_D, HIDE_L, sag=0.25, over=0.55, rows=4, kind='thatch')
+    for i in range(7):
+        x = 0.1 + i * (W - 0.2) / 6
+        tusk(x, D / 2, 3.5, 0.45, 0, -0.6 if i % 2 else 0.6)
+    # A wolf's skull and crossed bones over the door.
+    door(W / 2, D - 0.25, 0.85, 1.4, col=TIMBER_D)
+    blob(W / 2, D - 0.08, 1.75, 0.2, 0.14, 0.15, BONE, lump=0.1)
+    prism([(W / 2 - 0.1, 1.7), (W / 2 + 0.1, 1.7), (W / 2, 1.5)], D - 0.04, D + 0.12, BONE, 0.0)
+    for o in (-1, 1):
+        beam((W / 2 + o * 0.15, D - 0.05, 1.85), (W / 2 + o * 0.3, D, 2.15), 0.05, BONE)
+        beam((W / 2 - 0.45, D - 0.1, 1.6 + 0.1 * o), (W / 2 + 0.45, D - 0.1, 1.6 - 0.1 * o), 0.05, BONE)
+    for x in (0.4, W - 0.4):
+        banner(x, D - 0.12, 1.75, 0.35, 1.0)
+    # A kennel of stakes, a post with a chain, bones on the ground.
+    spikes(W + 0.15, 0.3, W + 0.15, D - 0.6, 0.0, 1.1, 8)
+    spikes(W + 0.15, 0.3, W + 1.0, 0.3, 0.0, 1.0, 4)
+    spikes(W + 0.15, D - 0.6, W + 1.0, D - 0.6, 0.0, 1.0, 4)
+    beam((-0.6, D + 0.4, 0.0), (-0.6, D + 0.4, 1.3), 0.12, LOG_D)
+    for k in range(5):
+        cyl(-0.6 + 0.12 * k, D + 0.4 - 0.02 * k, 1.1 - k * 0.2, 0.06, 0.03, IRON, verts=6, axis='X')
+    for k in range(6):
+        a = rng.uniform(0, math.pi)
+        x, y = rng.uniform(W + 0.3, W + 0.9), rng.uniform(0.6, 2.8)
+        beam((x, y, 0.04), (x + math.cos(a) * 0.3, y + math.sin(a) * 0.3, 0.04), 0.05, BONE)
+
+
+def boar_pen():
+    """The boar pen, 4 by 4: a ring of sharpened stakes round a trodden yard, a hide-roofed shelter at the back,
+    a trough, a heap of fodder and a gate of lashed poles."""
+    W, D = 4.0, 4.0
+    box(0.1, 0.1, -0.02, W - 0.1, D - 0.1, 0.06, (0.40, 0.32, 0.22), jitter=0.05)
+    spikes(0.1, 0.1, W - 0.1, 0.1, 0.0, 1.4, 12)
+    spikes(0.1, 0.1, 0.1, D - 0.1, 0.0, 1.4, 12)
+    spikes(W - 0.1, 0.1, W - 0.1, D - 0.1, 0.0, 1.4, 12)
+    spikes(0.1, D - 0.1, 1.3, D - 0.1, 0.0, 1.4, 4)
+    spikes(2.7, D - 0.1, W - 0.1, D - 0.1, 0.0, 1.4, 4)
+    for z in (0.4, 0.95):
+        for (a, b2) in (((0.1, 0.1), (W - 0.1, 0.1)), ((0.1, 0.1), (0.1, D - 0.1)), ((W - 0.1, 0.1), (W - 0.1, D - 0.1))):
+            beam((a[0], a[1], z), (b2[0], b2[1], z), 0.05, (0.62, 0.52, 0.34))
+    # A gate of lashed poles, ajar.
+    for k in range(5):
+        beam((1.35 + k * 0.08, D + 0.05 + k * 0.22, 0.05), (1.35 + k * 0.08, D + 0.05 + k * 0.22, 1.2), 0.07, LOG)
+    for z in (0.35, 0.95):
+        beam((1.35, D + 0.05, z), (1.7, D + 0.95, z), 0.05, LOG_D)
+    # A shelter at the back under hides on posts.
+    for x in (0.5, W - 0.5):
+        beam((x, 1.3, 0.0), (x, 1.3, 1.5), 0.12, TIMBER_D)
+    prism([(0.2, 1.9), (W - 0.2, 1.9), (W - 0.2, 1.4), (0.2, 1.4)], 0.2, 0.25, HIDE_D, 0.02)
+    prism([(0.25, 1.85), (W - 0.25, 1.85), (W - 0.25, 1.35), (0.25, 1.35)], 0.15, 1.5, HIDE, 0.03)
+    for k in range(6):
+        blob(0.4 + k * (W - 0.8) / 5, 1.45, 1.9, 0.32, 0.12, 0.1, rng.choice((HIDE, HIDE_D, HIDE_L)), lump=0.2)
+    # A trough, fodder, a boar's skull on a stake.
+    box(1.0, 2.4, 0.06, 2.4, 2.75, 0.4, LOG, 0.03)
+    box(1.05, 2.45, 0.32, 2.35, 2.7, 0.36, (0.3, 0.42, 0.5))
+    for k in range(6):
+        blob(W - 0.8 + rng.uniform(-0.25, 0.25), 2.5 + rng.uniform(-0.3, 0.3), 0.15, 0.28, 0.28, 0.2, THATCH, lump=0.3)
+    beam((W - 0.1, D - 0.1, 1.4), (W - 0.1, D - 0.1, 1.9), 0.06, LOG_D)
+    blob(W - 0.1, D - 0.1, 2.0, 0.17, 0.2, 0.13, BONE, lump=0.1)
+    for o in (-1, 1):
+        tusk(W - 0.1 + o * 0.1, D + 0.05, 1.95, 0.25, o * 0.4, 0.5, r=0.04)
+
+
+def crab_pots():
+    """The Orcs' crab pots, 3 by 3: a little hide shelter on stilts over a drying frame, wicker pots stacked, nets,
+    floats and a basket of claws."""
+    W, D = 3.0, 3.0
+    for x in (0.3, W - 0.3):
+        for y in (0.3, D - 0.3):
+            beam((x, y, 0.0), (x, y, 1.1), 0.12, LOG_D)
+    box(0.15, 0.15, 1.0, W - 0.15, D - 0.15, 1.1, LOG, 0.02)
+    hide_tent(W / 2, D / 2, 1.35, 1.8, z0=1.1)
+    beam((W / 2, D + 0.4, 0.0), (W / 2, D - 0.15, 1.05), 0.06, LOG)
+    for k in range(4):
+        beam((W / 2 - 0.2, D + 0.3 - k * 0.15, 0.2 + k * 0.25), (W / 2 + 0.2, D + 0.3 - k * 0.15, 0.2 + k * 0.25), 0.04, LOG_D)
+    WICKER = (0.66, 0.52, 0.32)
+    for (x, y, z) in ((0.4, 0.6, 0.0), (0.9, 0.6, 0.0), (0.65, 0.6, 0.45), (2.3, 1.0, 0.0), (2.3, 1.6, 0.0)):
+        cyl(x, y, z + 0.22, 0.22, 0.44, WICKER, verts=8, r2=0.16)
+        cyl(x, y, z + 0.45, 0.1, 0.03, (0.2, 0.15, 0.1), verts=8)
+    for y in (0.4, 2.2):
+        beam((-0.4, y, 0.0), (-0.4, y, 1.2), 0.06, LOG)
+    for k in range(4):
+        beam((-0.4, 0.45, 1.1 - k * 0.22), (-0.4, 2.15, 1.1 - k * 0.22 - 0.1), 0.015, (0.62, 0.58, 0.48))
+    for y in (0.8, 1.4, 1.9):
+        blob(-0.4, y, 1.12, 0.07, 0.07, 0.07, RED, lump=0.1)
+    cyl(1.6, D + 0.5, 0.15, 0.25, 0.3, WICKER, verts=8)
+    for k in range(5):
+        blob(1.5 + (k % 3) * 0.1, D + 0.45 + (k // 3) * 0.1, 0.35, 0.08, 0.06, 0.05, (0.85, 0.35, 0.22), lump=0.3)
+
+
+def plinth(W, D, h=0.6, col=STONE, col_l=STONE_L, steps=3):
+    """A great work's stepped stone plinth over its whole footprint."""
+    for k in range(steps):
+        box(0.0 + k * 0.25, 0.0 + k * 0.25, k * h / steps, W - k * 0.25, D - k * 0.25, (k + 1) * h / steps,
+            col if k % 2 == 0 else col_l, 0.04)
+
+
+def hall_of_legends():
+    """The Settlers' Hall of Legends, 7 by 7: a pale stone hall of columns on a stepped plinth under a gilded
+    dome, statues of heroes before it, laurel banners, braziers burning."""
+    W, D = 7.0, 7.0
+    MARBLE, MARBLE_D = (0.88, 0.86, 0.82), (0.75, 0.73, 0.69)
+    plinth(W, D, 0.75, MARBLE_D, MARBLE)
+    box(1.1, 1.1, 0.75, W - 1.1, D - 1.1, 4.3, MARBLE, 0.06)
+    for side in range(4):
+        for k in range(6):
+            t = 0.9 + k * (W - 1.8) / 5
+            x, y = [(t, 0.95), (t, D - 0.95), (0.95, t), (W - 0.95, t)][side]
+            cyl(x, y, 0.85, 0.24, 0.18, MARBLE_D, verts=10)
+            cyl(x, y, 2.6, 0.18, 3.5, MARBLE, verts=10)
+            cyl(x, y, 4.35, 0.24, 0.18, MARBLE_D, verts=10)
+    box(0.7, 0.7, 4.4, W - 0.7, D - 0.7, 4.8, MARBLE_D, 0.05)
+    box(0.8, 0.8, 4.8, W - 0.8, D - 0.8, 4.95, GOLD, 0.03)
+    # The dome: rings of gilded tiles narrowing in a curve, a lantern on top.
+    cyl(W / 2, D / 2, 5.25, 2.2, 0.6, MARBLE, verts=16)
+    for k in range(6):
+        a0, a1 = math.pi / 2 * k / 6, math.pi / 2 * (k + 1) / 6
+        cyl(W / 2, D / 2, 5.55 + (math.sin(a0) + math.sin(a1)) / 2 * 2.0, 2.15 * math.cos(a0), (math.sin(a1) - math.sin(a0)) * 2.0 + 0.02,
+            GOLD if k % 2 == 0 else (0.85, 0.62, 0.18), verts=16, r2=2.15 * math.cos(a1) + 0.05)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        beam((W / 2 + math.cos(a) * 0.3, D / 2 + math.sin(a) * 0.3, 7.5), (W / 2 + math.cos(a) * 0.3, D / 2 + math.sin(a) * 0.3, 8.1), 0.06, MARBLE)
+    cyl(W / 2, D / 2, 8.25, 0.42, 0.3, GOLD, verts=8, r2=0.05)
+    flag(W / 2, D / 2, 8.4, 1.2)
+    door(W / 2, D - 1.08, 1.3, 2.4, col=(0.55, 0.38, 0.2))
+    for x in (2.2, W - 2.2):
+        banner(x, D - 1.08, 4.1, 0.75, 2.4)
+    # Statues of heroes on pedestals before the steps, braziers.
+    for x in (1.3, W - 1.3):
+        box(x - 0.35, D + 0.3, 0.0, x + 0.35, D + 1.0, 0.8, MARBLE_D, 0.04)
+        blob(x, D + 0.65, 1.3, 0.22, 0.18, 0.42, STONE_L, lump=0.1)
+        blob(x, D + 0.65, 1.95, 0.14, 0.14, 0.16, STONE_L, lump=0.1)
+        beam((x + 0.22, D + 0.65, 1.2), (x + 0.3, D + 0.7, 2.4), 0.05, STONE_L)
+        beam((x - 0.2, D + 0.65, 1.55), (x - 0.4, D + 0.75, 1.1), 0.08, STONE_L)
+    for x in (2.6, W - 2.6):
+        cyl(x, D + 0.7, 0.45, 0.07, 0.9, IRON, verts=6)
+        cyl(x, D + 0.7, 0.95, 0.28, 0.15, IRON, verts=8, r2=0.2)
+        blob(x, D + 0.7, 1.1, 0.2, 0.2, 0.14, EMBER, lump=0.3)
+
+
+def beast_throne():
+    """The Orcs' beast throne, 7 by 7: a great hide-roofed longhouse of rough logs on a ring of stakes, a throne of
+    tusks and skulls before it on a mound of stones, totems and fire pits."""
+    W, D = 7.0, 7.0
+    plinth(W, D, 0.45, STONE_D, STONE, 2)
+    for y in (1.0, D - 1.6):
+        log_wall(1.0, W - 1.0, y, 0.45, 3.4, True, cols=(LOG_D, TIMBER, LOG_D))
+    for x in (1.0, W - 1.0):
+        log_wall(1.0, D - 1.6, x, 0.45, 3.4, False, cols=(LOG_D, TIMBER, LOG_D))
+    box(1.05, 1.05, 0.45, W - 1.05, D - 1.65, 3.4, TIMBER_D)
+    for x, o in ((1.0, -1), (W - 1.0, 1)):
+        prism_x([(0.9, 3.4), (D - 1.5, 3.4), ((D - 0.6) / 2, 5.8)], x - 0.06, x + 0.06, LOG_D, 0.04)
+    gable_roof(0.6, W - 0.6, 0.9, D - 1.5, 3.1, 6.1, 0.34, HIDE, HIDE_D, HIDE_L, sag=0.35, over=0.6, rows=5, kind='thatch')
+    for i in range(9):
+        x = 0.7 + i * (W - 1.4) / 8
+        tusk(x, (D - 0.6) / 2, 6.05, 0.6, 0, -0.6 if i % 2 else 0.6, r=0.1)
+    for x in (0.7, W - 0.7):
+        tusk(x, (D - 0.6) / 2, 5.6, 0.9, -0.5 if x < 3 else 0.5, 0, r=0.13)
+    door(W / 2, D - 1.55, 1.2, 2.2, col=TIMBER_D)
+    for x in (2.0, W - 2.0):
+        banner(x, D - 1.5, 3.2, 0.7, 1.9)
+    # The throne before it on a heap of stones.
+    tx, ty = W / 2, D - 0.55
+    for k in range(9):
+        blob(tx + rng.uniform(-1.0, 1.0), ty + rng.uniform(-0.3, 0.35), 0.5, 0.35, 0.3, 0.3, rng.choice((STONE, STONE_D)), lump=0.3)
+    box(tx - 0.55, ty - 0.35, 0.6, tx + 0.55, ty + 0.3, 1.0, LOG_D, 0.04)
+    box(tx - 0.55, ty - 0.45, 1.0, tx + 0.55, ty - 0.2, 2.4, LOG_D, 0.04)
+    for o in (-1, 1):
+        tusk(tx + o * 0.5, ty - 0.3, 1.0, 1.0, o * 0.25, 0.1, r=0.11)
+    blob(tx, ty - 0.3, 2.6, 0.28, 0.22, 0.22, BONE, lump=0.1)
+    for o in (-1, 1):
+        tusk(tx + o * 0.2, ty - 0.3, 2.7, 0.4, o * 0.5, 0.0, r=0.06)
+    # Totems and fire pits along the front, stakes round the back.
+    for x in (0.5, W - 0.5):
+        cyl(x, D - 0.4, 1.3, 0.2, 2.6, LOG, verts=7)
+        for k, c in enumerate((RED, BONE, (0.2, 0.5, 0.45))):
+            cyl(x, D - 0.4, 0.8 + k * 0.6, 0.24, 0.25, c, verts=7)
+        blob(x, D - 0.4, 2.75, 0.2, 0.17, 0.17, BONE, lump=0.1)
+        for o in (-1, 1):
+            tusk(x + o * 0.12, D - 0.4, 2.8, 0.3, o * 0.5, 0, r=0.05)
+    for x in (1.5, W - 1.5):
+        for k in range(7):
+            a = 2 * math.pi * k / 7
+            blob(x + math.cos(a) * 0.38, D - 0.35 + math.sin(a) * 0.3, 0.12, 0.12, 0.12, 0.1, STONE_D, lump=0.2)
+        blob(x, D - 0.35, 0.18, 0.22, 0.2, 0.16, EMBER, lump=0.3)
+    spikes(0.2, 0.25, W - 0.2, 0.25, 0.3, 1.5, 16)
+
+
+def mountain_hall():
+    """The Dwarves' mountain hall, 7 by 7: a massive squat hall of dressed stone blocks with a carved gate of bronze
+    doors set deep under a heavy lintel, glowing runes along it, buttresses, braziers and a stone roof of slabs."""
+    W, D = 7.0, 7.0
+    GRANITE, GRANITE_D, GRANITE_L = (0.50, 0.49, 0.50), (0.38, 0.37, 0.39), (0.62, 0.61, 0.60)
+    BRONZE = (0.66, 0.46, 0.24)
+    plinth(W, D, 0.6, GRANITE_D, GRANITE, 2)
+    # The hall in courses of big dressed blocks.
+    for k in range(7):
+        z = 0.6 + k * 0.6
+        off = 0.0 if k % 2 == 0 else 0.6
+        for side in range(4):
+            n = 6
+            for j in range(n):
+                t0 = 0.6 + off * 0.5 + j * (W - 1.2) / n
+                t1 = t0 + (W - 1.2) / n - 0.04
+                t1 = min(t1, W - 0.6)
+                c = rng.choice((GRANITE, GRANITE_L, GRANITE_D))
+                if side == 0: box(t0, 0.6, z, t1, 0.85, z + 0.58, c, 0.06)
+                elif side == 1: box(t0, D - 0.85, z, t1, D - 0.6, z + 0.58, c, 0.06)
+                elif side == 2: box(0.6, t0, z, 0.85, t1, z + 0.58, c, 0.06)
+                else: box(W - 0.85, t0, z, W - 0.6, t1, z + 0.58, c, 0.06)
+    box(0.8, 0.8, 0.6, W - 0.8, D - 0.8, 4.8, GRANITE_D)
+    # Buttresses at the corners and along the sides.
+    for (x, y) in ((0.6, 0.6), (W - 0.6, 0.6), (0.6, D - 0.6), (W - 0.6, D - 0.6), (W / 2, 0.45), (0.45, D / 2), (W - 0.45, D / 2)):
+        box(x - 0.4, y - 0.4, 0.6, x + 0.4, y + 0.4, 5.2, GRANITE_L, 0.08)
+        prism([(x - 0.45, 5.2), (x + 0.45, 5.2), (x, 5.7)], y - 0.45, y + 0.45, GRANITE, 0.03)
+    # A low stepped roof of stone slabs, a rune-carved crown.
+    for k in range(4):
+        box(0.5 + k * 0.55, 0.5 + k * 0.55, 4.8 + k * 0.38, W - 0.5 - k * 0.55, D - 0.5 - k * 0.55, 5.2 + k * 0.38, GRANITE if k % 2 == 0 else GRANITE_L, 0.06)
+    box(W / 2 - 0.6, D / 2 - 0.6, 6.3, W / 2 + 0.6, D / 2 + 0.6, 7.0, GRANITE_L, 0.06)
+    for (dx, dy) in ((0, -0.62), (0, 0.62), (-0.62, 0), (0.62, 0)):
+        box(W / 2 + dx - (0.2 if dy else 0.03), D / 2 + dy - (0.03 if dy else 0.2), 6.5, W / 2 + dx + (0.2 if dy else 0.03), D / 2 + dy + (0.03 if dy else 0.2), 6.8, RUNE)
+    # The gate: deep-set bronze doors under a great lintel, runes glowing along it, guardian statues.
+    gx = W / 2
+    box(gx - 1.3, D - 0.6, 0.6, gx + 1.3, D + 0.3, 3.9, GRANITE_L, 0.08)
+    box(gx - 0.85, D + 0.25, 0.6, gx + 0.85, D + 0.32, 3.0, (0.08, 0.07, 0.06))
+    for o in (-1, 1):
+        box(gx + o * 0.02, D + 0.28, 0.62, gx + o * 0.8, D + 0.38, 2.9, BRONZE, 0.03)
+        for zz in (1.1, 1.8, 2.5):
+            cyl(gx + o * 0.4, D + 0.4, zz, 0.12, 0.05, (0.8, 0.6, 0.3), verts=8, axis='Y')
+    box(gx - 1.5, D - 0.6, 3.9, gx + 1.5, D + 0.45, 4.5, GRANITE, 0.06)
+    for k in range(7):
+        x = gx - 1.2 + k * 0.4
+        box(x - 0.1, D + 0.45, 4.05, x + 0.1, D + 0.5, 4.35, RUNE)
+    for x in (gx - 1.9, gx + 1.9):
+        box(x - 0.35, D - 0.3, 0.6, x + 0.35, D + 0.4, 1.0, GRANITE_D, 0.04)
+        blob(x, D + 0.05, 1.6, 0.32, 0.28, 0.55, GRANITE_L, lump=0.1)
+        blob(x, D + 0.05, 2.3, 0.2, 0.2, 0.2, GRANITE_L, lump=0.1)
+        blob(x, D + 0.2, 2.05, 0.18, 0.12, 0.28, GRANITE, lump=0.1)
+        box(x - 0.08, D + 0.3, 0.9, x + 0.08, D + 0.42, 2.6, BRONZE, 0.02)
+        cyl(x, D + 0.36, 2.75, 0.18, 0.1, BRONZE, verts=6, axis='Y')
+    for x in (0.4, W - 0.4):
+        cyl(x, D + 0.35, 0.3, 0.32, 0.6, GRANITE_D, verts=8, r2=0.4)
+        blob(x, D + 0.35, 0.7, 0.28, 0.28, 0.18, EMBER, lump=0.3)
+    chimney(W - 0.55, 0.55, 4.0, 8.4)  # where the smoke rises (Ambience)
+    # Rune bands round the walls.
+    for x in (1.6, 2.4, 4.6, 5.4):
+        box(x - 0.08, D - 0.58, 3.3, x + 0.08, D - 0.54, 3.6, RUNE)
+        box(x - 0.08, 0.54, 3.3, x + 0.08, 0.58, 3.6, RUNE)
+
+
+def moonless_shrine():
+    """Clan Kage's moonless shrine, 7 by 7: a dark wooden pagoda of three tiers with swept-up eaves on a stone
+    plinth, red lacquer posts, paper screens lit from within, a torii gate before it and stone lanterns."""
+    W, D = 7.0, 7.0
+    plinth(W, D, 0.6, STONE_D, STONE, 2)
+    cx, cy = W / 2, D / 2
+    tiers = [(4.6, 0.6, 2.2), (3.4, 3.2, 1.6), (2.3, 5.2, 1.3)]
+    for i, (w, z, h) in enumerate(tiers):
+        box(cx - w / 2, cy - w / 2, z, cx + w / 2, cy + w / 2, z + h, DARKWOOD, 0.03)
+        for (sx, sy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            cyl(cx + sx * w / 2, cy + sy * w / 2, z + h / 2, 0.14, h, LACQUER, verts=8)
+        n = 3 if i == 0 else 2
+        for side in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            for k in range(n):
+                t = -w / 2 + (k + 0.5) * w / n
+                if side[1]:
+                    x, y = cx + t, cy + side[1] * (w / 2 + 0.02)
+                    box(x - w / n / 2 + 0.12, y - 0.02, z + 0.25, x + w / n / 2 - 0.12, y + 0.02, z + h - 0.2, GLASS)
+                    for j in range(3):
+                        beam((x - w / n / 2 + 0.12 + (j + 1) * (w / n - 0.24) / 4, y + side[1] * 0.03, z + 0.25), (x - w / n / 2 + 0.12 + (j + 1) * (w / n - 0.24) / 4, y + side[1] * 0.03, z + h - 0.2), 0.03, DARKWOOD_D)
+                else:
+                    x, y = cx + side[0] * (w / 2 + 0.02), cy + t
+                    box(x - 0.02, y - w / n / 2 + 0.12, z + 0.25, x + 0.02, y + w / n / 2 - 0.12, z + h - 0.2, GLASS)
+        roof_w = w + 1.4
+        hip_roof(cx, cy, roof_w, roof_w, z + h - 0.05, 0.9 if i < 2 else 1.8, SLATE_D, (0.17, 0.19, 0.25), flare=0.4, rings=5,
+                 power=1.3 if i < 2 else 1.7, peak=w / 2 - 0.3 if i < 2 else 0.1)
+    cyl(cx, cy, 8.6, 0.06, 1.4, GOLD, verts=6)
+    for k in range(5):
+        cyl(cx, cy, 8.1 + k * 0.22, 0.16, 0.06, GOLD, verts=8)
+    door(cx, cy + 2.32, 1.1, 1.8, col=LACQUER_D)
+    # A torii gate before it, stone lanterns.
+    gy = D - 0.25
+    for x in (cx - 1.4, cx + 1.4):
+        cyl(x, gy, 1.6, 0.13, 3.2, LACQUER, verts=8)
+        cyl(x, gy, 0.15, 0.18, 0.3, DARKWOOD_D, verts=8)
+    beam((cx - 1.9, gy, 2.75), (cx + 1.9, gy, 2.75), 0.14, LACQUER)
+    prism([(cx - 2.1, 3.1), (cx + 2.1, 3.1), (cx + 2.2, 3.35), (cx, 3.22), (cx - 2.2, 3.35)], gy - 0.12, gy + 0.12, DARKWOOD_D, 0.0)
+    box(cx - 0.12, gy - 0.05, 2.8, cx + 0.12, gy + 0.05, 3.15, LACQUER_D)
+    for x in (0.7, W - 0.7):
+        cyl(x, D - 0.6, 0.5, 0.12, 0.4, STONE_L, verts=6)
+        box(x - 0.25, D - 0.85, 0.7, x + 0.25, D - 0.35, 1.15, STONE_L, 0.03)
+        box(x - 0.15, D - 0.62, 0.78, x + 0.15, D - 0.33, 1.05, GLASS)
+        hip_roof(x, D - 0.6, 0.75, 0.75, 1.15, 0.3, STONE, STONE_D, flare=0.08, rings=2, peak=0.05)
+
+
+def eldertree():
+    """The Elves' eldertree, 7 by 7: a vast twisting tree whose roots arch over a hall door, a canopy of leaves in
+    great clumps, lamps of glowing glass hanging in its boughs, a living-wood stair winding round the trunk."""
+    W, D = 7.0, 7.0
+    cx, cy = W / 2, D / 2
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        x0, y0 = cx + math.cos(a) * 3.1, cy + math.sin(a) * 3.1
+        beam((x0, y0, 0.0), (cx + math.cos(a) * 1.4, cy + math.sin(a) * 1.4, 1.4), 0.38, rng.choice((BARK, BARK_D)))
+        blob(x0, y0, 0.1, 0.35, 0.35, 0.2, BARK_D, lump=0.2)
+    z = 0.0
+    for k in range(12):
+        r = 1.55 - k * 0.06
+        tw = 0.1 * math.sin(k * 0.8)
+        cyl(cx + tw, cy - tw, z + 0.35, r, 0.72, rng.choice((BARK, BARK_D, BARK)), verts=9, r2=r - 0.05)
+        z += 0.7
+    # Boughs and the canopy.
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + 0.3
+        zb = 5.0 + (k % 3) * 1.1
+        x1, y1 = cx + math.cos(a) * 3.0, cy + math.sin(a) * 3.0
+        beam((cx, cy, zb), (x1, y1, zb + 1.3), 0.32, BARK)
+        blob(x1, y1, zb + 1.9, 1.5, 1.5, 1.0, rng.choice((LEAF, LEAF_D, (0.42, 0.62, 0.30))), lump=0.25)
+        if k % 2 == 0:
+            beam((x1 * 0.6 + cx * 0.4, y1 * 0.6 + cy * 0.4, zb + 0.8), (x1 * 0.6 + cx * 0.4, y1 * 0.6 + cy * 0.4, zb - 0.1), 0.02, (0.75, 0.65, 0.45))
+            box(x1 * 0.6 + cx * 0.4 - 0.14, y1 * 0.6 + cy * 0.4 - 0.14, zb - 0.5, x1 * 0.6 + cx * 0.4 + 0.14, y1 * 0.6 + cy * 0.4 + 0.14, zb - 0.1, GLASS)
+    for (dx, dy, dz, r) in ((0, 0, 10.0, 2.4), (1.2, 0.8, 9.0, 1.8), (-1.3, -0.6, 9.2, 1.9), (0.4, -1.4, 8.8, 1.7), (-0.6, 1.4, 8.9, 1.7)):
+        blob(cx + dx, cy + dy, dz, r, r, r * 0.65, rng.choice((LEAF, LEAF_D, (0.42, 0.62, 0.30))), lump=0.25)
+    # A hall door arched in the roots on the front, a lit window, a winding stair of living wood.
+    door(cx, cy + 1.5, 1.0, 1.9, col=(0.48, 0.36, 0.2))
+    beam((cx - 0.7, cy + 1.6, 0.0), (cx, cy + 1.75, 2.3), 0.22, BARK_D)
+    beam((cx + 0.7, cy + 1.6, 0.0), (cx, cy + 1.75, 2.3), 0.22, BARK_D)
+    for zz, a in ((3.4, 0.4), (5.6, 2.6)):
+        box(cx + math.cos(a) * 1.45 - 0.2, cy + math.sin(a) * 1.45 - 0.2, zz, cx + math.cos(a) * 1.45 + 0.2, cy + math.sin(a) * 1.45 + 0.2, zz + 0.5, GLASS)
+    for k in range(15):
+        a0, a1 = k * 0.5 - 1.2, (k + 1) * 0.5 - 1.2
+        z0, z1 = 0.4 + k * 0.32, 0.4 + (k + 1) * 0.32
+        beam((cx + math.cos(a0) * 1.72, cy + math.sin(a0) * 1.72, z0), (cx + math.cos(a1) * 1.72, cy + math.sin(a1) * 1.72, z1), 0.22, (0.52, 0.42, 0.26))
+    for k in range(6):
+        blob(rng.uniform(0.3, W - 0.3), rng.uniform(0.3, D - 0.3), 0.1, 0.28, 0.28, 0.2, rng.choice((LEAF, LEAF_D, (0.9, 0.85, 0.5))), lump=0.3)
+
+
+def spawning_mound():
+    """The Reptilians' spawning mound, 7 by 7: a great heaped mound of mud and rotting reeds, warm pools round its
+    foot, clutches of speckled eggs in hollows, a bone-framed mouth, reeds and standing stones."""
+    W, D = 7.0, 7.0
+    cx, cy = W / 2, D / 2
+    for k in range(6):
+        r = 3.3 - k * 0.5
+        cyl(cx, cy, 0.35 + k * 0.7, r, 0.75, rng.choice((MUD, MUD_D)), verts=14, r2=r - 0.45)
+    blob(cx, cy, 4.3, 0.8, 0.8, 0.55, MUD_D, lump=0.25)
+    for k in range(28):
+        a = rng.uniform(0, 2 * math.pi)
+        rr = rng.uniform(0.6, 3.0)
+        z = 0.3 + (3.3 - rr) * 1.25
+        x, y = cx + math.cos(a) * rr, cy + math.sin(a) * rr
+        beam((x, y, z - 0.2), (x + rng.uniform(-0.2, 0.2), y + rng.uniform(-0.2, 0.2), z + 0.5), 0.05, rng.choice((REED, THATCH_D)))
+    # The mouth: a dark opening framed in great curved ribs.
+    pts = [(cx - 0.75, 0.0), (cx + 0.75, 0.0)] + [(cx + math.cos(math.pi * i / 8) * 0.75, math.sin(math.pi * i / 8) * 1.3) for i in range(1, 8)]
+    prism(pts, cy + 2.62, cy + 2.72, (0.07, 0.06, 0.05), 0.0)
+    for o in (-1, 1):
+        for k in range(3):
+            tusk(cx + o * (0.75 + k * 0.25), cy + 3.0 - k * 0.3, 0.0, 1.5 - k * 0.2, -o * 0.4, 0.15, r=0.12)
+    # Warm pools and clutches of eggs.
+    for (x, y, r) in ((0.9, 0.9, 0.7), (W - 0.9, 1.1, 0.75), (W - 0.8, D - 0.9, 0.6)):
+        cyl(x, y, 0.04, r + 0.15, 0.1, MUD_D, verts=10)
+        cyl(x, y, 0.08, r, 0.04, (0.32, 0.44, 0.34), verts=10)
+    for (x, y, z) in ((1.6, 4.9, 0.9), (5.2, 4.6, 1.2), (2.2, 1.8, 1.6), (4.6, 2.0, 2.0)):
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            blob(x + math.cos(a) * 0.18, y + math.sin(a) * 0.18, z + 0.12, 0.13, 0.13, 0.17, rng.choice(((0.86, 0.84, 0.62), (0.78, 0.82, 0.58))), lump=0.05)
+    for (x, y) in ((0.4, D - 0.5), (W - 0.3, D / 2)):
+        box(x - 0.18, y - 0.14, 0.0, x + 0.18, y + 0.14, 1.6, STONE_D, 0.06, wonk=0.08)
+        box(x - 0.2, y - 0.16, 0.9, x + 0.2, y + 0.16, 1.0, (0.3, 0.5, 0.42))
+    for k in range(14):
+        a = rng.uniform(0, 2 * math.pi)
+        x, y = cx + math.cos(a) * 3.35, cy + math.sin(a) * 3.35
+        if 0.2 < x < W - 0.2 and 0.2 < y < D - 0.2:
+            beam((x, y, 0.0), (x, y, rng.uniform(0.7, 1.4)), 0.04, REED)
+
+
+def hollow_hill():
+    """The Fey's hollow hill, 7 by 7: a round grassy hill with a round green door and glowing round windows in its
+    side, giant toadstools and flowers about it, a ring of standing stones and a little tree on top."""
+    W, D = 7.0, 7.0
+    cx, cy = W / 2, D / 2
+    for k in range(7):
+        a0, a1 = math.pi / 2 * k / 7, math.pi / 2 * (k + 1) / 7
+        cyl(cx, cy, (math.sin(a0) + math.sin(a1)) / 2 * 4.0, 3.3 * math.cos(a0), (math.sin(a1) - math.sin(a0)) * 4.0 + 0.04,
+            GRASS if k % 2 == 0 else GRASS_D, verts=16, r2=3.3 * math.cos(a1) + 0.1)
+    # The round door in a stone surround, round windows lit.
+    dy = cy + 2.75
+    cyl(cx, dy + 0.15, 1.0, 0.95, 0.3, STONE_L, verts=14, axis='Y')
+    cyl(cx, dy + 0.3, 1.0, 0.75, 0.1, (0.3, 0.52, 0.32), verts=14, axis='Y')
+    cyl(cx, dy + 0.38, 1.0, 0.1, 0.06, GOLD, verts=8, axis='Y')
+    box(cx - 0.95, dy, -0.05, cx + 0.95, dy + 0.6, 0.12, STONE_L, 0.03)
+    for (a, z) in ((0.35, 1.5), (-0.35, 1.5), (0.9, 2.4)):
+        x, y = cx + math.sin(a) * 2.8, cy + math.cos(a) * 2.8
+        cyl(x, y, z, 0.38, 0.22, TIMBER, verts=10, axis='Y')
+        cyl(x, y + 0.08, z, 0.3, 0.12, GLASS, verts=10, axis='Y')
+    # A little tree on top, a chimney pot.
+    beam((cx + 0.5, cy - 0.3, 3.8), (cx + 0.6, cy - 0.3, 5.0), 0.14, BARK)
+    blob(cx + 0.6, cy - 0.3, 5.4, 0.8, 0.8, 0.6, (0.85, 0.62, 0.78), lump=0.3)
+    cyl(cx - 0.8, cy + 0.6, 4.0, 0.18, 0.6, (0.66, 0.38, 0.27), verts=8)
+    # Toadstools and flowers about it.
+    for (x, y, h, r) in ((0.6, D - 0.6, 1.4, 0.6), (W - 0.6, D - 0.8, 1.0, 0.45), (0.5, 1.0, 0.8, 0.35), (W - 0.5, 0.7, 1.2, 0.5)):
+        cyl(x, y, h / 2, 0.12, h, (0.92, 0.9, 0.82), verts=8)
+        cyl(x, y, h + 0.12, r, 0.3, RED, verts=12, r2=0.1)
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + 0.4
+            blob(x + math.cos(a) * r * 0.55, y + math.sin(a) * r * 0.55, h + 0.2, 0.06, 0.06, 0.04, (0.95, 0.95, 0.9), lump=0.0)
+    for k in range(20):
+        a = rng.uniform(0, 2 * math.pi)
+        rr = rng.uniform(2.6, 3.3)
+        x, y = cx + math.cos(a) * rr, cy + math.sin(a) * rr
+        blob(x, y, 0.2, 0.08, 0.08, 0.07, rng.choice((YELLOW, (0.85, 0.62, 0.9), (0.95, 0.95, 0.9), RED)), lump=0.2)
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.25
+        x, y = cx + math.cos(a) * 3.2, cy + math.sin(a) * 3.2
+        if 0.25 < x < W - 0.25 and 0.25 < y < D - 0.25:
+            box(x - 0.16, y - 0.12, 0.0, x + 0.16, y + 0.12, 1.1, STONE_L, 0.06, wonk=0.06)
+
+
 MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storehouse': storehouse,
           'large_house': large_house, 'manor': manor, 'market': market, 'smelter': smelter, 'sawmill': sawmill,
           'mason_yard': mason_yard, 'hunting_lodge': hunting_lodge, 'forester_lodge': forester_lodge,
           'fishing_hut': fishing_hut, 'quarry': quarry, 'mine': mine, 'siege_workshop': siege_workshop,
           'field_hospital': field_hospital, 'listening_post': listening_post, 'dock': dock,
           'great_hall': great_hall, 'warehouse': warehouse, 'great_barracks': great_barracks, 'castle_keep': castle_keep,
-          'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens}
+          'shrine': shrine, 'sanctum': sanctum, 'foundry': foundry, 'crystal_lens': crystal_lens,
+          'wolf_lodge': wolf_lodge, 'boar_pen': boar_pen, 'crab_pots': crab_pots, 'hall_of_legends': hall_of_legends,
+          'beast_throne': beast_throne, 'mountain_hall': mountain_hall, 'moonless_shrine': moonless_shrine,
+          'eldertree': eldertree, 'spawning_mound': spawning_mound, 'hollow_hill': hollow_hill}
 
 
 # --- writing -------------------------------------------------------------------------------------------------------
