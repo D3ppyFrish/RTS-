@@ -562,6 +562,9 @@ public sealed class Simulation
     public void Step()
     {
         Units.SavePrevious();
+        // Claims asked for between ticks (a computer player looking for work) are built afresh in the tick, so the
+        // tick goes the same whether or not anyone asked before it: a replay asks nothing.
+        Economy.ForgetClaims();
         if (_scheduled.Remove(Tick, out var commands))
             foreach (var c in commands)
             {

@@ -196,6 +196,9 @@ public sealed partial class EconomySystem
         _claimed.Add(Harvest.Key(World, x, y, z));
     }
 
+    /// <summary>The claimed gather targets are built again the next time they are needed (at the start of every tick).</summary>
+    internal void ForgetClaims() => _claimedTick = -1;
+
     /// <summary>Rebuilds the set of claimed gather targets, once per tick and only when something needs it.</summary>
     private void EnsureClaims()
     {
