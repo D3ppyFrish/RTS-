@@ -31,20 +31,22 @@ public static class AiMatch
     /// <param name="landfall">Play with the Landfall start, coming ashore by ship (see <see cref="Simulation.Landfall"/>).</param>
     /// <param name="factions">The faction each player plays, by player id (see <see cref="Simulation.SetFaction(int, string)"/>); null, or a null entry, for the factions in data order.</param>
     /// <param name="players">How many computer players: the map gets a start for each (see <see cref="World.RegionGenerator.MaxStarts"/>), a free-for-all.</param>
+    /// <param name="survival">Play Survival with this player holding out alone (see <see cref="Simulation.Survival"/>), or -1.</param>
     /// <param name="watch">Called before every tick with the match as it stands and the computer players, to report on it (it must change nothing).</param>
     public static AiMatchResult Play(ulong seed, int sizeX, int sizeY, int sizeZ, long maxTicks, ContentDb? content = null,
         IReadOnlyList<AiLevel>? levels = null, bool fog = false, bool dayNight = false, int dayStart = Conditions.StartMinute,
         Action<Simulation, IReadOnlyList<AiPlayer>>? watch = null, bool dominion = false,
-        bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2, bool landfall = false)
+        bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2, bool landfall = false, int survival = -1)
     {
         content ??= ContentDb.Default;
         var log = CommandLog.UsualStart(seed, sizeX, sizeY, sizeZ, content, fog, dayNight, dayStart,
-            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall);
+            dominion: dominion, awakening: awakening, factions: factions, players: players, landfall: landfall, survival: survival);
         var sim = log.CreateSimulation(content);
         sim.Recording = log;
         var ais = new List<AiPlayer>();
         foreach (int p in sim.Match.Players)
         {
+            if (survival >= 0 && p != survival) continue; // Survival: the other starts stay empty
             var level = levels is { Count: > 0 } ? levels[Math.Min(ais.Count, levels.Count - 1)] : AiLevel.Classic;
             ais.Add(new AiPlayer(p, seed, level));
         }

@@ -25,7 +25,8 @@ public sealed partial class CombatSystem
     public long Warcries { get; private set; }
 
     /// <summary>A hero's finishing blow on a tick: who struck whom (unit ids), and where. For drawing; not part of the state.</summary>
-    public readonly record struct Finish(long Tick, int Attacker, int Target, Fix64 X, int Y, Fix64 Z);
+    /// <see cref="Boss"/> for a crushing blow on a boss (CombatSystem.Bosses.cs) rather than a kill.
+    public readonly record struct Finish(long Tick, int Attacker, int Target, Fix64 X, int Y, Fix64 Z, bool Boss = false);
 
     private readonly List<Finish> _finishes = new();
     private readonly List<int> _struck = new();
@@ -69,7 +70,7 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// The damage of unit i's blow on unit t after a finisher: if the blow leaves t alive at or under the skill's percent
-    /// of its hit points, it takes the rest. Heroes, machines and boats are never finished off.
+    /// of its hit points, it takes the rest. Heroes, machines and boats are never finished off, and a boss takes a crushing blow instead.
     /// </summary>
     private int FinishOff(int i, int t, int damage)
     {
@@ -78,6 +79,8 @@ public sealed partial class CombatSystem
         if (target.Hero || target.Machine || target.IsBoat) return damage;
         var u = U;
         int left = u.Hp[t] - _pending[t] - damage;
+        // A boss is not finished off: the finisher lands a crushing blow on it instead (CombatSystem.Bosses.cs).
+        if (left > 0 && IsBoss(t)) return FinishBoss(i, t, damage, left, s.Percent);
         if (left <= 0 || (long)left * 100 > (long)_sim.MaxHpOf(t) * s.Percent) return damage;
         FinishingBlows++;
         _finishes.Add(new Finish(_sim.Tick, u.Id[i], u.Id[t], u.X[t], u.Y[t], u.Z[t]));

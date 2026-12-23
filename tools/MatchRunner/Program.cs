@@ -24,6 +24,8 @@ using Rts.Sim.Replay;
 //     --dominion          with --ai: play with dominion (holding most of the ancient sites for 3 minutes wins)
 //     --awakening         with --ai: play with the Awakening (the dark power wakes from 45 minutes and sends broods)
 //     --landfall          with --ai: play with the Landfall start (every side but the natives comes ashore by ship)
+//     --survival          with --ai: play Survival, the first computer player holding out alone against the waves;
+//                         prints each wave as it comes and is beaten, and how far the survivor got
 //     --daynight          with --ai: play with day, night and weather
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
@@ -148,6 +150,7 @@ Simulation? profiled = null;
 IReadOnlyList<AiPlayer> profiledAis = Array.Empty<AiPlayer>();
 // --standings: the match as it last stood.
 Simulation? watched = null;
+int survivalCame = 0, survivalBeaten = 0;
 (int Workers, int Soldiers, long Power, int Buildings) Strength(Simulation sim, int p)
 {
     var u = sim.Units;
@@ -301,6 +304,18 @@ void Watch(Simulation sim, IReadOnlyList<AiPlayer> players)
     watched = sim;
     if (opts.ContainsKey("profile")) Profile(sim, players);
     if (opts.ContainsKey("trace") || opts.ContainsKey("story")) Trace(sim, players);
+    if (sim.Survival >= 0) SurvivalReport(sim);
+}
+string MinSec(long ticks) => string.Create(ci, $"{ticks / (60 * Simulation.TicksPerSecond)}:{ticks / Simulation.TicksPerSecond % 60:D2}");
+// --survival: each wave as it comes and as it is beaten.
+void SurvivalReport(Simulation sim)
+{
+    var w = sim.Waves;
+    if (w.Came == survivalCame && w.Beaten == survivalBeaten) return;
+    for (int n = survivalCame + 1; n <= w.Came; n++)
+        Console.WriteLine(string.Create(ci, $"{MinSec(sim.Tick)} wave {n} comes: {w.WaveOf(n).Def.Name}"));
+    if (w.Beaten > survivalBeaten) Console.WriteLine(string.Create(ci, $"{MinSec(sim.Tick)} {w.Beaten} waves beaten, score {w.Score}"));
+    (survivalCame, survivalBeaten) = (w.Came, w.Beaten);
 }
 
 try
@@ -359,12 +374,14 @@ try
                     throw new ArgumentException($"--factions: unknown faction '{id}'");
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
-            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") ? Watch : null,
+            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
-            landfall: opts.ContainsKey("landfall"));
+            landfall: opts.ContainsKey("landfall"), survival: opts.ContainsKey("survival") ? 0 : -1);
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
+        if (watched is { Survival: >= 0 } held)
+            Console.WriteLine(string.Create(ci, $"Survival: {held.Waves.Came} waves came, {held.Waves.Beaten} beaten, {held.Waves.Slain} monsters slain, score {held.Waves.Score}"));
         log = result.Log;
         aiWinner = result.Winner;
         aiEnd = result.EndTick;

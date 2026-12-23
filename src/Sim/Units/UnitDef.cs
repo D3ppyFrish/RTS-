@@ -314,6 +314,11 @@ public sealed class UnitDef
     /// <summary>True if the unit flies (see <see cref="Flight"/>).</summary>
     public bool Flies => Flight != null;
     /// <summary>
+    /// A boss's fight (<c>"boss"</c> on a monster, see <c>CombatSystem.Bosses.cs</c>): its telegraphed moves, how long it
+    /// stands cracked open after one, and how it changes once wounded. Null for every other unit.
+    /// </summary>
+    public BossDef? Boss { get; init; }
+    /// <summary>
     /// A powder keg it carries (<c>"keg"</c>, the goblins' gadget; see <c>CombatSystem.Kegs.cs</c>): its first blow at a
     /// building lights it, and it blows up there and dies with it. Null for every other unit.
     /// </summary>
@@ -548,6 +553,73 @@ public sealed class FlightDef
     /// as a raider does (see <c>MonsterSystem.Raids.cs</c>).
     /// </summary>
     public bool Snatch { get; init; }
+}
+
+/// <summary>Where a boss's move lands (see <see cref="BossMoveDef.At"/>).</summary>
+public enum BossAim : byte
+{
+    /// <summary>Round the foe it is fighting (or the nearest within reach).</summary>
+    Foe,
+    /// <summary>Round the boss itself.</summary>
+    Self,
+    /// <summary>Round the furthest foe within reach, at least a few columns off: the archers at the back.</summary>
+    Far,
+}
+
+/// <summary>
+/// One of a boss's telegraphed moves (an entry of <c>"moves"</c> in <c>"boss"</c>): the boss stops and winds up for
+/// <see cref="WindupTicks"/> while a ring on the ground shows where it will land, then everyone of its foes standing in
+/// the ring takes the blow. A move with <see cref="ExposedTicks"/> leaves the boss cracked open after.
+/// </summary>
+public sealed class BossMoveDef
+{
+    /// <summary>Its id (<c>"id"</c>), for the looks.</summary>
+    public required string Id { get; init; }
+    /// <summary>What the player is told it is (<c>"name"</c>): "Ground slam".</summary>
+    public required string Name { get; init; }
+    /// <summary>Where it lands (<c>"at"</c>: <c>"foe"</c>, <c>"self"</c> or <c>"far"</c>).</summary>
+    public BossAim At { get; init; }
+    /// <summary>How far from the boss the ring's middle can be (<c>"range"</c>, columns; 0 round itself).</summary>
+    public Fix64 Range { get; init; }
+    /// <summary>The ring's radius (<c>"radius"</c>, columns).</summary>
+    public Fix64 Radius { get; init; } = Fix64.FromInt(3);
+    /// <summary>Ticks the boss winds up before it lands (<c>"windup"</c> in the data, tenths of a second).</summary>
+    public int WindupTicks { get; init; } = 2 * Simulation.TicksPerSecond;
+    /// <summary>The blow everyone in the ring takes, before armour (<c>"damage"</c>).</summary>
+    public int Damage { get; init; }
+    /// <summary>How it hurts (<c>"attack"</c>, the boss's own if not given).</summary>
+    public AttackKind Attack { get; init; }
+    /// <summary>Ticks between one of these moves and the next (<c>"every"</c>, seconds).</summary>
+    public int EveryTicks { get; init; } = 10 * Simulation.TicksPerSecond;
+    /// <summary>Ticks after the boss first fights before it first uses it (<c>"first"</c>, seconds).</summary>
+    public int FirstTicks { get; init; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Ticks the boss stands cracked open after it lands (<c>"exposed"</c>, tenths of a second; 0 for none).</summary>
+    public int ExposedTicks { get; init; }
+    /// <summary>True if it uses it only once wounded (<c>"wounded"</c>).</summary>
+    public bool Wounded { get; init; }
+    /// <summary>Ticks the struck are knocked down (<c>"down"</c>, tenths of a second; 0 for none).</summary>
+    public int DownTicks { get; init; }
+}
+
+/// <summary>A boss's fight (<c>"boss"</c> on a monster): see <see cref="UnitDef.Boss"/> and <c>CombatSystem.Bosses.cs</c>.</summary>
+public sealed class BossDef
+{
+    /// <summary>Its telegraphed moves (<c>"moves"</c>), in the order it tries them.</summary>
+    public required BossMoveDef[] Moves { get; init; }
+    /// <summary>Percent more damage it takes while cracked open after a move (<c>"open"</c>).</summary>
+    public int OpenPercent { get; init; } = 50;
+    /// <summary>The percent of its hit points at or under which it is wounded for good (<c>"wounded"</c>, in <c>"at"</c>).</summary>
+    public int WoundedAt { get; init; } = 50;
+    /// <summary>Armour it loses on every part once wounded (<c>"armour"</c> in <c>"wounded"</c>).</summary>
+    public int WoundedArmour { get; init; }
+    /// <summary>Percent faster it strikes once wounded (<c>"faster"</c> in <c>"wounded"</c>).</summary>
+    public int WoundedFaster { get; init; }
+    /// <summary>The monster it calls up once wounded (<c>"summon"</c>'s <c>"unit"</c> in <c>"wounded"</c>), or null.</summary>
+    public UnitDef? Summon { get; internal set; }
+    /// <summary>How many it calls up (<c>"summon"</c>'s <c>"count"</c>).</summary>
+    public int SummonCount { get; init; }
+    /// <summary>What the players near are told as it is wounded (<c>"say"</c> in <c>"wounded"</c>).</summary>
+    public string Say { get; init; } = "";
 }
 
 /// <summary>A charge that gores (<c>"gore"</c> on a unit): the run it needs, the blow it lands and how long it knocks down.</summary>

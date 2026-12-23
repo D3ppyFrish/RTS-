@@ -267,6 +267,11 @@ public enum GameEventKind : byte
     /// (<see cref="BattleOutcome"/>) and <see cref="GameEvent.Detail"/> the player's own units lost.
     /// </summary>
     BattleReported,
+    /// <summary>
+    /// A boss near the player's units was wounded and changed how it fights (see <c>CombatSystem.Bosses.cs</c>). (x, y, z)
+    /// is where it stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type.
+    /// </summary>
+    BossWounded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -347,6 +352,13 @@ public sealed partial class EventLog
         if (player < 0 || player >= Simulation.WildPlayer) return;
         _events.Add(new GameEvent(_nextSeq++, _sim.Tick, player, kind, x, y, z, subject, def, detail));
         if (_events.Count > Capacity) _events.RemoveRange(0, _events.Count - Capacity);
+    }
+
+    /// <summary>Boss i (an index) was wounded near the player's units.</summary>
+    internal void BossWounded(int player, int i)
+    {
+        var u = _sim.Units;
+        Add(player, GameEventKind.BossWounded, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
     }
 
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>

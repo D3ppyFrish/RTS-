@@ -536,6 +536,113 @@ public static class ContentLoader
             };
         }
 
+        /// <summary>
+        /// A boss's fight, from <c>"boss": { "moves": [ { "id": "slam", "name": "Ground slam", "at": "foe", "range": 3,
+        /// "radius": 4, "windup": 20, "damage": 70, "every": 9, "exposed": 30 } ], "open": 50, "wounded": { "at": 50,
+        /// "armour": 2, "faster": 25, "summon": { "unit": "cave_crawler", "count": 4 }, "say": "..." } }</c> on a monster.
+        /// </summary>
+        private BossDef? Boss(Obj owner, AttackKind attack)
+        {
+            if (!owner.E.TryGetProperty("boss", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "boss", $"{owner.Where}, boss", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"moves\": [ ... ], \"open\": 50, \"wounded\": { ... } }");
+                return null;
+            }
+            o.Keys("moves", "open", "wounded");
+            var moves = new List<BossMoveDef>();
+            if (!e.TryGetProperty("moves", out var me) || me.ValueKind != JsonValueKind.Array || me.GetArrayLength() == 0)
+                o.Error("needs \"moves\": a list of at least one move");
+            else
+                foreach (var m in me.EnumerateArray())
+                {
+                    var mo = new Obj(_errors, owner.File, "move", $"{owner.Where}, boss, move {moves.Count + 1}", m);
+                    if (m.ValueKind != JsonValueKind.Object)
+                    {
+                        mo.Error("should be an object: { \"id\": \"slam\", \"name\": \"Ground slam\", ... }");
+                        continue;
+                    }
+                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down");
+                    var at = mo.Str("at", false) switch
+                    {
+                        null or "foe" => BossAim.Foe,
+                        "self" => BossAim.Self,
+                        "far" => BossAim.Far,
+                        var other => Bad(mo, other),
+                    };
+                    var move = new BossMoveDef
+                    {
+                        Id = mo.Str("id", true) ?? "move",
+                        Name = mo.Str("name", true) ?? "",
+                        At = at,
+                        Range = mo.Decimal("range", Fix64.Zero, Fix64.FromInt(24), Fix64.Zero, required: false),
+                        Radius = mo.Decimal("radius", Fix64.One, Fix64.FromInt(8), Fix64.FromInt(3), required: false),
+                        WindupTicks = mo.Int("windup", 5, 60, 20) * Tps / 10,
+                        Damage = mo.Int("damage", 1, 500, 0, required: true),
+                        Attack = mo.Enum("attack", attack, required: false),
+                        EveryTicks = mo.Int("every", 2, 120, 10) * Tps,
+                        FirstTicks = mo.Int("first", 0, 120, 4) * Tps,
+                        ExposedTicks = mo.Int("exposed", 0, 100, 0) * Tps / 10,
+                        Wounded = mo.Bool("wounded"),
+                        DownTicks = mo.Int("down", 0, 50, 0) * Tps / 10,
+                    };
+                    if (at != BossAim.Self && move.Range <= Fix64.Zero) mo.Error("a move that lands on a foe (\"foe\" or \"far\") needs a \"range\"");
+                    moves.Add(move);
+                }
+            var def = new BossDef
+            {
+                Moves = moves.ToArray(),
+                OpenPercent = o.Int("open", 0, 300, 50),
+                WoundedAt = 0,
+            };
+            if (e.TryGetProperty("wounded", out var we))
+            {
+                var w = new Obj(_errors, owner.File, "wounded", $"{owner.Where}, boss, wounded", we);
+                if (we.ValueKind != JsonValueKind.Object)
+                {
+                    w.Error("should be an object: { \"at\": 50, \"armour\": 2, \"faster\": 25, \"say\": \"...\" }");
+                    return def;
+                }
+                w.Keys("at", "armour", "faster", "summon", "say");
+                string? summon = null;
+                int count = 0;
+                if (we.TryGetProperty("summon", out var se))
+                {
+                    var so = new Obj(_errors, owner.File, "summon", $"{owner.Where}, boss, wounded, summon", se);
+                    so.Keys("unit", "count");
+                    summon = so.Str("unit", true);
+                    count = so.Int("count", 1, 20, 4);
+                }
+                def = new BossDef
+                {
+                    Moves = def.Moves,
+                    OpenPercent = def.OpenPercent,
+                    WoundedAt = w.Int("at", 5, 95, 50),
+                    WoundedArmour = w.Int("armour", 0, 10, 0),
+                    WoundedFaster = w.Int("faster", 0, 200, 0),
+                    SummonCount = summon != null ? count : 0,
+                    Say = w.Str("say", false) ?? "",
+                };
+                if (summon != null)
+                {
+                    var made = def;
+                    _resolve.Add(() =>
+                    {
+                        if (!_db.TryGetUnit(summon, out var su) || su.Role != UnitRole.Monster) w.Error($"\"summon\" is \"{summon}\", which is not a monster in units.json");
+                        else made.Summon = su;
+                    });
+                }
+            }
+            return def;
+
+            static BossAim Bad(Obj mo, string other)
+            {
+                mo.Error($"\"at\" is \"{other}\"; it should be \"foe\", \"self\" or \"far\"");
+                return BossAim.Foe;
+            }
+        }
+
         /// <summary>Flight, from <c>"flies": { "height": 6, "low": 15, "snatch": true }</c> on a unit.</summary>
         private FlightDef? Flight(Obj owner)
         {
@@ -1298,7 +1405,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1398,6 +1505,7 @@ public static class ContentLoader
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
                 Flight = Flight(o),
+                Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Keg = Keg(o),
                 Poison = Poison(o),
                 Fear = o.Int("fear", 0, 100, 0),
@@ -1412,6 +1520,8 @@ public static class ContentLoader
                 o.Error("only a unit that fights hand to hand can hobble (\"hobble\")");
             if (def.Bewitch != null && (!def.CanAttack || def.IsRanged))
                 o.Error("only a unit that fights hand to hand can bewitch (\"bewitch\")");
+            if (def.Boss != null && (def.Role != UnitRole.Monster || !def.CanAttack))
+                o.Error("only a monster that fights is a boss (\"boss\")");
             if (def.Flight != null && (def.IsBoat || def.Machine || def.Hero))
                 o.Error("a ship, machine or hero does not fly (\"flies\")");
             if (def.Flight is { Snatch: true } && def.Role != UnitRole.Monster)

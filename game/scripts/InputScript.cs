@@ -259,6 +259,28 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "untilboss" when parts.Length > 1:
+            {
+                // untilboss STATE [TICKS]: until a boss winds up a move (windup), a move has just landed (landed), a boss stands
+                // cracked open (open) or is wounded (wounded) (CombatSystem.Bosses.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    return state switch
+                    {
+                        "windup" => c.Windups.Count > 0,
+                        "landed" => c.Landings.Count > 0,
+                        "open" => Enumerable.Range(0, sim.Units.Count).Any(c.IsOpen),
+                        "wounded" => Enumerable.Range(0, sim.Units.Count).Any(i => c.IsBoss(i) && c.IsWounded(i)),
+                        _ => true,
+                    };
+                };
+                _untilWhat = $"a boss to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilnecro" when parts.Length > 1:
             {
                 // untilnecro STATE: until a necromancer is doing that (home, going, raising, returning; MonsterSystem.Necromancers.cs).

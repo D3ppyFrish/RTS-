@@ -284,6 +284,7 @@ public sealed partial class CombatSystem
         HashTrails(Mix);
         HashScouting(Mix);
         HashHerbs(Mix);
+        HashBosses(Mix);
         return h;
     }
 
@@ -383,6 +384,7 @@ public sealed partial class CombatSystem
         if (tick % Tps == 0) RecoverMorale();
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
+        StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
@@ -499,7 +501,7 @@ public sealed partial class CombatSystem
             u.ChaseRetry[i] = 0;
             if (u.Cooldown[i] == 0 && Hit(i, def, t, b))
             {
-                u.Cooldown[i] = def.AttackTicks;
+                u.Cooldown[i] = BossPace(i, def.AttackTicks); // a wounded boss strikes faster (CombatSystem.Bosses.cs)
                 if (def.Flight is { } flight) Swooped(i, flight, t, b); // stays down a moment, and may snatch a load (CombatSystem.Flight.cs)
                 if (b == null) StepBack(i, def, t); // skirmishing: out of a melee enemy's reach before the next shot
             }
@@ -1203,6 +1205,7 @@ public sealed partial class CombatSystem
         else
         {
             damage = HitDamage(i, def, t, part);
+            damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
@@ -1382,7 +1385,7 @@ public sealed partial class CombatSystem
         Tender(t, Body.Damage(Damage(i, def, t), Def(t).Body, part, def.Attack, Armour(t, part)));
 
     /// <summary>Unit i's armour on the part: its type's, any it has of its own, and its relic's; none while it molts or is soft.</summary>
-    public int Armour(int i, BodyPart part) => ShellArmour(i, part);
+    public int Armour(int i, BodyPart part) => BossArmour(i, ShellArmour(i, part));
 
     /// <summary>How unit i stands against unit t for a hit: see <see cref="Body.Angle"/>.</summary>
     public Body.Angle AngleOf(int i, int t)
