@@ -1607,6 +1607,20 @@ give, right after automation each tick, so a replay gives the same orders again.
   rallied to the army, and nothing is queued over the player's own training. A kept army is not disbanded when its last
   soldier falls: its rallied buildings build it up again, the recruits gather where they come out and the army takes up
   its goal again. Turning it off forgets the makeup.
+- **Training counters** (`ArmyCounterCommand`, `ArmySystem.Counter.cs`, `ArmyCounterTests`): off unless the player turns
+  it on for an army, which also keeps it up to strength. While any army of theirs counters, once a second the player
+  notes every enemy soldier and monster they see (not workers, caravans, carts or boats) and its role, and forgets one
+  not seen for 180 seconds. When a building rallied to a countering army trains one of its losses again, it trains the
+  kind that best beats what was seen instead of the kind the army is shortest of: each kind it can train (no hero,
+  nothing paid in clan honour, no more mana than the player has) scores 6 for every enemy seen of a role it is strong
+  against and loses 4 for every one of a role strong against it (the role table in `data/roles.json`: spearmen against
+  riders, riders against archers, archers against spear lines). The best score above 0 is trained, ties going to the
+  kind the army is kept at most of; with none above 0 (no enemy seen, or none any kind beats) the loss is trained in
+  kind. A counter it cannot pay for yet is waited for, not swapped for a lesser kind. Everything else is as for keeping
+  strength: the rallied buildings only, one at a time, while there is room in the houses, nothing over the player's own
+  queue. The makeup does not change, so once the enemy is forgotten losses are trained in kind again. Each time it
+  starts training a new kind it tells the player which and against what (an alert: "Army 1 now trains spearmen to
+  replace its losses: they beat the 11 riders you have seen"), and the army panel says what it trains now and why.
 - **Battle calls** (`ArmyCallCommand`): *charge* (every soldier attack-moves at the enemy nearest the body within
   20 columns that the player sees, or else at the goal, war drums beating; it also ends a retreat), *retreat*
   (home without fighting; it waits there until it is given a goal or a charge), and *abilities* (the soldiers and

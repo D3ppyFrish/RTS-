@@ -3257,6 +3257,17 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Turns training counters on or off for the selected army (see <see cref="ArmyCounterCommand"/>): on, it is kept up to
+    /// strength and its losses are trained again as the kind that beats the enemies you have seen.
+    /// </summary>
+    public void SetArmyCounters(bool on)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyCounterCommand(LocalPlayer, a.Id, on));
+        Changed?.Invoke();
+    }
+
     /// <summary>Turns adapting to the enemy on or off for the selected army (see <see cref="ArmyTacticsCommand"/>).</summary>
     public void SetArmyTactics(bool on)
     {
@@ -5030,6 +5041,7 @@ public partial class PlayerControl : Node
         return $"armies={_sim.Armies.All.Count(x => x.Owner == LocalPlayer)} army_id={a?.Id ?? 0} army_size={a?.Count ?? 0} " +
                $"army_body={(a != null ? a.Members.Count(a.InBody) : 0)} army_goal={(a != null ? Lower(a.Goal) : "none")} " +
                $"army_state={(a != null ? Lower(a.State) : "none")} army_formation={(a?.Formation == true ? 1 : 0)} army_siege={(a?.Siege == true ? 1 : 0)} army_siege_step={(a != null ? Lower(a.Step) : "none")} " +
+               $"army_counters={(a?.Counters == true ? 1 : 0)} army_counter={(a != null && _sim.Armies.CounterPlan(a).Unit is { } cu ? cu.Id : "none")} " +
                $"army_adapts={(a?.Adapts == true ? 1 : 0)} army_tactics={(a is { Tactics: not ArmyTactic.None } ? Lower(a.Tactics).Replace(", ", "+") : "none")} " +
                $"army_stance={(a != null ? Lower(a.Stance) : "none")} army_fall_back={a?.FallBack ?? 0} army_kept={(a is { Keep: true } ? a.KeptAt : 0)} " +
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +

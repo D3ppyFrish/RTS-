@@ -65,7 +65,7 @@ public partial class Hud : CanvasLayer
     private VBoxContainer _armyBox = null!, _armyOrders = null!;
     private Label _armyLabel = null!;
     private Button _armyFormButton = null!, _armyLeaveButton = null!, _armySelectButton = null!, _armyFormationButton = null!,
-        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
+        _armyStanceButton = null!, _armyFallBackButton = null!, _armyKeepButton = null!, _armyCounterButton = null!, _armySenseButton = null!, _armySiegeButton = null!, _armyTacticsButton = null!, _rallyArmyButton = null!, _armyHostButton = null!;
     private readonly List<(Button Button, ArmyGoal Goal)> _armyGoalButtons = new();
     // Battle plans (ArmySystem.Plans.cs): the ready-made plans, and the rule rows of the plan being edited.
     private readonly List<(Button Button, BattlePlan Plan)> _armyPlanButtons = new();
@@ -2014,6 +2014,14 @@ public partial class Hud : CanvasLayer
                                       "to it. Soldiers you add to the army or take out of it change what it is kept at. A kept army that loses everyone is built up again.";
         _armyKeepButton.Toggled += on => _control.SetArmyKeep(on);
         setup.AddChild(_armyKeepButton);
+        _armyCounterButton = MakeToolButton("Counter");
+        _armyCounterButton.Name = "army_counter";
+        _armyCounterButton.CustomMinimumSize = new Vector2(118, 0);
+        _armyCounterButton.TooltipText = "On: the army is kept up to strength, and each soldier it loses is trained again as the kind that best beats the " +
+                                         "enemies you have seen lately (spearmen against riders, riders against archers, archers against spear lines), " +
+                                         "at the buildings you rally to it, while you can pay and have room. With no such enemy seen, losses are trained in kind.";
+        _armyCounterButton.Toggled += on => _control.SetArmyCounters(on);
+        goalRow!.AddChild(_armyCounterButton); // on the last goal row, which has room, so the panel keeps its width
         var callTitle = MakeLabel("Battle calls:", 13);
         callTitle.ThemeTypeVariation = UiStyle.Dim;
         _armyOrders.AddChild(callTitle);
@@ -2316,6 +2324,8 @@ public partial class Hud : CanvasLayer
         _armyFallBackButton.Text = army.FallBack == 0 ? "Fall back: never" : $"Fall back at {army.FallBack}%";
         _armyKeepButton.SetPressedNoSignal(army.Keep);
         _armyKeepButton.Text = army.Keep ? $"Kept at {army.KeptAt}" : "Keep strength";
+        _armyCounterButton.SetPressedNoSignal(army.Counters);
+        _armyCounterButton.Text = army.Counters ? "Counters" : "Counter";
         _armySiegeButton.SetPressedNoSignal(army.Siege);
         _armySiegeButton.Text = army.Siege ? "Siege plan" : "No siege plan";
         _armyTacticsButton.SetPressedNoSignal(army.Adapts);
@@ -2403,7 +2413,19 @@ public partial class Hud : CanvasLayer
             : manned >= a.KeptAt ? "up to strength"
             : training > 0 ? $"{training} training, {a.KeptAt - manned} more wanted"
             : $"{a.KeptAt - manned} short, waiting for goods or houses";
-        return $"\nKept at {a.KeptAt} ({kinds}): {state}";
+        return $"\nKept at {a.KeptAt} ({kinds}): {state}" + CounterText(a);
+    }
+
+    /// <summary>For an army training counters (ArmySystem.Counter.cs): what it trains for its losses now, and why.</summary>
+    private string CounterText(Army a)
+    {
+        if (!a.Counters) return "";
+        if (!_sim.Buildings.All.Any(b => b.Owner == a.Owner && b.RallyArmy == a.Id)) return "";
+        var (unit, foe, foes) = _sim.Armies.CounterPlan(a);
+        if (unit != null) return $"\nCountering: losses trained as {ArmySystem.Many(unit)}, who beat the {foes} {ArmySystem.FoeWord(foe)} you have seen";
+        return _sim.Armies.Seen(a.Owner).Any(n => n > 0)
+            ? "\nCountering: nothing it trains beats the enemy seen, so losses are trained in kind"
+            : "\nCountering: no enemy seen yet, so losses are trained in kind";
     }
 
     private void RefreshRallyArmy(Building? b)

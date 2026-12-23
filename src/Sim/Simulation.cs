@@ -702,6 +702,7 @@ public sealed class Simulation
             case ArmySenseCommand ase: Armies.Apply(ase); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
             case ArmyTacticsCommand atc: Armies.Apply(atc); break;
+            case ArmyCounterCommand acc: Armies.Apply(acc); break;
             case ArmyHostCommand ah: Armies.Apply(ah); break;
             case ArmyPlanCommand apl: Armies.Apply(apl); break;
             case ArmyCommand am: Armies.Apply(am); break;
