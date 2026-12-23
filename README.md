@@ -55,6 +55,7 @@ scripts/determinism.sh              # 10-minute headless match, replayed twice, 
 scripts/net-match.sh [OUT] [PEERS]  # computer players across PEERS processes over localhost in lockstep; every PC must end on the same hash
 scripts/ai-matches.sh               # Hard computer against Classic, five matches with fog; each must have a winner within 40 minutes
 scripts/ai-versus.sh [A] [B] [N]    # level A against level B over N seeds with fog (default hard, classic, 20), both sides of the map
+scripts/ai-leaders.sh [A] [B] [LEVEL] [N]  # computer leader A against leader B (ids in data/leaders.json) at one level over N seeds, sides swapped each seed
 scripts/ai-ffa.sh [N] [OUT]         # faction balance (#324): N 4-player Hard free-for-alls, one faction a seat, rotated; wins and outs per faction
 scripts/benchmark.sh [SECONDS]      # load the 512x512 region, dig 100 blocks/s, log frame times
 scripts/setup.sh --with-export-templates && scripts/export-windows.sh
@@ -128,7 +129,7 @@ behind the first and both hold their ground (a healer to tend the one shot at).
 `--player=1` plays the Orcs at the east start instead of the Settlers at the west one, `--factions=orcs,orcs`
 sets each player's faction in player order (any faction for any player; the match runner takes it with `--ai`
 too), `--ai` has
-the computer play the other players (see [Winning and computer players](docs/rules.md#winning-and-computer-players)), at `--ai-level=easy`, `normal` (the default), `hard` or `classic`, and `--fog` turns fog of war on
+the computer play the other players (see [Winning and computer players](docs/rules.md#winning-and-computer-players)), at `--ai-level=easy`, `normal` (the default), `hard` or `classic`, led by `--ai-leader=A,B` in player order (a leader's id from `data/leaders.json`, `random` or `none`; the match runner takes `--leaders=A,B` with `--ai`), and `--fog` turns fog of war on
 (see [Fog of war](docs/rules.md#fog-of-war)). `--dominion` plays with dominion, winning by holding most of the old
 ruins (see [Ancient sites and dominion](docs/rules.md#ancient-sites-and-dominion)); the match runner takes `--dominion` with `--ai` too. `--awakening` plays with the dark power waking (see
 [The dark power](docs/rules.md#the-dark-power-the-awakening)), and `--awaken=N` starts it at stage N; `--omen=ID` calls the
@@ -173,7 +174,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens, quests and achievements in their own files)
+(with relics, ruin finds, lost bands, omens, quests, achievements and the computer players' leaders, `data/leaders.json`, in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and

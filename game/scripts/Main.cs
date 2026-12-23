@@ -330,6 +330,10 @@ public partial class Main : Node3D
         bool? dayNight = _args.TryGetValue("daynight", out var ds) ? ds is not ("off" or "0" or "false")
             : _args.ContainsKey("time-of-day") ? true : null;
         bool test = _args.ContainsKey("test-mode");
+        // --ai-leader=vessa,bram: each player's leader if a computer plays it, in player order (an id, random or none).
+        string?[]? leaders = _args.TryGetValue("ai-leader", out var lds)
+            ? Array.ConvertAll(lds.Split(','), x => x.Trim() == "none" ? "" : x.Trim() == "random" || _content.Leader(x.Trim()) != null ? x.Trim() : null)
+            : null;
         // --factions=orcs,orcs: each player's faction, in player order (as the match runner takes it).
         string?[]? factions = _args.TryGetValue("factions", out var fcs)
             ? Array.ConvertAll(fcs.Split(','), f => _content.TryGetFaction(f.Trim(), out _) ? f.Trim() : null)
@@ -400,10 +404,11 @@ public partial class Main : Node3D
         }
         else if (_args.Count == 0 || _args.ContainsKey("menu"))
             ShowStartScreen(new MatchSetup(seed ?? StartScreen.RandomSeed(), player, Computer: true, Fog: fog ?? true, level, DayNight: dayNight ?? true, test, dominion ?? true, awakening ?? true, factions,
-                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival));
+                WorldX == WorldZ ? WorldX : 0, automation ?? true, players, levels, Landfall: landfall, Survival: survival, Leaders: leaders));
         else
             StartMatch(new MatchSetup(seed ?? 1234UL, player, _args.ContainsKey("ai"), Fog: fog ?? false, level, DayNight: dayNight ?? false, test, dominion ?? false, awakening ?? false, factions,
-                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival), fromMenu: false);
+                Automation: automation ?? false, Players: players, Levels: levels, Tutorial: _args.ContainsKey("tutorial"), Landfall: landfall, Survival: survival,
+                Leaders: leaders), fromMenu: false);
     }
 
     public override void _Process(double delta)
@@ -709,7 +714,7 @@ public partial class Main : Node3D
             foreach (int p in _sim.Match.Players)
                 if (p != PlayerControl.LocalPlayer && PlaysHere(p))
                 {
-                    _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p)));
+                    _computer.Add(new AiPlayer(p, setup.Seed, setup.LevelOf(p), setup.LeaderOf(p) is { Length: > 0 } leader ? leader : null));
                     GD.Print($"Player {p} ({_sim.Economy.Player(p).Faction.Name}) is a computer player ({setup.LevelOf(p)})");
                 }
         var cycle = new DayCycle(_sim);
@@ -1318,7 +1323,7 @@ public partial class Main : Node3D
         GD.Print($"Saved game played back to tick {resume.Sim.Tick}, state hash {resume.Sim.StateHash():X16} ({(resume.Matches ? "as saved" : "NOT as saved: the game changed since")})");
         var levels = new AiLevel[Math.Max(log.Players, Rts.Sim.Simulation.WildPlayer)];
         Array.Fill(levels, AiLevel.Normal);
-        foreach (var (player, level) in log.Computers) levels[player] = level;
+        foreach (var (player, level, _) in log.Computers) levels[player] = level;
         var setup = new MatchSetup(log.Seed, log.You ?? 0, Computer: log.Computers.Count > 0, log.Fog,
             log.Computers.Count > 0 ? log.Computers[0].Level : AiLevel.Normal, log.DayNight, log.TestMode, log.Dominion, log.Awakening,
             log.Factions, log.SizeX == log.SizeZ ? log.SizeX : 0, Automation: false, log.Players, levels, Landfall: log.Landfall, Survival: log.Survival >= 0);

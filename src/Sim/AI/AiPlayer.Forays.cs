@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -39,7 +40,7 @@ public sealed partial class AiPlayer
 
     private readonly List<int> _foray = new();
     private int _forayTarget;
-    private long _foraySent, _forayAt = ForayTicks;
+    private long _foraySent, _forayAt;
     private readonly List<(int Building, long Until)> _shunnedForays = new();
 
     /// <summary>The soldiers of its foray party now (by id); empty if none is out.</summary>
@@ -122,7 +123,7 @@ public sealed partial class AiPlayer
     private void SendForay(Simulation sim, Building hall, List<int> home, Action<Command> issue)
     {
         var u = sim.Units;
-        if (_foray.Count > 0 || sim.Tick < _forayAt || _wave.Count > 0) return;
+        if (_foray.Count > 0 || sim.Tick < Math.Max(_forayAt, ForayTiming.First) || _wave.Count > 0) return;
 
         var (hx, hz) = Middle(hall);
         var ready = new List<int>(home);
@@ -152,6 +153,7 @@ public sealed partial class AiPlayer
         Forays++;
         home.RemoveAll(_foray.Contains);
         Note(sim, $"sends a foray party of {party.Count} (worth {worth / 1000}k) at their {target.Kind} at {target.X},{target.Z}, away from their army");
+        Say(sim, LeaderMoment.Raid, issue);
         issue(new AttackMoveCommand(Player, _foray.ToArray(), target.AX, target.AZ));
     }
 
@@ -253,6 +255,6 @@ public sealed partial class AiPlayer
         if (shun && _forayTarget != 0) _shunnedForays.Add((_forayTarget, sim.Tick + ForayShunTicks));
         _foray.Clear();
         _forayTarget = 0;
-        _forayAt = sim.Tick + ForayAgainTicks;
+        _forayAt = sim.Tick + ForayTiming.Again; // a raider's sooner (AiPlayer.Leader.cs)
     }
 }

@@ -20,6 +20,8 @@ using Rts.Sim.Replay;
 //                         default classic for all; the last one given goes for the rest)
 //     --factions=A,B      with --ai: each player's faction id, in player order (default: the factions in data
 //                         order, player 0 the first; settlers,settlers or orcs,orcs plays a mirror match)
+//     --leaders=A,B       with --ai: each computer player's leader, in player order: a leader's id from
+//                         data/leaders.json, random (the default, one by chance as in the game) or none
 //     --fog               with --ai: play with fog of war
 //     --dominion          with --ai: play with dominion (holding most of the ancient sites for 3 minutes wins)
 //     --awakening         with --ai: play with the Awakening (the dark power wakes from 45 minutes and sends broods)
@@ -372,12 +374,19 @@ try
             foreach (var id in factions)
                 if (!Rts.Sim.Content.ContentDb.Default.TryGetFaction(id!, out _))
                     throw new ArgumentException($"--factions: unknown faction '{id}'");
+        string?[]? leaders = opts.TryGetValue("leaders", out var ls)
+            ? Array.ConvertAll(ls.Split(','), l => l.Trim() == "none" ? null : (string?)l.Trim())
+            : null;
+        if (leaders != null)
+            foreach (var id in leaders)
+                if (id != null && id != AiPlayer.AnyLeader && Rts.Sim.Content.ContentDb.Default.Leader(id) == null)
+                    throw new ArgumentException($"--leaders: unknown leader '{id}' (an id from data/leaders.json, random or none)");
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
             watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
-            landfall: opts.ContainsKey("landfall"), survival: opts.ContainsKey("survival") ? 0 : -1);
+            landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1);
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         if (watched is { Survival: >= 0 } held)

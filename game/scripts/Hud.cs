@@ -3572,6 +3572,9 @@ public partial class Hud : CanvasLayer
                 button.TooltipText = $"After a truce ends, the two sides cannot agree another for {TruceSystem.CooldownTicks / (60 * Simulation.TicksPerSecond)} minutes.";
                 button.Disabled = true;
             }
+            // A computer rival's leader (see LeaderSystem): who leads them, and how they play.
+            if (_sim.Leaders.Of(rival) is { } leader)
+                button.TooltipText = $"Led by {leader.FullName}: {leader.Description}\n" + button.TooltipText;
             Frame(button, frame);
         }
     }

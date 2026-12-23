@@ -272,6 +272,12 @@ public enum GameEventKind : byte
     /// is where it stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type.
     /// </summary>
     BossWounded,
+    /// <summary>
+    /// A rival's leader (see <see cref="LeaderSystem"/>) says something to the player: <see cref="GameEvent.Subject"/> is the
+    /// rival, <see cref="GameEvent.Def"/> the leader's index and <see cref="GameEvent.Detail"/> the line's (see
+    /// <see cref="Content.LeaderDef.Lines"/>); (x, y, z) is the rival's town hall, or 0s with none.
+    /// </summary>
+    LeaderSays,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -359,6 +365,13 @@ public sealed partial class EventLog
     {
         var u = _sim.Units;
         Add(player, GameEventKind.BossWounded, u.X[i].FloorToInt(), u.Y[i], u.Z[i].FloorToInt(), u.Id[i], u.Def[i]);
+    }
+
+    /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
+    internal void LeaderSays(int player, int speaker, int leader, int line)
+    {
+        var hall = _sim.Economy.TownHall(speaker);
+        Add(player, GameEventKind.LeaderSays, hall != null ? hall.X : 0, hall != null ? hall.Y : 0, hall != null ? hall.Z : 0, speaker, leader, line);
     }
 
     /// <summary>Unit i (an index) of the player's rose to <paramref name="rank"/>.</summary>

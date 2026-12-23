@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -189,6 +190,7 @@ public sealed partial class AiPlayer
         if (Threat(sim, out int tx, out int tz, out long threat))
         {
             defending = true;
+            if (threat > 0) Say(sim, LeaderMoment.Defend, issue);
             if (Doing != "defend" && threat > 0) Note(sim, $"defends its town against soldiers worth {threat / 1000}k at {tx},{tz} with {home.Count} at home worth {PowerOf(sim, home) / 1000}k");
             Doing = "defend";
             if (threat > 0) _alarm = sim.Tick;
@@ -229,6 +231,7 @@ public sealed partial class AiPlayer
                 if (_wave.Count == 0)
                 {
                     Note(sim, "its wave is beaten: the last of it are dead or gone home hurt");
+                    Say(sim, LeaderMoment.Beaten, issue);
                     (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
                     EndWave();
                     return;
@@ -236,6 +239,7 @@ public sealed partial class AiPlayer
                 if (_wave.Count * 100 < _waveSize * RetreatPercent)
                 {
                     Note(sim, $"its wave is beaten: the {_wave.Count} left of {_waveSize} come home");
+                    Say(sim, LeaderMoment.Beaten, issue);
                     (_beaten, _beatenAt) = (_waveWorth, sim.Tick);
                     FallBack(sim, hall, issue);
                     return;
@@ -270,7 +274,9 @@ public sealed partial class AiPlayer
         var target = enemyHall ?? KnownBuilding(hx, hz);
         var goal = target is { } t ? (t.AX, t.AZ) : SearchGoal(sim, hx, hz, hx, hz);
         _wantLook = false;
-        if (goal is var (ex, ez) && ready >= HardWave)
+        // A schemer's opening: their army seen away from the town it would hit (AiPlayer.Leader.cs).
+        bool opening = target is { } ot && Opening(sim, ot.X, ot.Z, ot.Owner);
+        if (goal is var (ex, ez) && ready >= LeastHardWave)
         {
             home.Sort((a, b) =>
             {
@@ -282,7 +288,7 @@ public sealed partial class AiPlayer
             });
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), seen = EnemyPower(-1), theirs = Reckon(sim);
-            if (mine * 100 >= theirs * HardEdgePercent && !MudHolds(sim, mine, theirs))
+            if (mine * 100 >= theirs * EdgePercent(opening) && !MudHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
                 // soldiers gather, or been chased off on the way, has seen more of them than one that has only

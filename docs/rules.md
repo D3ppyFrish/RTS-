@@ -4900,6 +4900,34 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   Before issue #2 Normal (then called Hard) was told where the enemy starts and beat Classic in 15:
   finding the enemy itself costs it and Easy some of that, and Classic still sees through the fog.
 
+**Leaders** (`src/Sim/AI/AiPlayer.Leader.cs`, `data/leaders.json`, `src/Sim/LeaderSystem.cs`). Every computer
+player but Classic is led by a named leader with a temperament, picked on the start screen or dealt by chance (no two
+neighbours alike, and drawing on none of the match's random numbers). The temperament changes how it plays at its
+level, not how well:
+
+- **Raider** (Vessa Quickbrand, Korrak Ashmane): its first wave sets off at 4 minutes instead of 5, waves go 4 soldiers
+  smaller, Hard's attacks at 135% of the enemy's seen strength instead of 150% (and with 10 soldiers, not 12), a 5% smaller
+  home guard, and Hard's first foray at 6 minutes instead of 10, again every minute.
+- **Builder** (Old Maudrin, Talia Greywall): a wall round the town whatever the faction's style (so the Orcs wall up too),
+  a 5% bigger home guard, its first wave at 5 and a half minutes and Hard's forays later (12 minutes), and its armies
+  holding the line.
+- **Schemer** (Sel Varrow, Ilsabet Thorne): waits for an opening, a rival with at least half its seen strength seen away
+  from home (beyond 48 columns of the town hall it means to hit) in the last minute and at most 30% near it: then it goes
+  with 4 fewer, at 120%
+  (and from Easy up even at half the strength), otherwise it waits for 175% and 4 more. Its joint attacks split
+  smaller waves into a feint and the main blow.
+- **Steady** (Bram Oakhelm, Ysolde Brightspear): plays as before.
+
+The armies of its joint attacks follow a battle plan (see [Armies](#armies)) chosen by `PlanFor` from the temperament
+(the raider Aggressive, the builder Hold the line, the schemer Cautious with a chase when the enemy breaks) with rules
+for the enemy it has seen put first: archers shot at 50% or more of their strength rushed, cavalry at 30% met with a
+spear wall, area attackers at 20% spread against, and a regroup when the army is the weaker. A leader speaks through
+the alerts of every other player (`LeaderSaysCommand`, `GameEventKind.LeaderSays`, a line a moment from its data:
+greeting, attacking, raiding, beaten, defending, a triumph and losing a town hall), never more than once in 15 seconds,
+and a computer player at most once in 30 but for its greeting. The leader is recorded in the command log as `leader P L`
+and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
+and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
+
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
 line, prints the winner and fails if there is none:
