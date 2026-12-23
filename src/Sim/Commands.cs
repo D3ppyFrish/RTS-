@@ -619,6 +619,23 @@ public sealed record ArmyHostCommand(int PlayerId, int[] Armies) : Command(Playe
     public override int GetHashCode() => HashCode.Combine(PlayerId, Armies.Length);
 }
 
+/// <summary>
+/// Picks the war the player's general runs (see <see cref="Units.ArmySystem"/>, ArmySystem.General.cs): defend our lands,
+/// wear them down, or take the town at column (<paramref name="X"/>, <paramref name="Z"/>); <see cref="Units.WarStrategy.None"/>
+/// dismisses the general, its armies keeping the goals they have.
+/// </summary>
+public sealed record GeneralCommand(int PlayerId, Units.WarStrategy Strategy, int X = 0, int Z = 0) : Command(PlayerId);
+
+/// <summary>
+/// Puts the player's armies under their general (<paramref name="On"/>), who then gives them their goals, or takes them out
+/// from under it. A general who has none yet is appointed to defend the player's lands.
+/// </summary>
+public sealed record ArmyGeneralCommand(int PlayerId, int[] Armies, bool On) : Command(PlayerId)
+{
+    public bool Equals(ArmyGeneralCommand? other) => other is not null && PlayerId == other.PlayerId && On == other.On && Armies.AsSpan().SequenceEqual(other.Armies);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, On, Armies.Length);
+}
+
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
 public sealed record StanceCommand(int PlayerId, int[] Units, Units.UnitStance Stance) : UnitsCommand(PlayerId, Units)
 {

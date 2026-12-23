@@ -510,7 +510,7 @@ public sealed class Simulation
     /// with a lair of its monster nearby (see <see cref="CityStateSystem.PlaceAll"/>). Call after spawning the
     /// lairs. When the lairs were spawned, the lairs spread across the map follow, away from the towns (see
     /// <see cref="MonsterSystem.PlaceWild"/>), then those in the cavern (<see cref="MonsterSystem.PlaceCavern"/>), and last the
-    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>).
+    /// raiding camps (<see cref="MonsterSystem.PlaceRaiders"/>), the roaming bosses, the pirate coves (<see cref="MonsterSystem.PlaceCoves"/>) the barrows (<see cref="MonsterSystem.PlaceBarrows"/>) the bandit hideouts (<see cref="MonsterSystem.PlaceHideouts"/>) the necromancers (<see cref="MonsterSystem.PlaceNecromancers"/>) and the warlords (<see cref="MonsterSystem.PlaceWarlords"/>); after the quests, the burrowers (<see cref="MonsterSystem.PlaceBurrowers"/>).
     /// </summary>
     public List<CityState> SpawnCities()
     {
@@ -528,7 +528,8 @@ public sealed class Simulation
             Monsters.PlaceHideouts();
             Monsters.PlaceNecromancers();
             if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
-            Quests.Place(); // last, so everything else is where it would be without quests
+            Quests.Place(); // so everything else is where it would be without quests
+            Monsters.PlaceBurrowers(); // last of all: the rockmaws' pits leave the rest where it was before them
         }
         return towns;
     }
@@ -615,6 +616,9 @@ public sealed class Simulation
     public void Step()
     {
         Units.SavePrevious();
+        // Claims asked for between ticks (a computer player looking for work) are built afresh in the tick, so the
+        // tick goes the same whether or not anyone asked before it: a replay asks nothing.
+        Economy.ForgetClaims();
         if (_scheduled.Remove(Tick, out var commands))
             foreach (var c in commands)
             {
@@ -781,6 +785,8 @@ public sealed class Simulation
             case ArmyTacticsCommand atc: Armies.Apply(atc); break;
             case ArmyCounterCommand acc: Armies.Apply(acc); break;
             case ArmyHostCommand ah: Armies.Apply(ah); break;
+            case GeneralCommand gc: Armies.Apply(gc); break;
+            case ArmyGeneralCommand agc: Armies.Apply(agc); break;
             case ArmyPlanCommand apl: Armies.Apply(apl); break;
             case LeaderCommand ld: Leaders.Apply(ld); break;
             case LeaderSaysCommand ls: Leaders.Apply(ls); break;

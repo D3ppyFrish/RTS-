@@ -417,6 +417,7 @@ public partial class Alerts : VBoxContainer
             GameEventKind.TownNeedsHelp => (e.Def > 0
                 ? $"Your town guard is outmatched: the governor called {e.Def} spare soldier{(e.Def == 1 ? "" : "s")} to help"
                 : "Your town guard is outmatched and no spare soldiers are near: send help", AttackColour),
+            GameEventKind.GeneralNews => (_sim.Armies.NewsText(e), (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TownTaken or Rts.Sim.Units.GeneralNote.Attacking or Rts.Sim.Units.GeneralNote.StrikingBack ? GoodColour : (Rts.Sim.Units.GeneralNote)e.Def is Rts.Sim.Units.GeneralNote.TookCharge or Rts.Sim.Units.GeneralNote.NoTown ? Hud.PlainColour : AttackColour),
             GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
             GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
                 : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
@@ -425,9 +426,16 @@ public partial class Alerts : VBoxContainer
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null
                 ? $"A {Lower(content.Units[e.Def].Lair!.Sea!.Ship.Name)} is making for your shore with {e.Detail} {Lower(content.Units[e.Def].Name)}s aboard"
+                : content.Units[e.Def].Lair?.Burrow != null
+                ? $"{e.Detail} {Many(content.Units[e.Def].Name)} have dug in at their pit and are tunnelling at your town under the walls: watch for churned earth, and listening posts drive them up"
                 : content.Units[e.Def].Flies
                 ? $"{e.Detail} {Many(content.Units[e.Def].Name)} from an eyrie are flying at your town: they come over the walls, so keep archers and towers by your storage"
                 : $"{e.Detail} {Lower(content.Units[e.Def].Name)}s from a war camp are coming to raid your town", AttackColour),
+            GameEventKind.Rumbling => ($"The ground rumbles under your town: {e.Detail} {Many(content.Units[e.Def].Name)} are about to burst up by your storage. Hold your ground there", AttackColour),
+            GameEventKind.BurstUp => (e.Detail > 0
+                ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"
+                : $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground among yours, and none were thrown down", AttackColour),
+            GameEventKind.DrivenUp => ($"Your listening post heard a {Lower(content.Units[e.Def].Name)} tunnelling and drove it up, dazed: strike now", GoodColour),
             GameEventKind.Ambushed => ($"{content.Units[e.Def].Name}s ambushed your {Lower(content.Units[e.Detail].Name)} on the road: send an escort, or find their hideout in the woods", AttackColour),
             GameEventKind.DeadRaised => (e.Detail == 0
                 ? "A necromancer is raising the dead of an old battlefield near your town"

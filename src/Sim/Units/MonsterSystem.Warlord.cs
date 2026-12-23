@@ -119,6 +119,17 @@ public sealed partial class MonsterSystem
             lair.WarlordTick = Math.Min(lair.WarlordTick, _sim.Tick + RouseSeconds * Simulation.TicksPerSecond);
     }
 
+    /// <summary>
+    /// A story mission's warlord (see <see cref="MissionDef.Warband"/>): his camp musters recruits at once until his warband is
+    /// <paramref name="count"/> strong, beyond <see cref="WarbandCap"/>. False if he has not risen yet (nothing done).
+    /// </summary>
+    public bool FillWarband(Lair lair, int count)
+    {
+        if (lair.Monster.Lair!.Warlord is not { } war || !_warlords.Contains(lair) || lair.Cleared) return false;
+        while (lair.BandIds.Count < count && Recruit(lair, war, count)) { }
+        return true;
+    }
+
     /// <summary>The most his warband musters to now: <see cref="WarlordDef.Band"/>, and <see cref="WarlordDef.Grow"/> more for each time he got away.</summary>
     public static int WarbandCap(Lair lair, WarlordDef war) => Math.Min(war.Most, war.Band + war.Grow * lair.Escapes);
 
@@ -226,12 +237,12 @@ public sealed partial class MonsterSystem
 
     /// <summary>
     /// A recruit joins the warband at the camp, on the first of the pack's spots round it that is free ground, unless it is
-    /// full: the k-th the plain axe, or once the warband is ready for a kind of troops, two of every three the hands trained
+    /// full (at <paramref name="cap"/>, or <see cref="WarbandCap"/>): the k-th the plain axe, or once the warband is ready for a kind of troops, two of every three the hands trained
     /// against them. False if none joined.
     /// </summary>
-    private bool Recruit(Lair lair, WarlordDef war)
+    private bool Recruit(Lair lair, WarlordDef war, int cap = -1)
     {
-        if (lair.BandIds.Count >= WarbandCap(lair, war)) return false;
+        if (lair.BandIds.Count >= (cap >= 0 ? cap : WarbandCap(lair, war))) return false;
         int k = lair.Recruited;
         var def = lair.Prepared != WarbandFoe.None
             ? (k % 3 < 2 ? war.Against(lair.Prepared) : war.Axe)

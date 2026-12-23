@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 
@@ -72,6 +73,45 @@ public static class GameSettings
     /// <summary>An alert after each battle that opens its report (see <see cref="BattleReportPanel"/>); the reports are kept either way.</summary>
     public static bool BattleAlerts { get; private set; } = true;
 
+    /// <summary>
+    /// First-time hints (see <see cref="HintPopup"/>): a short note the first time a system becomes useful. Off in
+    /// scripted and screenshot runs unless forced (<c>--hints</c>), so their pictures stay the same.
+    /// </summary>
+    public static bool Hints { get; private set; } = true;
+    private static bool _hintsForced;
+    private static readonly SortedSet<string> SeenHints = new(StringComparer.Ordinal);
+
+    /// <summary>Whether the hint was shown before (now or in a run before): it never comes back.</summary>
+    public static bool HintSeen(string id) => SeenHints.Contains(id);
+    /// <summary>The hints seen so far, for scripted checks.</summary>
+    public static int HintsSeen => SeenHints.Count;
+
+    /// <summary>Marks a hint seen and keeps that.</summary>
+    public static void SeeHint(string id)
+    {
+        if (SeenHints.Add(id)) Save();
+    }
+
+    /// <summary>Hints on or off (the Options panel, or a hint's own Turn off).</summary>
+    public static void SetHints(bool on) { Hints = on; Done(); }
+
+    /// <summary>Every hint shown again from the start, as for a new player.</summary>
+    public static void ResetHints()
+    {
+        SeenHints.Clear();
+        Hints = true;
+        Done();
+    }
+
+    /// <summary>Hints on for this run whatever is saved (<c>--hints</c>), for their own screenshots; none counted seen.</summary>
+    public static void ForceHints()
+    {
+        _hintsForced = true;
+        Hints = true;
+        SeenHints.Clear();
+        Changed?.Invoke();
+    }
+
     /// <summary>Whether the saved options are used and changes saved (false for scripted and screenshot runs).</summary>
     public static bool UseSaved { get; private set; } = true;
 
@@ -88,7 +128,11 @@ public static class GameSettings
         if (_loaded) return;
         _loaded = true;
         UseSaved = useSaved;
-        if (!useSaved) return;
+        if (!useSaved)
+        {
+            Hints = false;
+            return;
+        }
         Lighting = SuitedLighting();
         var cfg = new ConfigFile();
         if (cfg.Load(File) == Error.Ok)
@@ -108,6 +152,9 @@ public static class GameSettings
             RotateSpeed = Math.Clamp((int)cfg.GetValue("camera", "rotate_speed", RotateSpeed), 25, 300);
             EdgeScroll = (bool)cfg.GetValue("camera", "edge_scroll", EdgeScroll);
             BattleAlerts = (bool)cfg.GetValue("alerts", "battle_reports", BattleAlerts);
+            Hints = (bool)cfg.GetValue("hints", "on", Hints);
+            foreach (var id in ((string)cfg.GetValue("hints", "seen", "")).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                SeenHints.Add(id);
         }
         ApplyWindow();
     }
@@ -173,6 +220,7 @@ public static class GameSettings
         PanSpeed = RotateSpeed = 100;
         EdgeScroll = true;
         BattleAlerts = true;
+        Hints = UseSaved || _hintsForced;
         Done(window: true);
     }
 
@@ -207,6 +255,8 @@ public static class GameSettings
         cfg.SetValue("camera", "rotate_speed", RotateSpeed);
         cfg.SetValue("camera", "edge_scroll", EdgeScroll);
         cfg.SetValue("alerts", "battle_reports", BattleAlerts);
+        cfg.SetValue("hints", "on", Hints);
+        cfg.SetValue("hints", "seen", string.Join(",", SeenHints));
         cfg.Save(File);
     }
 
@@ -239,6 +289,6 @@ public static class GameSettings
     /// <summary>The options, for scripted checks.</summary>
     public static string Describe() => string.Create(CultureInfo.InvariantCulture,
         $"fullscreen={(Fullscreen ? 1 : 0)} vsync={(VSync ? 1 : 0)} max_fps={MaxFps} render_scale={RenderScale} " +
-        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} ") +
+        $"shadows={Shadows.ToString().ToLowerInvariant()} lighting={Lighting.ToString().ToLowerInvariant()} town_life={TownLife.ToString().ToLowerInvariant()} pan_speed={PanSpeed} rotate_speed={RotateSpeed} edge_scroll={(EdgeScroll ? 1 : 0)} hints={(Hints ? 1 : 0)} hints_seen={SeenHints.Count} ") +
         Sound.SoundSettings.Describe();
 }

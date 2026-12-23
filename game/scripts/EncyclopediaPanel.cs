@@ -7,7 +7,7 @@ namespace Rts.Game;
 /// <summary>
 /// The Encyclopedia (issue #412): every unit, building, tech and wild monster in the data, read from the core's
 /// <see cref="Codex"/>. Tabs along the top, a faction picker and a search box; the list on the left, the chosen page on
-/// the right, whose links (trained at, needs, unlocks, evolves into) open that page, with Back to return. Opened by the
+/// the right (the Guide tab: how each system works, the first-time hints' pages, see <see cref="HintPopup"/>), whose links (trained at, needs, unlocks, evolves into) open that page, with Back to return. Opened by the
 /// start screen's Encyclopedia button, and in a match by the button beside Options or F1, on the player's own faction.
 /// It changes nothing in a match. Esc or Close shuts it. For scripted input its controls are named codex_tab_SECTION,
 /// codex_faction, codex_search, codex_entry_ID, codex_link_ID, codex_back and codex_close.
@@ -112,6 +112,7 @@ public partial class EncyclopediaPanel : CanvasLayer
                      (CodexSection.Buildings, "Buildings", "Everything you can build or upgrade to"),
                      (CodexSection.Techs, "Techs", "Everything you can research"),
                      (CodexSection.Wilds, "Wilds", "The monsters and game of the wilds"),
+                     (CodexSection.Guide, "Guide", "How the game's systems work: armies, battle plans, ambushes, spell combos, bosses, governors, heroes, flyers..."),
                  })
         {
             var tab = Hud.MakeButton(label);

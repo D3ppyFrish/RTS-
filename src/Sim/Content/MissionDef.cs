@@ -135,6 +135,11 @@ public sealed class MissionDef
     public string HeroName { get; init; } = "";
     /// <summary>The mission is lost if the hero falls.</summary>
     public bool KeepHero { get; init; }
+    /// <summary>
+    /// The warlord's warband at the start (<c>"warband"</c>, 0 for his usual first few): his camp musters this many at once
+    /// as he rises, beyond the usual cap, so a mission against him is not won by walking the starting army over to him.
+    /// </summary>
+    public int Warband { get; init; }
     /// <summary>Goods put in the player's town hall at the start besides the usual.</summary>
     public GoodAmount[] Goods { get; init; } = Array.Empty<GoodAmount>();
     public IReadOnlyList<MissionStageDef> Stages { get; init; } = Array.Empty<MissionStageDef>();

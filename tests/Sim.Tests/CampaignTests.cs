@@ -317,6 +317,37 @@ public class CampaignTests
     }
 
     [Fact]
+    public void The_warlord_of_the_warlords_due_waits_at_his_camp_with_his_whole_warband()
+    {
+        // Played for real, the starting army walked over and killed him and his usual three in a minute, losing a few.
+        var sim = CommandLog.UsualStart(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize,
+            mission: "the_warlords_due").CreateSimulation();
+        sim.Run(3 * Tps);
+        var lair = sim.Campaign.Warlord()!;
+        var def = sim.Content.Missions[3];
+        Assert.Equal(15, def.Warband);
+        Assert.Equal(def.Warband, lair.Band.Count);
+        foreach (int id in lair.Band)
+        {
+            int i = sim.Units.IndexOf(id);
+            int dx = sim.Units.X[i].FloorToInt() - lair.X, dz = sim.Units.Z[i].FloorToInt() - lair.Z;
+            Assert.True(dx * dx + dz * dz <= 20 * 20, $"a recruit at {dx},{dz} from the camp");
+        }
+        sim.Run(60 * Tps);
+        Assert.Equal(def.Warband, lair.Band.Count); // given once: no more join while it is full
+        Assert.Equal(WarlordState.Mustering, lair.Warlord);
+    }
+
+    [Fact]
+    public void Without_a_mission_the_warlord_starts_with_his_usual_few()
+    {
+        var sim = CommandLog.UsualStart(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize).CreateSimulation();
+        sim.Run(3 * Tps);
+        var lair = Assert.Single(sim.Monsters.Warlords);
+        Assert.True(lair.Band.Count <= lair.Monster.Lair!.Warlord!.Band);
+    }
+
+    [Fact]
     public void Firstblood_is_won_by_beating_the_marauders_and_bringing_down_the_rivals_town()
     {
         var sim = Flat("firstblood");

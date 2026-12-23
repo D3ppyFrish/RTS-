@@ -288,6 +288,7 @@ public sealed partial class CombatSystem
         HashHerbs(Mix);
         HashBosses(Mix);
         HashElements(Mix);
+        HashOil(Mix);
         return h;
     }
 
@@ -394,6 +395,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
         StepMurderHoles();
+        StepOil(); // boiling oil poured from the walls (CombatSystem.Oil.cs)
         if (Resolve()) BuildGrid();
         _smitten.Clear();
         StepHeals();
@@ -440,6 +442,7 @@ public sealed partial class CombatSystem
     {
         var u = U;
         if (u.Subdued[i]) return; // beaten: it waits for its owner's choice
+        if (u.Delving[i]) return; // tunnelling under the ground: it fights nobody down there (MonsterSystem.Burrows.cs)
         if (u.Penned[i] != 0 || u.RunStage[i] != 0) return; // kept in a pen, or running in a stampede
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
         if (u.Asleep[i] > 0) return; // under an enchanted sleep: it neither moves nor fights (see CombatSystem.Slumber.cs)
@@ -568,7 +571,8 @@ public sealed partial class CombatSystem
         if (u.Target[i] != 0)
         {
             t = u.IndexOf(u.Target[i]);
-            if (t >= 0 && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+            // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
+            if (t >= 0 && !u.Delving[t] && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
@@ -601,7 +605,7 @@ public sealed partial class CombatSystem
         // A guard first goes for whoever hits its charge, and fights only near its charge.
         bool guarding = order == CombatOrder.Guard;
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
-        if (by >= 0 && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
+        if (by >= 0 && !u.Delving[by] && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
         // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
@@ -2164,6 +2168,8 @@ public sealed partial class CombatSystem
         if (_next.Length < u.Capacity) _next = new int[u.Capacity];
         for (int i = u.Count - 1; i >= 0; i--)
         {
+            // A monster tunnelling under the ground is in nobody's way: no blow, blast or spell finds it (MonsterSystem.Burrows.cs).
+            if (u.Delving[i]) { _next[i] = -1; continue; }
             int cx = Math.Clamp(u.X[i].FloorToInt() / CellSize, 0, _cellsX - 1);
             int cz = Math.Clamp(u.Z[i].FloorToInt() / CellSize, 0, _cellsZ - 1);
             int c = (cz * _cellsX + cx) * players + u.Owner[i];

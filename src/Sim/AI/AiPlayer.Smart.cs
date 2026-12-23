@@ -251,6 +251,12 @@ public sealed partial class AiPlayer
         for (int i = 0; i < u.Count; i++)
         {
             int owner = u.Owner[i];
+            // A wild burrower tunnelling at it is heard as a digger is (MonsterSystem.Burrows.cs): it wants listening posts.
+            if (owner == Simulation.WildPlayer && u.Delving[i])
+            {
+                if (vision.SeesUnit(Player, i)) Listen(sim, i, sim.Content.Units[u.Def[i]]);
+                continue;
+            }
             if (!Rival(owner) || u.Subdued[i]) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!vision.SeesUnit(Player, i)) continue;

@@ -139,6 +139,14 @@ public static partial class UnitModels
             .Box(-16, 0, 15, -13, 1, 17, HivePaperDark).Box(-2, 0, 15, 1, 0, 17, HivePaper)
             .Box(10, 0, 18, 11, 1, 19, HornetAmber).Box(12, 0, 18, 12, 1, 19, HornetBlack)          // dead hornets
             .Box(-11, 0, -18, -10, 1, -17, HornetAmber).Box(-12, 0, -18, -12, 1, -17, HornetBlack),
+        // Rockmaws: round their pit, heaps of churned earth thrown up out of the hill, broken rock, and the tunnels' mouths
+        // fallen in where they came and went.
+        "rockmaw" => new Builder()
+            .Box(-19, 0, -18, -13, 3, -13, MawDirt).Box(-18, 4, -17, -14, 4, -14, MawDirtDark)           // spoil heaps
+            .Box(13, 0, 12, 18, 3, 17, MawDirt).Box(14, 4, 13, 17, 4, 16, MawDirtDark)
+            .Box(-18, 0, 10, -14, 1, 15, MawDirtDark).Clear(-17, 1, 11, -15, 1, 14)                      // a fallen-in mouth
+            .Box(13, 0, -17, 17, 2, -13, Rock).Box(14, 3, -16, 16, 3, -14, DarkRock)                   // broken rock
+            .Box(-4, 0, 15, 2, 1, 18, MawDirt).Box(4, 0, 16, 5, 2, 17, Bone).Box(-9, 0, -18, -8, 2, -17, Bone), // shed teeth
         // Harpies: round their eyrie on its crag, rocks split off it, white droppings streaked down them, cracked bones and
         // what they dropped from a height: a torn sack, an ingot, a worker's spade.
         "harpy" => new Builder()

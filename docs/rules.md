@@ -898,6 +898,30 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   unheld gate drops nothing, so the attacker's answer is to clear the walls first. Masonry no longer makes
   houses hold more: that bonus is gone (the manor and castle keep it unlocks are the roomier houses).
   Hard posts a ranged soldier from home by each of its gates that has murder holes, so they are held.
+- **Boiling oil** (every faction, no tech; `boilingOil` in `data/roles.json`, `OilRules`, `CombatSystem.Oil.cs`, `OilTests`):
+  any unit but a machine standing on a finished wall, gate or tower of its own side tips a pot of boiling oil onto the
+  enemy at the foot of it, on its own. Once a second each one that is ready looks at the ground within 2 columns of its
+  column, at least two levels below it and not under a building, for the 3 by 3 patch where the enemy is thickest: a
+  unit counts 1, a unit raising a ladder 2 and a machine (a battering ram, a siege tower, a catapult) 3, and it pours
+  only on a patch worth 2 or more that no oil is already falling or burning on. Each pot costs 4 wood from its side's
+  storage (with none, nothing is poured). The pot tips for a second, then the oil lands: everyone hostile in the patch is
+  scalded for 18 (no armour stops it; the kill is the pourer's), ladders raised there by hand catch and fall (a siege
+  tower's bridge, faced with hides, does not), and the oil burns there for 6 seconds, 7 a second to anyone hostile
+  standing in it. Machines, all timber, take three times both, so two pots burn a ram out. In rain or a storm the oil
+  scalds but does not catch. The pourer then waits 20 seconds. Those caught in burning oil who are free to move (not
+  holding their ground, not walking where they were sent, not machines, not on a wall) scramble out of it on their own,
+  keeping their orders, and come back at the wall once it has burnt out. So oil is the answer to a ram at the gate or
+  a crowd at a ladder, and the attacker's answer is to clear the walls first, or to come in the rain. Computer players
+  pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
+  says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
+  draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+- **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
+  shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
+  knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
+  further gone, so cracks spread out from a breach. Every block any building loses throws out chips of what it was made
+  of, tumbling and bouncing to the ground, and a puff of dust, and a wall, gate or tower knocked down raises a cloud of
+  dust along its whole length.
 - **Repair** (issue #150; `RepairCommand`, `UnitJob.Repair`, `EconomySystem.Repair.cs`, `RepairTests`): every
   player's workers, of every faction, repair their own damaged buildings, walls, gates and towers, with no tech
   needed. (It was first the Settlers' Craft guilds tech; Craft guilds gives salvage now, below.) Everyone gathers and
@@ -1729,6 +1753,31 @@ give, right after automation each tick, so a replay gives the same orders again.
   heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
   caltrops and smoke bombs).
 
+- **The general** (`ArmySystem.General.cs`, `GeneralTests`): the player puts armies under their general
+  (`ArmyGeneralCommand`; the first appoints one, defending) and picks the war it runs (`GeneralCommand`,
+  `WarStrategy`). Every 2 seconds it gives the armies under it their goals, the same goals the player gives, so each
+  still marches, reads the battle, adapts and regroups on its own. *Home comes first*, whatever the war: a town whose
+  hall has enemies within 24 columns that outweigh the armies there is sent help, nearest first (those attacking a
+  town last), until ours weigh half again as much (a unit's weight is its hit points times its damage a second); an
+  enemy that outweighs all the armies two to one is met by every one of them at that town, under its towers.
+  *Defend our lands*: the rest are posted over the towns to defend them, and an enemy force seen within 56 columns of
+  a hall (outside the town) that they outweigh by half again is driven off by the nearest. *Wear them down*: one
+  army (with two or more) guards home, and the rest raid the enemy's outlying buildings, seen, more than 30 columns
+  from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
+  weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
+  2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
+  it): all but one guard (with three or more) gather 36 columns short of it on the side of our nearest town, and once
+  they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in place)
+  they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
+  defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
+  then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
+  so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
+  attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
+  (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
+  joining or leaving a host) wins: that army leaves the general's command until it is put back.
+
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
@@ -2222,6 +2271,42 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
+- **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
+  `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
+  512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**
+  keep it: grubs as long as a cart in plates of grey shell, 300 hit points, speed 3.5, crushing bites of 16 every 1.8
+  seconds, armour 2 to 3, sight 9; the pit breeds another every 90 seconds while it stands, up to four, so only
+  **knocking the pit down** clears it.
+  - **Raids from below** (`raid` and `burrow` in its lair): from minute 18, every 5 minutes, two rockmaws set out for the
+    storage of the nearest player within 200 columns. Each **digs in** where it stands (4 seconds, sinking into the
+    ground, open to blows the while), then **tunnels** straight at the storage at speed 3 under everything: walls,
+    gates, towers and rivers are nothing to it, and nothing on the surface can strike it (`UnitStore.Delving`). It goes
+    into no grid, no fight and no count of units in the way.
+  - **The churned-earth trail**: every column a burrower passes under is churned for 20 seconds, a line of heaving
+    clods anyone who sees the ground there can follow; a burrower itself is seen only as the ground heaving over its head
+    where the player sees or hears that column. Its target is warned when one comes within 40 columns of its storage
+    ("The ground rumbles under your town: 2 rockmaws are about to burst up by your storage"), and from then on feels the
+    burrowers coming even through the fog (`MonsterSystem.Felt`).
+  - **Bursting up** (`Surface`): a burrower comes up within 2 columns of the storage, or earlier **under an army in its
+    way**: 3 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
+    3 seconds more. It throws up a crater a column round and **throws everyone within 3 columns off their feet** for 2
+    seconds (no walking, no blows), with a crushing blow of 30. Soldiers that are **braced** take half and keep their feet:
+    in a shield wall, holding a wall, or standing idle with nothing to do. Siege engines and heroes are never thrown. The
+    owners hear it ("A rockmaw burst up out of the ground and threw down 4 of yours").
+  - **Listening posts drive them up** (`VisionSystem.Hears`): a burrower under a column one of a player's listening posts
+    hears is driven up there with no burst, **dazed** for 6 seconds, and has to walk the rest of the way ("Your listening
+    post heard a rockmaw tunnelling and drove it up, dazed: strike now"). Once it has been above ground it digs in again only 10 columns or more
+    away from where it is going. The raid's first alert names the trail and the listening posts.
+  - **Going home**: a rockmaw carries off 25 goods, digs in at the storage again (that is when to catch a laden one) and
+    tunnels home, coming up quietly by its pit. A laden one killed pays its load into its killer's storage.
+  - **Answers**: armies automatically **brace** (`ArmySystem.Tactics`, `Burrower`): an army that is not committed to a
+    fight with a burrower it sees within 14 columns forms a shield wall line toward it. Computer players hear burrowers
+    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), put one right by any storehouse a
+    rockmaw raid comes for, however far out it stands, and fight raiding rockmaws as raiders (`AiPlayer.Raided`, through
+    `Lair.RaidPlayer`).
+  **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
+  the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
+  and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -5491,7 +5576,8 @@ played with Survival, and is not offered for network matches.
   beaten off), *The Long Road* (the marshal to an old waystone and back, past bandits lying in wait by the road, with
   wolves on the way home; he must live), *The Greywater Ford* (holding a ford for five and a half minutes against three
   waves of beasts, then a stone giant and its crawlers, a boss fight), *The Warlord's Due* (the warlord's war camp
-  razed, then the warlord himself slain) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
+  razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
+  in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
   a Normal computer rival).
 - Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
   it is won. Missions earn no achievements.

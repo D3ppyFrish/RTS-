@@ -109,6 +109,14 @@ public sealed class Lair
     public IReadOnlyList<(int Id, Good Good, int Amount)> Loads => LoadList;
     internal readonly List<(int Id, Good Good, int Amount)> LoadList = new();
     /// <summary>
+    /// A burrowing lair's raiders a listening post drove up on this raid (ids, ascending): they walk the rest of it (see
+    /// <c>MonsterSystem.Burrows.cs</c>).
+    /// </summary>
+    public IReadOnlyList<int> Walkers => WalkerIds;
+    internal readonly List<int> WalkerIds = new();
+    /// <summary>True once the ground has rumbled under the town a burrowing lair's raid is coming for (this raid).</summary>
+    public bool Rumbled { get; internal set; }
+    /// <summary>
     /// Goods the raiders brought home, by <see cref="Good"/>: whoever clears the lair takes them back with its reward.
     /// </summary>
     public int[] Hoard { get; } = new int[Goods.Count];
@@ -396,6 +404,12 @@ public sealed partial class MonsterSystem
             foreach (int id in lair.RaiderIds) Mix(id);
             Mix(lair.LoadList.Count);
             foreach (var (id, g, n) in lair.LoadList) { Mix(id); Mix((int)g); Mix(n); }
+            if (lair.Monster.Lair!.Burrow != null)
+            {
+                Mix(lair.Rumbled ? 1 : 0);
+                Mix(lair.WalkerIds.Count);
+                foreach (int id in lair.WalkerIds) Mix(id);
+            }
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
@@ -432,6 +446,7 @@ public sealed partial class MonsterSystem
         Mix(_waiting.Count);
         foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
+        HashBurrows(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -522,7 +537,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceRaiders() => PlaceWild(raiders: true);
 
-    private List<Lair> PlaceWild(bool raiders)
+    /// <summary>
+    /// Match setup, after everything else (the quests too): the lairs that raid from under the ground
+    /// (<see cref="LairDef.Burrow"/>, the rockmaws' maw pits), spread as <see cref="PlaceRaiders"/> spreads the raiding
+    /// camps. Last, so every other lair, herd, band and quest is where it was before burrowers came. Returns the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceBurrowers() => PlaceWild(raiders: true, burrowers: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -531,7 +553,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -1100,6 +1122,7 @@ public sealed partial class MonsterSystem
     /// </summary>
     public void Step()
     {
+        if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
         if (_herds.Count > 0) StepHerds();
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;
