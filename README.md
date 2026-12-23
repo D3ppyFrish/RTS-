@@ -276,6 +276,18 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
 ```
 
+`--battle` plays a stress match for timing a big late game (`BattleBench`): six sides from the usual start in test
+mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers
+on automatic, and `--soldiers=N` (default 80) of its own soldiers attack-moving into one battle in the middle of the
+starts, sent in again whenever they stand idle; `--minutes` defaults to 3. With `--profile` any replay (a `--log`, or
+`--battle`) prints each game minute the time a tick took, the slowest tick and what took it, and the biggest systems.
+The first line names the battlefield's column. `--record=FILE` saves the battle as a scenario for the game's drawing benchmark (see Benchmark):
+
+```bash
+dotnet run -c Release --project tools/MatchRunner -- --battle --profile --runs=1
+dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --runs=1 --record=build/battle.rtslog
+```
+
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
 start for every player, even players on the west coast and odd ones on the east, each coast's starts spread
 evenly from north to south. A command log records it as `players N`. For example, four sides:
@@ -408,6 +420,11 @@ triangles at each level of detail (half-size ground / full detail / bigger voxel
 `mesh_mb` the vertex data on screen, `fine_world_mb` the half-size blocks' storage, and `fine_upkeep_ms`
 the time spent keeping them right as blocks changed (`fine_upkeep_columns` block columns of steps worked
 out again; the benchmark digs a hundred blocks a second, far more than a match does).
+
+To time the drawing of big towns and a big battle, play a battle bench scenario (above) without digging:
+`scripts/benchmark.sh 20 --scenario=build/battle.rtslog --benchmark-digs=off --focus=start0 --cam-distance=90` for
+a town, `--focus=X,Z` with the battlefield's column for the battle (the scenario plays on, not paused). The line adds
+`dressed`, `modelled`, `dressing_tris`, `model_meshes` (meshes made and shared) and `units_alive`.
 
 ### Levels of detail and half-size ground
 
@@ -576,7 +593,11 @@ with blocks knocked out (it stands in the deep caves, where a few of its blocks 
 shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
 `BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
 down show their blocks. Shutters, banners, flags and the spire are in the owner's colour, glass lights at night.
-`--models=off` keeps every building in blocks; `print` gives `modelled`.
+`--models=off` keeps every building in blocks; `print` gives `modelled`. Each model is made into a mesh once for every
+owner's colour and shared by all the buildings of that kind and colour (`BuildingModels.MeshOf`), with two lighter
+levels of detail drawn by distance: past 80 m its corners snapped to a quarter of a block, past 160 m to half a block,
+the triangles that fold away left out (`LevelFrom`, `Coarse`; about a third and a tenth of the triangles, a pixel or
+two out from that far). `--model-lod=off` draws every model as made.
 
 ### Detail prototype
 

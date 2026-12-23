@@ -40,6 +40,8 @@ namespace Rts.Game;
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
+///   --benchmark-digs=off  no digging in the benchmark (with --scenario, a big battle from the match runner's
+///                         --battle --record, say: the scenario then plays on from where it was saved, not paused)
 ///   --benchmark-out=PATH  file the benchmark result line is appended to (default user://benchmark.txt)
 ///   --world=NxHxN         world size in blocks (default 768x128x768; the start screen picks 768 or 1024 across)
 ///   --terrain=LOOK        how the ground and water are drawn: lowpoly (the default; smoothed, flat-shaded land
@@ -56,6 +58,7 @@ namespace Rts.Game;
 ///   --styles=off          every low-poly building in plain boards under a hipped roof: no gable roofs, half-
 ///                         timbering, log walls or roof colours of each kind's own (see BuildingStyles)
 ///   --models=off          every building in low-poly blocks, none drawn as its sculpted model (see BuildingModels)
+///   --model-lod=off       every building model drawn as made however far away (see BuildingModels.LevelFrom)
 ///   --lod=off             draw every chunk as finely as the nearest (see ChunkRenderer): otherwise far trees
 ///                         and buildings are drawn in bigger voxels, and the horizon in plain blocks
 ///   --lod-reach=A,B,C     how far from the camera (metres) half-size ground, full detail and bigger voxels
@@ -684,6 +687,7 @@ public partial class Main : Node3D
         BuildingDressing.On = !(_args.TryGetValue("dressing", out var dressingArg) && dressingArg == "off");
         BuildingStyles.On = !(_args.TryGetValue("styles", out var stylesArg) && stylesArg == "off");
         BuildingModels.On = !(_args.TryGetValue("models", out var modelsArg) && modelsArg == "off");
+        BuildingModels.Lod = !(_args.TryGetValue("model-lod", out var modelLod) && modelLod == "off");
         ChunkRenderer.Lod = !(_args.TryGetValue("lod", out var lodArg) && lodArg == "off");
         if (_args.TryGetValue("lod-reach", out var reachArg))
         {
@@ -864,7 +868,7 @@ public partial class Main : Node3D
             _testPanel.Init(_sim, _control, _clock, setup.Fog, ScenarioDir);
             _testPanel.SaveRequested += SaveScenario;
             _testPanel.LoadRequested += LoadScenario;
-            if (scenario != null)
+            if (scenario != null && !_args.ContainsKey("benchmark"))
             {
                 _clock.Pause();
                 _testPanel.Say($"Loaded the scenario at {Clock(_sim.Tick)} (tick {_sim.Tick}), paused.");
@@ -888,7 +892,8 @@ public partial class Main : Node3D
             _benchmark.Extra = () => $"{_chunks.Describe()} detail={(Detail.DetailedUnits.Enabled ? "on" : "off")} detailed_units={_unitRenderer.DetailedCount} unit_draw_ms={_unitRenderer.AverageUpdateMs:F2} detail_place_upload_ms={_unitRenderer.DetailSplit} " +
                 $"keeps={_args.GetValueOrDefault("keeps", "0")} keep_tris={Detail.DetailedKeep.Triangles}/{Detail.DetailedKeep.FarTriangles} keep_lod={(Detail.DetailedKeep.Lod ? "on" : "off")} " +
                 $"unit_build_ms={Detail.DetailedUnits.BuildMs:F0} unit_tris={string.Join(",", Detail.DetailedUnits.Triangles.Select(t => $"{t.Key}:{t.Value}"))} " +
-                $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count}";
+                $"detail_fine={(Detail.DetailedUnits.Fine ? "on" : "off")} fine_units={_unitRenderer.FineCount} golems={_unitRenderer.Showpieces.Count} " +
+                $"dressed={BuildingDressing.Count} modelled={BuildingDressing.Modelled} dressing_tris={BuildingDressing.Triangles} model_meshes={BuildingModels.SharedMeshes} model_lod={(BuildingModels.Lod ? "on" : "off")} units_alive={_sim.Units.Count}";
         }
     }
 
@@ -927,7 +932,7 @@ public partial class Main : Node3D
         else if (_session != null) RunNetTicks(step);
         else while (_accumulator >= step && ticks < MaxTicksPerFrame)
         {
-            _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
+            if (_args.GetValueOrDefault("benchmark-digs", "on") != "off") _benchmark?.ScheduleDigs(_sim, _rig.Position / ChunkMesher.BlockSize);
             _benchmark?.ScheduleMoves(_sim, _spawned, _rig.Position / ChunkMesher.BlockSize);
             foreach (var ai in _computer) ai.Think(_sim, _issue);
             if (_pendingOmen != null && _sim.Tick >= OmenAtTick)
