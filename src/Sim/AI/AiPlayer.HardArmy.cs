@@ -288,7 +288,8 @@ public sealed partial class AiPlayer
             });
             var wave = home.GetRange(0, ready);
             long mine = PowerOf(sim, wave), seen = EnemyPower(-1), theirs = Reckon(sim);
-            if (mine * 100 >= theirs * EdgePercent(opening) && !MudHolds(sim, mine, theirs))
+            bool tired = OutOfPatience(sim, opening, mine * 100 >= theirs * HardEdgePercent); // a schemer done waiting
+            if (mine * 100 >= theirs * EdgePercent(opening, tired) && !MudHolds(sim, mine, theirs))
             {
                 // A look at their town first, unless it has just had one: a scout that has got to where their
                 // soldiers gather, or been chased off on the way, has seen more of them than one that has only
@@ -303,6 +304,7 @@ public sealed partial class AiPlayer
                         + (target is { } tt ? $" at their {tt.Kind} at {tt.X},{tt.Z}" : " to where it guesses their town is"));
                     // A big wave on a town it can walk to is split into a joint attack (AiPlayer.Joint.cs).
                     if (!LaunchJoint(sim, wave, target?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), target?.Id ?? 0, issue);
+                    WaveSent();
                     _waveWorth = mine;
                     return;
                 }
