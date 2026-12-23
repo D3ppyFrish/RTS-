@@ -5308,7 +5308,8 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
   armoured against everything but crushing blows).
   After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
-  the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
+  the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end: a Hard computer survivor falls between about 40 and 60 minutes in.
 - **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
   from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
   can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall

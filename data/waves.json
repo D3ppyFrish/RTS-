@@ -1,7 +1,7 @@
 // The waves of Survival (a match setting: hold your town against the horde; see World/SurvivalSystem.cs and
 // "Survival" in docs/rules.md). The waves come in this order, one after another, and a match of Survival goes on until
-// the town falls. After the last wave the waves marked "repeat" come round again, in order, each round half as many
-// again of every kind as the round before (rounded up).
+// the town falls. After the last wave the waves marked "repeat" come round again, in order, each round twice as many
+// of every kind as the round before (at most 60 of a kind).
 //   name: what the player is told of it ("Wolves out of the woods")
 //   units: the wild monsters in it and how many of each, in the order written (any monster in units.json)
 //   boss: a boss wave (optional, false if not given): told apart in the warning, a longer quiet after it and more score
