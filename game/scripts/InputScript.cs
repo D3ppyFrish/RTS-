@@ -47,6 +47,8 @@ namespace Rts.Game;
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
+///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
+///                        (else to the first monster of the last wave out)
 ///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
 ///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
 ///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
@@ -57,6 +59,8 @@ namespace Rts.Game;
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
+///   untilwave [warned|out|beaten N]  wait (up to 20000 frames) until Survival's next wave is told of, a wave is out, or
+///                        N waves are beaten
 ///   untilbuilt           wait (up to 3600 frames) until none of your buildings is a site still being built (plans
 ///                        not yet started do not count)
 ///   waitnet paused|running   in a networked match, wait (up to 3600 frames) until a pause holds it, or until none does
@@ -168,6 +172,21 @@ public sealed class InputScript
                 _untilStones = Int(parts, 1, 1);
                 _untilFrames = 3600;
                 return false;
+            case "untilwave":
+            {
+                // Survival: wait until the next wave is told of (warned), a wave is out (out), or N waves are beaten (beaten N).
+                string what = parts.Length > 1 ? parts[1] : "out";
+                int beaten = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && what switch
+                {
+                    "warned" => sim.Waves.Warned,
+                    "beaten" => sim.Waves.Beaten >= beaten,
+                    _ => sim.Waves.Out.Count > 0,
+                };
+                _untilWhat = $"Survival's waves: {what}";
+                _untilLeft = 20000;
+                return false;
+            }
             case "untilbuilt":
                 // How long a site takes goes by when its builders set out, which a script cannot time to the tick.
                 _until = () =>
@@ -492,6 +511,21 @@ public sealed class InputScript
                 var omen = main.Sim.Omens.Past[^1];
                 if (omen.X < 0) return true;
                 main.FocusCamera(omen.X, omen.Z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookwave":
+            {
+                // Survival: the camera on where the next wave comes from, or on the last wave out.
+                if (main.Sim == null) return true;
+                var waves = main.Sim.Waves;
+                int x = -1, z = -1;
+                if (waves.Warned && waves.NextX >= 0) (x, z) = (waves.NextX, waves.NextZ);
+                else if (waves.Out.Count > 0 && main.Sim.Units.IndexOf(waves.Out[^1].Monsters[0]) is int i and >= 0)
+                    (x, z) = (main.Sim.Units.X[i].FloorToInt(), main.Sim.Units.Z[i].FloorToInt());
+                if (x < 0) return true;
+                main.FocusCamera(x, z, parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
                 _waitFrames = 2;
                 return false;

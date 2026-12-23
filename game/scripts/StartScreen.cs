@@ -22,7 +22,8 @@ namespace Rts.Game;
 /// </summary>
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
-    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false)
+    bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
+    bool Survival = false)
 {
     /// <summary>The level player <paramref name="p"/> plays at, if a computer plays it.</summary>
     public AiLevel LevelOf(int p) => Levels is { } levels && p >= 0 && p < levels.Count ? levels[p] : Level;
@@ -113,6 +114,7 @@ public partial class StartScreen : CanvasLayer
     private CheckButton _dominion = null!;
     private CheckButton _awakening = null!;
     private CheckButton _landfall = null!;
+    private CheckButton _survival = null!;
     private CheckButton _automation = null!;
     private OptionButton _size = null!;
 
@@ -420,6 +422,21 @@ public partial class StartScreen : CanvasLayer
         _landfall.AddThemeFontSizeOverride("font_size", 16);
         rules.AddChild(_landfall);
 
+        _survival = new CheckButton
+        {
+            Name = "start_survival",
+            Text = "Survival: hold out against the horde",
+            ButtonPressed = setup.Survival,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = "You alone, with no rivals: waves of the wild's monsters and raiders come for your town hall, bigger each " +
+                          "time, with a boss every fifth wave. You are told of each wave 40 seconds before it comes and where from, " +
+                          "and each one beaten leaves goods and a quiet spell to rebuild. It goes on until your town falls; your score " +
+                          "is the waves beaten and the monsters killed. Off: the usual match against your rivals.",
+        };
+        _survival.AddThemeFontSizeOverride("font_size", 16);
+        rules.AddChild(_survival);
+
         _automation = new CheckButton
         {
             Name = "start_automation",
@@ -670,7 +687,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
+        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
         $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {EncyclopediaPanel.Describe()}";
 
@@ -751,7 +768,8 @@ public partial class StartScreen : CanvasLayer
         var levels = new AiLevel[Players];
         for (int p = 0; p < Players; p++) levels[p] = p == _player ? _rivals[0].Level : _rivals[p < _player ? p : p - 1].Level;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
-            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed);
+            _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed,
+            Survival: _survival.ButtonPressed);
     }
 
     /// <summary>

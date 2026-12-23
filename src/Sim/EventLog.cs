@@ -218,6 +218,22 @@ public enum GameEventKind : byte
     /// </summary>
     DeadRaised,
     /// <summary>
+    /// Survival: wave <see cref="GameEvent.Def"/> is coming in <see cref="GameEvent.Detail"/> ticks from bearing
+    /// <see cref="GameEvent.Subject"/> (see <see cref="World.SurvivalSystem.BearingNames"/>; -1 if it has nowhere to come
+    /// from), out of the wild at (x, y, z).
+    /// </summary>
+    WaveComing,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> came out of the wild at (x, y, z) from bearing <see cref="GameEvent.Subject"/>, <see cref="GameEvent.Detail"/> monsters strong.</summary>
+    WaveCame,
+    /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
+    WaveBeaten,
+    /// <summary>
+    /// The player's army training counters (see ArmySystem.Counter.cs) starts training a new kind to beat the enemy seen.
+    /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the unit
+    /// type it trains and <see cref="GameEvent.Detail"/> the enemy role it beats (<see cref="Units.UnitRole"/>) times 1000
+    /// plus how many of that role were seen.
+    /// </summary>
+    ArmyCounters,
     /// The player took a quest from its giver out in the wild (see <see cref="World.QuestSystem"/>). (x, y, z) is the
     /// giver, <see cref="GameEvent.Def"/> the quest's index.
     /// </summary>
@@ -483,6 +499,10 @@ public sealed partial class EventLog
     internal void DeadRaised(int player, Units.Lair lair, Units.NecroDef necro, int count) =>
         Add(player, GameEventKind.DeadRaised, lair.FieldX, lair.FieldY, lair.FieldZ, lair.Id, necro.Risen.Index, count);
 
+    /// <summary>The player's army <paramref name="army"/> trains <paramref name="def"/> against the <paramref name="foes"/> enemies of role <paramref name="foe"/> seen.</summary>
+    internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
+        Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
+
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
@@ -494,6 +514,15 @@ public sealed partial class EventLog
     /// <summary>A brood of <paramref name="count"/> corrupted beasts rose at (x, y, z) and is coming for the player.</summary>
     internal void BroodRising(int player, int x, int y, int z, int count) =>
         Add(player, GameEventKind.BroodRising, x, y, z, 0, count);
+
+    internal void WaveComing(int player, int x, int y, int z, int number, int bearing, int ticks) =>
+        Add(player, GameEventKind.WaveComing, x, y, z, bearing, number, ticks);
+
+    internal void WaveCame(int player, int x, int y, int z, int number, int bearing, int count) =>
+        Add(player, GameEventKind.WaveCame, x, y, z, bearing, number, count);
+
+    internal void WaveBeaten(int player, int number, int wave, int ticks) =>
+        Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);
 
     /// <summary>The player's prospector sounded the ground at (x, y, z) and found <paramref name="found"/> new blocks of ore.</summary>
     internal void Prospected(int player, int x, int y, int z, int found) =>

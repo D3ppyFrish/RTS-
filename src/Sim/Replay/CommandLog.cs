@@ -103,7 +103,7 @@ public readonly record struct LoggedCommand(long Tick, Command Command);
 /// fog of war (see <see cref="Simulation.Fog"/>), and "daynight 1" (optional) with day, night and weather
 /// (see <see cref="Simulation.DayNight"/>), starting at minute M of the day with "daystart M" (optional, 480 if not given), and
 /// "test-mode 1" (optional) in test mode, "dominion 1" (optional) with dominion, the ancient sites' win (see
-/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), and "trees N" for trees N times the first size (optional, 1 if not
+/// <see cref="Simulation.Dominion"/>), "landfall 1" (optional) with the Landfall start (see <see cref="Simulation.Landfall"/>), "survival P" (optional) with player P holding out in Survival (see <see cref="Simulation.Survival"/>), and "trees N" for trees N times the first size (optional, 1 if not
 /// given, see <see cref="VoxelWorld.TreeScale"/>), and "faction P id" (optional, one line a player) has player P play the
 /// faction with that id (see <see cref="Simulation.SetFaction(int, string)"/>; players without one play the factions in data
 /// order), and "players N" (optional, 2 if not given) generates the map with a start for each of N players, a free-for-all
@@ -143,6 +143,8 @@ public sealed class CommandLog
     public bool Awakening { get; init; }
     /// <summary>The match is played with the Landfall start, every side but the natives coming ashore by ship (see <see cref="Simulation.Landfall"/>).</summary>
     public bool Landfall { get; init; }
+    /// <summary>The player holding out in Survival, or -1 for the usual match (see <see cref="Simulation.Survival"/>).</summary>
+    public int Survival { get; init; } = -1;
     /// <summary>
     /// How big the map's trees grow (see <see cref="VoxelWorld.TreeScale"/>): "trees N" in the log, and 1, the
     /// first trees, for logs recorded before trees grew bigger.
@@ -218,14 +220,14 @@ public sealed class CommandLog
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
-        string? mapName = null, ulong mapHash = 0, bool landfall = false)
+        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1)
     {
         content ??= ContentDb.Default;
         return new CommandLog
         {
             Seed = seed, SizeX = sizeX, SizeY = sizeY, SizeZ = sizeZ, StartUnits = Simulation.UsualStartUnits(content),
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
-            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall,
+            TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
             MapName = mapName, MapHash = mapHash,
         };
@@ -259,6 +261,7 @@ public sealed class CommandLog
         sim.Dominion = Dominion;
         sim.Awakening = Awakening;
         sim.Landfall = Landfall;
+        sim.Survival = Survival;
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id)
@@ -286,7 +289,7 @@ public sealed class CommandLog
         {
             Seed = Seed, SizeX = SizeX, SizeY = SizeY, SizeZ = SizeZ, Ticks = Ticks, StartUnits = StartUnits,
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
-            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, TreeScale = TreeScale,
+            DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, Survival = Survival, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
             MapName = MapName, MapHash = MapHash,
         };
@@ -322,6 +325,7 @@ public sealed class CommandLog
         if (Dominion) w.WriteLine("dominion 1");
         if (Awakening) w.WriteLine("awakening 1");
         if (Landfall) w.WriteLine("landfall 1");
+        if (Survival >= 0) w.WriteLine(string.Create(ci, $"survival {Survival}"));
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
@@ -441,6 +445,9 @@ public sealed class CommandLog
                 ArmySenseCommand ase => string.Create(ci, $"{tick} army-sense {ase.PlayerId} {ase.Army} {OnOff(ase.On)}"),
                 ArmySiegeCommand asg => string.Create(ci, $"{tick} army-siege {asg.PlayerId} {asg.Army} {OnOff(asg.On)}"),
                 ArmyTacticsCommand atc => string.Create(ci, $"{tick} army-tactics {atc.PlayerId} {atc.Army} {OnOff(atc.On)}"),
+                ArmyCounterCommand acc => string.Create(ci, $"{tick} army-counter {acc.PlayerId} {acc.Army} {OnOff(acc.On)}"),
+                ArmyHostCommand ah => string.Create(ci, $"{tick} army-host {ah.PlayerId} {Ids(ah.Armies)}"),
+                ArmyPlanCommand apl => string.Create(ci, $"{tick} army-plan {apl.PlayerId} {apl.Army} {apl.Plan} {PlanRules(apl.Rules)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
@@ -500,6 +507,7 @@ public sealed class CommandLog
         long ticks = 0;
         int startUnits = 0;
         bool startBuildings = false, startLairs = false, startCities = false, fog = false, dayNight = false, testMode = false, dominion = false, awakening = false, landfall = false;
+        int survival = -1;
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
@@ -544,6 +552,7 @@ public sealed class CommandLog
                     case "dominion": dominion = Flag(f); break;
                     case "awakening": awakening = Flag(f); break;
                     case "landfall": landfall = Flag(f); break;
+                    case "survival": survival = Int(f[1]); break;
                     case "trees": treeScale = Int(f[1]); break;
                     case "map":
                         if (!IsMapName(f[1])) throw new FormatException($"map: bad map name {f[1]}");
@@ -697,6 +706,9 @@ public sealed class CommandLog
                             "army-sense" => new ArmySenseCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-siege" => new ArmySiegeCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-tactics" => new ArmyTacticsCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-counter" => new ArmyCounterCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
+                            "army-host" => new ArmyHostCommand(Int(f[2]), ParseIds(f[3])),
+                            "army-plan" => new ArmyPlanCommand(Int(f[2]), Int(f[3]), ParseEnum<BattlePlan>(f[4]), ParsePlanRules(f[5])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
@@ -760,6 +772,7 @@ public sealed class CommandLog
             Dominion = dominion,
             Awakening = awakening,
             Landfall = landfall,
+            Survival = survival,
             TreeScale = treeScale,
             Players = players,
             MapName = mapName,
@@ -813,6 +826,21 @@ public sealed class CommandLog
     private static T ParseEnum<T>(string s) where T : struct, Enum =>
         Enum.TryParse<T>(s, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(s, out _)
             ? v : throw new FormatException($"Unknown {typeof(T).Name} '{s}'");
+
+    /// <summary>A battle plan's rules as "when:do,when:do" ("-" with none).</summary>
+    private static string PlanRules(BattleRule[] rules) =>
+        rules.Length == 0 ? "-" : string.Join(',', rules.Select(r => $"{r.When}:{r.Do}"));
+
+    private static BattleRule[] ParsePlanRules(string s)
+    {
+        if (s == "-") return Array.Empty<BattleRule>();
+        return s.Split(',').Select(r =>
+        {
+            var p = r.Split(':');
+            if (p.Length != 2) throw new FormatException($"army-plan: \"{r}\" should be when:do");
+            return new BattleRule(ParseEnum<BattleWhen>(p[0]), ParseEnum<BattleDo>(p[1]));
+        }).ToArray();
+    }
 
     private static string Ids(int[] ids) => ids.Length == 0 ? "-" : string.Join(',', ids);
 

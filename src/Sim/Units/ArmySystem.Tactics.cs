@@ -213,7 +213,9 @@ public sealed partial class ArmySystem
     {
         _taken.Clear();
         var was = a.Tactics;
-        if (!AdaptsNow(a))
+        // The rule of its battle plan it acts on forces some tactics on and keeps others off (ArmySystem.Plans.cs).
+        var (planOn, planOff) = a.State == ArmyState.Advancing ? PlanTactics(a) : (ArmyTactic.None, ArmyTactic.None);
+        if (!AdaptsNow(a) && planOn == ArmyTactic.None)
         {
             EndTactics(a);
             return false;
@@ -257,6 +259,15 @@ public sealed partial class ArmySystem
             if ((t & ArmyTactic.Brace) == 0 && mix.Ranged * 100 >= mix.Total * RushPercent && melee * 100 >= ours * RushMeleePercent) t |= ArmyTactic.Rush;
             if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
+        }
+        if (!AdaptsNow(a)) t = ArmyTactic.None; // with adapting off, only what its plan forces
+        t = (t | planOn) & ~planOff;
+        // A spear wall with no riders faces the enemy's middle; a rush with no archers goes at it.
+        if ((planOn & (ArmyTactic.Brace | ArmyTactic.Rush)) != 0)
+        {
+            Enemy(a.Owner, a.PosX, a.PosZ, out int ex, out int ez);
+            if (mix.Riders == 0) mix = mix with { RiderX = ex, RiderZ = ez };
+            if (mix.Ranged == 0) mix = mix with { RangedX = ex, RangedZ = ez };
         }
         // Breaking into a walled town the siege plan leads (ArmySystem.Siege.cs): no rushing off or standing still.
         if (a.Step is SiegeStep.Breaching or SiegeStep.Escalade or SiegeStep.Pouring) t &= ~(ArmyTactic.Rush | ArmyTactic.Brace | ArmyTactic.Kite);

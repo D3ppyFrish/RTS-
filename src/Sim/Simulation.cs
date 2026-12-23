@@ -70,6 +70,8 @@ public sealed class Simulation
     public BoatSystem Boats { get; }
     /// <summary>The Landfall start: ships bringing the starting units ashore, and each side's camp, with <see cref="Landfall"/> on.</summary>
     public LandfallSystem Landings { get; }
+    /// <summary>Survival: the waves of the wild sent at the player holding out, with <see cref="Survival"/> set.</summary>
+    public SurvivalSystem Waves { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -111,6 +113,7 @@ public sealed class Simulation
     private bool _dominion;
     private bool _awakening;
     private bool _landfall;
+    private int _survival = -1;
     private readonly List<FactionDef?> _factions = new();
 
     /// <summary>
@@ -148,6 +151,7 @@ public sealed class Simulation
         Spells = new SpellSystem(this);
         Boats = new BoatSystem(this);
         Landings = new LandfallSystem(this);
+        Waves = new SurvivalSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -243,6 +247,25 @@ public sealed class Simulation
     }
 
     /// <summary>
+    /// Survival (see <see cref="SurvivalSystem"/>): the player who holds out alone against growing waves of the wild, or
+    /// -1 (the usual match). Set before the match is set up (the first tick); with it set, only that player's start gets a
+    /// town hall and units, and the match ends when they have no town hall left.
+    /// </summary>
+    public int Survival
+    {
+        get => _survival;
+        set
+        {
+            if (value < -1 || value >= WildPlayer) throw new ArgumentOutOfRangeException(nameof(value), "Survival is a player or -1");
+            if (value != _survival && Tick != 0) throw new InvalidOperationException("Survival is set before the first tick");
+            _survival = value;
+        }
+    }
+
+    /// <summary>True if player p's start is set up at match start: every player's, or with <see cref="Survival"/> only the survivor's.</summary>
+    private bool Plays(int p) => _survival < 0 || p == _survival;
+
+    /// <summary>
     /// The Landfall start (see <see cref="LandfallSystem"/>, issue #392): every side but the natives comes ashore from ships
     /// and builds its first town hall, its camp. Off unless set, before the match is set up (the first tick); off, every
     /// side starts with its town hall up and its units beside it.
@@ -332,6 +355,7 @@ public sealed class Simulation
         var ids = new List<int>();
         foreach (var start in Map.Starts)
         {
+            if (!Plays(start.Player)) continue;
             var defs = FactionOf(start.Player).StartUnits;
             if (Landings.Lands(start.Player))
             {
@@ -373,6 +397,7 @@ public sealed class Simulation
         var hall = Content.Building("town_hall");
         foreach (var start in Map.Starts)
         {
+            if (!Plays(start.Player)) continue;
             if (Landings.Lands(start.Player))
             {
                 // Landfall: the town hall is a free site, the camp, that holds the starting goods until it is finished.
@@ -554,6 +579,7 @@ public sealed class Simulation
         Lap(7);
         DarkPower.Step();
         Omens.Step();
+        Waves.Step();
         Lap(8);
         Boats.Step();
         Landings.Step();
@@ -620,6 +646,7 @@ public sealed class Simulation
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
         ^ (_awakening ? 0x3F84D5B5B5470917UL ^ DarkPower.ComputeHash() * 0x9E3779B97F4A7C55UL : 0)
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
+        ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)
         ^ (Queues.Count > 0 ? Queues.ComputeHash() * 0xA24BAED4963EE407UL : 0)
@@ -681,6 +708,9 @@ public sealed class Simulation
             case ArmySenseCommand ase: Armies.Apply(ase); break;
             case ArmySiegeCommand asg: Armies.Apply(asg); break;
             case ArmyTacticsCommand atc: Armies.Apply(atc); break;
+            case ArmyCounterCommand acc: Armies.Apply(acc); break;
+            case ArmyHostCommand ah: Armies.Apply(ah); break;
+            case ArmyPlanCommand apl: Armies.Apply(apl); break;
             case ArmyCommand am: Armies.Apply(am); break;
             case ArmyGoalCommand ag: Armies.Apply(ag); break;
             case ArmySetupCommand asu: Armies.Apply(asu); break;
