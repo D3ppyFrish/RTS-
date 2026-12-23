@@ -80,7 +80,7 @@ public sealed partial class UnitMovement
         // Boats and those aboard them are moved by the boat system, never here.
         var units = _sim.Content.Units;
         for (int i = 0; i < u.Count; i++)
-            if (u.Aboard[i] == 0 && !units[u.Def[i]].IsBoat && !units[u.Def[i]].Flies) Settle(w, u, i); // flyers never fall (UnitMovement.Flight.cs)
+            if (u.Aboard[i] == 0 && !u.Delving[i] && !units[u.Def[i]].IsBoat && !units[u.Def[i]].Flies) Settle(w, u, i); // flyers never fall (UnitMovement.Flight.cs)
 
         // 2. Separation forces from current positions (computed for all units before anyone moves).
         _grid.Build(u);
@@ -91,6 +91,8 @@ public sealed partial class UnitMovement
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Aboard[i] != 0 || units[u.Def[i]].IsBoat) continue;
+            // Tunnelling under the ground: the monsters move it (MonsterSystem.Burrows.cs).
+            if (u.Delving[i]) continue;
             // In a shield wall, lowering one, or thrown back by one: it stands where it is, and is not shoved.
             if (_sim.Combat.Rooted(i)) continue;
             // Kept in a beast pen, or running in a stampede: the stampede moves it (see CombatSystem.Stampede.cs).
@@ -690,6 +692,7 @@ public sealed partial class UnitMovement
         }
         for (int i = 0; i < u.Count; i++)
         {
+            if (u.Delving[i]) continue; // under the ground (MonsterSystem.Burrows.cs)
             // Units later in the same column, then every unit in the four forward columns. A unit that
             // already has its fill of neighbours stops looking, so a pile costs time linear in its size.
             for (int j = _grid.Next(i); j >= 0 && _neighbours[i] < MaxNeighbours; j = _grid.Next(j)) Separate(u, i, j);

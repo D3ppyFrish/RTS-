@@ -207,6 +207,12 @@ public sealed class Army
     internal int WalledTarget, WalledVersion;
     internal bool WalledResult;
 
+    /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
+    public bool UnderGeneral { get; internal set; }
+    /// <summary>What the general has it doing now, and at what (a town hall or a building, by id, or 0).</summary>
+    public GeneralTask Task { get; internal set; }
+    public int TaskTarget { get; internal set; }
+
     /// <summary>The host it fights as one with (see <c>ArmySystem.Joint.cs</c>, <see cref="ArmyHost.Id"/>), or 0.</summary>
     public int Host { get; internal set; }
     /// <summary>Where it stands with its host's joint attack, or with helping an ally.</summary>
@@ -427,6 +433,7 @@ public sealed partial class ArmySystem
         if (a == null || a.Owner != c.PlayerId || !Enum.IsDefined(c.Goal)) return;
         if (c.Goal != ArmyGoal.None && !OnMap(c.X1, c.Z1)) return;
         if (c.Goal == ArmyGoal.GuardRoad && (!OnMap(c.X2, c.Z2) || c.X1 == c.X2 && c.Z1 == c.Z2)) return;
+        TakeCharge(a); // the player's order wins over the general's (ArmySystem.General.cs)
         SetGoal(a, c.Goal, c.X1, c.Z1, c.X2, c.Z2);
         ShareGoal(a); // an attack on a town goes to the whole host (ArmySystem.Joint.cs)
     }
@@ -461,6 +468,7 @@ public sealed partial class ArmySystem
         Prune(a);
         var fit = Fit(a);
         if (fit.Count == 0) return;
+        if (c.Call != ArmyCall.Abilities) TakeCharge(a); // a charge or a retreat is the player's say over where it goes
         switch (c.Call)
         {
             case ArmyCall.Charge:
@@ -529,6 +537,7 @@ public sealed partial class ArmySystem
     public void Step()
     {
         if (_armies.Count == 0) return;
+        StepGenerals(); // a general directing the armies under it (ArmySystem.General.cs)
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
         long tick = _sim.Tick;
@@ -1317,6 +1326,7 @@ public sealed partial class ArmySystem
         }
         MixHosts(Mix);
         MixSightings(Mix);
+        MixGenerals(Mix);
         return h;
     }
 }

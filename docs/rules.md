@@ -1753,6 +1753,31 @@ give, right after automation each tick, so a replay gives the same orders again.
   heroes use the abilities they have ready that need no target: the charge of war drums, forced march, glamour,
   caltrops and smoke bombs).
 
+- **The general** (`ArmySystem.General.cs`, `GeneralTests`): the player puts armies under their general
+  (`ArmyGeneralCommand`; the first appoints one, defending) and picks the war it runs (`GeneralCommand`,
+  `WarStrategy`). Every 2 seconds it gives the armies under it their goals, the same goals the player gives, so each
+  still marches, reads the battle, adapts and regroups on its own. *Home comes first*, whatever the war: a town whose
+  hall has enemies within 24 columns that outweigh the armies there is sent help, nearest first (those attacking a
+  town last), until ours weigh half again as much (a unit's weight is its hit points times its damage a second); an
+  enemy that outweighs all the armies two to one is met by every one of them at that town, under its towers.
+  *Defend our lands*: the rest are posted over the towns to defend them, and an enemy force seen within 56 columns of
+  a hall (outside the town) that they outweigh by half again is driven off by the nearest. *Wear them down*: one
+  army (with two or more) guards home, and the rest raid the enemy's outlying buildings, seen, more than 30 columns
+  from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
+  weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
+  2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
+  it): all but one guard (with three or more) gather 36 columns short of it on the side of our nearest town, and once
+  they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in place)
+  they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
+  defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
+  then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
+  so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
+  attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
+  (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
+  joining or leaving a host) wins: that army leaves the general's command until it is put back.
+
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
@@ -2246,6 +2271,42 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the eyrie down** gets 60 food, 40 iron and 60 gold and its whole hoard, and Orcs or Settlers take up the
   **storm pinion** from its nest (a relic: +20 hit points, +3 damage). A harpy shot down out of the air plummets to the
   ground. All numbers are first guesses for playtesting.
+- **Rockmaws burrow under the walls** (`RockmawTests`; `rockmaw` in `data/units.json`, `burrow` in its lair,
+  `LairDef.Burrow`/`BurrowDef`, `maw_pit` in `data/buildings.json`, `MonsterSystem.Burrows.cs`): one **maw pit** for each
+  512 by 512 blocks of map lies in the hills, a funnel of loose earth round a ring of standing teeth. Three **rockmaws**
+  keep it: grubs as long as a cart in plates of grey shell, 300 hit points, speed 3.5, crushing bites of 16 every 1.8
+  seconds, armour 2 to 3, sight 9; the pit breeds another every 90 seconds while it stands, up to four, so only
+  **knocking the pit down** clears it.
+  - **Raids from below** (`raid` and `burrow` in its lair): from minute 18, every 5 minutes, two rockmaws set out for the
+    storage of the nearest player within 200 columns. Each **digs in** where it stands (4 seconds, sinking into the
+    ground, open to blows the while), then **tunnels** straight at the storage at speed 3 under everything: walls,
+    gates, towers and rivers are nothing to it, and nothing on the surface can strike it (`UnitStore.Delving`). It goes
+    into no grid, no fight and no count of units in the way.
+  - **The churned-earth trail**: every column a burrower passes under is churned for 20 seconds, a line of heaving
+    clods anyone who sees the ground there can follow; a burrower itself is seen only as the ground heaving over its head
+    where the player sees or hears that column. Its target is warned when one comes within 40 columns of its storage
+    ("The ground rumbles under your town: 2 rockmaws are about to burst up by your storage"), and from then on feels the
+    burrowers coming even through the fog (`MonsterSystem.Felt`).
+  - **Bursting up** (`Surface`): a burrower comes up within 2 columns of the storage, or earlier **under an army in its
+    way**: 3 or more of a player's soldiers within 3 columns of it once it has been under the ground for its dig time and
+    3 seconds more. It throws up a crater a column round and **throws everyone within 3 columns off their feet** for 2
+    seconds (no walking, no blows), with a crushing blow of 30. Soldiers that are **braced** take half and keep their feet:
+    in a shield wall, holding a wall, or standing idle with nothing to do. Siege engines and heroes are never thrown. The
+    owners hear it ("A rockmaw burst up out of the ground and threw down 4 of yours").
+  - **Listening posts drive them up** (`VisionSystem.Hears`): a burrower under a column one of a player's listening posts
+    hears is driven up there with no burst, **dazed** for 6 seconds, and has to walk the rest of the way ("Your listening
+    post heard a rockmaw tunnelling and drove it up, dazed: strike now"). Once it has been above ground it digs in again only 10 columns or more
+    away from where it is going. The raid's first alert names the trail and the listening posts.
+  - **Going home**: a rockmaw carries off 25 goods, digs in at the storage again (that is when to catch a laden one) and
+    tunnels home, coming up quietly by its pit. A laden one killed pays its load into its killer's storage.
+  - **Answers**: armies automatically **brace** (`ArmySystem.Tactics`, `Burrower`): an army that is not committed to a
+    fight with a burrower it sees within 14 columns forms a shield wall line toward it. Computer players hear burrowers
+    as they hear diggers and build listening posts toward them (`AiPlayer.Listening`), put one right by any storehouse a
+    rockmaw raid comes for, however far out it stands, and fight raiding rockmaws as raiders (`AiPlayer.Raided`, through
+    `Lair.RaidPlayer`).
+  **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
+  the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
+  and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed
@@ -4102,6 +4163,62 @@ over). All numbers are first guesses for playtesting.
   and a dull red horizon, and brightens again at its end.
 - **In the game**: the dark power button's tooltip says when the next omen comes. In test mode the World page's Omens
   buttons call one at once (`SandboxOmenCommand`), and `--omen=ID` calls one 5 seconds into a match.
+
+## World events
+
+`src/Sim/World/WorldEventSystem.cs` (tests in `WorldEventTests`, computer players in `AiWorldEventTests`): now and then
+something happens to the whole land that changes what everyone wants for a while. Unlike the omens, they come with or
+without the Awakening, and each is **announced ahead** to every player still in, as an amber alert and on the world
+event button in the top bar, with how long until it starts, so every side gets the same warning. Where one happens is
+picked to be **fair**: the open ground (dry, level, no trees, away from the map's edge, at least 64 columns from every
+start (a sixth of the map's side on small maps), 24 from every building and town, and away from the heart with the
+Awakening on) whose distances to every player's first town hall are most even, the one nearest the middle of them
+among those within 6 columns of the most even (`FairSpot`, `FairSlack`). The marked spot shows through the fog. They
+are the match setting **World events** (start screen, ticked by default; `--events[=off]`), off in Survival and the
+story missions.
+
+- **When**: the first is announced **15 minutes** into the match (`FirstTicks`); the next **9 minutes** after the last
+  ended (`GapTicks`), up to 3 minutes later by the map's seed (`JitterTicks`). Only one is coming or on at a time. They
+  come in an order shuffled by the map's seed, round again once each has come; one with no ground for it gives way to
+  the next. Each ends at its time, or sooner once what it brought is used up, and leaves nothing behind but what was
+  won: the herd walks off the map, the fair packs up. The events are data (`data/events.json`, `WorldEventDef`); all
+  numbers are first guesses for playtesting.
+- **A great star falls** (`starfall`, warned 90 seconds ahead): the spot is marked from the warning; it is seen
+  streaking down the sky for its last 3 seconds, twice an omen star's size, and blasts a crater 5 columns round
+  (`radius`), everyone in it losing 60 hit points (`damage`, by no one). Its floor holds **40 gold ore and 24 crystal**
+  (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
+  then stays as ordinary ore. A race to dig it, and a place to fight over.
+- **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
+  in `data/units.json`: 120 hit points, quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
+  line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
+  hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
+  pays its bounty, 60 food and 2 gold, into the killer's nearest storage. The event lasts 5 minutes or until the whole
+  herd has come and gone.
+- **A blood moon rises** (`blood_moon`, warned 60 seconds ahead): for 3 minutes the wild's beasts strike half again as
+  hard (`percent`, `MonsterDamagePercent`, in `CombatSystem.AttackOf`), come out after intruders twice as far from
+  their dens and follow them further (`guard`, `GuardPercent`, in `MonsterSystem`), and a lair cleared while it is up
+  pays **twice its reward** (`reward`, `RewardPercent`, in `MonsterSystem.Clear`). The light goes red while it is up.
+  A time to keep out of the wilds, or to risk a lair for the spoils.
+- **A travelling fair makes camp** (`fair`, warned 90 seconds ahead): for 4 minutes a fair stands on the fair spot.
+  Anyone with a unit within 10 columns of it (`radius`, `AtFair`) trades its offers from the top bar, a lot at a time
+  (`FairTradeCommand`, Shift+click five): the goods are taken from their storage nearest the fair, and what they get
+  goes there. Each offer has so many lots for everyone (`lots`), first come first served: 100 food for 30 iron (4 lots),
+  100 wood for 20 gold (4), 80 stone for 20 crystal (3), 20 gold for 30 herbs (3). It packs up early once sold out.
+- **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
+  it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
+  their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
+  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
+  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
+  `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
+  (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
+  happened.
+- **In the game**: the world event button in the top bar says what is coming and when, then what is left of it and for
+  how long; click it to look there, hover it for its story. While the fair is open, its offers are buttons under the top
+  bar, greyed until a unit of yours is at it. In test mode the World page's World events buttons announce one at once
+  (`SandboxWorldEventCommand`), and `--event=ID` announces one 5 seconds into a match. Replays keep the setting
+  (`events 1` in the header, `fair-trade` commands).
 
 ## The shadowed wilds
 

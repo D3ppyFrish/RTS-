@@ -43,6 +43,7 @@ namespace Rts.Game;
 ///   blocks X1,Y1,Z1 X2,Y2,Z2 BLOCK   test mode: set every block of the box to BLOCK (Air, Water, Stone, ...),
 ///                        as the test panel's blocks do (a Y of g+N counts from the highest solid block at X1, Z1)
 ///   spawn UNIT X,Z [N] [OWNER]   test mode: put down N (1) units of that kind for OWNER (you) at column (X, Z)
+///                        ("event" for X,Z: by the world event coming or on)
 ///   valor A,B,C                  your newest soldiers earn A, B, C valour (newest first) toward their veteran ranks
 ///   tree X,Z [KIND]   test mode: grow a tree (broadleaf, or that kind) on column (X, Z)
 ///   building ID X,Z [OWNER]   test mode: put down that building, finished, for OWNER (you), its corner at column (X, Z)
@@ -52,6 +53,8 @@ namespace Rts.Game;
 ///   lab YAW PITCH DISTANCE [SLOT [HEIGHT]]   look at the lab's row (--lab) from DISTANCE metres: at the model SLOT places
 ///                                     along it (0 the first; the row's middle without), HEIGHT metres up it (0.5)
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
+///   lookevent [YAW PITCH DISTANCE]  move the camera focus to where the world event coming or on is (its star's
+///                        crater, the fair, the herd's first elk)
 ///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
 ///                        (else to the first monster of the last wave out)
 ///   hintsseen ID,ID      count those first-time hints seen already, so they never show
@@ -388,6 +391,16 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "untilburst":
+            {
+                // untilburst [N [FRAMES]]: until burrowers (rockmaws) have burst up out of the ground N times
+                // (MonsterSystem.Burrows.cs), giving up after FRAMES frames.
+                int want = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Monsters.Bursts >= want;
+                _untilWhat = $"burrowers to burst up {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "untilambush" when parts.Length > 1:
             {
                 // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,
@@ -678,6 +691,12 @@ public sealed class InputScript
                 var xz = parts[2].Split(',');
                 int n = parts.Length > 3 ? int.Parse(parts[3], CultureInfo.InvariantCulture) : 1;
                 int owner = parts.Length > 4 ? int.Parse(parts[4], CultureInfo.InvariantCulture) : PlayerControl.LocalPlayer;
+                // "event" for X,Z: a few columns off the world event coming or on (the fair, the star's crater).
+                if (parts[2] == "event")
+                {
+                    if (sim.Happenings.Current is not { X: >= 0 } we) return true;
+                    xz = new[] { (we.X + 3).ToString(CultureInfo.InvariantCulture), (we.Z + 3).ToString(CultureInfo.InvariantCulture) };
+                }
                 sim.Schedule(sim.Tick, new SandboxUnitCommand(PlayerControl.LocalPlayer, owner, parts[1],
                     int.Parse(xz[0], CultureInfo.InvariantCulture), int.Parse(xz[1], CultureInfo.InvariantCulture), n));
                 return true;
@@ -752,6 +771,19 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lookevent":
+            {
+                // The camera on the world event coming or on: where its star falls, the fair, the herd's first elk.
+                if (main.Sim?.Happenings.Current is not { } we) return true;
+                int ex = we.X, ez = we.Z;
+                if (we.Herd.Count > 0 && main.Sim.Units.IndexOf(we.Herd[0]) is int hi and >= 0)
+                    (ex, ez) = (main.Sim.Units.X[hi].FloorToInt(), main.Sim.Units.Z[hi].FloorToInt());
+                if (ex < 0) return true;
+                main.FocusCamera(ex, ez, parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "lookflyers":
             {
                 // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies), or with
@@ -768,6 +800,28 @@ public sealed class InputScript
                         sz += sim.Units.Z[i].FloorToInt();
                         n++;
                     }
+                if (n == 0) return true;
+                main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
+            case "lookburrow":
+            {
+                // lookburrow [YAW PITCH DISTANCE]: the camera on the middle of the burrowers under the ground (rockmaws,
+                // MonsterSystem.Burrows.cs), or with none under it, on where the last one came up.
+                if (main.Sim is not { } sim) return true;
+                long sx = 0, sz = 0;
+                int n = 0;
+                foreach (var d in sim.Monsters.Delves)
+                {
+                    int i = sim.Units.IndexOf(d.Id);
+                    if (i < 0) continue;
+                    sx += sim.Units.X[i].FloorToInt();
+                    sz += sim.Units.Z[i].FloorToInt();
+                    n++;
+                }
+                if (n == 0 && sim.Monsters.Ups.Count > 0) (sx, sz, n) = (sim.Monsters.Ups[^1].X, sim.Monsters.Ups[^1].Z, 1);
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);

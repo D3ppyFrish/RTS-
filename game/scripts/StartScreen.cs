@@ -23,7 +23,7 @@ namespace Rts.Game;
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
     bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
-    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null)
+    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null, bool WorldEvents = false)
 {
     /// <summary>
     /// The match for a story mission (see <see cref="Rts.Sim.World.CampaignSystem"/>): you are player 0, the west, playing the
@@ -130,6 +130,7 @@ public partial class StartScreen : CanvasLayer
     private CheckButton _dominion = null!;
     private CheckButton _awakening = null!;
     private CheckButton _landfall = null!;
+    private CheckButton _worldEvents = null!;
     private CheckButton _survival = null!;
     private CheckButton _automation = null!;
     private OptionButton _size = null!;
@@ -438,6 +439,21 @@ public partial class StartScreen : CanvasLayer
         _landfall.AddThemeFontSizeOverride("font_size", 16);
         rules.AddChild(_landfall);
 
+        _worldEvents = new CheckButton
+        {
+            Name = "start_world_events",
+            Text = "World events",
+            ButtonPressed = setup.WorldEvents,
+            FocusMode = Control.FocusModeEnum.None,
+            SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin,
+            TooltipText = "Now and then something happens to the whole land, announced ahead so every side can get ready: a great " +
+                          "star falls with gold and crystal in its crater, a herd of elk crosses the map, a blood moon rouses the " +
+                          "monsters (and doubles the spoils of their lairs), or a travelling fair sets up between the towns. " +
+                          "Off: none of them come.",
+        };
+        _worldEvents.AddThemeFontSizeOverride("font_size", 16);
+        rules.AddChild(_worldEvents);
+
         _survival = new CheckButton
         {
             Name = "start_survival",
@@ -714,7 +730,7 @@ public partial class StartScreen : CanvasLayer
     /// <summary>The choices as they stand, for scripted tests.</summary>
     public string Describe() =>
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
-        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
+        $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} events={(_worldEvents.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
         $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {EncyclopediaPanel.Describe()}";
 
@@ -798,7 +814,7 @@ public partial class StartScreen : CanvasLayer
         for (int p = 0; p < Players; p++) leaders[p] = p == _player ? null : _rivals[p < _player ? p : p - 1].Leader;
         return new MatchSetup(seed, _player, _computer.ButtonPressed, _fog.ButtonPressed, _rivals[0].Level, _dayNight.ButtonPressed, _test.ButtonPressed,
             _dominion.ButtonPressed, _awakening.ButtonPressed, Factions(), SelectedSize, _automation.ButtonPressed, Players, levels, SelectedMap?.Name, Landfall: _landfall.ButtonPressed,
-            Survival: _survival.ButtonPressed, Leaders: leaders);
+            Survival: _survival.ButtonPressed, Leaders: leaders, WorldEvents: _worldEvents.ButtonPressed);
     }
 
     /// <summary>

@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -166,6 +166,7 @@ public static class ContentLoader
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
                 ReadFile("omens.json", "omen", ReadOmen);
+                ReadFile("events.json", "world event", ReadWorldEvent);
                 ReadFile("waves.json", "wave", ReadWave);
                 ReadFile("quests.json", "quest", ReadQuest);
                 ReadFile("achievements.json", "achievement", ReadAchievement);
@@ -711,7 +712,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -789,6 +790,29 @@ public static class ContentLoader
                     if (biome == null) o.Error("a lair that \"raid\"s needs a \"biome\": only the lairs spread across the map raid");
                     if (party >= Math.Max(pack, grow > 0 ? growTo : pack))
                         o.Error($"a raid's \"party\" is {party}, but the lair is at most {Math.Max(pack, growTo)} strong: it keeps one at home, so it should be less");
+                }
+            }
+            BurrowDef? burrow = null;
+            if (e.TryGetProperty("burrow", out var bue))
+            {
+                var r = new Obj(_errors, unit.File, "burrow", $"{unit.Where}, lair, burrow", bue);
+                if (bue.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"speed\": 3, \"dig\": 4, \"burst\": 30, \"radius\": 3, \"army\": 4, \"warn\": 40 }");
+                else
+                {
+                    r.Keys("speed", "dig", "burst", "radius", "army", "warn", "knock", "daze");
+                    burrow = new BurrowDef
+                    {
+                        Speed = r.Decimal("speed", Fix64.FromRaw(1), Fix64.FromInt(20), Fix64.FromInt(3), required: false),
+                        DigTicks = r.Int("dig", 1, 60, 4) * Simulation.TicksPerSecond,
+                        Burst = r.Int("burst", 0, 1000, 30),
+                        Radius = r.Int("radius", 1, 8, 3),
+                        Army = r.Int("army", 1, 50, 4),
+                        Warn = r.Int("warn", 4, 256, 40),
+                        KnockTicks = r.Int("knock", 0, 100, 20) * Simulation.TicksPerSecond / 10,
+                        DazeTicks = r.Int("daze", 0, 60, 5) * Simulation.TicksPerSecond,
+                    };
+                    if (raid == null) o.Error("a lair that \"burrow\"s needs a \"raid\": its raiders are the ones that go under the ground");
                 }
             }
             int hunt = o.Int("hunt", 0, 256, 0);
@@ -1048,6 +1072,7 @@ public static class ContentLoader
                 SpreadTicks = biome != null && !lurk && !inPass ? spread * Simulation.TicksPerSecond : 0,
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
+                Burrow = biome != null && raid != null ? burrow : null,
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
@@ -2233,6 +2258,80 @@ public static class ContentLoader
                         return;
                     }
                 o.Error($"\"band\" names \"{band}\", which is not in bands.json");
+            });
+        }
+
+        private void ReadWorldEvent(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "kind", "name", "hint", "lore", "warn", "seconds", "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers");
+            if (id == null) return;
+            foreach (var other in _db.WorldEvents)
+                if (other.Id == id)
+                {
+                    o.Error("another world event already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", WorldEventKind.Starfall, required: true);
+            string[] own = kind switch
+            {
+                WorldEventKind.Starfall => new[] { "radius", "damage", "lode" },
+                WorldEventKind.Migration => new[] { "beast", "count" },
+                WorldEventKind.BloodMoon => new[] { "percent", "guard", "reward" },
+                _ => new[] { "radius", "offers" },
+            };
+            foreach (var key in new[] { "radius", "damage", "lode", "beast", "count", "percent", "guard", "reward", "offers" })
+                if (o.Has(key) && System.Array.IndexOf(own, key) < 0) o.Error($"\"{key}\" is not for a {kind.ToString().ToLowerInvariant()} event");
+            var lode = kind == WorldEventKind.Starfall ? o.Cost("lode") : System.Array.Empty<GoodAmount>();
+            foreach (var g in lode)
+                if (g.Good is not (Good.Gold or Good.Crystal or Good.IronOre)) o.Error($"\"lode\" has \"{g.Good}\": a star leaves only gold, crystal and iron_ore");
+            if (kind == WorldEventKind.Starfall && lode.Length == 0) o.Error("needs a \"lode\": the ore left in the crater, { \"gold\": 40 }");
+            var offers = new List<FairOffer>();
+            if (kind == WorldEventKind.Fair)
+            {
+                if (!o.E.TryGetProperty("offers", out var oe) || oe.ValueKind != JsonValueKind.Array || oe.GetArrayLength() == 0)
+                    o.Error("needs \"offers\": [ { \"give\": { \"food\": 100 }, \"get\": { \"iron\": 30 }, \"lots\": 3 } ]");
+                else
+                {
+                    int n = 0;
+                    foreach (var e in oe.EnumerateArray())
+                    {
+                        n++;
+                        var f = new Obj(_errors, o.File, "offer", $"{o.Where}, offer {n}", e);
+                        f.Keys("give", "get", "lots");
+                        var give = f.Cost("give");
+                        var get = f.Cost("get");
+                        if (give.Length != 1 || get.Length != 1) { f.Error("\"give\" and \"get\" are one good each"); continue; }
+                        offers.Add(new FairOffer { Give = give[0], Get = get[0], Lots = f.Int("lots", 1, 100, 3) });
+                    }
+                }
+            }
+            var def = new WorldEventDef
+            {
+                Id = id,
+                Kind = kind,
+                Name = o.Str("name", true) ?? id,
+                Hint = o.Str("hint", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                WarnTicks = o.Int("warn", 10, 600, 60) * Tps,
+                Ticks = o.Int("seconds", 10, 1800, 180, required: true) * Tps,
+                Radius = kind == WorldEventKind.Starfall ? o.Int("radius", 2, 8, 5) : kind == WorldEventKind.Fair ? o.Int("radius", 4, 32, 10) : 0,
+                Damage = kind == WorldEventKind.Starfall ? o.Int("damage", 0, 1000, 60) : 0,
+                Lode = lode,
+                Count = kind == WorldEventKind.Migration ? o.Int("count", 1, 60, 12) : 0,
+                Percent = kind == WorldEventKind.BloodMoon ? o.Int("percent", 0, 300, 50) : 0,
+                Guard = kind == WorldEventKind.BloodMoon ? o.Int("guard", 0, 300, 100) : 0,
+                Reward = kind == WorldEventKind.BloodMoon ? o.Int("reward", 0, 500, 100) : 0,
+                Offers = offers.ToArray(),
+            };
+            _db.Add(def);
+            var beast = kind == WorldEventKind.Migration ? o.Str("beast", true) : null;
+            if (beast == null) return;
+            _resolve.Add(() =>
+            {
+                if (!_db.TryGetUnit(beast, out var u)) o.Error($"\"beast\" names \"{beast}\", which is not a unit");
+                else if (u.Role != UnitRole.Monster || u.Lair != null || u.Awakening > 0) o.Error($"\"beast\" names \"{beast}\", which should be a monster with no \"lair\" or \"awakening\"");
+                else def.Beast = u;
             });
         }
 
@@ -3971,6 +4070,12 @@ public static class ContentLoader
                     h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
+                    if (lair.Burrow is { } burrowDef)
+                    {
+                        h.Add(211);
+                        h.Add(burrowDef.Speed.Raw); h.Add(burrowDef.DigTicks); h.Add(burrowDef.Burst); h.Add(burrowDef.Radius);
+                        h.Add(burrowDef.Army); h.Add(burrowDef.Warn); h.Add(burrowDef.KnockTicks); h.Add(burrowDef.DazeTicks);
+                    }
                     if (lair.Rampage is { } rampage)
                     {
                         h.Add(rampage.FirstTicks);
@@ -4190,6 +4295,16 @@ public static class ContentLoader
                 h.Add(m.Band?.Index ?? -1);
                 h.Add(m.Beasts.Length);
                 foreach (var u in m.Beasts) h.Add(u.Index);
+            }
+            h.Add(db.WorldEvents.Count);
+            foreach (var w in db.WorldEvents)
+            {
+                h.Add(w.Id);
+                h.Add((int)w.Kind);
+                h.Add(w.WarnTicks); h.Add(w.Ticks); h.Add(w.Radius); h.Add(w.Damage); h.Add(w.Count); h.Add(w.Percent); h.Add(w.Guard); h.Add(w.Reward);
+                h.Add(w.Beast?.Index ?? -1);
+                foreach (var g in w.Lode) { h.Add((int)g.Good); h.Add(g.Amount); }
+                foreach (var f in w.Offers) { h.Add((int)f.Give.Good); h.Add(f.Give.Amount); h.Add((int)f.Get.Good); h.Add(f.Get.Amount); h.Add(f.Lots); }
             }
             return h.Value;
         }

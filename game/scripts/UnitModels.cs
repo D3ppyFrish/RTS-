@@ -96,6 +96,9 @@ public static partial class UnitModels
     private static readonly Color HornetBlack = new(0.11f, 0.08f, 0.06f);
     private static readonly Color HornetWing = new(0.8f, 0.86f, 0.9f);
     private static readonly Color HarpyFeather = new(0.38f, 0.42f, 0.49f);
+    private static readonly Color MawShell = new(0.42f, 0.41f, 0.38f), MawShellDark = new(0.27f, 0.26f, 0.25f);
+    private static readonly Color MawFlesh = new(0.66f, 0.5f, 0.42f), MawGullet = new(0.32f, 0.08f, 0.08f);
+    private static readonly Color MawTooth = new(0.86f, 0.82f, 0.68f), MawDirt = new(0.36f, 0.25f, 0.15f), MawDirtDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color HarpyFeatherDark = new(0.21f, 0.22f, 0.27f);
     private static readonly Color HarpyLeg = new(0.84f, 0.67f, 0.26f);
     private static readonly Color HarpyHair = new(0.18f, 0.16f, 0.2f);
@@ -1217,6 +1220,26 @@ public static partial class UnitModels
             .Box(-6, 10, -2, -2, 10, 0, HornetWing).Box(1, 10, -2, 5, 10, 0, HornetWing)        // wings
             .Box(-5, 10, -4, -2, 10, -3, HornetWing).Box(1, 10, -4, 4, 10, -3, HornetWing)
             .Box(-1, 9, -1, 0, 9, -1, TeamDark),                                                // a mark, once it is someone's
+        // A rockmaw: a burrowing grub as long as a cart, low and heavy, its back armoured in overlapping plates of grey
+        // shell that narrow to the tail, soft pale flesh showing between them and underneath, stubby digging legs, and at the
+        // front no face but a round mouth ringed with grinding teeth round a red gullet, earth caked on its plates.
+        "rockmaw" => new Builder()
+            .Box(-4, 0, -14, 3, 4, -10, MawFlesh).Box(-3, 1, -17, 2, 3, -15, MawFlesh)              // tail, tapering
+            .Box(-5, 3, -14, 4, 5, -10, MawShell).Box(-4, 3, -17, 3, 4, -15, MawShellDark)
+            .Box(-6, 0, -9, 5, 6, 9, MawFlesh)                                                       // the long body
+            .Box(-7, 4, -9, 6, 7, -5, MawShell).Box(-7, 4, -4, 6, 8, 0, MawShell)                  // plates, front ones higher
+            .Box(-7, 5, 1, 6, 9, 5, MawShell).Box(-6, 5, 6, 5, 9, 9, MawShellDark)
+            .Box(-7, 7, -5, 6, 7, -5, MawShellDark).Box(-7, 8, 0, 6, 8, 0, MawShellDark).Box(-7, 9, 5, 6, 9, 5, MawShellDark) // plate edges
+            .Box(-6, 8, -3, -5, 8, -2, MawDirt).Box(3, 9, 2, 5, 9, 3, MawDirt).Box(-2, 7, -8, 0, 7, -7, MawDirt) // earth caked on
+            .Box(-6, 1, 10, 5, 8, 12, MawShell)                                                      // the head ring
+            .Clear(-3, 2, 12, 2, 7, 12).Box(-3, 2, 11, 2, 7, 11, MawGullet)                         // the mouth
+            .Box(-4, 2, 12, -4, 7, 12, MawTooth).Box(3, 2, 12, 3, 7, 12, MawTooth)                  // teeth all round it
+            .Box(-3, 8, 12, 2, 8, 12, MawTooth).Box(-3, 1, 12, 2, 1, 12, MawTooth)
+            .Box(-2, 3, 13, -2, 3, 13, MawTooth).Box(1, 6, 13, 1, 6, 13, MawTooth).Box(-1, 7, 13, 0, 7, 13, MawTooth)
+            .Box(-8, 0, 6, -7, 2, 8, MawShellDark).Box(6, 0, 6, 7, 2, 8, MawShellDark)            // digging legs
+            .Box(-8, 0, 0, -7, 2, 2, MawShellDark).Box(6, 0, 0, 7, 2, 2, MawShellDark)
+            .Box(-8, 0, -6, -7, 2, -4, MawShellDark).Box(6, 0, -6, 7, 2, -4, MawShellDark)
+            .Box(-1, 9, -1, 0, 9, 1, TeamDark),                                                     // a mark, once it is someone's
         // A harpy: a lean bird-woman, pale, wild dark hair, a band of grey feathers over the breast, feathered thighs over
         // yellow bird shanks and talons, and her arms her wings: grey feathers hanging behind each arm to below the knee.
         "harpy" => new Builder()
@@ -1902,6 +1925,17 @@ public static partial class UnitModels
             .Box(-1, 9, -1, 0, 12, 0, DeadWood).Box(0, 11, 0, 2, 11, 0, DeadWood)                // the stump's top
             .Box(5, 4, 3, 6, 4, 4, HornetAmber).Box(-6, 1, -3, -6, 1, -2, HornetAmber),
 
+        // The rockmaws' pit: a heap of churned earth and broken rock round a dark hole going down into the hill, shed
+        // teeth and a cracked shell plate stuck in the rim.
+        "maw_pit_band" => new Builder()
+            .Box(-7, 0, -7, 6, 5, 6, MawDirt).Box(-8, 0, -5, 7, 3, 4, MawDirt).Box(-5, 0, -8, 4, 3, 7, MawDirt)
+            .Box(-7, 2, 3, -5, 5, 6, Rock).Box(4, 1, -7, 7, 4, -4, Rock)                                     // broken rock
+            .Box(-5, 4, -5, 4, 4, 4, Team),
+        "maw_pit_head" => new Builder()
+            .Box(-7, 0, -7, 6, 2, 6, MawDirt).Box(-8, 0, -4, 7, 1, 3, MawDirt)
+            .Clear(-4, 1, -4, 3, 2, 3).Box(-4, 0, -4, 3, 0, 3, Dark)                                     // the hole
+            .Box(5, 2, -2, 6, 6, 1, MawShell).Box(5, 6, -2, 6, 6, 1, MawShellDark)                         // a shell plate
+            .Box(-6, 2, 4, -6, 4, 4, MawTooth).Box(-3, 2, -6, -3, 3, -6, MawTooth).Box(2, 2, 5, 2, 4, 5, MawTooth), // teeth
         // The harpies' eyrie: a crag of grey rock heaped with a nest of sticks and bones, grey feathers caught in it, and
         // on top the nest's rim round a clutch of pale eggs and a harpy skull.
         "harpy_eyrie_band" => new Builder()

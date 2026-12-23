@@ -251,6 +251,12 @@ public sealed partial class AiPlayer
         for (int i = 0; i < u.Count; i++)
         {
             int owner = u.Owner[i];
+            // A wild burrower tunnelling at it is heard as a digger is (MonsterSystem.Burrows.cs): it wants listening posts.
+            if (owner == Simulation.WildPlayer && u.Delving[i])
+            {
+                if (vision.SeesUnit(Player, i)) Listen(sim, i, sim.Content.Units[u.Def[i]]);
+                continue;
+            }
             if (!Rival(owner) || u.Subdued[i]) continue;
             var def = sim.Content.Units[u.Def[i]];
             if (!vision.SeesUnit(Player, i)) continue;
@@ -647,6 +653,7 @@ public sealed partial class AiPlayer
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
         HuntStep(sim, hall, home, GuardPercent, issue);
+        EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)
         DenStep(sim, hall, home, issue);
         ItemStep(sim, hall, home, issue);
         BandStep(sim, hall, home, issue);
@@ -738,7 +745,7 @@ public sealed partial class AiPlayer
             // A schemer done waiting for an opening goes at the size its level asks (AiPlayer.Leader.cs).
             if (OutOfPatience(sim, opening, ready >= baseSize && mine * 4 >= theirs * 3)) size = baseSize;
             if (((ready >= size && (mine * 4 >= theirs * 3 || opening && mine * 2 >= theirs)) || (ready >= LeastWave && fresh && mine > 2 * theirs))
-                && !(Skilled && MudHolds(sim, mine, theirs)))
+                && !(Skilled && MudHolds(sim, mine, theirs)) && !MoonHolds(sim, mine, theirs))
             {
                 // Normal splits a big wave into a joint attack (AiPlayer.Joint.cs); otherwise it goes as one.
                 if (!LaunchJoint(sim, wave, enemyHall?.Id ?? 0, issue)) Launch(sim, wave, (ex, ez), enemyHall?.Id ?? 0, issue);

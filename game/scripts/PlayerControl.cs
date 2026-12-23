@@ -1395,7 +1395,7 @@ public partial class PlayerControl : Node
         if (tool != ToolMode.Dig) _digDragging = false;
         if (tool != ToolMode.Zone) _zoneDragging = false;
         if (tool != ToolMode.PatrolArea) _areaDragging = false;
-        if (tool != ToolMode.ArmyGoal) _roadEnd = null;
+        if (tool != ToolMode.ArmyGoal) { _roadEnd = null; GeneralTool = false; }
         Ghost = default;
         _roadPreview.Clear();
         _digPreview.Clear();
@@ -1704,6 +1704,16 @@ public partial class PlayerControl : Node
         if (b == null || b.Owner != LocalPlayer || b.Def.Market == null || !b.Active) return;
         int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
         _sim.Schedule(_sim.Tick, new ExchangeCommand(LocalPlayer, b.Id, good, buy, lots));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Trades a lot of an offer at the travelling fair (see <see cref="FairTradeCommand"/>), with Shift held five.
+    /// </summary>
+    public void FairTrade(int offer)
+    {
+        int lots = Input.IsKeyPressed(Key.Shift) ? 5 : 1;
+        _sim.Schedule(_sim.Tick, new FairTradeCommand(LocalPlayer, offer, lots));
         Changed?.Invoke();
     }
 
@@ -3280,6 +3290,7 @@ public partial class PlayerControl : Node
     {
         var army = SelectedArmy();
         if (army == null) return;
+        GeneralTool = false;
         if (goal == ArmyGoal.None)
         {
             _sim.Schedule(_sim.Tick, new ArmyGoalCommand(LocalPlayer, army.Id, ArmyGoal.None, 0, 0));
@@ -3301,9 +3312,19 @@ public partial class PlayerControl : Node
     private void ArmyGoalAt(Vector2 screen)
     {
         var army = SelectedArmy();
-        if (army == null) { SetTool(ToolMode.Select); return; }
+        if (army == null && !GeneralTool) { SetTool(ToolMode.Select); return; }
         if (!GroundUnder(screen, out int x, out int y, out int z)) return;
         var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (GeneralTool)
+        {
+            // The general's town to take (ArmySystem.General.cs).
+            _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, WarStrategy.TakeTown, x, z));
+            _rings.ShowMarker(spot, SelectionRenderer.Other);
+            GeneralTool = false;
+            SetTool(ToolMode.Select);
+            return;
+        }
+        if (army == null) return;
         if (GoalTool == ArmyGoal.GuardRoad && _roadEnd == null)
         {
             _roadEnd = (x, z);
@@ -3318,6 +3339,38 @@ public partial class PlayerControl : Node
             : new ArmyGoalCommand(LocalPlayer, army.Id, GoalTool, x, z));
         _rings.ShowMarker(spot, GoalTool == ArmyGoal.AttackTown ? SelectionRenderer.Other : SelectionRenderer.Own);
         SetTool(ToolMode.Select);
+    }
+
+    /// <summary>The army goal tool is picking the general's town to take, not a goal (see <see cref="SetStrategy"/>).</summary>
+    public bool GeneralTool { get; private set; }
+
+    /// <summary>The selected army goes under the general, or (under it already) comes out (see <see cref="ArmyGeneralCommand"/>).</summary>
+    public void ToggleUnderGeneral()
+    {
+        var army = SelectedArmy();
+        if (army == null) return;
+        _sim.Schedule(_sim.Tick, new ArmyGeneralCommand(LocalPlayer, new[] { army.Id }, !army.UnderGeneral));
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The general's strategy (see <see cref="GeneralCommand"/>): defending or wearing them down at once; taking a town
+    /// starts (or stops) the tool that clicks the town; None dismisses the general.
+    /// </summary>
+    public void SetStrategy(WarStrategy strategy)
+    {
+        if (strategy == WarStrategy.TakeTown)
+        {
+            if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); return; }
+            GeneralTool = true;
+            _roadEnd = null;
+            if (Tool != ToolMode.ArmyGoal) SetTool(ToolMode.ArmyGoal);
+            else Changed?.Invoke();
+            return;
+        }
+        if (Tool == ToolMode.ArmyGoal && GeneralTool) { GeneralTool = false; SetTool(ToolMode.Select); }
+        _sim.Schedule(_sim.Tick, new GeneralCommand(LocalPlayer, strategy));
+        Changed?.Invoke();
     }
 
     /// <summary>Sets the selected army's fighting setup (see <see cref="ArmySetupCommand"/>).</summary>
@@ -4882,6 +4935,7 @@ public partial class PlayerControl : Node
                $"boss_windups={_sim.Combat.Windups.Count} boss_moves={_sim.Combat.BossMoves} boss_landed={(_sim.Combat.Landings.Count > 0 ? _sim.Tick - _sim.Combat.Landings[^1].Tick : -1)} boss_hits={_sim.Combat.BossMoveHits} dodges={_sim.Combat.Dodges} boss_interrupts={_sim.Combat.BossInterrupts} boss_finishers={_sim.Combat.BossFinishers} " +
                $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
                $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +
+               $"burrows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Burrow != null && !l.Cleared)} burrowers_under={_sim.Monsters.Delves.Count(d => d.Under)} digging_in={_sim.Monsters.Delves.Count(d => !d.Under)} churn={_sim.Monsters.Churn.Count} bursts={_sim.Monsters.Bursts} driven_up={_sim.Monsters.DrivenUp} rumbles={_sim.Events.All.Count(e => e.Kind == GameEventKind.Rumbling)} burrow_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Burrow != null).Sum(l => l.Loads.Count)} " +
                $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} player_flyers={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer)} player_flying={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer && _sim.Combat.Aloft(i))} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +
                $"cursers={OwnCursers().Count} curses={_sim.Combat.CursesCast} cursed={_sim.Buildings.All.Count(b => b.Cursed > 0)} " +
@@ -4932,6 +4986,9 @@ public partial class PlayerControl : Node
                $"dark_stage={_sim.DarkPower.Stage} dark_radius={_sim.DarkPower.Radius} dark_next={_sim.DarkPower.TicksToNextStage} " +
                $"broods={_sim.DarkPower.Broods.Count} brood_beasts={_sim.DarkPower.Broods.Sum(b => b.Beasts.Count)} " +
                $"omens={_sim.Omens.Past.Count} omen_next={_sim.Omens.NextAt - _sim.Tick} stars_landed={_sim.Omens.Past.Count(o => o.Landed)} " +
+               $"world_events={_sim.Happenings.Past.Count} world_event={_sim.Happenings.Current?.Def.Id ?? "none"} event_on={(_sim.Happenings.Current?.On == true ? 1 : 0)} " +
+               $"event_left={_sim.Happenings.Current?.Left ?? 0} event_landed={_sim.Happenings.Past.Count(e => e.Landed)} at_fair={(_sim.Happenings.AtFair(LocalPlayer) ? 1 : 0)} fair_check={_sim.Happenings.CheckFair(LocalPlayer, 0)} " +
+               $"fair_traded={(_sim.Happenings.Past.Count > 0 ? _sim.Happenings.Past[^1].Traded[LocalPlayer] : 0)} " +
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
                $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
@@ -5212,6 +5269,8 @@ public partial class PlayerControl : Node
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
+               $"general={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Strategy ?? WarStrategy.None)} general_note={Lower(_sim.Armies.GeneralOf(LocalPlayer)?.Note ?? GeneralNote.None)} " +
+               $"under_general={_sim.Armies.Commanded(LocalPlayer).Count} army_under_general={(a?.UnderGeneral == true ? 1 : 0)} army_task={Lower(a?.Task ?? GeneralTask.None)} general_tries={_sim.Armies.GeneralOf(LocalPlayer)?.Tries ?? 0} " +
                $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
                $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
                $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +

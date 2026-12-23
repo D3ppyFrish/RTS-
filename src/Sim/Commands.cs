@@ -445,6 +445,17 @@ public sealed record ExchangeCommand(int PlayerId, int Building, Economy.Good Go
 }
 
 /// <summary>
+/// The player trades <paramref name="Lots"/> lots (1 to <see cref="MaxLots"/>) of offer <paramref name="Offer"/> at the
+/// travelling fair open now (see <see cref="World.WorldEventSystem"/>), with a unit of theirs there, a lot at a time while
+/// they can pay and the fair has any left; goods come from and go into their storage nearest the fair.
+/// </summary>
+public sealed record FairTradeCommand(int PlayerId, int Offer, int Lots = 1) : Command(PlayerId)
+{
+    /// <summary>The most lots one command trades.</summary>
+    public const int MaxLots = 5;
+}
+
+/// <summary>
 /// Standing market orders (issue #433): the player's market keeps their stock of a good between two levels on its own.
 /// Below <paramref name="BuyBelow"/> it buys lots, above <paramref name="SellAbove"/> it sells them (0 turns either off;
 /// each is 0 to <see cref="Most"/>; a sell level under the buy level is raised to it). For <see cref="Economy.Good.Gold"/>,
@@ -606,6 +617,23 @@ public sealed record ArmyHostCommand(int PlayerId, int[] Armies) : Command(Playe
 {
     public bool Equals(ArmyHostCommand? other) => other is not null && PlayerId == other.PlayerId && Armies.AsSpan().SequenceEqual(other.Armies);
     public override int GetHashCode() => HashCode.Combine(PlayerId, Armies.Length);
+}
+
+/// <summary>
+/// Picks the war the player's general runs (see <see cref="Units.ArmySystem"/>, ArmySystem.General.cs): defend our lands,
+/// wear them down, or take the town at column (<paramref name="X"/>, <paramref name="Z"/>); <see cref="Units.WarStrategy.None"/>
+/// dismisses the general, its armies keeping the goals they have.
+/// </summary>
+public sealed record GeneralCommand(int PlayerId, Units.WarStrategy Strategy, int X = 0, int Z = 0) : Command(PlayerId);
+
+/// <summary>
+/// Puts the player's armies under their general (<paramref name="On"/>), who then gives them their goals, or takes them out
+/// from under it. A general who has none yet is appointed to defend the player's lands.
+/// </summary>
+public sealed record ArmyGeneralCommand(int PlayerId, int[] Armies, bool On) : Command(PlayerId)
+{
+    public bool Equals(ArmyGeneralCommand? other) => other is not null && PlayerId == other.PlayerId && On == other.On && Armies.AsSpan().SequenceEqual(other.Armies);
+    public override int GetHashCode() => HashCode.Combine(PlayerId, On, Armies.Length);
 }
 
 /// <summary>Sets the units' stance (see <see cref="Units.UnitStance"/>). Workers, who fight only when ordered to, keep theirs.</summary>
@@ -1068,6 +1096,9 @@ public sealed record SandboxDamageCommand(int PlayerId, int X, int Z, int Damage
 /// (see <see cref="World.LightningSystem"/>): on the tallest thing near, or a lightning rod that reaches it.
 /// </summary>
 public sealed record SandboxLightningCommand(int PlayerId, int X, int Z) : Command(PlayerId);
+
+/// <summary>Test mode: the world event (its index in the data) is announced now (see <see cref="World.WorldEventSystem.Announce"/>).</summary>
+public sealed record SandboxWorldEventCommand(int PlayerId, int Event) : Command(PlayerId);
 
 /// <summary>Test mode: the omen of the waking (its index in the data) comes now (see <see cref="World.OmenSystem.Call"/>).</summary>
 public sealed record SandboxOmenCommand(int PlayerId, int Omen) : Command(PlayerId);

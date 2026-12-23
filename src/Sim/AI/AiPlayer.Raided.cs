@@ -37,6 +37,11 @@ public sealed partial class AiPlayer
                 _raiders.AddRange(lair.Band);
             }
             else _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
+            // A camp that raids from under the ground (the rockmaws, MonsterSystem.Burrows.cs): the storage it comes for
+            // wants a listening post by it, to drive the burrowers up before they burst (AiPlayer.Listening.cs).
+            if (lair.Monster.Lair?.Burrow != null && lair.RaidPlayer == Player && lair.RaidTarget != 0
+                && sim.Buildings.Get(lair.RaidTarget) is { } raided && raided.Owner == Player)
+                _burrowedAt = raided.Id;
             if (!_raidedBy.Contains(lair.Id))
             {
                 _raidedBy.Add(lair.Id);

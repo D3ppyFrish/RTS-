@@ -279,6 +279,23 @@ public enum GameEventKind : byte
     /// </summary>
     LeaderSays,
     /// <summary>
+    /// The ground rumbles under the player's town: burrowing raiders (see <see cref="Units.MonsterSystem"/>, burrowers) are
+    /// tunnelling close under it. (x, y, z) is the storage they are coming for, <see cref="GameEvent.Subject"/> the lair's
+    /// id, <see cref="GameEvent.Def"/> the monster's unit type and <see cref="GameEvent.Detail"/> how many come.
+    /// </summary>
+    Rumbling,
+    /// <summary>
+    /// A burrowing monster burst up out of the ground among the player's units or buildings. (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type and
+    /// <see cref="GameEvent.Detail"/> how many of the player's units it threw down.
+    /// </summary>
+    BurstUp,
+    /// <summary>
+    /// One of the player's listening posts heard a burrowing monster and drove it up out of the ground, dazed. (x, y, z) is
+    /// where it came up, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit type.
+    /// </summary>
+    DrivenUp,
+    /// <summary>
     /// News of the player's army setting an ambush (see Units/ArmySystem.Ambush.cs). (x, z) is its trap,
     /// <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> what happened (<see cref="Units.ArmyAmbushNews"/>)
     /// and <see cref="GameEvent.Detail"/> how many enemies were in the trap.
@@ -299,6 +316,23 @@ public enum GameEventKind : byte
     MissionForce,
     /// <summary>Story missions: the mission is lost (<see cref="GameEvent.Def"/> is the <see cref="World.MissionLoss"/>).</summary>
     MissionLost,
+    /// <summary>
+    /// The player's general (see Units/ArmySystem.General.cs) says what it is doing now: an attack, a pull back, a change of
+    /// approach, help sent home, a town taken, an army the player took over. (x, z) is the place it is about,
+    /// <see cref="GameEvent.Subject"/> the army it names (or 0), <see cref="GameEvent.Def"/> the news
+    /// (<see cref="Units.GeneralNote"/>); <see cref="Units.ArmySystem.NewsText"/> words it.
+    /// </summary>
+    GeneralNews,
+    /// <summary>
+    /// World events (see <see cref="World.WorldEventSystem"/>): event <see cref="GameEvent.Subject"/> (its index in
+    /// <see cref="World.WorldEventSystem.Past"/>), of <see cref="GameEvent.Def"/> in the data, comes in
+    /// <see cref="GameEvent.Detail"/> seconds, at (x, y, z) or -1 for one that is everywhere.
+    /// </summary>
+    WorldEventComing,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> has come, at (x, y, z) or -1.</summary>
+    WorldEventBegan,
+    /// <summary>World events: event <see cref="GameEvent.Subject"/> of <see cref="GameEvent.Def"/> is over.</summary>
+    WorldEventEnded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -550,6 +584,10 @@ public sealed partial class EventLog
     internal void Awakening(int player, GameEventKind kind, int x, int y, int z, int stage) =>
         Add(player, kind, x, y, z, 0, stage);
 
+    /// <summary>Tells the player of a world event: announced, come, or over.</summary>
+    internal void WorldEvent(int player, GameEventKind kind, World.WorldEvent e, int detail = -1) =>
+        Add(player, kind, e.X, e.Y, e.Z, e.Index, e.Def.Index, detail);
+
     /// <summary>Tells the player an omen came.</summary>
     internal void OmenCame(int player, World.Omen omen) =>
         Add(player, GameEventKind.OmenCame, omen.X, omen.Y, omen.Z, omen.Index, omen.Def.Index, omen.Strength);
@@ -557,6 +595,18 @@ public sealed partial class EventLog
     /// <summary>A raiding party of <paramref name="count"/> from the lair is coming for the player's storage b.</summary>
     internal void LairRaid(int player, Economy.Building b, Units.Lair lair, int count) =>
         Add(player, GameEventKind.LairRaid, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>Tells the player the ground rumbles: <paramref name="count"/> of the lair's burrowers are close under their storage b.</summary>
+    internal void Rumbling(int player, Economy.Building b, Units.Lair lair, int count) =>
+        Add(player, GameEventKind.Rumbling, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2, lair.Id, lair.Monster.Index, count);
+
+    /// <summary>Tells the player one of the lair's burrowers burst up at (x, y, z), throwing down <paramref name="thrown"/> of theirs.</summary>
+    internal void BurstUp(int player, int x, int y, int z, Units.Lair lair, int thrown) =>
+        Add(player, GameEventKind.BurstUp, x, y, z, lair.Id, lair.Monster.Index, thrown);
+
+    /// <summary>Tells the player their listening post drove one of the lair's burrowers up at (x, y, z).</summary>
+    internal void DrivenUp(int player, int x, int y, int z, Units.Lair lair) =>
+        Add(player, GameEventKind.DrivenUp, x, y, z, lair.Id, lair.Monster.Index);
 
     /// <summary>The lair's bandits fell on the player's caravan or cart, unit c.</summary>
     internal void Ambushed(int player, int c, Units.Lair lair, int count)
@@ -587,6 +637,10 @@ public sealed partial class EventLog
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));
 
     /// <summary>The governor of town hall <paramref name="hall"/> calls for help against enemies at (x, z) (see <see cref="GameEventKind.TownNeedsHelp"/>).</summary>
+    /// <summary>The player's general has news (see <see cref="GameEventKind.GeneralNews"/>).</summary>
+    internal void GeneralNews(int player, int x, int y, int z, Units.GeneralNote note, int army, int detail) =>
+        Add(player, GameEventKind.GeneralNews, x, y, z, army, (int)note, detail);
+
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
 
