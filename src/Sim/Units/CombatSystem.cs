@@ -267,6 +267,8 @@ public sealed partial class CombatSystem
         Mix(_kills.Count);
         foreach (int n in _kills) Mix(n);
         HashStampedes(Mix);
+        Mix(_primed.Count);
+        for (int k = 0; k < _primed.Count; k++) { Mix(_primed[k]); Mix(_primedUntil[k]); }
         Mix(_lurkers.Count);
         foreach (int id in _lurkers) Mix(id);
         HashSmoke(Mix);
@@ -285,6 +287,7 @@ public sealed partial class CombatSystem
         HashScouting(Mix);
         HashHerbs(Mix);
         HashBosses(Mix);
+        HashElements(Mix);
         return h;
     }
 
@@ -350,6 +353,7 @@ public sealed partial class CombatSystem
         StepWebs();
         StepBewitch(); // wild huntsmen's bewitchings wearing off (CombatSystem.Bewitch.cs)
         StepAcid(); // the Deepfolk's acid wearing off (CombatSystem.Acid.cs)
+        StepFrozen(); // units frozen fast in the ice (CombatSystem.Elements.cs)
         StepStagger(); // the Dwarves' staggering blows wearing off (CombatSystem.Stagger.cs)
         StepVengeance(); // the Dwarves' vengeance cooling (CombatSystem.Vengeance.cs)
         StepBloodlust(); // the Orcs' bloodlust cooling (CombatSystem.Bloodlust.cs)
@@ -439,6 +443,7 @@ public sealed partial class CombatSystem
         if (u.Penned[i] != 0 || u.RunStage[i] != 0) return; // kept in a pen, or running in a stampede
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
         if (u.Asleep[i] > 0) return; // under an enchanted sleep: it neither moves nor fights (see CombatSystem.Slumber.cs)
+        if (u.Frozen[i] > 0) return; // frozen fast in the ice: it neither moves nor fights (see CombatSystem.Elements.cs)
         if (u.Rout[i] > 0)
         {
             // Running: it keeps going wherever it was running to, and rallies when the time is up.
@@ -600,7 +605,8 @@ public sealed partial class CombatSystem
         if (by >= 0 && !u.Delving[by] && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
-        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i))
+        // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
+        else if ((_sim.Tick + u.Id[i]) % AcquireInterval == 0 && !_sim.Monsters.LyingInWait(i) && !_sim.Armies.HoldsFire(i))
         {
             t = Nearest(i, def);
             if (guarding && t >= 0 && !NearCharge(i, t, RangeOf(i))) t = -1;
@@ -639,6 +645,9 @@ public sealed partial class CombatSystem
         if (InSmoke(i)) return -1;
         bool smoke = _clouds.Count > 0;
         bool scent = _scented.Count > 0;
+        // Soldiers of an army lying in cover are spotted from close by, or further with keen eyes (ArmySystem.Ambush.cs).
+        bool ambushes = _sim.Armies.AnyLying;
+        Fix64 spotHidden = ArmySystem.Keen(def) ? Fix64.FromInt(ArmySystem.KeenSpot * ArmySystem.KeenSpot) : Spot2;
         // In the dark it sees less far, but a target in the light as far as by day (see Conditions).
         var cond = _sim.Conditions;
         int ox = x.FloorToInt(), oz = z.FloorToInt();
@@ -689,6 +698,7 @@ public sealed partial class CombatSystem
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
+                    if (ambushes && d > spotHidden && _sim.Armies.Hidden(j)) continue;
                     if (smoke && InSmoke(j)) continue;
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
@@ -1132,7 +1142,7 @@ public sealed partial class CombatSystem
             HitBuilding(b, damage, i, def.Role == UnitRole.Sapper || def.Ram, def.Blast);
             Thorns(i, def, b);
             if (def.Crater > 0) CraterBeside(i, def, b);
-            if (def.Ignites) _sim.Fire.IgniteAround(Clamp(u.X[i], b.X, b.MaxX + 1).FloorToInt(), b.Y + 1, Clamp(u.Z[i], b.Z, b.MaxZ + 1).FloorToInt(), u.Owner[i]);
+            if (def.Ignites) Kindle(Clamp(u.X[i], b.X, b.MaxX + 1).FloorToInt(), b.Y + 1, Clamp(u.Z[i], b.Z, b.MaxZ + 1).FloorToInt(), u.Owner[i]);
             u.ChargeLeft[i] = 0; // the charge's first blow is struck
             return true;
         }
@@ -1153,7 +1163,7 @@ public sealed partial class CombatSystem
             Fix64 side = (u.Id[i] & 1) == 0 ? Fix64.One : -Fix64.One;
             AddShot(i, def, u.X[t] + side, u.Y[t], u.Z[t] + side / 2);
             Crater(u.X[t] + side, u.Y[t], u.Z[t] + side / 2, def.Crater);
-            if (def.Ignites) _sim.Fire.IgniteAround((u.X[t] + side).FloorToInt(), u.Y[t], (u.Z[t] + side / 2).FloorToInt(), u.Owner[i]);
+            if (def.Ignites) Kindle((u.X[t] + side).FloorToInt(), u.Y[t], (u.Z[t] + side / 2).FloorToInt(), u.Owner[i]);
             Misses++;
             u.ChargeLeft[i] = 0;
             return true;
@@ -1167,11 +1177,12 @@ public sealed partial class CombatSystem
                 if (j != t) drunk += Wound(i, def, j, splash: true).Damage;
         }
         if (!blocked) drunk += StrikeAround(i, def, t); // a hero's strikes (CombatSystem.HeroSkills.cs)
+        if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
         DrinkLife(i, drunk); // a hero's lifesteal
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
             part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
-        if (def.Ignites) _sim.Fire.IgniteAround(u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt(), u.Owner[i]);
+        if (def.Ignites) Kindle(u.X[t].FloorToInt(), u.Y[t], u.Z[t].FloorToInt(), u.Owner[i]);
         u.ChargeLeft[i] = 0;
         return true;
     }
@@ -1198,7 +1209,8 @@ public sealed partial class CombatSystem
             return (part, 0, false);
         }
         // A lurking monster's first blow coming up out of the water is an ambush (see MonsterSystem.Spring).
-        int ambush = splash ? 0 : Math.Max(_sim.Monsters.Spring(i), SpringLurker(i));
+        // An army's soldier's first blow out of its ambush is a surprise too (CombatSystem.Ambush.cs).
+        int ambush = splash ? 0 : Math.Max(Math.Max(_sim.Monsters.Spring(i), SpringLurker(i)), SpringAmbush(i));
         bool blocked = !splash && Shielded(i, t);
         // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
         bool danced = !blocked && !splash && DancesAside(i, t);
@@ -1218,6 +1230,7 @@ public sealed partial class CombatSystem
             if (!splash) damage = RunDown(i, t, damage); // the Orcs' Run them down, on a routing foe (CombatSystem.RunDown.cs)
             if (!splash) damage = GiantSlayer(i, t, damage); // the Dwarves' Giant-slayers, on a big foe (CombatSystem.GiantSlayer.cs)
             if (!splash) damage = Rolled(i, t, damage); // dragged under by the Reptilians' Death roll (CombatSystem.DeathRoll.cs)
+            if (!splash) damage = Shatter(i, def, t, damage); // a heavy blow on the frozen (CombatSystem.Elements.cs)
             if (ambush > 0) damage = damage * (100 + ambush) / 100;
             if (gore > 0)
             {
@@ -1639,7 +1652,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
         {
             var def = Def(i);
-            if (def.Heal == 0 || (tick + u.Id[i]) % def.HealTicks != 0 || u.Rout[i] > 0 || u.Asleep[i] > 0) continue;
+            if (def.Heal == 0 || (tick + u.Id[i]) % def.HealTicks != 0 || u.Rout[i] > 0 || u.Asleep[i] > 0 || u.Frozen[i] > 0) continue;
             Near(u.X[i], u.Y[i], u.Z[i], def.HealRange, HealHeight, u.Owner[i], allies: true, _near);
             int best = -1, bestMax = 0;
             long bestShare = long.MaxValue;

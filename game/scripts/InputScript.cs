@@ -74,6 +74,9 @@ namespace Rts.Game;
 public sealed class InputScript
 {
     private readonly Queue<string> _steps = new();
+    // A clickui step whose control was scrolled out of view: it is scrolled into view and the step runs again next frame.
+    private string? _again;
+    private int _scrolledFor;
     private int _waitFrames;
     private long _waitUntilTick = -1;
     private int _tickTimeout;
@@ -147,9 +150,10 @@ public sealed class InputScript
             if (main.Sim == null) GD.PrintErr("Input script: no match started");
             _waitForMatch = 0;
         }
-        while (_steps.Count > 0)
+        while (_again != null || _steps.Count > 0)
         {
-            var step = _steps.Dequeue();
+            var step = _again ?? _steps.Dequeue();
+            _again = null;
             if (!Run(step, main)) return; // the step waits for later frames
         }
         Finished = true;
@@ -195,6 +199,22 @@ public sealed class InputScript
                 };
                 _untilWhat = $"Survival's waves: {what}";
                 _untilLeft = 20000;
+                return false;
+            }
+            case "untilcombo":
+            {
+                // untilcombo KIND [N]: until N (1) elemental combos of that kind (conduct, freeze, shatter, melt) have gone off (CombatSystem.Elements.cs).
+                string kind = parts.Length > 1 ? parts[1].ToLowerInvariant() : "conduct";
+                int most = parts.Length > 2 ? Int(parts, 2, 1) : 1;
+                _until = () => main.Sim is { } sim && kind switch
+                {
+                    "freeze" => sim.Combat.FrozenFast,
+                    "shatter" => sim.Combat.Shattered,
+                    "melt" => sim.Combat.Melted,
+                    _ => sim.Combat.Conducted,
+                } >= most;
+                _untilWhat = $"{most} elemental combo(s): {kind}";
+                _untilLeft = 3600;
                 return false;
             }
             case "untilbuilt":
@@ -320,6 +340,22 @@ public sealed class InputScript
                 int want = Int(parts, 1, 1);
                 _until = () => main.Sim is { } sim && sim.Monsters.Bursts >= want;
                 _untilWhat = $"burrowers to burst up {want} times";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
+            case "untilambush" when parts.Length > 1:
+            {
+                // untilambush STEP [FRAMES]: until an army of yours setting an ambush is at that step (hiding, waiting,
+                // sprung, slipping; ArmySystem.Ambush.cs).
+                var wanted = parts[1];
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    foreach (var a in sim.Armies.All)
+                        if (a.Owner == PlayerControl.LocalPlayer && a.Ambush.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase)) return true;
+                    return false;
+                };
+                _untilWhat = $"an army of yours to be {wanted} in its ambush";
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
@@ -450,6 +486,20 @@ public sealed class InputScript
                     GD.PrintErr($"Input script: no visible control named '{parts[1]}'");
                     return true;
                 }
+                // In a scrolled panel (the selection panel, when it holds more than the window has room for), a control
+                // out of view is scrolled into it first, and clicked on the next frame once it has moved.
+                for (Node? up = control.GetParent(); up != null; up = up.GetParent())
+                    if (up is ScrollContainer scroll)
+                    {
+                        if (!scroll.GetGlobalRect().Encloses(control.GetGlobalRect()) && _scrolledFor++ < 3)
+                        {
+                            scroll.EnsureControlVisible(control);
+                            _again = step;
+                            return false;
+                        }
+                        break;
+                    }
+                _scrolledFor = 0;
                 var at = control.GetGlobalRect().GetCenter();
                 Button(at, ButtonOf(parts), true);
                 Button(at, ButtonOf(parts), false);

@@ -180,6 +180,7 @@ public sealed partial class AiPlayer
         SiteStep(sim, hall, home, HomeGuardPercent(sim), issue);
         HallGuardStep(sim, hall, home, HomeGuardPercent(sim), issue); // the guard at its own great work's hall (AiPlayer.Ascend.cs)
         GreatWorkStep(sim, hall, home, HomeGuardPercent(sim), issue);
+        LayAmbush(sim, hall, home, issue); // a party lying in wait on the way rivals come (AiPlayer.Ambush.cs)
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
         ForayStep(sim, hall, home, issue); // a foray party out at a weakly guarded building (AiPlayer.Forays.cs)

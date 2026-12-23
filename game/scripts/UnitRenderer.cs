@@ -798,7 +798,7 @@ void fragment() {
             // A lurking monster lying in the water sinks to its eyes, and rises as it comes out at someone.
             if (id >= _sinkById.Length) Array.Resize(ref _sinkById, Math.Max(id + 1, _sinkById.Length * 2));
             // A Reptilian lying in the water sinks too; Clan Kage's shinobi and kunoichi hiding crouch low.
-            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
+            float sinkTo = _sim.Combat.Hiding(i) || _sim.Monsters.LyingInWait(i) || _sim.Armies.Hidden(i) ? HidingCrouch : _sim.Monsters.Submerged(i) || _sim.Combat.Lurking(i) ? SubmergedSink : 0f;
             // A burrower digging in sinks into the ground as it digs; one just come up rises out of it, fast after a burst.
             if (_sim.Monsters.DelveOf(id) is { Under: false } digging && defs[u.Def[i]].Lair?.Burrow is { } burrow)
                 sinkTo = BurrowSink * Math.Clamp((float)(_sim.Tick - digging.Since) / Math.Max(1, burrow.DigTicks), 0f, 1f);

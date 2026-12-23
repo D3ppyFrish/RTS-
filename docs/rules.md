@@ -1377,7 +1377,8 @@ its commands played back ends the same. An order of the player's always comes fi
   from the start for every unit a player trains (`PlayerEconomy.AutoCast`, `UnitStore.AutoCast`); computer players
   turn it off, since they cast their own. Every half second, for each player with a caster on auto-cast, automation
   looks at the enemy fighters that player sees within 24 columns (and 8 levels) of one, and in this order: mages
-  open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
+  freeze an **ice bridge** over the water where it freezes at least 2 of them fast (see
+  [Elemental combos](#elemental-combos)); they open a **chasm** on the line (across or along, through one of them) that catches the most of them, at least 3, and
   nobody else; failing that they raise an **earth wall** across the way of at least 2 enemy melee fighters on the
   move at the player's archers and casters, 4 to 16 columns off (none closer), halfway between and square to the
   way they come, if earth rises on 5 of its columns; marsh shamans **flood** the line under at least 2 enemies who
@@ -1458,6 +1459,43 @@ give, right after automation each tick, so a replay gives the same orders again.
     one gone after, sends the whole main body at once. With every site in reach held it walks back to its post and holds
     it, so a site a rival takes back is retaken in turn. With dominion not played it only holds its post, and its button
     is hidden. The selection panel shows which site it is taking. All numbers are first guesses.
+  - *Set an ambush* (`ArmySystem.Ambush.cs`, `ArmyAmbushTests`): the player clicks the trap, a spot on a road, in a pass or
+    anywhere the enemy will come by.
+    - **Cover**: a column is in cover from the trap where a trunk, leaves or a bush stands at a soldier's height in two or more
+      of it and the eight round it, or leaves hang over its head (woods, bushes), or natural ground rises over a soldier's knees
+      one or two columns toward the trap (behind a ridge). Over ground walkable from the trap within 14 columns each way
+      (`HideReach`), dry and safe, at least 4 from the trap's spot (`HideGap`), the army takes as the middle of its cover the
+      covered column with the most covered columns within 3 of it (`HideSpread`), less a column for each column it lies from
+      the trap, and each soldier gets a covered column of its own round that middle, nearest first. With no cover at all it
+      lies on the trap's best ground, in plain sight. Worked out when the goal is set.
+    - **Getting into cover**: each soldier walks to its column without picking a fight. Set upon on the way, the ambush is
+      off and it fights. Once all are there (or after 30 seconds, `HideSeconds`) it lies in wait.
+    - **Lying in wait**: its soldiers hold their fire (they go for nobody on their own; one that is hit answers). A soldier
+      lying still in cover is hidden: an enemy sees it only from 3 columns (`VisionSystem.SpotSubmerged`, as a bog horror in
+      its pool), or from 8 (`KeenSpot`) with keen eyes, riders, flyers, heroes and anything that sees 12 columns or more
+      (`Keen`), and then only where it sees anyway (woods still screen sight); nobody goes for it on their own from further.
+      The army does not read the battle or adapt while it lies hidden. It knows of the enemy its player sees, and hears
+      those within 10 columns of one of its soldiers (`HearRadius`).
+    - **Springing it**: once the enemy is well inside the trap (one within 4 columns of its spot, `TrapInside`, with at least
+      60% of the enemy within 20 of the spot inside 8 of it, `TrapRadius`), or one comes within 4 of a soldier
+      (`AlertRadius`), or a soldier is hit, it strikes together: every soldier goes for the nearest enemy in the trap, war
+      drums beating. With the surprise, each soldier's first blow within 30 seconds (`SurpriseSeconds`) is 50% harder
+      (`SurprisePercent`) and every enemy in the trap loses 30 morale (`SurpriseMorale`; not monsters, heroes, ships or
+      machines). Sprung, it fights round the trap as any army does (reading the battle, adapting, its plan); once no enemy
+      has been round the trap for 8 seconds (`QuietSeconds`) it goes back into cover and waits for the next.
+    - **Too strong**: an enemy weighing 150% of its fit soldiers or more (`OutnumberedPercent`, the armies of its host by it
+      counting as its own) is let pass, the army keeping hidden, unless its battle plan says to fight (below).
+    - **Found**: once an enemy player sees one of its soldiers (with fog of war off: a soldier in cover from as near as it
+      would be found with it on, one in the open within an enemy's sight) the finder is warned ("Your scouts found 8 enemy
+      soldiers lying in wait") and the army fights at once, without the surprise, or slips away if the enemy outnumbers it
+      and its plan says so: the plan's rule for being outnumbered if it has one (a fall-back slips away, anything else
+      fights), otherwise any fall-back rule in it; with no plan, its own judgment (it slips away while it reads the battle).
+      Called to charge, it fights. Slipping away it walks, without fighting, to cover by the trap at least 12 columns from
+      whoever found it (`SlipGap`) and lies in wait there; with none it falls back to regroup as reading the battle does and
+      sets the trap again once it is back.
+    - The selection panel says where it stands ("lying in wait by 226,398, 8 of 8 hidden in cover", "letting 12 enemies pass:
+      too strong for it", "ambush sprung"), and the owner hears when it springs, lets an enemy pass or is found. Computer
+      players do not set ambushes yet. All numbers are first guesses.
   - *None*: it gathers where it is and waits.
 - **Main body**: the soldiers within 12 columns of where the army stands. Soldiers further off (reinforcements,
   the healed coming back, stragglers) walk out to it, fighting on the way, and join it once there.
@@ -4613,6 +4651,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   leads home), and its hunting parties go for that camp before any other lair within 200 columns. The gnolls
   out raiding are not counted in the camp's pack when it weighs the camp, so a party can go for it while they
   are away: a full camp of seven is too much for most armies to spare for, the three left at home are not.
+  In Survival the monsters of every wave out are raiders to the survivor too (they come from no lair to hunt), so
+  a computer survivor meets each wave at its buildings rather than leaving it to whoever happens to stand near.
 - **Cleared dens** (Easy, Normal and Hard; `AI/AiPlayer.Dens.cs`, tests in `AiDenTests`): once a lair it has seen
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
@@ -4983,6 +5023,16 @@ and a computer player at most once in 30 but for its greeting. The leader is rec
 and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
 and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
 
+**Ambushes** (`src/Sim/AI/AiPlayer.Ambush.cs`). Where it suits the leader, a computer player sends a small party out as
+an army to set an ambush (see [Armies](#armies)) on the straight way from its town hall to the nearest rival town hall it
+knows of, with the same battle plan its joint attacks get, archers picked first, never machines or the hurt, and only
+with at least 6 soldiers left at home besides. A schemer does it from Normal up, from 4 minutes, with 5 soldiers (6 at
+Hard) 40 columns out; at Hard a raider from 4 minutes with 8 soldiers 56 columns out, on the rival's side, and a builder
+from 8 minutes with 6 soldiers 28 columns out, guarding the way to its town. A steady leader, Easy, Classic and a
+computer with no leader never do. The party is its own: no wave, hunt or defence takes it. It comes home (out of its
+army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
+orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after.
+
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
 line, prints the winner and fails if there is none:
@@ -5081,6 +5131,47 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 - **In the game**: the Earth Wall button (Shift+Y), the Ice Bridge button (Shift+'), the Chasm button (Shift+Z) and the Grow
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
+
+## Elemental combos
+
+`src/Sim/Units/CombatSystem.Elements.cs` (tests in `ElementTests`): spells, weapons and the ground react with each other,
+so one can be set up with another. All the numbers are first guesses for playtesting.
+
+- **Lightning through water** (`CombatSystem.Conduct`): the mages' blasts are charged with lightning (`"lightning"` in
+  `data/units.json`: the mage, the battle mage and the Archmage). A blast that lands on a unit with its feet in water
+  (wading a ford, a flooded pool, a shallow river) runs through the water to every other enemy of the mage's standing in
+  water within 5 columns (and a level), at 60% of the hit as a splash (shields do not stop it), and jolts them all and
+  the struck for a second: they neither walk nor strike. Heroes, machines and ships are not jolted.
+- **A storm's bolt in the water** (`CombatSystem.StrikeWater`, called by [Lightning](#lightning)): a bolt that strikes
+  water, or a unit standing in it, runs through the water to everyone standing in it within 6 columns, whoever they
+  are: 20 damage each by no one, and a jolt.
+- **Frozen in the ice** (`SpellSystem.FreezeWaders`, `CombatSystem.Freeze`): an [ice bridge](#terrain-magic) frozen
+  over shallow water where units wade (their feet in the block that freezes) lifts them onto the ice; the caster's
+  enemies are frozen fast in it for 6 seconds (`UnitStore.Frozen`): they neither walk nor strike nor heal, as if
+  asleep, but stay awake. Heroes, machines, ships and illusions are never frozen. One goes free when the time is up
+  or the ice under it is gone. Its unit panel says "frozen fast in the ice".
+- **Shattered** (`CombatSystem.Shatter`): a heavy blow (any crushing hit, a mage's blast on the one it strikes too, or any
+  blow of heavy infantry such as knights) that lands on a frozen unit shatters the ice round it: it deals twice as much,
+  and the unit is free.
+- **Melted** (`SpellSystem.MeltAround`): fire that lands within 2 columns of an ice bridge's ice (a siege engineer's fire
+  pot, a powder keg going up) melts it there at once, back into water, so whoever stands on it falls in (into deep
+  water: drowned), and the frozen there go free. A wave crossing on ice can be dropped into the river.
+- **Looking for them**: battle sense (see [Combat](#combat)) counts an enemy a soldier can set off a combo on as
+  nearer (40% of the distance): a mage's lightning on an enemy in the water, a heavy blow on a frozen one, a fire pot on
+  one standing on ice (`CombatSystem.Combo`). The computer players' fighting from Normal up goes for such an enemy as
+  for one it is strong against.
+- **Auto-cast** (see [Automation](#automation)): mages on auto-cast already in range freeze an ice bridge from bank to bank
+  over the water where it freezes at least 2 enemy fighters fast (`AutomationSystem.AutoFreeze`, `SpellSystem.BestFreeze`),
+  before they look at a chasm or an earth wall.
+- **Computer players** (`src/Sim/AI/AiPlayer.IceTraps.cs`), from Normal up, in the fighting: their ready mages freeze the
+  water under the rival soldiers wading near them, if it freezes at least 2 (`IceTraps`, `IceTrapLeast`).
+- **In the game** (`game/scripts/CombatRenderer.Reactions.cs`): a jagged, flickering blue-white arc runs low over the
+  water from the struck to each one jolted, a ring of light opening on the water under them; frost bursts up round a
+  wader as it freezes; the frozen stand in a crust of pale blue ice to the knees that glints; a shattering blow throws
+  a white flare and a spray of tumbling ice chunks; fire on the ice hisses up in steam. Test and scripted runs:
+  `untilcombo KIND [N]` in `InputScript.cs`; `conducted`, `frozen_fast`, `frozen_now`, `shattered`, `melted`,
+  `combo_effects`, `iced_drawn` in `print`; `scripts/ui-combo-screenshots.sh`.
+- The combos are counted in the state hash, and the frozen with the units, so replays react the same.
 
 ## Fog of war
 

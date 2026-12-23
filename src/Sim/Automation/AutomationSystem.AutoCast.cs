@@ -60,6 +60,8 @@ public sealed partial class AutomationSystem
     public const int DarkLeast = 2;
     /// <summary>Fewest of the player's fighting soldiers a rune of warding must ward.</summary>
     public const int WardLeast = 3;
+    /// <summary>Fewest enemy fighters wading the water an ice bridge must freeze fast for an auto-casting mage to freeze it.</summary>
+    public const int FreezeLeast = 2;
 
     /// <summary>Spells automation has cast for players' casters on auto-cast since the match began (tests, the HUD).</summary>
     public long AutoCasts { get; private set; }
@@ -134,6 +136,7 @@ public sealed partial class AutomationSystem
         var casting = new List<int>(); // ids of casters given a spell this look
         if (enemies.Count > 0)
         {
+            AutoFreeze(p, casters, enemies, casting); // freeze the waders fast first: the set-up for lightning and heavy blows
             if (!AutoChasm(p, casters, enemies, enemy, casting)) AutoEarthWall(p, casters, enemies, casting);
             AutoFlood(p, casters, enemies, enemy, casting);
             AutoSleep(p, casters, enemies, casting);
@@ -161,6 +164,26 @@ public sealed partial class AutomationSystem
             free.Add(i);
         }
         return free;
+    }
+
+    /// <summary>
+    /// Mages freeze an ice bridge over the water where it catches at least <see cref="FreezeLeast"/> enemy fighters wading
+    /// it, frozen fast in the ice (see "Elemental combos" in docs/rules.md). Only those already in range cast.
+    /// </summary>
+    private void AutoFreeze(int p, List<int> casters, List<int> enemies, List<int> casting)
+    {
+        int cost = SpellSystem.ManaCost(Spell.IceBridge);
+        int mana = Economy.Player(p).Mana;
+        if (mana < cost) return;
+        var mages = TerrainCasters(casters, Spell.IceBridge, casting);
+        if (mages.Count == 0) return;
+        int most = Math.Min(Math.Min(mages.Count, SpellSystem.MaxGroup), mana / cost);
+        int caught = _sim.Spells.BestFreeze(p, mages, most, enemies, out int x1, out int z1, out int x2, out int z2, out int k);
+        if (caught < FreezeLeast) return;
+        var group = Nearest(mages, (x1 + x2) / 2, (z1 + z2) / 2, k);
+        Issue(new IceBridgeCommand(p, group, x1, z1, x2, z2));
+        casting.AddRange(group);
+        AutoCasts++;
     }
 
     private bool AutoChasm(int p, List<int> casters, List<int> enemies, bool[] enemy, List<int> casting)

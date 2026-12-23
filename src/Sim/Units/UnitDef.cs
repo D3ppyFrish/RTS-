@@ -120,6 +120,11 @@ public sealed class UnitDef
     /// </summary>
     public bool Ignites { get; init; }
     /// <summary>
+    /// Its hits are charged with lightning (<c>"lightning"</c> in the data: the mages' blasts): one that lands on a unit
+    /// standing in water runs through the water to the enemies wading near it (see <see cref="CombatSystem.Conduct"/>).
+    /// </summary>
+    public bool Lightning { get; init; }
+    /// <summary>
     /// Extra damage it takes from attacks by each role, in percent (indexed by <see cref="UnitRole"/>), or
     /// null if it has no weakness beyond the role table's.
     /// </summary>

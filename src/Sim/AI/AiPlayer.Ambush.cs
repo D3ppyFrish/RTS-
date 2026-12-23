@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using Rts.Sim.Content;
+using Rts.Sim.Economy;
+using Rts.Sim.Units;
+
+namespace Rts.Sim.AI;
+
+// Ambushes (see "Setting an ambush" under Armies and "Leaders" under Winning and computer players in docs/rules.md): a
+// computer player whose leader's temperament suits it sends a small party out from home as an army to lie in wait on the
+// way its rivals come, the straight line from its town hall to the nearest rival town hall it knows of. The army system does
+// the rest (finding cover, holding fire, springing it, letting too strong an enemy pass, slipping away when found), with the
+// battle plan its leader gives every army it sends (AiPlayer.Leader.cs). A schemer lays one from Normal up, in the middle
+// ground; a raider at Hard, far forward on their side; a builder at Hard, close in, guarding the way to its town. A steady
+// leader, Easy and Classic never do. The party comes home when it is beaten, when it found no cover there, or after a while
+// out with nothing sprung, and the next is laid a few minutes later. The thinking it adds is a few sums once a second.
+public sealed partial class AiPlayer
+{
+    /// <summary>Ticks between one ambush party coming home and the next setting out.</summary>
+    public const int AmbushAgainTicks = 3 * 60 * Tps;
+
+    /// <summary>The longest (ticks) an ambush party stays out without springing it before it comes home.</summary>
+    public const int AmbushOutTicks = 6 * 60 * Tps;
+
+    /// <summary>Soldiers it keeps at home besides the party, at the least, before it sends one.</summary>
+    public const int AmbushKeep = 6;
+
+    /// <summary>An ambush party down to this share (percent) of its soldiers is beaten and comes home.</summary>
+    public const int AmbushBeatenPercent = 50;
+
+    // The party being formed into an army (unit ids), its army (id) once formed, where its trap is, when it set out,
+    // how many it set out with, and when the next may set out.
+    private readonly List<int> _ambushForming = new();
+    private int _ambushArmy;
+    private (int X, int Z) _ambushAt;
+    private long _ambushSent, _ambushNext;
+    private int _ambushSize;
+
+    /// <summary>The army (id) of its ambush party that is out, or 0.</summary>
+    public int AmbushArmy => _ambushArmy;
+
+    /// <summary>Ambush parties it has sent out so far.</summary>
+    public int AmbushesLaid { get; private set; }
+
+    /// <summary>
+    /// How a computer player of this level and temperament lays ambushes: the earliest tick, how many soldiers a party, and how
+    /// far (columns) from its town hall toward the rival's the trap lies; null if it never does.
+    /// </summary>
+    public static (int From, int Party, int Distance)? AmbushPlan(AiLevel level, Temperament temperament) => (level, temperament) switch
+    {
+        (AiLevel.Normal, Temperament.Schemer) => (4 * 60 * Tps, 5, 40),
+        (AiLevel.Hard, Temperament.Schemer) => (4 * 60 * Tps, 6, 40),
+        (AiLevel.Hard, Temperament.Raider) => (4 * 60 * Tps, 8, 56),
+        (AiLevel.Hard, Temperament.Builder) => (8 * 60 * Tps, 6, 28),
+        _ => null,
+    };
+
+    /// <summary>True if the unit (id) is in its ambush party, or being formed into it.</summary>
+    private bool InAmbush(Simulation sim, int id)
+    {
+        if (_ambushForming.Count > 0 && _ambushForming.Contains(id)) return true;
+        return _ambushArmy != 0 && sim.Armies.Of(id) is { } a && a.Id == _ambushArmy;
+    }
+
+    /// <summary>
+    /// Once a second: its ambush party is formed and sent, watched while it is out, or (when its leader lays ambushes and the
+    /// time has come) chosen from <paramref name="home"/>, which loses those it takes.
+    /// </summary>
+    private void LayAmbush(Simulation sim, Building hall, List<int> home, Action<Command> issue)
+    {
+        if (AmbushPlan(Level, Temperament) is not var (from, party, distance)) return;
+        var armies = sim.Armies;
+        var u = sim.Units;
+        if (_ambushForming.Count > 0)
+        {
+            Army? a = null;
+            foreach (int id in _ambushForming)
+                if (u.Exists(id) && armies.Of(id) is { } found && found.Owner == Player) { a = found; break; }
+            var ids = _ambushForming.FindAll(u.Exists);
+            _ambushForming.Clear();
+            if (a == null)
+            {
+                _ambushNext = sim.Tick + AmbushAgainTicks;
+                return;
+            }
+            _ambushArmy = a.Id;
+            issue(new ArmySetupCommand(Player, a.Id, false, UnitStance.Aggressive, 0));
+            var (plan, rules) = PlanFor(sim, PowerOf(sim, ids));
+            if (plan != BattlePlan.None) issue(new ArmyPlanCommand(Player, a.Id, plan, rules));
+            issue(new ArmyGoalCommand(Player, a.Id, ArmyGoal.Ambush, _ambushAt.X, _ambushAt.Z));
+            return;
+        }
+        if (_ambushArmy != 0)
+        {
+            var a = armies.Get(_ambushArmy);
+            string? why = a == null || a.Count * 100 < _ambushSize * AmbushBeatenPercent ? "is beaten"
+                : a.Goal != ArmyGoal.Ambush ? "was given other orders"
+                : a.Ambush == Units.AmbushStep.Waiting && a.CoverCount == 0 ? "found no cover there"
+                : sim.Tick - _ambushSent >= AmbushOutTicks && a.Springs == 0 && a.Ambush == Units.AmbushStep.Waiting ? "waited long enough"
+                : null;
+            if (why != null) EndAmbush(sim, hall, why, issue);
+            return;
+        }
+        if (sim.Tick < from || sim.Tick < _ambushNext) return;
+        if (home.Count < party + AmbushKeep) return;
+        var (hx, hz) = Middle(hall);
+        if (EnemyHall(sim, hx, hz) is not { } foe) return;
+        var spot = Toward(hx, hz, foe.X, foe.Z, distance, sim.World);
+        // Its archers first (they strike from cover best), then the rest; no machines, none hurt.
+        var pick = home.FindAll(id => u.IndexOf(id) is var i && i >= 0 && !EngineAt(sim, i) && !Hurt(sim, i, HealedPercent));
+        pick.Sort((p, q) =>
+        {
+            bool rp = sim.Content.Units[u.Def[u.IndexOf(p)]].IsRanged, rq = sim.Content.Units[u.Def[u.IndexOf(q)]].IsRanged;
+            return rp != rq ? (rp ? -1 : 1) : p.CompareTo(q);
+        });
+        if (pick.Count < party) return;
+        var go = pick.GetRange(0, party);
+        _ambushForming.AddRange(go);
+        home.RemoveAll(go.Contains);
+        _ambushAt = spot;
+        _ambushSent = sim.Tick;
+        _ambushSize = go.Count;
+        AmbushesLaid++;
+        issue(new ArmyCommand(Player, go.ToArray(), 0));
+        Note(sim, $"sends {go.Count} to lie in wait at {spot.X},{spot.Z}, on the way from their town hall at {foe.X},{foe.Z}");
+    }
+
+    /// <summary>Its ambush party comes home: out of its army, soldiers at home again (the hurt to heal), the next one later.</summary>
+    private void EndAmbush(Simulation sim, Building hall, string why, Action<Command> issue)
+    {
+        var u = sim.Units;
+        var members = new List<int>();
+        if (sim.Armies.Get(_ambushArmy) is { } a) members.AddRange(a.Members);
+        _ambushArmy = 0;
+        _ambushNext = sim.Tick + AmbushAgainTicks;
+        Note(sim, $"its ambush party {why} and comes home");
+        if (members.Count == 0) return;
+        var ids = members.ToArray();
+        issue(new ArmyCommand(Player, ids, -1));
+        foreach (int id in members)
+            if (!_leaving.Contains(id)) _leaving.Add(id);
+        var (rx, rz) = RallyAt(sim, hall, null);
+        issue(new MoveCommand(Player, ids, rx, rz));
+        foreach (int id in members)
+            if (Hurt(sim, u.IndexOf(id), HealedPercent) && !_mending.Contains(id)) _mending.Add(id);
+    }
+}

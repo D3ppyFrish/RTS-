@@ -43,6 +43,10 @@ public sealed partial class AiPlayer
                 Note(sim, $"is raided by the {lair.Monster.Name} camp at {lair.X},{lair.Z}");
             }
         }
+        // In Survival every wave of the wild is out to raze its town (World/SurvivalSystem.cs): its monsters are raiders too,
+        // met by the defence like any other (they come from no lair to hunt).
+        if (sim.Survival == Player)
+            foreach (var wave in sim.Waves.Out) _raiders.AddRange(wave.Monsters);
         if (_raiders.Count > 1) _raiders.Sort();
     }
 

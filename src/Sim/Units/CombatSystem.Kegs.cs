@@ -56,7 +56,7 @@ public sealed partial class CombatSystem
             if (j != i) Wound(i, def, j, splash: true);
 
         Crater(u.X[i], y, u.Z[i], keg.Crater);
-        _sim.Fire.IgniteAround(x.FloorToInt(), y, z.FloorToInt(), owner);
+        Kindle(x.FloorToInt(), y, z.FloorToInt(), owner);
         // The bomber goes up with its keg.
         _pending[i] = Math.Max(_pending[i], u.Hp[i]);
         u.ChargeLeft[i] = 0;

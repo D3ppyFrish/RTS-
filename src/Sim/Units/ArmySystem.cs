@@ -39,6 +39,11 @@ public enum ArmyGoal : byte
     /// site in reach is held. Only does anything while dominion is played.
     /// </summary>
     TakeSites,
+    /// <summary>
+    /// Set an ambush: hide in cover near a spot (the trap) where the enemy will come by, holding fire, and strike together
+    /// once they are well inside it (see <c>ArmySystem.Ambush.cs</c>).
+    /// </summary>
+    Ambush,
 }
 
 /// <summary>The battle calls a player still gives an army that fights on its own (see <see cref="ArmySystem"/>).</summary>
@@ -224,6 +229,32 @@ public sealed class Army
     public int Acting { get; internal set; } = -1;
     /// <summary>Where the enemy round it stood at its plan's last look (column X, Z): what a hold or a chase faces.</summary>
     internal int FaceX, FaceZ;
+
+    /// <summary>Where it stands with its ambush (<see cref="ArmyGoal.Ambush"/>, see <c>ArmySystem.Ambush.cs</c>).</summary>
+    public AmbushStep Ambush { get; internal set; }
+    /// <summary>The middle of the cover it lies in by its trap (column X, Z).</summary>
+    public int HideX { get; internal set; }
+    public int HideZ { get; internal set; }
+    /// <summary>The covered columns its soldiers lie on (x | z &lt;&lt; 16), nearest the middle first.</summary>
+    internal readonly List<int> Hides = new();
+    /// <summary>Its soldiers (ids, sorted) lying in wait, holding their fire, and those of them hidden in cover, as of its last look.</summary>
+    internal readonly List<int> Lying = new(), Hidden = new();
+    /// <summary>How many of its soldiers are hidden in cover now.</summary>
+    public int HiddenCount => Ambush == AmbushStep.Waiting ? Hidden.Count : 0;
+
+    /// <summary>How many hiding places in cover it found round its spot (0: none, it waits in the open).</summary>
+    public int CoverCount => Hides.Count;
+    /// <summary>When its ambush last changed step (or, sprung, when it last had an enemy round the trap); its hit points at its last look lying in wait.</summary>
+    internal long AmbushTick;
+    internal int AmbushHp;
+    /// <summary>The enemy unit (id) that last found its ambush, or 0.</summary>
+    public int Spotter { get; internal set; }
+    /// <summary>How many enemies in the trap it is letting pass, too strong for it, or 0.</summary>
+    public int LetPass { get; internal set; }
+    /// <summary>How many times it has sprung its ambush, with the surprise, and slipped away found.</summary>
+    public int Springs { get; internal set; }
+    public int Surprises { get; internal set; }
+    public int Slips { get; internal set; }
 
     internal readonly List<ArmyMember> Roll = new();
 
@@ -411,6 +442,7 @@ public sealed partial class ArmySystem
         EndSiege(a);
         (a.StandX, a.StandZ) = Holds(goal) ? GoodGround(a.X, a.Z) : (a.X, a.Z);
         Resume(a);
+        SetAmbush(a); // an ambush picks its cover (ArmySystem.Ambush.cs)
     }
 
     internal void Apply(ArmySetupCommand c)
@@ -509,6 +541,7 @@ public sealed partial class ArmySystem
             if (a.Keep) Refill(a); // issue #444
         }
         _armies.RemoveAll(Disbanded);
+        CountLying(); // armies lying in wait (ArmySystem.Ambush.cs)
         foreach (var h in _hosts) h.Ids.RemoveAll(id => Get(id) == null);
         _hosts.RemoveAll(h => h.Ids.Count < 2 && Dissolve(h));
     }
@@ -572,6 +605,8 @@ public sealed partial class ArmySystem
                 GoHome(a, fit);
                 return;
             }
+            // Lying in wait, or on its way into cover, it keeps hidden rather than read the battle (ArmySystem.Ambush.cs).
+            if (a.Goal == ArmyGoal.Ambush && a.Ambush != AmbushStep.Sprung && StepAmbush(a, fit)) return;
             // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
             // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
             if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
@@ -659,7 +694,7 @@ public sealed partial class ArmySystem
         if (PlanHolds(a)) return;
         // Helping an ally that is losing, or gathering on its side for a joint attack (ArmySystem.Joint.cs).
         if (GoHelp(a, body) || Gather(a, body)) return;
-        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege) Pursue(a, body);
+        if (body.Count > 0 || a.Goal == ArmyGoal.AttackTown && a.Siege || a.Goal == ArmyGoal.Ambush) Pursue(a, body);
     }
 
     /// <summary>The army's soldiers (indexes) that are not off healing.</summary>
@@ -883,6 +918,9 @@ public sealed partial class ArmySystem
                 if (back.Count > 0) March(a, back, a.StandX, a.StandZ, a.StandX + a.StandX - a.PosX, a.StandZ + a.StandZ - a.PosZ);
                 break;
             }
+            case ArmyGoal.Ambush:
+                PursueAmbush(a, body); // sprung: it fights round the trap (ArmySystem.Ambush.cs)
+                break;
             case ArmyGoal.RaidCaravans:
             {
                 var go = new List<int>();
@@ -1269,6 +1307,10 @@ public sealed partial class ArmySystem
             foreach (var r in a.Rules) Mix((int)r.When << 8 | (int)r.Do);
             Mix(a.Roll.Count);
             foreach (var m in a.Roll) Mix(m.Id << 3 | (m.InBody ? 1 : 0) | (m.Healing ? 2 : 0) | (m.Field ? 4 : 0));
+            Mix((int)a.Ambush); Mix(a.HideX); Mix(a.HideZ); Mix(a.AmbushTick); Mix(a.AmbushHp); Mix(a.Spotter); Mix(a.LetPass);
+            Mix(a.Springs); Mix(a.Surprises); Mix(a.Slips); Mix(a.Hides.Count); Mix(a.Lying.Count); Mix(a.Hidden.Count);
+            foreach (int c in a.Hides) Mix(c);
+            foreach (int id in a.Hidden) Mix(id);
             Mix(a.Keep ? 1 : 0); Mix(a.Counters ? 1 : 0); Mix(a.CounterDef); Mix((int)a.CounterFoe);
             Mix(a.Kinds.Count);
             foreach (var k in a.Kinds) Mix((long)k.Def << 32 | (uint)k.Count);
