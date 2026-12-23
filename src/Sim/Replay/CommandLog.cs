@@ -446,6 +446,7 @@ public sealed class CommandLog
                 ArmySiegeCommand asg => string.Create(ci, $"{tick} army-siege {asg.PlayerId} {asg.Army} {OnOff(asg.On)}"),
                 ArmyTacticsCommand atc => string.Create(ci, $"{tick} army-tactics {atc.PlayerId} {atc.Army} {OnOff(atc.On)}"),
                 ArmyHostCommand ah => string.Create(ci, $"{tick} army-host {ah.PlayerId} {Ids(ah.Armies)}"),
+                ArmyPlanCommand apl => string.Create(ci, $"{tick} army-plan {apl.PlayerId} {apl.Army} {apl.Plan} {PlanRules(apl.Rules)}"),
                 EvolveCommand ev => string.Create(ci, $"{tick} evolve {ev.PlayerId} {ev.Form} {Ids(ev.Units)}"),
                 AutoEvolveCommand ae => string.Create(ci, $"{tick} auto-evolve {ae.PlayerId} {ae.Unit} {ae.Form ?? "off"}"),
                 TameCommand tm => string.Create(ci, $"{tick} tame {tm.PlayerId} {ChoiceName(tm.Choice)} {Ids(tm.Units)}"),
@@ -705,6 +706,7 @@ public sealed class CommandLog
                             "army-siege" => new ArmySiegeCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-tactics" => new ArmyTacticsCommand(Int(f[2]), Int(f[3]), ParseOnOff(f[4])),
                             "army-host" => new ArmyHostCommand(Int(f[2]), ParseIds(f[3])),
+                            "army-plan" => new ArmyPlanCommand(Int(f[2]), Int(f[3]), ParseEnum<BattlePlan>(f[4]), ParsePlanRules(f[5])),
                             "evolve" => new EvolveCommand(Int(f[2]), ParseIds(f[4]), Name(f[3])),
                             "auto-evolve" => new AutoEvolveCommand(Int(f[2]), Name(f[3]), f[4] == "off" ? null : Name(f[4])),
                             "tame" => new TameCommand(Int(f[2]), ParseIds(f[4]), ParseChoice(f[3])),
@@ -822,6 +824,21 @@ public sealed class CommandLog
     private static T ParseEnum<T>(string s) where T : struct, Enum =>
         Enum.TryParse<T>(s, ignoreCase: false, out var v) && Enum.IsDefined(v) && !int.TryParse(s, out _)
             ? v : throw new FormatException($"Unknown {typeof(T).Name} '{s}'");
+
+    /// <summary>A battle plan's rules as "when:do,when:do" ("-" with none).</summary>
+    private static string PlanRules(BattleRule[] rules) =>
+        rules.Length == 0 ? "-" : string.Join(',', rules.Select(r => $"{r.When}:{r.Do}"));
+
+    private static BattleRule[] ParsePlanRules(string s)
+    {
+        if (s == "-") return Array.Empty<BattleRule>();
+        return s.Split(',').Select(r =>
+        {
+            var p = r.Split(':');
+            if (p.Length != 2) throw new FormatException($"army-plan: \"{r}\" should be when:do");
+            return new BattleRule(ParseEnum<BattleWhen>(p[0]), ParseEnum<BattleDo>(p[1]));
+        }).ToArray();
+    }
 
     private static string Ids(int[] ids) => ids.Length == 0 ? "-" : string.Join(',', ids);
 

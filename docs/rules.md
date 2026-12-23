@@ -1532,6 +1532,34 @@ give, right after automation each tick, so a replay gives the same orders again.
   - **On or off** (`ArmyTacticsCommand`, `Army.Adapts`, the Adapts button on the second goal row, so the panel keeps its width):
     on for a new army; off ("Fixed tactics") it forgets its tactics and drops a brace. The selection panel names the tactics it
     fights with ("Tactics: closing fast on the archers, riders hunting casters and engines"). All numbers are first guesses.
+- **Battle plans** (`ArmySystem.Plans.cs`, `ArmyPlanTests`): the player gives an army a few "when this happens, do that"
+  rules (`ArmyPlanCommand`, `BattleRule`, at most 6, `MaxRules`), looked at in order once a second while it goes about a goal;
+  it acts on the first whose "when" holds (`Army.Acting`), and the selection panel says which in plain words ("Plan
+  (Cautious): when outnumbered, falling back to the nearest tower (rule 2)"). The plan steers the army's own judgment
+  rather than adding to it:
+  - *When*: outnumbered (the enemy within 20 columns at 150% of its main body or more, `OutnumberedPercent`), losing the
+    fight (as for reading the battle), down to half strength (`HurtPercent`), riders charge (as for bracing), facing archers
+    (60% of the enemy ranged), mages or catapults hit (20% of the enemy area attackers), a great monster comes (as for ganging
+    up), the enemy line breaks (40% of the enemy weight there running, `BreakPercent`), it has the upper hand (twice the
+    enemy's weight, `WinningPercent`). The armies of its host standing by it count as its own.
+  - *Do*: fall back to the nearest tower, the nearest town hall or the nearest safe place (regrouping as reading the battle
+    does, at a rally point of that kind if one is safe, otherwise at any; out again the same way); form a spear wall (a
+    brace facing the riders, or the enemy's middle, shields locked); hold its ground (its line where it stands, facing the
+    enemy, no chasing); spread out; close in fast (a rush at the archers, or the enemy's middle); charge (the nearest enemy,
+    drums beating); chase them down (each soldier not at grips attacks the nearest enemy running away within 20 columns);
+    use its abilities (once, as the rule starts).
+  - *Steering*: with a plan the army falls back only by a rule (it takes over reading the battle, and the Reads battle button
+    waits); spear wall, spreading out and closing in force those tactics of adapting to the enemy on while their rule acts,
+    even with Adapts off, and charging, chasing and holding keep it from bracing or keeping away. Holding, a spear wall and
+    chasing keep it from its goal while they act. With no rule acting it goes about its goal and adapts as without a plan.
+    An army called to charge skips its fall-back rules. A plan with no fall-back rule sends an army regrouping out again.
+  - *Ready-made plans* (`ArmySystem.Preset`, one click each in the panel's Battle plan row; changing one makes it the player's
+    own, `BattlePlan.Custom`): *Cautious* (down to half strength: the nearest town hall; outnumbered: the nearest tower;
+    losing: the nearest safe place; riders charge: spear wall; mages or catapults: spread out), *Aggressive* (the line
+    breaks: chase; riders charge: spear wall; archers: close in fast; a great monster: abilities; the upper hand: charge) and
+    *Hold the line* (riders charge: spear wall; mages or catapults: spread out; outnumbered: hold its ground; the line breaks:
+    hold its ground). No plan is the army's own judgment. Edit rules opens the rules: a click on either part steps to the
+    next choice (right click back), Up moves a rule up, X takes it out, Add a rule adds one. All numbers are first guesses.
 - **Fighting as one** (`ArmySystem.Joint.cs`, `ArmyJointTests`): the player joins two or more of their armies into a host
   (`ArmyHostCommand`, the Join forces button with soldiers of several armies selected; with one army selected, Fight alone takes
   it out again; a host left with one army is gone). The armies keep their own setup, but:

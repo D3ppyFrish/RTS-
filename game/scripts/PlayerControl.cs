@@ -3273,6 +3273,75 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Gives the selected army a ready-made battle plan, or none (see <see cref="ArmyPlanCommand"/>).</summary>
+    public void SetArmyPlan(BattlePlan plan)
+    {
+        if (SelectedArmy() is not { } a) return;
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, plan, Array.Empty<BattleRule>()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Gives the selected army its plan with rules changed by hand: a plan of the player's own.</summary>
+    private void SetArmyRules(Army a, List<BattleRule> rules)
+    {
+        // A plan emptied by hand is no plan.
+        _sim.Schedule(_sim.Tick, new ArmyPlanCommand(LocalPlayer, a.Id, rules.Count == 0 ? BattlePlan.None : BattlePlan.Custom, rules.ToArray()));
+        Changed?.Invoke();
+    }
+
+    /// <summary>Steps one part of a rule of the selected army's plan to the next choice (or the one before, <paramref name="by"/> -1).</summary>
+    public void StepArmyRule(int k, bool when, int by)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        var r = rules[k];
+        static T Next<T>(T v, int by) where T : struct, Enum
+        {
+            var all = Enum.GetValues<T>();
+            int i = Array.IndexOf(all, v);
+            return all[((i + by) % all.Length + all.Length) % all.Length];
+        }
+        rules[k] = when ? r with { When = Next(r.When, by) } : r with { Do = Next(r.Do, by) };
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Moves a rule of the selected army's plan one up, so it is looked at sooner.</summary>
+    public void MoveArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k <= 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        (rules[k - 1], rules[k]) = (rules[k], rules[k - 1]);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Takes a rule out of the selected army's plan.</summary>
+    public void DropArmyRule(int k)
+    {
+        if (SelectedArmy() is not { } a || k < 0 || k >= a.PlanRules.Count) return;
+        var rules = a.PlanRules.ToList();
+        rules.RemoveAt(k);
+        SetArmyRules(a, rules);
+    }
+
+    /// <summary>Adds a rule at the bottom of the selected army's plan: one it does not have yet, if there is one.</summary>
+    public void AddArmyRule()
+    {
+        if (SelectedArmy() is not { } a || a.PlanRules.Count >= ArmySystem.MaxRules) return;
+        var rules = a.PlanRules.ToList();
+        var when = Enum.GetValues<BattleWhen>().FirstOrDefault(w => rules.All(r => r.When != w));
+        rules.Add(new BattleRule(when, when switch
+        {
+            BattleWhen.Outnumbered or BattleWhen.Losing or BattleWhen.Hurt => BattleDo.Regroup,
+            BattleWhen.RidersCharge => BattleDo.SpearWall,
+            BattleWhen.ArchersShoot => BattleDo.Rush,
+            BattleWhen.AreaAttack => BattleDo.Spread,
+            BattleWhen.GreatFoe => BattleDo.Abilities,
+            BattleWhen.EnemyBreaks => BattleDo.Chase,
+            _ => BattleDo.Charge,
+        }));
+        SetArmyRules(a, rules);
+    }
+
     /// <summary>A battle call to the selected army (see <see cref="ArmyCallCommand"/>).</summary>
     public void CallArmy(ArmyCall call)
     {
@@ -4966,7 +5035,10 @@ public partial class PlayerControl : Node
                $"army_at={(a != null ? $"{a.PosX},{a.PosZ}" : "none")} army_goal_at={(a is { Goal: not ArmyGoal.None } ? $"{a.X},{a.Z}" : "none")} " +
                $"army_join={ArmyToJoin()?.Id ?? 0} goal_tool={Lower(GoalTool)} road_end={(_roadEnd != null ? 1 : 0)} " +
                $"rally_army={sel?.RallyArmy ?? 0} hosts={_sim.Armies.Hosts.Count(h => h.Owner == LocalPlayer)} army_host={a?.Host ?? 0} " +
-               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count}";
+               $"army_joint={(a != null ? Lower(a.Joint) : "none")} armies_selected={SelectedArmies().Count} " +
+               $"army_plan={(a != null ? Lower(a.Plan) : "none")} army_rules={a?.PlanRules.Count ?? 0} " +
+               $"army_rule_list={(a is { PlanRules.Count: > 0 } ? string.Join("+", a.PlanRules.Select(r => $"{Lower(r.When)}:{Lower(r.Do)}")) : "none")} " +
+               $"army_acting={(a != null && ArmySystem.ActingRule(a) is { } ar ? $"{Lower(ar.When)}:{Lower(ar.Do)}" : "none")}";
     }
 
     /// <summary>The kinds of your painted zones, for the UI print: "farms,homes", or "none".</summary>
