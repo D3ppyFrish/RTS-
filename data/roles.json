@@ -107,6 +107,15 @@
 // seconds a level. The player clicks the top (or the foot) and each climber takes the face nearest it within "reach"
 // columns of the click. First guesses for playtesting.
 //
+// boilingOil: any unit (not a machine) standing on its own side's finished wall, gate or tower tips a pot of boiling oil
+// down onto the enemy at the foot of it, within "reach" columns of its column and at least two levels below it, where
+// the enemy is thickest: a patch "radius" columns round. It pours only on a crowd worth "least" (a unit 1, a unit raising
+// a ladder 2, a machine such as a ram or a siege tower 3) and pays "wood" wood for the fire under the pot. The pot
+// tips for "windup" seconds, then the oil lands: everyone hostile in the patch is scalded for "scald" (no armour stops
+// it), ladders raised there catch and fall, and the oil burns there for "time" seconds, "burn" a second to anyone
+// hostile standing in it. Machines, all timber, take "machines" percent of both. In rain or a storm the oil scalds but
+// does not catch. The pourer then waits "wait" seconds. First guesses for playtesting.
+//
 // cutRoads: units that can cut roads (a tech's cut_roads effect, Clan Kage's Cut roads) walk onto a road and work "time"
 // seconds there while no soldier hostile to them stands within "guard" columns: then every road block within "radius"
 // columns of them (a square) is torn up into stone rubble, walked at half pace until it is cleared. Each cutter then
@@ -119,6 +128,7 @@
   "bleeding": { "share": 40, "rate": 1, "kills": true, "bloodDays": 1 },
   "molt": { "below": 25, "time": 15, "soft": 30, "pace": 60, "tender": 150 },
   "smoke": { "radius": 3, "height": 2, "time": 8, "wait": 45 },
+  "boilingOil": { "reach": 2, "radius": 1, "least": 2, "wood": 4, "windup": 1, "scald": 18, "burn": 7, "time": 6, "machines": 300, "wait": 20 },
   "caltrops": { "radius": 2, "height": 1, "time": 60, "damage": 3, "pace": 50, "hobble": 4, "wait": 40 },
   "shadowStep": { "range": 80, "gather": 5, "carry": 8, "spread": 3, "mana": 30, "wait": 90 },
   "glamour": { "count": 3, "unit": "sprite", "spread": 2, "time": 20, "mana": 15, "wait": 40 },

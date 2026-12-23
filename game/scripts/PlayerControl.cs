@@ -84,7 +84,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -299,6 +299,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.ArmyGoal:
                             ArmyGoalAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
+                        case ToolMode.FleetGoal:
+                            FleetGoalAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Wall or ToolMode.Bridge or ToolMode.Ramp or ToolMode.Ladder or ToolMode.Dam or ToolMode.EarthWall or ToolMode.IceBridge or ToolMode.Chasm or ToolMode.GrowForest or ToolMode.Flood or ToolMode.Fell or ToolMode.Prospect or ToolMode.Kindle or ToolMode.Stampede:
@@ -4515,6 +4519,54 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>The fleet goal the fleet goal tool gives (Blockade, Raid or Support).</summary>
+    public SeaDuty FleetTool { get; private set; } = SeaDuty.Blockade;
+
+    private List<int> SelectedWarshipIds()
+    {
+        var u = _sim.Units;
+        return OwnSelected().FindAll(id => u.IndexOf(id) is int i and >= 0 && BoatSystem.Warship(_sim.Content.Units[u.Def[i]]));
+    }
+
+    /// <summary>A fleet goal button: picks the goal and starts (or stops) the tool that clicks its spot or army.</summary>
+    public void ToggleFleetGoal(SeaDuty duty)
+    {
+        if (SelectedWarshipIds().Count == 0) return;
+        if (Tool == ToolMode.FleetGoal && FleetTool == duty) { SetTool(ToolMode.Select); return; }
+        FleetTool = duty;
+        if (Tool != ToolMode.FleetGoal) SetTool(ToolMode.FleetGoal);
+        else Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// A click with the fleet goal tool: the selected warships blockade or raid the spot clicked, or support the army of
+    /// yours nearest it (within 16 columns); then the tool is put away.
+    /// </summary>
+    private void FleetGoalAt(Vector2 screen)
+    {
+        var ships = SelectedWarshipIds();
+        if (ships.Count == 0) { SetTool(ToolMode.Select); return; }
+        if (!GroundUnder(screen, out int x, out int y, out int z)) return;
+        var spot = new Vector3(x + 0.5f, y, z + 0.5f) * ChunkMesher.BlockSize;
+        if (FleetTool == SeaDuty.Support)
+        {
+            Army? best = null;
+            long bestD = 16 * 16;
+            foreach (var a in _sim.Armies.All)
+            {
+                if (a.Owner != LocalPlayer || a.Count == 0) continue;
+                long d = (long)(a.PosX - x) * (a.PosX - x) + (long)(a.PosZ - z) * (a.PosZ - z);
+                if (d > bestD) continue;
+                (best, bestD) = (a, d);
+            }
+            if (best == null) return;
+            _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), SeaDuty.Support, Unit: best.Id));
+        }
+        else _sim.Schedule(_sim.Tick, new SeaWatchCommand(LocalPlayer, ships.ToArray(), FleetTool, x, z));
+        _rings.ShowMarker(spot, FleetTool == SeaDuty.Raid ? SelectionRenderer.Other : SelectionRenderer.Own);
+        SetTool(ToolMode.Select);
+    }
+
     /// <summary>Your selected ships that carry units (not fishing boats), how many units are aboard them and how many seats they have in all.</summary>
     public (int Ships, int Aboard, int Seats) SelectedShips()
     {
@@ -4901,6 +4953,8 @@ public partial class PlayerControl : Node
                $"siege_workshops={_sim.Buildings.All.Count(b => b.Owner == LocalPlayer && b.Active && b.Def.Id == "siege_workshop")} " +
                $"ships={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Content.Units[u.Def[i]].IsBoat)} " +
                $"sea_watch={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) != SeaDuty.None)} " +
+               $"sea_blockade={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) == SeaDuty.Blockade)} " +
+               $"sea_raid={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.DutyOf(i) == SeaDuty.Raid)} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"grappling={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Grapple)} " +
                $"grappled={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Boats.GrappledTo(i) >= 0)} " +

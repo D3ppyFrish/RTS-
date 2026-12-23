@@ -15,7 +15,7 @@ public partial class OptionsPanel : CanvasLayer
 {
     private static OptionsPanel? _open;
 
-    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _battleAlerts = null!;
+    private CheckButton _fullscreen = null!, _vsync = null!, _edge = null!, _battleAlerts = null!, _hints = null!;
     private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
@@ -113,6 +113,22 @@ public partial class OptionsPanel : CanvasLayer
         Heading(column, "Alerts");
         _battleAlerts = Check("options_battle_alerts", "Battle reports", "After each battle, an alert that opens its report: who won, the losses, who stood out, what your armies decided and what to try next. Past reports stay under Battles in the alerts column either way.", GameSettings.SetBattleAlerts);
         column.AddChild(_battleAlerts);
+        _hints = Check("options_hints", "First-time hints", "A short note the first time a system becomes useful (battle plans, ambushes, spell combos, boss wind-ups, governors...), pointing at its button. Each shows once. The same notes are in the Encyclopedia's Guide tab.", GameSettings.SetHints);
+        var hintRow = new HBoxContainer();
+        hintRow.AddThemeConstantOverride("separation", 12);
+        hintRow.AddChild(_hints);
+        var again = Hud.MakeButton("Show them again");
+        again.Name = "options_hints_reset";
+        again.ToggleMode = false;
+        again.TooltipText = "Turn hints on and show every one again, as for a new player";
+        Hud.Frame(again, Hud.PlainColour);
+        again.Pressed += () =>
+        {
+            GameSettings.ResetHints();
+            Fill();
+        };
+        hintRow.AddChild(again);
+        column.AddChild(hintRow);
 
         Heading(column, "Keys");
         var hotkeys = Hud.MakeButton("Hotkeys...");
@@ -333,6 +349,7 @@ public partial class OptionsPanel : CanvasLayer
         _rotate.Value = GameSettings.RotateSpeed;
         _edge.ButtonPressed = GameSettings.EdgeScroll;
         _battleAlerts.ButtonPressed = GameSettings.BattleAlerts;
+        _hints.ButtonPressed = GameSettings.Hints;
         _filling = false;
         Values();
     }

@@ -240,6 +240,26 @@ public sealed partial class EconomySystem
         return enemy;
     }
 
+    /// <summary>
+    /// Boiling oil lands (see <c>Units/CombatSystem.Oil.cs</c>): every ladder raised by hand (not a siege tower's
+    /// bridge, faced with hides) of a side hostile to <paramref name="player"/> whose foot is in columns
+    /// <paramref name="x0"/>..<paramref name="x1"/> by <paramref name="z0"/>..<paramref name="z1"/>, within a level of
+    /// <paramref name="y"/>, catches and falls. Returns how many fell.
+    /// </summary>
+    internal int BurnLadders(int player, int x0, int z0, int x1, int z1, int y)
+    {
+        int burnt = 0;
+        for (int k = _ladders.Count - 1; k >= 0; k--)
+        {
+            var l = _ladders[k];
+            if (l.Tower != 0 || l.X < x0 || l.X > x1 || l.Z < z0 || l.Z > z1 || Math.Abs(l.Foot - y) > 1) continue;
+            if (!_sim.Truces.Hostile(player, l.Owner)) continue;
+            TakeDown(l);
+            burnt++;
+        }
+        return burnt;
+    }
+
     /// <summary>Takes ladder l down (or it falls, or is thrown down): its rungs are gone.</summary>
     private void TakeDown(Ladder l)
     {

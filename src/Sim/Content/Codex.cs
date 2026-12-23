@@ -16,6 +16,8 @@ public enum CodexSection : byte
     Techs,
     /// <summary>The monsters, beasts and game of the wilds.</summary>
     Wilds,
+    /// <summary>How the game's systems work: the first-time hints' longer pages (see <see cref="Tutorial.Hints"/>).</summary>
+    Guide,
 }
 
 /// <summary>An entry another entry points to, which the encyclopedia opens when it is clicked.</summary>
@@ -50,6 +52,8 @@ public sealed class CodexEntry
     public required string Summary { get; init; }
     public string Description { get; init; } = "";
     public required IReadOnlyList<CodexFact> Facts { get; init; }
+    /// <summary>More words the search finds it by (guide pages).</summary>
+    public string Keywords { get; init; } = "";
 
     public CodexLink Link => new(Section, Id, Name);
 
@@ -96,6 +100,9 @@ public static class Codex
                 foreach (var t in db.Techs)
                     if (faction == null || t.Faction == null || t.Faction == faction) list.Add(Tech(db, t));
                 break;
+            case CodexSection.Guide:
+                foreach (var h in Tutorial.Hints.All) list.Add(Guide(h));
+                break;
         }
         return list;
     }
@@ -105,6 +112,7 @@ public static class Codex
     {
         CodexSection.Units or CodexSection.Wilds => db.TryGetUnit(id, out var u) ? Unit(db, u) : null,
         CodexSection.Buildings => db.TryGetBuilding(id, out var b) ? Building(db, b) : null,
+        CodexSection.Guide => Tutorial.Hints.Find(id) is { } h ? Guide(h) : null,
         _ => db.TryGetTech(id, out var t) ? Tech(db, t) : null,
     };
 
@@ -117,10 +125,10 @@ public static class Codex
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (words.Length == 0) return true;
-        var text = new StringBuilder(entry.Name).Append(' ').Append(entry.Summary).Append(' ').Append(entry.Description);
+        var text = new StringBuilder(entry.Name).Append(' ').Append(entry.Summary).Append(' ').Append(entry.Description).Append(' ').Append(entry.Keywords);
         foreach (var f in entry.Facts)
         {
-            if (f.Label is "Role" or "Faction" or "Kind") text.Append(' ').Append(f.Text);
+            if (f.Label is "Role" or "Faction" or "Kind" or "Where" or "In short") text.Append(' ').Append(f.Text);
             foreach (var l in f.Links) text.Append(' ').Append(l.Name);
         }
         string all = text.ToString();
@@ -128,6 +136,23 @@ public static class Codex
             if (all.IndexOf(w, StringComparison.OrdinalIgnoreCase) < 0) return false;
         return true;
     }
+
+    /// <summary>A guide page: how one of the game's systems works, from its first-time hint.</summary>
+    public static CodexEntry Guide(Tutorial.HintDef h) => new()
+    {
+        Section = CodexSection.Guide,
+        Id = h.Id,
+        Name = h.Title,
+        Icon = h.Icon,
+        Summary = h.Where.Length > 0 ? Capital(h.Where) : "How it works",
+        Description = h.Guide,
+        Keywords = h.Keywords,
+        Facts = new CodexFact[]
+        {
+            new("In short", h.Text),
+            new("Where", Capital(h.Where)),
+        },
+    };
 
     private static int UnitGroup(UnitDef u) => u.HiredFrom != null ? 2 : u.Faction != null ? 0 : 1;
 

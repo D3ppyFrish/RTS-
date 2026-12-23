@@ -54,6 +54,8 @@ namespace Rts.Game;
 ///   lookomen [YAW PITCH DISTANCE]   move the camera focus to where the latest omen of the waking is
 ///   lookwave [YAW PITCH DISTANCE]   move the camera focus to where Survival's next wave comes from, once told of it
 ///                        (else to the first monster of the last wave out)
+///   hintsseen ID,ID      count those first-time hints seen already, so they never show
+///   hint ID              show that first-time hint now (see HintPopup; ids in Rts.Sim.Tutorial.Hints)
 ///   lighting LEVEL       the Options panel's Lighting choice for this run: low, medium, high or ultra
 ///   hour H|off           light the world as at hour H (0 to 24) whatever the match's clock says (the look only)
 ///   sky WEATHER|off      show that weather's sky and light (clear, cloudy, rain, storm, fog), the look only
@@ -63,6 +65,7 @@ namespace Rts.Game;
 ///   shot PATH            save a screenshot (after the frame has been drawn; a scripted run draws only these
 ///                        frames, the land's meshes finished first, unless started with --draw=all)
 ///   print                print a "UI ..." line describing the selection, clock and slice
+///   untiloil N           wait (up to 3600 frames) until N pools of boiling oil lie at the foot of the walls at once
 ///   untilstones N        wait (up to 3600 frames) until N stones in all have dropped through gates' murder holes
 ///   untilwave [warned|out|beaten N]  wait (up to 20000 frames) until Survival's next wave is told of, a wave is out, or
 ///                        N waves are beaten
@@ -203,6 +206,15 @@ public sealed class InputScript
                 };
                 _untilWhat = $"Survival's waves: {what}";
                 _untilLeft = 20000;
+                return false;
+            }
+            case "untiloil":
+            {
+                // untiloil N: wait until N pools of boiling oil lie at the foot of the walls at once (see CombatSystem.OilPools).
+                int pools = Int(parts, 1, 1);
+                _until = () => main.Sim is { } sim && sim.Combat.OilPools.Count >= pools;
+                _untilWhat = $"{pools} pools of boiling oil";
+                _untilLeft = 3600;
                 return false;
             }
             case "untilmission" when parts.Length > 1:
@@ -852,6 +864,14 @@ public sealed class InputScript
                     parts.Length > 5 ? Float(parts[5]) : 0.5f);
                 _waitFrames = 2;
                 return false;
+            case "hintsseen":
+                // hintsseen ID,ID...: count those first-time hints seen already, so they don't show.
+                foreach (var id in parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries)) GameSettings.SeeHint(id);
+                return true;
+            case "hint":
+                // hint ID: show that first-time hint now, whatever the match says (for its screenshots).
+                if (!HintPopup.ShowNow(parts[1])) GD.PrintErr($"Input script: no hint '{parts[1]}'");
+                return true;
             case "lighting":
                 // lighting LEVEL: the Options panel's Lighting choice, for this run.
                 if (Enum.TryParse<LightingQuality>(parts[1], ignoreCase: true, out var quality)) GameSettings.ForceLighting(quality);

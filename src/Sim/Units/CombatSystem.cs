@@ -288,6 +288,7 @@ public sealed partial class CombatSystem
         HashHerbs(Mix);
         HashBosses(Mix);
         HashElements(Mix);
+        HashOil(Mix);
         return h;
     }
 
@@ -394,6 +395,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++)
             if (u.Job[i] == UnitJob.Tunnel && u.Rout[i] == 0) StepTunnel(i);
         StepMurderHoles();
+        StepOil(); // boiling oil poured from the walls (CombatSystem.Oil.cs)
         if (Resolve()) BuildGrid();
         _smitten.Clear();
         StepHeals();
@@ -1316,6 +1318,8 @@ public sealed partial class CombatSystem
         if (target.Cover > 0 && def.IsRanged && def.Attack == AttackKind.Pierce) m = m * (100 - target.Cover) / 100;
         int grudge = GrudgeAgainst(i, t); // the Dwarves' Book of Grudges (CombatSystem.Grudges.cs)
         if (grudge > 0) m = m * (100 + grudge) / 100;
+        // A warship's broadside: its target abeam, every gun bears (BoatSystem.Fleet.cs).
+        if (def.IsBoat && _sim.Boats.Abeam(i, U.X[t], U.Z[t])) m = m * Units.BoatSystem.BroadsidePercent / 100;
         if (Chilled(i)) m = m * ColdPercent / 100; // cold-blooded in the cold (CombatSystem.Swamp.cs)
         if (def.Shadowborn) m = m * ShadowPercent(i) / 100; // Clan Kage, out in the light or in the wilds (CombatSystem.Shadows.cs)
         if (def.Assassin > 0 && Marked(target)) m = m * (100 + def.Assassin) / 100; // a kunoichi on a worker, caster or hero

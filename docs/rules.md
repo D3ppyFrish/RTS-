@@ -417,7 +417,7 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
     - **Plunder at sea** (`CombatSystem.SeaPlunder.cs`): a boat sunk with goods aboard (a schooner's cargo, a fishing
       boat's catch) loses them, and an enemy schooner that sank it takes half of them into its hold, as much as fits (only
       more of the same good if it already carries one).
-  - Computer players do not build schooners yet. All numbers are first guesses.
+  - Computer players from Normal up build 2 schooners once they meet rivals at sea (see Fleet goals below). All numbers are first guesses.
 - **Sea watch** (fleet automation; `SeaWatchTests`, `SeaWatchCommand`, `SeaDuty`, `Units/BoatSystem.Watch.cs`): a **warship** (a
   boat that fights: the schooner, the bombard ship, a taken pirate sloop) can be left to act on its own. Boats that do not
   fight ignore these orders.
@@ -438,8 +438,38 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   - **Pulling back**: down to **35% of its hit points** it breaks off, sails for its owner's nearest dock that mends it (the
     dock's yard, see Field repairs and yards) it can reach by water, and fights nothing on the way or while it lies there;
     once mended whole it goes back to its watch. With no such dock in reach (a taken pirate sloop has none) it fights on.
-  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "pulling back to the dock",
-    "being mended at the dock"). Computer players do not use it yet. All numbers are first guesses.
+  - The unit panel says what it is doing ("sea watch: keeping station", "escorting a ship", "blockading", "raiding",
+    "supporting an army", "pulling back to the dock", "being mended at the dock"). All numbers are first guesses.
+- **Fleet goals and fleet tactics** (`FleetTests`, `Units/BoatSystem.Fleet.cs`; computer players: `AI/AiPlayer.SeaWatch.cs`):
+  three more sea watch goals, each a button that starts a click tool, and how a warship on watch fights.
+  - **Blockade** (click a harbour): it holds the water nearest the click (within 12 columns), goes after every enemy boat
+    within **18 columns** of it (a station's reach is 14) and, with nothing afloat to fight, **shells the enemy docks** it
+    sees there.
+  - **Raid** (click the enemy shore): it sails to the water nearest the click and falls on the enemy **boats that do not
+    fight** (fishing boats, transports; four times nearer) within 16 columns, then the buildings it can shoot from the water
+    (not walls, gates, towers or lights). It **never seeks out a warship**, and once the enemy warships within 10 columns
+    outweigh its side's it **runs for where it set out from** for 20 seconds, fighting nothing, then goes back.
+  - **Support army** (click one of your armies, or near it): it keeps to the water nearest the army's main body (within 12
+    columns) and shoots the enemies it sees within **12 columns of the army** that it can reach from the water, those
+    attacking the army four times nearer. With the army gone it keeps station where it is.
+  - A far target (more than 14 columns off) is sailed towards first and taken on once near.
+  - **Focus fire**: an enemy its fleet mates (its side's warships within 10 columns) already shoot at counts as a third as
+    far with one mate, a fifth with two; one shooting at something nobody else is on switches to a target its mates shoot,
+    unless what it shoots at is hitting it.
+  - **Broadsides**: a warship's shot at a unit **abeam** (60 to 120 degrees off its bow) deals **125%**. A warship on watch
+    in reach and lying still turns to put its target (or the building it shells) abeam.
+  - **Keeping at range**: one that outranges its foe by 3 or more stands off once the foe comes within 2 of its own reach,
+    or once a grappler closes to board it, sailing back to its own range less one; a ship with a least range (the bombard
+    ship) backs off from any enemy boat that fights inside it. One that can shoot inside a bombard ship's least range
+    **closes in under its guns**.
+  - **Boarding**: one with melee fighters aboard grapples the enemy boat it fights instead of shooting it when that wins:
+    the boat has no deck (a fishing boat, a bombard ship strikes its colours), or its boarders' hit points are at least
+    **150%** of the crew's; and no stronger enemy fleet lies round it. It tries each boat once.
+  - **Computer players**: from Normal up, once they have seen a rival's dock or an enemy boat, their docks keep **2
+    schooners** (before fishing boats). Their warships escort a ferry's lead ship while it crosses; otherwise **Hard
+    blockades the rival dock** it knows nearest its own and the rest blockade the water off their own dock. Bombard ships at
+    home and not out with a wave go on the same watch, and pull back to be mended on their own.
+  - All numbers are first guesses for playtesting.
 - **Computer players** (Easy and up) build docks, ferry waves across the water and send bombard ships out with them: see Ships under Computer players. Their docks also keep 2 fishing boats (`AiPlayer.FishingBoatsWanted`), which fish on their own. All numbers are first guesses.
 
 ## Combat
@@ -868,6 +898,30 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   unheld gate drops nothing, so the attacker's answer is to clear the walls first. Masonry no longer makes
   houses hold more: that bonus is gone (the manor and castle keep it unlocks are the roomier houses).
   Hard posts a ranged soldier from home by each of its gates that has murder holes, so they are held.
+- **Boiling oil** (every faction, no tech; `boilingOil` in `data/roles.json`, `OilRules`, `CombatSystem.Oil.cs`, `OilTests`):
+  any unit but a machine standing on a finished wall, gate or tower of its own side tips a pot of boiling oil onto the
+  enemy at the foot of it, on its own. Once a second each one that is ready looks at the ground within 2 columns of its
+  column, at least two levels below it and not under a building, for the 3 by 3 patch where the enemy is thickest: a
+  unit counts 1, a unit raising a ladder 2 and a machine (a battering ram, a siege tower, a catapult) 3, and it pours
+  only on a patch worth 2 or more that no oil is already falling or burning on. Each pot costs 4 wood from its side's
+  storage (with none, nothing is poured). The pot tips for a second, then the oil lands: everyone hostile in the patch is
+  scalded for 18 (no armour stops it; the kill is the pourer's), ladders raised there by hand catch and fall (a siege
+  tower's bridge, faced with hides, does not), and the oil burns there for 6 seconds, 7 a second to anyone hostile
+  standing in it. Machines, all timber, take three times both, so two pots burn a ram out. In rain or a storm the oil
+  scalds but does not catch. The pourer then waits 20 seconds. Those caught in burning oil who are free to move (not
+  holding their ground, not walking where they were sent, not machines, not on a wall) scramble out of it on their own,
+  keeping their orders, and come back at the wall once it has burnt out. So oil is the answer to a ram at the gate or
+  a crowd at a ladder, and the attacker's answer is to clear the walls first, or to come in the rain. Computer players
+  pour it like anyone (Hard already posts archers on its walls and by its gates). The unit panel of your unit on a wall
+  says "boiling oil ready" or "heating oil" with the seconds left, and of a unit in it "burning in boiling oil". The game
+  draws an iron pot over the edge tipping, the dark stream falling from its lip, a splash, and a pool burning under black
+  smoke that lights the wall (steaming in the rain) (`SiegeRenderer.cs`; `ui-oil-screenshots.sh`).
+- **Damage in stages** (look only, `SiegeRenderer.cs`): a wall, gate or tower that has lost a quarter of what it can take
+  shows hairline cracks across some of its faces, more and wider at half (branching) and at three quarters (with chips
+  knocked out of the face and dust trickling off its top), and the blocks beside a gap knocked in it are always a stage
+  further gone, so cracks spread out from a breach. Every block any building loses throws out chips of what it was made
+  of, tumbling and bouncing to the ground, and a puff of dust, and a wall, gate or tower knocked down raises a cloud of
+  dust along its whole length.
 - **Repair** (issue #150; `RepairCommand`, `UnitJob.Repair`, `EconomySystem.Repair.cs`, `RepairTests`): every
   player's workers, of every faction, repair their own damaged buildings, walls, gates and towers, with no tech
   needed. (It was first the Settlers' Craft guilds tech; Craft guilds gives salvage now, below.) Everyone gathers and
@@ -5091,7 +5145,10 @@ knows of, with the same battle plan its joint attacks get, archers picked first,
 with at least 6 soldiers left at home besides. A schemer does it from Normal up, from 4 minutes, with 5 soldiers (6 at
 Hard) 40 columns out; at Hard a raider from 4 minutes with 8 soldiers 56 columns out, on the rival's side, and a builder
 from 8 minutes with 6 soldiers 28 columns out, guarding the way to its town. A steady leader, Easy, Classic and a
-computer with no leader never do. The party is its own: no wave, hunt or defence takes it. It comes home (out of its
+computer with no leader never do. Before it sends one it looks for cover to lie in round the spot (at least 6 covered
+columns, every other column, within the 14 an army hides in): if there is none it tries spots 8 and 16 columns nearer
+home or further out and 12 to either side of the way, nearest first, and with cover at none of them it sends no party
+and looks again 3 minutes later (a raider on open ground walked out and back every 4 minutes for nothing). The party is its own: no wave, hunt or defence takes it. It comes home (out of its
 army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
 orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after.
 
