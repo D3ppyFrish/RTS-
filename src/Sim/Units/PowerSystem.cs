@@ -700,9 +700,11 @@ public sealed class PowerSystem
     /// <see cref="StrikeLeast"/>), fewest of its own counting against; for one that aids its own (the banner, the dark), the
     /// spot of a fight: its own fighter round which the most of its own and the enemy's stand (at least
     /// <see cref="AidLeast"/> of each); for the forest, the fight with the most trees round it. False if there is none worth it.
+    /// <paramref name="strikeLeast"/> and <paramref name="aidLeast"/>, when above 0, ask for a bigger fight than that.
     /// </summary>
-    public bool BestSpot(int player, out int x, out int z)
+    public bool BestSpot(int player, out int x, out int z, int strikeLeast = 0, int aidLeast = 0)
     {
+        int strike = Math.Max(StrikeLeast, strikeLeast), aidAt = Math.Max(AidLeast, aidLeast);
         x = z = -1;
         if (PowerOf(player) is not { } def) return false;
         var u = U;
@@ -739,7 +741,7 @@ public sealed class PowerSystem
             int score;
             if (aid)
             {
-                if (nOwn < AidLeast || nFoe < AidLeast) continue;
+                if (nOwn < aidAt || nFoe < aidAt) continue;
                 score = nOwn + nFoe;
                 if (def.Kind == PowerKind.Forest)
                 {
@@ -750,9 +752,9 @@ public sealed class PowerSystem
             }
             else
             {
-                if (nFoe < StrikeLeast) continue;
+                if (nFoe < strike) continue;
                 score = spares ? nFoe * 2 - nOwn * 3 : nFoe;
-                if (score < StrikeLeast) continue;
+                if (score < strike) continue;
             }
             if (score > bestScore || score == bestScore && u.Id[c] < bestId)
             {

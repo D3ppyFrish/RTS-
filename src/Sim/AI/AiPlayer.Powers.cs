@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Rts.Sim.Content;
+using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
 // Faction powers (Units/PowerSystem.cs), at the smart levels (Easy and up): it calls its own down the moment it is charged
-// on the best spot it sees, as auto-cast does (PowerSystem.BestSpot). From Normal up it also answers a rival's: its units
+// on the best spot it sees, as auto-cast does (PowerSystem.BestSpot), from Normal up saving it for a big fight, and Hard keeping one that aids its own (the banner, the dark, the forest) for
+// fights on the rivals' side of the map, pushing its attacks home (its walls and towers hold its own side). From Normal up it also answers a rival's: its units
 // standing where a rival's power that strikes is coming down get out of the ring before it lands (and are left to it
 // until then), and its fighters near a rival's Hour of Legends banner go to tear it down.
 public sealed partial class AiPlayer
@@ -17,6 +19,10 @@ public sealed partial class AiPlayer
     public const int BannerParty = 6;
     /// <summary>Columns from a rival's banner within which it sends fighters at it.</summary>
     public const int BannerCall = 24;
+    /// <summary>From Normal up it saves its power for a big fight: enemy fighters a power that strikes wants in its reach.</summary>
+    public const int SkilledStrikeLeast = 10;
+    /// <summary>From Normal up, fighters of its own and of the enemy's each that a power that aids its own wants.</summary>
+    public const int SkilledAidLeast = 7;
 
     // Its units getting out from under a rival's power (by id), left to it until _dodgeUntil.
     private readonly List<int> _dodging = new();
@@ -29,7 +35,8 @@ public sealed partial class AiPlayer
     {
         var powers = sim.Powers;
         if (_dodging.Count > 0 && sim.Tick >= _dodgeUntil) _dodging.Clear();
-        if (powers.CanCall(Player) == PowerResult.Ok && powers.BestSpot(Player, out int x, out int z))
+        if (powers.CanCall(Player) == PowerResult.Ok && powers.BestSpot(Player, out int x, out int z, Skilled ? SkilledStrikeLeast : 0, Skilled ? SkilledAidLeast : 0)
+            && !(Hard && Aids(powers.PowerOf(Player)!.Kind) && NearOwnHall(sim, x, z)))
         {
             issue(new PowerCommand(Player, x, z));
             Note(sim, $"calls down {powers.PowerOf(Player)!.Name} at {x},{z}");
@@ -50,6 +57,22 @@ public sealed partial class AiPlayer
                 TearDown(sim, c, issue);
             }
         }
+    }
+
+    private static bool Aids(PowerKind kind) => kind is PowerKind.Legends or PowerKind.Night or PowerKind.Forest;
+
+    /// <summary>True if (x, z) is nearer one of its own finished town halls than any rival's: on its own side of the map.</summary>
+    private bool NearOwnHall(Simulation sim, int x, int z)
+    {
+        long own = long.MaxValue, rival = long.MaxValue;
+        foreach (var b in sim.Buildings.All)
+        {
+            if (!b.Active || b.Def.Kind != BuildingKind.TownHall) continue;
+            long dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz;
+            if (b.Owner == Player) own = Math.Min(own, d);
+            else if (Rival(b.Owner)) rival = Math.Min(rival, d);
+        }
+        return own <= rival;
     }
 
     /// <summary>Its units within the call's reach run out of it, straight away from its middle.</summary>

@@ -5209,7 +5209,7 @@ All the numbers are first guesses for playtesting.
 - **A power that does nothing** (the brood under stone, no trees for the forest) gives the whole charge back.
 - **Auto-cast**: the Auto switch beside the button (Ctrl+Shift+A) calls it by itself once charged, on the biggest
   crowd of enemy fighters you see (at least 6; for a power that helps your own side, at least 4 of yours in a
-  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way.
+  fight); Crack the Earth and the Swamp Rises count your own units caught in it against a spot. Computer players from Easy up call theirs the same way, Normal and Hard waiting for a bigger fight (10 enemy fighters for a power that strikes, 7 a side for one that helps), and Hard keeping the banner, the dark and the forest for fights on the rivals' side of the map, nearer a rival's town hall than its own.
 
 The powers (radius in columns round the spot):
 

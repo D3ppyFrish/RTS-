@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Rts.Sim.AI;
 using Rts.Sim.Content;
 using Rts.Sim.Replay;
 using Rts.Sim.Units;
@@ -370,5 +371,35 @@ public class PowerTests
         Assert.Equal(0, sim.Powers.WakeTicks);
         Assert.Equal(PowerResult.Ok, sim.Powers.CanCall(1));
         Assert.False(sim.Powers.Charged(0));
+    }
+
+    /// <summary>
+    /// A computer player's charged Hour of Legends and a fight of 8 spearmen a side, by its own town hall or by the rival's:
+    /// Easy and Normal call it on either, Hard keeps it for the fight on the rival's side of the map.
+    /// </summary>
+    [Theory]
+    [InlineData(AiLevel.Easy, true, true)]
+    [InlineData(AiLevel.Normal, true, true)]
+    [InlineData(AiLevel.Hard, false, true)]
+    public void ComputerPlayersCallTheirPowerAndHardSavesTheBannerForTheirSide(AiLevel level, bool atHome, bool away)
+    {
+        Assert.Equal(atHome, CallsInFightBy(level, home: true));
+        Assert.Equal(away, CallsInFightBy(level, home: false));
+    }
+
+    private static bool CallsInFightBy(AiLevel level, bool home)
+    {
+        var sim = AiTests.WithStarts(128, (20, 64), (108, 64));
+        sim.Powers.WakeTicks = 0;
+        sim.Powers.Fill(0);
+        int x = home ? 34 : 94;
+        for (int k = 0; k < 8; k++)
+        {
+            sim.SpawnUnit(0, "spearman", x, 58 + k);
+            sim.SpawnUnit(1, "spearman", x + 2, 58 + k);
+        }
+        var log = new List<Command>();
+        AiTests.PlayLogged(sim, new[] { new AiPlayer(0, 1, level) }, log, () => log.Any(c => c is PowerCommand), 3 * Tps);
+        return log.Any(c => c is PowerCommand);
     }
 }
