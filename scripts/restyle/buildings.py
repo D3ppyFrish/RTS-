@@ -2495,6 +2495,536 @@ def hollow_hill():
             box(x - 0.16, y - 0.12, 0.0, x + 0.16, y + 0.12, 1.1, STONE_L, 0.06, wonk=0.06)
 
 
+# --- each faction's own house, town hall, barracks and storehouse -------------------------------------------------
+
+SIZES = {'house': (4.0, 4.0), 'town_hall': (7.0, 7.0), 'barracks': (6.0, 5.0), 'storehouse': (5.0, 5.0)}
+
+
+def totem(x, y, h, cols=(RED, BONE, (0.2, 0.5, 0.45))):
+    cyl(x, y, h / 2, 0.16, h, LOG, verts=7)
+    for k, c in enumerate(cols):
+        cyl(x, y, h * (0.35 + k * 0.2), 0.2, h * 0.1, c, verts=7)
+    blob(x, y, h + 0.12, 0.17, 0.15, 0.14, BONE, lump=0.1)
+    for o in (-1, 1):
+        tusk(x + o * 0.1, y, h + 0.15, 0.25, o * 0.5, 0, r=0.04)
+
+
+def orcs(kind):
+    """The Orcs: low longhouses of dark logs under shaggy hides on a stone footing, tusks along the ridge, skulls,
+    stakes and painted totems; the hall long and high with a great totem, the barracks behind stakes."""
+    W, D = SIZES[kind]
+    wall = {'house': 1.7, 'town_hall': 3.0, 'barracks': 2.2, 'storehouse': 2.0}[kind]
+    ridge = wall + {'house': 1.6, 'town_hall': 3.0, 'barracks': 2.0, 'storehouse': 1.8}[kind]
+    stones(0.05, 0.05, W - 0.05, D - 0.05, 0.3, courses=1, col=STONE_D)
+    for y in (0.35, D - 0.35):
+        log_wall(0.35, W - 0.35, y, 0.25, wall, True, cols=(LOG_D, TIMBER, LOG_D))
+    for x in (0.35, W - 0.35):
+        log_wall(0.35, D - 0.35, x, 0.25, wall, False, cols=(LOG_D, TIMBER, LOG_D))
+    box(0.4, 0.4, 0.25, W - 0.4, D - 0.4, wall, TIMBER_D)
+    for x, o in ((0.35, -1), (W - 0.35, 1)):
+        prism_x([(0.3, wall), (D - 0.3, wall), (D / 2, ridge - 0.2)], x - 0.05, x + 0.05, LOG_D, 0.04)
+    gable_roof(-0.3, W + 0.3, 0.3, D - 0.3, wall - 0.25, ridge, 0.3, HIDE, HIDE_D, HIDE_L, sag=0.3, over=0.55,
+               rows=max(4, int(D)), kind='thatch')
+    n = max(4, int(W * 1.6))
+    for i in range(n):
+        tusk(0.1 + i * (W - 0.2) / (n - 1), D / 2, ridge - 0.05, 0.35 + W * 0.03, 0, -0.6 if i % 2 else 0.6, r=0.06 + W * 0.006)
+    door(W / 2, D - 0.25, 0.85 if kind == 'house' else 1.2, 1.4 if kind == 'house' else 1.9, col=TIMBER_D)
+    blob(W / 2, D - 0.08, (1.4 if kind == 'house' else 1.9) + 0.35, 0.2, 0.14, 0.15, BONE, lump=0.1)
+    for o in (-1, 1):
+        beam((W / 2 + o * 0.15, D - 0.05, 1.85 if kind == 'house' else 2.35), (W / 2 + o * 0.35, D, 2.2 if kind == 'house' else 2.7), 0.05, BONE)
+    for x in (0.5, W - 0.5):
+        banner(x, D - 0.12, wall - 0.1, 0.35, min(1.0, wall - 0.5))
+    if kind == 'house':
+        cyl(W + 0.35, D - 0.5, 0.2, 0.22, 0.4, LOG, verts=7)
+        for k in range(5):
+            beam((-0.3, 0.6 + k * 0.6, 0.0), (-0.45, 0.6 + k * 0.6, 0.9), 0.05, BONE if k % 2 else LOG)
+        hide_tent(-0.7, D - 0.8, 0.6, 1.3)
+    elif kind == 'town_hall':
+        totem(W / 2 - 1.8, D + 0.5, 3.4)
+        totem(W / 2 + 1.8, D + 0.5, 3.4)
+        totem(0.5, 0.5, 5.0)
+        for x in (1.2, W - 1.2):
+            for k in range(7):
+                a = 2 * math.pi * k / 7
+                blob(x + math.cos(a) * 0.35, D + 0.6 + math.sin(a) * 0.28, 0.1, 0.11, 0.11, 0.09, STONE_D, lump=0.2)
+            blob(x, D + 0.6, 0.15, 0.2, 0.18, 0.14, EMBER, lump=0.3)
+        flag(W / 2, D / 2, ridge, 1.4)
+    elif kind == 'barracks':
+        spikes(-0.3, 0.2, -0.3, D - 0.2, 0.0, 1.5, 9)
+        spikes(W + 0.3, 0.2, W + 0.3, D - 0.2, 0.0, 1.5, 9)
+        box(1.0, D + 0.5, 0.6, 2.4, D + 0.6, 0.7, TIMBER, 0.02)
+        for k in range(5):
+            x = 1.2 + k * 0.28
+            beam((x, D + 0.55, 0.05), (x, D + 0.6, 1.8), 0.04, TIMBER)
+            prism([(x - 0.12, 1.8), (x + 0.12, 1.8), (x, 2.1)], D + 0.53, D + 0.61, IRON, 0.0)
+        totem(W - 0.8, D + 0.5, 2.6)
+    else:
+        for (x, y) in ((W + 0.4, 1.0), (W + 0.4, 1.7), (W + 0.35, 2.5)):
+            barrel(x, y)
+        for k in range(6):
+            blob(-0.45 + rng.uniform(-0.15, 0.15), 0.8 + k * 0.5, 0.2, 0.28, 0.25, 0.25, rng.choice((HIDE, HIDE_D, (0.78, 0.68, 0.48))), lump=0.25)
+        log_pile(0.5, D + 0.5, 0.0, 1.6, 3)
+
+
+def dwarves(kind):
+    """The Dwarves: squat halls of dressed granite under stepped stone-slab roofs, bronze-banded doors set deep under
+    heavy lintels lit by glowing runes, buttresses at the corners; the hall crowned with a rune stone, the barracks with
+    an anvil, the storehouse with a cart and kegs."""
+    W, D = SIZES[kind]
+    GRANITE, GRANITE_D, GRANITE_L = (0.50, 0.49, 0.50), (0.38, 0.37, 0.39), (0.62, 0.61, 0.60)
+    BRONZE = (0.66, 0.46, 0.24)
+    wall = {'house': 2.0, 'town_hall': 3.6, 'barracks': 2.6, 'storehouse': 2.4}[kind]
+    box(0.0, 0.0, 0.0, W, D, 0.3, GRANITE_D, 0.04)
+    courses = max(3, int(wall / 0.55))
+    for k in range(courses):
+        z = 0.3 + k * (wall - 0.3) / courses
+        hz = (wall - 0.3) / courses - 0.03
+        for side in range(4):
+            L = W if side < 2 else D
+            n = max(3, int(L / 1.0))
+            off = 0.5 * (k % 2) * (L - 0.6) / n
+            for j in range(n):
+                t0 = 0.3 + off + j * (L - 0.6) / n
+                t1 = min(t0 + (L - 0.6) / n - 0.04, L - 0.3)
+                if t1 <= t0 + 0.1: continue
+                c = rng.choice((GRANITE, GRANITE_L, GRANITE_D))
+                if side == 0: box(t0, 0.3, z, t1, 0.5, z + hz, c, 0.05)
+                elif side == 1: box(t0, D - 0.5, z, t1, D - 0.3, z + hz, c, 0.05)
+                elif side == 2: box(0.3, t0, z, 0.5, t1, z + hz, c, 0.05)
+                else: box(W - 0.5, t0, z, W - 0.3, t1, z + hz, c, 0.05)
+    box(0.45, 0.45, 0.3, W - 0.45, D - 0.45, wall, GRANITE_D)
+    for (x, y) in ((0.35, 0.35), (W - 0.35, 0.35), (0.35, D - 0.35), (W - 0.35, D - 0.35)):
+        box(x - 0.3, y - 0.3, 0.0, x + 0.3, y + 0.3, wall + 0.3, GRANITE_L, 0.07)
+        prism([(x - 0.33, wall + 0.3), (x + 0.33, wall + 0.3), (x, wall + 0.65)], y - 0.33, y + 0.33, GRANITE, 0.03)
+    steps = {'house': 3, 'town_hall': 5, 'barracks': 4, 'storehouse': 3}[kind]
+    for k in range(steps):
+        i = k * min(W, D) / (2 * steps + 1)
+        box(0.15 + i, 0.15 + i, wall + k * 0.32, W - 0.15 - i, D - 0.15 - i, wall + (k + 1) * 0.32, GRANITE if k % 2 == 0 else GRANITE_L, 0.06)
+    top = wall + steps * 0.32
+    dh = 1.5 if kind == 'house' else 2.0
+    dw = 0.9 if kind == 'house' else 1.3
+    box(W / 2 - dw / 2 - 0.3, D - 0.55, 0.3, W / 2 + dw / 2 + 0.3, D + 0.1, dh + 0.6, GRANITE_L, 0.06)
+    box(W / 2 - dw / 2, D + 0.05, 0.3, W / 2 + dw / 2, D + 0.12, dh + 0.3, (0.08, 0.07, 0.06))
+    for o in (-1, 1):
+        box(W / 2 + o * 0.02, D + 0.1, 0.32, W / 2 + o * (dw / 2 - 0.04), D + 0.18, dh + 0.22, BRONZE, 0.03)
+    box(W / 2 - dw / 2 - 0.45, D - 0.55, dh + 0.6, W / 2 + dw / 2 + 0.45, D + 0.22, dh + 1.0, GRANITE, 0.05)
+    for k in range(int(dw / 0.3) + 1):
+        x = W / 2 - dw / 2 + k * 0.3
+        box(x - 0.07, D + 0.22, dh + 0.7, x + 0.07, D + 0.27, dh + 0.9, RUNE)
+    for x in (0.9, W - 0.9):
+        if abs(x - W / 2) > dw / 2 + 0.6:
+            box(x - 0.18, D - 0.32, 0.9, x + 0.18, D - 0.27, 1.6, GLASS)
+            box(x - 0.25, D - 0.32, 1.6, x + 0.25, D - 0.2, 1.72, GRANITE_L, 0.03)
+    if kind == 'house':
+        chimney(W - 0.7, 0.7, wall, top + 1.2)
+        for x in (-0.3, W + 0.3):
+            barrel(x, 1.5, r=0.24, h=0.6)
+    elif kind == 'town_hall':
+        box(W / 2 - 0.7, D / 2 - 0.7, top, W / 2 + 0.7, D / 2 + 0.7, top + 0.9, GRANITE_L, 0.06)
+        for (dx, dy) in ((0, -0.72), (0, 0.72), (-0.72, 0), (0.72, 0)):
+            box(W / 2 + dx - (0.25 if dy else 0.03), D / 2 + dy - (0.03 if dy else 0.25), top + 0.25, W / 2 + dx + (0.25 if dy else 0.03), D / 2 + dy + (0.03 if dy else 0.25), top + 0.6, RUNE)
+        flag(W / 2, D / 2, top + 0.9, 1.3)
+        for x in (W / 2 - 2.0, W / 2 + 2.0):
+            banner(x, D - 0.27, wall - 0.2, 0.6, 1.8)
+            cyl(x, D + 0.5, 0.3, 0.3, 0.6, GRANITE_D, verts=8, r2=0.38)
+            blob(x, D + 0.5, 0.7, 0.26, 0.26, 0.16, EMBER, lump=0.3)
+    elif kind == 'barracks':
+        cyl(W + 0.5, D - 0.8, 0.25, 0.25, 0.5, LOG, verts=8)
+        box(W + 0.25, D - 0.95, 0.5, W + 0.75, D - 0.65, 0.72, IRON, 0.02)
+        prism([(W + 0.75, 0.72), (W + 0.95, 0.66), (W + 0.75, 0.6)], D - 0.9, D - 0.7, IRON, 0.02)
+        for k in range(4):
+            y = 0.8 + k * 0.6
+            box(-0.55, y - 0.25, 0.35, -0.5, y + 0.25, 1.15, rng.choice((BRONZE, TEAM)), 0.02)
+            cyl(-0.58, y, 0.75, 0.08, 0.05, IRON, verts=8, axis='X')
+        banner(W / 2 - 1.6, D - 0.27, wall - 0.2, 0.5, 1.4)
+        banner(W / 2 + 1.6, D - 0.27, wall - 0.2, 0.5, 1.4)
+    else:
+        for (x, y) in ((W + 0.4, 0.9), (W + 0.4, 1.6), (W + 0.35, 2.35)):
+            barrel(x, y)
+        box(-0.95, 1.0, 0.35, -0.2, 2.6, 0.75, TIMBER, 0.03)
+        for y in (1.2, 2.4):
+            cyl(-0.95, y, 0.3, 0.28, 0.06, TIMBER_D, verts=10, axis='X')
+            cyl(-0.2, y, 0.3, 0.28, 0.06, TIMBER_D, verts=10, axis='X')
+        for k in range(5):
+            blob(-0.6 + rng.uniform(-0.2, 0.2), 1.2 + k * 0.3, 0.85, 0.15, 0.15, 0.12, rng.choice(((0.55, 0.36, 0.3), (0.42, 0.32, 0.3), GOLD)), lump=0.3)
+
+
+def kage(kind):
+    """Clan Kage: dark wooden houses on stone footings under hipped roofs of dark tile with swept-up eaves, paper
+    screens lit within, red lacquer posts; the hall two tiers high, the barracks with a practice post, the storehouse
+    raised on stilts against damp and rats."""
+    W, D = SIZES[kind]
+    wall = {'house': 1.9, 'town_hall': 2.6, 'barracks': 2.2, 'storehouse': 2.0}[kind]
+    z0 = 0.55 if kind == 'storehouse' else 0.35
+    if kind == 'storehouse':
+        for x in (0.4, W / 2, W - 0.4):
+            for y in (0.4, D / 2, D - 0.4):
+                cyl(x, y, 0.3, 0.12, 0.6, DARKWOOD_D, verts=6)
+        box(0.2, 0.2, 0.5, W - 0.2, D - 0.2, 0.6, DARKWOOD, 0.03)
+    else:
+        box(0.1, 0.1, 0.0, W - 0.1, D - 0.1, z0, STONE_D, 0.04)
+        box(0.25, D - 0.3, z0, W - 0.25, D + 0.25, z0 + 0.1, DARKWOOD, 0.02)
+    box(0.35, 0.35, z0, W - 0.35, D - 0.35, z0 + wall, DARKWOOD, 0.03)
+    posts = max(3, int(W / 1.2) + 1)
+    for k in range(posts):
+        x = 0.35 + k * (W - 0.7) / (posts - 1)
+        for y in (0.33, D - 0.33):
+            cyl(x, y, z0 + wall / 2, 0.1, wall, LACQUER if kind != 'storehouse' else DARKWOOD_D, verts=8)
+        if k < posts - 1:
+            xa, xb = x + 0.12, x + (W - 0.7) / (posts - 1) - 0.12
+            box(xa, D - 0.34, z0 + 0.3, xb, D - 0.31, z0 + wall - 0.25, PAPER if kind == 'storehouse' else GLASS)
+            box(xa, 0.31, z0 + 0.3, xb, 0.34, z0 + wall - 0.25, PAPER if kind == 'storehouse' else GLASS)
+            for j in range(1, 3):
+                xx = xa + (xb - xa) * j / 3
+                beam((xx, D - 0.3, z0 + 0.3), (xx, D - 0.3, z0 + wall - 0.25), 0.03, DARKWOOD_D)
+            beam((xa, D - 0.3, z0 + wall * 0.55), (xb, D - 0.3, z0 + wall * 0.55), 0.03, DARKWOOD_D)
+    for x in (0.33, W - 0.33):
+        for y in (0.33 + (D - 0.66) * t for t in (0.33, 0.66)):
+            cyl(x, y, z0 + wall / 2, 0.1, wall, LACQUER if kind != 'storehouse' else DARKWOOD_D, verts=8)
+    beam((0.2, D - 0.33, z0 + wall), (W - 0.2, D - 0.33, z0 + wall), 0.14, DARKWOOD_D)
+    beam((0.2, 0.33, z0 + wall), (W - 0.2, 0.33, z0 + wall), 0.14, DARKWOOD_D)
+    rh = {'house': 1.6, 'town_hall': 1.4, 'barracks': 1.7, 'storehouse': 1.5}[kind]
+    hip_roof(W / 2, D / 2, W + 1.0, D + 1.0, z0 + wall, rh if kind != 'town_hall' else 0.8, (0.36, 0.38, 0.44), (0.27, 0.29, 0.34),
+             flare=0.35, rings=5, power=1.5, peak=0.15 if kind != 'town_hall' else min(W, D) / 2 - 1.0)
+    door(W / 2, D - 0.3, 0.9 if kind == 'house' else 1.2, 1.5, col=LACQUER_D)
+    if kind == 'town_hall':
+        z1 = z0 + wall + 0.8
+        w2 = min(W, D) - 2.6
+        box(W / 2 - w2 / 2, D / 2 - w2 / 2, z1, W / 2 + w2 / 2, D / 2 + w2 / 2, z1 + 1.6, DARKWOOD, 0.03)
+        for (sx, sy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            cyl(W / 2 + sx * w2 / 2, D / 2 + sy * w2 / 2, z1 + 0.8, 0.1, 1.6, LACQUER, verts=8)
+        for sy in (-1, 1):
+            box(W / 2 - w2 / 2 + 0.15, D / 2 + sy * (w2 / 2 + 0.02) - 0.02, z1 + 0.25, W / 2 + w2 / 2 - 0.15, D / 2 + sy * (w2 / 2 + 0.02) + 0.02, z1 + 1.35, GLASS)
+        hip_roof(W / 2, D / 2, w2 + 1.4, w2 + 1.4, z1 + 1.6, 1.4, (0.36, 0.38, 0.44), (0.27, 0.29, 0.34), flare=0.35, rings=5, power=1.6)
+        cyl(W / 2, D / 2, z1 + 3.4, 0.05, 1.0, GOLD, verts=6)
+        for k in range(4):
+            cyl(W / 2, D / 2, z1 + 3.1 + k * 0.2, 0.13, 0.05, GOLD, verts=8)
+        gy = D + 0.55
+        for x in (W / 2 - 1.2, W / 2 + 1.2):
+            cyl(x, gy, 1.3, 0.11, 2.6, LACQUER, verts=8)
+        beam((W / 2 - 1.6, gy, 2.25), (W / 2 + 1.6, gy, 2.25), 0.12, LACQUER)
+        prism([(W / 2 - 1.8, 2.55), (W / 2 + 1.8, 2.55), (W / 2 + 1.9, 2.78), (W / 2, 2.66), (W / 2 - 1.9, 2.78)], gy - 0.1, gy + 0.1, DARKWOOD_D, 0.0)
+        for x in (0.6, W - 0.6):
+            cyl(x, D + 0.6, 0.4, 0.1, 0.4, STONE_L, verts=6)
+            box(x - 0.22, D + 0.38, 0.6, x + 0.22, D + 0.82, 0.98, STONE_L, 0.03)
+            box(x - 0.13, D + 0.58, 0.66, x + 0.13, D + 0.84, 0.9, GLASS)
+            hip_roof(x, D + 0.6, 0.65, 0.65, 0.98, 0.28, STONE, STONE_D, flare=0.06, rings=2, peak=0.05)
+    elif kind == 'house':
+        box(-0.6, 1.0, 0.0, -0.1, 2.6, 0.35, STONE_L, 0.03, jitter=0.03)
+        for k in range(3):
+            blob(-0.35, 1.3 + k * 0.5, 0.45, 0.16, 0.16, 0.12, rng.choice((LEAF, LEAF_D, (0.8, 0.5, 0.65))), lump=0.25)
+        beam((W + 0.4, D - 0.6, 0.0), (W + 0.4, D - 0.6, 1.3), 0.06, BARK)
+        blob(W + 0.4, D - 0.6, 1.6, 0.5, 0.5, 0.35, (0.9, 0.7, 0.78), lump=0.3)
+    elif kind == 'barracks':
+        beam((W + 0.5, D - 0.8, 0.0), (W + 0.5, D - 0.8, 1.6), 0.12, LOG)
+        beam((W + 0.5, D - 1.15, 1.2), (W + 0.5, D - 0.45, 1.2), 0.08, LOG)
+        for k in range(3):
+            cyl(W + 0.5, D - 0.8, 0.5 + k * 0.3, 0.14, 0.1, (0.75, 0.65, 0.45), verts=8)
+        for k in range(4):
+            y = 0.9 + k * 0.5
+            beam((-0.4, y, 0.05), (-0.42, y, 1.4), 0.03, DARKWOOD)
+            prism([(-0.48, 1.4), (-0.36, 1.4), (-0.42, 1.65)], y - 0.02, y + 0.02, (0.75, 0.76, 0.8), 0.0)
+        banner(W / 2 - 1.5, D - 0.28, z0 + wall - 0.1, 0.45, 1.2)
+        banner(W / 2 + 1.5, D - 0.28, z0 + wall - 0.1, 0.45, 1.2)
+    else:
+        beam((W / 2, D + 0.9, 0.0), (W / 2, D - 0.25, 0.6), 0.25, DARKWOOD)
+        for k in range(4):
+            sack(W + 0.35, 0.9 + k * 0.6)
+
+
+def elves(kind):
+    """The Elves: homes grown of living wood, round walls of pale bark rising into branches that hold a roof of
+    leaves, round doors, lanterns of glowing glass; the hall a great hollow tree, the barracks arched like a bower,
+    the storehouse woven baskets under a canopy."""
+    W, D = SIZES[kind]
+    LIVE, LIVE_D, LIVE_L = (0.70, 0.62, 0.46), (0.54, 0.46, 0.32), (0.80, 0.74, 0.58)
+    LEAVES = (LEAF, LEAF_D, (0.42, 0.62, 0.30), (0.55, 0.66, 0.28))
+    cx, cy = W / 2, D / 2
+    r = min(W, D) / 2 - 0.2
+    if kind == 'town_hall':
+        for k in range(8):
+            a = 2 * math.pi * k / 8 + 0.2
+            beam((cx + math.cos(a) * 3.3, cy + math.sin(a) * 3.3, 0.0), (cx + math.cos(a) * 1.6, cy + math.sin(a) * 1.6, 1.2), 0.32, rng.choice((LIVE_D, LIVE)))
+        z = 0.0
+        for k in range(9):
+            rr = 1.9 - k * 0.07
+            cyl(cx, cy, z + 0.35, rr, 0.72, rng.choice((LIVE, LIVE_D, LIVE)), verts=10, r2=rr - 0.05)
+            z += 0.7
+        for k in range(6):
+            a = 2 * math.pi * k / 6 + 0.4
+            zb = 4.2 + (k % 2) * 0.8
+            x1, y1 = cx + math.cos(a) * 2.9, cy + math.sin(a) * 2.9
+            beam((cx, cy, zb), (x1, y1, zb + 1.1), 0.26, LIVE_D)
+            blob(x1, y1, zb + 1.6, 1.3, 1.3, 0.85, rng.choice(LEAVES), lump=0.25)
+        blob(cx, cy, 7.6, 2.3, 2.3, 1.4, rng.choice(LEAVES), lump=0.25)
+        # A platform round the trunk with a rail, lanterns, a round door and windows.
+        cyl(cx, cy, 3.4, 2.5, 0.15, LIVE_D, verts=12)
+        for k in range(14):
+            a = 2 * math.pi * k / 14
+            beam((cx + math.cos(a) * 2.4, cy + math.sin(a) * 2.4, 3.45), (cx + math.cos(a) * 2.4, cy + math.sin(a) * 2.4, 3.95), 0.05, LIVE)
+        cyl(cx, cy, 3.95, 2.42, 0.05, LIVE, verts=14)
+        for zz, a in ((1.6, 0.8), (2.2, 2.4), (4.6, 1.2), (4.9, 4.0)):
+            cyl(cx + math.cos(a) * 1.85, cy + math.sin(a) * 1.85, zz, 0.24, 0.12, GLASS, verts=10, axis='Y' if abs(math.sin(a)) > 0.7 else 'X')
+        door(cx, cy + 1.85, 1.0, 1.8, col=(0.48, 0.36, 0.2))
+        flag(cx, cy, 8.8, 1.0)
+        return
+    if kind == 'storehouse':
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            beam((cx + math.cos(a) * 2.2, cy + math.sin(a) * 2.2, 0.0), (cx + math.cos(a) * 1.4, cy + math.sin(a) * 1.4, 3.0), 0.16, LIVE)
+        for k in range(5):
+            a = 2 * math.pi * (k + 0.5) / 5
+            blob(cx + math.cos(a) * 1.3, cy + math.sin(a) * 1.3, 3.4, 1.2, 1.2, 0.6, rng.choice(LEAVES), lump=0.25)
+        blob(cx, cy, 3.8, 1.5, 1.5, 0.7, rng.choice(LEAVES), lump=0.25)
+        WICKER = (0.70, 0.56, 0.36)
+        for (x, y, rr, h) in ((cx - 0.8, cy - 0.5, 0.45, 0.9), (cx + 0.7, cy - 0.6, 0.4, 0.8), (cx, cy + 0.6, 0.5, 1.0), (cx - 0.9, cy + 0.8, 0.35, 0.7), (cx + 1.0, cy + 0.8, 0.35, 0.6)):
+            cyl(x, y, h / 2, rr, h, WICKER, verts=10, r2=rr * 0.85)
+            for k in range(3):
+                cyl(x, y, h * (0.25 + k * 0.25), rr + 0.02, 0.05, (0.55, 0.42, 0.26), verts=10)
+            blob(x, y, h + 0.05, rr * 0.75, rr * 0.75, 0.15, rng.choice((RED, YELLOW, (0.78, 0.68, 0.48), LEAF)), lump=0.3)
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + 0.6
+            beam((cx + math.cos(a) * 1.0, cy + math.sin(a) * 1.0, 2.4), (cx + math.cos(a) * 1.0, cy + math.sin(a) * 1.0, 1.9), 0.015, (0.75, 0.65, 0.45))
+            box(cx + math.cos(a) * 1.0 - 0.1, cy + math.sin(a) * 1.0 - 0.1, 1.6, cx + math.cos(a) * 1.0 + 0.1, cy + math.sin(a) * 1.0 + 0.1, 1.9, GLASS)
+        return
+    # House and barracks: a round (or oval) wall of living wood, branches arching over it into a roof of leaves.
+    ry = D / 2 - 0.2
+    rx = W / 2 - 0.2
+    wall = 2.0 if kind == 'house' else 2.4
+    for k in range(4):
+        cyl(cx, cy, 0.25 + k * wall / 4 + wall / 8, 1.0, wall / 4, rng.choice((LIVE, LIVE_D, LIVE_L)), verts=14)
+    # (scale the wall rings to the oval)
+    for o in parts[-4:]:
+        for v in o[0].data.vertices:
+            v.co.x = cx + (v.co.x - cx) * rx
+            v.co.y = cy + (v.co.y - cy) * ry
+    n = 8 if kind == 'house' else 10
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        x0, y0 = cx + math.cos(a) * rx, cy + math.sin(a) * ry
+        beam((x0, y0, 0.0), (x0, y0, wall + 0.2), 0.16, LIVE_D)
+        beam((x0, y0, wall + 0.1), (cx + math.cos(a) * rx * 0.3, cy + math.sin(a) * ry * 0.3, wall + 1.6), 0.13, LIVE_D)
+    for k in range(n):
+        a = 2 * math.pi * (k + 0.5) / n
+        blob(cx + math.cos(a) * rx * 0.75, cy + math.sin(a) * ry * 0.75, wall + 0.75, rx * 0.5, ry * 0.5, 0.55, rng.choice(LEAVES), lump=0.25)
+    blob(cx, cy, wall + 1.5, rx * 0.65, ry * 0.65, 0.6, rng.choice(LEAVES), lump=0.25)
+    cyl(cx, D - 0.25, 0.95, 0.6, 0.12, (0.48, 0.36, 0.2), verts=12, axis='Y')
+    box(cx - 0.6, D - 0.31, 0.25, cx + 0.6, D - 0.19, 0.95, (0.48, 0.36, 0.2))
+    cyl(cx, D - 0.17, 0.85, 0.06, 0.04, GOLD, verts=6, axis='Y')
+    for a in (0.6, 2.5):
+        x, y = cx + math.cos(a) * rx * 1.01, cy + math.sin(a) * ry * 1.01
+        cyl(x, y, 1.35, 0.25, 0.1, GLASS, verts=10, axis='Y' if abs(math.sin(a)) > 0.7 else 'X')
+    beam((cx + 0.9, D + 0.2, 0.0), (cx + 0.9, D + 0.2, 1.5), 0.05, LIVE_D)
+    beam((cx + 0.9, D + 0.2, 1.5), (cx + 0.9, D + 0.0, 1.6), 0.04, LIVE_D)
+    box(cx + 0.82, D + 0.12, 1.15, cx + 0.98, D + 0.28, 1.4, GLASS)
+    if kind == 'barracks':
+        for k in range(3):
+            x = W + 0.3
+            cyl(x, 1.0 + k * 1.2, 0.8, 0.4, 0.1, (0.85, 0.8, 0.65), verts=12, axis='X')
+            cyl(x + 0.06, 1.0 + k * 1.2, 0.8, 0.25, 0.03, TEAM, verts=10, axis='X')
+            beam((x, 1.0 + k * 1.2, 0.0), (x, 1.0 + k * 1.2, 0.4), 0.05, LIVE_D)
+        banner(cx - 1.7, D - 0.6, 2.2, 0.45, 1.2)
+        banner(cx + 1.7, D - 0.6, 2.2, 0.45, 1.2)
+    else:
+        for k in range(5):
+            blob(rng.uniform(0.2, W - 0.2), D + 0.3 + rng.uniform(0, 0.4), 0.15, 0.12, 0.12, 0.1, rng.choice((YELLOW, (0.85, 0.62, 0.9), (0.95, 0.95, 0.9))), lump=0.2)
+
+
+def reptilians(kind):
+    """The Reptilians: huts of daubed mud and woven reed on stilts out of the damp, tall conical reed roofs bound
+    with cord, bone and shell charms; the hall a great mud dome ribbed with bones, the barracks walled with stakes
+    hung with shields of shell, the storehouse mud granaries."""
+    W, D = SIZES[kind]
+    cx, cy = W / 2, D / 2
+    SHELL = (0.80, 0.74, 0.58)
+    if kind in ('house', 'barracks'):
+        stilt = 0.6
+        for x in (0.4, W - 0.4) + ((W / 2,) if W > 5 else ()):
+            for y in (0.4, D - 0.4):
+                cyl(x, y, stilt / 2, 0.1, stilt + 0.2, LOG_D, verts=6)
+        box(0.2, 0.2, stilt - 0.05, W - 0.2, D - 0.2, stilt + 0.08, LOG, 0.02)
+        rx, ry = W / 2 - 0.4, D / 2 - 0.4
+        wall = 1.6 if kind == 'house' else 2.0
+        cyl(cx, cy, stilt + wall / 2, 1.0, wall, MUD, verts=12)
+        for v in parts[-1][0].data.vertices:
+            v.co.x = cx + (v.co.x - cx) * rx
+            v.co.y = cy + (v.co.y - cy) * ry
+        for k in range(3):
+            cyl(cx, cy, stilt + 0.3 + k * wall / 3, 1.02, 0.06, REED, verts=12)
+            for v in parts[-1][0].data.vertices:
+                v.co.x = cx + (v.co.x - cx) * rx
+                v.co.y = cy + (v.co.y - cy) * ry
+        hz = stilt + wall
+        rings = 6
+        for k in range(rings):
+            t0, t1 = k / rings, (k + 1) / rings
+            r0, r1 = 1.25 * (1 - t0) + 0.05, 1.25 * (1 - t1) + 0.05
+            cyl(cx, cy, hz + (t0 + t1) / 2 * (2.4 if kind == 'house' else 2.8), r0, (t1 - t0) * (2.4 if kind == 'house' else 2.8) + 0.05,
+                rng.choice((REED, THATCH_D, THATCH)), verts=12, r2=r1)
+            for v in parts[-1][0].data.vertices:
+                v.co.x = cx + (v.co.x - cx) * (rx + 0.1)
+                v.co.y = cy + (v.co.y - cy) * (ry + 0.1)
+        top = hz + (2.4 if kind == 'house' else 2.8)
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            beam((cx, cy, top - 0.3), (cx + math.cos(a) * 0.3, cy + math.sin(a) * 0.3, top + 0.4), 0.05, LOG_D)
+        box(cx - 0.45, D / 2 + ry - 0.05, stilt, cx + 0.45, D / 2 + ry + 0.1, stilt + 1.3, (0.07, 0.06, 0.05))
+        for k in range(4):
+            box(cx - 0.4, D - 0.2 + k * 0.18, stilt - 0.12 - k * 0.15, cx + 0.4, D - 0.05 + k * 0.18, stilt - 0.06 - k * 0.15, LOG, 0.02)
+        blob(cx, D / 2 + ry + 0.12, stilt + 1.55, 0.16, 0.12, 0.13, BONE, lump=0.1)
+        for o in (-1, 1):
+            beam((cx + o * 0.55, D / 2 + ry + 0.1, stilt + 1.5), (cx + o * 0.55, D / 2 + ry + 0.1, stilt + 0.9), 0.015, (0.6, 0.5, 0.3))
+            blob(cx + o * 0.55, D / 2 + ry + 0.1, stilt + 0.85, 0.07, 0.05, 0.08, SHELL, lump=0.2)
+        if kind == 'barracks':
+            spikes(-0.3, 0.3, -0.3, D - 0.3, 0.0, 1.3, 7)
+            for k in range(4):
+                y = 0.7 + k * 0.9
+                blob(-0.42, y, 0.85, 0.08, 0.32, 0.32, SHELL, lump=0.1)
+            for x in (cx - 1.8, cx + 1.8):
+                totem(x, D + 0.4, 2.2, cols=((0.3, 0.5, 0.42), BONE, (0.62, 0.32, 0.2)))
+        else:
+            for (x, y, rr) in ((W + 0.5, 1.0, 0.45),):
+                cyl(x, y, 0.04, rr + 0.12, 0.08, MUD_D, verts=10)
+                cyl(x, y, 0.07, rr, 0.04, (0.32, 0.44, 0.34), verts=10)
+            for k in range(8):
+                beam((W + 0.2 + (k % 3) * 0.2, D - 0.5 + (k // 3) * 0.2, 0.0), (W + 0.2 + (k % 3) * 0.2, D - 0.5 + (k // 3) * 0.2, rng.uniform(0.6, 1.1)), 0.03, REED)
+        return
+    if kind == 'town_hall':
+        for k in range(6):
+            r = 3.1 - k * 0.45
+            cyl(cx, cy, 0.3 + k * 0.62, r, 0.66, rng.choice((MUD, MUD_D)), verts=14, r2=r - 0.4)
+        blob(cx, cy, 3.9, 0.7, 0.7, 0.45, MUD_D, lump=0.2)
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            pts = []
+            for j in range(5):
+                t = j / 4
+                rr = 3.2 - t * 2.6
+                pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr, 0.1 + t * 3.6 + math.sin(math.pi * t) * 0.4))
+            for j in range(4):
+                beam(pts[j], pts[j + 1], 0.09, BONE)
+        pts = [(cx - 0.75, 0.0), (cx + 0.75, 0.0)] + [(cx + math.cos(math.pi * i / 8) * 0.75, math.sin(math.pi * i / 8) * 1.5) for i in range(1, 8)]
+        prism(pts, cy + 2.55, cy + 2.65, (0.07, 0.06, 0.05), 0.0)
+        for o in (-1, 1):
+            tusk(cx + o * 0.85, cy + 2.8, 0.0, 1.5, -o * 0.35, 0.15, r=0.12)
+        for x in (0.5, W - 0.5):
+            totem(x, D - 0.4, 3.0, cols=((0.3, 0.5, 0.42), BONE, (0.62, 0.32, 0.2)))
+        for (x, y) in ((0.9, 0.9), (W - 0.9, 0.9)):
+            cyl(x, y, 0.04, 0.7, 0.08, MUD_D, verts=10)
+            cyl(x, y, 0.07, 0.56, 0.04, (0.32, 0.44, 0.34), verts=10)
+        flag(cx, cy, 4.3, 1.2)
+        return
+    # The storehouse: three mud granaries like jars under reed caps, a woven fence.
+    for (x, y, rr, h) in ((1.3, 1.3, 0.9, 2.2), (W - 1.3, 1.4, 0.85, 2.0), (cx, D - 1.3, 1.0, 2.4)):
+        cyl(x, y, 0.15, rr * 0.7, 0.3, MUD_D, verts=10)
+        cyl(x, y, 0.3 + h * 0.3, rr, h * 0.6, MUD, verts=12, r2=rr * 0.85)
+        cyl(x, y, 0.3 + h * 0.75, rr * 0.85, h * 0.3, MUD, verts=12, r2=rr * 0.35)
+        cyl(x, y, 0.3 + h + 0.25, rr * 0.6, 0.6, REED, verts=10, r2=0.05)
+        box(x - 0.2, y + rr * 0.85, 0.6, x + 0.2, y + rr * 0.95, 1.1, LOG_D)
+    for k in range(18):
+        a = 2 * math.pi * k / 18
+        x, y = cx + math.cos(a) * 2.35, cy + math.sin(a) * 2.35
+        if k in (3, 4, 5):
+            continue
+        beam((x, y, 0.0), (x, y, 0.9), 0.05, REED)
+    for k in range(4):
+        sack(cx + 1.6 + (k % 2) * 0.4, D - 0.5 + (k // 2) * 0.3)
+
+
+def fey(kind):
+    """The Fey: homes in giant toadstools, pale stems with round doors and windows lit within under spotted caps;
+    the hall a cluster of great toadstools round a flower, the barracks a ring of them, the storehouse a hollow stump
+    under a cap, with flowers and glowing motes about."""
+    W, D = SIZES[kind]
+    cx, cy = W / 2, D / 2
+    STEM, STEM_D = (0.90, 0.86, 0.74), (0.80, 0.75, 0.62)
+    CAPS = ((0.78, 0.26, 0.24), (0.62, 0.38, 0.66), (0.86, 0.62, 0.30), (0.36, 0.52, 0.70))
+
+    def toadstool(x, y, r, h, cap, door_=True, windows=2):
+        for k in range(4):
+            cyl(x, y, k * h / 4 + h / 8, r * (1.0 - k * 0.05), h / 4, STEM if k % 2 == 0 else STEM_D, verts=12, r2=r * (0.95 - k * 0.05))
+        cr = r * 2.0
+        for k in range(4):
+            a0, a1 = math.pi / 2 * k / 4, math.pi / 2 * (k + 1) / 4
+            cyl(x, y, h + (math.sin(a0) + math.sin(a1)) / 2 * cr * 0.6, cr * math.cos(a0), (math.sin(a1) - math.sin(a0)) * cr * 0.6 + 0.03,
+                cap, verts=14, r2=cr * math.cos(a1) + 0.05)
+        cyl(x, y, h - 0.04, cr * 0.98, 0.1, STEM_D, verts=14)
+        for k in range(7):
+            a = rng.uniform(0, 2 * math.pi)
+            t = rng.uniform(0.2, 0.8)
+            rr = cr * math.cos(t * math.pi / 2)
+            blob(x + math.cos(a) * rr * 0.95, y + math.sin(a) * rr * 0.95, h + math.sin(t * math.pi / 2) * cr * 0.6 + 0.02, 0.1 * cr, 0.1 * cr, 0.04, (0.96, 0.94, 0.88), lump=0.0)
+        if door_:
+            cyl(x, y + r * 0.98, min(h * 0.33, 0.75), min(0.42, r * 0.5), 0.1, (0.35, 0.55, 0.32), verts=12, axis='Y')
+            box(x - min(0.42, r * 0.5), y + r * 0.92, 0.0, x + min(0.42, r * 0.5), y + r * 1.02, min(h * 0.33, 0.75), (0.35, 0.55, 0.32))
+        for w in range(windows):
+            a = math.pi * (0.25 + 0.5 * w) + 0.3
+            cyl(x + math.cos(a) * r * 0.98, y + math.sin(a) * r * 0.98, h * 0.6, 0.18, 0.08, GLASS, verts=10, axis='Y' if abs(math.sin(a)) > 0.7 else 'X')
+
+    def flowers(n, x0, x1, y0, y1):
+        for k in range(n):
+            x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+            beam((x, y, 0.0), (x, y, 0.25), 0.025, LEAF_D)
+            blob(x, y, 0.3, 0.09, 0.09, 0.06, rng.choice((YELLOW, (0.85, 0.62, 0.9), (0.95, 0.95, 0.9), RED)), lump=0.2)
+
+    if kind == 'house':
+        toadstool(cx, cy, 1.15, 2.4, CAPS[0])
+        toadstool(W - 0.4, 0.6, 0.25, 0.8, CAPS[1], door_=False, windows=0)
+        flowers(10, 0.0, W, D - 0.3, D + 0.6)
+    elif kind == 'town_hall':
+        toadstool(cx, cy - 0.5, 1.7, 4.2, CAPS[0], windows=3)
+        toadstool(1.0, 1.1, 0.7, 2.6, CAPS[1], door_=False)
+        toadstool(W - 1.0, 1.2, 0.65, 2.3, CAPS[3], door_=False)
+        toadstool(0.9, D - 0.9, 0.5, 1.4, CAPS[2])
+        # A giant flower beside the door.
+        beam((W - 0.6, D - 0.3, 0.0), (W - 0.5, D - 0.3, 2.6), 0.1, LEAF_D)
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            blob(W - 0.5 + math.cos(a) * 0.4, D - 0.3 + math.sin(a) * 0.4, 2.7, 0.35, 0.35, 0.08, (0.95, 0.8, 0.9), lump=0.1)
+        blob(W - 0.5, D - 0.3, 2.75, 0.2, 0.2, 0.12, YELLOW, lump=0.1)
+        flag(cx, cy - 0.5, 6.3, 1.0)
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            blob(cx + math.cos(a) * 3.2, cy + math.sin(a) * 3.2, 1.0 + (k % 3) * 0.6, 0.06, 0.06, 0.06, (0.9, 1.0, 0.7), lump=0.0)
+        flowers(18, 0.0, W, D - 0.4, D + 0.6)
+    elif kind == 'barracks':
+        toadstool(cx, cy, 1.25, 2.8, CAPS[1])
+        toadstool(0.7, 0.8, 0.5, 1.5, CAPS[0], door_=False, windows=1)
+        toadstool(W - 0.7, 0.8, 0.5, 1.5, CAPS[0], door_=False, windows=1)
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            x, y = cx + math.cos(a) * 2.7, cy + math.sin(a) * 2.4
+            if y < D - 0.3 or abs(x - cx) > 1.2:
+                cyl(x, y, 0.2, 0.08, 0.4, STEM, verts=8)
+                cyl(x, y, 0.45, 0.22, 0.12, CAPS[k % 4], verts=10, r2=0.05)
+        for k in range(3):
+            beam((W + 0.3, 1.0 + k * 1.2, 0.0), (W + 0.3, 1.0 + k * 1.2 + 0.05, 1.5), 0.03, LEAF_D)
+            prism([(W + 0.25, 1.5), (W + 0.35, 1.5), (W + 0.3, 1.75)], 1.0 + k * 1.2, 1.06 + k * 1.2, (0.82, 0.86, 0.9), 0.0)
+        banner(cx - 1.6, D - 0.2, 1.9, 0.45, 1.1)
+        banner(cx + 1.6, D - 0.2, 1.9, 0.45, 1.1)
+    else:
+        for k in range(4):
+            cyl(cx, cy, 0.4 + k * 0.5, 1.6 - k * 0.04, 0.52, rng.choice((BARK, BARK_D)), verts=11)
+        for k in range(6):
+            a = 2 * math.pi * k / 6
+            beam((cx + math.cos(a) * 2.2, cy + math.sin(a) * 2.2, 0.0), (cx + math.cos(a) * 1.4, cy + math.sin(a) * 1.4, 0.7), 0.2, BARK_D)
+        cyl(cx, cy, 2.18, 1.5, 0.06, LOG_END, verts=11)
+        for k in range(4):
+            a0, a1 = math.pi / 2 * k / 4, math.pi / 2 * (k + 1) / 4
+            cyl(cx, cy, 2.9 + (math.sin(a0) + math.sin(a1)) / 2 * 1.2, 2.3 * math.cos(a0), (math.sin(a1) - math.sin(a0)) * 1.2 + 0.03, CAPS[2], verts=14, r2=2.3 * math.cos(a1) + 0.05)
+        cyl(cx, cy, 2.55, 0.3, 0.7, STEM, verts=10)
+        box(cx - 0.55, D / 2 + 1.5, 0.3, cx + 0.55, D / 2 + 1.62, 1.6, (0.1, 0.08, 0.06))
+        for k in range(4):
+            blob(cx - 0.3 + k * 0.2, D / 2 + 1.7, 0.4, 0.14, 0.14, 0.14, rng.choice((RED, YELLOW, (0.85, 0.62, 0.9))), lump=0.3)
+        flowers(10, 0.0, W, D - 0.3, D + 0.6)
+
+
+FACTION_STYLES = {'orcs': orcs, 'dwarves': dwarves, 'kage': kage, 'elves': elves, 'reptilians': reptilians, 'fey': fey}
+for _f, _style in FACTION_STYLES.items():
+    for _kind in SIZES:
+        globals()[f'_{_kind}_{_f}'] = (lambda s=_style, k=_kind: (lambda: s(k)))()
+
+
 MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storehouse': storehouse,
           'large_house': large_house, 'manor': manor, 'market': market, 'smelter': smelter, 'sawmill': sawmill,
           'mason_yard': mason_yard, 'hunting_lodge': hunting_lodge, 'forester_lodge': forester_lodge,
@@ -2505,6 +3035,9 @@ MODELS = {'house': house, 'barracks': barracks, 'town_hall': town_hall, 'storeho
           'wolf_lodge': wolf_lodge, 'boar_pen': boar_pen, 'crab_pots': crab_pots, 'hall_of_legends': hall_of_legends,
           'beast_throne': beast_throne, 'mountain_hall': mountain_hall, 'moonless_shrine': moonless_shrine,
           'eldertree': eldertree, 'spawning_mound': spawning_mound, 'hollow_hill': hollow_hill}
+for _f, _style in FACTION_STYLES.items():
+    for _kind in SIZES:
+        MODELS[f'{_kind}.{_f}'] = (lambda s=_style, k=_kind: (lambda: s(k)))()
 
 
 # --- writing -------------------------------------------------------------------------------------------------------

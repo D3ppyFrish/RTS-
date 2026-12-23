@@ -566,7 +566,12 @@ the Mountain King's hall (dressed stone, bronze doors, glowing runes), the Shrin
 behind a torii gate), the Eldertree (a vast tree, a door in its roots), the Brood Mother's mound (mud, reeds and
 eggs) and the Hollow Hill (a grassy hill with a round door). The Queen's Chamber keeps its hive earth. A chimney
 stands at the back corner, where the smoke rises. A faction can have its own model of a kind (`ID.FACTION.msh.gz`,
-drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). A great work keeps its model
+drawn for that faction's buildings in place of `ID.msh.gz`: `BuildingModels.ModelOf`). Every faction but the
+Settlers and the Deepfolk has its own house, town hall, barracks and storehouse (`FACTION_STYLES` in the script): the
+Orcs' log longhouses under hides with tusks and totems, the Dwarves' granite halls with stepped stone roofs and rune-lit
+lintels, Clan Kage's dark wood houses with lacquered posts, paper screens and pagoda roofs, the Elves' homes of living
+wood under leaves (the hall a hollow tree), the Reptilians' mud and reed huts on stilts (the hall a ribbed mud dome) and
+the Fey's toadstools. A great work keeps its model
 with blocks knocked out (it stands in the deep caves, where a few of its blocks often go). Roofs are laid piece by piece (`cover`: curved clay tiles, slates with clipped corners, wooden
 shingles, thatch bundles), each course staggered on the one below. A model is drawn by the dressing on a finished building with no block knocked out and the standard look;
 `BuildingStyles` marks it so the chunks leave its blocks out. Sites, damaged buildings and buildings being taken
