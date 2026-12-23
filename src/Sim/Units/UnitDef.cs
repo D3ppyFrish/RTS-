@@ -23,6 +23,11 @@ public enum UnitRole : byte
     Hauler,
     /// <summary>A boat: sails on water and carries units across it (see <see cref="UnitDef.Seats"/> and <see cref="BoatSystem"/>), and does not fight.</summary>
     Boat,
+    /// <summary>
+    /// A flyer a player trains (the glider, the skyreaver): it flies over walls and water (see <see cref="UnitDef.Flight"/>),
+    /// scouts and raids, and is shot down by archers and towers. Wild flyers (the harpies) stay monsters.
+    /// </summary>
+    Flyer,
 }
 
 /// <summary>Static description of a unit type, loaded from <c>data/units.json</c>.</summary>

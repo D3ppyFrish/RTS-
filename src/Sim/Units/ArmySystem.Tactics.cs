@@ -177,8 +177,8 @@ public sealed partial class ArmySystem
     private static bool Soft(UnitDef def) =>
         !def.IsBoat && (def.Role is UnitRole.Caster or UnitRole.Siege || def.Heal > 0 || def.Machine);
 
-    /// <summary>True if a unit of this kind is a rider that hunts: a melee unit of the cavalry role.</summary>
-    private static bool Hunter(UnitDef def) => def.Role == UnitRole.Cavalry && !def.IsRanged && def.CanAttack && !def.IsBoat;
+    /// <summary>True if a unit of this kind hunts: a melee rider (the cavalry role) or a flyer, which goes over the line to them.</summary>
+    private static bool Hunter(UnitDef def) => def.Role is (UnitRole.Cavalry or UnitRole.Flyer) && !def.IsRanged && def.CanAttack && !def.IsBoat;
 
     /// <summary>True if a unit of this kind is an archer that keeps away from slow foes: of the ranged role, not a machine.</summary>
     private static bool Skirmisher(UnitDef def) => def.Role == UnitRole.Ranged && def.IsRanged && !def.Machine && !def.IsBoat && def.MinRange == Fix64.Zero;

@@ -187,6 +187,11 @@ public static partial class Sculpted
         // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
         // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
         ["harpy"] = Low("harpy"),
+        // The players' flyers (scripts/restyle/flyers.py, no Meshy model): the glider, a scout on canvas wings, and the Orcs'
+        // skyreaver on wings of hide, both sculpted at the Meshy scale with the wings behind their arms, rigged so the wings
+        // beat as the arms spread (Flap), as the harpy's do.
+        ["glider"] = Low("glider"),
+        ["skyreaver"] = LowLit("skyreaver", Color.Color8(255, 60, 30)),
         // The pirates (scripts/restyle/pirates.py, no Meshy model): Sawyer's militia in a red headscarf, an eyepatch and a
         // striped shirt, a cutlass in the fist (cut into limbs as a person is).
         ["pirate"] = LowLit("pirate"),

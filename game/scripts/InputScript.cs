@@ -640,17 +640,20 @@ public sealed class InputScript
             }
             case "lookflyers":
             {
-                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies).
+                // lookflyers [YAW PITCH DISTANCE]: the camera on the middle of the flyers out raiding (the harpies), or with
+                // none raiding, of the players' flyers up in the air (gliders and skyreavers).
                 if (main.Sim is not { } sim) return true;
                 long sx = 0, sz = 0;
                 int n = 0;
-                for (int i = 0; i < sim.Units.Count; i++)
-                {
-                    if (!sim.Content.Units[sim.Units.Def[i]].Flies || !Raiding(sim, sim.Units.Id[i])) continue;
-                    sx += sim.Units.X[i].FloorToInt();
-                    sz += sim.Units.Z[i].FloorToInt();
-                    n++;
-                }
+                for (int pass = 0; pass < 2 && n == 0; pass++)
+                    for (int i = 0; i < sim.Units.Count; i++)
+                    {
+                        if (!sim.Content.Units[sim.Units.Def[i]].Flies) continue;
+                        if (pass == 0 ? !Raiding(sim, sim.Units.Id[i]) : sim.Units.Owner[i] >= Simulation.WildPlayer || !sim.Combat.Aloft(i)) continue;
+                        sx += sim.Units.X[i].FloorToInt();
+                        sz += sim.Units.Z[i].FloorToInt();
+                        n++;
+                    }
                 if (n == 0) return true;
                 main.FocusCamera((int)(sx / n), (int)(sz / n), parts.Length > 3 ? (float?)Float(parts[1]) : null,
                     parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
