@@ -11,8 +11,10 @@ namespace Rts.Sim.AI;
 // Warships: from Normal up, once it has seen a rival's dock or an enemy boat (pirates too), its docks keep WarshipsWanted
 // warships that are not bombard ships (schooners).
 //
-// Their duty, every WatchLookTicks: while a ferry is under way its warships escort the ferry's lead ship. Otherwise Hard
-// blockades the rival dock it knows nearest its own, and the rest blockade the water off their own dock (holding it
+// Their duty, every WatchLookTicks: while a ferry is under way its warships escort the ferry's lead ship. Otherwise, while a
+// treasure wreck is announced or on, they all hold it (a blockade at the wreck: they haul its hoard while no enemy warship
+// is near, and fight off those that come), and its docks keep warships for it even with no rival met at sea yet. Otherwise
+// Hard blockades the rival dock it knows nearest its own, and the rest blockade the water off their own dock (holding it
 // against raiders and pirates, out to the blockade's range). Bombard ships at home and not out with a wave are put on
 // the same watch off their own dock, and left to it: on watch they pull back to be mended by themselves.
 public sealed partial class AiPlayer
@@ -24,14 +26,17 @@ public sealed partial class AiPlayer
 
     private long _watchLook;
     private bool _seaFoes;
+    private int _boatsLost;
 
-    /// <summary>True if its last look at the sea found a rival's dock it knows or an enemy boat it sees.</summary>
+    /// <summary>True once it has met rivals at sea: a rival dock it knows, an enemy boat it saw, or a boat of its own lost.</summary>
     public bool SeaFoes => _seaFoes;
 
     // A warship that is not a bombard ship: a schooner, a taken pirate sloop.
     private static bool Cruiser(UnitDef def) => BoatSystem.Warship(def) && !Bombarder(def);
 
-    private bool WantsWarships => Skilled && _seaFoes;
+    private bool WantsWarships => Skilled && (_seaFoes || _wreckNear);
+    // Set at each look at its warships: a treasure wreck announced or on (see WatchTheSea).
+    private bool _wreckNear;
 
     /// <summary>Its units of the kind and those its docks are training.</summary>
     private int Count(Simulation sim, Func<UnitDef, bool> kind)
@@ -46,10 +51,13 @@ public sealed partial class AiPlayer
         return n;
     }
 
+    // Once met, rivals at sea are not forgotten: a pirate sloop that sank a fishing boat by the dock and sailed off out of
+    // sight is still out there (looked at only every SeaLookTicks, it was seldom in sight at the look, and the docks went on
+    // building fishing boats for it to sink). Its own boats sunk count too (see BoatSunk).
     private void LookForSeaFoes(Simulation sim)
     {
-        _seaFoes = false;
-        if (RivalDock(sim, 0, 0) != null) { _seaFoes = true; return; }
+        if (_seaFoes) return;
+        if (_boatsLost > 0 || RivalDock(sim, 0, 0) != null) { _seaFoes = true; return; }
         var u = sim.Units;
         for (int j = 0; j < u.Count; j++)
         {
@@ -84,6 +92,12 @@ public sealed partial class AiPlayer
         var (hx, hz) = Middle(dock);
         var (gx, gz) = (hx, hz);
         if (Hard && RivalDock(sim, hx, hz) is { } rival) (gx, gz) = Middle(rival);
+        // A treasure wreck announced or on: every warship but the ferry's escort goes to hold it (they haul while they lie
+        // there with no enemy warship near, see WorldEventSystem.Wreck.cs); its docks build warships for it.
+        var wreck = sim.Happenings.Wreck;
+        _wreckNear = wreck != null;
+        bool forWreck = wreck != null && sim.Boats.Navigable(wreck.X, wreck.Z);
+        if (forWreck) (gx, gz) = (wreck!.X, wreck.Z);
         int lead = 0;
         if (_ferry != null)
             foreach (int id in _ferry.Ships)
@@ -121,7 +135,8 @@ public sealed partial class AiPlayer
         if (blockade != null)
         {
             issue(new SeaWatchCommand(Player, blockade.ToArray(), SeaDuty.Blockade, gx, gz));
-            Note(sim, (gx, gz) == (hx, hz) ? $"puts {blockade.Count} warships on watch off its dock" : $"sends {blockade.Count} warships to blockade a rival dock at {gx},{gz}");
+            Note(sim, forWreck ? $"sends {blockade.Count} warships to hold the treasure wreck at {gx},{gz}"
+                : (gx, gz) == (hx, hz) ? $"puts {blockade.Count} warships on watch off its dock" : $"sends {blockade.Count} warships to blockade a rival dock at {gx},{gz}");
         }
         if (home != null) issue(new SeaWatchCommand(Player, home.ToArray(), SeaDuty.Blockade, hx, hz));
     }

@@ -46,7 +46,7 @@ public class WorldEventTests
     public void TheEventsAreData()
     {
         var db = ContentDb.Default;
-        Assert.Equal(new[] { "great_starfall", "great_migration", "blood_moon", "travelling_fair" }, db.WorldEvents.Select(e => e.Id));
+        Assert.Equal(new[] { "great_starfall", "great_migration", "blood_moon", "travelling_fair", "treasure_wreck" }, db.WorldEvents.Select(e => e.Id));
         var herd = db.WorldEvents.First(e => e.Kind == WorldEventKind.Migration);
         Assert.Equal("elk", herd.Beast!.Id);
         Assert.NotEmpty(herd.Beast.Bounty);
@@ -308,6 +308,8 @@ public class WorldEventTests
         Assert.Equal(2, seats.Count);
         foreach (var d in sim.Content.WorldEvents)
         {
+            // A wreck needs someone with a dock: one on the shore nearest the first town.
+            if (d.Kind == WorldEventKind.Wreck) Assert.True(PlaceDockNear(sim, 0, seats[0].X, seats[0].Z));
             var e = sim.Happenings.Announce(d);
             Assert.NotNull(e);
             if (d.Kind == WorldEventKind.BloodMoon) continue;
@@ -321,5 +323,17 @@ public class WorldEventTests
                 Assert.True(IntMath.Distance(e.ToX, e.ToZ, sx, sz) >= RegionGenerator.DefaultSize / 6);
             }
         }
+    }
+
+    // A finished dock for the player on the shore nearest (x, z), within 80 columns.
+    private static bool PlaceDockNear(Simulation sim, int player, int x, int z)
+    {
+        var dock = sim.Content.Building("dock");
+        for (int r = 1; r <= 80; r++)
+        for (int dz = -r; dz <= r; dz++)
+        for (int dx = -r; dx <= r; dx += dz == -r || dz == r ? 1 : 2 * r)
+            if (sim.Economy.CanPlace(player, dock, x + dx, z + dz, out _, checkPlayer: false) == PlaceResult.Ok)
+                return sim.Economy.PlaceFinished(player, dock, x + dx, z + dz) != null;
+        return false;
     }
 }

@@ -23,6 +23,18 @@ public class ReplayTests
     }
 
     [Fact]
+    public void SeaWatchOrdersAreLogged()
+    {
+        // Computer players put their warships on watch, so a match of theirs must save and replay these orders.
+        var log = CommandLog.Parse("rts-log 1\nseed 1\nworld 32 16 32\nticks 10\n");
+        log.Add(3, new SeaWatchCommand(1, new[] { 7, 9 }, Rts.Sim.Units.SeaDuty.Blockade, 40, 50));
+        log.Add(4, new SeaWatchCommand(0, new[] { 5 }, Rts.Sim.Units.SeaDuty.Escort, Unit: 12));
+        var copy = CommandLog.Parse(log.ToString());
+        Assert.Equal(log.Commands, copy.Commands);
+        Assert.Contains("3 seawatch 1 blockade 40 50 0 7,9", log.ToString());
+    }
+
+    [Fact]
     public void AttackOrdersAreLogged()
     {
         var log = CommandLog.Parse("rts-log 1\nseed 1\nworld 32 16 32\nticks 10\n5 attack 1 7 101,102\n");
