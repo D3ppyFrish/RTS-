@@ -19,6 +19,9 @@ public partial class OptionsPanel : CanvasLayer
     private OptionButton _fps = null!, _scale = null!, _shadows = null!, _lighting = null!, _townLife = null!;
     private HSlider _volume = null!, _pan = null!, _rotate = null!;
     private Label _volumeText = null!, _panText = null!, _rotateText = null!;
+    /// <summary>The effects, ambience and music sliders and their values, by <see cref="Sound.SoundGroup"/>.</summary>
+    private readonly HSlider[] _groups = new HSlider[3];
+    private readonly Label[] _groupTexts = new Label[3];
     private bool _filling;
     private VBoxContainer _main = null!, _keys = null!;
     private Label _keysNote = null!;
@@ -78,6 +81,9 @@ public partial class OptionsPanel : CanvasLayer
         Heading(column, "Sound");
         _volume = Slider("options_volume", 0, 100, 5, v => Sound.SoundSettings.SetVolume(v));
         _volumeText = Row(column, "Volume", _volume, "How loud the game is. F12 still steps it on, quiet and off.");
+        GroupRow(column, Sound.SoundGroup.Effects, "Effects", "Blows, shots, spells, work and alerts.");
+        GroupRow(column, Sound.SoundGroup.Ambience, "Ambience", "Wind, birds, crickets, rain, fire and the bustle of your towns.");
+        GroupRow(column, Sound.SoundGroup.Music, "Music", "The music: quiet while you build, rising as a battle builds near the camera.");
 
         Heading(column, "Graphics");
         _fullscreen = Check("options_fullscreen", "Full screen", "Fill the whole screen, or play in a window.", GameSettings.SetFullscreen);
@@ -132,7 +138,7 @@ public partial class OptionsPanel : CanvasLayer
         reset.Pressed += () =>
         {
             GameSettings.ResetDefaults();
-            Sound.SoundSettings.SetVolume(100);
+            Sound.SoundSettings.ResetDefaults();
             Fill();
         };
         buttons.AddChild(reset);
@@ -315,6 +321,7 @@ public partial class OptionsPanel : CanvasLayer
         _filling = true;
         Sound.SoundSettings.Load();
         _volume.Value = Sound.SoundSettings.Volume;
+        for (int g = 0; g < _groups.Length; g++) _groups[g].Value = Sound.SoundSettings.GroupVolume((Sound.SoundGroup)g);
         _fullscreen.ButtonPressed = GameSettings.Fullscreen;
         _vsync.ButtonPressed = GameSettings.VSync;
         _fps.Select(Array.IndexOf(GameSettings.FpsCaps, GameSettings.MaxFps));
@@ -333,6 +340,7 @@ public partial class OptionsPanel : CanvasLayer
     private void Values()
     {
         _volumeText.Text = Percent(_volume.Value);
+        for (int g = 0; g < _groups.Length; g++) _groupTexts[g].Text = Percent(_groups[g].Value);
         _panText.Text = Percent(_pan.Value);
         _rotateText.Text = Percent(_rotate.Value);
     }
@@ -367,6 +375,12 @@ public partial class OptionsPanel : CanvasLayer
         row.AddChild(value);
         column.AddChild(row);
         return value;
+    }
+
+    private void GroupRow(Control column, Sound.SoundGroup g, string name, string tip)
+    {
+        var s = _groups[(int)g] = Slider("options_" + g.ToString().ToLowerInvariant(), 0, 100, 5, v => Sound.SoundSettings.SetGroup(g, v));
+        _groupTexts[(int)g] = Row(column, name, s, tip);
     }
 
     private HSlider Slider(string name, int min, int max, int step, Action<int> set)

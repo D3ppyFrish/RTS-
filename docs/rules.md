@@ -1298,6 +1298,21 @@ its commands played back ends the same. An order of the player's always comes fi
   focus needs are recommended to you in an alert instead (see Research recommendations below). Nothing is
   trained without room in the houses and a minute's food left for everyone. With a governor in your town hall, the houses and farms for all-automatic workers above come
   from the governor instead.
+  **The steward's report, reserves and rebuilding** (`AutomationSystem.GovernorReport.cs`, `ReserveCommand`,
+  `StewardTests`): the governor finds where its next building goes even before you can pay for it, then saves up for
+  it (soldiers wait meanwhile, as above). Every look it notes what it is doing, for the hall's panel: building, saving
+  for a building (the good it is short of, how many more, and whether only because of your reserve), putting back a
+  building the town lost, walling, upgrading, strengthening the wall, paving a road, or nothing wanted; with the
+  workers it has and wants. The note decides nothing and is not part of the match's state. **Reserves**
+  (`ReserveCommand`, the Keep in reserve buttons, `PlayerEconomy.Reserve`, 0 to 5000 of each good): your governors
+  never spend below them, on buildings, upgrades, walls, roads or training (the 100 wood and 60 stone kept for upgrades
+  and walls, and the 100 stone kept for roads, become your reserve where it is more), and nor do rebuild orders, the
+  houses and farms of all-automatic workers, or automatic caravans (which keep 100 or your reserve, the more). Your own
+  orders, standing market orders and repeat training are yours and pay as before. **Rebuilding**: a finished building
+  that is destroyed in a governed town (within 48 columns of a governed hall of yours, the nearest hall where two reach)
+  is remembered as a ruin and put back as rebuild orders would, even with rebuild orders off, while that hall stands with
+  a governor; a building you take down yourself is not, and the hall itself is not (put back only by rebuild orders).
+  Turning rebuild orders off keeps a governed town's ruins. The numbers are first guesses for playtesting.
   **Town guard**: soldiers you hand to the governor (Shift+V or the Defend the town button with soldiers
   selected, which picks your nearest governed hall, or Alt+right click on the hall: a guard order on it)
   defend the whole town instead of only the hall. They fight enemies within 24 columns of the hall and let
@@ -5328,7 +5343,8 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
   armoured against everything but crushing blows).
   After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
-  the hydra, a boss) come round again, each round half as many again of every kind (rounded up, at most 60 of a kind).
+  the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end: a Hard computer survivor falls between about 40 and 60 minutes in.
 - **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
   from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
   can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall

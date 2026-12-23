@@ -35,6 +35,72 @@ public enum Sfx
     Fanfare,
     // In the world again (after the rest, so their takes stay as they were made): a healer's heal, where the healed stands.
     Heal,
+    // Blows and arrows on a unit, by weapon and by the armour where they land (issue: battles sound great): steel
+    // rings on plate, chinks on mail and leather, and thuds into flesh and hide.
+    SlashPlate,
+    SlashMail,
+    SlashFlesh,
+    StabPlate,
+    StabMail,
+    StabFlesh,
+    CrushPlate,
+    CrushMail,
+    CrushFlesh,
+    ArrowPlate,
+    ArrowMail,
+    ArrowFlesh,
+    /// <summary>Laid under a blow that takes a big share of its target's life: a deep body thump.</summary>
+    HeavyImpact,
+    /// <summary>A hero's finishing blow: a rushing swing and a crushing, ringing impact.</summary>
+    Finisher,
+    /// <summary>A boss gathering itself for a move: a growl and a rising drone, until it lands.</summary>
+    BossWindup,
+    /// <summary>A boss's move landing: a ground-shaking slam.</summary>
+    BossSlam,
+    /// <summary>Lightning running through water: a crackling zap.</summary>
+    Conduct,
+    /// <summary>Water freezing fast round a unit, or an ice bridge frozen: a glassy creak.</summary>
+    Freeze,
+    /// <summary>Ice shattered by a heavy blow.</summary>
+    Shatter,
+    /// <summary>Fire melting ice: a hiss of steam.</summary>
+    Melt,
+    /// <summary>A lightning mage's blast leaving: a sharp electric crack.</summary>
+    Zap,
+    /// <summary>An earth wall rising or a chasm opening: grinding stone.</summary>
+    SpellEarth,
+    /// <summary>Ground flooded by a spell: a surge of water.</summary>
+    SpellWater,
+    /// <summary>A sleep spell: a soft descending shimmer.</summary>
+    SpellSleep,
+    /// <summary>A pall of darkness: a deep breathy whoosh.</summary>
+    SpellDark,
+    /// <summary>A smoke pot bursting.</summary>
+    SmokePuff,
+    /// <summary>A ward rune carved: a struck chime with a hum.</summary>
+    Ward,
+    // Alerts again.
+    /// <summary>An ambush sprung, on you or by you: a sharp drum hit and a clashing brass stab.</summary>
+    Ambush,
+    /// <summary>One of yours promoted or a hero levelled: a bright rising arpeggio.</summary>
+    Promoted,
+}
+
+/// <summary>The weapons a hit on a unit is heard by (an arrow or bolt counts on its own).</summary>
+public enum HitWeapon
+{
+    Slash,
+    Stab,
+    Crush,
+    Arrow,
+}
+
+/// <summary>How a hit on a unit sounds where it lands: by its armour there.</summary>
+public enum ArmourSound
+{
+    Plate,
+    Mail,
+    Flesh,
 }
 
 /// <summary>The loops under everything, louder or quieter with the time of day, the weather and the camera (see <see cref="Sounds"/>).</summary>
@@ -46,6 +112,8 @@ public enum Loop
     Rain,
     Fire,
     Battle,
+    /// <summary>The bustle of your town round the camera: folk talking, a far hammer, a cart, a dog.</summary>
+    Town,
 }
 
 /// <summary>
@@ -68,25 +136,48 @@ public static class SoundBank
 
     public static bool Ready => _effects != null;
 
-    public static void Build()
+    private static Dictionary<Sfx, float[][]>? _rawEffects;
+    private static Dictionary<Loop, float[]>? _rawLoops;
+
+    /// <summary>Writes every effect and loop (most of a second of work): safe off the main thread. Then <see cref="Build"/>.</summary>
+    public static void Make()
     {
-        if (_effects != null) return;
+        if (_rawEffects != null) return;
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        _effects = new Dictionary<Sfx, AudioStreamWav[]>();
+        var effects = new Dictionary<Sfx, float[][]>();
         foreach (Sfx s in Enum.GetValues<Sfx>())
         {
-            var takes = new AudioStreamWav[Takes];
+            var takes = new float[Takes][];
             for (int k = 0; k < Takes; k++)
             {
                 var rng = new Random((int)s * 7919 + k * 104729 + 17);
-                takes[k] = Synth.Stream(Synth.Normalize(Make(s, rng, k), Peak(s)));
+                takes[k] = Synth.Normalize(Make(s, rng, k), Peak(s));
             }
-            _effects[s] = takes;
+            effects[s] = takes;
+        }
+        var loops = new Dictionary<Loop, float[]>();
+        foreach (Loop l in Enum.GetValues<Loop>())
+            loops[l] = Synth.Normalize(Synth.Seamless(MakeLoop(l, new Random(1000 + (int)l)), 0.5f), 0.7f, fadeOut: false);
+        BuildMs = watch.Elapsed.TotalMilliseconds;
+        _rawLoops = loops;
+        _rawEffects = effects;
+    }
+
+    /// <summary>Turns what <see cref="Make"/> wrote into streams (writing it first if it was not), on the main thread.</summary>
+    public static void Build()
+    {
+        if (_effects != null) return;
+        Make();
+        var effects = new Dictionary<Sfx, AudioStreamWav[]>();
+        foreach (var (s, takes) in _rawEffects!)
+        {
+            var streams = new AudioStreamWav[Takes];
+            for (int k = 0; k < Takes; k++) streams[k] = Synth.Stream(takes[k]);
+            effects[s] = streams;
         }
         _loops = new Dictionary<Loop, AudioStreamWav>();
-        foreach (Loop l in Enum.GetValues<Loop>())
-            _loops[l] = Synth.Stream(Synth.Normalize(Synth.Seamless(MakeLoop(l, new Random(1000 + (int)l)), 0.5f), 0.7f, fadeOut: false), loop: true);
-        BuildMs = watch.Elapsed.TotalMilliseconds;
+        foreach (var (l, b) in _rawLoops!) _loops[l] = Synth.Stream(b, loop: true);
+        _effects = effects;
     }
 
     public static AudioStreamWav Effect(Sfx s, int take) => _effects![s][take % Takes];
@@ -102,13 +193,21 @@ public static class SoundBank
         Sfx.Heal => 0.5f,
         Sfx.Trained => 0.5f,
         Sfx.Built or Sfx.Researched => 0.55f,
-        Sfx.Alarm or Sfx.Doom or Sfx.Fanfare => 0.6f,
+        Sfx.Alarm or Sfx.Doom or Sfx.Fanfare or Sfx.Ambush or Sfx.Promoted => 0.6f,
+        Sfx.ArrowPlate or Sfx.ArrowMail or Sfx.ArrowFlesh => 0.65f,
+        Sfx.SpellSleep or Sfx.Ward or Sfx.SmokePuff => 0.55f,
+        Sfx.Finisher or Sfx.BossSlam => 0.95f,
         _ => 0.85f,
     };
+
+    /// <summary>The hit sound of a weapon on armour.</summary>
+    public static Sfx Hit(HitWeapon weapon, ArmourSound armour) => (Sfx)((int)Sfx.SlashPlate + (int)weapon * 3 + (int)armour);
 
     private static float[] Make(Sfx s, Random rng, int take)
     {
         float v = 1 + (take - 1.5f) * 0.05f; // each take a little higher or lower
+        if (s >= Sfx.SlashPlate && s <= Sfx.ArrowFlesh)
+            return HitOn((HitWeapon)((s - Sfx.SlashPlate) / 3), (ArmourSound)((s - Sfx.SlashPlate) % 3), rng, v);
         switch (s)
         {
             case Sfx.SwordClash:
@@ -323,8 +422,249 @@ public static class SoundBank
                 for (int k = 0; k < notes.Length; k++) Synth.Saw(b, k * 0.16f, notes[k], notes[k], 0.35f, 0.03f, k == 2 ? 0.6f : 0.1f, 0.12f, 0.004f);
                 return Synth.LowPass(Synth.LowPass(b, 1600), 2200);
             }
+            case Sfx.HeavyImpact:
+            {
+                // A deep body blow felt as much as heard.
+                var b = Synth.LowPass(Synth.Noise(rng, 0.45f, 0, 0.002f, 0.06f), 300);
+                Synth.Tone(b, 0, 95 * v, 42 * v, 1.3f, 0.003f, 0.11f, 0.05f);
+                return b;
+            }
+            case Sfx.Finisher:
+            {
+                // A rushing swing rising into a crushing blow, ringing metal and a deep boom, with a short echo.
+                var b = Synth.Buffer(1.3f);
+                var swing = Synth.Noise(rng, 0.16f, 0, 0.11f, 0.03f);
+                for (int i = 0; i < swing.Length; i++) swing[i] *= 0.5f + 0.5f * MathF.Sin(i * 0.002f);
+                Synth.BandPass(swing, 1400 * v, 1.2f);
+                Synth.Mix(b, swing, 0.7f);
+                const float hit = 0.12f;
+                Synth.Mix(b, HitOn(HitWeapon.Crush, ArmourSound.Flesh, rng, v * 0.9f), 1f, hit);
+                Synth.Mix(b, HitOn(HitWeapon.Slash, ArmourSound.Plate, rng, v * 0.8f), 0.6f, hit);
+                var boom = Synth.LowPass(Synth.Noise(rng, 0.9f, 0, 0.003f, 0.22f), 260);
+                Synth.Tone(boom, 0, 80 * v, 34 * v, 1.6f, 0.004f, 0.25f, 0.08f);
+                Synth.Mix(b, boom, 1f, hit);
+                Synth.Echo(b, 0.13f, 0.35f, 0.3f);
+                return b;
+            }
+            case Sfx.BossWindup:
+            {
+                // A growl gathering and a drone rising under it, cut off when the move lands (about 0.8 s on).
+                var b = Synth.Buffer(1.1f);
+                float p = (55 + 8 * (float)rng.NextDouble()) * v;
+                Synth.Saw(b, 0, p, p * 1.6f, 0.5f, 0.6f, 0.25f, 0.2f, 0.03f);
+                Synth.Saw(b, 0, p * 1.5f, p * 2.5f, 0.3f, 0.6f, 0.25f, 0.2f, 0.05f);
+                Synth.LowPass(b, 700);
+                var air = Synth.BandPass(Synth.Noise(rng, 1.1f, 0, 0.7f, 0.2f), 900 * v, 0.8f);
+                Synth.Mix(b, air, 0.35f);
+                // Grows from nothing: the swell is the warning.
+                for (int i = 0; i < b.Length; i++) b[i] *= MathF.Min(1, Synth.T(i) / 0.75f);
+                return b;
+            }
+            case Sfx.BossSlam:
+            {
+                // The ground struck hard: a crack, a huge low boom and stones rattling down after.
+                var b = Synth.LowPass(Synth.Noise(rng, 1.8f, 0, 0.002f, 0.4f), 380 * v);
+                Synth.Tone(b, 0, 70 * v, 28 * v, 1.8f, 0.003f, 0.45f, 0.12f);
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.12f, 0, 0.001f, 0.02f), 1200), 0.8f);
+                for (int k = 0; k < 14; k++)
+                {
+                    float at = 0.15f + 0.9f * (float)rng.NextDouble();
+                    var stone = Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.01f), 700 + 1800 * (float)rng.NextDouble(), 2f);
+                    Synth.Mix(b, stone, 0.35f * (1.2f - at), at);
+                }
+                return b;
+            }
+            case Sfx.Conduct:
+            case Sfx.Zap:
+            {
+                // Electric crackle: noise chopped into bursts, over a buzzing tone.
+                float len = s == Sfx.Conduct ? 0.6f : 0.35f;
+                var b = Synth.HighPass(Synth.Noise(rng, len, 0, 0.001f, len / 3), 1800);
+                bool on = true;
+                for (int i = 0; i < b.Length; i++)
+                {
+                    if (rng.Next(220) == 0) on = !on;
+                    if (!on) b[i] *= 0.1f;
+                }
+                Synth.Saw(b, 0, 120 * v, 90 * v, 0.25f, 0.002f, len * 0.4f, len * 0.4f, 0.08f);
+                Synth.Tone(b, 0, 2600 * v, 700 * v, 0.3f, 0.001f, 0.05f, 0.03f);
+                return b;
+            }
+            case Sfx.Freeze:
+            {
+                // Ice forming: glassy creaks climbing and a cold shimmer.
+                var b = Synth.Buffer(0.9f);
+                for (int k = 0; k < 9; k++)
+                {
+                    float at = k * 0.07f + 0.02f * (float)rng.NextDouble(), f = (1800 + k * 260) * v;
+                    Synth.Bell(b, at, f, 0.25f, 0.05f, 1f, 2.3f);
+                }
+                Synth.Mix(b, Synth.HighPass(Synth.Noise(rng, 0.9f, 0, 0.3f, 0.2f), 5000), 0.2f);
+                return b;
+            }
+            case Sfx.Shatter:
+            {
+                // Ice bursting: a hard crack and a shower of glassy shards.
+                var b = Synth.HighPass(Synth.Noise(rng, 0.8f, 0, 0.001f, 0.05f), 1500);
+                for (int k = 0; k < 26; k++)
+                {
+                    float at = 0.01f + 0.45f * (float)rng.NextDouble() * (float)rng.NextDouble();
+                    Synth.Bell(b, at, (2200 + 3600 * (float)rng.NextDouble()) * v, 0.18f, 0.04f, 1f, 1.7f);
+                }
+                Synth.Tone(b, 0, 160 * v, 80 * v, 0.6f, 0.002f, 0.05f, 0.03f);
+                return b;
+            }
+            case Sfx.Melt:
+            {
+                // Steam hissing off, and a drip or two.
+                var b = Synth.HighPass(Synth.Noise(rng, 1.0f, 0, 0.05f, 0.3f), 2500);
+                for (int k = 0; k < 3; k++)
+                {
+                    float at = 0.25f + 0.5f * (float)rng.NextDouble(), f = 700 + 500 * (float)rng.NextDouble();
+                    Synth.Tone(b, at, f, f * 2f, 0.25f, 0.002f, 0.03f, 0.02f);
+                }
+                return b;
+            }
+            case Sfx.SpellEarth:
+            {
+                // Stone grinding up out of the ground.
+                var b = Synth.LowPass(Synth.Brown(rng, 1.4f), 300 * v);
+                Synth.Shape(b, 0.25f, 0.4f);
+                var grit = Synth.BandPass(Synth.Noise(rng, 1.4f, 0, 0.2f, 0.35f), 1100 * v, 1f);
+                for (int i = 0; i < grit.Length; i++) grit[i] *= 0.3f + 0.7f * (float)rng.NextDouble();
+                Synth.Mix(b, grit, 0.35f);
+                Synth.Tone(b, 0, 48 * v, 62 * v, 0.6f, 0.3f, 0.35f, 0.5f);
+                return b;
+            }
+            case Sfx.SpellWater:
+            {
+                // A surge of water spreading out.
+                var b = Synth.LowPass(Synth.Noise(rng, 1.5f, 0, 0.15f, 0.45f), 1600 * v);
+                for (int k = 0; k < 10; k++)
+                {
+                    float at = 0.1f + (float)rng.NextDouble(), f = 300 + 600 * (float)rng.NextDouble();
+                    Synth.Tone(b, at, f, f * 1.7f, 0.12f, 0.002f, 0.03f, 0.03f);
+                }
+                return b;
+            }
+            case Sfx.SpellSleep:
+            {
+                // A slow shimmer stepping down: a lullaby in three notes.
+                var b = Synth.Buffer(1.4f);
+                float[] notes = { 1174.7f, 987.8f, 784f };
+                for (int k = 0; k < notes.Length; k++) Synth.Bell(b, k * 0.18f, notes[k] * v, 0.3f, 0.5f, 1f, 2f, 3f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 1.4f, 0, 0.4f, 0.4f), 3000, 2f), 0.06f);
+                return b;
+            }
+            case Sfx.SpellDark:
+            {
+                // A deep breath of shadow sweeping over.
+                var b = Synth.Noise(rng, 1.6f, 0, 0.5f, 0.45f);
+                Synth.LowPass(b, 500 * v);
+                Synth.Saw(b, 0, 65 * v, 49 * v, 0.25f, 0.4f, 0.4f, 0.6f, 0.01f);
+                Synth.LowPass(b, 700);
+                return b;
+            }
+            case Sfx.SmokePuff:
+            {
+                var b = Synth.LowPass(Synth.Noise(rng, 0.7f, 0, 0.01f, 0.18f), 1200 * v);
+                Synth.Tone(b, 0, 140 * v, 70 * v, 0.5f, 0.002f, 0.05f, 0.03f);
+                return b;
+            }
+            case Sfx.Ward:
+            {
+                var b = Synth.Buffer(1.3f);
+                Synth.Bell(b, 0, 523.3f * v, 0.4f, 0.6f, 1f, 2.76f, 5.4f);
+                Synth.Tone(b, 0, 261.6f * v, 261.6f * v, 0.2f, 0.2f, 0.4f, 1);
+                return b;
+            }
+            case Sfx.Ambush:
+            {
+                // A sharp war-drum hit and a clashing brass stab: they are on you (or you are on them).
+                var b = Synth.Buffer(1.5f);
+                var drum = Synth.LowPass(Synth.Noise(rng, 0.6f, 0, 0.002f, 0.12f), 400);
+                Synth.Tone(drum, 0, 110, 50, 1.4f, 0.002f, 0.15f, 0.04f);
+                Synth.Mix(b, drum, 1f);
+                Synth.Mix(b, drum, 0.8f, 0.14f);
+                var brass = Synth.Buffer(1.5f);
+                foreach (float f in new[] { 146.8f, 207.7f, 293.7f }) // a tritone: something is wrong
+                    Synth.Saw(brass, 0.14f, f, f * 0.97f, 0.3f, 0.02f, 0.45f, 0.5f, 0.004f);
+                Synth.LowPass(Synth.LowPass(brass, 1600), 2000);
+                Synth.Mix(b, brass, 1f);
+                return b;
+            }
+            case Sfx.Promoted:
+            {
+                var b = Synth.Buffer(1.2f);
+                float[] notes = { 392f, 493.9f, 587.3f, 784f };
+                for (int k = 0; k < notes.Length; k++) Synth.Pluck(b, rng, k * 0.07f, notes[k], 0.45f, 0.994f);
+                Synth.Bell(b, 0.28f, 1568f, 0.2f, 0.4f, 1f, 2.76f);
+                return b;
+            }
         }
         return Synth.Buffer(0.1f);
+    }
+
+    /// <summary>
+    /// A weapon landing on a unit: the weapon's own strike (an edge's bite, a point's stab, a club's knock, an arrow's
+    /// smack) and how the armour there answers it (plate rings, mail and leather chink and slap, flesh and hide thud).
+    /// </summary>
+    private static float[] HitOn(HitWeapon w, ArmourSound a, Random rng, float v)
+    {
+        var b = Synth.Buffer(0.5f);
+        // The weapon.
+        switch (w)
+        {
+            case HitWeapon.Slash:
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.15f, 0, 0.001f, 0.014f), 2600 * v, 1.2f), 0.8f);
+                break;
+            case HitWeapon.Stab:
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.12f, 0, 0.001f, 0.02f), 1300 * v, 1.5f), 0.7f);
+                Synth.Tone(b, 0, 220 * v, 130 * v, 0.5f, 0.001f, 0.03f, 0.02f);
+                break;
+            case HitWeapon.Crush:
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.25f, 0, 0.002f, 0.045f), 600), 0.9f);
+                Synth.Tone(b, 0, 125 * v, 55 * v, 1.1f, 0.002f, 0.07f, 0.04f);
+                break;
+            case HitWeapon.Arrow:
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.08f, 0, 0.0005f, 0.008f), 1800 * v, 2f), 0.6f);
+                break;
+        }
+        // The armour. Heavier weapons ring plate lower and longer.
+        float weight = w switch { HitWeapon.Crush => 0.7f, HitWeapon.Arrow => 1.35f, HitWeapon.Stab => 1.1f, _ => 1f };
+        switch (a)
+        {
+            case ArmourSound.Plate:
+            {
+                float f = 1050 * v * weight * (0.94f + 0.12f * (float)rng.NextDouble());
+                Synth.Bell(b, 0.002f, f, w == HitWeapon.Arrow ? 0.25f : 0.4f, w == HitWeapon.Arrow ? 0.05f : 0.11f, 1f, 1.47f, 2.09f, 2.56f, 3.43f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.06f, 0, 0.0005f, 0.006f), 4200 * v, 1.5f), 0.4f);
+                break;
+            }
+            case ArmourSound.Mail:
+            {
+                // Rings jingling and the leather under them taking it.
+                for (int k = 0; k < 7; k++)
+                {
+                    float at = 0.002f + 0.05f * (float)rng.NextDouble();
+                    Synth.Bell(b, at, (3400 + 2600 * (float)rng.NextDouble()) * v, 0.09f, 0.025f, 1f, 1.6f);
+                }
+                Synth.Mix(b, Synth.LowPass(Synth.Noise(rng, 0.12f, 0, 0.001f, 0.025f), 1500), 0.5f);
+                Synth.Tone(b, 0, 170 * v, 110 * v, 0.35f / weight, 0.002f, 0.035f, 0.02f);
+                break;
+            }
+            case ArmourSound.Flesh:
+            {
+                // A wet, meaty thud.
+                var thud = Synth.LowPass(Synth.Noise(rng, 0.2f, 0, 0.002f, 0.04f), 700);
+                for (int i = 0; i < thud.Length; i++) thud[i] *= 0.6f + 0.4f * MathF.Sin(i * 0.05f);
+                Synth.Mix(b, thud, 0.8f);
+                Synth.Tone(b, 0, 150 * v / weight, 70 * v / weight, 0.7f, 0.002f, 0.05f, 0.03f);
+                Synth.Mix(b, Synth.BandPass(Synth.Noise(rng, 0.09f, 0.008f, 0.002f, 0.015f), 900 * v, 3f), 0.35f);
+                break;
+            }
+        }
+        return b;
     }
 
     private static float[] MakeLoop(Loop l, Random rng)
@@ -423,6 +763,42 @@ public static class SoundBank
                     Synth.Saw(shout, 0, p, p * (0.8f + 0.3f * (float)rng.NextDouble()), 0.3f, 0.05f, 0.25f, 0.25f, 0.02f);
                     Synth.BandPass(shout, 700 + 300 * (float)rng.NextDouble(), 3f);
                     Synth.Mix(b, shout, 0.5f, at);
+                }
+                return b;
+            }
+            case Loop.Town:
+            {
+                // Folk talking in the street (vowel-shaped buzzes rising and falling), a far hammer, a cart and a dog.
+                var b = Synth.LowPass(Synth.Brown(rng, seconds), 600);
+                for (int i = 0; i < b.Length; i++) b[i] *= 0.25f;
+                for (int k = 0; k < 70; k++) // snatches of talk
+                {
+                    float at = (float)rng.NextDouble() * (seconds - 0.6f), p = 110 + 130 * (float)rng.NextDouble();
+                    var word = Synth.Buffer(0.45f);
+                    Synth.Saw(word, 0, p, p * (0.85f + 0.3f * (float)rng.NextDouble()), 0.25f, 0.03f, 0.08f + 0.15f * (float)rng.NextDouble(), 0.08f, 0.03f);
+                    var formant = (float[])word.Clone();
+                    Synth.BandPass(word, 500 + 400 * (float)rng.NextDouble(), 4f);
+                    Synth.BandPass(formant, 1300 + 700 * (float)rng.NextDouble(), 5f);
+                    Synth.Mix(word, formant, 0.6f);
+                    Synth.LowPass(word, 1800); // across the street, a little dulled
+                    Synth.Mix(b, word, 0.4f + 0.5f * (float)rng.NextDouble(), at);
+                }
+                for (float at = 0.6f; at < seconds - 0.4f; at += 0.6f) // a smith a street away
+                    if (at % 4.2f < 2.2f)
+                    {
+                        var clang = Synth.Buffer(0.3f);
+                        Synth.Bell(clang, 0, 1250, 0.3f, 0.06f, 1f, 2.4f, 3.9f);
+                        Synth.Mix(b, Synth.LowPass(clang, 2500), 0.35f, at);
+                    }
+                var cart = Synth.BandPass(Synth.Noise(rng, 2.5f, 0, 0.8f, 0.6f), 260, 1f); // a cart's wheels rolling by
+                for (int i = 0; i < cart.Length; i++) cart[i] *= 0.6f + 0.4f * MathF.Sin(Synth.T(i) * 2 * MathF.PI * 3f);
+                Synth.Mix(b, cart, 0.5f, 4.5f);
+                for (int k = 0; k < 2; k++) // a dog
+                {
+                    var bark = Synth.Buffer(0.2f);
+                    Synth.Saw(bark, 0, 420, 300, 0.4f, 0.005f, 0.04f, 0.06f);
+                    Synth.BandPass(bark, 900, 2f);
+                    Synth.Mix(b, bark, 0.3f, 2.1f + k * 0.28f);
                 }
                 return b;
             }

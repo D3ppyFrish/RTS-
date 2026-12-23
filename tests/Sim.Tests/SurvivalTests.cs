@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using Rts.Sim.Content;
@@ -150,7 +151,7 @@ public class SurvivalTests
     }
 
     [Fact]
-    public void After_the_last_wave_the_repeats_come_round_again_half_as_many_again_each_round()
+    public void After_the_last_wave_the_repeats_come_round_again_twice_as_many_each_round()
     {
         var sim = Flat();
         var waves = sim.Content.Waves;
@@ -159,10 +160,11 @@ public class SurvivalTests
         var (first, units) = sim.Waves.WaveOf(waves.Count + 1);
         Assert.Same(repeats[0], first);
         for (int k = 0; k < units.Length; k++)
-            Assert.Equal((repeats[0].Units[k].Count * 3 + 1) / 2, units[k].Count);
+            Assert.Equal(Math.Min(repeats[0].Units[k].Count * 2, SurvivalSystem.MostOfAKind), units[k].Count);
         var (again, twice) = sim.Waves.WaveOf(waves.Count + 1 + repeats.Count);
         Assert.Same(repeats[0], again);
-        Assert.True(twice[0].Count > units[0].Count);
+        for (int k = 0; k < twice.Length; k++)
+            Assert.Equal(Math.Min(units[k].Count * 2, SurvivalSystem.MostOfAKind), twice[k].Count);
         var (far, many) = sim.Waves.WaveOf(waves.Count + 50 * repeats.Count);
         Assert.All(many, u => Assert.True(u.Count <= SurvivalSystem.MostOfAKind));
         Assert.Contains(waves, w => w.Boss);

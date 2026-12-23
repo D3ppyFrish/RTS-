@@ -132,10 +132,10 @@ public sealed partial class AutomationSystem
         var stock = Economy.Stockpile(p);
         foreach (var c in cost)
         {
-            int keep = c.Good == Good.Stone ? StrengthenSpareStone : 0;
+            int keep = Math.Max(c.Good == Good.Stone ? StrengthenSpareStone : 0, Economy.Reserve(p, c.Good));
             if (stock[(int)c.Good] < c.Amount + keep) return false;
         }
-        return stock[(int)Good.Wood] >= Price(cost, Good.Wood) + StrengthenSpareWood;
+        return stock[(int)Good.Wood] >= Price(cost, Good.Wood) + Math.Max(StrengthenSpareWood, Economy.Reserve(p, Good.Wood));
     }
 
     private static int Price(GoodAmount[] cost, Good good)

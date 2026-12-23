@@ -1648,6 +1648,28 @@ public partial class PlayerControl : Node
     /// The selected storage building of yours keeps the next amount of a good (by <see cref="SupplySteps"/>,
     /// back to none after the last), or the one before with <paramref name="back"/>.
     /// </summary>
+    /// <summary>The amounts the Keep in reserve buttons step through (see <see cref="ReserveCommand"/>).</summary>
+    public static readonly int[] ReserveSteps = { 0, 50, 100, 200, 500 };
+
+    /// <summary>Steps the good your automation keeps in reserve up (or, with <paramref name="back"/>, down), wrapping round.</summary>
+    public void CycleReserve(Good good, bool back = false)
+    {
+        int now = _sim.Economy.Reserve(LocalPlayer, good), n = ReserveSteps.Length;
+        int next = back ? ReserveSteps[n - 1] : ReserveSteps[0];
+        if (back)
+        {
+            for (int k = n - 1; k >= 0; k--)
+                if (ReserveSteps[k] < now) { next = ReserveSteps[k]; break; }
+        }
+        else
+        {
+            foreach (int step in ReserveSteps)
+                if (step > now) { next = step; break; }
+        }
+        _sim.Schedule(_sim.Tick, new ReserveCommand(LocalPlayer, good, next));
+        Changed?.Invoke();
+    }
+
     public void CycleSupply(Good good, bool back = false)
     {
         var b = _sim.Buildings.Get(SelectedBuilding);
@@ -4834,6 +4856,7 @@ public partial class PlayerControl : Node
                $"auto={auto} auto_all={(_sim.Economy.AutoWorkers(LocalPlayer) ? 1 : 0)} repeat={(sel?.Repeat == true ? 1 : 0)} stance={stance} shield_wall={walled} " +
                $"rebuild={(_sim.Economy.Rebuilds(LocalPlayer) ? 1 : 0)} ruins={OwnRuins()} " +
                $"take_cover={(_sim.Automation.TakesCover(LocalPlayer) ? 1 : 0)} covering={OwnCovering()} " +
+               $"governor_task={(sel != null && _sim.Automation.Report(sel.Id) is { } gr ? gr.Task.ToString().ToLowerInvariant() : "none")} reserve_wood={_sim.Economy.Reserve(LocalPlayer, Good.Wood)} " +
                $"governor={(sel?.Governor ?? GovernorFocus.None).ToString().ToLowerInvariant()} governor_mode={(sel?.GovernorMode ?? GovernorMode.Off).ToString().ToLowerInvariant()} " +
                $"zones={_sim.Economy.Zones.Count(zn => zn.Owner == LocalPlayer)} zone_kinds={ZoneKinds()} paint_zone={PaintZone.ToString().ToLowerInvariant()} zone_preview={_zonePreview.Count} in_zones={InZones(out int outside)} outside_zones={outside} town_guard={(sel != null ? _sim.Combat.TownGuardCount(sel) : 0)} town_defence={(sel == null ? "none" : sel.TownDefenceOff ? "off" : "on")} town_alarm={(sel != null && sel.AlarmUntil > _sim.Tick ? 1 : 0)} " +
                $"dressed={BuildingDressing.Count} dressing_tris={BuildingDressing.Triangles} scaffolds={BuildingDressing.Scaffolds} modelled={BuildingDressing.Modelled} " +

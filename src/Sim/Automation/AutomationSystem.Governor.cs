@@ -134,33 +134,42 @@ public sealed partial class AutomationSystem
         var s = _stats[p];
 
         // One building at a time: none while a site of the player's in the settlement is still going up.
+        // What it does is noted for the hall's panel (AutomationSystem.GovernorReport.cs); the note decides nothing.
         bool saving = false;
+        if (TownRuin(hall) is { } ruin) Note(hall, s, GovernorTask.Rebuilding, ruin.Def); // put back by StepRebuild
+        else Note(hall, s, GovernorTask.Watching);
         if (!SiteNear(p, cx, cz))
         {
             var (def, x, z) = Wanted(p, hall, focus, mode, s, cx, cz);
             if (def != null)
             {
-                if (Economy.CanAfford(p, def.Cost))
+                if (Economy.CanAffordKeeping(p, def.Cost))
                 {
                     Issue(new BuildCommand(p, Array.Empty<int>(), def.Id, x, z));
                     Refresh();
+                    Note(hall, s, GovernorTask.Building, def);
                 }
-                else saving = true;
+                else
+                {
+                    saving = true;
+                    Note(hall, s, GovernorTask.Saving, def);
+                }
             }
             else if (mode == GovernorMode.Zones ? LayWallZones(p)
                 : focus == GovernorFocus.Defence ? LayWall(p, s, cx, cz)
-                : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) Refresh();
-            else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) Refresh(); // issue #445
-            else if (StrengthenWall(p, s, focus, mode, cx, cz)) Refresh(); // issue #423
-            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) Refresh(); // roads (GovernorRoads)
+                : NearestThreat(p, cx, cz) != null && LayWall(p, s, cx, cz, threatOnly: true)) { Refresh(); Note(hall, s, GovernorTask.Walling); }
+            else if (UpgradeTown(p, hall, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Upgrading); } // issue #445
+            else if (StrengthenWall(p, s, focus, mode, cx, cz)) { Refresh(); Note(hall, s, GovernorTask.Strengthening); } // issue #423
+            else if ((_sim.Tick + hall.Id) % RoadTicks == 0 && LayRoad(p, hall, s)) { Refresh(); Note(hall, s, GovernorTask.Paving); } // roads (GovernorRoads)
         }
+        else if (SiteGoingUp(p, cx, cz) is { } going) Note(hall, s, GovernorTask.Building, going);
 
         // A worker at the hall, while the player has fewer than the focus wants (with more governed towns, while
         // this town is short: see AutomationSystem.Staffing.cs).
         if (hall.Queue.Count == 0 && WantsWorker(hall, s) && HasRoom(s))
         {
             var worker = TrainableAt(hall, p, d => d.Role == UnitRole.Worker);
-            if (worker != null && CanPay(s, worker.Cost))
+            if (worker != null && CanPay(p, s, worker.Cost))
             {
                 Issue(new TrainCommand(p, hall.Id, worker.Id));
                 Refresh();
@@ -183,7 +192,7 @@ public sealed partial class AutomationSystem
             if (b.CentreDistance2(cx, cz) > 4 * r2) continue; // CentreDistance2 is in half-columns
             if (!HasRoom(s) || guard && soldiers >= GrowthGuard) return;
             var soldier = NextSoldier(b, p, focus);
-            if (soldier == null || !CanPay(s, soldier.Cost)) continue;
+            if (soldier == null || !CanPay(p, s, soldier.Cost)) continue;
             Issue(new TrainCommand(p, b.Id, soldier.Id));
             Refresh();
             soldiers++;
@@ -444,11 +453,11 @@ public sealed partial class AutomationSystem
     /// <summary>True if there is room in the player's housing for one more unit beyond those waiting.</summary>
     private static bool HasRoom(Stats s) => s.Population + s.Waiting < s.Housing;
 
-    /// <summary>True if the player can pay (as repeating training checks).</summary>
-    private static bool CanPay(Stats s, GoodAmount[] cost)
+    /// <summary>True if the player can pay (as repeating training checks) and keep their reserves (see <see cref="ReserveCommand"/>).</summary>
+    private bool CanPay(int p, Stats s, GoodAmount[] cost)
     {
         foreach (var c in cost)
-            if (s.Stock[(int)c.Good] < c.Amount) return false;
+            if (s.Stock[(int)c.Good] < c.Amount + Economy.Reserve(p, c.Good)) return false;
         return true;
     }
 
