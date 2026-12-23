@@ -32,12 +32,12 @@ print
 ticks 520
 camera 262,414 0 55 30
 wait 5
-mouseworld 300,g,380
+mouseworld 290,g,418
 wait 2
 print
 shot $OUT/ui-battle-alert.png
 clickui battle_button
-mouseworld 300,g,380
+mouseworld 290,g,418
 wait 3
 print
 shot $OUT/ui-battle-report.png
@@ -45,7 +45,7 @@ clickui battle_advice_0
 ticks 2
 print
 clickui battle_report_list
-mouseworld 300,g,380
+mouseworld 290,g,418
 wait 3
 print
 shot $OUT/ui-battle-list.png
