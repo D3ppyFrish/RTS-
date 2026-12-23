@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Rts.Sim;
@@ -289,6 +290,11 @@ public partial class Alerts : VBoxContainer
             GameEventKind.LightningStruck => (e.Def >= 0 ? $"Lightning struck your {Lower(content.Buildings[e.Def].Name)}" : "Lightning struck your units", AttackColour),
             GameEventKind.RuinSearched => (RuinFound(e), GoodColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.QuestTaken => (QuestText(e, q => $"Quest: {q.Def.Name}, from {q.Def.Giver}: {QuestGoal(_sim, q)}"), ResearchColour),
+            GameEventKind.QuestDone => (QuestText(e, q => $"Quest done: {q.Def.Name}: {QuestReward(q.Def)}"), GoodColour),
+            GameEventKind.QuestLost => (QuestText(e, q => e.Subject >= 0 && e.Subject < Simulation.WildPlayer
+                ? $"{q.Def.Name} is gone: the {Faction(e.Subject)} finished it first"
+                : $"{q.Def.Name} can no longer be done"), Hud.PlainColour),
             GameEventKind.LairCleared => ($"You cleared a {Lower(content.Units[e.Def].Name)} lair: click to see what you found", GoodColour),
             GameEventKind.BandNeedsRoom => (e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
                 ? $"{Capital(_sim.Bands.Bands[e.Def].Def.Name)} will come once you have room for {_sim.Bands.Bands[e.Def].Def.Workers}: build houses"
@@ -408,6 +414,29 @@ public partial class Alerts : VBoxContainer
         return $"{Capital(def.Name)} joined you: {def.Workers} workers{goods}";
     }
 
+    private string QuestText(GameEvent e, Func<Rts.Sim.World.Quest, string> text) =>
+        e.Def >= 0 && e.Def < _sim.Quests.Quests.Count ? text(_sim.Quests.Quests[e.Def]) : "A quest";
+
+    /// <summary>What a quest asks, in a few words: "clear the Wolf den to the east".</summary>
+    public static string QuestGoal(Simulation sim, Rts.Sim.World.Quest q) => q.Def.Kind switch
+    {
+        QuestKind.Lair => $"clear the {Lower(sim.Quests.LairOf(q)?.Monster.Name ?? "beasts'")} den to the {q.Way}",
+        QuestKind.Caravan => $"drive the {Plural(Lower(q.Def.Guards?.Name ?? "beast"))} off the caravan to the {q.Way} and reach its wagon",
+        _ => $"bring the {q.Def.Relic?.Name ?? "relic"} back from the {q.Way}",
+    };
+
+    private static string Plural(string name) => name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+
+    /// <summary>A quest's reward: "100 food, 20 gold and 2 workers".</summary>
+    public static string QuestReward(QuestDef def)
+    {
+        var parts = new List<string>();
+        if (def.Goods.Length > 0) parts.Add(Hud.CostText(def.Goods));
+        if (def.Joins != null && def.Count > 0) parts.Add($"{def.Count} {Lower(def.Joins.Name)}{(def.Count > 1 ? "s" : "")} join you");
+        if (def.Relic != null) parts.Add($"the {def.Relic.Name} is yours to keep");
+        return parts.Count == 0 ? "thanks" : string.Join(", ", parts);
+    }
+
     private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     /// <summary>
@@ -445,6 +474,9 @@ public partial class Alerts : VBoxContainer
 
     /// <summary>What to read on hovering the event's alert: the words found in a ruin, a band's tale, an omen's line.</summary>
     private string? MoreOf(GameEvent e) =>
+        e.Kind is GameEventKind.QuestTaken or GameEventKind.QuestDone && e.Def >= 0 && e.Def < _sim.Quests.Quests.Count
+            ? (e.Kind == GameEventKind.QuestTaken ? _sim.Quests.Quests[e.Def].Story : _sim.Quests.Quests[e.Def].Def.Thanks) is { Length: > 0 } words ? words : null
+        :
         e.Kind == GameEventKind.OmenCame && e.Def >= 0 && e.Def < _sim.Content.Omens.Count
             ? (_sim.Content.Omens[e.Def].Lore is { Length: > 0 } omenLore ? omenLore : null)
         : (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count

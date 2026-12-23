@@ -30,6 +30,7 @@ public sealed class ContentDb
     private readonly List<BandDef> _bands = new();
     private readonly List<OmenDef> _omens = new();
     private readonly List<WaveDef> _waves = new();
+    private readonly List<QuestDef> _quests = new();
     private readonly List<AchievementDef> _achievements = new();
 
     internal ContentDb() { }
@@ -74,6 +75,8 @@ public sealed class ContentDb
     public IReadOnlyList<OmenDef> Omens => _omens;
     /// <summary>The waves of Survival, in the data's order (see <see cref="WaveDef"/>, <see cref="World.SurvivalSystem"/>).</summary>
     public IReadOnlyList<WaveDef> Waves => _waves;
+    /// <summary>The quests given by people out in the wild (see <see cref="QuestDef"/>, <see cref="World.QuestSystem"/>).</summary>
+    public IReadOnlyList<QuestDef> Quests => _quests;
     /// <summary>The achievements, in the data's order (see <see cref="AchievementDef"/>, <see cref="Achievements"/>).</summary>
     public IReadOnlyList<AchievementDef> Achievements => _achievements;
 
@@ -211,6 +214,12 @@ public sealed class ContentDb
     {
         def.Index = _waves.Count;
         _waves.Add(def);
+    }
+
+    internal void Add(QuestDef def)
+    {
+        def.Index = _quests.Count;
+        _quests.Add(def);
     }
 
     internal void Add(AchievementDef def)

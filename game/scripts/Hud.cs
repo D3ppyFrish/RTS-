@@ -95,6 +95,9 @@ public partial class Hud : CanvasLayer
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
+    private Button _questButton = null!;
+    private Button _questsButton = null!;
+    private int _nextQuest;
     private Button _bloomButton = null!;
     private Button _earthWallButton = null!;
     private Button _chasmButton = null!;
@@ -554,6 +557,20 @@ public partial class Hud : CanvasLayer
             _nextSite = (_nextSite + 1) % n;
         };
         under.AddChild(_sitesButton);
+
+        _questsButton = MakeButton("");
+        _questsButton.Name = "quests_button";
+        _questsButton.ToggleMode = false;
+        _questsButton.Icon = UiIcons.Get("quest");
+        _questsButton.Visible = false;
+        _questsButton.Pressed += () =>
+        {
+            var mine = MyQuests();
+            if (mine.Count == 0) return;
+            _control.FocusQuest(mine[_nextQuest % mine.Count]);
+            _nextQuest = (_nextQuest + 1) % mine.Count;
+        };
+        under.AddChild(_questsButton);
 
         _greatWorkButton = MakeButton("");
         _greatWorkButton.Name = "great_work_button";
@@ -1411,6 +1428,14 @@ public partial class Hud : CanvasLayer
         _bandButton.Visible = false;
         _bandButton.Pressed += () => _control.WelcomeBand();
         column.AddChild(_bandButton);
+
+        _questButton = MakeToolButton("Hear the quest");
+        _questButton.Name = "quest_hear";
+        _questButton.Icon = UiIcons.Get("quest");
+        _questButton.ToggleMode = false;
+        _questButton.Visible = false;
+        _questButton.Pressed += () => _control.HearQuest();
+        column.AddChild(_questButton);
 
         _sluiceButton = MakeToolButton("Open the sluice");
         _sluiceButton.Name = "dam_sluice";
@@ -3283,6 +3308,7 @@ public partial class Hud : CanvasLayer
         RefreshDen();
         RefreshRuin();
         RefreshBand();
+        RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
         RefreshShips();
@@ -3294,6 +3320,7 @@ public partial class Hud : CanvasLayer
         RefreshFlood();
         RefreshCities();
         RefreshSites();
+        RefreshQuests();
         RefreshGreatWork();
         RefreshDarkPower();
         RefreshWaves();
@@ -3525,6 +3552,51 @@ public partial class Hud : CanvasLayer
     /// The ancient sites button: how many you hold of how many, or, while someone's dominion clock runs, who wins in
     /// how long. Its tooltip says what everyone holds and how dominion works.
     /// </summary>
+    /// <summary>Your quests still open, in the order the givers were placed.</summary>
+    private List<Quest> MyQuests()
+    {
+        var mine = new List<Quest>();
+        foreach (var q in _sim.Quests.Quests)
+            if (q.Open && q.Has(PlayerControl.LocalPlayer)) mine.Add(q);
+        return mine;
+    }
+
+    /// <summary>The top bar's quests button: how many quests you hold, each listed in its tooltip with its goal and reward.</summary>
+    private void RefreshQuests()
+    {
+        var mine = MyQuests();
+        int done = 0;
+        foreach (var q in _sim.Quests.Quests)
+            if (q.DoneBy == PlayerControl.LocalPlayer) done++;
+        _questsButton.Visible = mine.Count > 0 || done > 0;
+        if (!_questsButton.Visible) return;
+        _questsButton.Text = mine.Count > 0 ? $"Quests {mine.Count}" : $"Quests done {done}";
+        var text = new StringBuilder("Quests: people met out in the wild asked these of you. The first side to do one gets its reward.");
+        foreach (var q in mine)
+        {
+            string progress = q.Def.Kind == QuestKind.Caravan && _sim.Quests.GuardsGone(q)
+                ? $" The beasts are gone: reach the wagon ({_sim.Quests.RescueProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.RescueTicks}%)."
+                : "";
+            text.Append($"\n\n{q.Def.Name}, for {q.Def.Giver}, {q.Def.Who}: {Alerts.QuestGoal(_sim, q)}.{progress}\nReward: {Alerts.QuestReward(q.Def)}.");
+        }
+        if (done > 0) text.Append($"\n\nDone: {done}.");
+        if (mine.Count > 0) text.Append("\nClick to look at the next quest's goal (the marker over it).");
+        _questsButton.TooltipText = text.ToString();
+    }
+
+    /// <summary>The button to hear out a quest giver your selected units are near (see <see cref="PlayerControl.NearQuest"/>).</summary>
+    private void RefreshQuest()
+    {
+        var q = _control.NearQuest();
+        _questButton.Visible = q != null;
+        if (q == null) return;
+        int done = _sim.Quests.TalkProgress(PlayerControl.LocalPlayer, q) * 100 / QuestSystem.TalkTicks;
+        _questButton.Text = done > 0 ? $"Hear out {q.Def.Giver} ({done}%)" : $"Hear out {q.Def.Giver}";
+        _questButton.TooltipText = $"{q.Def.Giver}, {q.Def.Who}, has something to ask: {q.Def.Name}.\n" +
+                                   $"Your selected units walk over and hear it out ({QuestSystem.TalkTicks / Simulation.TicksPerSecond} s). " +
+                                   $"Reward: {Alerts.QuestReward(q.Def)}.";
+    }
+
     private void RefreshSites()
     {
         var sites = _sim.Sites;

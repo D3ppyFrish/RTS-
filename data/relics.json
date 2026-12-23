@@ -53,5 +53,11 @@
     "hp": 20, "damage": 4 },
   { "id": "necro_staff", "name": "Necromancer's staff", "icon": "necro_staff",
     "description": "A blackened staff crowned with a skull whose eyes still burn a faint green. Its bearer's blows take the heart out of the foe, and it shrugs off wounds that would fell another.",
-    "hp": 25, "damage": 4, "fear": 3 }
+    "hp": 25, "damage": 4, "fear": 3 },
+  { "id": "wardens_horn", "name": "Warden's horn", "icon": "wardens_horn",
+    "description": "The horn the last wardens blew from the walls, banded in old silver. Its call shakes whoever its bearer strikes, and the bearer stands taller for it.",
+    "hp": 30, "damage": 2, "fear": 4 },
+  { "id": "sunwheel", "name": "Sunwheel amulet", "icon": "sunwheel",
+    "description": "A pilgrim's sunwheel of beaten gold on a leather cord, warm to the touch even at night. Its bearer is hard to wound.",
+    "hp": 40, "armor": 2 }
 ]
