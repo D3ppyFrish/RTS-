@@ -1655,7 +1655,7 @@ public partial class Hud : CanvasLayer
         _recruitButton.Name = "tame_recruit";
         _recruitButton.ToggleMode = false;
         _recruitButton.CustomMinimumSize = new Vector2(90, 0);
-        _recruitButton.TooltipText = "It joins your army as it is, back at full health.";
+        _recruitButton.TooltipText = "It joins your army as it is, at half its hit points. You keep only so many tamed beasts at once (tameMost in the faction data, 6 for the Orcs).";
         _recruitButton.Pressed += () => _control.TameSelected(TameChoice.Recruit);
         _tameRow.AddChild(_recruitButton);
         column.AddChild(_tameRow);

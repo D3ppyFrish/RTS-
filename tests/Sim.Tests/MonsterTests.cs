@@ -75,7 +75,7 @@ public class MonsterTests
 
     /// <summary>
     /// Orc spearmen clear a wolf lair. Each wolf they beat is theirs, waiting for their choice: one is
-    /// recruited and joins the army at full health, and one is ridden by the nearest spearman, who becomes
+    /// recruited and joins the army at half its hit points, and one is ridden by the nearest spearman, who becomes
     /// a wolf rider more than twice as fast. Clearing the lair gives the Orcs no goods.
     /// </summary>
     [Fact]
@@ -109,11 +109,11 @@ public class MonsterTests
         sim.Run(Tps);
         Assert.Equal(UnitOrder.Idle, sim.Units.Order[Index(sim, wolves[0])]);
 
-        // Recruited, it joins the army at full health and takes orders.
+        // Recruited, it joins the army at half its hit points and takes orders.
         sim.Schedule(sim.Tick, new TameCommand(Orcs, new[] { wolves[0] }, TameChoice.Recruit));
         sim.Step();
         Assert.False(Subdued(sim, wolves[0]));
-        Assert.Equal(60, Hp(sim, wolves[0]));
+        Assert.Equal(30, Hp(sim, wolves[0])); // half its hit points (RecruitHpPercent)
         sim.Schedule(sim.Tick, new MoveCommand(Orcs, new[] { wolves[0] }, 10, DenZ));
         sim.Step();
         Assert.Equal(UnitOrder.Move, sim.Units.Order[Index(sim, wolves[0])]);
@@ -371,6 +371,38 @@ public class MonsterTests
         Assert.Equal(1, sim.Combat.Losses(Orcs));
     }
 
+    /// <summary>
+    /// The Orcs keep at most 6 tamed beasts at once (<c>tameMost</c>, faction balance): with 6 wolves of theirs, the next wild
+    /// wolf they beat is killed, not tamed. A ridden wolf is gone, so it no longer counts, and the next one is tamed again.
+    /// </summary>
+    [Fact]
+    public void TheOrcsKeepAtMostSixTamedBeasts()
+    {
+        var sim = Flat();
+        int most = sim.Content.Faction("orcs").TameMost;
+        Assert.Equal(6, most);
+        var kept = Squad(sim, Orcs, "wolf", 10, 70, most - 1);
+        int beaten = BeatAWolf(sim, 40, 40, out _); // the sixth: still tamed
+        Assert.True(Subdued(sim, beaten));
+        Assert.Equal(most, sim.Monsters.Tamed(Orcs));
+
+        int wild = sim.SpawnUnit(Wild, "wolf", 60, 40);
+        int spearman = sim.SpawnUnit(Orcs, "spearman", 59, 40);
+        sim.Units.Hp[Index(sim, wild)] = 1;
+        sim.Schedule(sim.Tick, new AttackCommand(Orcs, new[] { spearman }, wild));
+        RunUntil(sim, () => !sim.Units.Exists(wild), 3 * Tps, "the spearman kills the seventh wolf");
+        Assert.Equal(most, sim.Monsters.Tamed(Orcs));
+
+        // One ridden: one fewer, so the next beaten wolf is theirs again.
+        sim.Schedule(sim.Tick, new TameCommand(Orcs, new[] { beaten }, TameChoice.Ride));
+        sim.Step();
+        Assert.Equal(most - 1, sim.Monsters.Tamed(Orcs));
+        int again = BeatAWolf(sim, 40, 60, out _);
+        Assert.True(Subdued(sim, again));
+        Assert.Equal(most, sim.Monsters.Tamed(Orcs));
+        Assert.All(kept, w => Assert.True(sim.Units.Exists(w)));
+    }
+
     /// <summary>Recruiting and riding many at once: each wolf takes the nearest spearman still on foot.</summary>
     [Fact]
     public void EachRiddenWolfTakesTheNearestSpearmanStillOnFoot()
@@ -392,7 +424,7 @@ public class MonsterTests
         Assert.Equal("wolf_rider", DefOf(sim, p).Id);
         Assert.Equal("wolf_rider", DefOf(sim, q).Id);
         Assert.False(Subdued(sim, c));
-        Assert.Equal(60, Hp(sim, c));
+        Assert.Equal(30, Hp(sim, c));
     }
 
     // --- Lairs in a match ----------------------------------------------------------------------------

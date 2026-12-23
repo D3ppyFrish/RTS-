@@ -1603,7 +1603,7 @@ public sealed partial class CombatSystem
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
             monsters.Beaten(d, u.Owner[killer]);
-            if (monsters.Tames(d, killer)) _tamed.Add((u.Id[d], u.Owner[killer]));
+            if (monsters.Tames(d, killer, PendingTamed(u.Owner[killer]))) _tamed.Add((u.Id[d], u.Owner[killer]));
             else _sim.Items.Felled(d);
         }
         for (int j = 0; j < u.Count; j++)
@@ -1628,6 +1628,15 @@ public sealed partial class CombatSystem
         if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
         return true;
+    }
+
+    /// <summary>How many monsters the player has beaten this tick, not yet its own (see <see cref="MonsterSystem.Tames"/>).</summary>
+    private int PendingTamed(int player)
+    {
+        int n = 0;
+        foreach (var (_, p) in _tamed)
+            if (p == player) n++;
+        return n;
     }
 
     /// <summary>Notes unit d's death at the hands of unit <paramref name="killer"/> (an index, or -1), for drawing (<see cref="Deaths"/>).</summary>

@@ -2437,8 +2437,13 @@ areas, and Orcs who beat a wolf keep it.
   with 1 hit point, now the Orc player's, and does nothing until they choose (`TameCommand`): **ride**
   it (the nearest spearman of theirs within 12 blocks climbs on and becomes a wolf rider, with speed 9
   instead of 4, keeping its share of hit points; the wolf is gone) or **recruit** it (it joins
-  the army as it is, back at full health). Beaten wolves count as a kill, take housing and eat; an
-  explicit attack order or a blast can still finish them.
+  the army as it is, at half its hit points, healing the rest as any unit does: `MonsterSystem.RecruitHpPercent`).
+  Beaten wolves count as a kill, take housing and eat; an explicit attack order or a blast can still finish them.
+- **At most six beasts** (`tameMost` in `data/factions.json`, `MonsterSystem.Tamed`; tests in `MonsterTests`): an Orc
+  player keeps at most 6 tamed beasts at once, recruited or beaten and waiting (ridden ones are gone and do not count).
+  A monster an Orc unit beats while they have 6 is killed, as anyone else would kill it. Both this and the half hit points
+  are faction balance: Hard Orcs that tamed every hatching hornet, growing stalker pack and gnoll raider won 80% of
+  their matches against the other factions (`scripts/ai-pairs.sh`).
 - **Data**: a monster is a unit with the `monster` role and a `lair` (pack size, guard and leash
   radius, reward); `ride` says which unit rides it and what that unit becomes (the wolf rider is an
   Orc unit that is not trained). A faction with `tamesMonsters` beats monsters instead of killing them.
@@ -2890,8 +2895,8 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   **elf archers** instead of archers, and **druids** instead of mages and healers. Riders, sappers, workers and the
   rest are everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **glade warden** (line infantry, 80 hit points, 9 slashing damage a second, speed 4.5, armoured like a
-    spearman) is quicker and harder-hitting than a spearman, and dearer (45 food, 30 wood).
-  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 35 food and 40 wood) shoots **12 blocks**, a third further than an
+    spearman) is quicker and harder-hitting than a spearman, and dearer (40 food, 25 wood).
+  - The **elf archer** (ranged, 45 hit points, 6 damage every 1.2 seconds, 30 food and 35 wood) shoots **12 blocks**, a third further than an
     archer, and sees 13; she wears no armour. Needs Archery, like the archer.
   - The **druid** (caster, 40 hit points) heals the most hurt ally within 7 blocks by 6 every 2 seconds and stems its
     bleeding, shoots thorny bolts (5 damage at 7 blocks) and casts Grow Forest (see [Terrain magic](#terrain-magic)),
@@ -3156,7 +3161,7 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   those they replace, so four scale guards where the others have two spearmen and two riders.
   - The **scale guard** (line infantry, 85 hit points, speed 4, 9 slashing damage every 1.1 seconds, thick scales on
     head and torso) is a little sturdier and dearer than a spearman (45 food, 20 wood).
-  - The **blowpiper** (ranged, 40 hit points, 4 damage a second at 8 blocks) shoots a block shorter than an archer and
+  - The **blowpiper** (ranged, 40 hit points, 5 damage a second at 8 blocks) shoots a block shorter than an archer and
     lighter but more often, and every dart is venomed: 1 more a second for 6 seconds (`poison`). 30 food and 30 wood;
     needs Archery.
   - The **marsh shaman** (caster, 45 hit points) spits swamp bile (8 crushing damage at 8 blocks, splashing) and casts
@@ -3591,11 +3596,11 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
   riders, **wisps** instead of archers and **enchanters** instead of mages. Sappers, healers, workers and the rest are
   everyone's. They start with as many units as anyone, their own in place of those they replace.
   - The **sprite** (line infantry, 60 hit points, speed 6, 6 piercing damage every 0.8 seconds) is a little winged fey
-    with a thorn for a spear: cheap (25 food and 10 wood), trained in 8 seconds and quick on its feet, but no match for
+    with a thorn for a spear: cheap (30 food and 15 wood), trained in 8 seconds and quick on its feet, but no match for
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 25 food and 5 mana; it needs no Archery.
+    witchfire a block further than an archer shoots. 35 food and 5 mana; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
     knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 40 food, 10 wood
     and 20 mana; needs Basic magic.

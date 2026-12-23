@@ -187,7 +187,8 @@ public sealed partial class AiPlayer
             if (!_leaving.Contains(id)) _leaving.Add(id);
         var (rx, rz) = RallyAt(sim, hall, null);
         issue(new MoveCommand(Player, ids, rx, rz));
+        // An army's list can still hold a member killed this tick (a Hard Dwarves match against the Settlers crashed here).
         foreach (int id in members)
-            if (Hurt(sim, u.IndexOf(id), HealedPercent) && !_mending.Contains(id)) _mending.Add(id);
+            if (u.IndexOf(id) is int i and >= 0 && Hurt(sim, i, HealedPercent) && !_mending.Contains(id)) _mending.Add(id);
     }
 }

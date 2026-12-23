@@ -888,7 +888,7 @@ public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {
-    /// <summary>It joins the player's army as it is, back at full health.</summary>
+    /// <summary>It joins the player's army as it is, at half its hit points (see <see cref="Units.MonsterSystem.RecruitHpPercent"/>).</summary>
     Recruit,
     /// <summary>The nearest of the player's units that can ride it climbs on and becomes its rider; the monster is gone.</summary>
     Ride,
