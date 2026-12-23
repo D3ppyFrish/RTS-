@@ -80,6 +80,8 @@ public sealed class Simulation
     public SurvivalSystem Waves { get; }
     /// <summary>Story missions: the stages, forces and story of the mission played, with <see cref="Mission"/> set.</summary>
     public CampaignSystem Campaign { get; }
+    /// <summary>A conquest battle: the honour guard and boons given at the start, with <see cref="ConquestBattle"/> set.</summary>
+    public ConquestSystem Conquest { get; }
     /// <summary>City-states' towns: their totems and holders, guards, tribute, caravan trade and mercenaries.</summary>
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
@@ -171,6 +173,7 @@ public sealed class Simulation
         Landings = new LandfallSystem(this);
         Waves = new SurvivalSystem(this);
         Campaign = new CampaignSystem(this);
+        Conquest = new ConquestSystem(this);
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
@@ -321,6 +324,23 @@ public sealed class Simulation
             DayNight = value.DayNight;
             Landfall = value.Landfall;
             Awakening = value.Awakening;
+        }
+    }
+
+    /// <summary>
+    /// The conquest battle played (see <see cref="ConquestSystem"/>, <see cref="ConquestRun"/>), or null (the usual match).
+    /// Set before the first tick, with <see cref="ConquestSystem.Player"/> playing the conquest's faction; the rest of the
+    /// match (rivals, fog, night, the Awakening, world events, the ancient sites) is set up as the region says by whoever
+    /// starts the match. Not in Survival or a story mission.
+    /// </summary>
+    public ConquestBattle? ConquestBattle
+    {
+        get => Conquest.Battle;
+        set
+        {
+            if (value != Conquest.Battle && Tick != 0) throw new InvalidOperationException("The conquest battle is set before the first tick");
+            if (value != null && (_survival >= 0 || _mission != null)) throw new InvalidOperationException("A conquest battle is not played in Survival or a story mission");
+            Conquest.Battle = value;
         }
     }
 
@@ -654,6 +674,7 @@ public sealed class Simulation
         Happenings.Step();
         Waves.Step();
         Campaign.Step();
+        Conquest.Step();
         Lap(8);
         Boats.Step();
         Landings.Step();
@@ -727,6 +748,7 @@ public sealed class Simulation
         ^ (_awakening || Omens.Past.Count > 0 ? Omens.ComputeHash() * 0x5DEECE66DUL : 0)
         ^ (_survival >= 0 ? 0x510E527FADE682D1UL ^ (ulong)_survival * 0x9B05688C2B3E6C1FUL ^ Waves.ComputeHash() * 0x1F83D9ABFB41BD6BUL : 0)
         ^ (_mission != null ? 0x3C6EF372FE94F82AUL ^ Campaign.ComputeHash() * 0xA54FF53A5F1D36F1UL : 0)
+        ^ (Conquest.Battle != null ? 0x1F83D9ABFB41BD6BUL ^ Conquest.ComputeHash() * 0x5BE0CD19137E2179UL : 0)
         ^ (_landfall ? 0x6A09E667F3BCC909UL ^ Landings.ComputeHash() * 0xBB67AE8584CAA73BUL : 0)
         ^ (_worldEvents || Happenings.Past.Count > 0 ? 0x3E7E4751D0A1B2C5UL ^ Happenings.ComputeHash() * 0x9E3779B97F4A7C51UL : 0)
         ^ (Armies.All.Count > 0 ? Armies.ComputeHash() * 0x9E3779B97F4A7C13UL : 0)

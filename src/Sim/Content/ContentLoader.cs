@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "conquest.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -173,6 +173,8 @@ public static class ContentLoader
                 ReadFile("heroskills.json", "hero skill", ReadHeroSkill);
                 ReadFile("leaders.json", "leader", ReadLeader);
                 ReadFile("missions.json", "mission", ReadMission);
+                ReadFile("boons.json", "boon", ReadBoon);
+                ReadFile("conquest.json", "region", ReadRegion);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -180,6 +182,7 @@ public static class ContentLoader
                 CheckUpgrades();
                 CheckRequired();
                 CheckHeroSkills();
+                CheckConquest();
                 if (_errors.Count > 0) throw new ContentException(_errors);
                 Finish();
                 return _db;
@@ -2004,6 +2007,152 @@ public static class ContentLoader
                 Description = o.Str("description", false) ?? "",
                 Lines = lines,
             });
+        }
+
+        // --- The conquest (data/boons.json, data/conquest.json, see Conquest.ConquestRun) ---------
+
+        private void ReadBoon(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "goods", "units", "valor", "banners", "once");
+            if (id == null) return;
+            if (_db.Boon(id) != null)
+            {
+                o.Error("another boon already has this id");
+                return;
+            }
+            var def = new BoonDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Goods = o.Cost("goods"),
+                Valor = o.Int("valor", 0, CombatSystem.MaxValor, 0),
+                Banners = o.Int("banners", 0, 5, 0),
+                Once = o.Bool("once"),
+            };
+            var given = UnitCounts(o, "units", 12);
+            if (def.Goods.Length == 0 && given.Count == 0 && def.Banners == 0) o.Error("gives nothing: it needs \"goods\", \"units\" or \"banners\"");
+            if (def.Valor > 0 && given.Count == 0) o.Error("\"valor\" is for the \"units\" it gives");
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"units\" names \"{unit}\", which is not a unit of the player's");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
+            });
+        }
+
+        private void ReadRegion(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "description", "twist", "x", "y", "links", "start", "final", "rivals", "fog", "dayNight", "awakening", "worldEvents", "dominion", "rivalGoods");
+            if (id == null) return;
+            if (_db.Region(id) != null)
+            {
+                o.Error("another region already has this id");
+                return;
+            }
+            var def = new ConquestRegionDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Description = o.Str("description", false) ?? "",
+                Twist = o.Str("twist", false) ?? "",
+                X = o.Int("x", 0, 100, 50, required: true),
+                Y = o.Int("y", 0, 100, 50, required: true),
+                Start = o.Bool("start"),
+                Final = o.Bool("final"),
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Awakening = o.Bool("awakening"),
+                WorldEvents = o.Bool("worldEvents"),
+                Dominion = o.Bool("dominion"),
+                RivalGoods = o.Cost("rivalGoods"),
+            };
+            if (def.Start && def.Final) o.Error("is both \"start\" and \"final\": the last region is fought for after others");
+            var rivals = new List<ConquestRivalDef>();
+            if (!o.E.TryGetProperty("rivals", out var rv) || rv.ValueKind != JsonValueKind.Array || rv.GetArrayLength() == 0)
+                o.Error("needs \"rivals\": [ { \"faction\": ..., \"level\": ... }, ... ]");
+            else if (rv.GetArrayLength() > RegionGenerator.MaxStarts - 1)
+                o.Error($"has {rv.GetArrayLength()} rivals; a map has starts for at most {RegionGenerator.MaxStarts - 1} besides the player's");
+            else
+            {
+                int n = 0;
+                foreach (var e in rv.EnumerateArray())
+                {
+                    n++;
+                    if (e.ValueKind != JsonValueKind.Object)
+                    {
+                        o.Error($"rival {n} should be an object");
+                        continue;
+                    }
+                    var r = new Obj(_errors, o.File, "rival", $"{o.Where} rival {n}", e);
+                    r.Keys("faction", "level", "leader");
+                    var rival = new ConquestRivalDef { Level = r.Enum("level", AI.AiLevel.Normal, required: false) };
+                    var faction = r.Str("faction", true);
+                    if (faction != null)
+                    {
+                        if (_db.TryGetFaction(faction, out var f)) rival.Faction = f;
+                        else r.Error($"\"faction\" is \"{faction}\", which is not in factions.json");
+                    }
+                    var leader = r.Str("leader", false);
+                    if (leader != null)
+                    {
+                        if (_db.Leader(leader) is { } l) rival.Leader = l;
+                        else r.Error($"\"leader\" is \"{leader}\", which is not in leaders.json");
+                    }
+                    if (rival.Faction != null) rivals.Add(rival);
+                }
+            }
+            def.Rivals = rivals;
+            var links = o.Ids("links");
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<ConquestRegionDef>();
+                foreach (var l in links)
+                {
+                    if (_db.Region(l) is not { } r) o.Error($"\"links\" names \"{l}\", which is not a region");
+                    else if (r == def) o.Error("\"links\" names the region itself");
+                    else if (!list.Contains(r)) list.Add(r);
+                }
+                def.Links = list;
+            });
+        }
+
+        private void CheckConquest()
+        {
+            var regions = _db.Regions;
+            if (regions.Count == 0) return;
+            int starts = 0, finals = 0;
+            foreach (var r in regions)
+            {
+                if (r.Start) starts++;
+                if (r.Final) finals++;
+            }
+            if (starts == 0) _errors.Add("conquest.json: no region is a \"start\": nothing could be attacked first");
+            if (finals != 1) _errors.Add($"conquest.json: {finals} regions are \"final\"; the conquest needs one, the last to take");
+            // Every region reached from the starts by its borders.
+            var reached = new bool[regions.Count];
+            var queue = new Queue<ConquestRegionDef>();
+            foreach (var r in regions)
+                if (r.Start) { reached[r.Index] = true; queue.Enqueue(r); }
+            while (queue.Count > 0)
+            {
+                var r = queue.Dequeue();
+                foreach (var other in regions)
+                    if (!reached[other.Index] && r.Borders(other)) { reached[other.Index] = true; queue.Enqueue(other); }
+            }
+            foreach (var r in regions)
+                if (!reached[r.Index]) _errors.Add($"conquest.json: region '{r.Id}' cannot be reached from a start region by its links");
+            if (_db.Boons.Count < ConquestRun.Offered) _errors.Add($"boons.json: the conquest offers {ConquestRun.Offered} boons at a time and there are {_db.Boons.Count}");
         }
 
         // --- Story missions (data/missions.json, see World.CampaignSystem) ------------------------
@@ -4367,6 +4516,22 @@ public static class ContentLoader
                         foreach (var (u, n) in f.Units) { h.Add(u.Index); h.Add(n); }
                     }
                 }
+            }
+            h.Add(db.Boons.Count);
+            foreach (var b in db.Boons)
+            {
+                h.Add(b.Id); h.Add(b.Goods); h.Add(b.Valor); h.Add(b.Banners); h.Add(b.Once ? 1 : 0);
+                foreach (var (u, n) in b.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Regions.Count);
+            foreach (var r in db.Regions)
+            {
+                h.Add(r.Id);
+                h.Add(r.Start ? 1 : 0); h.Add(r.Final ? 1 : 0);
+                h.Add(r.Fog ? 1 : 0); h.Add(r.DayNight ? 1 : 0); h.Add(r.Awakening ? 1 : 0); h.Add(r.WorldEvents ? 1 : 0); h.Add(r.Dominion ? 1 : 0);
+                h.Add(r.RivalGoods);
+                foreach (var l in r.Links) h.Add(l.Index);
+                foreach (var v in r.Rivals) { h.Add(v.Faction.Index); h.Add((int)v.Level); h.Add(v.Leader?.Index ?? -1); }
             }
             h.Add(db.HeroSkills.Count);
             foreach (var k in db.HeroSkills)

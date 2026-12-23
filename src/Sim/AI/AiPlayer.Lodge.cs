@@ -40,6 +40,10 @@ public sealed partial class AiPlayer
 
     // Its hunters, by id.
     private readonly List<int> _hunters = new();
+    // When it last let its hunters go (see HuntersNoteTicks).
+    private long _huntersLetGo = long.MinValue / 2;
+    /// <summary>It notes letting its hunters go no more than once in this many ticks.</summary>
+    private const int HuntersNoteTicks = 5 * 60 * Tps;
 
     /// <summary>The workers it keeps at its hunter's lodge, by id.</summary>
     public IReadOnlyList<int> Hunters => _hunters;
@@ -99,7 +103,12 @@ public sealed partial class AiPlayer
         {
             if (_hunters.Count > 0)
             {
-                Note(sim, "lets its hunters go, no deer to spare");
+                // Said once in a while: the herd grows back a deer at a time and goes again, over and over.
+                if (sim.Tick - _huntersLetGo >= HuntersNoteTicks)
+                {
+                    Note(sim, "lets its hunters go, no deer to spare");
+                    _huntersLetGo = sim.Tick;
+                }
                 issue(new StopCommand(Player, _hunters.ToArray()));
                 issue(new AutomateCommand(Player, _hunters.ToArray(), true));
                 _hunters.Clear();

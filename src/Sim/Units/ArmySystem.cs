@@ -798,6 +798,13 @@ public sealed partial class ArmySystem
             case ArmyGoal.AttackTown:
             {
                 var target = PickTarget(a);
+                if (target == null && !_sim.Vision.Sees(a.Owner, a.X, a.Z))
+                {
+                    // A town it has not seen yet (or not since it was last there): on to it, to find what to attack. (Turning
+                    // to hold the place at once left a general's attack on an unscouted town standing idle by it.)
+                    March(a, body, a.X, a.Z, a.X + a.X - a.PosX, a.Z + a.Z - a.PosZ);
+                    break;
+                }
                 if (target == null)
                 {
                     // Nothing of the enemy's left there: the army holds the place it took.

@@ -69,7 +69,7 @@ public class SkinchangerTests
     public void AGuiseNeedsARaid()
     {
         var files = ContentTests.Files();
-        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 1500, \"every\": 360, \"party\": 1, \"range\": 220, \"carry\": 30, \"give\": 420 },", "");
+        files["units.json"] = files["units.json"].Replace("\"raid\": { \"first\": 1800, \"every\": 360, \"party\": 1, \"range\": 220, \"carry\": 30, \"give\": 420 },", "");
         var e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
         Assert.Contains(e.Errors, m => m.Contains("a lair that goes in \"guise\" needs a \"raid\""));
     }

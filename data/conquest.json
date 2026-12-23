@@ -1,0 +1,65 @@
+// The conquest map (see "Conquest" in docs/rules.md, World/ConquestRun.cs): the regions taken one battle at a time from
+// the start screen's Conquest button. Each is a match against its "rivals" (a computer player each at the map's other
+// starts, with its "level" and "leader", left to chance with none), on its own land (made from the run's seed and the
+// region, the same each time it is fought), with its twist: "fog", "dayNight", "awakening", "worldEvents", "dominion"
+// (holding most of the ancient sites wins), and "rivalGoods" the rivals start with besides. A "start" region can be
+// attacked first; any other once a region it "links" to (either way) is taken. Taking the "final" one wins the conquest.
+// "x" and "y" place it on the map, in percent; "twist" says in a few words what is different there.
+[
+  {
+    "id": "border_marches", "name": "The Border Marches", "x": 13, "y": 54, "start": true,
+    "description": "Open downs and old boundary stones. Vessa Quickbrand's raiders hold the marches with more nerve than numbers: a fair first fight.",
+    "twist": "A straight fight against an easy raider",
+    "links": ["mistfen", "ironcrag"],
+    "rivals": [ { "faction": "orcs", "level": "easy", "leader": "vessa" } ]
+  },
+  {
+    "id": "mistfen", "name": "Mistfen", "x": 33, "y": 79,
+    "description": "A drowned country of reeds and pools where the brood waits under the water. You will not see them coming, and the nights are long.",
+    "twist": "Fog of war, day and night",
+    "fog": true, "dayNight": true,
+    "links": ["border_marches", "old_crown", "heartscar_hollow"],
+    "rivals": [ { "faction": "reptilians", "level": "normal", "leader": "selvarrow" } ]
+  },
+  {
+    "id": "ironcrag", "name": "Ironcrag Pass", "x": 33, "y": 27,
+    "description": "Talia Greywall's clan has walled the pass and filled the vaults. Bring siege, or bring patience.",
+    "twist": "A walled, well-stocked foe",
+    "links": ["border_marches", "old_crown", "burning_steppe"],
+    "rivals": [ { "faction": "dwarves", "level": "normal", "leader": "talia" } ],
+    "rivalGoods": { "stone": 300, "wood": 200 }
+  },
+  {
+    "id": "old_crown", "name": "The Old Crown Lands", "x": 53, "y": 52,
+    "description": "The heart of the fallen kingdom, strewn with its ruins. Whoever holds the ancient sites holds the land; the elves mean it to be them.",
+    "twist": "Hold the ancient sites to win",
+    "dominion": true, "worldEvents": true,
+    "links": ["mistfen", "ironcrag", "ashen_throne"],
+    "rivals": [ { "faction": "elves", "level": "normal", "leader": "ilsabet" } ]
+  },
+  {
+    "id": "heartscar_hollow", "name": "Heartscar Hollow", "x": 60, "y": 84,
+    "description": "Something old beats under this valley, and the hive has dug down to it. Fight fast, before the dark power wakes.",
+    "twist": "The Awakening: the dark power stirs",
+    "awakening": true, "dayNight": true,
+    "links": ["mistfen", "ashen_throne"],
+    "rivals": [ { "faction": "deepfolk", "level": "normal", "leader": "maudrin" } ]
+  },
+  {
+    "id": "burning_steppe", "name": "The Burning Steppe", "x": 66, "y": 22,
+    "description": "Two warbands share the grass and hate each other almost as much as they will hate you. Let them bleed each other first.",
+    "twist": "Two rivals, each against all",
+    "worldEvents": true,
+    "links": ["ironcrag", "ashen_throne"],
+    "rivals": [ { "faction": "kage", "level": "normal", "leader": "bram" }, { "faction": "fey", "level": "easy" } ]
+  },
+  {
+    "id": "ashen_throne", "name": "The Ashen Throne", "x": 87, "y": 55, "final": true,
+    "description": "Korrak Ashmane's seat, ringed with ash and iron. He has been waiting for you, and he plays to win.",
+    "twist": "The last battle: a hard rival, dug in",
+    "fog": true, "dayNight": true,
+    "links": ["old_crown", "heartscar_hollow", "burning_steppe"],
+    "rivals": [ { "faction": "orcs", "level": "hard", "leader": "korrak" } ],
+    "rivalGoods": { "food": 200, "wood": 200, "gold": 150 }
+  }
+]

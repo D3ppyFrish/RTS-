@@ -23,8 +23,31 @@ namespace Rts.Game;
 public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog, AiLevel Level = AiLevel.Normal, bool DayNight = false,
     bool TestMode = false, bool Dominion = false, bool Awakening = false, IReadOnlyList<string?>? Factions = null, int Size = 0,
     bool Automation = false, int Players = 2, IReadOnlyList<AiLevel>? Levels = null, string? Map = null, bool Tutorial = false, bool Landfall = false,
-    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null, bool WorldEvents = false)
+    bool Survival = false, IReadOnlyList<string?>? Leaders = null, string? Mission = null, bool WorldEvents = false,
+    string? Conquest = null)
 {
+    /// <summary>
+    /// The match for a conquest battle (see <see cref="Rts.Sim.World.ConquestRun"/>, <see cref="ConquestPanel"/>): you are
+    /// player 0, the west, playing the conquest's faction against the region's rivals at their levels with their leaders,
+    /// on the region's own land (<see cref="Rts.Sim.World.ConquestRun.BattleSeed"/>) with its twists; <see cref="Conquest"/>
+    /// is the battle written as one word (<see cref="Rts.Sim.World.ConquestBattle.Encode"/>).
+    /// </summary>
+    public static MatchSetup ForConquest(Rts.Sim.World.ConquestRun run, Rts.Sim.Content.ConquestRegionDef r)
+    {
+        var factions = new List<string?> { run.Faction.Id };
+        var levels = new List<AiLevel> { AiLevel.Normal };
+        var leaders = new List<string?> { "" };
+        foreach (var rival in r.Rivals)
+        {
+            factions.Add(rival.Faction.Id);
+            levels.Add(rival.Level);
+            leaders.Add(rival.Leader?.Id);
+        }
+        return new MatchSetup(run.BattleSeed(r), 0, Computer: true, r.Fog, r.Rivals[0].Level, r.DayNight, Dominion: r.Dominion,
+            Awakening: r.Awakening, Factions: factions, Players: 1 + r.Rivals.Count, Levels: levels, Leaders: leaders,
+            WorldEvents: r.WorldEvents, Conquest: run.Battle(r).Encode());
+    }
+
     /// <summary>
     /// The match for a story mission (see <see cref="Rts.Sim.World.CampaignSystem"/>): you are player 0, the west, playing the
     /// mission's faction, its computer rival (if any) in the east at its level with its leader, and its own fog of war, day and
@@ -530,6 +553,17 @@ public partial class StartScreen : CanvasLayer
         Hud.Frame(campaign, Hud.PlainColour);
         campaign.Pressed += () => CampaignPanel.Toggle(this, _content.Missions, m => StartPressed?.Invoke(MatchSetup.ForMission(m, CurrentSetup().Seed)));
         startRow.AddChild(campaign);
+        // The conquest: a map of regions taken one battle at a time, rewards and veterans carried from one to the next.
+        var conquest = Hud.MakeButton("Conquest");
+        conquest.Name = "start_conquest";
+        conquest.ToggleMode = false;
+        conquest.AddThemeFontSizeOverride("font_size", 18);
+        conquest.CustomMinimumSize = new Vector2(150, 52);
+        conquest.TooltipText = "Conquer the Sundered Realm one region at a time: every region its own land, rival and twist. " +
+                               "Each region taken gives a lasting reward of your choice, and your heroes and best veterans march on to the next battle.";
+        Hud.Frame(conquest, Hud.PlainColour);
+        conquest.Pressed += () => ConquestPanel.Toggle(this, _content, chosen => StartPressed?.Invoke(chosen));
+        startRow.AddChild(conquest);
 
         // Multiplayer (issue #382): host these choices for others to join, or join someone else's match.
         var net = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -594,6 +628,12 @@ public partial class StartScreen : CanvasLayer
         ShowRivals();
         Relayout();
         GetViewport().SizeChanged += Relayout;
+        // Back from a conquest battle: straight to the conquest map.
+        if (ConquestPanel.ReopenOnMenu)
+        {
+            ConquestPanel.ReopenOnMenu = false;
+            Callable.From(() => ConquestPanel.Toggle(this, _content, chosen => StartPressed?.Invoke(chosen))).CallDeferred();
+        }
     }
 
     public override void _ExitTree()
@@ -732,7 +772,7 @@ public partial class StartScreen : CanvasLayer
         $"player={_player} faction={_mine.Id} rival={_rivals[0].Faction.Id} rivals={_rivals.Count} sides={Sides()} seed={(_seed.Text.Length > 0 ? _seed.Text : "random")} size={SelectedSize} computer={(_computer.ButtonPressed ? 1 : 0)} " +
         $"level={_rivals[0].Level.ToString().ToLowerInvariant()} leader={_rivals[0].Leader} leaders={_content.Leaders.Count} fog={(_fog.ButtonPressed ? 1 : 0)} test={(_test.ButtonPressed ? 1 : 0)} dominion={(_dominion.ButtonPressed ? 1 : 0)} awakening={(_awakening.ButtonPressed ? 1 : 0)} landfall={(_landfall.ButtonPressed ? 1 : 0)} events={(_worldEvents.ButtonPressed ? 1 : 0)} survival={(_survival.ButtonPressed ? 1 : 0)} automation={(_automation.ButtonPressed ? 1 : 0)} " +
         $"cards_fit={(CardsFit() ? 1 : 0)} map={SelectedMap?.Name ?? "generated"} achievements={AchievementBook.Count(_content.Achievements)}/{_content.Achievements.Count} " +
-        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {EncyclopediaPanel.Describe()}";
+        $"achievements_open={(AchievementsPanel.IsOpen ? 1 : 0)} {CampaignPanel.Describe(_content.Missions)} {ConquestPanel.Describe(_content)} {EncyclopediaPanel.Describe()}";
 
     /// <summary>Whether every faction card is inside the window's width and every description inside its card.</summary>
     private bool CardsFit()

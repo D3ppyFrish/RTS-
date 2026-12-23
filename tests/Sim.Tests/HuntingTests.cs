@@ -115,6 +115,22 @@ public class HuntingTests
     }
 
     [Fact]
+    public void AutomaticWorkersAreNotSentToALodgeWithNoGameToSpare()
+    {
+        // With nothing to hunt in reach, an automatic worker looking for food gathers it some other way rather than
+        // stand at the lodge (and a computer player letting its hunters go did not see them sent straight back).
+        var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128));
+        sim.Economy.PlaceFinished(Settlers, sim.Content.Building("town_hall"), 8, 8);
+        var lodge = sim.Economy.PlaceFinished(Settlers, sim.Content.Building("hunting_lodge"), 24, 24)!;
+        sim.Monsters.Place(sim.Content.Unit("deer"), 110, 110);
+        Assert.True(sim.Economy.GameInReach(lodge) <= EconomySystem.HerdKeep);
+        var w = Enumerable.Range(0, 4).Select(k => sim.SpawnUnit(Settlers, "worker", 20 + k, 22)).ToArray();
+        sim.Schedule(sim.Tick, new AutomateCommand(Settlers, w, true));
+        sim.Run(20 * Tps);
+        Assert.All(w, id => Assert.NotEqual(UnitJob.Quarry, sim.Units.Job[sim.Units.IndexOf(id)]));
+    }
+
+    [Fact]
     public void DeerNeverFightAndNobodyGoesAfterThemOnTheirOwn()
     {
         var sim = TestWorlds.Sim(TestWorlds.Flat(64, 16, 64));

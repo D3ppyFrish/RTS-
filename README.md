@@ -42,6 +42,7 @@ scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's g
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
+scripts/ui-conquest-screenshots.sh   # scripted conquest: the faction pick, the map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-events-screenshots.sh      # scripted world events (--event=ID): a great starfall and its crater, a travelling fair traded at, a blood moon, a great herd of elk

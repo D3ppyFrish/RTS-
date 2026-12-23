@@ -233,6 +233,23 @@ public class GeneralTests
     }
 
     [Fact]
+    public void AnArmySentToAttackATownItHasNotSeenGoesThereAndAttacksRatherThanHoldingAtOnce()
+    {
+        // With fog of war, an attack on a town not scouted yet: nothing of the enemy's is seen there when the order is
+        // given, which once made the army hold the place at once and stand idle by the town when it got there.
+        var sim = World(out _);
+        sim.Fog = true;
+        var theirs = sim.Economy.PlaceFinished(1, sim.Content.Building("town_hall"), 120, 120)!;
+        var (tx, tz) = Mid(theirs);
+        var a = Form(sim, 8, 30, 30);
+        Assert.False(sim.Vision.Sees(0, tx, tz));
+        sim.Schedule(sim.Tick, new ArmyGoalCommand(0, a.Id, ArmyGoal.AttackTown, tx, tz));
+        sim.Run(5 * Tps);
+        Assert.Equal(ArmyGoal.AttackTown, a.Goal);
+        RunUntil(sim, () => sim.Buildings.Get(theirs.Id) is not { } h || h.Health < h.MaxHealth, 120 * Tps, "the town hall hit");
+    }
+
+    [Fact]
     public void TakingATownTheyWaitForReinforcementsWhileItsDefenceIsTooStrong()
     {
         var sim = World(out _);

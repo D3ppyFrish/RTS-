@@ -112,9 +112,18 @@ public sealed partial class AiPlayer
             // A hero relic is worth a longer walk out of the wave: only a hero can take it up (see "Hero relics").
             long reach = item.Relic is { Hero: true } ? 2L * ItemWaveReach : ItemWaveReach;
             if (wave && (d > reach * reach || u.Target[i] != 0 || u.TargetBuilding[i] != 0)) return;
+            d = d * BearerWeight(sim.Content.Units[u.Def[i]]) / 4;
             if (d < bestD || (d == bestD && id < runner)) (bestD, best, runner, fromWave) = (d, item, id, wave);
         }
     }
+
+    /// <summary>
+    /// How much nearer (in quarters of the distance squared) a unit must be to be sent for a relic over another: a hero
+    /// at a quarter (it keeps the relic longest and fights with it most), a soldier of the line, a rider or a caster as
+    /// it is, a sapper, a siege engine or a flyer at four times (a sapper bearing the Storm pinion helps no one).
+    /// </summary>
+    private static long BearerWeight(UnitDef def) =>
+        def.Hero ? 1 : def.Role is UnitRole.Sapper or UnitRole.Siege or UnitRole.Flyer or UnitRole.Worker ? 16 : 4;
 
     // The name of the item its unit is out on (kept for the note once the item is gone).
     private string _itemName = "";

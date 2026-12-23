@@ -62,6 +62,8 @@ public sealed class WorldEvent
     public IReadOnlyList<int> Herd => HerdIds;
     internal readonly List<int> HerdIds = new();
     internal readonly List<int> HerdStage = new(), HerdHp = new();
+    /// <summary>A migration: true once every beast of the herd on the land is past the middle, on its way out.</summary>
+    public bool HerdPastMiddle => HerdStage.TrueForAll(s => s >= 1);
     internal readonly List<long> HerdAngry = new();
     /// <summary>A starfall: the lode's blocks (where they were put), nearest the middle first.</summary>
     public IReadOnlyList<(int X, int Y, int Z, BlockType Block)> Lode => LodeBlocks;

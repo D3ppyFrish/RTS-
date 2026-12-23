@@ -148,8 +148,18 @@ public sealed partial class ArmySystem
     public const int LookSeconds = 2;
     /// <summary>How far from one of the player's town halls (columns) an enemy force counts as in their lands.</summary>
     public const int BorderReach = 56;
-    /// <summary>How far short of the town (columns) the armies gather before an attack.</summary>
-    public const int StageBack = 36;
+    /// <summary>
+    /// How far short of the town (columns) the armies gather before an attack: out of reach of its towers and of the
+    /// defenders that turn out round it (at 36 they were picked off while still gathering).
+    /// </summary>
+    public const int StageBack = 56;
+    /// <summary>
+    /// How far short of the town (columns) they gather while they have less than half the strength the attack takes:
+    /// waiting for reinforcements, not standing at the enemy's door.
+    /// </summary>
+    public const int WeakStageBack = 110;
+    /// <summary>Striking without every army in place, those in place must be at least this share (percent) of them all.</summary>
+    public const int InPlacePercent = 60;
     /// <summary>An army counts as at the gathering place once its main body is within this many columns of it.</summary>
     public const int StagedRadius = 14;
     /// <summary>How long (seconds) after the first army gets to the gathering place the rest are waited for at most.</summary>
@@ -769,7 +779,8 @@ public sealed partial class ArmySystem
                 g.GatherFrom = 0;
                 BreakHost(g);
                 g.Approach = g.Tries % 2 == 1 ? WarApproach.OtherSide : WarApproach.WearDownFirst;
-                (g.StageX, g.StageZ) = Stage(g, halls, tx, tz);
+                long again = g.Defence * (g.Approach == WarApproach.WearDownFirst ? PatientPercent : AttackPercent) / 100;
+                (g.StageX, g.StageZ) = Stage(g, halls, tx, tz, ours * 2 < again ? WeakStageBack : StageBack);
                 foreach (var a in strikers)
                 {
                     Order(a, ArmyGoal.Hold, g.StageX, g.StageZ, force: true);
@@ -779,6 +790,10 @@ public sealed partial class ArmySystem
                 return;
             }
             if (!g.Striking) return;
+            // An attacker that took its spot and found the town's buildings beyond it goes back in at what is left.
+            if (heart != null)
+                foreach (var a in attackers)
+                    if (a.Goal != ArmyGoal.AttackTown && a.State == ArmyState.Advancing) Strike(g, a, tx, tz);
             // Reinforcements join the attack as they come.
             var joining = strikers.FindAll(a => a.Task != GeneralTask.Strike && a.State == ArmyState.Advancing);
             foreach (var a in joining) Strike(g, a, tx, tz);
@@ -787,7 +802,7 @@ public sealed partial class ArmySystem
         }
 
         long need = g.Defence * (g.Approach == WarApproach.WearDownFirst ? PatientPercent : AttackPercent) / 100;
-        (g.StageX, g.StageZ) = Stage(g, halls, tx, tz);
+        (g.StageX, g.StageZ) = Stage(g, halls, tx, tz, ours * 2 < need ? WeakStageBack : StageBack);
         if (g.Approach == WarApproach.WearDownFirst && ours < need && g.TownOwner >= 0)
         {
             // Wearing the town down first: raiding round it until strong enough.
@@ -820,7 +835,9 @@ public sealed partial class ArmySystem
         if (inPlace == 0) g.GatherFrom = 0;
         bool allIn = inPlace == strikers.Count && strikers.Count > 0;
         bool waited = g.GatherFrom > 0 && tick - g.GatherFrom >= (long)GatherSeconds * Tps;
-        if (ours >= need && (allIn || waited && placed >= need) && strikers.Count > 0)
+        // Not all in after waiting: those in place go only if they are most of the strength (one army in place does not
+        // strike alone while the rest are still on the road) and enough for the defence.
+        if (ours >= need && (allIn || waited && placed >= need && placed * 100 >= ours * InPlacePercent) && strikers.Count > 0)
         {
             // Strong enough, and in place: they strike together, as one host.
             var go = strikers.FindAll(a => a.State == ArmyState.Advancing && (allIn || !Far(a.PosX, a.PosZ, a.StandX, a.StandZ, StagedRadius)));
@@ -858,12 +875,12 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>
-    /// Where the armies gather for the town at (tx, tz): <see cref="StageBack"/> columns short of it, toward our town nearest
-    /// it; for an attack from another side, a quarter turn round the town (one way, then the other, try by try).
+    /// Where the armies gather for the town at (tx, tz): <paramref name="back"/> columns short of it (<see cref="StageBack"/>,
+    /// or <see cref="WeakStageBack"/> while weak), toward our town nearest it; for an attack from another side, a quarter turn round the town (one way, then the other, try by try).
     /// </summary>
-    private (int X, int Z) Stage(General g, List<Building> halls, int tx, int tz)
+    private (int X, int Z) Stage(General g, List<Building> halls, int tx, int tz, int back = StageBack)
     {
-        long dx = 0, dz = StageBack;
+        long dx = 0, dz = back;
         if (halls.Count > 0)
         {
             Building best = halls[0];
@@ -874,7 +891,9 @@ public sealed partial class ArmySystem
         }
         if (g.Approach == WarApproach.OtherSide) (dx, dz) = g.Tries % 4 == 1 ? (-dz, dx) : (dz, -dx);
         long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
-        int x = (int)(tx + dx * StageBack / len), z = (int)(tz + dz * StageBack / len);
+        // Never past our own town: a town nearer than that gathers by its hall.
+        if (halls.Count > 0) back = (int)Math.Min(back, Math.Max(StageBack, len - TownRadius));
+        int x = (int)(tx + dx * back / len), z = (int)(tz + dz * back / len);
         return (Math.Clamp(x, 1, _sim.World.SizeX - 2), Math.Clamp(z, 1, _sim.World.SizeZ - 2));
     }
 
@@ -893,6 +912,9 @@ public sealed partial class ArmySystem
         int cx = Math.Clamp(x, 0, _sim.World.SizeX - 1), cz = Math.Clamp(z, 0, _sim.World.SizeZ - 1);
         _sim.Events.GeneralNews(g.Owner, cx, _sim.World.SurfaceHeight(cx, cz), cz, note, army, note == GeneralNote.PullingBack ? percent : count);
     }
+
+    /// <summary>The way after "our town": " to the east", or nothing for "by our town" (not "our town by our town").</summary>
+    private static string Ours(string way) => way == "by our town" ? "" : " " + way;
 
     /// <summary>"to the north-east" of our town nearest (x, z), "by our town" close to it, or "at x,z" with no town.</summary>
     public string Way(int player, int x, int z)
@@ -944,10 +966,10 @@ public sealed partial class ArmySystem
                     ? "Defending our lands, but we have no town to post the armies at."
                     : $"Defending our lands: {Many(g.NoteCount, "army")} posted over {Many(g.NotePercent, "town")}, ready to meet any raid.";
             case GeneralNote.Reinforcing:
-                return $"Our town {way} is outweighed by the enemy in it: sending army {g.NoteArmy}" +
+                return $"Our town{Ours(way)} is outweighed by the enemy in it: sending army {g.NoteArmy}" +
                        (g.NoteCount > 1 ? $" and {g.NoteCount - 1} more" : "") + " to help.";
             case GeneralNote.Concentrating:
-                return $"The enemy at our town {way} is too strong to meet in the field: every army is going there to fight it together, under the towers.";
+                return $"The enemy at our town{Ours(way)} is too strong to meet in the field: every army is going there to fight it together, under the towers.";
             case GeneralNote.StrikingBack:
                 return $"An enemy force is in our lands {way}. We are stronger, so army {g.NoteArmy}" +
                        (g.NoteCount > 1 ? $" and {g.NoteCount - 1} more are" : " is") + " going to drive it off.";
@@ -991,8 +1013,8 @@ public sealed partial class ArmySystem
         string way = Way(e.Player, e.X, e.Z);
         return (GeneralNote)e.Def switch
         {
-            GeneralNote.Reinforcing => $"General: sending army {e.Subject} to our town {way}, which is outweighed",
-            GeneralNote.Concentrating => $"General: the enemy at our town {way} is too strong; every army is going there",
+            GeneralNote.Reinforcing => $"General: sending army {e.Subject} to our town{Ours(way)}, which is outweighed",
+            GeneralNote.Concentrating => $"General: the enemy at our town{Ours(way)} is too strong; every army is going there",
             GeneralNote.StrikingBack => $"General: army {e.Subject} is driving off an enemy force in our lands {way}",
             GeneralNote.Attacking => $"General: attacking the town {way} with {Many(e.Detail, "army")} together",
             GeneralNote.PullingBack => $"General: the attack on the town {way} is failing; pulling back to try " +

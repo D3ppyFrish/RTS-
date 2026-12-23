@@ -78,6 +78,13 @@ its Look button takes the camera to where the objective is, Hide folds it. Alert
 enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
 panel offers it again. See [Story missions](rules.md#story-missions).
 
+The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick a faction to march with, pick a
+region you can reach (pulsing gold) and Attack: each region is a battle on its own land against its own rivals, with
+a twist such as fog, two rivals at once or the ancient sites to hold. Win and the region is yours: pick one of three
+lasting rewards (goods, extra troops, a banner back), and your heroes and up to six of your best veterans march on into
+the next battle with their ranks. Lose and a banner falls; lose all three and the conquest is over. Take the Ashen
+Throne to win. The conquest is kept on this computer between sessions. See [Conquest](rules.md#conquest).
+
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your
 starting goods until it is up), and the soldiers walk up to it. Clan Kage, natives of this land, start with

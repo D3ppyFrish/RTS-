@@ -225,7 +225,8 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   storage, then sets out from the lodge again. Hunters leave the last two of a herd alone, so a herd worked by lodges
   only always grows back; soldiers sent at it can still kill it off, and a herd killed to the last is gone for good.
   With no deer in reach, hunters wait at the lodge. A herd gives roughly 25 food a minute for as long as it lasts, more
-  while it is full. Automatic workers hunt there when food is the good needed most. Computer players (Easy and up) build a lodge
+  while it is full. Automatic workers hunt there when food is the good needed most and the lodge has more than two deer
+  in reach (with fewer they would only wait there, so they gather food some other way). Computer players (Easy and up) build a lodge
   by a herd too (see "Hunting deer" under computer players). All numbers are first guesses.
 - **Population**: the town hall houses 25 (every town hall, including one built later) and each house 5; the town hall trains workers for 30 food
   and the barracks trains soldiers (`TrainCommand`) while there is room. A building that trains units can have a
@@ -1479,7 +1480,8 @@ give, right after automation each tick, so a replay gives the same orders again.
   - *Attack a town* at a spot: the army goes for the enemy town hall nearest the spot within 24 columns (or,
     with none, their nearest building there), among buildings the player has seen. It forms up 10 columns short
     of it, then attacks it, fighting whoever comes; then the next building of theirs there, and so on. With
-    nothing of theirs left there, it holds the place it took.
+    nothing of theirs left there, it holds the place it took. A town it has not seen yet it marches to first, and
+    picks what to attack once it sees the place.
   - *Hold a place*: it goes there and fights what comes; a soldier that has strayed more than 6 columns walks back.
   - *Guard a road*: it goes to the road's first end, then walks up and down between its two ends on patrol,
     fighting what it meets.
@@ -1766,9 +1768,12 @@ give, right after automation each tick, so a replay gives the same orders again.
   from every town hall of theirs seen, not walls, gates or towers, with no more defenders seen round them than the army
   weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
-  it): all but one guard (with three or more) gather 36 columns short of it on the side of our nearest town, and once
-  they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in place)
-  they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
+  it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
+  reach of its towers and the defenders that turn out round it; 110 columns short, never past our own town, while
+  they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's door),
+  and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
+  place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
+  still on the road) they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
   outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
   defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
   then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
@@ -2310,13 +2315,13 @@ areas, and Orcs who beat a wolf keep it.
 - **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
   `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
   deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with
-  flayed hides round a skull post. Its place is marked at the start, but nothing of it is in the world until minute 23
+  flayed hides round a skull post. Its place is marked at the start, but nothing of it is in the world until minute 28
   (`MonsterSystem.ComingHollows`), when it comes with its first skinchanger, so the first part of a match plays as it
   would without it; it never comes if someone has built by its place by then. Skinchangers are grey, hairless things
   that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not force: more join the
   first a minute apart, up to three, and at home they go only for those within 4 columns
   (leash 10).
-  - **In disguise** (`raid` and `guise` in its lair): from minute 25, every 6 minutes, one sets out for the nearest
+  - **In disguise** (`raid` and `guise` in its lair): from minute 30, every 6 minutes, one sets out for the nearest
     player's storage looking like one of that player's own **workers**: your colour, a worker's model, a worker's
     panel (`UnitStore.Guise`). Your soldiers, towers, town guard and workers take no notice of it, it fights nobody,
     and your own gates open for it (paths are found as the side it poses as: `UnitMovement.GateSide`). No raid alert is
@@ -3858,7 +3863,9 @@ how the hero fights.
   nearest dropped relic it can take up lying where they see within 20 columns, unless an enemy fighter stands within 8
   columns of it (`Automation/AutomationSystem.Relics.cs`). The powers themselves need no orders.
 - **Computer players** fetch dropped relics as before (`AI/AiPlayer.Items.cs`); only a hero can be sent for a hero relic,
-  and one may leave its wave from twice as far (48 columns) to fetch one.
+  and one may leave its wave from twice as far (48 columns) to fetch one. For any relic they send a hero before a
+  soldier four times as near (by distance squared) and a soldier of the line, a rider or a caster before a sapper,
+  a siege engine or a flyer four times as near (`BearerWeight`).
 - **In the game**: a hero's relics turn as small icons over its head; the unit panel's hero line lists them with what
   each power does and when it is ready. A quake throws a ring of dust and earth out from the fallen, a ward flashes a
   pale blue shield, a sounding horn sends gold rings rolling out from its bearer, and your own units under a shroud stand
@@ -4224,7 +4231,7 @@ story missions.
   (`lode`), the columns nearest the middle first. The event lasts 5 minutes or until the lode is dug out; what is left
   then stays as ordinary ore. A race to dig it, and a place to fight over.
 - **A great herd of elk crosses the land** (`migration`, warned 60 seconds ahead): 14 elk (`count`, the `elk` monster
-  in `data/units.json`: 120 hit points, quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
+  in `data/units.json`: 90 hit points (120 at first; lowered after playtests, when hunting parties too often broke off against a band), quick, horns that gore) come in bands of 4 every 12 seconds (`BandSize`,
   `BandTicks`) from one edge of the map, through the fair spot between the towns, to the opposite edge, crossing the
   line between the first two towns (or at an eighth of a turn from it), neither end within a sixth of the map's side of any town (`Crossing`), then leave the map. They belong to the wild and keep to their path, but **an elk
   hurt turns its herd within 10 columns on its hunter** for 8 seconds (`AngryReach`, `AngryTicks`). Each elk killed
@@ -4243,8 +4250,15 @@ story missions.
 - **Computer players** (`AI/AiPlayer.WorldEvents.cs`): from Easy up they walk their units out of a star's blast before
   it lands. From Normal up they answer an event within reach of their town (`EventReach`, nearer to them than to
   their rivals by `EventNearPercent`): a party of up to 10 soldiers (`EventPartyMost`) holds the crater once the star
-  has landed while up to 4 workers dig its lode (`StarDiggers`); a party meets the herd on its path nearest their town
-  hall and hunts the band in front of it while it is not outmatched (`HerdOddsPercent`), breaking off when it is; a
+  has landed while workers dig its lode: 4 (`StarDiggers`) and one more for each 40 columns the ore has to go to their
+  nearest storage (`StarDiggerSpan`), up to 10 and a quarter of their workers (`Diggers`). Those diggers dig on after
+  the event is over until the ore is all out, and are pulled back to other work while stronger enemy soldiers they can
+  see hold the crater (`HoldReach`). A party waits for the herd where its path passes nearest their town hall, off the
+  shadowed wilds and away from the lairs they know of (`Perilous`), goes to meet elk within 200 columns of there
+  (`MeetReach`) as they come, since the herd strays round woods and water, and hunts the band in front of it while it is
+  not outmatched (`HerdOddsPercent`), breaking off when it is and coming home once it is too weak for a band, or once the
+  whole herd is past the middle and none of it is within their reach. They walk out ready to fight, since rivals come
+  to the same ground. A
   few units walk to the fair and buy each offer they can spare the goods for and want what it gives (`FairParty`,
   `FairWants`). Under a blood moon from Normal up they launch no new wave unless twice as strong as the enemy
   (`MoonHolds`), and weigh every lair half again as dangerous before hunting it. Classic plays on as if nothing
@@ -4892,7 +4906,7 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   within 200 columns of its town hall is cleared (by its hunting party or anyone) and the den is unused, it takes its
   faction's prize there (see "Cleared dens" under Monsters and taming). It sends one unit, its nearest that can use
   the den: a worker for a building (the wolf lodge, a boar pen, crab pots; only once it can pay for it, and the worker
-  builds it), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
+  builds it; it keeps on, and waits at the den, if the town spends the goods meanwhile), a soldier at home that can take the form (a spearman becomes a Wolfheart), or a fighting unit at home,
   not hurt and bearing no relic, for a relic (its hunting party is nearest a den it has just cleared). The unit is
   left out of the army while it is on its way, and uses the den once in reach. One unit is out at a time; one killed on
   the way, or not there within 3 minutes, gives up and that den is left alone for 10 minutes. The classic level leaves
@@ -5624,6 +5638,36 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
 - **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.
+
+## Conquest
+
+`src/Sim/World/ConquestRun.cs`, `src/Sim/World/ConquestSystem.cs` (`ConquestTests`), regions in `data/conquest.json`
+(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`): a short run of linked battles across the map of the
+Sundered Realm, played from the start screen's **Conquest** button with one faction for the whole run.
+
+- **The map.** Seven regions, each a match against the rivals who hold it (one or two computer players at their own
+  level and leader), on its own land (`ConquestRun.BattleSeed`: from the run's seed and the region, the same each
+  time it is fought) with its twist: fog and night (Mistfen), a walled, well-stocked foe (Ironcrag Pass, `rivalGoods`),
+  the ancient sites to hold (the Old Crown Lands, dominion), the Awakening (Heartscar Hollow), two rivals each against
+  all (the Burning Steppe), and the last battle against a Hard Korrak Ashmane (the Ashen Throne). A region can be
+  attacked if it is a start or borders one taken (links are read both ways). Taking the final region wins the conquest.
+- **A battle** (`Simulation.ConquestBattle`, set before the first tick; "conquest BATTLE" in the command log, so replays
+  and saved games start it the same way) is played as player 0 in the west, and won as any match is: every rival out,
+  or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard and every boon picked so far
+  beside the town hall, and each rival the region's `rivalGoods` and 40 each of food, wood, stone and gold for every
+  region already taken (`RallyGoods`: the realm rallies against the conqueror).
+- **Rewards.** Taking a region (not the last) offers three boons, drawn by the run's seed from those not used up, and the
+  next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units (base units, the faction's
+  own in their place, some at a veteran rank) at the start of every battle after, or a banner back once (at most 5).
+  `once` boons are offered no more after they are picked.
+- **The honour guard** (`ConquestSystem.Survivors`): after a battle won, every hero of the player's still alive and up to 6
+  of their other soldiers with the most valour (more than none; oldest first on a tie) carry over to the next battle
+  with their valour, experience, renown and hero skills. A battle lost leaves the guard as it was.
+- **Banners.** A run starts with 3. Each battle lost costs one; with none left the conquest is lost.
+- Kept between sessions in `user://conquest.cfg` (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`); a scripted run
+  starts with none and saves nothing. Game: `ConquestPanel.cs` (the map; it opens again on coming back from a
+  conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted input: `surrender rivals`,
+  `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`.
 
 ## Story missions
 
