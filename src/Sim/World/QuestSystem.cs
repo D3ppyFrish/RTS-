@@ -148,6 +148,14 @@ public sealed class QuestSystem
     /// <summary>The lair the quest is about (see <see cref="Quest.Lair"/>), or null if it is gone.</summary>
     public Lair? LairOf(Quest q) => _sim.Monsters.GetLair(q.Lair);
 
+    /// <summary>True if the lair is the den a caravan or relic quest put by its goal (not one of the map's own).</summary>
+    public bool IsGuardDen(Lair lair)
+    {
+        foreach (var q in _quests)
+            if (q.Def.Kind != QuestKind.Lair && q.Lair == lair.Id) return true;
+        return false;
+    }
+
     /// <summary>A caravan or relic quest: the pack guarding the goal is gone (killed, or beaten and tamed).</summary>
     public bool GuardsGone(Quest q) => LairOf(q) is not { } lair || lair.Cleared;
 

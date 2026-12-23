@@ -1511,7 +1511,7 @@ public static class ContentLoader
                 if (joins != null)
                 {
                     if (!_db.TryGetUnit(joins, out var j)) o.Error($"\"joins\" is \"{joins}\", which is not a unit");
-                    else if (j.Lair != null) o.Error($"\"joins\" is \"{joins}\", a monster: it should be a unit a player trains");
+                    else if (j.Role == UnitRole.Monster) o.Error($"\"joins\" is \"{joins}\", a monster: it should be a unit a player trains");
                     else def.Joins = j;
                 }
             });
