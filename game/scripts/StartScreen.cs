@@ -956,7 +956,7 @@ public partial class StartScreen : CanvasLayer
         level.TooltipText = "How well the computer plays this rival";
         level.Disabled = !_computer.ButtonPressed;
         // Its leader (data/leaders.json): by chance, or one picked; how it plays is in the tooltip.
-        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(190, 0) };
+        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(160, 0) };
         leader.AddThemeFontSizeOverride("font_size", 16);
         leader.AddItem("Any leader", 0);
         leader.SetItemTooltip(0, "A leader picked by chance as the match starts");
