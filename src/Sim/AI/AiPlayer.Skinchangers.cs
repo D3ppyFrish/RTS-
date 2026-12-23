@@ -6,9 +6,9 @@ namespace Rts.Sim.AI;
 
 // Skinchangers (MonsterSystem.Skinchangers.cs), at every level. A skinchanger in disguise looks like one of its own
 // workers: it does not know one from the rest (it is left out of the raiders it fights, AiPlayer.Raided.cs), but when
-// mischief is done in its town it sends up to SearchParty of its idle soldiers nearest the spot to look there, once for
-// each act; a soldier near the spot right after the mischief catches the skinchanger in the act, and once unmasked it
-// is a raider like any other.
+// mischief is done in its town it sends up to SearchParty of its idle soldiers to where the skinchanger goes next (the
+// storehouse it means to rob, once it has wrecked a workshop; else the spot), once for each act; soldiers standing by the
+// storehouse catch it in the act of robbing it, and once unmasked it is a raider like any other.
 public sealed partial class AiPlayer
 {
     /// <summary>How many soldiers it sends to look where mischief was done.</summary>
@@ -40,6 +40,6 @@ public sealed partial class AiPlayer
         var ids = new int[n];
         for (int k = 0; k < n; k++) ids[k] = near[k].Id;
         issue(new AttackMoveCommand(Player, ids, x, z));
-        Note(sim, $"sends {n} soldiers to look for whoever did mischief at {x},{z}");
+        Note(sim, $"sends {n} soldiers to {x},{z} to look for whoever did mischief in its town");
     }
 }

@@ -582,6 +582,8 @@ public sealed partial class MonsterSystem
                 {
                     int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                     if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
+                    // A skin hollow keeps deep in its wood, the biome all round it (MonsterSystem.Skinchangers.cs).
+                    if (def.Guise != null && !DeepIn(x, z, def.Biome!.Value)) continue;
                     if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
                     // An eyrie goes up on the hilltop: the highest ground round where it would be (MonsterSystem.Flyers.cs).
                     if (def.Perch && !Perch(ref x, ref z, def.Biome!.Value, aim, def.Raid)) continue;
@@ -597,6 +599,21 @@ public sealed partial class MonsterSystem
             }
         }
         return placed;
+    }
+
+    /// <summary>How far (blocks) the biome reaches every way round a skin hollow: it keeps deep in the wood.</summary>
+    public const int HollowDepth = 12;
+
+    // True if biome reaches HollowDepth every way (and on the diagonals) round column (x, z).
+    private bool DeepIn(int x, int z, World.Biome biome)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                int bx = x + dx * HollowDepth, bz = z + dz * HollowDepth;
+                if (!World.InBounds(bx, 0, bz) || _sim.Map.BiomeAt(bx, bz) != biome) return false;
+            }
+        return true;
     }
 
     /// <summary>How far inside a raiding camp's range (blocks) the start it is put for lies, so the start's storage is in reach.</summary>

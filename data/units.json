@@ -964,11 +964,11 @@
   // of theirs seen walking in further than "town" columns from the storage is a stranger to them. First guesses for playtesting.
   { "id": "skinchanger", "name": "Skinchanger", "role": "monster",
     "description": "A gaunt grey thing of loose skin and long fingers that dens in hollows deep in the forests and wears the faces of others. A skinchanger walks into a town in the shape of one of its workers, through the gates and past the guards, wrecks a workshop's works, steals from the storehouse and slips away home. Nobody fights a worker of their own, so watch for one that never works: a stranger walking in from the woods, mischief at a workshop, goods gone from the storehouse. Keep soldiers on guard or patrol about the town, since a soldier that stays by one long enough sees through it, and anyone near catches it in the act right after its mischief. Order an attack on a worker you doubt: the first blow shows what it is.",
-    "speed": 4, "hp": 140, "model": "skinchanger", "damage": 13, "attackTime": 1.1, "range": 1.5, "sight": 10,
+    "speed": 4, "hp": 100, "model": "skinchanger", "damage": 9, "attackTime": 1.1, "range": 1.5, "sight": 10,
     "attack": "slash", "bleeds": true, "armor": { "torso": 1 },
     "lair": { "lore": "The last skinchanger falls and its borrowed faces slide off it like wet cloth. The hollow under the old tree is hung with skins stretched on bent sticks, a worker's apron, a soldier's cloak, a trader's hat, each kept as carefully as a coat, and heaped in the dark at the back is all it carried off from the towns it walked into, sacks and tools and coin.",
-      "pack": 2, "guard": 10, "leash": 18, "reward": { "food": 60, "wood": 40, "gold": 80 }, "biome": "forest", "count": 1, "totem": "skin_hollow",
-      "grow": 120, "growTo": 3,
+      "pack": 2, "guard": 4, "leash": 10, "reward": { "food": 60, "wood": 40, "gold": 80 }, "biome": "forest", "count": 1, "totem": "skin_hollow",
+      "grow": 240, "growTo": 3,
       "raid": { "first": 1200, "every": 360, "party": 1, "range": 220, "carry": 30, "give": 420 },
       "guise": { "spot": 4, "watch": 5, "acts": 2, "work": 6, "stall": 60, "spoil": 25, "caught": 20, "town": 30 },
       "prizes": { "orcs": { "relic": "face_of_many" }, "settlers": { "relic": "face_of_many" } } } }

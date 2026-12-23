@@ -2309,9 +2309,11 @@ areas, and Orcs who beat a wolf keep it.
   and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
 - **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
   `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
-  in the forest, a ring of stakes hung with flayed hides round a skull post (placed after every other lair, so the rest
-  lie where they did). Skinchangers are grey, hairless things that wear the faces of others: 140 hit points, speed 4, a
-  slash of 13. They win by deceit, not force.
+  deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with
+  flayed hides round a skull post (placed after every other lair, so the rest lie where they did). Skinchangers are
+  grey, hairless things that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not
+  force: two keep the hollow, a third joins them every 4 minutes, and at home they go only for those within 4 columns
+  (leash 10).
   - **In disguise** (`raid` and `guise` in its lair): from minute 20, every 6 minutes, one sets out for the nearest
     player's storage looking like one of that player's own **workers**: your colour, a worker's model, a worker's
     panel (`UnitStore.Guise`). Your soldiers, towers, town guard and workers take no notice of it, it fights nobody,
@@ -2331,8 +2333,9 @@ areas, and Orcs who beat a wolf keep it.
     workers was caught in the act").
   - **Hue and cry**: an act within a governed town hall's reach sets the town guard searching for 30 seconds, spread on
     a ring 3 columns round the place it happened (`CombatSystem.TownWatch.Search`), so a governed town hunts it down with
-    no orders. Computer players send up to 3 idle soldiers to the last mischief within 20 seconds of it
-    (`AiPlayer.Skinchangers`) and fight unmasked skinchangers as raiders.
+    no orders. Computer players, within 20 seconds of each act, send up to 3 idle soldiers to where the skinchanger goes
+    next: the storehouse it means to rob, once it has wrecked a workshop (they catch it in the act there), else the spot
+    (`AiPlayer.Skinchangers`, `MonsterSystem.LastMischief`), and fight unmasked skinchangers as raiders.
   - **Going home**: home, it drops its load in the hoard and is a skinchanger again. One killed with a load pays it into
     its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
     Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and

@@ -118,8 +118,9 @@ public sealed partial class MonsterSystem
     public int GuiseOf(int i) => (uint)i < (uint)U.Count && U.Guise[i] != 0 ? U.Guise[i] - 1 : -1;
 
     /// <summary>
-    /// The last mischief skinchangers did to the player within <paramref name="ticks"/> (column and tick), or null: for
-    /// computer players sending soldiers to search there (AiPlayer.Skinchangers.cs).
+    /// The last mischief skinchangers did to the player within <paramref name="ticks"/>, or null: the column the skinchanger
+    /// is bound for next (the storage it means to rob, while it has not; else the spot of the mischief) and the tick, for
+    /// computer players sending soldiers to lie in wait there (AiPlayer.Skinchangers.cs).
     /// </summary>
     public (int X, int Z, long Tick)? LastMischief(int player, int ticks)
     {
@@ -261,8 +262,13 @@ public sealed partial class MonsterSystem
         Mischiefs++;
         _sim.Events.Mischief(b, lair, kind);
         int bx = b.X + b.Def.SizeX / 2, bz = b.Z + b.Def.SizeZ / 2;
+        // Where it is bound next, for those who look (AiPlayer.Skinchangers): the storage it means to rob, while it
+        // still has that to do; else the spot of the mischief.
+        int lx = bx, lz = bz;
+        if (imp.State != GuiseState.Leaving && _sim.Buildings.Get(lair.RaidTarget) is { Active: true } store && store.Owner == imp.Player)
+            (lx, lz) = (store.X + store.Def.SizeX / 2, store.Z + store.Def.SizeZ / 2);
         _mischief.RemoveAll(m => m.Player == imp.Player);
-        _mischief.Add((imp.Player, bx, bz, _sim.Tick));
+        _mischief.Add((imp.Player, lx, lz, _sim.Tick));
         HueAndCry(imp.Player, bx, bz);
     }
 

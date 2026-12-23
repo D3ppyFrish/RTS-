@@ -168,7 +168,7 @@ public class SkinchangerTests
         Assert.False(sim.Economy.EnemyNear(hall, 40));
     }
 
-    /// <summary>A computer player sends soldiers to where mischief was done, and they unmask the skinchanger there.</summary>
+    /// <summary>A computer player sends soldiers to the storage a skinchanger will rob next, and they unmask it there.</summary>
     [Fact]
     public void AComputerPlayerSendsSoldiersToLookWhereMischiefWasDone()
     {
@@ -177,6 +177,8 @@ public class SkinchangerTests
         // Soldiers standing idle out of the way, on the far side of the hall.
         for (int k = 0; k < 3; k++) sim.SpawnUnit(Settlers, "spearman", 12 + k * 2, 30);
         RunUntil(sim, () => barracks.Sabotaged > 0, 120 * Tps, "the barracks wrecked");
+        // With the storage still to rob, the soldiers are sent there to lie in wait, not to the wrecked barracks.
+        Assert.Equal((hall.X + hall.Def.SizeX / 2, hall.Z + hall.Def.SizeZ / 2), sim.Monsters.LastMischief(Settlers, Tps) is var (x, z, _) ? (x, z) : (-1, -1));
         for (int t = 0; t < 60 * Tps && sim.Monsters.Unmaskings == 0; t++)
         {
             ai.Think(sim, c => sim.Schedule(sim.Tick, c));
@@ -194,5 +196,33 @@ public class SkinchangerTests
             if (z != 46) sim.Economy.PlaceFinished(Settlers, sim.Content.Building("stone_wall"), 60, z);
         Assert.NotNull(sim.Economy.PlaceFinished(Settlers, sim.Content.Building("stone_gate"), 60, 46));
         RunUntil(sim, () => barracks.Sabotaged > 0, 150 * Tps, "in through the gate to wreck the barracks");
+    }
+
+    /// <summary>The default map has skin hollows deep in the forest, the forest all round each, the same for the same seed.</summary>
+    [Fact]
+    public void TheDefaultMapHasSkinHollowsDeepInTheForest()
+    {
+        Simulation Match()
+        {
+            var sim = new Simulation(1234, RegionGenerator.DefaultSize, RegionGenerator.DefaultHeight, RegionGenerator.DefaultSize);
+            sim.PlaceStartingBuildings();
+            sim.SpawnStartingUnits(24);
+            sim.SpawnLairs();
+            sim.SpawnCities();
+            return sim;
+        }
+        var a = Match();
+        var hollows = a.Monsters.Lairs.Where(l => l.Monster.Id == "skinchanger").ToList();
+        Assert.NotEmpty(hollows);
+        int d = MonsterSystem.HollowDepth;
+        foreach (var l in hollows)
+        {
+            Assert.NotNull(a.Monsters.TotemOf(l));
+            Assert.Equal(2, l.Pack.Count);
+            foreach (var (dx, dz) in new[] { (0, 0), (d, 0), (-d, 0), (0, d), (0, -d), (d, d), (-d, -d), (d, -d), (-d, d) })
+                Assert.Equal(Biome.Forest, a.Map.BiomeAt(l.X + dx, l.Z + dz));
+        }
+        var b = Match();
+        Assert.Equal(hollows.Select(l => (l.X, l.Z)), b.Monsters.Lairs.Where(l => l.Monster.Id == "skinchanger").Select(l => (l.X, l.Z)));
     }
 }
