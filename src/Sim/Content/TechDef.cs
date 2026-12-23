@@ -55,6 +55,11 @@ public sealed class FactionDef
     /// </summary>
     public HonourRules? Honour { get; init; }
     /// <summary>
+    /// The faction's power (<c>"power"</c> in the data; null for none): one spectacular move charged by playing the faction its
+    /// own way (see <see cref="Units.PowerSystem"/>).
+    /// </summary>
+    public PowerDef? Power { get; init; }
+    /// <summary>
     /// The units it has its own in place of (<c>"replaces"</c> in the data), from the replaced one to its own, in data
     /// order: its players cannot train the replaced one, and its matches start with its own instead (see
     /// <see cref="StartUnits"/>).

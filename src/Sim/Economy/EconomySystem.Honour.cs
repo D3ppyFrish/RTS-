@@ -52,6 +52,7 @@ public sealed partial class EconomySystem
         p.Honour += n;
         p.HonourEarned += n;
         Contracts++;
+        _sim.Powers.Honoured(player, n); // Clan Kage's Night of Blades charges on honour (PowerSystem.cs)
     }
 
     private void LoseHonour(int player, int n)

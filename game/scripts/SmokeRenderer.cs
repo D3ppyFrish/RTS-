@@ -248,13 +248,14 @@ void fragment() {
         {
             float age = (_sim.Tick - pl.Cast) / tps, left = pl.Left / tps;
             float swell = Mathf.Clamp(age / Swell, 0f, 1f), thick = Mathf.Clamp(left / Thin, 0f, 1f);
+            int reach = _sim.Combat.RadiusOf(pl);
             for (int p = 0; p < PallPuffs; p++)
             {
                 // A dome of dark over the spot, as wide as it reaches, thick to the ground.
                 uint h = Hash((uint)(pl.Cast * 37 + pl.Owner * 11 + p * 977));
                 float a = (h & 1023) / 1023f * Mathf.Tau;
-                float d = MathF.Sqrt(((h >> 10) & 1023) / 1023f) * dark.Radius * swell;
-                float up = ((h >> 20) & 255) / 255f * (1.6f + dark.Height * 0.6f) * (1f - 0.6f * d / Math.Max(1, dark.Radius));
+                float d = MathF.Sqrt(((h >> 10) & 1023) / 1023f) * reach * swell;
+                float up = ((h >> 20) & 255) / 255f * (1.6f + dark.Height * 0.6f) * (1f - 0.6f * d / Math.Max(1, reach));
                 float size = 0.9f + ((h >> 28) & 15) / 15f * 1.0f;
                 var at = new Vector3((pl.X + 0.5f + MathF.Cos(a) * d) * s, (pl.Y + 0.4f + up) * s, (pl.Z + 0.5f + MathF.Sin(a) * d) * s);
                 _multi.SetInstanceTransform(k, new Transform3D(Basis.FromScale(Vector3.One * size), at));
