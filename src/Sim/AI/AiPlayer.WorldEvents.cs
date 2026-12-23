@@ -29,7 +29,7 @@ namespace Rts.Sim.AI;
 public sealed partial class AiPlayer
 {
     /// <summary>Furthest (columns) from its town hall that an event's spot draws a party.</summary>
-    public const int EventReach = 220;
+    public const int EventReach = 400;
     /// <summary>It goes only where the spot is no more than this share (percent) as far from it as from the nearest rival hall.</summary>
     public const int EventNearPercent = 130;
     /// <summary>Most soldiers in an event party.</summary>
@@ -201,11 +201,42 @@ public sealed partial class AiPlayer
             return;
         }
         if (_eventParty.Count > 0) issue(new AttackMoveCommand(Player, _eventParty.ToArray(), e.X, e.Z));
-        // Diggers: idle workers first, then those on stone or wood, nearest the crater first.
+        // Diggers walk out to the crater first (a far block is no job to start from home), then dig the lode, the
+        // block nearest each first. Those turned to other work, and all of them once it is dug out, go back to their
+        // automatic work.
         var u = sim.Units;
-        _starDiggers.RemoveAll(id => u.IndexOf(id) is var i && (u.Job[i] != UnitJob.Gather || !Lode(u.JobBlock[i])) && u.CarryAmount[i] == 0 && u.Order[i] == UnitOrder.Idle);
+        var release = new List<int>();
+        var walk = new List<int>();
+        var dig = new List<int>();
+        bool any = LodeBlock(sim, e, hx, hz) != null;
+        foreach (int id in _starDiggers)
+        {
+            int i = u.IndexOf(id);
+            if (i < 0) continue;
+            if (u.Job[i] == UnitJob.Gather && Lode(u.JobBlock[i])) continue; // digging, or taking what it dug home
+            if (u.Job[i] != UnitJob.None || !any) release.Add(id);
+            else if (IntMath.Distance(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), e.X, e.Z) > e.Def.Radius + DigFrom) walk.Add(id);
+            else dig.Add(id);
+        }
+        if (release.Count > 0)
+        {
+            issue(new AutomateCommand(Player, release.ToArray(), true));
+            _starDiggers.RemoveAll(release.Contains);
+        }
+        if (walk.Count > 0)
+        {
+            var (wx, wz) = Off(e.X, e.Z, hx, hz, e.Def.Radius);
+            issue(new MoveCommand(Player, walk.ToArray(), wx, wz));
+        }
+        foreach (int id in dig)
+        {
+            int i = u.IndexOf(id);
+            if (LodeBlock(sim, e, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) is var (dx, dy, dz))
+                issue(new GatherCommand(Player, [id], dx, dy, dz));
+        }
         int want = StarDiggers - _starDiggers.Count;
-        if (want <= 0 || LodeBlock(sim, e, hx, hz) is not var (bx, by, bz)) return;
+        if (want <= 0 || !any) return;
+        var (cx, cz) = (e.X, e.Z);
         var near = new List<(int Rank, long D, int Id)>();
         for (int i = 0; i < u.Count; i++)
         {
@@ -214,16 +245,23 @@ public sealed partial class AiPlayer
             bool idle = u.Job[i] == UnitJob.None && u.Order[i] == UnitOrder.Idle && !u.Held[i];
             bool common = u.Job[i] == UnitJob.Gather && u.JobBlock[i] is BlockType.Stone or BlockType.Wood && u.CarryAmount[i] == 0;
             if (!idle && !common) continue;
-            near.Add((idle ? 0 : 1, Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), bx, bz), u.Id[i]));
+            near.Add((idle ? 0 : 1, Dist2(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), cx, cz), u.Id[i]));
         }
         if (near.Count == 0) return;
         near.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : a.D != b.D ? a.D.CompareTo(b.D) : a.Id.CompareTo(b.Id));
         var ids = new List<int>();
         for (int k = 0; k < Math.Min(want, near.Count); k++) ids.Add(near[k].Id);
-        issue(new GatherCommand(Player, ids.ToArray(), bx, by, bz));
+        // Off automatic work while they dig, or the town's automation takes them straight back; out to the crater.
+        issue(new AutomateCommand(Player, ids.ToArray(), false));
+        issue(new StopCommand(Player, ids.ToArray()));
+        var (ox, oz) = Off(e.X, e.Z, hx, hz, e.Def.Radius);
+        issue(new MoveCommand(Player, ids.ToArray(), ox, oz));
         _starDiggers.AddRange(ids);
         Note(sim, $"sends {ids.Count} worker{(ids.Count == 1 ? "" : "s")} to dig the fallen star's lode");
     }
+
+    /// <summary>Columns beyond the crater's edge from which a digger starts on the lode (further, it walks there first).</summary>
+    public const int DigFrom = 6;
 
     private static bool Lode(BlockType b) => b is BlockType.GoldOre or BlockType.Crystal or BlockType.IronOre;
 
@@ -363,6 +401,11 @@ public sealed partial class AiPlayer
             issue(new MoveCommand(Player, _eventParty.ToArray(), rx, rz));
         }
         _eventParty.Clear();
+        if (_starDiggers.Count > 0)
+        {
+            issue(new StopCommand(Player, _starDiggers.ToArray()));
+            issue(new AutomateCommand(Player, _starDiggers.ToArray(), true));
+        }
         _starDiggers.Clear();
     }
 }

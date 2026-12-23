@@ -312,7 +312,8 @@ public class WorldEventTests
             Assert.NotNull(e);
             if (d.Kind == WorldEventKind.BloodMoon) continue;
             int d0 = IntMath.Distance(e!.X, e.Z, seats[0].X, seats[0].Z), d1 = IntMath.Distance(e.X, e.Z, seats[1].X, seats[1].Z);
-            Assert.True(Math.Abs(d0 - d1) <= WorldEventSystem.FairSlack + 2, $"{d.Id} at {e.X},{e.Z}: {d0} and {d1} from the towns");
+            // Within a few columns, or a thirtieth of the way (open ground is not everywhere on a real map).
+            Assert.True(Math.Abs(d0 - d1) <= Math.Max(WorldEventSystem.FairSlack + 2, (d0 + d1) / 30), $"{d.Id} at {e.X},{e.Z}: {d0} and {d1} from the towns");
             if (d.Kind != WorldEventKind.Migration) continue;
             foreach (var (sx, sz) in seats)
             {

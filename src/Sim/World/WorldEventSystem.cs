@@ -250,6 +250,9 @@ public sealed class WorldEventSystem
         if (Current is { } cur) End(cur);
         long t = _sim.Tick;
         int warn = Math.Max(def.WarnTicks, def.Kind == WorldEventKind.Starfall ? StarFallTicks : 1);
+        // Ground every side can walk to, or the event cannot come (it gives way to the next).
+        _shared = null;
+        if (def.Kind != WorldEventKind.BloodMoon && (_shared = SharedGround()) == null) return null;
         WorldEvent? e = def.Kind switch
         {
             WorldEventKind.Starfall => Spotted(def, warn, StarFits, 0x57A2FA11UL),
@@ -257,6 +260,7 @@ public sealed class WorldEventSystem
             WorldEventKind.Migration => Crossing(def, warn),
             _ => new WorldEvent { Index = _past.Count, Def = def, Tick = t, StartsAt = t + warn, EndsAt = t + warn + def.Ticks },
         };
+        _shared = null;
         if (e == null) return null;
         _past.Add(e);
         foreach (int p in Players()) _sim.Events.WorldEvent(p, GameEventKind.WorldEventComing, e, warn / Tps);
@@ -391,6 +395,7 @@ public sealed class WorldEventSystem
         var w = _sim.World;
         int edge = Math.Min(24, Math.Min(w.SizeX, w.SizeZ) / 8);
         if (x < edge || z < edge || x >= w.SizeX - edge || z >= w.SizeZ - edge) return false;
+        if (_shared != null && !_shared[z * w.SizeX + x]) return false;
         foreach (var s in _sim.Map.Starts)
             if (IntMath.Distance(x, z, s.X, s.Z) < StartGap) return false;
         foreach (var b in _sim.Buildings.All)
@@ -409,10 +414,74 @@ public sealed class WorldEventSystem
             if (top < 0) return false;
             var b = w.Get(cx, top, cz);
             if (BlockInfo.IsLeaves(b) || BlockInfo.IsTrunk(b) || BlockInfo.IsDuskTree(b)) return false;
-            if (b is BlockType.Water or BlockType.Lava) return false;
+            if (b is BlockType.Water or BlockType.Lava or BlockType.Bog or BlockType.Quicksand or BlockType.Crust) return false;
+            // A pool lying on the ground (the swamp's): it would run into a crater, and nobody stands in it.
+            if (w.Get(cx, top + 1, cz) is BlockType.Water or BlockType.Lava) return false;
             if (Math.Abs(top + 1 - g) > 3) return false; // fairly level
         }
         return true;
+    }
+
+    /// <summary>Columns of the event being placed that every player still in can walk to from their town; see <see cref="SharedGround"/>.</summary>
+    private bool[]? _shared;
+
+    /// <summary>Columns round a town its walk to the event starts from.</summary>
+    private const int SeatReach = 14;
+
+    /// <summary>
+    /// The columns every player still in can walk to from their town (a river or a sea between them leaves none, until a
+    /// bridge goes over it), so that no side's event is out of its reach; null if there are none.
+    /// </summary>
+    private bool[]? SharedGround()
+    {
+        var g = _sim.Walkable;
+        var w = _sim.World;
+        var seats = Seats();
+        if (seats.Count == 0) return null;
+        int cols = g.SizeX * g.SizeZ;
+        var count = new byte[cols];
+        var seen = new bool[g.NodeCount];
+        var colSeen = new bool[cols];
+        var open = new Queue<int>();
+        foreach (var (sx, sz) in seats)
+        {
+            Array.Clear(seen);
+            Array.Clear(colSeen);
+            open.Clear();
+            for (int dz = -SeatReach; dz <= SeatReach; dz++)
+            for (int dx = -SeatReach; dx <= SeatReach; dx++)
+            {
+                int x = sx + dx, z = sz + dz;
+                if (!w.InBounds(x, 0, z)) continue;
+                int ground = Walk.GroundLevel(w, x, z);
+                int n = g.NearestNode(x, z, ground);
+                if (n < 0 || seen[n] || Math.Abs(g.Level(n) - ground) > 2) continue;
+                seen[n] = true;
+                open.Enqueue(n);
+            }
+            while (open.Count > 0)
+            {
+                int a = open.Dequeue();
+                int c = g.Column(a);
+                if (!colSeen[c])
+                {
+                    colSeen[c] = true;
+                    count[c]++;
+                }
+                for (int d = 0; d < 8; d++)
+                {
+                    int b = g.Step(a, d);
+                    if (b < 0 || seen[b]) continue;
+                    seen[b] = true;
+                    open.Enqueue(b);
+                }
+            }
+        }
+        var shared = new bool[cols];
+        bool any = false;
+        for (int c = 0; c < cols; c++)
+            if (count[c] == seats.Count) shared[c] = any = true;
+        return any ? shared : null;
     }
 
     private bool StarFits(int x, int z) => Open(x, z, 7);
@@ -544,6 +613,7 @@ public sealed class WorldEventSystem
             int x = mx + (int)(dx * k / len), z = mz + (int)(dz * k / len);
             int g = Walk.GroundLevel(w, x, z);
             if (g < 2 || w.Get(x, g - 1, z) is BlockType.Water or BlockType.Lava or BlockType.Ice) continue;
+            if (_shared != null && !_shared[z * w.SizeX + x]) continue; // the herd walks it: ground joined to the towns
             return (x, z);
         }
         return null;
