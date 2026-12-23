@@ -58,6 +58,19 @@ easy computer rival: a panel on the right shows one step at a time, from moving 
 building, training, researching, finding your rival and winning, with the keys for each, and ticks each off as you
 do it. Skip step passes over one, Hide folds the panel. See [Tutorial](rules.md#tutorial).
 
+**First-time hints** (`game/scripts/HintPopup.cs`, the hints and when each is due in `src/Sim/Tutorial/Hints.cs`).
+In any match, the first time one of the game's systems becomes useful, a small card says what it does and how to use
+it, with a gold line and ring pointing at its button: automation after the first minute and a half, Form an army once
+you select five or more soldiers with no army, battle plans, ambushes, counters and adapting tactics on the army
+panel, Host once you have two armies, battle reports after your first fight, spell combos when you select a caster,
+boss wind-ups when one is in sight, governors once you have a second town hall, hero skills when a hero waits on a
+pick, flyers once you can train one, flying raiders and the warlord when you first see them, and quests once you take
+one. A card sits beside its button, never over it, and a hint about the world sits under the top bar; only its
+buttons take the mouse, so clicks and drags on the rest of it go through to the world. Got it (or x) dismisses it,
+Guide opens its page in the Encyclopedia, Turn off hints stops them all. It goes by itself after 25 seconds, one shows
+at a time at least 12 seconds apart, and each shows once ever (kept in `settings.cfg`). Options has First-time hints to
+turn them on or off and Show them again to start over. Scripted and screenshot runs have them off unless `--hints`.
+
 The **Campaign** button, beside Tutorial, opens *The Ashmane War*: five story missions played in order, each opening
 once the one before it is won (kept on this computer). A mission sets up its own match, and a panel on the right
 gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
@@ -326,9 +339,11 @@ tutorial and replays earn none. See [Achievements](rules.md#achievements).
 **Encyclopedia** (`game/scripts/EncyclopediaPanel.cs`, built from the data by `src/Sim/Content/Codex.cs`, issue #412).
 The start screen's Encyclopedia button, beside Achievements, and in a match the Encyclopedia button beside Options or F1
 (in test mode F1 stays the test panel's) open a page for every unit, building and tech in the game, and the monsters and
-game of the wilds. Tabs along the top pick Units, Buildings, Techs or Wilds; the faction box shows what one faction can
+game of the wilds, and a Guide of how each system works (the first-time hints' pages, longer). Tabs along the top
+pick Units, Buildings, Techs, Wilds or Guide; the faction box shows what one faction can
 have (its own units and buildings in place of those it replaces) or every faction's; the search box keeps the entries
-whose name, role, kind, description or linked entries hold every word typed ("cavalry", "barracks", "Deepfolk"). A
+whose name, role, kind, description or linked entries hold every word typed ("cavalry", "barracks", "Deepfolk"; in
+the Guide also its keywords: "harpies", "lightning water"). A
 unit's page has its role and job, cost and training time, where it is trained and the tech it needs, what it evolves
 from and into, hit points, damage, range, speed and sight, the roles it is strong and weak against (from the role
 table) and what sets it apart; a building's its cost, size, housing, what it trains, works or makes and its upgrades; a
