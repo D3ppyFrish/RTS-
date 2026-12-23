@@ -535,7 +535,19 @@ public partial class Hud : CanvasLayer
         float top = _bar.Size.Y + 6, left = AlertsLeft;
         foreach (var panel in new Control[] { _buildPanel, _selectionPanel })
             if (panel.Visible && panel.GetRect().Position.Y < size.Y / 2) left = Math.Max(left, panel.GetRect().End.X + 8);
-        float underRight = Math.Min(size.X - _corner.Size.X - 24, _freeRight), wide = size.X - _corner.Size.X - 24;
+        // The corner column on the right is only as wide as Surrender and Save up by the row; the wider buttons
+        // under them start lower down, so the row may reach past them while it stays above.
+        float rowHeight = _underBar.GetChildren().OfType<Control>().Where(c => c.Visible)
+            .Select(c => c.GetCombinedMinimumSize().Y).DefaultIfEmpty(0).Max();
+        float RightOf(float from, float to)
+        {
+            float widest = _corner.GetChildren().OfType<Control>()
+                .Where(c => c.Visible && c.GetGlobalRect().Position.Y < to && c.GetGlobalRect().End.Y > from)
+                .Select(c => c.Size.X).DefaultIfEmpty(0).Max();
+            return size.X - 12 - widest - 12;
+        }
+        float wide = RightOf(top, top + Math.Max(rowHeight, _underBar.GetCombinedMinimumSize().Y));
+        float underRight = Math.Min(RightOf(_freeTop, _freeTop + rowHeight), _freeRight);
         // Beside the alerts column too, while that leaves the row room for a few buttons; in a narrow window the row
         // takes the width and the alerts go under it instead.
         bool besideAlerts = _alerts.Visible && _alerts.GetCombinedMinimumSize().Y > 0 && _alerts.GetRect().Position.X <= left + 8;
@@ -832,7 +844,8 @@ public partial class Hud : CanvasLayer
         _saveButton.ToggleMode = false;
         _saveButton.AddThemeFontSizeOverride("font_size", 14);
         _saveButton.Pressed += () => SaveRequested?.Invoke();
-        var corner = new VBoxContainer { Name = "corner_buttons" };
+        // Clicks go through the column's empty left part, to the row of town and rival buttons reaching under it.
+        var corner = new VBoxContainer { Name = "corner_buttons", MouseFilter = Control.MouseFilterEnum.Ignore };
         corner.AddThemeConstantOverride("separation", 6);
         Place(corner, Control.LayoutPreset.TopRight, -12, 54);
         corner.GrowHorizontal = Control.GrowDirection.Begin;
