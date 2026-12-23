@@ -101,6 +101,8 @@ public sealed class Simulation
     public EventLog Events { get; }
     /// <summary>Match statistics: samples of each player's state through the match (read-only; see <see cref="MatchStats"/>).</summary>
     public MatchStats Stats { get; }
+    /// <summary>Battle reports: what each battle came to for each player in it (read-only; see <see cref="BattleReports"/>).</summary>
+    public BattleReports Battles { get; }
 
     private readonly SortedDictionary<long, List<Command>> _scheduled = new();
     private readonly UnitMovement _movement;
@@ -171,6 +173,7 @@ public sealed class Simulation
         Lightning = new LightningSystem(this);
         Events = new EventLog(this);
         Stats = new MatchStats(this);
+        Battles = new BattleReports(this);
         Conditions = new Conditions(this);
         Sandbox = new Sandbox.SandboxSystem(this);
         _movement = new UnitMovement(this);
@@ -623,6 +626,7 @@ public sealed class Simulation
         Lap(24);
         Events.Step();
         Stats.Step(); // reads only (issue #388)
+        Battles.Step(); // reads only (BattleReports.cs)
         Lap(25);
         Tick++;
         if (_recording != null) _recording.Ticks = Tick;

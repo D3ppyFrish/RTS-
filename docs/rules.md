@@ -5409,6 +5409,38 @@ tree once instead of coming back after every tech (the player decides what, the 
   techs are blue and say "Queued 2 of 4"; right-click one to take it out. The status line names the next tech and
   what it waits for ("Next: Masonry, waiting for 20 stone").
 
+## Battle reports
+
+`src/Sim/BattleReports.cs` (`Simulation.Battles`), like the match statistics, only reads the game: nothing in it changes
+what happens, it is not part of the state hash, and a replay writes the same reports again. Once a second every unit that
+hit or was hit in the last second, and every unit that died, joins the battle whose ground it is on (the box round
+everything already in it, 20 columns wider) or starts a new one. A battle is over 12 seconds after the last blow in it,
+or when the match ends. It is reported only if at least 6 units of two hostile sides fought in it and at least 3 died, so
+skirmishes are left out; game animals and illusions never count. Each player of the match who fought there gets a
+`BattleReport` and a `BattleReported` event (the game lights up its Battles button, see playing.md); the last 30 are kept
+for each player.
+
+- **Who won**: the side holding the field, with units alive on the battle's ground and not running. If both or neither
+  hold it, the side whose losses come to 150% or more of the other's, counted in hit points' worth of units, lost;
+  otherwise it is a draw.
+- **Losses** by unit type on both sides; allies' losses together.
+- **Standouts**: up to 4 of the player's units by the valour they earned there (a point a hit point taken off an enemy,
+  25 a kill, as for veteran ranks), then kills; every hero that fought is among them. With each, its kills, whether it
+  rose a rank and whether it fell. The enemy unit that killed most of the player's (2 or more) is named too, and the one
+  enemy role that dealt at least 40% of the player's losses.
+- **What the armies decided**: for each army of the player's with soldiers in the battle, how it went in (its battle
+  plan, adapting, reading the battle, Counter), how many fought and fell, and, in order and at most 8 each, the plan rules
+  that started acting, falling back on its own judgment and going back in, the tactics it switched on (bracing, spreading
+  out, rushing, keeping away, hunting casters, ganging up) and a new kind it trains as a counter.
+- **Suggestions**, at most 2, most useful first: one enemy role did most of the killing, so turn on Counter for an army
+  of the player's there that does not train counters, or with none, train 3 of a soldier strong against that role at the
+  player's first building that trains one; an army with no plan was beaten and lost half its soldiers, so give it the
+  Cautious plan; an army that does not adapt lost to riders, archers, casters or siege, so turn adapting on; soldiers
+  fought and fell outside any army, so put them in one (text only). `BattleReports.Commands` gives the commands that
+  carry out a suggestion, the same commands as the army panel's and the barracks' buttons.
+
+`BattleReportTests` checks it.
+
 ## Alerts and idle workers
 
 `src/Sim/EventLog.cs`: the simulation keeps a log of what each player should hear about, filled as it
