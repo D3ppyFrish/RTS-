@@ -2894,6 +2894,26 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The selected heroes of yours fight the next boldness on from the first one's: Steady, Bold, Cautious, Off, then
+    /// Steady again (see "Hero tactics" in docs/rules.md).
+    /// </summary>
+    public void CycleHeroBoldness()
+    {
+        var u = _sim.Units;
+        var heroes = Selected.Select(u.IndexOf).Where(i => i >= 0 && u.Owner[i] == LocalPlayer && _sim.Heroes.IsHero(i)).ToList();
+        if (heroes.Count == 0) return;
+        var next = u.Boldness[heroes[0]] switch
+        {
+            HeroBoldness.Steady => HeroBoldness.Bold,
+            HeroBoldness.Bold => HeroBoldness.Cautious,
+            HeroBoldness.Cautious => HeroBoldness.Off,
+            _ => HeroBoldness.Steady,
+        };
+        _sim.Schedule(_sim.Tick, new HeroBoldnessCommand(LocalPlayer, heroes.Select(i => u.Id[i]).ToArray(), next));
+        Changed?.Invoke();
+    }
+
     // ---- Taming ----
 
     /// <summary>The selected units of yours that are beaten monsters waiting for your choice, in selection order.</summary>

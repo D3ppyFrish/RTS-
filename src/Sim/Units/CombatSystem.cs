@@ -761,15 +761,15 @@ public sealed partial class CombatSystem
     /// True if the unit holds its ground when it has no order: in a shield wall, on the hold stance, on the retreat stance and
     /// hurt, or standing on top of a wall or gate (it does not jump down after an enemy).
     /// </summary>
-    public bool Holding(int i) => U.ShieldWall[i] || U.Stance[i] switch
+    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || U.Stance[i] switch
     {
         UnitStance.Hold => true,
         UnitStance.Retreat => Hurt(i) || _sim.Economy.WallUnder(i) != null,
         _ => _sim.Economy.WallUnder(i) != null,
     };
 
-    /// <summary>True if the unit is down to <see cref="RetreatPercent"/> of its hit points or less.</summary>
-    public bool Hurt(int i) => U.Hp[i] * 100 <= _sim.MaxHpOf(i) * RetreatPercent;
+    /// <summary>True if the unit is down to <see cref="RetreatPercent"/> of its hit points or less (a hero with tactics: its boldness's mark, <see cref="HurtPercent"/>).</summary>
+    public bool Hurt(int i) => U.Hp[i] * 100 <= _sim.MaxHpOf(i) * HurtPercent(i);
 
     /// <summary>
     /// How far unit i sees target t: its sight, a quarter more for a ranged unit on the high ground, less in

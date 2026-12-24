@@ -1876,6 +1876,49 @@ fighting, so an army kept alive is worth more than a fresh one.
 - Test and scripted runs: `renown N` in `InputScript.cs`; `hero_level`, `hero_pick`, `skills_learned`, `auto_skills`,
   `hero_strikes`, `finishing_blows` in `print`; `scripts/ui-hero-skills-screenshots.sh`.
 
+## Hero tactics
+
+`src/Sim/Units/CombatSystem.HeroTactics.cs` (tests in `HeroTacticsTests.cs`): a player's hero fighting on its own fights
+like a hero, not like any soldier, as boldly as its player sets it (`HeroBoldnessCommand`, `UnitStore.Boldness`; the hero
+row's boldness button). Every hero starts **Steady**; it can be set **Bold**, **Cautious** or **Off** (no hero tactics: it
+fights as any soldier does). Computer players' heroes are Steady too.
+
+- **Sizing up** (`Beats`): an enemy hero or a wild boss in sight is weighed against the hero, each side's might (hit
+  points times damage a second, as armies weigh units) with half that of the fighters of its own side within 8 columns
+  (`HelpRadius`). Steady wants at least as much as the other side, Cautious half again as much, Bold 60% of it
+  (`MarginPercent`). One it is a match for it seeks out: it counts as nearer for its battle sense (30% of the distance,
+  `DuelWeight`); one it is not it leaves to the others (four times as far, `OutmatchedWeight`). So a lone Marshal leaves
+  a stone giant alone, but with a dozen knights round it a bold one leads the fight on it (and its finisher's crushing
+  blows land, see Boss fights).
+- **Finishing**: with a finishing blow learned, an enemy at or under the blow's mark counts as nearer (30%,
+  `FinishWeight`; not machines or boats).
+- **Guarding**: an enemy fighting a hero counts as nearer (50%, `GuardWeight`) for every other unit of the hero's side,
+  heroes and soldiers alike, so they close round a hero in trouble.
+- **Pulling out** (`StepHeroTactics`, twice a second): down to its boldness's mark (`PullOutPercent`: Cautious half its hit
+  points, Steady a third, Bold a fifth; 20 more when what hit it last is a hero or boss it is no match for,
+  `OutmatchedExtra`), with an enemy on it (it was hit, or an enemy fighter is within 6 columns), a hero not in an army
+  walks out of the fight without fighting. It does not if the enemy it fights would fall in under half the time the
+  enemies on it take to bring it down (`Winning`): it finishes that fight first. It goes to a healer of its side in sight;
+  else behind its own side, 5 columns beyond the middle of their fighters within 16 columns (two at least) on the far side
+  from the enemy (`HeroCover`); else, if no enemy melee fighter within 6 columns is faster than it (`Outrun`: then walking
+  off would only give it its back, and it fights on), to its nearest town hall within 120 columns (`PullOutReach`; at home
+  already it fights for it), or 14 columns straight away from the enemy. A melee hero with a healer in sight is patched up
+  behind it as any soldier is (see Patching up the wounded), and an army's hero is sent home or to a healer by its army:
+  both at the hero's own mark (`CombatSystem.Hurt` reads it), so a bold hero stays in the line longer and a cautious one
+  leaves sooner.
+- **Recovering** (`HeroRecovering`): until it is back to 90% of its hit points (`ArmySystem.HealedPercent`) a hero that
+  pulled out holds its ground, striking only what comes within its reach; then, standing idle, it attack-moves back to
+  where it left the fight (where it was going, if it was on an attack-move or a patrol), fighting on the way.
+- **Direct orders win**: all of this is only for its own fights (fighting what it meets, an attack-move or a patrol). A
+  hero told to attack, guard, move or hold its ground does as it is told however hurt, and any order given to one that
+  pulled out calls off its going back.
+- **On and off** (`HeroTacticsTests.Waves`): a Marshal and four spearmen holding a town against six waves of a rival's
+  spearmen (3 to 8 a wave, the last led by the rival's Marshal), two spearmen joining at each wave, twelve times over:
+  with tactics off the Marshal lived through 3 of the 12, Steady 5, Cautious 5, Bold 4; the Steady survivors earned
+  nearly twice the renown (3987 to 2111), and the side killed about as many (265 of the rival's units to 271).
+- Counted: `HeroPullOuts`, `HeroRejoins`; boldness and the spot to go back to are in the units' state hash. All numbers are
+  first guesses for playtesting.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.

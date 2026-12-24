@@ -62,7 +62,7 @@ public sealed class OrderQueueSystem
     /// </summary>
     internal void Note(UnitsCommand c)
     {
-        if (c is QueueOrderCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand
+        if (c is QueueOrderCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand
             or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand
             or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand or EvolveCommand or MoltCommand or BloomCommand) return;
         if (_queues.Count == 0) return;

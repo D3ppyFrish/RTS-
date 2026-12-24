@@ -61,6 +61,22 @@ public enum UnitStance : byte
     Retreat,
 }
 
+/// <summary>
+/// How boldly a hero fights on its own (see "Hero tactics" in docs/rules.md, <c>HeroSystem.Tactics.cs</c>): which enemy
+/// heroes and bosses it takes on and how hurt it lets itself get before it pulls out. Steady is the default.
+/// </summary>
+public enum HeroBoldness : byte
+{
+    /// <summary>Takes on a hero or boss it is a match for; pulls out at a third of its hit points.</summary>
+    Steady = 0,
+    /// <summary>Takes on only one it clearly beats; pulls out at half its hit points.</summary>
+    Cautious,
+    /// <summary>Takes on one it might beat; fights on to a fifth of its hit points.</summary>
+    Bold,
+    /// <summary>No hero tactics: it fights as any soldier does.</summary>
+    Off,
+}
+
 /// <summary>Work a unit is doing, on top of its movement (see <see cref="Economy.EconomySystem"/>).</summary>
 public enum UnitJob : byte
 {
@@ -399,6 +415,14 @@ public sealed class UnitStore
 
     /// <summary>A hero's renown: what it has earned toward its hero levels since it became a hero (see <see cref="HeroSystem"/>).</summary>
     public int[] Renown = Array.Empty<int>();
+
+    /// <summary>How boldly a hero fights on its own (see <c>HeroSystem.Tactics.cs</c>): Steady unless its player said otherwise.</summary>
+    public HeroBoldness[] Boldness = Array.Empty<HeroBoldness>();
+    /// <summary>
+    /// A hero that pulled out of a fight to heal: where it goes back to once it is fit, packed as x * 65536 + z + 1, or 0
+    /// (see <c>HeroSystem.Tactics.cs</c>).
+    /// </summary>
+    public int[] Rejoin = Array.Empty<int>();
 
     /// <summary>
     /// The skills a hero has learned, one to a hero level from level 2: the skill's index in
@@ -743,6 +767,8 @@ public sealed class UnitStore
         Xp[i] = 0;
         Valor[i] = 0;
         Renown[i] = Learned[i] = 0;
+        Boldness[i] = HeroBoldness.Steady;
+        Rejoin[i] = 0;
         WindReady[i] = 0;
         Subdued[i] = false;
         Relic[i] = Relic2[i] = Relic3[i] = 0;
@@ -875,6 +901,7 @@ public sealed class UnitStore
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            if (Boldness[i] != HeroBoldness.Steady || Rejoin[i] != 0) { Mix((int)Boldness[i] + 77); Mix(Rejoin[i]); }
             if (Relic2[i] != 0 || Relic3[i] != 0 || HornLeft[i] != 0) { Mix(Relic2[i]); Mix(Relic3[i]); Mix(HornLeft[i]); }
             if (QuakeReady[i] != 0 || WardReady[i] != 0 || HornReady[i] != 0) { Mix(QuakeReady[i]); Mix(WardReady[i]); Mix(HornReady[i]); }
             for (int p = 0; p < Body.Parts; p++)
@@ -919,7 +946,7 @@ public sealed class UnitStore
         ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
-        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
         Relic2[to] = Relic2[from]; Relic3[to] = Relic3[from]; HornLeft[to] = HornLeft[from];
         QuakeReady[to] = QuakeReady[from]; WardReady[to] = WardReady[from]; HornReady[to] = HornReady[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
@@ -964,7 +991,7 @@ public sealed class UnitStore
         Array.Resize(ref Cooldown, capacity); Array.Resize(ref Morale, capacity); Array.Resize(ref Rout, capacity);
         Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
         Array.Resize(ref BreachFor, capacity);
-        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity);
+        Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
         Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity);
