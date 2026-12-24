@@ -3038,6 +3038,9 @@ public partial class PlayerControl : Node
     /// serves in (to pay it on), or else the camp you have seen nearest your selected units within
     /// <see cref="RuinOfferRange"/> columns of one of them, or null.
     /// </summary>
+    /// <summary>How near a camp (in columns) a selected unit brings up the Hire button: close, so an army marching by keeps its own panel.</summary>
+    public const int CompanyOfferRange = 10;
+
     public MercCompany? NearCompany()
     {
         var own = OwnSelected();
@@ -3055,7 +3058,7 @@ public partial class PlayerControl : Node
                 int i = u.IndexOf(id);
                 if (i < 0) continue;
                 long dx = u.X[i].FloorToInt() - co.X, dz = u.Z[i].FloorToInt() - co.Z;
-                if (Math.Abs(dx) > RuinOfferRange || Math.Abs(dz) > RuinOfferRange || dx * dx + dz * dz >= bestD) continue;
+                if (Math.Abs(dx) > CompanyOfferRange || Math.Abs(dz) > CompanyOfferRange || dx * dx + dz * dz >= bestD) continue;
                 best = co;
                 bestD = dx * dx + dz * dz;
             }
