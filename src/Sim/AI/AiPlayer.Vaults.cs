@@ -7,7 +7,7 @@ namespace Rts.Sim.AI;
 
 /// <summary>
 /// Delving (the sealed vaults in the deep caves, see <see cref="RuinSystem.Vaults"/>): from Normal up, once the match is
-/// <see cref="DelveTicks"/> old, with no wave out and soldiers to spare beyond the guard, a delving party goes down to
+/// <see cref="DelveTicks"/> old, with no wave out and soldiers to spare beyond the guard (and, for Hard, beyond a wave's worth), a delving party goes down to
 /// the nearest vault it knows of (found by its units underground, or told of by the writing in a ruin it searched)
 /// within <see cref="DelveReach"/> of its town hall that nobody has searched. While the vault's sentinels stand, the
 /// party is enough soldiers to outweigh them by <see cref="LairOddsPercent"/> (a vault too strong for what it can spare
@@ -68,7 +68,8 @@ public sealed partial class AiPlayer
         ready.RemoveAll(id => id == _scout || id == _explorer);
         ready.RemoveAll(id => Hurt(sim, u.IndexOf(id), HealedPercent) || !sim.Ruins.CanSearch(u.IndexOf(id)));
         int guard = Math.Max(LeastGuard, home.Count * guardPercent / 100);
-        int spare = ready.Count - guard;
+        // Hard keeps a wave's worth at home besides: the vault waits, the war does not.
+        int spare = ready.Count - guard - (Hard ? LeastHardWave : 0);
         if (spare < LeastDelve) return;
 
         AncientRuin? best = null;
