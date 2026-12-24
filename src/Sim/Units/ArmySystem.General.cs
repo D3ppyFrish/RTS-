@@ -68,6 +68,7 @@ public enum GeneralNote : byte
     TownTaken,
     NoTown,
     TookCharge,
+    Recovering,
 }
 
 /// <summary>A player's general: the war it runs and how it stands (see <c>ArmySystem.General.cs</c>).</summary>
@@ -92,6 +93,15 @@ public sealed class General
     public bool Striking { get; internal set; }
     /// <summary>When the attack started (tick), and the weight it started with.</summary>
     internal long StrikeTick, StrikeOurs;
+    /// <summary>
+    /// After a failed attack: until when (tick) at least its armies fall back to a safe place and recover before they gather
+    /// again, or 0; and where that is (column X, Z).
+    /// </summary>
+    public long RecoverUntil { get; internal set; }
+    public int FallX { get; internal set; }
+    public int FallZ { get; internal set; }
+    /// <summary>When the recovering started (tick).</summary>
+    internal long RecoverFrom;
     /// <summary>When the first army got to the gathering place (tick), or 0.</summary>
     internal long GatherFrom;
     /// <summary>The host the general made for the attack (its id), or 0.</summary>
@@ -154,8 +164,8 @@ public sealed partial class ArmySystem
     /// </summary>
     public const int StageBack = 56;
     /// <summary>
-    /// How far short of the town (columns) they gather while they have less than half the strength the attack takes:
-    /// waiting for reinforcements, not standing at the enemy's door.
+    /// How far short of the town (columns), on the way home, they wait while they have less than half the strength the
+    /// attack takes, and fall back to after a failed attack: waiting for reinforcements, not standing at the enemy's door.
     /// </summary>
     public const int WeakStageBack = 110;
     /// <summary>Striking without every army in place, those in place must be at least this share (percent) of them all.</summary>
@@ -170,6 +180,10 @@ public sealed partial class ArmySystem
     public const int PatientPercent = 200;
     /// <summary>An attack down to this share (percent) of the weight it struck with has failed.</summary>
     public const int FailedPercent = 40;
+    /// <summary>After a failed attack, how long (seconds) at least its armies recover at a safe place before gathering again.</summary>
+    public const int RecoverSeconds = 45;
+    /// <summary>The longest (seconds) they wait there for an army still regrouping or healing on its own.</summary>
+    public const int RecoverMostSeconds = 180;
     /// <summary>How long (seconds) a building a raid was beaten off from is left alone.</summary>
     public const int AvoidSeconds = 120;
     /// <summary>A building more than this many columns from every town hall of its owner's is outlying, to be raided.</summary>
@@ -277,6 +291,7 @@ public sealed partial class ArmySystem
         g.Defence = 0;
         g.Striking = false;
         g.GatherFrom = 0;
+        g.RecoverUntil = 0;
         g.TownOwner = -1;
         g.Avoid.Clear();
         foreach (var a in _armies)
@@ -779,11 +794,14 @@ public sealed partial class ArmySystem
                 g.GatherFrom = 0;
                 BreakHost(g);
                 g.Approach = g.Tries % 2 == 1 ? WarApproach.OtherSide : WarApproach.WearDownFirst;
-                long again = g.Defence * (g.Approach == WarApproach.WearDownFirst ? PatientPercent : AttackPercent) / 100;
-                (g.StageX, g.StageZ) = Stage(g, halls, tx, tz, ours * 2 < again ? WeakStageBack : StageBack);
+                // Back out of reach to a safe place on the way home to recover, not to the next gathering place by the
+                // town: the armies regrouping on their own are left to it and come there once they go out again.
+                (g.FallX, g.FallZ) = Fallback(g, halls, tx, tz);
+                g.RecoverFrom = tick;
+                g.RecoverUntil = tick + (long)RecoverSeconds * Tps;
                 foreach (var a in strikers)
                 {
-                    Order(a, ArmyGoal.Hold, g.StageX, g.StageZ, force: true);
+                    Order(a, ArmyGoal.Hold, g.FallX, g.FallZ);
                     (a.Task, a.TaskTarget) = (GeneralTask.Gather, 0);
                 }
                 if (!home) Say(g, GeneralNote.PullingBack, 0, strikers.Count, (int)g.Approach, tx, tz, -1, g.TownOwner);
@@ -801,8 +819,11 @@ public sealed partial class ArmySystem
             return;
         }
 
+        if (g.RecoverUntil > 0 && Recovering(g, strikers, home, tx, tz)) return;
         long need = g.Defence * (g.Approach == WarApproach.WearDownFirst ? PatientPercent : AttackPercent) / 100;
-        (g.StageX, g.StageZ) = Stage(g, halls, tx, tz, ours * 2 < need ? WeakStageBack : StageBack);
+        // Well short of the strength it takes, they wait for reinforcements on the way home, out of reach and clear of known
+        // dangers, whatever the approach (not on the far side of the town, where the other side was).
+        (g.StageX, g.StageZ) = ours * 2 < need ? Fallback(g, halls, tx, tz) : Stage(g, halls, tx, tz);
         if (g.Approach == WarApproach.WearDownFirst && ours < need && g.TownOwner >= 0)
         {
             // Wearing the town down first: raiding round it until strong enough.
@@ -875,6 +896,64 @@ public sealed partial class ArmySystem
     }
 
     /// <summary>
+    /// After a failed attack: the armies hold the safe place they fell back to until <see cref="General.RecoverUntil"/> and
+    /// none of them is still regrouping or healing on its own (for <see cref="RecoverMostSeconds"/> at most). True while
+    /// they are at it (the general does nothing else with them).
+    /// </summary>
+    private bool Recovering(General g, List<Army> strikers, bool home, int tx, int tz)
+    {
+        long tick = _sim.Tick;
+        int ready = 0;
+        foreach (var a in strikers)
+        {
+            if (a.State != ArmyState.Advancing) continue;
+            if (a.Task != GeneralTask.Gather || a.Goal != ArmyGoal.Hold || Far(a.X, a.Z, g.FallX, g.FallZ, 4))
+            {
+                if (!Order(a, ArmyGoal.Hold, g.FallX, g.FallZ)) continue;
+                (a.Task, a.TaskTarget) = (GeneralTask.Gather, 0);
+            }
+            if (!Far(a.PosX, a.PosZ, a.StandX, a.StandZ, StagedRadius)) ready++;
+        }
+        bool waiting = tick < g.RecoverUntil || ready < strikers.Count && tick - g.RecoverFrom < (long)RecoverMostSeconds * Tps;
+        if (!waiting || strikers.Count == 0)
+        {
+            g.RecoverUntil = 0;
+            return false;
+        }
+        if (!home) Say(g, GeneralNote.Recovering, ready, strikers.Count, (int)g.Approach, tx, tz, -1, g.TownOwner);
+        return true;
+    }
+
+    /// <summary>
+    /// Where the armies fall back to after a failed attack on the town at (tx, tz): <see cref="WeakStageBack"/> short of it
+    /// toward our town nearest it (never past that town), clear of the dangers the player knows of.
+    /// </summary>
+    private (int X, int Z) Fallback(General g, List<Building> halls, int tx, int tz)
+    {
+        var approach = g.Approach;
+        g.Approach = WarApproach.Direct;
+        var spot = Stage(g, halls, tx, tz, WeakStageBack);
+        g.Approach = approach;
+        return spot;
+    }
+
+    /// <summary>
+    /// (x, z), or failing that the nearest spot toward (hx, hz), a few columns at a time, clear of the dangers (<see cref="Perils"/>)
+    /// but the one round the town at (tx, tz) itself, which a gathering place is already out of.
+    /// </summary>
+    private (int X, int Z) Clear(List<Peril> perils, int x, int z, int hx, int hz)
+    {
+        long dx = hx - x, dz = hz - z;
+        long len = IntMath.ISqrt(dx * dx + dz * dz);
+        for (long d = 0; d <= len; d += 8)
+        {
+            int cx = (int)(x + (len == 0 ? 0 : dx * d / len)), cz = (int)(z + (len == 0 ? 0 : dz * d / len));
+            if (!InPeril(perils, cx, cz)) return (cx, cz);
+        }
+        return (x, z);
+    }
+
+    /// <summary>
     /// Where the armies gather for the town at (tx, tz): <paramref name="back"/> columns short of it (<see cref="StageBack"/>,
     /// or <see cref="WeakStageBack"/> while weak), toward our town nearest it; for an attack from another side, a quarter turn round the town (one way, then the other, try by try).
     /// </summary>
@@ -889,12 +968,30 @@ public sealed partial class ArmySystem
             var (hx, hz) = Centre(best);
             (dx, dz) = (hx - tx, hz - tz);
         }
-        if (g.Approach == WarApproach.OtherSide) (dx, dz) = g.Tries % 4 == 1 ? (-dz, dx) : (dz, -dx);
+        long hdx = dx, hdz = dz;
         long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
         // Never past our own town: a town nearer than that gathers by its hall.
         if (halls.Count > 0) back = (int)Math.Min(back, Math.Max(StageBack, len - TownRadius));
-        int x = (int)(tx + dx * back / len), z = (int)(tz + dz * back / len);
-        return (Math.Clamp(x, 1, _sim.World.SizeX - 2), Math.Clamp(z, 1, _sim.World.SizeZ - 2));
+        // The dangers the player knows of, but the town's own (the gathering place is already out of its reach).
+        var perils = Perils(g.Owner);
+        perils.RemoveAll(p => !Far(p.X, p.Z, tx, tz, TownRadius));
+        (int X, int Z) Spot(long sx, long sz)
+        {
+            int x = (int)(tx + sx * back / len), z = (int)(tz + sz * back / len);
+            return (Math.Clamp(x, 1, _sim.World.SizeX - 2), Math.Clamp(z, 1, _sim.World.SizeZ - 2));
+        }
+        if (g.Approach == WarApproach.OtherSide)
+        {
+            // A quarter turn round the town, one way then the other try by try; the other way when this one is in danger.
+            var (ax, az) = g.Tries % 4 == 1 ? (-dz, dx) : (dz, -dx);
+            var spot = Spot(ax, az);
+            if (InPeril(perils, spot.X, spot.Z) && Spot(-ax, -az) is var other && !InPeril(perils, other.X, other.Z)) spot = other;
+            if (!InPeril(perils, spot.X, spot.Z)) return spot;
+            // Both sides in danger: the near side after all.
+        }
+        var near = Spot(hdx, hdz);
+        // Out of danger on the way home: toward our town (its hall is (tx, tz) + (hdx, hdz)).
+        return halls.Count > 0 ? Clear(perils, near.X, near.Z, (int)(tx + hdx), (int)(tz + hdz)) : near;
     }
 
     // --- Words -------------------------------------------------------------------------------------
@@ -996,6 +1093,9 @@ public sealed partial class ArmySystem
             case GeneralNote.PullingBack:
                 return $"The attack on {town} is failing: pulling back to regroup. Next we " +
                        ((WarApproach)g.NotePercent == WarApproach.WearDownFirst ? "wear it down first and come back stronger." : "attack it from another side.");
+            case GeneralNote.Recovering:
+                return $"The attack on {town} failed: we fell back out of its reach to recover ({g.NoteArmy} of {Many(g.NoteCount, "army")} back and ready). Next we " +
+                       ((WarApproach)g.NotePercent == WarApproach.WearDownFirst ? "wear it down first and come back stronger." : "attack it from another side.");
             case GeneralNote.TownTaken:
                 return $"We took {town}. Now defending our lands.";
             case GeneralNote.NoTown:
@@ -1033,7 +1133,7 @@ public sealed partial class ArmySystem
         foreach (var g in _generals)
         {
             mix(g.Owner); mix((int)g.Strategy); mix(g.X); mix(g.Z); mix(g.TownOwner); mix((int)g.Approach); mix(g.Tries); mix(g.Defence);
-            mix(g.StageX); mix(g.StageZ); mix(g.Striking ? 1 : 0); mix(g.StrikeTick); mix(g.StrikeOurs); mix(g.GatherFrom); mix(g.HostId);
+            mix(g.StageX); mix(g.StageZ); mix(g.Striking ? 1 : 0); mix(g.StrikeTick); mix(g.StrikeOurs); mix(g.GatherFrom); mix(g.HostId); mix(g.RecoverUntil); mix(g.RecoverFrom); mix(g.FallX); mix(g.FallZ);
             mix((int)g.Note); mix(g.NoteArmy); mix(g.NoteCount); mix(g.NotePercent); mix(g.NoteX); mix(g.NoteZ); mix(g.NoteDef); mix(g.NoteOwner);
             mix(g.Fresh ? 1 : 0);
             mix(g.Avoid.Count);

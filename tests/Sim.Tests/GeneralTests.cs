@@ -285,11 +285,20 @@ public class GeneralTests
         RunUntil(sim, () => g.Tries == 1, 60 * Tps, "the attack called off");
         Assert.False(g.Striking);
         Assert.Equal(WarApproach.OtherSide, g.Approach);
-        Assert.NotEqual(first, (g.StageX, g.StageZ));
         Assert.True(g.Defence > 0);
         Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.GeneralNews && e.Def == (int)GeneralNote.PullingBack);
         Assert.All(sim.Armies.Commanded(0), x => Assert.Equal(GeneralTask.Gather, x.Task));
         Assert.Equal(0, g.HostId);
+        // They fall back out of the town's reach to recover, further than they gathered, not to the next gathering place.
+        Assert.True(g.RecoverUntil > sim.Tick);
+        long Far2(int x, int z) => (long)(x - tx) * (x - tx) + (long)(z - tz) * (z - tz);
+        Assert.True(Far2(g.FallX, g.FallZ) > Far2(first.StageX, first.StageZ), $"falls back to {g.FallX},{g.FallZ}");
+        RunUntil(sim, () => g.Note == GeneralNote.Recovering, 4 * LookTicks, "recovering");
+        Assert.Contains("fell back out of its reach to recover", sim.Armies.Says(g));
+        long until = g.RecoverUntil;
+        RunUntil(sim, () => g.RecoverUntil == 0, (ArmySystem.RecoverMostSeconds + 5) * Tps, "the recovery over");
+        Assert.True(sim.Tick >= until);
+        Assert.NotEqual(first, (g.StageX, g.StageZ));
     }
 
     [Fact]
