@@ -132,6 +132,9 @@ public static partial class UnitModels
     private static readonly Color NecroRobeLight = new(0.32f, 0.24f, 0.4f);
     private static readonly Color NecroSkin = new(0.66f, 0.68f, 0.6f);
     private static readonly Color NecroGreen = new(0.45f, 1f, 0.5f);
+    private static readonly Color BoneDark = new(0.72f, 0.68f, 0.55f);
+    /// <summary>The violet soul-fire that holds the Gravebound's dead together.</summary>
+    private static readonly Color SoulFire = new(0.72f, 0.45f, 1f);
     private static readonly Color RisenFlesh = new(0.64f, 0.68f, 0.55f);
     private static readonly Color RisenRag = new(0.52f, 0.44f, 0.32f);
     private static readonly Color HydraScale = new(0.22f, 0.42f, 0.26f);
@@ -293,6 +296,30 @@ public static partial class UnitModels
             Box(-2, lift + 11, -2, 1, lift + 12, -2, Hair);
             Box(-1, lift + 11, 1, -1, lift + 11, 1, Dark);            // eyes
             Box(0, lift + 11, 1, 0, lift + 11, 1, Dark);
+            return this;
+        }
+
+        /// <summary>
+        /// One of the Gravebound's dead: bare bone (thin limbs, a skull with dark sockets lit violet), its owner's colour on a
+        /// ragged tabard, violet soul-fire in the ribs.
+        /// </summary>
+        public Builder Skeleton(int lift = 0, bool legs = true)
+        {
+            if (legs)
+            {
+                Box(-2, lift, -1, -2, lift + 4, -1, Bone);
+                Box(1, lift, -1, 1, lift + 4, -1, Bone);
+                Box(-2, lift, -1, -1, lift, 0, Bone).Box(0, lift, -1, 1, lift, 0, Bone);  // feet
+            }
+            Box(-1, lift + 5, -1, 0, lift + 5, 0, Bone);                                  // pelvis
+            Box(-2, lift + 6, -1, 1, lift + 9, 0, Bone);                                  // ribs
+            Box(-1, lift + 7, 0, 0, lift + 8, 0, SoulFire);                               // the soul-fire in them
+            Box(-2, lift + 6, 1, 1, lift + 7, 1, Team).Box(-1, lift + 8, 1, 0, lift + 9, 1, TeamDark); // tabard
+            Box(-3, lift + 6, -1, -3, lift + 9, -1, Bone).Box(2, lift + 6, -1, 2, lift + 9, -1, Bone); // arms
+            Box(-3, lift + 5, -1, -3, lift + 5, 0, Bone).Box(2, lift + 5, -1, 2, lift + 5, 0, Bone);   // hands
+            Box(-2, lift + 10, -2, 1, lift + 13, 1, Bone);                                // skull
+            Box(-1, lift + 10, 1, 0, lift + 10, 2, BoneDark);                             // jaw
+            Box(-1, lift + 12, 1, -1, lift + 12, 1, SoulFire).Box(0, lift + 12, 1, 0, lift + 12, 1, SoulFire); // eyes
             return this;
         }
 
@@ -1427,6 +1454,30 @@ public static partial class UnitModels
             .Box(-1, 13, 3, -1, 13, 3, NecroGreen).Box(0, 13, 3, 0, 13, 3, Dark)               // one eye lit, one dark
             .Box(-2, 15, 0, 1, 15, 2, WightRust).Box(-3, 14, 0, -3, 14, 1, WightRust)          // a rusted helm, askew
             .Box(-3, 10, -1, 2, 10, 0, TeamDark),                                              // a band, once it is someone's
+        // The Gravebound's own (see "replaces" in factions.json): the dead raised to serve, bare bone held together by a
+        // violet soul-fire burning in the ribs and the eye sockets, in rags and rusted iron with their owner's colour on a
+        // tabard. A skeleton: a round rusted shield and a short sword.
+        "skeleton" => new Builder().Skeleton()
+            .Box(-4, 4, 1, -4, 9, 1, Iron).Box(-5, 5, 1, -5, 8, 1, WightRust)                   // round rusted shield
+            .Box(3, 5, 1, 3, 11, 1, Steel).Box(3, 5, 0, 3, 5, 2, Dark),                         // short sword
+        // A bone archer: a hood of grave cloth and a bow of black yew, a quiver on its back.
+        "bone_archer" => new Builder().Skeleton()
+            .Box(-2, 15, -2, 1, 15, 1, WightCloth).Box(-2, 12, -2, 1, 14, -2, WightCloth)       // hood
+            .Box(3, 4, 2, 3, 13, 2, Dark).Box(3, 5, 3, 3, 12, 3, Rope)                          // black yew bow
+            .Box(-1, 8, -2, 0, 14, -2, Leather),                                                // quiver
+        // A grave rider: a skeleton on the bones of a warhorse, soul-fire in the horse's skull, a long rusted lance.
+        "grave_rider" => new Builder().Mount(Bone)
+            .Box(-2, 6, -5, 1, 8, 4, Dark).Box(-1, 7, -4, 0, 7, 3, SoulFire)                    // the horse's hollow ribs, lit
+            .Box(-3, 5, -4, 2, 9, 1, TeamDark)                                                  // a torn caparison
+            .Skeleton(lift: 6, legs: false)
+            .Box(3, 12, 1, 3, 24, 1, Wood).Box(3, 25, 1, 3, 26, 1, WightRust),                  // rusted lance
+        // A gravecaller: a robe the colour of grave earth, a skull mask, and a staff hung with finger bones and a lantern of
+        // soul-fire.
+        "gravecaller" => new Builder().Skeleton(legs: false)
+            .Box(-2, 0, -1, 1, 5, 0, NecroRobe).Box(-2, 0, 1, 1, 1, 1, TeamDark)                // robe to the ground
+            .Box(-3, 6, -2, 2, 11, -2, NecroRobe).Box(-2, 15, -2, 1, 15, 1, NecroRobe)          // cloak and cowl
+            .Box(3, 0, 1, 3, 14, 1, Dark).Box(4, 14, 1, 4, 14, 1, Dark)                         // staff
+            .Box(4, 12, 0, 4, 13, 2, Bone).Box(4, 11, 1, 4, 11, 1, SoulFire),                   // finger bones and the lantern
         // A bandit: a hooded outlaw in a patched green cloak, a dark scarf drawn up over the face so only the eyes show,
         // leather-wrapped legs and wrists, and a long knife held low in the right hand.
         "bandit" => new Builder().Humanoid()

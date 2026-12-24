@@ -194,6 +194,7 @@ public partial class ConquestPanel : CanvasLayer
         Line("Your faction for the whole conquest. Every region is a battle against the rivals who hold it; lose three and the conquest is over.", 14, dim: true);
         foreach (var f in _content.Factions)
         {
+            if (f.Preview) continue; // still being made (see FactionDef.Preview)
             var faction = f;
             Action($"conquest_faction_{f.Id}", $"March with the {f.Name}", Hud.PlainColour, () =>
             {

@@ -42,6 +42,12 @@
 // take off enemy units (ranged: by its ranged units; water: standing in water; both on top of damage), taken per 100 hit
 // points its units lose, kill per enemy unit killed, loss per unit of its own lost, tame per monster tamed, trained
 // per unit trained or hatched, mana per 100 mana spent, honour per point of clan honour earned.
+// souls (optional): the faction harvests souls, which are its mana (see "The Gravebound" in docs/rules.md,
+// Economy/EconomySystem.Souls.cs): every unit with life in it (one that bleeds) that dies within reach columns of one of
+// its players' living units or finished buildings gives them perDeath souls (a hero: hero), whoever killed it; and each
+// finished town hall of theirs gives hall souls every hallSeconds. Units paid in "mana" (units.json) are paid in souls.
+// preview (optional): still being made: the start screen, the conquest and the campaign do not offer it, but a match set up
+// with it (the match runner's --factions, a saved match) plays it as any other.
 [
   { "id": "settlers", "name": "Settlers", "uiLook": "stone", "description": "Humans who grow their units into new forms through experience.",
     "experience": { "levels": [150, 500], "perDamage": 1, "perKill": 10, "perBuildSecond": 1, "perMinute": 5 },
@@ -75,5 +81,10 @@
   { "id": "fey", "name": "Fey", "uiLook": "crystal", "description": "Tricksters of old magic: cheap, frail sprites and wisps, enchanters with strong spells, and mana drawn from the living woods instead of crystal.",
     "replaces": { "spearman": "sprite", "rider": "sprite", "archer": "wisp", "mage": "enchanter", "shrine": "fairy_ring" },
     "duskTree": "heal", "aiStyle": "waves",
-    "power": { "kind": "dream", "name": "Midsummer Dream", "description": "Every enemy round it falls asleep, waking only when hurt. Heroes, machines and ships do not sleep.", "radius": 10, "warn": 5, "seconds": 12, "charge": { "mana": 80, "damage": 20 } } }
+    "power": { "kind": "dream", "name": "Midsummer Dream", "description": "Every enemy round it falls asleep, waking only when hurt. Heroes, machines and ships do not sleep.", "radius": 10, "warn": 5, "seconds": 12, "charge": { "mana": 80, "damage": 20 } } },
+  { "id": "gravebound", "name": "Gravebound", "uiLook": "crystal", "preview": true,
+    "description": "An undead host that harvests the souls of all who die near it instead of feeding its towns. Its dead never eat, bleed or run, but no healer can mend them and they mend only at home.",
+    "replaces": { "spearman": "skeleton", "archer": "bone_archer", "rider": "grave_rider", "mage": "gravecaller", "healer": "gravecaller" },
+    "souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 },
+    "duskTree": "raze", "aiStyle": "waves" }
 ]

@@ -55,6 +55,16 @@ public sealed class FactionDef
     /// </summary>
     public HonourRules? Honour { get; init; }
     /// <summary>
+    /// The Gravebound's harvest of souls (<c>"souls"</c> in the data; null for none): every death near its players' units
+    /// and buildings gives them mana, their souls (see <see cref="Economy.EconomySystem.HarvestSouls"/>).
+    /// </summary>
+    public SoulRules? Souls { get; init; }
+    /// <summary>
+    /// Still being made (<c>"preview": true</c> in the data): the start screen, the conquest and the campaign do not offer
+    /// it, but a match set up with it (the match runner's --factions, test mode, a saved match) plays it as any other.
+    /// </summary>
+    public bool Preview { get; init; }
+    /// <summary>
     /// The faction's power (<c>"power"</c> in the data; null for none): one spectacular move charged by playing the faction its
     /// own way (see <see cref="Units.PowerSystem"/>).
     /// </summary>
@@ -174,6 +184,24 @@ public sealed class HonourRules
     public int HallLost { get; init; } = 20;
     /// <summary>Lost when a hero of the player's is killed.</summary>
     public int HeroLost { get; init; } = 20;
+}
+
+/// <summary>
+/// The Gravebound's harvest of souls (see "The Gravebound" in docs/rules.md and <c>Economy/EconomySystem.Souls.cs</c>):
+/// the souls (mana) each death near them gives, and the trickle from their town halls.
+/// </summary>
+public sealed class SoulRules
+{
+    /// <summary>Columns from one of the player's units or finished buildings within which a death gives souls.</summary>
+    public int Reach { get; init; } = 10;
+    /// <summary>Souls for each death of a unit that bleeds (not one of the dead, a machine, a ship or an illusion).</summary>
+    public int PerDeath { get; init; } = 3;
+    /// <summary>Souls for the death of a hero, instead of <see cref="PerDeath"/>.</summary>
+    public int Hero { get; init; } = 15;
+    /// <summary>Souls each finished town hall of the player's gives every <see cref="HallTicks"/>.</summary>
+    public int Hall { get; init; } = 1;
+    /// <summary>Ticks between a town hall's souls.</summary>
+    public int HallTicks { get; init; } = 5 * Simulation.TicksPerSecond;
 }
 
 /// <summary>

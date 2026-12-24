@@ -643,6 +643,7 @@ public sealed partial class EconomySystem
         StepSaboteurWaits();
         StepCutWaits();
         StepHonour();
+        StepSouls();
         StepLenses();
         StepDeepFinds();
         SettlePrices();
