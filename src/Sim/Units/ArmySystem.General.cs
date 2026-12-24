@@ -164,8 +164,8 @@ public sealed partial class ArmySystem
     /// </summary>
     public const int StageBack = 56;
     /// <summary>
-    /// How far short of the town (columns), on the way home, they wait while they have less than half the strength the
-    /// attack takes, and fall back to after a failed attack: waiting for reinforcements, not standing at the enemy's door.
+    /// How far short of the town (columns), on the way home, they wait while they have less than the strength the attack
+    /// takes, and fall back to after a failed attack: waiting for reinforcements, not standing at the enemy's door.
     /// </summary>
     public const int WeakStageBack = 110;
     /// <summary>Striking without every army in place, those in place must be at least this share (percent) of them all.</summary>
@@ -821,9 +821,11 @@ public sealed partial class ArmySystem
 
         if (g.RecoverUntil > 0 && Recovering(g, strikers, home, tx, tz)) return;
         long need = g.Defence * (g.Approach == WarApproach.WearDownFirst ? PatientPercent : AttackPercent) / 100;
-        // Well short of the strength it takes, they wait for reinforcements on the way home, out of reach and clear of known
-        // dangers, whatever the approach (not on the far side of the town, where the other side was).
-        (g.StageX, g.StageZ) = ours * 2 < need ? Fallback(g, halls, tx, tz) : Stage(g, halls, tx, tz);
+        // Short of the strength it takes, they wait for reinforcements on the way home, out of reach and clear of known
+        // dangers, whatever the approach (not on the far side of the town, where the other side was), and move up to the
+        // gathering place only once strong enough. (Waiting there at 55% on the vast map, an army was picked off from 12
+        // to 7 over a quarter of an hour while the reinforcements it waited for never came.)
+        (g.StageX, g.StageZ) = ours < need ? Fallback(g, halls, tx, tz) : Stage(g, halls, tx, tz);
         if (g.Approach == WarApproach.WearDownFirst && ours < need && g.TownOwner >= 0)
         {
             // Wearing the town down first: raiding round it until strong enough.

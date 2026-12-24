@@ -365,7 +365,7 @@ public partial class ConquestPanel : CanvasLayer
     {
         _side.AddChild(new HSeparator());
         Line("Rewards", 16, Gold);
-        if (run.Boons.Count == 0) Line("None yet: take a region to choose one.", 13, dim: true);
+        if (run.Boons.Count == 0) Line(run.Offer.Count > 0 ? "None yet: choose your first above." : "None yet: take a region to choose one.", 13, dim: true);
         foreach (var b in run.Boons) Line($"• {b.Name}: {b.Text}", 12);
         Line("Honour guard", 16, Gold);
         if (run.Guard.Count == 0) Line($"Your heroes and up to {ConquestRun.GuardSize} of your best veterans who live through a battle march on into the next.", 12, dim: true);
@@ -524,9 +524,9 @@ public partial class ConquestPanel : CanvasLayer
                         p + new Vector2(6, 1), p + new Vector2(12, -6), p + new Vector2(12, 7) }, Gold);
                 else if (can)
                 {
-                    var c = new Color(0.97f, 0.93f, 0.8f);
-                    DrawLine(p + new Vector2(-10, -10), p + new Vector2(10, 10), c, 3f, true);
-                    DrawLine(p + new Vector2(10, -10), p + new Vector2(-10, 10), c, 3f, true);
+                    // Two swords crossed, points up (a plain X read as "closed" in the playtest).
+                    DrawSword(p + new Vector2(10, 11), p + new Vector2(-11, -12));
+                    DrawSword(p + new Vector2(-10, 11), p + new Vector2(11, -12));
                 }
                 else
                     DrawCircle(p, 6, new Color(0.2f, 0.18f, 0.16f));
@@ -544,6 +544,21 @@ public partial class ConquestPanel : CanvasLayer
                 DrawRect(new Rect2(tp + new Vector2(-5, -15), new Vector2(w + 10, 20)), new Color(0.97f, 0.92f, 0.78f, 0.8f));
                 DrawString(font, tp, r.Name, HorizontalAlignment.Left, -1, fs, new Color(0.2f, 0.13f, 0.06f));
             }
+        }
+            /// <summary>A sword from its pommel to its point: a pale blade, a gold crossguard and a dark grip.</summary>
+        private void DrawSword(Vector2 pommel, Vector2 tip)
+        {
+            var along = (tip - pommel).Normalized();
+            var across = new Vector2(-along.Y, along.X);
+            var guard = pommel + (tip - pommel) * 0.3f;
+            var dark = new Color(0.2f, 0.13f, 0.06f);
+            DrawLine(guard, tip, dark, 5f, true); // an outline, so the blade stands out on the red
+            DrawColoredPolygon(new[] { guard + across * 1.8f, tip - along * 3f + across * 1.4f, tip, tip - along * 3f - across * 1.4f, guard - across * 1.8f },
+                new Color(0.93f, 0.93f, 0.9f));
+            DrawLine(guard + across * 5.5f, guard - across * 5.5f, dark, 4.5f, true);
+            DrawLine(guard + across * 5f, guard - across * 5f, Gold, 2.5f, true);
+            DrawLine(pommel, guard, new Color(0.38f, 0.22f, 0.1f), 3f, true);
+            DrawCircle(pommel, 2.6f, Gold);
         }
     }
 }

@@ -1821,7 +1821,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
   it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
   reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
-  town, whatever the approach, while they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's
+  town, whatever the approach, while they have less than the weight the attack takes (moving up only once strong enough), so they wait for reinforcements away from the enemy's
   door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
   and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
   place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are

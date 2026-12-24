@@ -1394,8 +1394,10 @@ public sealed partial class AiPlayer
                 && sim.Economy.CanUpgrade(b) == PlaceResult.Ok) first = b;
         if (first == null) return;
         var total = new int[Goods.Count];
+        // A wall or gate of the same tier can have no upgrade (a faction's gate that is already its best), so it costs nothing.
         foreach (var b in sim.Economy.Stretch(first))
-            foreach (var g in b.Def.Upgrade!.Cost) total[(int)g.Good] += g.Amount;
+            if (b.Def.Upgrade != null)
+                foreach (var g in b.Def.Upgrade.Cost) total[(int)g.Good] += g.Amount;
         var stock = sim.Economy.Stockpile(Player);
         foreach (var good in Goods.All)
             if (total[(int)good] > 0 && stock[(int)good] < total[(int)good] + _keep[(int)good] + WallUpgradeSpare) return;

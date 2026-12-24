@@ -177,7 +177,8 @@ public sealed partial class MonsterSystem
     }
 
     // The motherlode at (x, z) on ground at level y: a mound five columns across, a block high round its edge and two in the
-    // middle, of gold ore over two layers of gold ore in the ground, with a crystal spire three blocks tall in its middle.
+    // middle, of gold ore over two layers of gold ore in the ground (its top seamed with rock), with a crystal spire three
+    // blocks tall in its middle and two shards beside it.
     private void RaiseMotherlode(int x, int y, int z)
     {
         for (int dz = -MotherlodeHalf; dz <= MotherlodeHalf; dz++)
@@ -187,10 +188,16 @@ public sealed partial class MonsterSystem
             bool corner = Math.Abs(dx) == MotherlodeHalf && Math.Abs(dz) == MotherlodeHalf;
             int top = corner ? y - 1 : Math.Max(Math.Abs(dx), Math.Abs(dz)) == MotherlodeHalf ? y : y + 1;
             for (int by = y - 2; by <= top; by++) World.Set(bx, by, bz, BlockType.GoldOre);
+            // Its skin is gold seamed with rock, every other column, so it reads as ore and not a sheet of yellow
+            // (the playtest's look); the gold under it is all there.
+            if (((dx + dz) & 1) != 0) World.Set(bx, top, bz, BlockType.Stone);
             // Nothing stands in the mound or over it but its own spire.
             for (int by = top + 1; by < World.SizeY && by <= top + 8; by++)
                 if (World.Get(bx, by, bz) != BlockType.Air && !(dx == 0 && dz == 0)) World.Set(bx, by, bz, BlockType.Air);
         }
         for (int by = y + 2; by <= y + 4; by++) World.Set(x, by, z, BlockType.Crystal);
+        // Two shards beside the spire, so it is a cluster of crystal and not a lone stick.
+        World.Set(x + 1, y + 2, z, BlockType.Crystal);
+        World.Set(x, y + 2, z - 1, BlockType.Crystal);
     }
 }
