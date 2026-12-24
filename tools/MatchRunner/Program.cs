@@ -50,6 +50,8 @@ using Rts.Sim.Replay;
 //                         default map, 768x64x768)
 //     --minutes=M         generated match length in game minutes (default 10; with --ai, at most this
 //                         long, default 40)
+//     --teams=T0,T1,...   with --ai: each player's team, in player order (players on one team are allies and
+//                         win together; see AllianceSystem); the result says who won and what the allies said
 //     --players=N         scripted players (default 2); with --ai, computer players in a free-for-all, the
 //                         map getting a start for each (2 to 7, default 2)
 //     --apm=N             dig/build commands per player per minute (default 600)
@@ -468,13 +470,14 @@ try
             foreach (var id in leaders)
                 if (id != null && id != AiPlayer.AnyLeader && Rts.Sim.Content.ContentDb.Default.Leader(id) == null)
                     throw new ArgumentException($"--leaders: unknown leader '{id}' (an id from data/leaders.json, random or none)");
+        int[]? teams = opts.TryGetValue("teams", out var ts) ? Array.ConvertAll(ts.Split(','), t => int.Parse(t.Trim(), ci)) : null;
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
             watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") || opts.ContainsKey("lessons") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
             landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
-            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"));
+            mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"), teams: teams);
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
         if (opts.ContainsKey("lessons") && watched != null) Lessons(watched);
@@ -484,6 +487,16 @@ try
                     $"({e.Phase}) spot {e.X},{e.Z} left {e.Left} came {e.Came} hunted {e.Hunted} traded {string.Join("/", System.Linq.Enumerable.Take(e.Traded, players))}"));
         if (watched is { Survival: >= 0 } held)
             Console.WriteLine(string.Create(ci, $"Survival: {held.Waves.Came} waves came, {held.Waves.Beaten} beaten, {held.Waves.Slain} monsters slain, score {held.Waves.Score}"));
+        if (teams != null && result.Final is { } final)
+        {
+            var al = final.Allies;
+            var won = new List<int>();
+            foreach (int p in final.Match.Players)
+                if (final.Match.Won(p)) won.Add(p);
+            string who = won.Count > 0 ? "players " + string.Join(",", won) + " won together" : "no team won";
+            Console.WriteLine("Teams " + string.Join(",", teams) + ": " + who + "; " + al.CallsMade + " ally calls, " + al.Agreed + " agreed, "
+                + al.Refused + " refused, " + al.Gifts + " gifts of " + al.GoodsGiven + " goods");
+        }
         log = result.Log;
         aiWinner = result.Winner;
         aiEnd = result.EndTick;

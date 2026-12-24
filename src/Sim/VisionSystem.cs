@@ -104,7 +104,7 @@ public sealed partial class VisionSystem
     public bool SeesUnit(int player, int i)
     {
         var u = _sim.Units;
-        if (u.Owner[i] == player || !_sim.Fog) return true;
+        if (u.Owner[i] == player || !_sim.Fog || _sim.Allies.Allied(player, u.Owner[i])) return true;
         if (_sim.Combat.InSmoke(i)) return false; // a cloud of smoke hides whoever is in it (Units/CombatSystem.Smoke.cs)
         if ((uint)player < (uint)_drums.Length && _drums[player] is { Count: > 0 } drums && drums.Contains(u.Id[i])) return true;
         if (Units.CombatSystem.Lit(u, player, i)) return true; // outlined in the Fey's faerie fire by this player's wisps
@@ -213,6 +213,7 @@ public sealed partial class VisionSystem
 
         _sim.Economy.Screens(_screens);
         RefreshCanopy();
+        FindSharers();
         var u = _sim.Units;
         var defs = _sim.Content.Units;
         var c = _sim.Conditions;
@@ -387,6 +388,14 @@ public sealed partial class VisionSystem
     /// </summary>
     private void Stamp(int player, int x0, int z0, int x1, int z1, int r2, bool litOnly = false, (int Lx, int Lz, int Near2)? cone = null)
     {
+        StampOne(player, x0, z0, x1, z1, r2, litOnly, cone);
+        // Allies share their sight (see AllianceSystem): what one sees, every one of them does.
+        if (_share[player] is { } allies)
+            foreach (int a in allies) StampOne(a, x0, z0, x1, z1, r2, litOnly, cone);
+    }
+
+    private void StampOne(int player, int x0, int z0, int x1, int z1, int r2, bool litOnly, (int Lx, int Lz, int Near2)? cone)
+    {
         var lights = _sim.Conditions.Lights;
         var g = _grids[player] ??= new byte[_sizeX * _sizeZ];
         var marks = _gridMarks[player] ??= new Stretches(_sizeX, _sizeZ);
@@ -481,8 +490,29 @@ public sealed partial class VisionSystem
     /// Lets the player hear units underground in the rectangle of columns (x0, z0)-(x1, z1) and every column within
     /// the square root of <paramref name="r2"/> of it.
     /// </summary>
-    private void Hear(int player, int x0, int z0, int x1, int z1, int r2) =>
+    private void Hear(int player, int x0, int z0, int x1, int z1, int r2)
+    {
         Fill(_heard[player] ??= new byte[_sizeX * _sizeZ], _heardMarks[player] ??= new Stretches(_sizeX, _sizeZ), x0, z0, x1, z1, r2);
+        if (_share[player] is { } allies)
+            foreach (int a in allies)
+                Fill(_heard[a] ??= new byte[_sizeX * _sizeZ], _heardMarks[a] ??= new Stretches(_sizeX, _sizeZ), x0, z0, x1, z1, r2);
+    }
+
+    // By player: their allies to share sight with this look (see AllianceSystem), or null.
+    private readonly int[]?[] _share = new int[]?[Simulation.WildPlayer];
+
+    /// <summary>Who shares whose sight this look: every player's allies in the match.</summary>
+    private void FindSharers()
+    {
+        Array.Clear(_share);
+        var allies = _sim.Allies;
+        foreach (int p in _sim.Match.Players)
+        {
+            if ((uint)p >= (uint)_share.Length) continue;
+            var list = allies.AlliesOf(p);
+            if (list.Count > 0) _share[p] = list.ToArray();
+        }
+    }
 
     /// <summary>Marks the rectangle of columns (x0, z0)-(x1, z1) in grid g, and every column within the square root of r2 of it.</summary>
     private void Fill(byte[] g, Stretches marks, int x0, int z0, int x1, int z1, int r2)

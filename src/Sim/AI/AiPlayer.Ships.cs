@@ -966,9 +966,9 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// Steps (straight or diagonal, each one) on the walk graph from the node to within two columns of (gx, gz), if
-    /// that is at most <paramref name="limit"/>; else -1.
+    /// that is at most <paramref name="limit"/>; else -1. (Within <paramref name="near"/> columns, if given.)
     /// </summary>
-    private int LandSteps(Simulation sim, int node, int gx, int gz, int limit)
+    private int LandSteps(Simulation sim, int node, int gx, int gz, int limit, int near = 2)
     {
         var g = sim.Walkable;
         if (node < 0) return -1;
@@ -984,7 +984,7 @@ public sealed partial class AiPlayer
             for (; head < end; head++)
             {
                 int n = _landQueue[head];
-                if (Math.Abs(g.ColumnX(n) - gx) <= 2 && Math.Abs(g.ColumnZ(n) - gz) <= 2) return steps;
+                if (Math.Abs(g.ColumnX(n) - gx) <= near && Math.Abs(g.ColumnZ(n) - gz) <= near) return steps;
                 for (int d = 0; d < WalkGraph.Dirs.Length; d++)
                 {
                     int m = g.Step(n, d);

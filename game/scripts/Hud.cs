@@ -745,9 +745,12 @@ public partial class Hud : CanvasLayer
             _cityButtons.Add((b, town));
         }
 
+        BuildAllies(under);
         foreach (int rival in _sim.Match.Players)
         {
             if (rival == PlayerControl.LocalPlayer) continue;
+            // An ally has the Allies menu in place of truce and trade buttons (see Hud.Allies.cs).
+            if (_sim.Allies.Allied(PlayerControl.LocalPlayer, rival)) continue;
             // A rival's truce and trade buttons side by side, its name on the first only, so they read as one and take less room.
             var pair = new HBoxContainer { Name = $"rival_{rival}", MouseFilter = Control.MouseFilterEnum.Ignore };
             pair.AddThemeConstantOverride("separation", 2);
@@ -4225,6 +4228,7 @@ public partial class Hud : CanvasLayer
         }
         RefreshTruces();
         RefreshDeals();
+        RefreshAllies();
         var selected = _sim.Cities.Get(_control.SelectedCity);
         if (selected?.Def != _cityFor) BuildCityButtons(selected?.Def);
         _cityBox.Visible = selected != null;
@@ -5048,6 +5052,11 @@ public partial class Hud : CanvasLayer
                 };
                 return what + (_control.SelectedArmy() is { } a ? $" (army {a.Id})" : "") + "\nThe buttons pick another goal   Right click or Esc to stop";
             }
+            case PlayerControl.ToolMode.AllyCall:
+                return (_control.AllyTool == AllyCallKind.Attack
+                           ? "Call your allies to attack: click the enemy town they gather by, to strike once your army comes"
+                           : "Call your allies to hold a place: click where they stand with you") +
+                       "\nRight click or Esc to stop";
             case PlayerControl.ToolMode.FleetGoal:
                 return (_control.FleetTool switch
                 {

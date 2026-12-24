@@ -671,6 +671,7 @@ public sealed partial class AiPlayer
         LayAmbush(sim, hall, home, issue); // a party lying in wait on the way rivals come (AiPlayer.Ambush.cs)
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
+        AllyStep(sim, hall, home, issue); // answering its allies' calls, helping them on its own (AiPlayer.Allies.cs)
 
         // Defence: as the classic player, with the fighting done well from Normal up.
         int threat = NearestEnemy(sim, hx, hz, DefendRadius, soldiersOnly: false);
@@ -868,6 +869,7 @@ public sealed partial class AiPlayer
         _waves++;
         var (ex, ez) = goal;
         Say(sim, LeaderMoment.Attack, issue);
+        if (building != 0) InviteAllies(sim, ex, ez, issue); // its allies called to attack the town too (AiPlayer.Allies.cs)
         GazeAt(sim, ex, ez, issue); // the crystal lens shows where it is going
         var (cx, cz) = Centroid(sim, _wave);
         var w = sim.World;

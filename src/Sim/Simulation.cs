@@ -86,6 +86,8 @@ public sealed class Simulation
     public CityStateSystem Cities { get; }
     /// <summary>Short truces between rival players: offers, peace, warnings before it ends.</summary>
     public TruceSystem Truces { get; }
+    /// <summary>Teams, allies' calls and gifts (see <see cref="AllianceSystem"/>).</summary>
+    public AllianceSystem Allies { get; }
     public TradeDealSystem Deals { get; }
     /// <summary>Who is still in the match and who won: a player whose town halls are all gone is out.</summary>
     public MatchSystem Match { get; }
@@ -177,6 +179,7 @@ public sealed class Simulation
         Cities = new CityStateSystem(this);
         Match = new MatchSystem(this);
         Truces = new TruceSystem(this);
+        Allies = new AllianceSystem(this);
         Deals = new TradeDealSystem(this);
         Automation = new AutomationSystem(this);
         Armies = new ArmySystem(this);
@@ -664,6 +667,7 @@ public sealed class Simulation
         Sandbox.Step();
         Lap(0);
         Truces.Step();
+        Allies.Step();
         Lap(1);
         Deals.Step();
         Lap(2);
@@ -744,6 +748,7 @@ public sealed class Simulation
         ^ Combat.ComputeHash() * 0x94D049BB133111EBUL ^ Monsters.ComputeHash() * 0xD6E8FEB86659FD93UL
         ^ Cities.ComputeHash() * 0xA24BAED4963EE407UL ^ Match.ComputeHash() * 0x9FB21C651E98DF25UL
         ^ Truces.ComputeHash() * 0x8CB92BA72F3D8DD7UL ^ Deals.ComputeHash() * 0xE7037ED1A0B428DBUL
+        ^ (Allies.Used ? Allies.ComputeHash() * 0xA0761D6478BD642FUL : 0)
         ^ Physics.ComputeHash() * 0x61C8864680B583EBUL
         ^ (Fire.Count > 0 ? Fire.ComputeHash() * 0x4CF5AD432745937FUL : 0)
         ^ (Lightning.Struck > 0 ? Lightning.ComputeHash() * 0x8EBC6AF09C88C6E3UL : 0)
@@ -943,6 +948,9 @@ public sealed class Simulation
             case SurrenderCommand s: Match.Apply(s); break;
             case TruceCommand tr: Truces.Apply(tr); break;
             case EndTruceCommand et: Truces.Apply(et); break;
+            case AllyCallCommand acl: Allies.Apply(acl); break;
+            case AllyAnswerCommand aan: Allies.Apply(aan); break;
+            case GiftCommand gf: Allies.Apply(gf); break;
             case TradeDealCommand td: Deals.Apply(td); break;
             case EndTradeDealCommand ed: Deals.Apply(ed); break;
             case MarketCommand mk: Economy.Apply(mk); break;

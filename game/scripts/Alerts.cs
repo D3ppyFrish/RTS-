@@ -355,6 +355,57 @@ public partial class Alerts : VBoxContainer
         return $"{(def.Boss ? "Boss wave" : "Wave")} {e.Def} comes{from} in {seconds} seconds: {def.Name}, {_sim.Waves.Describe(e.Def)}";
     }
 
+    /// <summary>Allies' calls and answers: a warm gold, apart from the rivals' blue offers.</summary>
+    private static readonly Color AllyColour = new(0.62f, 0.5f, 0.16f);
+
+    private static string GoodName(int good) => ((Rts.Sim.Economy.Good)good).ToString().ToLowerInvariant();
+
+    /// <summary>An ally leader's line, if one goes with the event ("Vessa: “...”"), or "".</summary>
+    private string AllyLine(int ally, int line) =>
+        _sim.Leaders.Of(ally) is { } leader && line >= 0 && line < leader.Lines.Count ? $" {leader.Name}: \u201c{leader.Lines[line].Text}\u201d" : "";
+
+    /// <summary>An ally calling on you (see <see cref="AllianceSystem"/>), its leader's plea with a call for help.</summary>
+    private string AllyCallText(GameEvent e)
+    {
+        string them = $"Your ally the {Faction(e.Subject)}";
+        var kind = (AllyCallKind)e.Def;
+        string text = kind switch
+        {
+            AllyCallKind.Attack => $"{them} call you to attack with them: click to look (Allies in the top bar to answer)",
+            AllyCallKind.Defend => $"{them} ask you to hold a place with them: click to look",
+            AllyCallKind.Help => $"{them} are attacked and call for help: click to look",
+            AllyCallKind.Goods => $"{them} ask you for {e.Z} {GoodName(e.X)} (Allies in the top bar to send it)",
+            AllyCallKind.Join => $"{them} join your attack",
+            _ => $"{them} send soldiers to help you",
+        };
+        if (kind == AllyCallKind.Help && _sim.Leaders.Of(e.Subject) is { } leader && leader.LinesAt(Rts.Sim.Content.LeaderMoment.Plea) is { Count: > 0 } pleas)
+            text += AllyLine(e.Subject, pleas[e.Detail % pleas.Count]);
+        return text;
+    }
+
+    /// <summary>An ally's answer to your call: yes or no and why, and its leader's line.</summary>
+    private string AllyAnswerText(GameEvent e)
+    {
+        bool yes = (e.Def & 65536) != 0;
+        var kind = (AllyCallKind)((e.Def >> 8) & 255);
+        var reason = (AllyReason)(e.Def & 255);
+        string them = $"The {Faction(e.Subject)}";
+        string text = (yes, reason) switch
+        {
+            (true, AllyReason.Gathering) => $"{them} gather to attack with you: they strike when your army reaches the town",
+            (true, AllyReason.Sending) => $"{them} send the goods you asked for",
+            (true, _) => kind == AllyCallKind.Defend ? $"{them} come to hold the place with you" : $"{them} come to help you",
+            (false, AllyReason.TooFew) => $"{them} cannot come: they have too few soldiers to spare",
+            (false, AllyReason.UnderAttack) => $"{them} cannot come: their own town is attacked",
+            (false, AllyReason.Busy) => $"{them} cannot come: their soldiers are out already",
+            (false, AllyReason.TooFar) => $"{them} cannot come: there is no way there for their army",
+            (false, AllyReason.Short) => $"{them} cannot spare the goods: they are short themselves",
+            (false, AllyReason.OwnPlan) => $"{them} keep to their own plan",
+            _ => $"{them} say no",
+        };
+        return text + AllyLine(e.Subject, e.Detail);
+    }
+
     /// <summary>A rival leader's line: "Vessa Quickbrand (Orcs): “Riders out!”".</summary>
     private string? LeaderLine(GameEvent e)
     {
@@ -445,6 +496,9 @@ public partial class Alerts : VBoxContainer
             GameEventKind.DealEnded => e.Def == e.Player
                 ? ($"You ended the trade deal with the {Faction(e.Subject)}", Hud.PlainColour)
                 : ($"The trade deal with the {Faction(e.Subject)} is over", AttackColour),
+            GameEventKind.AllyCalled => (AllyCallText(e), AllyColour),
+            GameEventKind.AllyAnswered => (AllyAnswerText(e), (e.Def & 65536) != 0 ? GoodColour : Hud.PlainColour),
+            GameEventKind.GiftReceived => ($"Your ally the {Faction(e.Subject)} sent you {e.Detail} {GoodName(e.Def)}", GoodColour),
             GameEventKind.OmenCame => (OmenText(e), OmenColour),
             GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan or GameEventKind.WorldEventEnded => (WorldEventText(e), WorldEventColour),
             GameEventKind.TownSpeciality => e.Detail > 0

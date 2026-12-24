@@ -187,6 +187,7 @@ public sealed partial class AiPlayer
         home.AddRange(engines);
         Fleet(sim, hall, home, issue);
         ForayStep(sim, hall, home, issue); // a foray party out at a weakly guarded building (AiPlayer.Forays.cs)
+        AllyStep(sim, hall, home, issue); // answering its allies' calls, helping them on its own (AiPlayer.Allies.cs)
 
         // Defence: enemies it sees by any of its buildings are met by everyone at home, and by the wave too
         // when those at home are not enough.
