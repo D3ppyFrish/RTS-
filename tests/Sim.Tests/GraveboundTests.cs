@@ -317,4 +317,27 @@ public class GraveboundTests
         UntilDead(sim, worker);
         Assert.Equal(1, sim.Combat.RisenAgain);
     }
+
+    [Fact]
+    public void TheLichIsAHeroRaisedForSouls()
+    {
+        var sim = Flat();
+        var lich = sim.Content.Unit("lich");
+        Assert.True(lich.Hero && lich.Undead && !lich.Bleeds);
+        Assert.Equal(sim.Content.Faction("gravebound"), lich.Faction);
+        var barracks = Place(sim, P, "barracks", 20, 20);
+        var store = Place(sim, P, "storehouse", 10, 10);
+        foreach (var g in Goods.All) store.Stock[(int)g] = 500;
+        var p = sim.Economy.Player(P);
+        p.Mana = 2 * lich.Mana;
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich"));
+        sim.Step();
+        Assert.Empty(barracks.Queue); // it needs Soul-mending first
+        sim.Economy.Grant(P, sim.Content.Tech("grave_soul_mending"));
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich"));
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich")); // one of a kind
+        sim.Step();
+        Assert.Equal(new[] { lich.Index }, barracks.Queue);
+        Assert.Equal(lich.Mana, p.Mana);
+    }
 }

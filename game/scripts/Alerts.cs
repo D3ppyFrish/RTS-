@@ -506,6 +506,7 @@ public partial class Alerts : VBoxContainer
             PowerKind.Quake => $"{name}: the earth split in {n} places",
             PowerKind.Swamp => $"{name}: the swamp rose over {n} columns",
             PowerKind.Night => $"{name}: {n} enemies blinded",
+            PowerKind.Graves => $"{name}: {n} of the dead clawed up out of the ground",
             _ => $"{name}: {n} enemies fell asleep",
         };
     }
