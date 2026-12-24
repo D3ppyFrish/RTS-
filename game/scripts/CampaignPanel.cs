@@ -6,17 +6,48 @@ using Rts.Sim.Content;
 namespace Rts.Game;
 
 /// <summary>
-/// The campaign (story missions, see <see cref="Rts.Sim.World.CampaignSystem"/>), opened by the start screen's Campaign
-/// button: every mission in the campaign's order with its name, its story in a few lines, who it is against and whether it
-/// is won, open or locked (each opens once the one before it is won, see <see cref="CampaignBook"/>). Play starts an open
-/// one. Esc or Close shuts it. Named campaign_panel, campaign_count, campaign_close, and a row campaign_ID (with _won,
-/// _open or _locked) holding campaign_play_ID, for scripted input.
+/// The campaigns (story missions, see <see cref="Rts.Sim.World.CampaignSystem"/>), opened by the start screen's Campaign
+/// button: a tab for each campaign, and under the one picked every mission in its order with its name, its story in a few
+/// lines, who it is against and whether it is won, open or locked (each opens once the one before it in its campaign is
+/// won, see <see cref="CampaignBook"/>). Play starts an open one. Esc or Close shuts it. Named campaign_panel,
+/// campaign_count, campaign_close, a tab campaign_tab_N (from 0), and a row campaign_ID (with _won, _open or _locked)
+/// holding campaign_play_ID, for scripted input.
 /// </summary>
 public partial class CampaignPanel : CanvasLayer
 {
     private static CampaignPanel? _open;
     private IReadOnlyList<MissionDef> _all = new List<MissionDef>();
     private Action<MissionDef>? _play;
+    /// <summary>The campaign shown (an index into <see cref="Campaigns"/>), kept while the game runs.</summary>
+    private static int _tab;
+    private VBoxContainer _rows = null!;
+    private Label _title = null!, _count = null!;
+    private readonly List<Button> _tabs = new();
+
+    /// <summary>The campaigns, in the order their first missions are written, each with its missions in order.</summary>
+    public static List<List<MissionDef>> Campaigns(IReadOnlyList<MissionDef> all)
+    {
+        var list = new List<List<MissionDef>>();
+        foreach (var m in all)
+        {
+            if (m.Previous == null) list.Add(new List<MissionDef> { m });
+            else list.Find(c => c[0] == First(m))?.Add(m);
+        }
+        return list;
+    }
+
+    private static MissionDef First(MissionDef m)
+    {
+        while (m.Previous != null) m = m.Previous;
+        return m;
+    }
+
+    /// <summary>Opens the campaigns at the given one (an index into <see cref="Campaigns"/>), for scripted input.</summary>
+    public static void ShowTab(int tab)
+    {
+        _tab = Math.Max(0, tab);
+        if (IsOpen) _open!.Fill();
+    }
 
     /// <summary>Whether the panel is showing.</summary>
     public static bool IsOpen => _open is { Visible: true } && IsInstanceValid(_open);
@@ -40,7 +71,7 @@ public partial class CampaignPanel : CanvasLayer
     {
         var states = new List<string>();
         foreach (var m in all) states.Add(CampaignBook.WonOn(m) != null ? "won" : CampaignBook.Open(m, all) ? "open" : "locked");
-        return $"campaign_open={(IsOpen ? 1 : 0)} campaign={string.Join(",", states)}";
+        return $"campaign_open={(IsOpen ? 1 : 0)} campaign_tab={_tab} campaigns={Campaigns(all).Count} campaign={string.Join(",", states)}";
     }
 
     public override void _Ready()
@@ -60,16 +91,37 @@ public partial class CampaignPanel : CanvasLayer
         column.AddThemeConstantOverride("separation", 10);
         panel.AddChild(column);
 
-        var title = Hud.MakeLabel("Campaign: The Ashmane War", 26);
-        title.ThemeTypeVariation = UiStyle.Heading;
-        title.HorizontalAlignment = HorizontalAlignment.Center;
-        column.AddChild(title);
-        var count = Hud.MakeLabel($"Queen Ysolde's settlers come to the wild coast, and Korrak Ashmane means to drive them back into the sea.   " +
-                                  $"{CampaignBook.Count(_all)} of {_all.Count} won", 15);
-        count.Name = "campaign_count";
-        count.ThemeTypeVariation = UiStyle.Dim;
-        count.HorizontalAlignment = HorizontalAlignment.Center;
-        column.AddChild(count);
+        var campaigns = Campaigns(_all);
+        if (campaigns.Count > 1)
+        {
+            var tabs = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            tabs.AddThemeConstantOverride("separation", 10);
+            column.AddChild(tabs);
+            for (int k = 0; k < campaigns.Count; k++)
+            {
+                int tab = k;
+                var first = campaigns[k][0];
+                var b = Hud.MakeButton($"{(first.Campaign.Length > 0 ? first.Campaign : "Campaign")}  ·  the {first.Faction.Name}");
+                b.Name = $"campaign_tab_{k}";
+                b.ToggleMode = false;
+                b.CustomMinimumSize = new Vector2(300, 40);
+                b.TooltipText = first.CampaignStory;
+                b.Pressed += () => ShowTab(tab);
+                _tabs.Add(b);
+                tabs.AddChild(b);
+            }
+        }
+        _title = Hud.MakeLabel("", 26);
+        _title.ThemeTypeVariation = UiStyle.Heading;
+        _title.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_title);
+        _count = Hud.MakeLabel("", 15);
+        _count.Name = "campaign_count";
+        _count.ThemeTypeVariation = UiStyle.Dim;
+        _count.HorizontalAlignment = HorizontalAlignment.Center;
+        _count.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _count.CustomMinimumSize = new Vector2(820, 0);
+        column.AddChild(_count);
 
         var scroll = new ScrollContainer
         {
@@ -77,10 +129,10 @@ public partial class CampaignPanel : CanvasLayer
             CustomMinimumSize = new Vector2(820, Mathf.Min(600, GetViewport().GetVisibleRect().Size.Y - 220)),
         };
         column.AddChild(scroll);
-        var rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(rows);
-        foreach (var m in _all) rows.AddChild(Row(m));
+        _rows = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _rows.AddThemeConstantOverride("separation", 8);
+        scroll.AddChild(_rows);
+        Fill();
 
         var close = Hud.MakeButton("Close");
         close.Name = "campaign_close";
@@ -91,6 +143,21 @@ public partial class CampaignPanel : CanvasLayer
         Hud.Frame(close, Hud.PlainColour);
         close.Pressed += () => Toggle(this, _all, _play!);
         column.AddChild(close);
+    }
+
+    /// <summary>The campaign picked: its name, story and how much is won, and its missions.</summary>
+    private void Fill()
+    {
+        var campaigns = Campaigns(_all);
+        if (campaigns.Count == 0) return;
+        _tab = Math.Clamp(_tab, 0, campaigns.Count - 1);
+        var shown = campaigns[_tab];
+        var first = shown[0];
+        _title.Text = $"Campaign: {(first.Campaign.Length > 0 ? first.Campaign : "Story missions")}";
+        _count.Text = (first.CampaignStory.Length > 0 ? first.CampaignStory + "   " : "") + $"{CampaignBook.Count(shown)} of {shown.Count} won";
+        for (int k = 0; k < _tabs.Count; k++) Hud.Frame(_tabs[k], k == _tab ? Hud.AccentColour : Hud.PlainColour);
+        foreach (var child in _rows.GetChildren()) child.Free();
+        foreach (var m in shown) _rows.AddChild(Row(m));
     }
 
     private Control Row(MissionDef m)
@@ -106,7 +173,7 @@ public partial class CampaignPanel : CanvasLayer
         row.AddThemeConstantOverride("separation", 14);
         box.AddChild(row);
 
-        var number = Hud.MakeLabel($"{m.Index + 1}", 30);
+        var number = Hud.MakeLabel($"{m.Part + 1}", 30);
         number.ThemeTypeVariation = UiStyle.Heading;
         number.CustomMinimumSize = new Vector2(34, 0);
         number.HorizontalAlignment = HorizontalAlignment.Center;

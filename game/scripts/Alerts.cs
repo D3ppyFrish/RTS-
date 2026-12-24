@@ -493,6 +493,9 @@ public partial class Alerts : VBoxContainer
             GameEventKind.MissionStageDone when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count => ($"Objective done: {m.Stages[e.Def].Text}", GoodColour),
             GameEventKind.MissionForce when _sim.Mission is { } m && e.Def >= 0 && e.Def < m.Stages.Count && e.Subject >= 0 && e.Subject < m.Stages[e.Def].Forces.Count =>
                 (m.Stages[e.Def].Forces[e.Subject].Text is { Length: > 0 } t ? $"{t}: {e.Detail} of them" : $"{e.Detail} enemies come out of the wild", AttackColour),
+            // A story line said partway through a stage (the panel shows it too): who says it, and what.
+            GameEventKind.MissionLine when _sim.Mission is { } m && e.Def >= 0 && Rts.Sim.World.CampaignSystem.LineOf(m, e.Def, e.Detail) is { } line && (e.Detail >= 1000 || line.At > 0) =>
+                ($"{_sim.Campaign.Speaker(line)}: \u201c{line.Text}\u201d", LeaderColour),
             GameEventKind.MissionLost when _sim.Mission is { } m => ("Mission failed: " + MissionPanel.LossText((Rts.Sim.World.MissionLoss)e.Def, m), AttackColour),
             GameEventKind.WaveBeaten => ($"Wave {e.Def} beaten: its spoils are in your town hall, and the next comes in {(e.Detail + Rts.Sim.Simulation.TicksPerSecond - 1) / Rts.Sim.Simulation.TicksPerSecond} seconds", GoodColour),
             GameEventKind.ArmyAmbush => ((ArmyAmbushNews)e.Def switch

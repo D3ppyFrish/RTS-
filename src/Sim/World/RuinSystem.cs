@@ -305,6 +305,9 @@ public sealed class RuinSystem
         }
     }
 
+    /// <summary>The player is told where the vault lies (a story mission's vault stage, see <see cref="CampaignSystem"/>).</summary>
+    internal void Reveal(int player, AncientRuin vault) => Learn(player, vault, told: true);
+
     /// <summary>The player learns where the vault lies (once).</summary>
     private void Learn(int player, AncientRuin vault, bool told)
     {

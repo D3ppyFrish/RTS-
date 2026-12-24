@@ -76,11 +76,12 @@ Guide opens its page in the Encyclopedia, Turn off hints stops them all. It goes
 at a time at least 12 seconds apart, and each shows once ever (kept in `settings.cfg`). Options has First-time hints to
 turn them on or off and Show them again to start over. Scripted and screenshot runs have them off unless `--hints`.
 
-The **Campaign** button, beside Tutorial, opens *The Ashmane War*: five story missions played in order, each opening
-once the one before it is won (kept on this computer). A mission sets up its own match, and a panel on the right
+The **Campaign** button, beside Tutorial, opens the story campaigns, a tab each: *The Ashmane War* (the Settlers) and
+*The Hollow Crown* (the Gravebound), five story missions each played in order, each opening once the one before it is
+won (kept on this computer). A mission sets up its own match, and a panel on the right
 gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
-its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective and each
-enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
+its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective, each
+enemy force as it comes and what the story's people say as it goes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
 panel offers it again. See [Story missions](rules.md#story-missions).
 
 The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick how hard (Squire: 5 banners and

@@ -66,6 +66,8 @@ public sealed class CampaignSystem
         public int Z { get; internal set; } = -1;
         /// <summary>True once it came out.</summary>
         public bool Came { get; internal set; }
+        /// <summary>The tick it came out (its story told), or -1.</summary>
+        public long CameAt { get; internal set; } = -1;
         internal readonly List<int> Ids = new();
         /// <summary>Its monsters still in the wild (ids).</summary>
         public IReadOnlyList<int> Monsters => Ids;
@@ -79,6 +81,9 @@ public sealed class CampaignSystem
     private bool _warbandSet; // the mission's warband given to the warlord (MissionDef.Warband)
     private bool _won;
     private int _warlord;
+    private bool _eventSent; // the mission's world event announced (MissionDef.Event)
+    private long _soulsAtStart; // the souls the player had gathered as the stage started (MissionGoal.Souls)
+    private int _vault = -1; // the vault a vault stage opens (an index into RuinSystem.Vaults), or -1
 
     public CampaignSystem(Simulation sim) => _sim = sim;
 
@@ -95,9 +100,13 @@ public sealed class CampaignSystem
     /// <summary>The player's start, which bearings and distances count from.</summary>
     public int StartX { get; private set; } = -1;
     public int StartZ { get; private set; } = -1;
-    /// <summary>The current stage's place (a reach stage), or -1.</summary>
+    /// <summary>The current stage's place (a reach stage, a relic stage's foe, a vault stage's vault), or -1.</summary>
     public int PlaceX { get; private set; } = -1;
     public int PlaceZ { get; private set; } = -1;
+    /// <summary>The level of the current stage's place underground (a vault), or -1 for one on the land.</summary>
+    public int PlaceY { get; private set; } = -1;
+    /// <summary>The sealed vault the current stage opens, or null.</summary>
+    public AncientRuin? Vault => _vault >= 0 && _vault < _sim.Ruins.Vaults.Count && Current?.Goal == MissionGoal.Vault ? _sim.Ruins.Vaults[_vault] : null;
     /// <summary>Every force sent so far or still to come, in order.</summary>
     public IReadOnlyList<Force> Forces => _forces;
     /// <summary>Why the mission was lost, or <see cref="MissionLoss.None"/>.</summary>
@@ -136,6 +145,8 @@ public sealed class CampaignSystem
             MissionGoal.Build => (Math.Min(s.Count, Built(s)), s.Count),
             MissionGoal.Army => (Math.Min(s.Count, Soldiers()), s.Count),
             MissionGoal.Defeat => (Math.Max(0, StageForces(Stage, out _) - Left(Stage)), StageForces(Stage, out _)),
+            MissionGoal.Souls => ((int)Math.Min(s.Count, Reaped()), s.Count),
+            MissionGoal.Cities => (Math.Min(CitiesNeeded(s), Held()), CitiesNeeded(s)),
             _ => (0, 0),
         };
     }
@@ -170,11 +181,31 @@ public sealed class CampaignSystem
         return n;
     }
 
-    /// <summary>Where the player should look for the current stage: its place, the warlord or his camp, or the force out nearest; null if nowhere.</summary>
+    /// <summary>
+    /// Where the player should look for the current stage: its place, the relic lying on the ground, the vault, the
+    /// city-state's town nearest not yet held, the warlord or his camp, or the force out nearest; null if nowhere.
+    /// </summary>
     public (int X, int Z)? Mark()
     {
         if (Current is not { } s) return null;
-        if (s.Goal == MissionGoal.Reach && PlaceX >= 0) return (PlaceX, PlaceZ);
+        if (s.Goal is MissionGoal.Reach or MissionGoal.Vault && PlaceX >= 0) return (PlaceX, PlaceZ);
+        if (s.Goal == MissionGoal.Relic)
+        {
+            foreach (var item in _sim.Items.Items)
+                if (item.Relic == s.Relic) return (item.X, item.Z);
+        }
+        if (s.Goal == MissionGoal.Cities)
+        {
+            CityState? best = null;
+            long bestD = long.MaxValue;
+            foreach (var town in _sim.Cities.Towns)
+            {
+                if (town.Holder == Player) continue;
+                long d = (long)(town.X - StartX) * (town.X - StartX) + (long)(town.Z - StartZ) * (town.Z - StartZ);
+                if (d < bestD) (bestD, best) = (d, town);
+            }
+            if (best != null) return (best.X, best.Z);
+        }
         if (s.Goal is MissionGoal.RazeCamp or MissionGoal.SlayWarlord && Warlord() is { } lair)
         {
             int i = _warlord != 0 ? _sim.Units.IndexOf(_warlord) : -1;
@@ -184,8 +215,69 @@ public sealed class CampaignSystem
         foreach (var f in _forces)
             if (f.Came && f.Ids.Count > 0 && _sim.Units.IndexOf(f.Ids[0]) is int k and >= 0)
                 return (_sim.Units.X[k].FloorToInt(), _sim.Units.Z[k].FloorToInt());
+        if (PlaceX >= 0) return (PlaceX, PlaceZ);
         return null;
     }
+
+    /// <summary>
+    /// The story told so far in the current stage (or the victory's, once won), in the order it was said: the stage's lines
+    /// whose time has come, and the lines of its forces that came.
+    /// </summary>
+    public List<MissionLine> Story()
+    {
+        var said = new List<(long At, int Order, MissionLine Line)>();
+        if (Def is not { } def) return new List<MissionLine>();
+        if (Won)
+        {
+            var v = new List<MissionLine>(def.Victory);
+            return v;
+        }
+        if (Current is not { } s) return new List<MissionLine>();
+        long now = _sim.Tick;
+        for (int k = 0; k < s.Lines.Count; k++)
+        {
+            long at = StageStart + (long)s.Lines[k].At * Tps;
+            if (at <= now) said.Add((at, k, s.Lines[k]));
+        }
+        foreach (var f in _forces)
+        {
+            if (f.Stage != Stage || f.CameAt < 0) continue;
+            for (int k = 0; k < f.Def.Lines.Count; k++) said.Add((f.CameAt, 1000 * (f.Index + 1) + k, f.Def.Lines[k]));
+        }
+        said.Sort((a, b) => a.At != b.At ? a.At.CompareTo(b.At) : a.Order.CompareTo(b.Order));
+        var lines = new List<MissionLine>(said.Count);
+        foreach (var x in said) lines.Add(x.Line);
+        return lines;
+    }
+
+    /// <summary>
+    /// The story line a <see cref="GameEventKind.MissionLine"/> event tells (its stage and line, as <see cref="EventLog"/>
+    /// gives them: a stage's own line, 1000 × (force + 1) + line for a force's, or stage -1 for the victory's), or null.
+    /// </summary>
+    public static MissionLine? LineOf(MissionDef def, int stage, int line)
+    {
+        if (stage < 0) return line >= 0 && line < def.Victory.Count ? def.Victory[line] : null;
+        if (stage >= def.Stages.Count) return null;
+        var s = def.Stages[stage];
+        if (line < 1000) return line >= 0 && line < s.Lines.Count ? s.Lines[line] : null;
+        int f = line / 1000 - 1, k = line % 1000;
+        return f < s.Forces.Count && k < s.Forces[f].Lines.Count ? s.Forces[f].Lines[k] : null;
+    }
+
+    /// <summary>Souls the player has gathered since the stage started.</summary>
+    private long Reaped() => _sim.Economy.Player(Player).SoulsGathered - _soulsAtStart;
+
+    /// <summary>The city-states' towns the player holds.</summary>
+    private int Held()
+    {
+        int n = 0;
+        foreach (var town in _sim.Cities.Towns)
+            if (town.Holder == Player) n++;
+        return n;
+    }
+
+    /// <summary>The towns a cities stage needs held: its count, or every town if the map has fewer.</summary>
+    private int CitiesNeeded(MissionStageDef s) => Math.Min(s.Count, _sim.Cities.Towns.Count);
 
     /// <summary>The name a story line's speaker is shown with: the warlord chief's or the rival leader's for "{warlord}" and "{rival}".</summary>
     public string Speaker(MissionLine line)
@@ -218,6 +310,12 @@ public sealed class CampaignSystem
         // The warlord's warband the mission gives him, once he has risen at his camp.
         if (def.Warband > 0 && !_warbandSet && Warlord() is { } camp && _sim.Monsters.FillWarband(camp, def.Warband)) _warbandSet = true;
         long t = _sim.Tick;
+        // The mission's world event, on time (world events are otherwise off in a mission).
+        if (def.Event != null && !_eventSent && t >= (long)def.EventAt * Tps)
+        {
+            _eventSent = true;
+            _sim.Happenings.Announce(def.Event);
+        }
         if (t % Tps != 0) return;
         int p = Player;
         // Lost?
@@ -245,6 +343,9 @@ public sealed class CampaignSystem
         Prune();
         Send();
         Drive();
+        // Lines said partway through the stage.
+        for (int k = 0; k < stage.Lines.Count; k++)
+            if (stage.Lines[k].At > 0 && t - StageStart == (long)stage.Lines[k].At * Tps) _sim.Events.MissionLine(p, Stage, k);
         // Done? Then on to the next stage, or won.
         if (!Done(stage)) return;
         if (_sim.Economy.TownHall(p) is { } hall)
@@ -303,7 +404,16 @@ public sealed class CampaignSystem
         var store = _sim.Economy.TownHall(p) ?? (_sim.Landfall ? _sim.Landings.Camp(p) : null);
         if (store != null)
             foreach (var g in def.Goods) store.Stock[(int)g.Good] += g.Amount;
+        foreach (var tech in def.Techs) Grant(p, tech);
         StartStage(0);
+    }
+
+    /// <summary>The tech, and every tech it needs first, known to the player.</summary>
+    private void Grant(int p, Content.TechDef tech)
+    {
+        if (_sim.Economy.HasTech(p, tech)) return;
+        foreach (var before in tech.Requires) Grant(p, before);
+        _sim.Economy.Grant(p, tech);
     }
 
     private void StartStage(int stage)
@@ -312,7 +422,17 @@ public sealed class CampaignSystem
         Stage = stage;
         StageStart = _sim.Tick;
         var s = def.Stages[stage];
-        (PlaceX, PlaceZ) = (-1, -1);
+        (PlaceX, PlaceY, PlaceZ) = (-1, -1, -1);
+        _soulsAtStart = _sim.Economy.Player(Player).SoulsGathered;
+        _vault = -1;
+        if (s.Goal == MissionGoal.Vault && NearestVault() is { } vault)
+        {
+            // The old writing points the way: the player knows where it lies from the start of the stage.
+            _vault = IndexOf(vault);
+            _sim.Ruins.Reveal(Player, vault);
+            (PlaceX, PlaceY, PlaceZ) = (vault.X, vault.Y + 1, vault.Z);
+        }
+        if (s.Goal == MissionGoal.Relic && s.Bearing >= 0 && FindSpot(s.Bearing, s.Distance) is { } foe) (PlaceX, PlaceZ) = foe;
         if (s.Goal == MissionGoal.Reach)
         {
             if (s.Bearing < 0) (PlaceX, PlaceZ) = (StartX, StartZ);
@@ -328,8 +448,9 @@ public sealed class CampaignSystem
             if (at is { } a) (force.X, force.Z) = a;
             _forces.Add(force);
         }
-        for (int k = 0; k < s.Lines.Count; k++) _sim.Events.MissionLine(Player, stage, k);
-        int y = PlaceX >= 0 ? Math.Max(0, Walk.GroundLevel(_sim.World, PlaceX, PlaceZ)) : -1;
+        for (int k = 0; k < s.Lines.Count; k++)
+            if (s.Lines[k].At == 0) _sim.Events.MissionLine(Player, stage, k); // the rest are said on time (see Step)
+        int y = PlaceY >= 0 ? PlaceY : PlaceX >= 0 ? Math.Max(0, Walk.GroundLevel(_sim.World, PlaceX, PlaceZ)) : -1;
         _sim.Events.MissionStage(Player, stage, PlaceX, y, PlaceZ);
     }
 
@@ -359,6 +480,14 @@ public sealed class CampaignSystem
                 int n = _sim.Units.IndexOf(_warlord);
                 return n < 0 || _sim.Units.Owner[n] != Simulation.WildPlayer;
             case MissionGoal.Conquer: return false; // won with the match (see Won)
+            case MissionGoal.Souls: return Reaped() >= s.Count;
+            case MissionGoal.Cities: return Held() >= CitiesNeeded(s);
+            case MissionGoal.Vault:
+                if (_vault < 0 || _vault >= _sim.Ruins.Vaults.Count) return true; // no vault on this map: nothing to open
+                return _sim.Ruins.Vaults[_vault].SearchedBy == Player;
+            case MissionGoal.Relic:
+                if (Hero == 0 || _sim.Units.IndexOf(Hero) is not (int h and >= 0) || s.Relic == null) return false;
+                return _sim.RelicsOf(h).Contains(s.Relic);
         }
         return false;
     }
@@ -373,14 +502,44 @@ public sealed class CampaignSystem
         return n;
     }
 
-    /// <summary>The player's soldiers alive: every fighting unit, not workers, caravans, carts or ships.</summary>
+    /// <summary>
+    /// The player's soldiers alive: every fighting unit, not workers, caravans, carts or ships; or for a stage that names
+    /// a unit, the player's units of that type (their faction's own in its place).
+    /// </summary>
     private int Soldiers()
     {
         var u = _sim.Units;
+        var only = Current?.Unit;
+        var own = only != null ? _sim.FactionOf(Player).Own(only) : null;
         int n = 0;
         for (int i = 0; i < u.Count; i++)
-            if (u.Owner[i] == Player && _sim.Content.Units[u.Def[i]].Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat)) n++;
+        {
+            if (u.Owner[i] != Player) continue;
+            var d = _sim.Content.Units[u.Def[i]];
+            if (only != null ? d == only || d == own : d.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat)) n++;
+        }
         return n;
+    }
+
+    private int IndexOf(AncientRuin vault)
+    {
+        for (int k = 0; k < _sim.Ruins.Vaults.Count; k++)
+            if (_sim.Ruins.Vaults[k] == vault) return k;
+        return -1;
+    }
+
+    /// <summary>The sealed vault nearest the start not yet searched, or null if the map has none.</summary>
+    private AncientRuin? NearestVault()
+    {
+        AncientRuin? best = null;
+        long bestD = long.MaxValue;
+        foreach (var v in _sim.Ruins.Vaults)
+        {
+            if (v.Searched) continue;
+            long d = (long)(v.X - StartX) * (v.X - StartX) + (long)(v.Z - StartZ) * (v.Z - StartZ);
+            if (d < bestD) (bestD, best) = (d, v);
+        }
+        return best;
     }
 
     /// <summary>Forgets each force's monsters killed or beaten.</summary>
@@ -403,6 +562,8 @@ public sealed class CampaignSystem
             }
             else if (_sim.Tick - StageStart < (long)f.Def.Delay * Tps) continue;
             f.Came = true;
+            f.CameAt = _sim.Tick;
+            for (int k = 0; k < f.Def.Lines.Count; k++) _sim.Events.MissionLine(Player, f.Stage, 1000 * (f.Index + 1) + k);
             if (f.X < 0) continue; // nowhere to come from: lost in the wild
             Stamp(f.X, f.Z, Search + 4);
             var spots = Spots(f.X, f.Z, Count(f.Def));
@@ -598,9 +759,10 @@ public sealed class CampaignSystem
         ulong h = 0xCBF29CE484222325UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(Def?.Index ?? -1); Mix(Stage); Mix(StageStart); Mix(Hero); Mix(PlaceX); Mix(PlaceZ); Mix((int)_loss); Mix(_won ? 1 : 0); Mix(_warlord); Mix(_warbandSet ? 1 : 0);
+        Mix(PlaceY); Mix(_eventSent ? 1 : 0); Mix(_soulsAtStart); Mix(_vault);
         foreach (var f in _forces)
         {
-            Mix(f.Stage); Mix(f.Index); Mix(f.X); Mix(f.Z); Mix(f.Came ? 1 : 0);
+            Mix(f.Stage); Mix(f.Index); Mix(f.X); Mix(f.Z); Mix(f.Came ? 1 : 0); Mix(f.CameAt);
             foreach (int id in f.Ids) Mix(id);
         }
         return h;
