@@ -202,6 +202,21 @@ public sealed class Building
     public long HelpCalled { get; internal set; }
 
     /// <summary>
+    /// A town hall's speciality (EconomySystem.Specialities.cs): what its town has grown good at, and how far (rank 1 or
+    /// 2); <see cref="Economy.Speciality.None"/> and 0 until it has earned one.
+    /// </summary>
+    public Speciality Speciality { get; internal set; }
+    public int SpecialityRank { get; internal set; }
+    /// <summary>A town hall's ticks of work counted toward each speciality (by <see cref="Economy.Speciality"/>), or null while none.</summary>
+    internal int[]? SpecialityTicks;
+    /// <summary>Percent faster it works for its town's speciality (0 for none; a market's sales bring that much more gold).</summary>
+    public int TownBonus { get; internal set; }
+    /// <summary>The town hall (id) whose town it was in at the last look (EconomySystem.Specialities.cs), or 0.</summary>
+    public int TownHall { get; internal set; }
+    /// <summary>Ticks of work done at it since the last look, toward its town's speciality.</summary>
+    internal int TownWork;
+
+    /// <summary>
     /// The toughness of its placed blocks that are gone: knocked out, dug away or fallen. It collapses once
     /// that is half of what was built (see <see cref="Units.CombatSystem"/>).
     /// </summary>
@@ -467,6 +482,8 @@ public sealed class BuildingStore
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);
+            Mix((int)b.Speciality); Mix(b.SpecialityRank); Mix(b.TownBonus); Mix(b.TownHall); Mix(b.TownWork);
+            if (b.SpecialityTicks != null) foreach (int w in b.SpecialityTicks) Mix(w);
         }
         return h;
     }

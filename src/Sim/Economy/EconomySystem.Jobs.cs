@@ -305,8 +305,10 @@ public sealed partial class EconomySystem
             SetPhase(i, JobPhase.ToWork);
             return;
         }
-        if (++u.JobTimer[i] < ByWork(i, FarmTicks * 100 / _sim.Conditions.FieldPercent)) return; // wet fields grow more
+        // Wet fields grow more; a Farm town's fields faster (EconomySystem.Specialities.cs).
+        if (++u.JobTimer[i] < ByWork(i, FarmTicks * 100 / _sim.Conditions.FieldPercent * 100 / (100 + farm.TownBonus))) return;
         AddCarry(i, Good.Food, FarmYieldOf(u.Owner[i]));
+        farm.TownWork += FarmTicks / FarmShare;
         GoToStorage(i);
     }
 

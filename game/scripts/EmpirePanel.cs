@@ -125,7 +125,7 @@ public partial class EmpirePanel : PanelContainer
         {
             var t = towns[k];
             if (!_rows.TryGetValue(t.Hall.Id, out var row)) continue;
-            row.Name.Text = $"Town {k + 1}: {t.Hall.Def.Name}";
+            row.Name.Text = $"Town {k + 1}: {t.Hall.Def.Name}" + (t.Hall.Speciality != Rts.Sim.Economy.Speciality.None ? $" ({SpecialityLook.Title(t.Hall.Speciality, t.Hall.SpecialityRank).ToLowerInvariant()})" : "");
             row.Mode.Text = t.Focus == GovernorFocus.None ? "you run it" : "mode " + t.Mode.ToString().ToLowerInvariant();
             row.People.Text = $"{t.People} {(t.People == 1 ? "person" : "people")}, housing {t.Housing}";
             row.People.Modulate = t.People >= t.Housing ? new Color(1f, 0.75f, 0.55f) : Colors.White;

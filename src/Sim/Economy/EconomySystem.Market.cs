@@ -51,6 +51,21 @@ public sealed partial class EconomySystem
         return Math.Max(1, basePrice * PriceLevel(player, good) * market.SellPercent / 10000);
     }
 
+    /// <summary>
+    /// Gold a lot of the good sells for at this market now: its owner's price, and more in a Trade town
+    /// (EconomySystem.Specialities.cs), but always less than buying the lot back after the sale would cost, so trading
+    /// back and forth still only loses.
+    /// </summary>
+    public int SellPriceAt(Building market, Good good)
+    {
+        if (market.Def.Market is not { } m) return 0;
+        int price = SellPrice(market.Owner, m, good);
+        if (market.TownBonus <= 0 || price == 0) return price;
+        int after = Math.Max(m.Least, PriceLevel(market.Owner, good) - m.Step); // the price level once it is sold
+        int buyBack = Math.Max(1, (m.Prices[(int)good] * after + 99) / 100);
+        return Math.Max(price, Math.Min(price * (100 + market.TownBonus) / 100, buyBack - 1));
+    }
+
     /// <summary>Why a trade cannot be made now, or <see cref="ExchangeResult.Ok"/>.</summary>
     public ExchangeResult CheckExchange(int player, Building? market, Good good, bool buy)
     {
@@ -86,12 +101,13 @@ public sealed partial class EconomySystem
             }
             else
             {
-                int price = SellPrice(c.PlayerId, m, c.Good);
+                int price = SellPriceAt(market, c.Good);
                 Take(c.PlayerId, c.Good, m.Lot, (cx, cz));
                 NearestStorage(c.PlayerId, cx, cz)!.Stock[(int)Good.Gold] += price;
                 p.PriceLevels[(int)c.Good] = Math.Max(m.Least, p.PriceLevels[(int)c.Good] - m.Step);
             }
             LotsTraded++;
+            market.TownWork += TradeLotWork; // toward a Trade town (EconomySystem.Specialities.cs)
         }
     }
 

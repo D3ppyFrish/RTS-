@@ -5656,12 +5656,42 @@ public partial class Hud : CanvasLayer
         return text.ToString();
     }
 
+    /// <summary>A town's speciality (EconomySystem.Specialities.cs): on a hall what it is and how far along; on a building the bonus it gets.</summary>
+    private void AppendSpeciality(StringBuilder text, Building b)
+    {
+        if (b.Def.Kind == BuildingKind.TownHall && b.Active)
+        {
+            var spec = b.Speciality;
+            if (spec != Speciality.None)
+            {
+                int work = EconomySystem.SpecialityWork(b, spec);
+                text.Append($"{SpecialityLook.Title(spec, b.SpecialityRank)}: {SpecialityLook.Effect(spec, b.SpecialityRank)}");
+                if (b.SpecialityRank < 2) text.Append($" ({work} of {EconomySystem.RankTwoWork} seconds to renown)");
+                text.Append($"\nEach building of it lost to raiders costs it {EconomySystem.LostPercent}% of its work\n");
+            }
+            else if (b.Owner == PlayerControl.LocalPlayer)
+            {
+                var (lead, seconds) = EconomySystem.LeadingWork(b);
+                var aim = b.Governor != GovernorFocus.None ? _sim.Automation.SpecialityAim(b) : lead;
+                text.Append(seconds > 0
+                    ? $"No speciality yet: {seconds} of {EconomySystem.RankOneWork} seconds of {SpecialityLook.Work(lead)} for a {SpecialityLook.Name(lead).ToLowerInvariant()}"
+                    : "No speciality yet: a town grows good at what it does");
+                if (aim != Speciality.None && b.Governor != GovernorFocus.None) text.Append($"; the governor grows it toward a {SpecialityLook.Name(aim).ToLowerInvariant()}");
+                text.Append('\n');
+            }
+            return;
+        }
+        if (b.TownBonus > 0 && _sim.Buildings.Get(b.TownHall) is { } hall)
+            text.Append($"In a {SpecialityLook.Name(hall.Speciality).ToLowerInvariant()}: {(b.Def.Kind == BuildingKind.Market ? $"sells for {b.TownBonus}% more gold" : $"works {b.TownBonus}% faster")}\n");
+    }
+
     private string DescribeBuilding(Building b)
     {
         var u = _sim.Units;
         var text = new StringBuilder($"{b.Def.Name}   ({PlayerName(b.Owner)})");
         if (b.MaxHealth > 0) text.Append($"   health {b.Health} / {b.MaxHealth}");
         text.Append('\n');
+        AppendSpeciality(text, b);
         if (b.Owner == PlayerControl.LocalPlayer && _sim.Economy.Repairable(b))
         {
             int repairers = 0;
