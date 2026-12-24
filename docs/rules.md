@@ -1915,7 +1915,7 @@ fighting, so an army kept alive is worth more than a fresh one.
 ## Hero levels and skills
 
 `src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
-`data/heroskills.json`): every hero (the Settlers' six, Clan Kage's master ninja and the Reptilians' swamp king) grows as it fights, and picks how.
+`data/heroskills.json`): every hero (the Settlers' six, Clan Kage's master ninja, the Reptilians' swamp king, the Elves' wildwood queen and the Gravebound's lich) grows as it fights, and picks how.
 
 - **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
   unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
@@ -3232,12 +3232,36 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   `Wound`): beyond the reach of anyone else's bow, so an elf archer kept at the end of her 12 columns wins every archery
   duel, but one the enemy has closed on shoots as before. Shots on buildings, archers aboard a ship and illusions gain
   nothing. Computer players research it after Grasping roots. The numbers are first guesses for playtesting.
+- **The wildwood queen** (`wildwood_queen`, ranged, a hero: one of a kind, never breaks; `WildwoodQueenTests`) is the
+  glade folk's queen and their best bow, crowned in antler and living leaf. The barracks trains her once they have Wake
+  the wood (120 food, 30 wood and 20 stone, 30 seconds, so she is paid for mostly in the food the Elves have to spare):
+  150 hit points, speed 5, 9 piercing damage every 1.2 seconds at **13 blocks**, sight 14, armour 1 on the head and 2 on
+  the torso. Her rally of 10 blocks steadies her side (30) and calls the volleys (their archers there hit 25% harder).
+  - **The wood answers her** (`"greening"`, `UnitDef.Greening`, `CombatSystem.Greening.cs`): every **4 seconds** she
+    looks, and if she has stood still since the last look (the same spot: shooting from where she stands counts, walking
+    does not), on open ground and out of the water, a **full-grown tree springs up** on the nearest tree square with room
+    within **8 columns** of her (`SpellSystem.GrowTreeAt`: no building, unit, water or anything else in the way), never
+    nearer than 3 columns so she and those by her are never hemmed in, until **8 trees** stand that near. Her people
+    then fight in a wood wherever she stops: Forest veil, Woodland stride, Barkskin and Heartwood all work round her in
+    the open field, where the Elves were as soft as anyone. The trees are trees like any other: cover from shots, in the
+    way of a charge, wood for workers, and they burn. `TreesGreened`; `greening` and `trees_greened` in `print`; the
+    unit panel says "the wood answers her" while she stands.
+  - Six hero skills of her own (`queen_*` in `data/heroskills.json`): Splitting arrow and Court of the glade (level 2),
+    Mercy of the wood and Green blood (3), Horn of the hunt and Evergreen (4).
+  - Computer players research Wake the wood early (right after Better tools on Hard, after Archery below it) and train
+    her at once, as every barracks hero (`AiPlayer.HonourHero`). From Normal up, while their wood is below 400 and no
+    enemy is near their town, she does not wait at the rally point: she stands at a spot 14 to 34 columns from the town
+    hall with the most room for trees (clear of the wall line, the quarry, lairs and the Heartscar, farthest from the
+    enemy among the best) and grows the woods back there for the wood cutters, who find the trees by themselves
+    (`AiPlayer.Wildwood.cs`, `QueenGrove`, `QueenSpot`). With wood to spare, or enemies at home, she is a soldier like
+    any other and goes out with the waves, growing a wood round her people wherever the fight stops. The numbers are
+    first guesses for playtesting.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Wake the wood early (see the wildwood queen above), then Thornwood, Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 
@@ -4265,6 +4289,49 @@ in, and each tells a little of what drove them out, so the land tells its story.
   whole band, it sends its nearest unit at home that is not hurt to talk the band round. One unit is out at a time; one
   that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
   alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
+
+## Mercenary companies
+
+A usual match (a map of 256 blocks a side or more) puts the camps of named mercenary companies out in the grassland
+and the forests (`MercenarySystem.Place`, 3 for every two 512×512 blocks), away from the starts, ruins, lairs, herds,
+towns, lost bands and quest givers. Each is one company from `data/companies.json`, with its own captain, soldiers,
+colours, way of fighting, price and temper:
+
+| Company | Captain | Soldiers | Fee | Contract | Fights | Unpaid |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Iron Ravens | Captain Orla Vane | 4 shields, 4 crossbows | 150 gold | 4 min | hold the line, holding its ground in formation | go home |
+| The Red Sashes | Brannoc Redhand | 5 blades, 3 archers | 100 gold | 3 min | aggressive, no formation | turn to raiding |
+| The Sandwolf Riders | Yusra Dunewind | 3 lancers, 3 outriders | 170 gold | 200 s | cautious, falling back at 40% | go home |
+| The Grey Cowls | Old Maddock | 5 longbows, 3 spears | 120 gold | 4 min | hold the line, falling back at 30% | go home |
+| The Ashen Oath | Mother Imra | 4 knights, 2 sisters (healers) | 200 gold | 4 min | hold the line, aggressive stance | go home |
+
+The camp shows three tents in the company's colour, a fire, a banner and the company standing round the fire, with
+its price floating over it.
+
+- **Hiring.** Any side that has seen the camp can hire the company for its fee in gold (`HireCompanyCommand`): select
+  any units and right click on the camp, or use the **Hire** button with a unit of yours near it. The captain and the
+  soldiers the company has stand up at the camp as your own units and your own army, set up the company's way
+  (formation, stance, fall back, battle plan) and sent to defend your towns, holding 8 columns out from your nearest
+  town hall towards the camp. If you have a general, the army is put under it. They need no houses. Hired soldiers
+  take your orders like any others; the army can be given any goal.
+- **The captain** is a hero while the company serves: earning renown, learning skills (`data/heroskills.json`) and
+  never breaking. Their aura (steadying, volleys, spurs or a blessing) helps the company and your own units near them.
+- **Paying on.** The contract runs out after its time; 30 seconds before it does you are warned. Paying the fee again
+  (the same button, or a right click on the camp) adds another contract's time, up to two contracts ahead.
+- **Buying away.** A rival who has seen the camp can buy a hired company away from you for half again what was last
+  paid for it (rounded up to 5 gold): its units change sides where they stand and you are told. The next rival pays
+  half again more.
+- **Unpaid.** When the contract runs out, a company that goes home stops taking orders and walks back to its camp,
+  where it can be hired again. The Red Sashes instead turn on the side that stopped paying: they go wild and attack
+  that side's nearest storehouse or town hall for up to 90 seconds, then go home (sooner if half of them fall, their
+  captain falls or there is nothing left to raid).
+- **Losses.** Soldiers lost come back one at a time at the camp, one every 45 seconds while the company is camped. If
+  the captain falls, the company breaks: the rest go home and the company cannot be hired for 5 minutes while it
+  mourns.
+
+Computer players from Normal up hire a company when their town is threatened or they have gold to spare (one at a
+time, Hard two), pay it on when they are threatened or rich, and Hard buys away a rival's company that is near its
+town (`AI/AiPlayer.Companies.cs`). The numbers are first guesses to be tuned in playtests.
 
 ## Quests out in the wild
 

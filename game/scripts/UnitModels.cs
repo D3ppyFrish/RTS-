@@ -753,6 +753,22 @@ public static partial class UnitModels
 
     private static Builder? Make(string model) => model switch
     {
+        // The mercenary companies' soldiers: in the voxel look, the Settlers they are repainted from (see scripts/restyle/companies.py).
+        "raven_captain" => Make("marshal"),
+        "raven_shield" => Make("knight"),
+        "raven_crossbow" => Make("crossbowman"),
+        "sash_captain" => Make("wolfheart"),
+        "sash_blade" => Make("pathfinder"),
+        "sash_archer" => Make("ranger"),
+        "dune_captain" => Make("horselord"),
+        "dune_lancer" => Make("lancer"),
+        "dune_outrider" => Make("outrider"),
+        "cowl_captain" => Make("bowmaster"),
+        "cowl_longbow" => Make("longbowman"),
+        "cowl_spear" => Make("spearman"),
+        "oath_captain" => Make("battle_priest"),
+        "oath_knight" => Make("knight"),
+        "oath_sister" => Make("healer"),
         "worker" => new Builder().Humanoid()
             .Box(3, 3, 0, 3, 11, 0, Wood).Box(2, 11, -1, 4, 11, 1, Steel),               // pickaxe
         "spearman" => new Builder().Humanoid().Cape(bottom: 3)
@@ -785,6 +801,14 @@ public static partial class UnitModels
             .Box(-2, 13, -3, 1, 14, 1, ElfGreenDark).Box(-1, 15, -2, 0, 15, -1, ElfGreenDark)                  // pointed hood
             .Bow(1, 16, x: -4, wood: Yew)
             .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Cloth),                                 // quiver and fletchings
+        // The wildwood queen (a hero): an elf archer's longbow of heartwood, a green cape, and a crown of antlers budding with
+        // leaves round a glowing green stone.
+        "wildwood_queen" => new Builder().Elf().Cape(bottom: 2)
+            .Box(-2, 14, -2, 1, 14, 1, Gold).Box(-1, 14, 2, 0, 14, 2, Lamp)                                      // circlet, green stone
+            .Box(-3, 15, 0, -3, 17, 0, Antler).Box(-4, 17, 0, -4, 18, 0, Antler).Box(2, 15, 0, 2, 17, 0, Antler).Box(3, 17, 0, 3, 18, 0, Antler) // antlers
+            .Box(-5, 18, 0, -5, 18, 0, Leaf).Box(4, 18, 0, 4, 18, 0, Leaf)                                       // budding leaves
+            .Bow(1, 16, x: -4, wood: Bark)
+            .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Gold),                                  // quiver, golden fletchings
         // A druid: a long robe, a crown of leaves, and a crooked staff with green growing from its head.
         "druid" => new Builder().Elf(legs: false).Box(-2, 0, -1, 1, 4, 0, TeamDark).Box(-2, 0, 1, 1, 1, 1, TeamDark)
             .Box(-2, 9, 1, 1, 9, 1, ElfGreenDark)                                                             // mantle

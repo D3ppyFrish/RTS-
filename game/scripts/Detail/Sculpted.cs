@@ -110,6 +110,9 @@ public static partial class Sculpted
         ["glade_warden"] = Low("glade_warden"),
         ["elf_archer"] = Low("elf_archer"),
         ["druid"] = Low("druid"),
+        // The wildwood queen (scripts/restyle/wildwood_queen.py, no Meshy model): the elf archer an eighth bigger, repainted
+        // emerald and gold, crowned with antlers.
+        ["wildwood_queen"] = Low("wildwood_queen"),
         ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
         // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
         ["reptilians/worker"] = Low("reptilians_worker"),
@@ -196,6 +199,22 @@ public static partial class Sculpted
         // The bandit (scripts/restyle/bandit.py, no Meshy model): the pathfinder's low-poly model and rig repainted as a
         // hooded outlaw in a patched green cloak, a dark scarf over the face (cut into limbs as a person is).
         ["bandit"] = Low("bandit"),
+        // The mercenary companies (scripts/restyle/companies.py): the Settlers repainted in each company's colours.
+        ["raven_captain"] = Low("raven_captain"),
+        ["raven_shield"] = Low("raven_shield"),
+        ["raven_crossbow"] = Low("raven_crossbow"),
+        ["sash_captain"] = Low("sash_captain"),
+        ["sash_blade"] = Low("sash_blade"),
+        ["sash_archer"] = Low("sash_archer"),
+        ["dune_captain"] = Low("dune_captain", stride: 5f, bob: 1.5f),
+        ["dune_lancer"] = Low("dune_lancer", stride: 5f, bob: 1.5f),
+        ["dune_outrider"] = Low("dune_outrider", stride: 5f, bob: 1.5f),
+        ["cowl_captain"] = Low("cowl_captain"),
+        ["cowl_longbow"] = Low("cowl_longbow"),
+        ["cowl_spear"] = Low("cowl_spear"),
+        ["oath_captain"] = Low("oath_captain"),
+        ["oath_knight"] = Low("oath_knight"),
+        ["oath_sister"] = Low("oath_sister"),
         // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
         // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
         ["harpy"] = Low("harpy"),

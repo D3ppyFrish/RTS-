@@ -1397,7 +1397,7 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
 

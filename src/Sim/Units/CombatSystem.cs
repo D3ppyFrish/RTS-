@@ -382,6 +382,7 @@ public sealed partial class CombatSystem
         StepPlague();
         StepCaltrops(); // Clan Kage's caltrops cutting the enemy on them (CombatSystem.Caltrops.cs)
         Rally();
+        Greenings(); // the wood answering the Elves' Wildwood queen (CombatSystem.Greening.cs)
         StepTerror(); // the Deepfolk's Terror from below (CombatSystem.Terror.cs)
         StepSwarm();
         StepLoneBlade(); // Clan Kage's Lone blade (CombatSystem.LoneBlade.cs)

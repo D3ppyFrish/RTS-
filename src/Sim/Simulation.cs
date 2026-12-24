@@ -54,6 +54,8 @@ public sealed class Simulation
     public RuinSystem Ruins { get; }
     /// <summary>The lost bands camped out in the wild, waiting for a town to take them in (see <see cref="BandSystem"/>).</summary>
     public BandSystem Bands { get; }
+    /// <summary>The mercenary companies camped out in the wild, for hire (see <see cref="MercenarySystem"/>).</summary>
+    public MercenarySystem Mercs { get; }
     /// <summary>The quests given by people met out in the wild (see <see cref="QuestSystem"/>).</summary>
     public QuestSystem Quests { get; }
     /// <summary>Dominion: holding most of the ancient sites (the ruins) to win, with <see cref="Dominion"/> on.</summary>
@@ -162,6 +164,7 @@ public sealed class Simulation
         Ruins = new RuinSystem(this);
         Ruins.Place();
         Bands = new BandSystem(this);
+        Mercs = new MercenarySystem(this);
         Quests = new QuestSystem(this);
         Sites = new DominionSystem(this);
         Ascendancy = new AscendancySystem(this);
@@ -560,6 +563,7 @@ public sealed class Simulation
             Monsters.PlaceSkinchangers(); // the skinchangers' hollows, only marked until they come
             Monsters.PlaceFrontier(); // on a map bigger than the default: motherlodes and elder lairs
             Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
+            Mercs.Place(); // the mercenary companies' camps after everything, so nothing else moves
         }
         return towns;
     }
@@ -708,6 +712,7 @@ public sealed class Simulation
         Lap(14);
         Ruins.Step();
         Bands.Step();
+        Mercs.Step();
         Quests.Step();
         Lap(15);
         Items.Step();
@@ -756,6 +761,7 @@ public sealed class Simulation
         ^ Ruins.ComputeHash() * 0xC6BC279692B5C323UL
         ^ (Heroes.Active ? Heroes.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (Bands.Bands.Count > 0 ? Bands.ComputeHash() * 0xD6E8FEB86659FD93UL : 0)
+        ^ (Mercs.Companies.Count > 0 ? Mercs.ComputeHash() * 0x9FB21C651E98DF25UL : 0)
         ^ (Quests.Quests.Count > 0 ? Quests.ComputeHash() * 0x2545F4914F6CDD1DUL : 0)
         ^ (_dominion ? 0x2B992DDFA23249D6UL ^ Sites.ComputeHash() * 0x9E3779B185EBCA87UL : 0)
         ^ Ascendancy.ComputeHash() * 0xF1357AEA2E62A9C5UL
@@ -938,6 +944,7 @@ public sealed class Simulation
             case BloomCommand bl: DuskTree.Apply(bl); break;
             case SearchRuinCommand sr: Ruins.Apply(sr); break;
             case WelcomeBandCommand wb: Bands.Apply(wb); break;
+            case HireCompanyCommand hc: Mercs.Apply(hc); break;
             case EarthWallCommand ew: Spells.Apply(ew); break;
             case IceBridgeCommand ib: Spells.Apply(ib); break;
             case ChasmCommand ch: Spells.Apply(ch); break;
@@ -1322,7 +1329,7 @@ public sealed class Simulation
         foreach (int id in c.Units)
         {
             int i = Units.IndexOf(id);
-            if (i >= 0 && Units.Owner[i] == c.PlayerId && Units.Rout[i] == 0 && !Units.Subdued[i] && Units.Town[i] == 0 && Units.Aboard[i] == 0
+            if (i >= 0 && Units.Owner[i] == c.PlayerId && Units.Rout[i] == 0 && !Units.Subdued[i] && Units.Town[i] == 0 && Units.Company[i] >= 0 && Units.Aboard[i] == 0
                 && Units.Penned[i] == 0 && Units.RunStage[i] == 0 && seen.Add(id)) result.Add(i);
         }
         return result;

@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -165,6 +165,7 @@ public static class ContentLoader
                 ReadFile("relics.json", "relic", ReadRelic);
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
+                ReadFile("companies.json", "company", ReadCompany);
                 ReadFile("omens.json", "omen", ReadOmen);
                 ReadFile("events.json", "world event", ReadWorldEvent);
                 ReadFile("waves.json", "wave", ReadWave);
@@ -568,6 +569,24 @@ public static class ContentLoader
         /// A webbing blow, from <c>"web": { "pace": 40, "time": 3 }</c> on a unit or a relic; or, with
         /// <paramref name="key"/> <c>"hobble"</c>, a hobbling bite of the same shape (no range).
         /// </summary>
+        private GreeningDef? Greening(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("greening", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "greening", $"{owner.Where}, greening", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"every\": 4, \"radius\": 8, \"most\": 8 }");
+                return null;
+            }
+            o.Keys("every", "radius", "most");
+            return new GreeningDef
+            {
+                EveryTicks = o.Int("every", 1, 120, 4) * Tps,
+                Radius = o.Int("radius", 2, 16, 8),
+                Most = o.Int("most", 1, 40, 8),
+            };
+        }
+
         private WebDef? Web(Obj owner, bool spits, string key = "web")
         {
             if (!owner.E.TryGetProperty(key, out var e)) return null;
@@ -1580,7 +1599,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1666,6 +1685,7 @@ public static class ContentLoader
                 Quicken = o.Int("quicken", 0, 400, 0),
                 Hasten = o.Int("hasten", 0, 400, 0),
                 Mire = o.Int("mire", 0, 400, 0),
+                Greening = Greening(o),
                 WorkPercent = o.Int("work", 10, 1000, 100),
                 Lair = Lair(o),
                 Awakening = o.Int("awakening", 1, Rts.Sim.World.AwakeningSystem.Stages, 0),
@@ -1914,6 +1934,65 @@ public static class ContentLoader
                 Workers = o.Int("workers", 1, 20, 1, required: true),
                 Goods = o.Cost("goods"),
                 Omen = o.Bool("omen"),
+            });
+        }
+
+        private void ReadCompany(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "captain", "leader", "troops", "fee", "contract", "plan", "stance", "formation", "fallBack", "temper", "colour", "style", "lore", "motto");
+            if (id == null) return;
+            foreach (var c in _db.Companies)
+                if (c.Id == id)
+                {
+                    o.Error("another company already has this id");
+                    return;
+                }
+            UnitDef? Fighter(string unitId, string key)
+            {
+                if (!_db.TryGetUnit(unitId, out var u)) { o.Error($"\"{key}\" names \"{unitId}\", which is not a unit"); return null; }
+                // Checked once every unit's building, form and city-state is known.
+                _resolve.Add(() =>
+                {
+                    if (u.TrainedAt != null || u.Lair != null || u.HiredFrom != null || u.EvolvesFrom != null || !u.CanAttack || u.IsBoat || u.Role == UnitRole.Worker)
+                        o.Error($"\"{key}\" names \"{unitId}\": a company's soldier is a fighting unit that is not trained, evolved into, hired at a city-state or kept in a lair");
+                });
+                return u;
+            }
+            var leaderId = o.Str("leader", true);
+            var leader = leaderId == null ? null : Fighter(leaderId, "leader");
+            var troops = new List<CompanyTroop>();
+            if (!o.E.TryGetProperty("troops", out var te) || te.ValueKind != JsonValueKind.Object)
+                o.Error("\"troops\" should be units and how many, such as { \"raven_shield\": 4 }");
+            else
+                foreach (var p in te.EnumerateObject())
+                {
+                    if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > 20) { o.Error($"\"troops\": \"{p.Name}\" should be a count from 1 to 20"); continue; }
+                    if (Fighter(p.Name, "troops") is { } u) troops.Add(new CompanyTroop(u, n));
+                }
+            if (troops.Count == 0) o.Error("a company needs \"troops\"");
+            var colour = o.Str("colour", false) ?? "#888888";
+            if (colour.Length != 7 || colour[0] != '#' || !int.TryParse(colour.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _))
+                o.Error("\"colour\" should be \"#rrggbb\"");
+            if (leader == null) return;
+            _db.Add(new CompanyDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Captain = o.Str("captain", true) ?? id,
+                Leader = leader,
+                Troops = troops.ToArray(),
+                Fee = o.Int("fee", 1, 10000, 100, required: true),
+                ContractTicks = o.Int("contract", 10, MaxSeconds, 240, required: true) * Tps,
+                Plan = o.Enum("plan", BattlePlan.None, required: false),
+                Stance = o.Enum("stance", UnitStance.Aggressive, required: false),
+                Formation = !o.Has("formation") || o.Bool("formation"),
+                FallBack = o.Int("fallBack", 0, ArmySystem.MaxFallBack, 0),
+                Temper = o.Enum("temper", CompanyTemper.Leave, required: false),
+                Colour = colour,
+                Style = o.Str("style", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                Motto = o.Str("motto", false) ?? "",
             });
         }
 
@@ -4419,6 +4498,13 @@ public static class ContentLoader
                 h.Add(u.Quicken);
                 h.Add(u.Hasten);
                 h.Add(u.Mire);
+                if (u.Greening is { } greening)
+                {
+                    h.Add(498);
+                    h.Add(greening.EveryTicks);
+                    h.Add(greening.Radius);
+                    h.Add(greening.Most);
+                }
                 h.Add(u.WorkPercent);
                 h.Add(u.EvolvesFrom?.Index ?? -1);
                 h.Add(u.FromDen ? 1 : 0);
@@ -4692,6 +4778,21 @@ public static class ContentLoader
                 h.Add(b.Workers);
                 h.Add(b.Goods);
                 h.Add(b.Omen ? 1 : 0);
+            }
+            h.Add(db.Companies.Count);
+            foreach (var c in db.Companies)
+            {
+                h.Add(c.Id);
+                h.Add(c.Leader.Index);
+                h.Add(c.Troops.Length);
+                foreach (var t in c.Troops) { h.Add(t.Unit.Index); h.Add(t.Count); }
+                h.Add(c.Fee);
+                h.Add(c.ContractTicks);
+                h.Add((int)c.Plan);
+                h.Add((int)c.Stance);
+                h.Add(c.Formation ? 1 : 0);
+                h.Add(c.FallBack);
+                h.Add((int)c.Temper);
             }
             h.Add(db.Waves.Count);
             foreach (var w in db.Waves)
