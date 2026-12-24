@@ -336,6 +336,11 @@ public sealed class UnitDef
     /// </summary>
     public BossDef? Boss { get; init; }
     /// <summary>
+    /// The monster is a dragon (<c>"dragon"</c>; see <c>MonsterSystem.Dragon.cs</c>): its den is a hoard that can be robbed,
+    /// it wakes with warning and scorches the forests it flies over. Null for any other unit.
+    /// </summary>
+    public DragonDef? Dragon { get; init; }
+    /// <summary>
     /// A powder keg it carries (<c>"keg"</c>, the goblins' gadget; see <c>CombatSystem.Kegs.cs</c>): its first blow at a
     /// building lights it, and it blows up there and dies with it. Null for every other unit.
     /// </summary>
@@ -570,6 +575,13 @@ public sealed class FlightDef
     /// as a raider does (see <c>MonsterSystem.Raids.cs</c>).
     /// </summary>
     public bool Snatch { get; init; }
+    /// <summary>
+    /// Shots that bring it down out of the air (<c>"ground"</c>; 0 never): a shot that lands on it counts 1, a flyer's
+    /// blow 2 and a siege engine's 4, and the count wanes by a quarter each second (see <c>CombatSystem.Dragon.cs</c>).
+    /// </summary>
+    public int Ground { get; init; }
+    /// <summary>Ticks it is held down on the ground once brought down (<c>"grounded"</c>, in seconds).</summary>
+    public int GroundedTicks { get; init; }
 }
 
 /// <summary>Where a boss's move lands (see <see cref="BossMoveDef.At"/>).</summary>
@@ -616,6 +628,11 @@ public sealed class BossMoveDef
     public bool Wounded { get; init; }
     /// <summary>Ticks the struck are knocked down (<c>"down"</c>, tenths of a second; 0 for none).</summary>
     public int DownTicks { get; init; }
+    /// <summary>
+    /// Fire (<c>"burns"</c>): the damage the move does to each building in its ring, and every block of tree in it catches
+    /// alight (in weather a fire can be lit in); 0 for a move that does not burn.
+    /// </summary>
+    public int Burns { get; init; }
 }
 
 /// <summary>A boss's fight (<c>"boss"</c> on a monster): see <see cref="UnitDef.Boss"/> and <c>CombatSystem.Bosses.cs</c>.</summary>
@@ -956,6 +973,27 @@ public sealed class SeaRaidDef
     public int GiveUpTicks { get; init; }
     /// <summary>Ticks after the ship is lost before the cove has a new one at its berth (<c>rebuild</c>, in seconds).</summary>
     public int RebuildTicks { get; init; }
+}
+
+/// <summary>
+/// A dragon's ways (see <see cref="UnitDef.Dragon"/> and <c>MonsterSystem.Dragon.cs</c>): the gold heaped in its den, what a
+/// thief takes of it, how long it takes to wake once robbed, the warning everyone has before it sets out, and how its
+/// flights set the forests under it alight.
+/// </summary>
+public sealed class DragonDef
+{
+    /// <summary>Gold heaped in its den at match start (<c>hoard</c>); whoever kills it takes what is left.</summary>
+    public int Hoard { get; init; }
+    /// <summary>Gold a worker of a player's standing in the hoard takes each second it sleeps (<c>steal</c>).</summary>
+    public int Steal { get; init; }
+    /// <summary>Columns from the den within which a worker is in the hoard (<c>reach</c>).</summary>
+    public int Reach { get; init; }
+    /// <summary>Ticks from the first theft to its waking (<c>wake</c>, in seconds).</summary>
+    public int WakeTicks { get; init; }
+    /// <summary>Ticks before it sets out on a rampage that every player is warned (<c>warn</c>, in seconds).</summary>
+    public int WarnTicks { get; init; }
+    /// <summary>Percent chance each second, flying out on a rampage, that it sets the tree under it alight (<c>scorch</c>).</summary>
+    public int Scorch { get; init; }
 }
 
 /// <summary>

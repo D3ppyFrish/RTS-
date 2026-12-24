@@ -457,7 +457,14 @@ public partial class Alerts : VBoxContainer
             GameEventKind.WarlordTaunt => (_sim.Monsters.TauntText(e), e.Detail / 100 == (int)Rts.Sim.Units.WarlordMoment.Fallen ? GoodColour : AttackColour),
             GameEventKind.BossWounded => (content.Units[e.Def].Boss is { Say.Length: > 0 } boss ? boss.Say
                 : $"The {Lower(content.Units[e.Def].Name)} is wounded and fights harder", AttackColour),
-            GameEventKind.BossRampage => ($"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
+            GameEventKind.BossRampage => (content.Units[e.Def].Dragon != null
+                ? $"The {Lower(content.Units[e.Def].Name)} has taken wing and is flying at your town: archers, towers and siege engines bring it down where blades can reach it"
+                : $"The {Lower(content.Units[e.Def].Name)} has left its lair and is coming to smash your town", AttackColour),
+            GameEventKind.DragonStirs => ($"The {Lower(content.Units[e.Def].Name)} stirs on its hoard: it wakes in {e.Detail} seconds and burns whatever it finds. Gather archers by your storage", AttackColour),
+            GameEventKind.DragonRobbed => (e.Detail == e.Player
+                ? $"Your workers stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is coming for you"
+                : $"The {Faction(e.Detail)} stole from the {Lower(content.Units[e.Def].Name)}'s hoard and woke it: it is going after them", AttackColour),
+            GameEventKind.DragonGrounded => ($"The {Lower(content.Units[e.Def].Name)} is brought down out of the air for {e.Detail} seconds: strike now, it takes more on the ground", GoodColour),
             GameEventKind.LairRaid => (content.Units[e.Def].Lair?.Barrow != null
                 ? $"{e.Detail} barrow wights rise from their barrow in the dark and walk on your town"
                 : content.Units[e.Def].Lair?.Sea != null

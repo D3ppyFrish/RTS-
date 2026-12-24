@@ -49,11 +49,11 @@ def put1(m, x, y, z, col):
     if 0 <= x < X and 0 <= y < Y and 0 <= z < Z: m.c[x, y, z] = m.colour(col)
 
 
-def wing(m, P, pts, widths, base, dark, light, edge, spar, band=None, ragged=False, thick=2.0, out=0.0):
+def wing(m, P, pts, widths, base, dark, light, edge, spar, band=None, ragged=False, thick=2.0, out=0.0, rib=12):
     """A wing hanging behind the line through pts (shoulder, elbow, wrist, tip), each point's width its depth backwards
     (-z) and a little down: the skin or canvas in base, a spar along the arm's line and a few running back across it
     (spar), the far edge in edge (ragged: scalloped between the spars, as a bat's), a band of colour along the leading
-    edge if band is given."""
+    edge if band is given; a spar every `rib` half-voxels along the arm."""
     X, Y, Z = m.shape
     for seg, (a, b, wa, wb) in enumerate(zip(pts, pts[1:], widths, widths[1:])):
         a, b = np.array(a, float), np.array(b, float)
@@ -62,14 +62,14 @@ def wing(m, P, pts, widths, base, dark, light, edge, spar, band=None, ragged=Fal
             t = k / L
             p = a + (b - a) * t
             w = wa + (wb - wa) * t
-            rib = (k % 12) == 0
+            on_rib = (k % rib) == 0
             if ragged: w *= 0.82 + 0.18 * abs(math.cos(k / 7 * math.pi))
             for d in np.arange(0, w, 0.5):
                 for s in np.arange(-thick / 2, thick / 2, 0.5):
                     x, y, z = p[0] + s + out, p[1] - d * 0.3, p[2] - d
                     xi, yi, zi = int(x), int(y), int(z)
                     if not (0 <= xi < X and 0 <= yi < Y and 0 <= zi < Z): continue
-                    if d < 1.2 or rib: P.put(xi, yi, zi, *spar)
+                    if d < 1.2 or on_rib: P.put(xi, yi, zi, *spar)
                     elif band is not None and d < 3.2: P.put(xi, yi, zi, band, None)
                     elif d > w - 1.4: P.put(xi, yi, zi, edge, None)
                     else: P.put(xi, yi, zi, base, dark, light)

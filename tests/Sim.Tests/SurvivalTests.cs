@@ -235,8 +235,8 @@ public class SurvivalTests
         Assert.Contains("spearman", e.Message);
 
         files = ContentTests.Files();
-        files["waves.json"] = files["waves.json"].Replace("\"wolf\": 5", "\"dragon\": 5");
+        files["waves.json"] = files["waves.json"].Replace("\"wolf\": 5", "\"phoenix\": 5");
         e = Assert.Throws<ContentException>(() => ContentLoader.Load(files));
-        Assert.Contains("dragon", e.Message);
+        Assert.Contains("phoenix", e.Message);
     }
 }
