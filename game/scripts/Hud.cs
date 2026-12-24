@@ -5556,6 +5556,10 @@ public partial class Hud : CanvasLayer
                 heals += _sim.DuskTree.Razing(u.Id[i])
                     ? $" (hacking at the dusk tree, {_sim.DuskTree.RazeWork * 100 / DuskTreeSystem.RazeTicks}%)"
                     : $" (healing the dusk tree, {tend * 100 / DuskTreeSystem.TendTicks}%)";
+            // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) shows as the worker it poses as, whole and unhurt.
+            if (u.Guise[i] != 0 && _sim.Content.Units.FirstOrDefault(d => d.Id == "worker") is { } seen)
+                return $"{seen.Name}   ({PlayerName(u.Guise[i] - 1)})   {_sim.Content.Combat.Job(seen.Role)}\n" +
+                       $"HP {seen.MaxHp} / {seen.MaxHp}    {(u.Order[i] == UnitOrder.Move ? "walking" : "standing about")}    height {u.Y[i]}";
             return $"{def.Name}{staff}   ({PlayerName(u.Owner[i])})   {_sim.Content.Combat.Job(def.Role)}\n" +
                    $"HP {u.Hp[i]} / {_sim.MaxHpOf(i)}{heals}    {Activity(u, i)}{load}{morale}{rule}    height {u.Y[i]}" +
                    DescribeRank(i) + DescribeHero(i) + DescribeExperience(u, i);

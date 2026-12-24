@@ -552,8 +552,9 @@ public sealed class Simulation
             Monsters.PlaceNecromancers();
             if (Survival < 0) Monsters.PlaceWarlords(); // Survival's waves are the hunters there
             Quests.Place(); // so everything else is where it would be without quests
-            Monsters.PlaceBurrowers(); // last of all: the rockmaws' pits leave the rest where it was before them
+            Monsters.PlaceBurrowers(); // the rockmaws' pits leave the rest where it was before them
             Ruins.PlaceGuards(); // the vaults' guardians after even those, so every other lair is where it was
+            Monsters.PlaceSkinchangers(); // last of all: the skinchangers' hollows, only marked until they come
         }
         return towns;
     }
@@ -974,7 +975,7 @@ public sealed class Simulation
             Boats.Sail(i, x, z);
             return;
         }
-        var field = Paths.Request(x, z, y, Units.Owner[i]);
+        var field = Paths.Request(x, z, y, UnitMovement.GateSide(Units, i)); // one in disguise goes by the gates of the side it poses as
         Units.Order[i] = UnitOrder.Move;
         Units.OrderX[i] = x;
         Units.OrderZ[i] = z;

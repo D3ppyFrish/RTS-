@@ -159,6 +159,14 @@ public static partial class UnitModels
             .Box(6, 0, 15, 6, 0, 19, Wood).Box(5, 0, 19, 7, 0, 20, Iron)                             // a spade
             .Box(-11, 0, -18, -9, 0, -17, HarpyFeather).Box(9, 0, 9, 10, 0, 11, HarpyFeather),       // dropped feathers
         // Gnolls: round their war totem, a ring of hide lean-tos, a fire pit of cracked bones and stolen sacks heaped up.
+        // Skinchangers: round their hollow, frames of bent sticks with skins stretched to dry, a worker's cart they took
+        // apart, and the tools and clothes of those they wore.
+        "skinchanger" => new Builder()
+            .Box(-18, 0, -16, -17, 5, -16, Wood).Box(-18, 1, -15, -17, 4, -13, SkinWorn)               // drying frames
+            .Box(15, 0, 13, 15, 5, 13, Wood).Box(14, 1, 14, 15, 4, 16, SkinGrey)
+            .Box(-17, 0, 11, -13, 1, 14, Wood).Box(-12, 0, 12, -12, 2, 12, Wood)                       // a cart, taken apart
+            .Box(13, 0, -16, 16, 0, -14, SkinApron).Box(12, 0, -12, 12, 2, -12, Iron)                  // an apron, a spade
+            .Box(-3, 0, 15, 2, 1, 17, Leather),                                                        // stolen sacks
         "gnoll" => new Builder()
             .Box(-19, 0, -18, -13, 5, -13, Hide).Box(-18, 6, -17, -14, 6, -14, Leather)                // lean-tos of hide
             .Box(13, 0, 12, 19, 5, 17, Hide).Box(14, 6, 13, 18, 6, 16, Leather)

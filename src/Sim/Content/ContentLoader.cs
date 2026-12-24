@@ -773,7 +773,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -877,6 +877,30 @@ public static class ContentLoader
                         DazeTicks = r.Int("daze", 0, 60, 5) * Simulation.TicksPerSecond,
                     };
                     if (raid == null) o.Error("a lair that \"burrow\"s needs a \"raid\": its raiders are the ones that go under the ground");
+                }
+            }
+            GuiseDef? guise = null;
+            if (e.TryGetProperty("guise", out var gue))
+            {
+                var r = new Obj(_errors, unit.File, "guise", $"{unit.Where}, lair, guise", gue);
+                if (gue.ValueKind != JsonValueKind.Object)
+                    r.Error("should be an object: { \"spot\": 4, \"watch\": 5, \"acts\": 2, \"work\": 6, \"stall\": 60, \"spoil\": 25 }");
+                else
+                {
+                    r.Keys("spot", "watch", "acts", "work", "stall", "spoil", "caught", "town");
+                    guise = new GuiseDef
+                    {
+                        Spot = r.Int("spot", 1, 16, 4),
+                        WatchTicks = r.Int("watch", 1, 120, 5) * Simulation.TicksPerSecond,
+                        Acts = r.Int("acts", 1, 8, 2),
+                        WorkTicks = r.Int("work", 1, 120, 6) * Simulation.TicksPerSecond,
+                        StallTicks = r.Int("stall", 1, 1800, 60) * Simulation.TicksPerSecond,
+                        Spoil = r.Int("spoil", 0, 100, 25),
+                        CaughtTicks = r.Int("caught", 0, 600, 20) * Simulation.TicksPerSecond,
+                        Town = r.Int("town", 8, 256, 30),
+                    };
+                    if (raid == null) o.Error("a lair that goes in \"guise\" needs a \"raid\": its raiders are the ones that go disguised");
+                    if (burrow != null) o.Error("a lair's raiders either \"burrow\" or go in \"guise\", not both");
                 }
             }
             int hunt = o.Int("hunt", 0, 256, 0);
@@ -1138,6 +1162,7 @@ public static class ContentLoader
                 SpreadTo = spreadTo,
                 Raid = biome != null ? raid : null,
                 Burrow = biome != null && raid != null ? burrow : null,
+                Guise = biome != null && raid != null && burrow == null ? guise : null,
                 Hunt = biome != null ? hunt : 0,
                 Rampage = biome != null ? rampage : null,
                 Sea = biome != null ? sea : null,
@@ -4295,6 +4320,12 @@ public static class ContentLoader
                         h.Add(211);
                         h.Add(burrowDef.Speed.Raw); h.Add(burrowDef.DigTicks); h.Add(burrowDef.Burst); h.Add(burrowDef.Radius);
                         h.Add(burrowDef.Army); h.Add(burrowDef.Warn); h.Add(burrowDef.KnockTicks); h.Add(burrowDef.DazeTicks);
+                    }
+                    if (lair.Guise is { } guiseDef)
+                    {
+                        h.Add(212);
+                        h.Add(guiseDef.Spot); h.Add(guiseDef.WatchTicks); h.Add(guiseDef.Acts); h.Add(guiseDef.WorkTicks);
+                        h.Add(guiseDef.StallTicks); h.Add(guiseDef.Spoil); h.Add(guiseDef.CaughtTicks); h.Add(guiseDef.Town);
                     }
                     if (lair.Rampage is { } rampage)
                     {

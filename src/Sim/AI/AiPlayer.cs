@@ -294,6 +294,7 @@ public sealed partial class AiPlayer
             if (Smart) CutRoads(sim, raw); // Clan Kage's cutters tearing up rival roads (AiPlayer.CutRoads.cs)
             Lap("raid, sabotage, cut roads", ref t);
             Bell(sim, hall, issue); // the Settlers' watch bell when the town is overrun (AiPlayer.Bell.cs)
+            SearchForSkinchangers(sim, issue); // soldiers sent to look where mischief was done (AiPlayer.Skinchangers.cs)
             Molt(sim, hall, issue);
             Smoke(sim, hall, issue);
             Caltrops(sim, issue); // Clan Kage's caltrops before rival fighters coming at them (AiPlayer.Caltrops.cs)
