@@ -131,7 +131,8 @@ public sealed partial class AiPlayer
             if (d > (long)HuntReach * HuntReach || (d >= bestD && !(raider && !bestRaider))) continue;
             // What it can spare: all but the guard, those nearest the den first.
             SortNearest(sim, ready, lair.X, lair.Z);
-            if (!Outweighs(sim, PowerOf(sim, ready.GetRange(0, spare)), lair)) continue;
+            if (lair.Monster.Dragon != null) RangedFirst(sim, ready); // a dragon is brought down by shots (AiPlayer.Dragon.cs)
+            if (lair.Monster.Dragon != null ? TooFewShooters(sim, ready.GetRange(0, spare), lair) : !Outweighs(sim, PowerOf(sim, ready.GetRange(0, spare)), lair)) continue;
             (bestD, best, bestRaider) = (d, lair, raider);
         }
         if (best == null) return;
@@ -144,11 +145,13 @@ public sealed partial class AiPlayer
             _huntParty.Add(priest);
             ready.Remove(priest);
         }
+        bool dragon = best.Monster.Dragon != null;
+        if (dragon) RangedFirst(sim, ready);
         long worth = 0, pack = PackWorth(sim, best);
         foreach (int id in ready)
         {
             if (_huntParty.Count >= spare) break;
-            if (_huntParty.Count >= LeastHunt && Outweighs(sim, worth, best)) break;
+            if (!dragon && _huntParty.Count >= LeastHunt && Outweighs(sim, worth, best)) break; // all it can spare at a dragon
             _huntParty.Add(id);
             worth += PowerOf(sim, [id]);
         }
@@ -172,7 +175,7 @@ public sealed partial class AiPlayer
             return;
         }
         long worth = PowerOf(sim, _huntParty), pack = PackWorth(sim, lair);
-        if (worth * 100 < pack * BreakOffPercent)
+        if (lair.Monster.Dragon != null ? TooFewShooters(sim, _huntParty, lair, odds: 1, least: DragonShooters / 2) : worth * 100 < pack * BreakOffPercent)
         {
             HuntsBrokenOff++;
             _shunned.Add((lair.Id, sim.Tick + ShunTicks));

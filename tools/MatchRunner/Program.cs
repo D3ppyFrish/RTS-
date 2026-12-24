@@ -106,6 +106,13 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
     }
     if (!opts.ContainsKey("trace") || sim.Tick % (60 * Simulation.TicksPerSecond) != 0) return;
     var u = sim.Units;
+    // The dragon (MonsterSystem.Dragon.cs): where it is, what it is doing and whom it is after.
+    foreach (var lair in sim.Monsters.Lairs)
+    {
+        if (lair.Monster.Dragon == null || lair.Pack.Count == 0 || u.IndexOf(lair.Pack[0]) is not (int d and >= 0)) continue;
+        Console.WriteLine($"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m dragon {(lair.Sleeping ? "asleep" : lair.Rampage.ToString().ToLowerInvariant())} " +
+            $"at {u.X[d].FloorToInt()},{u.Z[d].FloorToInt()} hp {u.Hp[d]} after p{lair.RampagePlayer} visits {lair.Rampages} groundings {sim.Combat.Groundings} burned {sim.Combat.BuildingsBurned}");
+    }
     foreach (var ai in players)
     {
         int p = ai.Player;

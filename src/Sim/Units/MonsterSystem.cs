@@ -139,6 +139,12 @@ public sealed class Lair
     public int RampageTarget { get; internal set; }
     /// <summary>Towns the boss has reached and smashed.</summary>
     public int Rampages { get; internal set; }
+    /// <summary>For a dragon's lair (see <see cref="UnitDef.Dragon"/>): gold the players' workers have stolen from its hoard.</summary>
+    public int Stolen { get; internal set; }
+    /// <summary>For a dragon's lair: the player who robbed it while it slept, whose town it goes for when it wakes; -1 for none.</summary>
+    public int Thief { get; internal set; } = -1;
+    /// <summary>For a dragon's lair: everyone has been warned it is about to set out (this time).</summary>
+    public bool Stirred { get; internal set; }
 
     /// <summary>For a barrow (see <see cref="LairDef.Barrow"/>): the storage building (an id) its dead walk on tonight, or 0.</summary>
     public int WalkTarget { get; internal set; }
@@ -413,6 +419,7 @@ public sealed partial class MonsterSystem
             foreach (int n in lair.Hoard) Mix(n);
             Mix(lair.Sleeping ? 1 : 0); Mix(lair.RousedUntil);
             Mix((int)lair.Rampage); Mix(lair.RampageTick); Mix(lair.RampagePlayer); Mix(lair.RampageTarget); Mix(lair.Rampages);
+            if (lair.Monster.Dragon != null) { Mix(lair.Stolen); Mix(lair.Thief); Mix(lair.Stirred ? 1 : 0); }
             if (lair.Monster.Lair!.Waylay != null)
             {
                 Mix((int)lair.Waylay); Mix(lair.WaylayX); Mix(lair.WaylayY); Mix(lair.WaylayZ); Mix(lair.WaylayPrey);
@@ -1039,6 +1046,7 @@ public sealed partial class MonsterSystem
         if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
         if (def.Raid is { } raid) lair.NextRaid = Math.Max(_sim.Tick + raid.EveryTicks, raid.FirstTicks);
         if (def.Rampage is { } rampage) StartRampage(lair, rampage);
+        if (monster.Dragon is { } hoard) lair.Hoard[(int)Good.Gold] += hoard.Hoard; // the dragon sleeps on its gold
         if (def.Barrow is { } barrow) lair.WalkFrom = barrow.FirstTicks;
         if (def.Waylay is { } waylay) lair.NextRaid = Math.Max(_sim.Tick + waylay.EveryTicks, waylay.FirstTicks);
         if (def.Necro is { } necro)
@@ -1196,7 +1204,11 @@ public sealed partial class MonsterSystem
                     if (lair.Monster.Lair!.Waylay != null) Waylay(lair);
                     else Raid(lair);
                 }
-                if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Rampage(lair);
+                if (!lair.Cleared && lair.Monster.Lair!.Rampage != null && (tick + lair.Id) % Simulation.TicksPerSecond == 0)
+                {
+                    if (lair.Monster.Dragon is { } dragon) Dragon(lair, dragon); // a dragon's hoard, warning and fire (MonsterSystem.Dragon.cs)
+                    Rampage(lair);
+                }
                 if (!lair.Cleared && lair.Monster.Lair!.Necro is { } necro && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Necromance(lair, necro);
                 if (!lair.Cleared && lair.Monster.Lair!.Warlord is { } war && (tick + lair.Id) % Simulation.TicksPerSecond == 0) Hunt(lair, war);
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
@@ -1459,7 +1471,7 @@ public sealed partial class MonsterSystem
             reward = paid;
         }
         // A faction that tames monsters keeps the beaten beasts instead of the reward; the undead it cannot tame (see UnitDef.Undead).
-        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
+        if ((!Economy.Faction(p).TamesMonsters || lair.Monster.Undead || warlord || lair.Monster.Dragon != null) && reward.Length > 0 && Economy.NearestStorage(p, lair.X, lair.Z) is { } store)
         {
             foreach (var g in reward) store.Stock[(int)g.Good] += g.Amount;
             lair.Spoils = reward;

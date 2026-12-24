@@ -628,7 +628,7 @@ public static class ContentLoader
                         mo.Error("should be an object: { \"id\": \"slam\", \"name\": \"Ground slam\", ... }");
                         continue;
                     }
-                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down");
+                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down", "burns");
                     var at = mo.Str("at", false) switch
                     {
                         null or "foe" => BossAim.Foe,
@@ -651,6 +651,7 @@ public static class ContentLoader
                         ExposedTicks = mo.Int("exposed", 0, 100, 0) * Tps / 10,
                         Wounded = mo.Bool("wounded"),
                         DownTicks = mo.Int("down", 0, 50, 0) * Tps / 10,
+                        Burns = mo.Int("burns", 0, 1000, 0),
                     };
                     if (at != BossAim.Self && move.Range <= Fix64.Zero) mo.Error("a move that lands on a foe (\"foe\" or \"far\") needs a \"range\"");
                     moves.Add(move);
@@ -718,12 +719,41 @@ public static class ContentLoader
                 o.Error("should be an object: { \"height\": 6, \"low\": 15, \"snatch\": true }");
                 return null;
             }
-            o.Keys("height", "low", "snatch");
-            return new FlightDef
+            o.Keys("height", "low", "snatch", "ground", "grounded");
+            int ground = o.Int("ground", 0, 200, 0);
+            var flight = new FlightDef
             {
                 Height = o.Int("height", 3, 16, 6),
                 LowTicks = o.Int("low", 0, 100, 15) * Tps / 10,
                 Snatch = o.Bool("snatch"),
+                Ground = ground,
+                GroundedTicks = o.Int("grounded", 1, 60, 8) * Tps,
+            };
+            return flight;
+        }
+
+        /// <summary>A dragon's ways, from <c>"dragon": { "hoard": 1500, "steal": 25, "reach": 7, "wake": 8, "warn": 60, "scorch": 30 }</c>.</summary>
+        private DragonDef? Dragon(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("dragon", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "dragon", $"{owner.Where}, dragon", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"hoard\": 1500, \"steal\": 25, \"reach\": 7, \"wake\": 8, \"warn\": 60, \"scorch\": 30 }");
+                return null;
+            }
+            o.Keys("hoard", "steal", "reach", "wake", "warn", "scorch");
+            if (!owner.E.TryGetProperty("flies", out _) || !owner.E.TryGetProperty("lair", out var le) || le.ValueKind != JsonValueKind.Object
+                || !le.TryGetProperty("rampage", out _))
+                o.Error("a dragon \"flies\" and keeps a \"lair\" that \"rampage\"s: it sleeps on its hoard between rampages");
+            return new DragonDef
+            {
+                Hoard = o.Int("hoard", 0, 100000, 1500),
+                Steal = o.Int("steal", 0, 1000, 25),
+                Reach = o.Int("reach", 2, 32, 7),
+                WakeTicks = o.Int("wake", 1, 600, 8) * Tps,
+                WarnTicks = o.Int("warn", 0, 600, 60) * Tps,
+                Scorch = o.Int("scorch", 0, 100, 30),
             };
         }
 
@@ -1523,7 +1553,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1624,6 +1654,7 @@ public static class ContentLoader
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
                 Flight = Flight(o),
+                Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Keg = Keg(o),
                 Poison = Poison(o),

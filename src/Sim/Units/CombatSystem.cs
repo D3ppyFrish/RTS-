@@ -287,6 +287,7 @@ public sealed partial class CombatSystem
         HashScouting(Mix);
         HashHerbs(Mix);
         HashBosses(Mix);
+        HashGrounding(Mix);
         HashElements(Mix);
         HashOil(Mix);
         return h;
@@ -1241,6 +1242,7 @@ public sealed partial class CombatSystem
         {
             damage = HitDamage(i, def, t, part);
             damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
+            damage = GroundedDamage(t, damage); // a flyer brought down out of the air (CombatSystem.Dragon.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
             if (!splash) damage = FarShot(i, t, damage); // the Elves' Far shot (CombatSystem.FarShot.cs)
@@ -1288,6 +1290,7 @@ public sealed partial class CombatSystem
             EarnValor(i, t, taken); // veteran ranks (CombatSystem.Veterancy.cs)
             _pending[t] += damage;
             if (!splash) PrickBack(i, def, t, damage); // a hero relic's thorns (CombatSystem.Relics.cs)
+            if (!splash && damage > 0 && _sim.Content.Units[U.Def[t]].Flight is { Ground: > 0 }) Ground(i, def, t); // shot down out of the air (CombatSystem.Dragon.cs)
             int w = t * Body.Parts + (int)part;
             u.Wounds[w] = (byte)Math.Min(255, u.Wounds[w] + damage);
             if (!shed && Body.Bleeds(def.Attack) && Def(t).Bleeds)

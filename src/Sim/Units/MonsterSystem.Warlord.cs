@@ -181,7 +181,7 @@ public sealed partial class MonsterSystem
     }
 
     /// <summary>True if the wild unit i can never be beaten and tamed: a warlord, or one of a warlord's warband.</summary>
-    internal bool Untamed(int i) => Def(i).Lair?.Warlord != null || (_warlords.Count > 0 && RecruitOf(Def(i)) != null);
+    internal bool Untamed(int i) => Def(i).Lair?.Warlord != null || Def(i).Dragon != null || (_warlords.Count > 0 && RecruitOf(Def(i)) != null);
 
     /// <summary>
     /// Percent more (or, negative, less) a hit by unit i (of type <paramref name="def"/>) does to unit t (of type

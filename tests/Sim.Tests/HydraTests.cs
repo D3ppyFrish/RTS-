@@ -47,7 +47,7 @@ public class HydraTests
         Assert.Equal((60, 5), (rampage.Relic!.Hp, rampage.Relic.Damage));
         Assert.True(hydra.Splash > Fix64.Zero);
         // No other monster rampages.
-        Assert.All(db.WildMonsters.Where(u => u != hydra), u => Assert.Null(u.Lair!.Rampage));
+        Assert.All(db.WildMonsters.Where(u => u != hydra && u.Dragon == null), u => Assert.Null(u.Lair!.Rampage)); // the dragon rampages too (DragonTests)
     }
 
     [Fact]

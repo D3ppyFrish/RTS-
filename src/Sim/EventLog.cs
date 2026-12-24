@@ -376,6 +376,23 @@ public enum GameEventKind : byte
     /// (<see cref="Economy.Speciality"/>) and <see cref="GameEvent.Detail"/> its rank now (0: lost).
     /// </summary>
     TownSpeciality,
+    /// <summary>
+    /// A dragon is about to wake and set out (see MonsterSystem.Dragon.cs): every player with a storage is told.
+    /// (x, y, z) is its den, <see cref="GameEvent.Subject"/> the lair's id, <see cref="GameEvent.Def"/> the monster's unit
+    /// type and <see cref="GameEvent.Detail"/> the seconds until it sets out.
+    /// </summary>
+    DragonStirs,
+    /// <summary>
+    /// A player's worker stole from a sleeping dragon's hoard and woke it. As <see cref="DragonStirs"/>, with
+    /// <see cref="GameEvent.Detail"/> the thief (a player), who is the one it comes for.
+    /// </summary>
+    DragonRobbed,
+    /// <summary>
+    /// A dragon was brought down out of the air near the player's units (see CombatSystem.Dragon.cs): (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type and
+    /// <see cref="GameEvent.Detail"/> the seconds it is held down.
+    /// </summary>
+    DragonGrounded,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -714,6 +731,15 @@ public sealed partial class EventLog
 
     internal void TownNeedsHelp(Economy.Building hall, int x, int z, int sent, int percent) =>
         Add(hall.Owner, GameEventKind.TownNeedsHelp, x, hall.Y, z, hall.Id, sent, percent);
+
+    internal void DragonStirs(int player, Units.Lair lair, int seconds) =>
+        Add(player, GameEventKind.DragonStirs, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, seconds);
+
+    internal void DragonRobbed(int player, Units.Lair lair, int thief) =>
+        Add(player, GameEventKind.DragonRobbed, lair.X, lair.Y, lair.Z, lair.Id, lair.Monster.Index, thief);
+
+    internal void DragonGrounded(int player, int x, int y, int z, int id, int def, int seconds) =>
+        Add(player, GameEventKind.DragonGrounded, x, y, z, id, def, seconds);
 
     /// <summary>The lair's roaming boss is coming for the player's storage b.</summary>
     internal void BossRampage(int player, Economy.Building b, Units.Lair lair) =>
