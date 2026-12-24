@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
 
@@ -54,6 +55,8 @@ public static class Hints
     public const int GeneralArmies = 3;
     /// <summary>Seconds into a match before the hint about automation shows.</summary>
     public const int AutomationSeconds = 90;
+    /// <summary>Battles a player has fought before the hint about the action camera shows (the first brings the battle reports hint).</summary>
+    public const int ActionCameraBattles = 2;
 
     /// <summary>Every hint, in the order the guide lists them (and the order they are offered when several are due).</summary>
     public static readonly IReadOnlyList<HintDef> All = new HintDef[]
@@ -253,6 +256,49 @@ public static class Hints
             Where = "the Quests button on the top bar",
             Keywords = "quest reward wild people",
         },
+        new()
+        {
+            Id = "world_events", Title = "World events", Icon = "star", Control = "world_event_button",
+            Text = "Something big is coming to the map. The button under the top bar says what and where: be there first for the prize.",
+            Guide = "From about a quarter of an hour in, every so often something happens to the whole map, announced ahead on the button under the " +
+                    "top bar (click it to look there). A great starfall leaves a crater with a rich lode of ore to dig out and fight over. A great herd " +
+                    "crosses the land, meat for whoever hunts it, though it turns on its hunters. A blood moon makes wild beasts hit harder and pay more " +
+                    "when their lairs are cleared. A travelling fair trades at good rates with anyone who has a unit at it. Spots are picked fair to " +
+                    "every side, so rivals come too.",
+            Where = "the world event button under the top bar",
+            Keywords = "event starfall herd migration elk blood moon fair crater lode",
+        },
+        new()
+        {
+            Id = "treasure_wreck", Title = "A treasure wreck", Icon = "ship", Control = "world_event_button",
+            Text = "A galleon has sunk out at sea. Park boats with a deck at it to haul its hoard home, while no enemy warship is near.",
+            Guide = "Once someone has a dock, a treasure galleon may founder out at sea. Every few seconds each of your boats with a deck lying at " +
+                    "the wreck hauls some of its hoard into your storage nearest it, but nobody hauls while an enemy warship (or a pirate) lies close " +
+                    "to it: drive them off or sink them first. Fleets on their own go after it too. It is over once the hold is empty or its time is up.",
+            Where = "the world event button under the top bar; out at sea",
+            Keywords = "wreck galleon treasure sea ship boat salvage haul fleet",
+        },
+        new()
+        {
+            Id = "vaults", Title = "A sealed vault", Icon = "vault",
+            Text = "Your units found a sealed vault deep underground. Beat its stone guards, then send a unit in to search it for a rare find.",
+            Guide = "The old builders walled up their richest stores in the lower deep caves, far from every start. You learn of one when a unit of " +
+                    "yours comes near it underground, or from the writing in a ruin you searched. Two stone sentinels sleep at each until someone " +
+                    "comes close; they are slow and hit hard. Once they are down, a unit standing in the vault searches it for one of the finds kept for " +
+                    "vaults, and the rock round it is rich in gold and crystal to mine. Dig down with Dig an area, or send tunnellers.",
+            Where = "deep underground: dig down, then select units and right-click the vault",
+            Keywords = "vault deep caves sentinel guard underground find gold crystal dig",
+        },
+        new()
+        {
+            Id = "action_camera", Title = "Watch the action", Icon = "lens", Control = "action_cam_button",
+            Text = "Battles can run themselves. Action cam (Shift+C) hands the camera to the game: it follows the best fight until you move it.",
+            Guide = "With armies, generals and automation doing the work, you can sit back and watch. Press Action cam beside Encyclopedia, or " +
+                    "Shift+C, and the game takes the camera to the biggest fights, bosses, sieges and faction powers, with a caption saying what is " +
+                    "going on. Move the camera, or give any order, and it is yours again.",
+            Where = "Action cam beside Encyclopedia (Shift+C)",
+            Keywords = "action camera watch follow spectate cinematic",
+        },
     };
 
     /// <summary>The hint with this id, or null.</summary>
@@ -273,7 +319,8 @@ public static class Hints
         switch (hint.Id)
         {
             case "automation":
-                return sim.Tick >= AutomationSeconds * Simulation.TicksPerSecond;
+                // Not once the town already runs itself (a match started with automation on, or turned on by hand).
+                return sim.Tick >= AutomationSeconds * Simulation.TicksPerSecond && !sim.Economy.AutoWorkers(player);
             case "armies":
                 return Soldiers(sim, player) >= ArmySoldiers && Armies(sim, player) == 0;
             case "battle_plans":
@@ -341,6 +388,16 @@ public static class Hints
                 foreach (var c in sim.Powers.Calls)
                     if (!c.Landed && c.Owner != player && sim.Vision.Sees(player, c.X, c.Z)) return true;
                 return false;
+            case "world_events":
+                return sim.Happenings.Current is { } happening && happening.Def.Kind != WorldEventKind.Wreck;
+            case "treasure_wreck":
+                return sim.Happenings.Wreck != null && HasDock(sim, player);
+            case "vaults":
+                foreach (var vault in sim.Ruins.Vaults)
+                    if (!vault.Searched && sim.Ruins.Knows(player, vault)) return true;
+                return false;
+            case "action_camera":
+                return sim.Battles.Of(player).Count >= ActionCameraBattles;
             case "quests":
                 foreach (var q in sim.Quests.Quests)
                     if (q.Open && q.Has(player)) return true;
@@ -370,6 +427,18 @@ public static class Hints
             if (def.CanAttack && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat or UnitRole.Monster)) n++;
         }
         return n;
+    }
+
+    /// <summary>True if the player has a finished building that builds boats, a dock (the treasure wreck is only for those who can sail to it).</summary>
+    private static bool HasDock(Simulation sim, int player)
+    {
+        foreach (var b in sim.Buildings.All)
+        {
+            if (b.Owner != player || !b.Active) continue;
+            foreach (string id in b.Def.Trains)
+                if (sim.Content.TryGetUnit(id, out var d) && d.IsBoat) return true;
+        }
+        return false;
     }
 
     private static bool HasUnit(Simulation sim, int player, Func<UnitDef, bool> what)

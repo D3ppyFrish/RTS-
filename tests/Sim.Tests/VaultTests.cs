@@ -221,6 +221,10 @@ public class VaultTests
         RunUntil(sim, () => sim.Ruins.Knows(P0, vault), 4 * RuinSystem.FindEvery, "the vault found");
         Assert.False(sim.Ruins.Knows(P1, vault));
         Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.VaultFound && e.Player == P0 && e.Def == vault.Index && e.Detail == 0);
+        // The vault's first-time hint is for the finder only.
+        var hint = Rts.Sim.Tutorial.Hints.Find("vaults")!;
+        Assert.True(Rts.Sim.Tutorial.Hints.Due(sim, P0, hint, out _));
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, P1, hint, out _));
     }
 
     [Fact]

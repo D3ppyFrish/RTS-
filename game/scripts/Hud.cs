@@ -35,6 +35,8 @@ public partial class Hud : CanvasLayer
     private PlayerControl _control = null!;
 
     private readonly Label[] _stockLabels = new Label[Goods.Count];
+    /// <summary>The goods the local player has had any of this match: shown on the top bar from then on (see <see cref="ShowStock"/>).</summary>
+    private readonly bool[] _goodsHad = new bool[Goods.Count];
     private Label _popLabel = null!;
     private Label _manaLabel = null!;
     private Label _honourLabel = null!;
@@ -4193,6 +4195,9 @@ public partial class Hud : CanvasLayer
         {
             // The race alone (the id, "Goblins"), so three towns' buttons fit in the top bar; the tooltip has the name.
             button.Text = $"{char.ToUpperInvariant(town.Def.Id[0])}{town.Def.Id[1..]}: {HolderText(town, player)}";
+            // Only once you have found the town (or someone holds it), so the row under the top bar is not six buttons for
+            // places you have never heard of; with fog of war off every town is in sight from the start.
+            button.Visible = town.Holder >= 0 || _sim.Vision.At(player, town.X, town.Z) != Rts.Sim.Sight.Unseen;
             button.SetPressedNoSignal(_control.SelectedCity == town.Id);
         }
         RefreshTruces();
@@ -6170,9 +6175,16 @@ public partial class Hud : CanvasLayer
         var econ = _sim.Economy;
         int player = PlayerControl.LocalPlayer;
         var stock = econ.Stockpile(player);
-        foreach (var good in Goods.All) _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
-        // Herbs only once you have some: the top bar is full, and most sides never pick any.
-        _stockLabels[(int)Good.Herbs].GetParent<Control>().Visible = stock[(int)Good.Herbs] > 0;
+        foreach (var good in Goods.All)
+        {
+            _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
+            // Food, wood and stone always; every other good (ore, coal, iron, gold, crystal, planks, cut stone, bricks...)
+            // from the first time you have any, then for good, so the first minutes' top bar is not a row of zeros for
+            // goods you cannot make yet. Herbs only while you have some: most sides never pick any.
+            if (stock[(int)good] > 0) _goodsHad[(int)good] = true;
+            _stockLabels[(int)good].GetParent<Control>().Visible = good == Good.Herbs ? stock[(int)good] > 0
+                : good is Good.Food or Good.Wood or Good.Stone || _goodsHad[(int)good];
+        }
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
         // Clan honour, for a faction that keeps it (Clan Kage).
