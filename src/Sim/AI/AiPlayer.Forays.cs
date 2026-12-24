@@ -15,7 +15,8 @@ namespace Rts.Sim.AI;
 /// the guard of by <see cref="ForayEdgePercent"/> that is nearest home (walls and towers are left to the waves, and
 /// town halls too unless it has seen nobody at all round one lately: an unguarded town hall comes first, wherever it
 /// is). The party knocks it down, then goes on to the next such building within <see cref="ForayHop"/> columns (or to
-/// an unguarded town hall, with its time counted afresh), and comes home when there is none, when what it sees round it outweighs it, or after
+/// an unguarded town hall, with its time counted afresh; with nobody of theirs round it, to the nearest such building however
+/// far, its time counted afresh too: a beaten enemy's town is found that way), and comes home when there is none, when what it sees round it outweighs it, or after
 /// <see cref="ForayGiveUpTicks"/>; a soldier of it badly hurt comes home on its own. A building it broke off from
 /// is left alone for <see cref="ForayShunTicks"/>, and the next party sets out <see cref="ForayAgainTicks"/> after.
 /// </summary>
@@ -238,11 +239,14 @@ public sealed partial class AiPlayer
         if (!_known.ContainsKey(_forayTarget) || Target(sim, _forayTarget) is null)
         {
             int was = _forayTarget;
-            if (ForayGoal(sim, cx, cz, worth, ForayHop, was) is { } next)
+            // Nobody of theirs round it: the way on is open, so it goes on to the nearest building of theirs it
+            // knows of however far, rather than home.
+            if ((ForayGoal(sim, cx, cz, worth, ForayHop, was) ?? (near == 0 ? ForayGoal(sim, cx, cz, worth, 0, was) : null)) is { } next)
             {
                 Note(sim, $"its foray party goes on to their {next.Kind} at {next.X},{next.Z}");
                 _forayTarget = next.Id;
-                if (next.Kind == BuildingKind.TownHall) _foraySent = sim.Tick; // the way there may be long: time afresh
+                // The way to a town hall, or past the hop, may be long: time afresh.
+                if (next.Kind == BuildingKind.TownHall || Dist2(next.X, next.Z, cx, cz) > (long)ForayHop * ForayHop) _foraySent = sim.Tick;
                 issue(new AttackMoveCommand(Player, _foray.ToArray(), next.AX, next.AZ));
                 return;
             }

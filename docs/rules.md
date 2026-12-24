@@ -278,6 +278,39 @@ player's own pool, channelled from crystal at a shrine (see Crystal, shrines and
   burn it otherwise. The wave's orders leave the raiders alone until the storehouse is taken or burned, a rival
   soldier comes within 10 blocks of it, or 30 seconds pass; then they are the wave's again. One raid at a time.
 
+## Town specialities
+
+(`Economy/EconomySystem.Specialities.cs`, `SpecialityTests`.) A town grows good at what it actually does. A town is a
+finished town hall and its owner's buildings within 48 columns of it (the nearer hall where two reach, as on the
+empire panel). The work done at its buildings counts for the hall, in seconds: the time a smelter or workshop works
+(**Forge**), a barracks, dock, siege workshop or brood chamber trains (**War**) or a shrine or fairy ring channels
+(**Magic**); an eighth of each round of farm work and of each orchard basket (**Farm**, since a town has many
+farmers); and ten seconds for each lot traded at a market (**Trade**).
+
+- Every 10 seconds each hall looks at its counts. Once one kind has 600 seconds it is the town's speciality, rank 1;
+  at 2400 seconds the town is renowned, rank 2. It keeps it until another kind has half again as much.
+- Its buildings of that kind then work 20% faster (35% when renowned): smelters and workshops make, barracks train
+  and shrines channel faster, a round of farm work takes less time, and a lot sold at its market brings that much
+  more gold (never more than buying it back costs). Orchards count toward Farm but are not sped up.
+- **A reason to raid**: every finished building of the town that is lost (burned, captured or knocked down; walls
+  and bridges aside) takes 15% of all its counts, and with its hall knocked down the speciality is gone. A town that
+  falls below 600 seconds loses its speciality. Its owner hears when a town earns, grows or loses one.
+- **Governors** pick one on their own: a governor's aim is the town's speciality, else the work it has done most,
+  else its focus's lean (Growth: Forge once you have a smelter, Farm before; Army and Defence: War); the hall's panel
+  shows it. Once the town has earned its speciality and you have 12 workers, with nothing more pressing (no building,
+  wall, upgrade or strengthening wanted) it grows it out of spare goods only (100 wood and 60 stone stay in hand, as
+  for upgrades): up to 2 smelters (while 20 iron ore waits), 6 farms (while every farm place is worked), a market,
+  2 barracks, or a shrine (while 10 crystal waits) in the town (`AutomationSystem.GovernorSpeciality.cs`).
+- **Computer players** go for a rival's valuable town: a town hall with a speciality counts as a quarter nearer (two
+  fifths when renowned) when they pick which hall a wave or raid goes for, so they will go a third further for one
+  (two thirds for a renowned one). Their own towns earn specialities from the work they do like anyone's.
+- The hall's panel says its speciality and how far along it is; any building getting the bonus says so; the empire
+  panel names each town's speciality; and banners in the speciality's colour fly by the hall (two for a renowned
+  town) with its sign on top (`game/scripts/SpecialityRenderer.cs`). Test mode's World page makes your towns
+  renowned for any of them (`SandboxTechCommand` with `speciality-KIND`).
+
+All the numbers are first guesses for playtesting.
+
 ## Moving
 
 `src/Sim/Units/UnitMovement.cs` moves units along flow fields (`FlowField.cs`) over the walk graph
@@ -1787,19 +1820,33 @@ give, right after automation each tick, so a replay gives the same orders again.
   weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
   it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
-  reach of its towers and the defenders that turn out round it; 110 columns short, never past our own town, while
-  they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's door),
+  reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
+  town, whatever the approach, while they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's
+  door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
   and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
   place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
   still on the road) they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
-  outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
-  defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
-  then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
-  so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  outmatched or it is down to 40% of the weight it struck with: the armies fall back 110 columns short of the town on
+  the way home, clear of known dangers (those regrouping on their own do so and come there after), and recover there
+  for at least 45 seconds and until none is still regrouping or healing (3 minutes at most). The defence that beat it
+  is remembered, and the approach changes: from another side a quarter turn round the town (the other way if that
+  side's gathering place is in danger), then wearing the town down first (raiding its outlying buildings within 64
+  columns until twice its defence), and so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
   there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
   attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
   (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
-  joining or leaving a host) wins: that army leaves the general's command until it is put back.
+  joining or leaving a host) wins: that army leaves the general's command until it is put back. With no armies left
+  under it, it says so.
+- **Safe marches** (`ArmySystem.Route.cs`, `SafeMarchTests`): an army marching 40 columns or more plans its way round
+  the dangers its player knows of (`Perils`): monster lairs and camps it has seen that are not cleared (the warlord's
+  camp among them), out to how far their pack chases and roams plus 10 columns, and enemy town halls it has seen, out
+  to 40 columns. When the straight way passes within one, and neither end is inside it (an army clearing a lair, or
+  attacking a town, still goes there), it marches first to a waypoint beside it (`Army.ViaX`, `ViaZ`): to the side
+  the way already leans, 1 to 2.5 times the danger's reach out from its middle, on dry ground, with both legs and the
+  waypoint clear of every danger (or crossing just one other, when nothing better is found). From there it plans the
+  next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
+  falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
+  to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
@@ -3956,7 +4003,7 @@ is worth an army and not only a tunnel.
   stone) and a deep-king's tomb (120 gold and the **Deepking's hammer**, a relic: +40 hit points, +5 damage, +1 armour).
   Searching works as at a surface ruin once the guards are beaten.
 - **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): with no wave out, from 12 minutes in, they send a
-  delving party of spare soldiers (at least 2, strong enough by their lair odds) at the nearest vault they know of within
+  delving party of spare soldiers (at least 2, strong enough by their lair odds; Hard keeps a wave's worth at home besides) at the nearest vault they know of within
   320 columns, fight the sentinels and search it; a party that takes 6 minutes gives up and tries again 90 seconds later,
   shunning that vault. Their hunting and ruin parties leave vaults be. Your armies with the goal "clear the lairs" go for
   the sentinels of a vault you know of too.
@@ -5242,7 +5289,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
   times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
   it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
-  with their time counted afresh), and come home when there is none, when what they see round them (within 18
+  with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
+  afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
   columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).

@@ -102,6 +102,25 @@ public class AiForayTests
     }
 
     [Fact]
+    public void AForayNobodyStandsInTheWayOfGoesOnToAFarBuilding()
+    {
+        // Their 30 by their town hall; two storehouses of theirs far from them and far apart (beyond the hop).
+        var (sim, store) = Scene(24, 30);
+        var far = sim.Economy.PlaceFinished(1, sim.Content.Building("storehouse"), 116, 172) ?? throw new InvalidOperationException("no room");
+        Assert.True((far.X - store.X) * (far.X - store.X) + (far.Z - store.Z) * (far.Z - store.Z) > AiPlayer.ForayHop * AiPlayer.ForayHop);
+        var ai = new AiPlayer(0, 1, AiLevel.Hard);
+        Assert.True(Play(sim, ai, () => ai.Forays > 0, AiPlayer.ForayTicks + 30 * Tps), "a foray");
+        Assert.Equal(store.Id, ai.ForayTarget);
+
+        // With the first down and nobody of theirs round it, the party goes on to the far one instead of home.
+        int first = store.Id, second = far.Id;
+        Assert.True(Play(sim, ai, () => sim.Buildings.Get(first) == null, 3 * 60 * Tps), "the first storehouse down");
+        Assert.True(Play(sim, ai, () => ai.ForayTarget == second, 10 * Tps), string.Join("\n", ai.Journal.Select(j => j.Text)));
+        Assert.True(Play(sim, ai, () => sim.Buildings.Get(second) == null, 4 * 60 * Tps), "the far storehouse down");
+        Assert.DoesNotContain(ai.Journal, j => j.Text.Contains("gives up"));
+    }
+
+    [Fact]
     public void HardsWaveGoesForTheLeastGuardedTownHall()
     {
         // Their second town hall, farther off, has nobody by it: the wave goes there, not to the guarded one.

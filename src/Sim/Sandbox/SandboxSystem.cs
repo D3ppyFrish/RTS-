@@ -262,6 +262,13 @@ public sealed class SandboxSystem
             _sim.Powers.Fill(c.Owner);
             return;
         }
+        if (c.Tech.StartsWith("speciality-", StringComparison.Ordinal))
+        {
+            // "speciality-forge": every finished town hall of the player's a renowned town of that kind (EconomySystem.Specialities.cs).
+            if (Enum.TryParse<Economy.Speciality>(c.Tech["speciality-".Length..], true, out var kind) && kind != Economy.Speciality.None)
+                _sim.Economy.MakeSpecial(c.Owner, kind);
+            return;
+        }
         foreach (var t in _sim.Content.Techs)
             if (c.Tech == "all" || t.Id == c.Tech) _sim.Economy.Grant(c.Owner, t);
     }

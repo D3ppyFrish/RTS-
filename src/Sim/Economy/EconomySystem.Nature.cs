@@ -20,7 +20,7 @@ public sealed partial class EconomySystem
     /// </summary>
     private void StepNature(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0)
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0)
         {
             int mana = b.Def.Mana * NatureTrees(b);
             var p = Player(b.Owner);

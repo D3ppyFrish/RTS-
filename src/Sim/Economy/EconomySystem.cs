@@ -646,6 +646,7 @@ public sealed partial class EconomySystem
         StepLenses();
         StepDeepFinds();
         SettlePrices();
+        StepSpecialities(); // what each town has grown good at (EconomySystem.Specialities.cs)
         if (_sim.Tick % Tps == 0) SampleFood();
     }
 
@@ -1060,13 +1061,13 @@ public sealed partial class EconomySystem
     /// </summary>
     private int Steps(Building b)
     {
-        long t = _sim.Tick, s = b.Def.Speed;
+        long t = _sim.Tick, s = (long)b.Def.Speed * (100 + b.TownBonus) / 100; // a town's speciality (EconomySystem.Specialities.cs)
         return (int)((t + 1) * s / 100 - t * s / 100);
     }
 
     private void StepSmelter(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0) b.Stock[(int)Good.Iron]++;
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0) b.Stock[(int)Good.Iron]++;
         if (b.SmeltTicks == 0 && b.Stock[(int)Good.IronOre] >= OrePerIngot && b.Stock[(int)Good.Coal] >= CoalPerIngot)
         {
             b.Stock[(int)Good.IronOre] -= OrePerIngot;
@@ -1083,7 +1084,7 @@ public sealed partial class EconomySystem
     /// </summary>
     private void StepWorkshop(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0) b.Stock[(int)b.Def.Makes]++;
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0) b.Stock[(int)b.Def.Makes]++;
         if (b.SmeltTicks == 0 && b.Stock[(int)b.Def.Takes] > 0)
         {
             b.Stock[(int)b.Def.Takes]--;
@@ -1098,7 +1099,7 @@ public sealed partial class EconomySystem
     /// </summary>
     private void StepShrine(Building b)
     {
-        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Steps(b))) == 0)
+        if (b.SmeltTicks > 0 && (b.SmeltTicks = Math.Max(0, b.SmeltTicks - Worked(b))) == 0)
         {
             var p = Player(b.Owner);
             p.Mana += b.Def.Mana;
@@ -1133,7 +1134,7 @@ public sealed partial class EconomySystem
         var def = _sim.Content.Units[b.Queue[0]];
         int batch = BatchOf(owner, def);
         if (_population[owner] + batch > Housing(owner)) return;
-        if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Steps(b), def.TrainTicks);
+        if (b.TrainTicks < def.TrainTicks) b.TrainTicks = Math.Min(b.TrainTicks + Worked(b), def.TrainTicks);
         if (b.TrainTicks < def.TrainTicks) return;
         int x, z, y;
         if (def.IsBoat ? !_sim.Boats.Launch(b, def, out x, out z, out y) : !AccessSpot(b, out x, out z, out y)) return;
