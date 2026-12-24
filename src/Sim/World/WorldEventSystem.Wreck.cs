@@ -64,7 +64,7 @@ public sealed partial class WorldEventSystem
     }
 
     // The open sea while a wreck is placed (see SinkWreck): ways by water for a deep-draft ship from the west sea.
-    private int[]? _sea;
+    private Rts.Sim.Units.Ways? _sea;
 
     private bool WreckFits(int x, int z)
     {
