@@ -165,7 +165,7 @@ public sealed class RegionMap
         if (version is < 1 or > FormatVersion) throw new InvalidDataException($"Unsupported map version {version}");
         ulong seed = r.ReadUInt64();
         int sx = r.ReadInt32(), sy = r.ReadInt32(), sz = r.ReadInt32();
-        if (sx <= 0 || sy <= 0 || sz <= 0 || (long)sx * sy * sz > 1L << 28) throw new InvalidDataException("Bad map size");
+        if (sx <= 0 || sy <= 0 || sz <= 0 || (long)sx * sy * sz > 1L << 29) throw new InvalidDataException("Bad map size");
         var map = new RegionMap(seed, new VoxelWorld(sx, sy, sz));
         if (version >= 6) map.World.TreeScale = Math.Clamp((int)r.ReadByte(), 1, Trees.MaxScale);
         int starts = r.ReadInt32();

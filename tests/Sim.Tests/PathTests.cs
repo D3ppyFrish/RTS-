@@ -122,6 +122,21 @@ public class PathTests
     }
 
     [Fact]
+    public void WalksOnAMapWiderThan1024()
+    {
+        // Flow fields pack a column in 11 bits each way, so maps up to 2048 across path beyond the old 1024.
+        var w = TestWorlds.Flat(1100, 16, 48);
+        TestWorlds.Box(w, 1060, Feet, 0, 1061, Feet + 2, 37, BlockType.Stone); // a wall past column 1024, open past z = 37
+        var sim = TestWorlds.Sim(w);
+        var ids = SpawnGroup(sim, 10, 1040, 10);
+        sim.Schedule(0, new MoveCommand(0, ids, 1080, 10));
+        var (ticks, maxZ, _) = RunUntilIdle(sim, ids, 1500);
+        Assert.True(ticks < 1500, "units never arrived");
+        Assert.True(maxZ >= 38, $"units should have gone around the end of the wall, furthest z was {maxZ}");
+        AssertAllNear(sim, ids, 1080, 10, 4);
+    }
+
+    [Fact]
     public void WalksThroughADugTunnel()
     {
         var w = TestWorlds.Flat();

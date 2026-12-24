@@ -224,8 +224,8 @@ public sealed class PathService
     // Larger than the most a queue key can grow in one step: the dearest step (a diagonal onto a hazard)
     // plus a diagonal's worth for moving away from the units. A power of two.
     private const int BucketCount = 256;
-    // Bucket entries pack a node's column and slot: x | z << 10 | slot << 20.
-    private const int CoordBits = 10;
+    // Bucket entries pack a node's column and slot: x | z << 11 | slot << 22, so a map can be up to 2048 across.
+    private const int CoordBits = 11;
     private const int CoordMask = (1 << CoordBits) - 1;
 
     private readonly WalkGraph _g;
@@ -265,7 +265,7 @@ public sealed class PathService
     public PathService(WalkGraph graph)
     {
         if (graph.SizeX > CoordMask + 1 || graph.SizeZ > CoordMask + 1)
-            throw new ArgumentException("Flow fields support worlds up to 1024 blocks across", nameof(graph));
+            throw new ArgumentException("Flow fields support worlds up to 2048 blocks across", nameof(graph));
         _g = graph;
         for (int i = 0; i < BucketCount; i++) _buckets[i] = new int[64];
         _wantStamp = new int[graph.NodeCount];
