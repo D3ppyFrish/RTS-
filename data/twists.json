@@ -1,0 +1,36 @@
+// The conquest's twists (see "Conquest" in docs/rules.md, World/ConquestRun.cs). Every run deals one of these to each region
+// between the first and the last, drawn by the run's seed, so the same map plays differently each time. A twist can turn on
+// a match setting ("fog", "dayNight", "worldEvents", "awakening"), make the rivals stronger ("rivalGoods" each starts with,
+// "rivalValor" each rival soldier on the field at the start is given, 120 a Veteran and 320 an Elite, "rivalUnits" given
+// beside each rival's town hall, base units with the faction's own in their place, "levelUp" levels above the region's, at
+// most Hard), make the player richer ("goods" at the start), or pay more for taking the region ("moreOffered" rewards
+// besides the usual three, "banners" given back). "icon" is the picture shown for it.
+[
+  { "id": "veteran_garrison", "name": "Veteran garrison", "icon": "veterans",
+    "text": "The holders' soldiers have seen war: every one starts at the Veteran rank.",
+    "rivalValor": 120 },
+  { "id": "dug_in", "name": "Dug in", "icon": "stone",
+    "text": "The holders have stockpiled for a siege: 300 stone, 200 wood and 100 gold more each.",
+    "rivalGoods": { "stone": 300, "wood": 200, "gold": 100 } },
+  { "id": "long_night", "name": "The long night", "icon": "moon",
+    "text": "Fog of war, and the nights come long and dark.",
+    "fog": true, "dayNight": true },
+  { "id": "restless_skies", "name": "Restless skies", "icon": "star",
+    "text": "World events: starfalls, migrations, blood moons and a travelling fair.",
+    "worldEvents": true },
+  { "id": "second_warband", "name": "A second warband", "icon": "barracks",
+    "text": "Each holder has 5 more spearmen and 3 more archers in the field from the start.",
+    "rivalUnits": { "spearman": 5, "archer": 3 } },
+  { "id": "champion", "name": "A champion holds it", "icon": "crown",
+    "text": "The holders play a level stronger. Take it and choose from four rewards, not three.",
+    "levelUp": 1, "moreOffered": 1 },
+  { "id": "rich_land", "name": "Rich land", "icon": "gold",
+    "text": "You find a buried hoard: 250 gold and 150 iron more at the start.",
+    "goods": { "gold": 250, "iron": 150 } },
+  { "id": "rallying_cry", "name": "A rallying cry", "icon": "people",
+    "text": "The folk here hate their masters: take it and a banner comes back to you.",
+    "banners": 1 },
+  { "id": "blighted", "name": "Blighted earth", "icon": "mana",
+    "text": "The Awakening: the dark power stirs under this land.",
+    "awakening": true }
+]

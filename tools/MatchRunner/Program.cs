@@ -31,6 +31,9 @@ using Rts.Sim.Replay;
 //     --survival          with --ai: play Survival, the first computer player holding out alone against the waves;
 //                         prints each wave as it comes and is beaten, and how far the survivor got
 //     --daynight          with --ai: play with day, night and weather
+//     --no-lessons        nobody learns from their battles (Units/ArmySystem.Lessons.cs), for comparing matches with
+//                         and without it; the replays too
+//     --lessons           with --ai: print at the end what each side learned (ambushes met, raids' sides, banes)
 //     --profile           with --ai: print where the time went, by system, each 5 game minutes and at the end
 //     --story             with --ai: print what each computer player from Easy up decided, as it decides
 //                         it (its journal; Hard's says the most)
@@ -66,6 +69,11 @@ using Rts.Sim.Replay;
 //                         --watch-after=SECONDS if given (a late spectator, who catches up); exit code 1 on a desync
 //     --net-map=FILE      with --net-host: play on this handmade map file (NAME.rtsmap) instead of a generated
 //                         map, a side for each of its starts; it is sent to every PC that joins (issue #429)
+//     --conquest          a whole conquest (see "Conquest" in docs/rules.md), a computer player standing in for the
+//                         conqueror at --level (default normal) with --faction (default settlers), --seed the run's
+//                         seed, --difficulty squire, captain (default) or warlord, --route full (every region before
+//                         the last, the default) or short, --minutes a battle at most (default 60, then lost), --size
+//                         the map, --as-made the realm as it was made (no dealing); prints each battle and how it ended
 //     --battle            a stress match (BattleBench): --players (default 6) sides from the usual start in test mode,
 //                         each with a big town of finished buildings and --soldiers=N (default 80) soldiers sent into
 //                         one battle in the middle; --minutes default 3. With --profile, prints where the time
@@ -85,6 +93,18 @@ foreach (var a in args)
 
 string Opt(string key, string fallback) => opts.TryGetValue(key, out var v) ? v : fallback;
 var ci = CultureInfo.InvariantCulture;
+if (opts.ContainsKey("no-lessons")) Rts.Sim.Units.ArmySystem.LearnInNewMatches = false;
+
+if (opts.ContainsKey("conquest"))
+{
+    // --conquest: a whole conquest played headless, a computer player standing in for the conqueror.
+    var conquerorLevel = Enum.Parse<AiLevel>(Opt("level", "normal"), ignoreCase: true);
+    int conquestSize = int.Parse(Opt("size", Rts.Sim.World.RegionGenerator.DefaultSize.ToString(ci)), ci);
+    long conquestTicks = long.Parse(Opt("minutes", "60"), ci) * 60 * Simulation.TicksPerSecond;
+    return Rts.Tools.MatchRunner.ConquestPlay.Run(ulong.Parse(Opt("seed", "1234"), ci), Opt("faction", "settlers"), conquerorLevel,
+        conquestSize, conquestTicks, Opt("route", "full") == "full",
+        Enum.Parse<Rts.Sim.World.ConquestDifficulty>(Opt("difficulty", "captain"), ignoreCase: true), !opts.ContainsKey("as-made"));
+}
 
 List<int> told = new();
 // --trace: one line a minute for each player still in the match.
@@ -203,6 +223,25 @@ void Armies(Simulation sim)
             string.Join(", ", list.ConvertAll(k => $"{k.Key} {k.Value}")));
     }
 }
+// --lessons: what each side learned from its battles (Units/ArmySystem.Lessons.cs), and how the ambushes went.
+void Lessons(Simulation sim)
+{
+    var armies = sim.Armies;
+    Console.WriteLine(string.Create(ci, $"Lessons ({(armies.Learns ? "on" : "off")}): {sim.Combat.AmbushBlows} blows struck out of ambushes, {armies.TrapsLearned} times caught in or finding one"));
+    foreach (int p in sim.Match.Players)
+    {
+        var parts = new List<string>();
+        foreach (var t in armies.Traps(p)) parts.Add(string.Create(ci, $"trap of P{t.Rival} at {t.X},{t.Z} x{t.Times}{(t.Avoided ? " (avoided)" : "")}"));
+        foreach (int r in sim.Match.Players)
+        {
+            if (r == p) continue;
+            if (armies.Approach(p, r) is { } way) parts.Add(string.Create(ci, $"P{r} raids from side {way.Side} x{way.Times}"));
+            if (armies.Bane(p, r) is { } bane) parts.Add($"P{r}'s bane {bane}");
+        }
+        Console.WriteLine($"  P{p}: {(parts.Count == 0 ? "nothing" : string.Join("; ", parts))}");
+    }
+}
+
 void Standings(Simulation sim)
 {
     foreach (int p in sim.Match.Players)
@@ -431,13 +470,14 @@ try
                     throw new ArgumentException($"--leaders: unknown leader '{id}' (an id from data/leaders.json, random or none)");
         var result = AiMatch.Play(ulong.Parse(Opt("seed", "1234"), ci),
             int.Parse(size[0], ci), int.Parse(size[1], ci), int.Parse(size[2], ci), ticks, levels: levels, fog: opts.ContainsKey("fog"),
-            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") ? Watch : null,
+            watch: opts.ContainsKey("trace") || opts.ContainsKey("story") || opts.ContainsKey("profile") || opts.ContainsKey("standings") || opts.ContainsKey("survival") || opts.ContainsKey("armies") || opts.ContainsKey("lessons") ? Watch : null,
             dayNight: opts.ContainsKey("daynight"), dominion: opts.ContainsKey("dominion"),
             awakening: opts.ContainsKey("awakening"), factions: factions, players: players,
             landfall: opts.ContainsKey("landfall"), leaders: leaders, survival: opts.ContainsKey("survival") ? 0 : -1,
             mission: opts.TryGetValue("mission", out var mission) ? mission : null, worldEvents: opts.ContainsKey("events"));
         if (profiled != null) Profile(profiled, Array.Empty<AiPlayer>(), end: true);
         if (opts.ContainsKey("standings") && watched != null) Standings(watched);
+        if (opts.ContainsKey("lessons") && watched != null) Lessons(watched);
         if (watched != null && opts.ContainsKey("events"))
             foreach (var e in watched.Happenings.Past)
                 Console.WriteLine(string.Create(ci, $"World event {e.Index}: {e.Def.Id} at {e.StartsAt / Simulation.TicksPerSecond / 60}:{e.StartsAt / Simulation.TicksPerSecond % 60:00} " +

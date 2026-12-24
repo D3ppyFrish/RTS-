@@ -1848,6 +1848,37 @@ give, right after automation each tick, so a replay gives the same orders again.
   falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
   to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
 
+- **Battle lessons** (`ArmySystem.Lessons.cs`, `LessonTests`): each side keeps a short record, for the match, of what its
+  rivals have done to it, and only of what it could see itself. Nothing is learned from a rival's side of the fog.
+  - *Ambushes*: each side whose soldiers were caught in a rival's sprung ambush (with the surprise), or whose units found
+    one lying in wait, remembers the place (`LearnedTrap`; ambushes within 16 columns of one another, `TrapMerge`, are
+    one place). The second time at one place (`TrapTimes`) its armies learn it: the place becomes one more danger for safe
+    marches, 18 columns round (`TrapPeril`), so every army of theirs marching past goes round it (computer players' waves
+    from Normal up too), and the player is told once ("Your armies learned: the Orcs' soldiers lie in wait here (met
+    twice). They march round it now", a quiet alert). While an army goes round one the army panel says so ("Going round
+    the ambush at 220,310: lain in wait for you there twice"). A trap not met again for 10 minutes is forgotten
+    (`TrapForgetSeconds`), and at most 8 are kept (`MaxTraps`).
+  - *Ways in*: every 2 seconds each side looks round its finished town halls. Three or more soldiers of one rival seen within
+    24 columns of one (`RaidMin`), none of that rival seen there for the last minute (`RaidGapSeconds`), are a new raid, and
+    it is counted by the eighth of the compass round the town their middle is in (`SideOf`). Two raids from one side
+    (`ApproachTimes`) make it that rival's way in (`Approach`).
+  - *Banes*: each of the side's units that falls to a rival's soldier it can see at that moment is counted by the killer's
+    role (workers, caravans and carts left out). A role that dealt at least 40% of those losses (`BanePercent`), and at
+    least 4 (`BaneMin`), is that rival's bane (`Bane`).
+  - The counts of raids and losses halve every 5 minutes (`FadeSeconds`), so the newest habits count most and a habit
+    given up is forgotten.
+  - *Computer players* act on what they learned, so repeating one trick stops working: they march round the ambushes they
+    met twice; an ambush party of theirs that was found, beaten or waited out its time with nothing sprung leaves its place
+    spent for 10 minutes, and the next is laid on another spot of the way (more than 16 columns off), or there again if no
+    other has cover; once a rival has come at their town from one side twice, their ambushes lie on that side instead of on
+    the straight way to the rival's hall; and the battle plans of their armies (`PlanFor`) meet a kind of troops that dealt
+    35% or more of their remembered losses (`BaneRulePercent`) before any is in sight: archers rushed, riders met with a
+    spear wall, mages and catapults spread against. Their leader says a line when they learn something
+    (`LeaderMoment.Learned`, at most one every 2 minutes).
+  - Lessons only change the orders armies are given through the commands a player could give, so a replay learns the same
+    again. `--no-lessons` in the match runner turns learning off for a whole run, and `--lessons` prints what each side
+    learned. All numbers are first guesses.
+
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
 are first guesses for playtesting.
@@ -5574,7 +5605,7 @@ The armies of its joint attacks follow a battle plan (see [Armies](#armies)) cho
 for the enemy it has seen put first: archers shot at 50% or more of their strength rushed, cavalry at 30% met with a
 spear wall, area attackers at 20% spread against, and a regroup when the army is the weaker. A leader speaks through
 the alerts of every other player (`LeaderSaysCommand`, `GameEventKind.LeaderSays`, a line a moment from its data:
-greeting, attacking, raiding, beaten, defending, a triumph and losing a town hall), never more than once in 15 seconds,
+greeting, attacking, raiding, beaten, defending, a triumph, losing a town hall and learning a rival's habit, see "Battle lessons" under Armies), never more than once in 15 seconds,
 and a computer player at most once in 30 but for its greeting. The leader is recorded in the command log as `leader P L`
 and in a saved game's `computer` line, so replays and resumed matches keep it; `--leaders=A,B` in the match runner
 and `scripts/ai-leaders.sh` play one leader against another. A computer made with no leader plays as before.
@@ -5590,7 +5621,8 @@ columns, every other column, within the 14 an army hides in): if there is none i
 home or further out and 12 to either side of the way, nearest first, and with cover at none of them it sends no party
 and looks again 3 minutes later (a raider on open ground walked out and back every 4 minutes for nothing). The party is its own: no wave, hunt or defence takes it. It comes home (out of its
 army, the hurt to heal) when it is down to half its soldiers, when it found no cover there, when it is given other
-orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after.
+orders, or once it has waited 6 minutes with nothing sprung, and the next sets out 3 minutes after. What it has learned moves it (see "Battle lessons" under Armies): a spot that was found, beaten or waited out is
+spent for a while, and a rival's way in, once known, is where it lies in wait.
 
 `AiMatch.Play` plays computer players against each other from the usual start (town halls, four of every
 trained unit, the lairs and the city-states), and `--ai` in the match runner does it from the command
@@ -5948,32 +5980,49 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
 ## Conquest
 
 `src/Sim/World/ConquestRun.cs`, `src/Sim/World/ConquestSystem.cs` (`ConquestTests`), regions in `data/conquest.json`
-(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`): a short run of linked battles across the map of the
-Sundered Realm, played from the start screen's **Conquest** button with one faction for the whole run.
+(`ConquestRegionDef`), rewards in `data/boons.json` (`BoonDef`), twists in `data/twists.json` (`ConquestTwistDef`): a
+short run of linked battles across the map of the Sundered Realm, played from the start screen's **Conquest** button with
+one faction for the whole run.
 
+- **How hard** (`ConquestDifficulty`, picked with the faction): **Squire** starts with 5 banners, every rival a level
+  easier (Easy at the least) and the realm rallying at half; **Captain** with 3 banners and the regions' own levels;
+  **Warlord** with 2 banners, every rival a level harder (Hard at the most) and the realm rallying half as much again.
 - **The map.** Seven regions, each a match against the rivals who hold it (one or two computer players at their own
   level and leader), on its own land (`ConquestRun.BattleSeed`: from the run's seed and the region, the same each
   time it is fought) with its twist: fog and night (Mistfen), a walled, well-stocked foe (Ironcrag Pass, `rivalGoods`),
   the ancient sites to hold (the Old Crown Lands, dominion), the Awakening (Heartscar Hollow), two rivals each against
-  all (the Burning Steppe), and the last battle against a Hard Korrak Ashmane (the Ashen Throne). A region can be
+  all (the Burning Steppe), and the last battle against Korrak Ashmane, Hard (the Ashen Throne). A region can be
   attacked if it is a start or borders one taken (links are read both ways). Taking the final region wins the conquest.
+- **The realm is dealt afresh** for every conquest from its seed (`ConquestRun.Deal`): the people holding each region
+  are drawn from the playable factions but the conqueror's, none twice in one region (`RivalsOf`; their levels and
+  leaders stay the region's), and every region but the starts and the final one gets one of the twists, none twice
+  (`TwistOf`): a veteran garrison (their soldiers start Veterans), dug in (more stone, wood and gold), the long night
+  (fog, day and night), restless skies (world events), a second warband (5 spearmen and 3 archers more each), a
+  champion (a level stronger, but four rewards to pick from), rich land (250 gold and 150 iron for you), a rallying cry
+  (a banner back when taken) or blighted earth (the Awakening).
 - **A battle** (`Simulation.ConquestBattle`, set before the first tick; "conquest BATTLE" in the command log, so replays
-  and saved games start it the same way) is played as player 0 in the west, and won as any match is: every rival out,
-  or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard and every boon picked so far
-  beside the town hall, and each rival the region's `rivalGoods` and 40 each of food, wood, stone and gold for every
-  region already taken (`RallyGoods`: the realm rallies against the conqueror).
-- **Rewards.** Taking a region (not the last) offers three boons, drawn by the run's seed from those not used up, and the
-  next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units (base units, the faction's
-  own in their place, some at a veteran rank) at the start of every battle after, or a banner back once (at most 5).
-  `once` boons are offered no more after they are picked.
+  and saved games start it the same way, with its twist and rally) is played as player 0 in the west, and won as any
+  match is: every rival out, or the ancient sites held. On the first tick `ConquestSystem` gives the honour guard (with
+  their relics) and every boon picked so far beside the town hall, and the twist's goods; each rival gets the region's
+  `rivalGoods`, the twist's goods, soldiers and valour, and 40 each of food, wood, stone and gold for every region
+  already taken (`RallyGoods`, by the difficulty's percent: the realm rallies against the conqueror).
+- **Rewards.** Taking a region (not the last) offers three boons (four for a champion's), drawn by the run's seed from
+  those not used up, and the next attack waits until one is picked (`ConquestRun.Choose`). A boon gives goods, units
+  (base units, the faction's own in their place, some at a veteran rank) at the start of every battle after, or a banner
+  back once (at most 5). `once` boons are offered no more after they are picked.
 - **The honour guard** (`ConquestSystem.Survivors`): after a battle won, every hero of the player's still alive and up to 6
   of their other soldiers with the most valour (more than none; oldest first on a tie) carry over to the next battle
-  with their valour, experience, renown and hero skills. A battle lost leaves the guard as it was.
-- **Banners.** A run starts with 3. Each battle lost costs one; with none left the conquest is lost.
-- Kept between sessions in `user://conquest.cfg` (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`); a scripted run
-  starts with none and saves nothing. Game: `ConquestPanel.cs` (the map; it opens again on coming back from a
-  conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted input: `surrender rivals`,
-  `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`.
+  with their valour, experience, renown, hero skills and the relics they bear. A battle lost leaves the guard as it was.
+- **Banners.** Each battle lost costs one; with none left the conquest is lost.
+- **The chronicle.** Every conquest won or lost is written down (`ConquestRun.Record`, `ConquestRecord`): the faction,
+  how hard, regions taken, battles, banners left and the heroes and veterans who lived to the end. The latest 20 are
+  shown under the faction pick, with a crown on each faction for the times it took the realm.
+- Kept between sessions in `user://conquest.cfg` with the chronicle (`ConquestRun.Save`/`Load`; game: `ConquestBook.cs`);
+  a conquest saved before the realm was dealt goes on as it began (the regions' own rivals, no twists, Captain). A
+  scripted run starts with none and saves nothing. Game: `ConquestPanel.cs` (the map, each region's twist as a badge;
+  it opens again on coming back from a conquest battle), `MatchSetup.ForConquest`, `Main.cs` (`EndMatch`). Scripted
+  input: `surrender rivals`, `lookconquest`; `conquest_*` in `print`; `scripts/ui-conquest-screenshots.sh`. Headless:
+  the match runner's `--conquest` plays a whole conquest with a computer player standing in for the conqueror.
 
 ## Story missions
 

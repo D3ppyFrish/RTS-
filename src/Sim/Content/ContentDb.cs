@@ -38,6 +38,7 @@ public sealed class ContentDb
     private readonly List<MissionDef> _missions = new();
     private readonly List<ConquestRegionDef> _regions = new();
     private readonly List<BoonDef> _boons = new();
+    private readonly List<ConquestTwistDef> _twists = new();
 
     internal ContentDb() { }
 
@@ -102,6 +103,17 @@ public sealed class ContentDb
 
     /// <summary>The conquest's lasting rewards, in the data's order (see <see cref="BoonDef"/>).</summary>
     public IReadOnlyList<BoonDef> Boons => _boons;
+
+    /// <summary>The conquest's twists, dealt to the regions of a run, in the data's order (see <see cref="ConquestTwistDef"/>).</summary>
+    public IReadOnlyList<ConquestTwistDef> Twists => _twists;
+
+    /// <summary>The conquest twist with this id, or null.</summary>
+    public ConquestTwistDef? Twist(string id)
+    {
+        foreach (var t in _twists)
+            if (t.Id == id) return t;
+        return null;
+    }
 
     /// <summary>The conquest region with this id, or null.</summary>
     public ConquestRegionDef? Region(string id)
@@ -304,6 +316,12 @@ public sealed class ContentDb
     {
         def.Index = _regions.Count;
         _regions.Add(def);
+    }
+
+    internal void Add(ConquestTwistDef def)
+    {
+        def.Index = _twists.Count;
+        _twists.Add(def);
     }
 
     internal void Add(BoonDef def)

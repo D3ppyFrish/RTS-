@@ -6,13 +6,21 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.Content;
 
-/// <summary>A computer rival that holds a region of the conquest (see <see cref="ConquestRegionDef.Rivals"/>).</summary>
+/// <summary>A computer rival that holds a region of the conquest (or, in a run, is dealt it: see <see cref="World.ConquestRun.RivalsOf"/>) (see <see cref="ConquestRegionDef.Rivals"/>).</summary>
 public sealed class ConquestRivalDef
 {
     public FactionDef Faction { get; internal set; } = null!;
-    public AiLevel Level { get; init; } = AiLevel.Normal;
+    public AiLevel Level { get; internal set; } = AiLevel.Normal;
     /// <summary>Its leader, or null for one left to chance.</summary>
     public LeaderDef? Leader { get; internal set; }
+
+    /// <summary>This rival as a run deals it: another faction, its level moved by <paramref name="levels"/> (Easy to Hard).</summary>
+    public ConquestRivalDef With(FactionDef faction, int levels) => new()
+    {
+        Faction = faction,
+        Level = (AiLevel)Math.Clamp((int)Level + levels, (int)AiLevel.Easy, (int)AiLevel.Hard),
+        Leader = Leader,
+    };
 }
 
 /// <summary>
@@ -85,4 +93,39 @@ public sealed class BoonDef
     public int Banners { get; init; }
     /// <summary>It can be picked only once in a conquest.</summary>
     public bool Once { get; init; }
+}
+
+/// <summary>
+/// A twist of the conquest (<c>data/twists.json</c>): each run deals one to every region between the first and the last (see
+/// <see cref="World.ConquestRun.TwistOf"/>), so the same map plays differently each time. It can turn on a match setting
+/// (fog, day and night, world events, the Awakening), make the rivals stronger (goods, veteran soldiers, more soldiers, a
+/// level higher) or the player richer, and pay more for taking the region (another reward to pick from, a banner back).
+/// </summary>
+public sealed class ConquestTwistDef
+{
+    public int Index { get; internal set; }
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    /// <summary>What it does, as the player reads it.</summary>
+    public string Text { get; init; } = "";
+    /// <summary>The icon drawn for it (see the game's UiIcons), or "".</summary>
+    public string Icon { get; init; } = "";
+    public bool Fog { get; init; }
+    public bool DayNight { get; init; }
+    public bool Awakening { get; init; }
+    public bool WorldEvents { get; init; }
+    /// <summary>Goods every rival starts with besides.</summary>
+    public GoodAmount[] RivalGoods { get; init; } = Array.Empty<GoodAmount>();
+    /// <summary>Valour every rival soldier on the field at the start is given (120 a Veteran, 320 an Elite).</summary>
+    public int RivalValor { get; init; }
+    /// <summary>Units every rival is given beside its town hall at the start (base units: the faction's own in their place).</summary>
+    public (UnitDef Unit, int Count)[] RivalUnits { get; internal set; } = Array.Empty<(UnitDef, int)>();
+    /// <summary>Levels the rivals play above the region's (at most Hard).</summary>
+    public int LevelUp { get; init; }
+    /// <summary>Goods the player starts with besides.</summary>
+    public GoodAmount[] Goods { get; init; } = Array.Empty<GoodAmount>();
+    /// <summary>More rewards offered to pick one from when the region is taken.</summary>
+    public int MoreOffered { get; init; }
+    /// <summary>Banners given back when the region is taken (at most <see cref="World.ConquestRun.MostBanners"/> held).</summary>
+    public int Banners { get; init; }
 }

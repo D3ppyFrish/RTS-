@@ -42,7 +42,7 @@ scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's g
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
-scripts/ui-conquest-screenshots.sh   # scripted conquest: the faction pick, the map, a battle won, a reward picked, the next battle with the honour guard
+scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
 scripts/ui-events-screenshots.sh      # scripted world events (--event=ID): a great starfall and its crater, a travelling fair traded at, a blood moon, a great herd of elk
@@ -290,6 +290,12 @@ stutter in a match is usually one slow think; to see inside a part, sample the m
 dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --world=1024x128x1024 \
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
 ```
+
+`--conquest` plays a whole conquest headless (`tools/MatchRunner/ConquestPlay.cs`), a computer player standing in for
+the conqueror in every battle as the game sets it up: `--faction` (default settlers), `--level` (the stand-in's, default
+normal), `--difficulty` (squire, captain or warlord), `--seed` (the run's), `--route=short` to march on the last region
+as soon as it can be attacked, `--minutes` a battle at most (default 60, then counted lost), `--as-made` for the realm as
+it was made. Each battle prints its holders and twists, how it ended, the reward picked and the honour guard carried.
 
 `--battle` plays a stress match for timing a big late game (`BattleBench`): six sides from the usual start in test
 mode (`--players`), each given at once a town of about 32 finished buildings in its faction's looks with its workers

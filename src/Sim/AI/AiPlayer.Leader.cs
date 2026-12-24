@@ -100,8 +100,12 @@ public sealed partial class AiPlayer
             _eventSeq = e.Seq;
             if (e.Kind is GameEventKind.EnemyTownHallDestroyed or GameEventKind.EnemyTownHallTaken) Say(sim, LeaderMoment.Triumph, issue);
             else if (e.Kind is GameEventKind.TownHallDestroyed or GameEventKind.TownHallCaptured) Say(sim, LeaderMoment.Losing, issue);
+            else if (e.Kind == GameEventKind.ArmyLearned) Say(sim, LeaderMoment.Learned, issue); // ArmySystem.Lessons.cs
         }
     }
+
+    /// <summary>The least time (ticks) between two of its leader's lines on what it learned.</summary>
+    public const int LearnedLineTicks = 2 * 60 * Tps;
 
     /// <summary>Its leader says its next line for <paramref name="when"/>, unless it has spoken too lately.</summary>
     private void Say(Simulation sim, LeaderMoment when, Action<Command> issue)
@@ -112,6 +116,7 @@ public sealed partial class AiPlayer
         {
             LeaderMoment.Defend => DefendLineTicks,
             LeaderMoment.Raid => RaidLineTicks,
+            LeaderMoment.Learned => LearnedLineTicks,
             _ => 0,
         };
         if (_lines[m] > 0 && sim.Tick - _lineAt[m] < gap) return;
@@ -217,6 +222,9 @@ public sealed partial class AiPlayer
 
     // --- Battle plans -------------------------------------------------------------------------------------------------
 
+    /// <summary>The share (percent) of its losses one kind of rival troops must have dealt for its plans to meet that kind by habit.</summary>
+    public const int BaneRulePercent = 35;
+
     /// <summary>
     /// The battle plan an army of its joint attack worth <paramref name="mine"/> gets, by its leader and the enemy it has
     /// seen: the temperament's ready-made plan (a raider's Aggressive, a builder's Hold the line, a schemer's Cautious with a
@@ -236,15 +244,19 @@ public sealed partial class AiPlayer
             else if (s.Role == UnitRole.Cavalry) riders += s.Power;
             else if (s.Role is UnitRole.Caster or UnitRole.Siege) area += s.Power;
         }
-        return PlanFor(Temperament, mine, all, ranged, riders, area);
+        return PlanFor(Temperament, mine, all, ranged, riders, area, sim.Armies.Banes(Player));
     }
 
     /// <summary>
     /// The battle plan for a leader of <paramref name="temperament"/>'s army worth <paramref name="mine"/>, against an enemy it
     /// knows to be worth <paramref name="all"/>, of which <paramref name="ranged"/> archers, <paramref name="riders"/> riders and
-    /// <paramref name="area"/> mages and catapults (see <see cref="PlanFor(Simulation, long)"/>).
+    /// <paramref name="area"/> mages and catapults (see <see cref="PlanFor(Simulation, long)"/>). <paramref name="banes"/>, if
+    /// given, is what it remembers its soldiers falling to, by the killer's role (<see cref="ArmySystem.Banes"/>): a kind
+    /// that did at least <see cref="BaneRulePercent"/> of its killing (of <see cref="ArmySystem.BaneMin"/> or more) gets its
+    /// rule even when none of it is in sight now, so a trick the rival keeps playing is met before it starts.
     /// </summary>
-    public static (BattlePlan Plan, BattleRule[] Rules) PlanFor(Temperament temperament, long mine, long all, long ranged, long riders, long area)
+    public static (BattlePlan Plan, BattleRule[] Rules) PlanFor(Temperament temperament, long mine, long all, long ranged, long riders, long area,
+        int[]? banes = null)
     {
         var basePlan = temperament switch
         {
@@ -259,6 +271,21 @@ public sealed partial class AiPlayer
             if (ranged * 100 >= all * 50) rules.Add(new BattleRule(BattleWhen.ArchersShoot, BattleDo.Rush));
             if (riders * 100 >= all * 30) rules.Add(new BattleRule(BattleWhen.RidersCharge, BattleDo.SpearWall));
             if (area * 100 >= all * 20) rules.Add(new BattleRule(BattleWhen.AreaAttack, BattleDo.Spread));
+        }
+        if (banes != null)
+        {
+            // What it has learned (ArmySystem.Lessons.cs): the kinds that keep killing its soldiers.
+            int lost = 0;
+            foreach (int n in banes) lost += n;
+            bool Bane(params UnitRole[] roles)
+            {
+                int n = 0;
+                foreach (var r in roles) n += banes[(int)r];
+                return n >= ArmySystem.BaneMin && n * 100 >= lost * BaneRulePercent;
+            }
+            if (Bane(UnitRole.Ranged)) rules.Add(new BattleRule(BattleWhen.ArchersShoot, BattleDo.Rush));
+            if (Bane(UnitRole.Cavalry)) rules.Add(new BattleRule(BattleWhen.RidersCharge, BattleDo.SpearWall));
+            if (Bane(UnitRole.Caster, UnitRole.Siege)) rules.Add(new BattleRule(BattleWhen.AreaAttack, BattleDo.Spread));
         }
         var preset = ArmySystem.Preset(basePlan);
         if (rules.Count == 0 && basePlan == BattlePlan.None) return (BattlePlan.None, Array.Empty<BattleRule>());

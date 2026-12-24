@@ -28,24 +28,26 @@ public sealed record MatchSetup(ulong Seed, int Player, bool Computer, bool Fog,
 {
     /// <summary>
     /// The match for a conquest battle (see <see cref="Rts.Sim.World.ConquestRun"/>, <see cref="ConquestPanel"/>): you are
-    /// player 0, the west, playing the conquest's faction against the region's rivals at their levels with their leaders,
-    /// on the region's own land (<see cref="Rts.Sim.World.ConquestRun.BattleSeed"/>) with its twists; <see cref="Conquest"/>
-    /// is the battle written as one word (<see cref="Rts.Sim.World.ConquestBattle.Encode"/>).
+    /// player 0, the west, playing the conquest's faction against the rivals the run dealt the region at their levels with
+    /// their leaders, on the region's own land (<see cref="Rts.Sim.World.ConquestRun.BattleSeed"/>) with its own twist
+    /// and the one the run dealt it; <see cref="Conquest"/> is the battle written as one word (<see cref="Rts.Sim.World.ConquestBattle.Encode"/>).
     /// </summary>
     public static MatchSetup ForConquest(Rts.Sim.World.ConquestRun run, Rts.Sim.Content.ConquestRegionDef r)
     {
         var factions = new List<string?> { run.Faction.Id };
         var levels = new List<AiLevel> { AiLevel.Normal };
         var leaders = new List<string?> { "" };
-        foreach (var rival in r.Rivals)
+        var battle = run.Battle(r);
+        var rivals = run.RivalsOf(r);
+        foreach (var rival in rivals)
         {
             factions.Add(rival.Faction.Id);
             levels.Add(rival.Level);
             leaders.Add(rival.Leader?.Id);
         }
-        return new MatchSetup(run.BattleSeed(r), 0, Computer: true, r.Fog, r.Rivals[0].Level, r.DayNight, Dominion: r.Dominion,
-            Awakening: r.Awakening, Factions: factions, Players: 1 + r.Rivals.Count, Levels: levels, Leaders: leaders,
-            WorldEvents: r.WorldEvents, Conquest: run.Battle(r).Encode());
+        return new MatchSetup(run.BattleSeed(r), 0, Computer: true, battle.Fog, rivals[0].Level, battle.DayNight, Dominion: battle.Dominion,
+            Awakening: battle.Awakening, Factions: factions, Players: 1 + rivals.Count, Levels: levels, Leaders: leaders,
+            WorldEvents: battle.WorldEvents, Conquest: battle.Encode());
     }
 
     /// <summary>
