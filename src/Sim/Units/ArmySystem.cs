@@ -218,6 +218,13 @@ public sealed class Army
     internal readonly List<(int X, int Z)> Skirted = new();
     /// <summary>The nearest it has got to its waypoint (squared columns), and when it last got nearer (tick).</summary>
     internal long ViaBest, ViaTick;
+    /// <summary>How many dangers its player knew of when its route was last planned (ArmySystem.Route.cs).</summary>
+    internal int PerilsKnown;
+    /// <summary>Where it is closing ranks against wild beasts on the march, and until when (tick; 0 when it is not): ArmySystem.Route.cs.</summary>
+    internal int BesetX, BesetZ;
+    internal long BesetUntil, BesetSince = -(1L << 40);
+    /// <summary>True while it is closing ranks against wild beasts on the march (ArmySystem.Route.cs).</summary>
+    public bool ClosingRanks => BesetUntil > 0;
 
     /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
     public bool UnderGeneral { get; internal set; }
@@ -556,6 +563,7 @@ public sealed partial class ArmySystem
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
+        ForgetFelt(); // dangers felt on the march long enough ago (ArmySystem.Route.cs)
         long tick = _sim.Tick;
         for (int k = 0; k < _armies.Count; k++)
         {
@@ -603,8 +611,11 @@ public sealed partial class ArmySystem
                 m.Healing = m.Field = true;
                 m.InBody = false;
             }
-            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null)
+            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null
+                     && !(a.State == ArmyState.Advancing && _sim.Monsters.InFrontier(u.X[i].FloorToInt(), u.Z[i].FloorToInt())))
             {
+                // Out in a vast map's frontier it stays with the army rather than walk home alone through the wilds
+                // (MonsterSystem.Frontier.cs), where those sent home were pulled down on the way.
                 m.Healing = true;
                 m.InBody = false;
                 healing.Add(i);
@@ -635,6 +646,8 @@ public sealed partial class ArmySystem
             // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
             // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
             if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
+            // Wild beasts falling on it on the march: it closes ranks against them (ArmySystem.Route.cs).
+            if (Beset(a, fit)) return;
         }
         else if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
         {
