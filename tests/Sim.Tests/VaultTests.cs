@@ -330,6 +330,27 @@ public class VaultTests
     }
 
     [Fact]
+    public void HardDelvesOnlyWithAWavesWorthToSpareBesides()
+    {
+        // The same 12 knights a Normal player delves with: Hard keeps them for a wave.
+        var sim = WithVault();
+        var vault = TheVault(sim);
+        var ai = new AiPlayer(P0, 1, AiLevel.Hard);
+        for (int k = 0; k < 12; k++) Spawn(sim, P0, "knight", 10 + k % 4, 14 + k / 4);
+        int scout = Spawn(sim, P0, "spearman", VaultX, VaultZ - 10);
+        RunUntil(sim, () => sim.Ruins.Knows(P0, vault), 4 * RuinSystem.FindEvery, "the vault found");
+        sim.Units.Hp[Index(sim, scout)] = 0;
+        while (sim.Tick < AiPlayer.DelveTicks - Tps) sim.Step();
+        for (int t = 0; t < 2 * 60 * Tps; t++)
+        {
+            ai.Think(sim, c => sim.Schedule(sim.Tick, c));
+            sim.Step();
+        }
+        Assert.DoesNotContain(ai.Journal, j => j.Text.StartsWith("sends a delving party"));
+        Assert.Equal(-1, ai.DelveTarget);
+    }
+
+    [Fact]
     public void ContentKeepsTheVaultGuardsAndFindsApart()
     {
         var db = ContentLoader.Load(Files());

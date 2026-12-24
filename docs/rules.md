@@ -3970,7 +3970,7 @@ is worth an army and not only a tunnel.
   stone) and a deep-king's tomb (120 gold and the **Deepking's hammer**, a relic: +40 hit points, +5 damage, +1 armour).
   Searching works as at a surface ruin once the guards are beaten.
 - **Computer players** (`AI/AiPlayer.Vaults.cs`, Normal and Hard): with no wave out, from 12 minutes in, they send a
-  delving party of spare soldiers (at least 2, strong enough by their lair odds) at the nearest vault they know of within
+  delving party of spare soldiers (at least 2, strong enough by their lair odds; Hard keeps a wave's worth at home besides) at the nearest vault they know of within
   320 columns, fight the sentinels and search it; a party that takes 6 minutes gives up and tries again 90 seconds later,
   shunning that vault. Their hunting and ruin parties leave vaults be. Your armies with the goal "clear the lairs" go for
   the sentinels of a vault you know of too.
@@ -5256,7 +5256,8 @@ ones a player knows too: the enemy starts across the map, and there is a lair on
   at the nearest enemy building it knows of (not a wall, gate, tower or bridge) whose guard they outweigh 2.5
   times; a town hall only when it has seen nobody at all round it lately, and then before anything else, wherever
   it is. They knock it down, go on to the next such building within 40 columns (or to an unguarded town hall,
-  with their time counted afresh), and come home when there is none, when what they see round them (within 18
+  with their time counted afresh; with nobody of theirs round them, to the nearest such building however far, timed
+  afresh too, which is how a beaten enemy's town gets found), and come home when there is none, when what they see round them (within 18
   columns) is worth more than they are, or after 4 minutes unless they hit their building in the last 10 seconds; one below 40% of its hit points comes home on its own. A building it broke off from is left alone for 5
   minutes, and the next foray sets out 90 seconds after one ends.
 - **Styles**: how the computer plays a faction is in the game data (`aiStyle` in `data/factions.json`).
