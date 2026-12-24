@@ -20,13 +20,14 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 # and the archer at 144,404. A healer heals every 40 ticks, the most hurt of its side within 6 columns, and its
 # staff is only drawn lifted, and the light at it only counted, for one drawn in detail: the camera is as close as
 # it goes. The match has run some 60 ticks by the first print (the frames the game takes to start), so the knight
-# may have been healed once by then; 166 ticks on, the healer has healed it at least twice more.
+# may have been healed once by then; 326 ticks on (some eight chances, the knight blocking many of the arrows), the healer
+# has healed it at least twice more.
 STEPS="
 wait 20
 camera 136,404 -25 30 6
 ticks 4
 print
-ticks 166
+ticks 326
 print
 shot $OUT/ui-heal.png
 "
