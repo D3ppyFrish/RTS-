@@ -6364,5 +6364,9 @@ its spoils and what you can make of its den, with Look there and Close (clicking
 A research recommendation ("Research Archery: your barracks' archers need it", or "your Defence governor
 wants archers") opens the tech tree instead, with that tech picked out in gold and marked "recommended" until the tree closes.
 Right-clicking an alert dismisses it at once (and closes its pop-up if open); the rest move up. The
-same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
-on screen, not counting time paused.
+same alert again while it still shows is counted on it ("x3") and moves to the top, and buildings of yours hit within 40
+columns of each other share one "Your buildings are under attack" alert, so one long fight stays one line. An alert goes
+after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
+research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
+filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
+full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.

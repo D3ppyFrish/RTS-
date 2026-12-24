@@ -19,7 +19,9 @@ namespace Rts.Game;
 /// pop-up with what your units found there and what it gave you (see <see cref="LairClearedPopup"/>). Right-clicking an
 /// alert dismisses it (issue #310). An alert goes after
 /// <see cref="ShowSeconds"/> seconds on screen, not counting time paused (so it does not flash by at 4x
-/// speed); the same alert again soon after is counted on the one showing instead of added.
+/// speed), or <see cref="MinorSeconds"/> for routine news (see <see cref="IsMinor"/>), which also goes first when the column is
+/// full; the same alert again while it shows is counted on it instead of added, and buildings under attack near each
+/// other share one alert.
 /// </summary>
 public partial class Alerts : VBoxContainer
 {
@@ -27,8 +29,10 @@ public partial class Alerts : VBoxContainer
     public const double ShowSeconds = 20;
     /// <summary>Alerts shown at once; older ones drop off.</summary>
     public const int MaxShown = 5;
-    /// <summary>Game seconds within which the same alert is counted on the last one rather than added.</summary>
-    private const int MergeSeconds = 10;
+    /// <summary>Seconds routine news (see <see cref="IsMinor"/>) stays on screen while the game runs.</summary>
+    public const double MinorSeconds = 12;
+    /// <summary>Columns apart within which two of your buildings under attack are counted as one fight, on one alert.</summary>
+    private const int SameFightColumns = 40;
 
     private static readonly Color AttackColour = new(0.62f, 0.16f, 0.14f);
     private static readonly Color GoodColour = new(0.18f, 0.45f, 0.24f);
@@ -46,6 +50,8 @@ public partial class Alerts : VBoxContainer
         public required GameEvent Event;
         public required string Text;
         public required Color Colour;
+        /// <summary>Routine news (see <see cref="IsMinor"/>): shows for less time and goes first when the column is full.</summary>
+        public bool Minor;
         /// <summary>More to read on hovering it (what was written in a ruin), or null.</summary>
         public string? More;
         public int Count = 1;
@@ -266,7 +272,7 @@ public partial class Alerts : VBoxContainer
         int before = _alerts.Count;
         if (!paused)
             foreach (var a in _alerts) a.Age += delta;
-        _alerts.RemoveAll(a => a.Age > ShowSeconds);
+        _alerts.RemoveAll(a => a.Age > (a.Minor ? MinorSeconds : ShowSeconds));
         if (_alerts.Count != before) _dirty = true;
         if (!_dirty) return;
         _dirty = false;
@@ -290,10 +296,18 @@ public partial class Alerts : VBoxContainer
         var (text, colour) = Describe(e);
         if (text == null) return;
         _dirty = true;
-        long merge = MergeSeconds * Simulation.TicksPerSecond;
         foreach (var a in _alerts)
         {
-            if (a.Text != text || e.Tick - a.LastTick > merge) continue;
+            // The same alert again while it still shows is counted on it, not added: one fight's "under attack" stays one
+            // line however long it goes on. Buildings hit near each other are one fight too, whatever buildings they are.
+            bool same = a.Text == text;
+            if (!same && e.Kind == GameEventKind.BuildingAttacked && a.Event.Kind == GameEventKind.BuildingAttacked && e.X >= 0 && a.Event.X >= 0
+                && Math.Abs(e.X - a.Event.X) <= SameFightColumns && Math.Abs(e.Z - a.Event.Z) <= SameFightColumns)
+            {
+                a.Text = "Your buildings are under attack";
+                same = true;
+            }
+            if (!same) continue;
             a.Count++;
             a.LastTick = e.Tick;
             a.Age = 0;
@@ -302,9 +316,25 @@ public partial class Alerts : VBoxContainer
             _alerts.Insert(0, a);
             return;
         }
-        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e) });
-        if (_alerts.Count > MaxShown) _alerts.RemoveRange(MaxShown, _alerts.Count - MaxShown);
+        _alerts.Insert(0, new Alert { Event = e, Text = text, Colour = colour, LastTick = e.Tick, More = MoreOf(e), Minor = IsMinor(e.Kind) });
+        // Over the limit, routine news (a house finished, a unit trained, a rival's taunt) goes first, oldest first, so
+        // it never pushes an attack or a warning off the column (news that comes to a column full of those is left out);
+        // only then the oldest of the rest.
+        while (_alerts.Count > MaxShown)
+        {
+            int drop = _alerts.FindLastIndex(a => a.Minor);
+            _alerts.RemoveAt(drop >= 0 ? drop : _alerts.Count - 1);
+        }
     }
+
+    /// <summary>
+    /// Routine news: good to see, never urgent. It shows for <see cref="MinorSeconds"/> rather than <see cref="ShowSeconds"/>,
+    /// and is the first to go when the column is full.
+    /// </summary>
+    public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
+        or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
+        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded;
 
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
     private string TollUnpaid(GameEvent e)
