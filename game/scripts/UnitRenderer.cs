@@ -871,7 +871,11 @@ void fragment() {
             // In the Orcs' blood rage: flushed a deep red that pulses like a heartbeat.
             else if (pale == 0f && sick == 0f && _sim.Combat.Raging(i)) sick = -(0.35f + 0.15f * Mathf.Max(0f, Mathf.Sin(_time * 9f + id)));
             float s = Mathf.Sin(yaw), c = Mathf.Cos(yaw);
-            var team = TeamColors[u.Owner[i] & 7];
+            var team = TeamColors[LookOwner(i) & 7];
+            // A skinchanger in disguise (MonsterSystem.Skinchangers.cs) wears the shape of the worker it poses as; every
+            // few seconds its borrowed skin ripples, a pale shiver that a watchful player can catch.
+            if (u.Guise[i] != 0 && pale == 0f && Mathf.PosMod(_time + id * 0.37f, 7f) < 0.25f)
+                pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
             // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly.
             bool asleep = u.Asleep[i] > 0;
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
@@ -886,7 +890,7 @@ void fragment() {
 
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
-            string model = _modelByOwnerDef[u.Owner[i] & 7][u.Def[i]];
+            string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
             float d2 = at.DistanceSquaredTo(eye);
             if (detailed && camera != null && pale == 0f && sick == 0f && !asleep && !_sim.DuskTree.HasStaff(i) && _detail.Covers(model, d2)
                 && InView(at))
@@ -1438,7 +1442,28 @@ void fragment() {
     private Batch BatchOf(int i) =>
         _sim.DuskTree.HasStaff(i) ? _staff
         : BridgeDown(i) != null ? _towerDown
-        : _batchByOwnerDef[_sim.Units.Owner[i] & 7][_sim.Units.Def[i]];
+        : _batchByOwnerDef[LookOwner(i) & 7][LookDef(i)];
+
+    // Whose and what unit i looks like: a skinchanger in disguise looks like a worker of the side it poses as.
+    private int _workerDef = -2;
+
+    private int LookOwner(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? _sim.Units.Guise[i] - 1 : _sim.Units.Owner[i];
+
+    private int LookDef(int i) => _sim.Units.Guise[i] != 0 && WorkerDef >= 0 ? WorkerDef : _sim.Units.Def[i];
+
+    private int WorkerDef
+    {
+        get
+        {
+            if (_workerDef == -2)
+            {
+                _workerDef = -1;
+                for (int d = 0; d < _sim.Content.Units.Count; d++)
+                    if (_sim.Content.Units[d].Id == "worker") _workerDef = d;
+            }
+            return _workerDef;
+        }
+    }
 
     /// <summary>The bridge a siege tower has let down onto a wall, or null (not a tower, or its bridge is up).</summary>
     private Rts.Sim.Economy.Ladder? BridgeDown(int i) =>

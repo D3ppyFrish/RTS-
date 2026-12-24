@@ -148,7 +148,7 @@ public sealed partial class UnitMovement
             u.Order[i] = UnitOrder.Move;
             u.OrderX[i] = g.ColumnX(bestFoot);
             u.OrderZ[i] = g.ColumnZ(bestFoot);
-            var foot = _sim.Paths.Request(u.OrderX[i], u.OrderZ[i], g.Level(bestFoot), u.Owner[i]);
+            var foot = _sim.Paths.Request(u.OrderX[i], u.OrderZ[i], g.Level(bestFoot), GateSide(u, i));
             foot.Fallback = true;
             u.Field[i] = foot.Id;
             u.ArriveRadius[i] = Fix64.Min(u.ArriveRadius[i], Fix64.Half);

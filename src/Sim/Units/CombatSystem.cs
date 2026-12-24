@@ -445,6 +445,7 @@ public sealed partial class CombatSystem
         var u = U;
         if (u.Subdued[i]) return; // beaten: it waits for its owner's choice
         if (u.Delving[i]) return; // tunnelling under the ground: it fights nobody down there (MonsterSystem.Burrows.cs)
+        if (u.Guise[i] != 0) return; // a skinchanger in disguise fights nobody: it would give itself away (MonsterSystem.Skinchangers.cs)
         if (u.Penned[i] != 0 || u.RunStage[i] != 0) return; // kept in a pen, or running in a stampede
         if (u.Molting[i] > 0) return; // shedding its shell: it neither moves nor fights (see CombatSystem.Molt.cs)
         if (u.Asleep[i] > 0) return; // under an enchanted sleep: it neither moves nor fights (see CombatSystem.Slumber.cs)
@@ -576,7 +577,8 @@ public sealed partial class CombatSystem
         {
             t = u.IndexOf(u.Target[i]);
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
-            if (t >= 0 && !u.Delving[t] && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+            // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
+            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
@@ -695,6 +697,8 @@ public sealed partial class CombatSystem
                 for (int j = _head[c + p]; j >= 0; j = _next[j])
                 {
                     if (u.Subdued[j]) continue;
+                    // A skinchanger in disguise looks like a worker of its own side's to everyone: nobody picks it (MonsterSystem.Skinchangers.cs).
+                    if (u.Guise[j] != 0) continue;
                     if (spareCaravans && Def(j).IsTrader) continue;
                     // Nobody goes after wild game on their own: hunters shoot it, and an explicit order still attacks it.
                     if (Def(j).IsGame) continue;

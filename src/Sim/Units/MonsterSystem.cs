@@ -447,6 +447,7 @@ public sealed partial class MonsterSystem
         foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
         HashBurrows(Mix);
+        HashImpostors(Mix);
         Mix(_herds.Count);
         foreach (var herd in _herds)
         {
@@ -544,7 +545,14 @@ public sealed partial class MonsterSystem
     /// </summary>
     public List<Lair> PlaceBurrowers() => PlaceWild(raiders: true, burrowers: true);
 
-    private List<Lair> PlaceWild(bool raiders, bool burrowers = false)
+    /// <summary>
+    /// Match setup, after the burrowers: the lairs whose raiders go in disguise (<see cref="LairDef.Guise"/>, the
+    /// skinchangers' hollows), spread as <see cref="PlaceRaiders"/> spreads the raiding camps. Last, so everything else is
+    /// where it was before them. Returns the lairs placed.
+    /// </summary>
+    public List<Lair> PlaceSkinchangers() => PlaceWild(raiders: true, guisers: true);
+
+    private List<Lair> PlaceWild(bool raiders, bool burrowers = false, bool guisers = false)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -553,7 +561,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
+            if ((def.Raid != null) != raiders || (def.Burrow != null) != burrowers || (def.Guise != null) != guisers || def.Rampage != null || def.Sea != null || def.Barrow != null || def.Waylay != null || def.Necro != null || def.Warlord != null) continue;
             int count = WildCount(def.Count, area);
             var rng = new DeterministicRandom(_sim.Seed ^ 0x3A1D5EEDUL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
@@ -574,6 +582,14 @@ public sealed partial class MonsterSystem
                 {
                     int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                     if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
+                    // A skin hollow keeps deep in its wood, the biome all round it, and is only marked now: it comes into
+                    // the world with its first skinchanger (MonsterSystem.Skinchangers.cs).
+                    if (def.Guise != null)
+                    {
+                        if (!DeepIn(x, z, def.Biome!.Value) || _hollows.Exists(h => IntMath.Distance(x, z, h.X, h.Z) < WildGap)) continue;
+                        _hollows.Add((k, x, z, Math.Max(1, (def.Raid?.FirstTicks ?? 0) - (long)def.Pack * def.GrowTicks)));
+                        return true;
+                    }
                     if (aim >= 0 && !InRaidReach(x, z, aim, def.Raid!)) continue;
                     // An eyrie goes up on the hilltop: the highest ground round where it would be (MonsterSystem.Flyers.cs).
                     if (def.Perch && !Perch(ref x, ref z, def.Biome!.Value, aim, def.Raid)) continue;
@@ -589,6 +605,21 @@ public sealed partial class MonsterSystem
             }
         }
         return placed;
+    }
+
+    /// <summary>How far (blocks) the biome reaches every way round a skin hollow: it keeps deep in the wood.</summary>
+    public const int HollowDepth = 12;
+
+    // True if biome reaches HollowDepth every way (and on the diagonals) round column (x, z).
+    private bool DeepIn(int x, int z, World.Biome biome)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                int bx = x + dx * HollowDepth, bz = z + dz * HollowDepth;
+                if (!World.InBounds(bx, 0, bz) || _sim.Map.BiomeAt(bx, bz) != biome) return false;
+            }
+        return true;
     }
 
     /// <summary>How far inside a raiding camp's range (blocks) the start it is put for lies, so the start's storage is in reach.</summary>
@@ -1123,6 +1154,7 @@ public sealed partial class MonsterSystem
     public void Step()
     {
         if (_delves.Count > 0 || _churn.Count > 0 || _ups.Count > 0) StepBurrows(); // burrowers under the ground (MonsterSystem.Burrows.cs)
+        if (_impostors.Count > 0) StepImpostors(); // skinchangers in disguise (MonsterSystem.Skinchangers.cs)
         if (_herds.Count > 0) StepHerds();
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;
@@ -1130,6 +1162,7 @@ public sealed partial class MonsterSystem
         if (_ambush.Count > 0) _ambush.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i) || (U.Target[i] == 0 && !Submerged(i))));
         // A bandit lying in wait that died or was beaten lies in wait no more.
         if (_waiting.Count > 0) _waiting.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i)));
+        if (_hollows.Count > 0) ComeHome(tick); // skin hollows coming into the world (MonsterSystem.Skinchangers.cs)
         _founded.Clear();
         foreach (var lair in _lairs)
         {

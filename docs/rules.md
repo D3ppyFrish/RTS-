@@ -2363,6 +2363,41 @@ areas, and Orcs who beat a wolf keep it.
   **Whoever knocks the pit down** gets 80 food, 120 stone and 60 iron and its whole hoard, and Orcs or Settlers take up
   the **maw tooth** (a relic: +30 hit points, +3 damage). A pit placed in test mode breeds up to raiding strength at once
   and sends its first raid within 5 seconds. All numbers are first guesses for playtesting.
+- **Skinchangers walk in as one of yours** (`SkinchangerTests`; `skinchanger` in `data/units.json`, `guise` in its lair,
+  `LairDef.Guise`/`GuiseDef`, `MonsterSystem.Skinchangers.cs`): one **skin hollow** for each 512 by 512 blocks of map lies
+  deep in the forest, with forest 12 columns every way round it (`MonsterSystem.DeepIn`), a ring of stakes hung with
+  flayed hides round a skull post. Its place is marked at the start, but nothing of it is in the world until minute 28
+  (`MonsterSystem.ComingHollows`), when it comes with its first skinchanger, so the first part of a match plays as it
+  would without it; it never comes if someone has built by its place by then. Skinchangers are grey, hairless things
+  that wear the faces of others: 100 hit points, speed 4, a slash of 9. They win by deceit, not force: more join the
+  first a minute apart, up to three, and at home they go only for those within 4 columns
+  (leash 10).
+  - **In disguise** (`raid` and `guise` in its lair): from minute 30, every 6 minutes, one sets out for the nearest
+    player's storage looking like one of that player's own **workers**: your colour, a worker's model, a worker's
+    panel (`UnitStore.Guise`). Your soldiers, towers, town guard and workers take no notice of it, it fights nobody,
+    and your own gates open for it (paths are found as the side it poses as: `UnitMovement.GateSide`). No raid alert is
+    given. Clues: a stranger is noted when one of yours sees it more than 30 columns from your storage ("One of your
+    workers is walking in from the wilds, but you never sent one out there"), and every few seconds its skin ripples
+    pale for a moment.
+  - **Mischief**: it goes first to the unguarded workshop nearest the storage (no soldier within 6 columns) and, after 6
+    seconds' work there, **wrecks** it: stalled for 60 seconds as sabotage stalls it (`Building.Sabotaged`) and a quarter
+    of its goods spoiled. Then it **steals** 30 goods from the storage and walks home still in disguise. Each act is an
+    alert ("Someone who looked like one of your workers has wrecked a workshop's works", "Goods are gone from your
+    storehouse, taken by someone who looked like one of your workers").
+  - **Unmasked** three ways: **hurt** by anything at all; **watched**: a soldier of yours within 4 columns for 5 seconds
+    (guards and patrols count double, the count wears off when nobody is looking), checked every 5 ticks; or **caught in
+    the act**: for 20 seconds after each act any soldier of yours within 8 columns who can see it unmasks it at once.
+    Unmasked, it shows as itself and fights like any raider; the alert says where ("A skinchanger posing as one of your
+    workers was caught in the act").
+  - **Hue and cry**: an act within a governed town hall's reach sets the town guard searching for 30 seconds, spread on
+    a ring 3 columns round the place it happened (`CombatSystem.TownWatch.Search`), so a governed town hunts it down with
+    no orders. Computer players, within 20 seconds of each act, send up to 3 idle soldiers to where the skinchanger goes
+    next: the storehouse it means to rob, once it has wrecked a workshop (they catch it in the act there), else the spot
+    (`AiPlayer.Skinchangers`, `MonsterSystem.LastMischief`), and fight unmasked skinchangers as raiders.
+  - **Going home**: home, it drops its load in the hoard and is a skinchanger again. One killed with a load pays it into
+    its killer's storage. **Whoever knocks the hollow down** gets 60 food, 40 wood and 80 gold and its hoard, and Orcs or
+    Settlers take up the **face of many** (a relic: +15 hit points, +4 damage, blows taking 4 morale). Opening gates and
+    starting fires were left out: fire here burns only trees. All numbers are first guesses for playtesting.
 - **Necromancers raise the dead of the battlefields** (`NecromancerTests`; `necromancer` and `risen_dead` in `data/units.json`,
   `necro` in his lair, `LairDef.Necro`/`NecroDef`, `MonsterSystem.Necromancers.cs`): one **necromancer** for each 512 by 512
   blocks of map keeps a ring of grave-stones round a black altar in the swamp (`MonsterSystem.PlaceNecromancers`, placed

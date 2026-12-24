@@ -441,6 +441,16 @@ public partial class Alerts : VBoxContainer
             GameEventKind.BurstUp => (e.Detail > 0
                 ? $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground and threw down {e.Detail} of yours"
                 : $"A {Lower(content.Units[e.Def].Name)} burst up out of the ground among yours, and none were thrown down", AttackColour),
+            GameEventKind.StrangerSeen => ("One of your workers is walking in from the wilds, but you never sent one out there: keep an eye on it, or have a soldier stand by it", AttackColour),
+            GameEventKind.Mischief => (e.Detail == (int)MischiefKind.Stole
+                ? "Goods are gone from your storehouse, taken by someone who looked like one of your workers: soldiers near it now will catch the thief"
+                : "Someone who looked like one of your workers has wrecked a workshop's works: it stands idle, and goods in it are spoiled. Soldiers near it now will catch them", AttackColour),
+            GameEventKind.Unmasked => (e.Detail switch
+            {
+                0 => $"Your soldier saw through a {Lower(content.Units[e.Def].Name)} posing as one of your workers: it shows its true shape",
+                1 => $"A {Lower(content.Units[e.Def].Name)} posing as one of your workers was caught in the act",
+                _ => $"Struck, one of your workers shows its true shape: a {Lower(content.Units[e.Def].Name)}",
+            }, GoodColour),
             GameEventKind.DrivenUp => ($"Your listening post heard a {Lower(content.Units[e.Def].Name)} tunnelling and drove it up, dazed: strike now", GoodColour),
             GameEventKind.Ambushed => ($"{content.Units[e.Def].Name}s ambushed your {Lower(content.Units[e.Detail].Name)} on the road: send an escort, or find their hideout in the woods", AttackColour),
             GameEventKind.DeadRaised => (e.Detail == 0

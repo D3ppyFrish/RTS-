@@ -131,7 +131,7 @@ public sealed partial class AutomationSystem
         var u = U;
         for (int t = 0; t < u.Count; t++)
         {
-            if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t]) continue;
+            if (u.Hp[t] <= 0 || u.Aboard[t] != 0 || u.Subdued[t] || u.Guise[t] != 0) continue; // a skinchanger in disguise looks like nobody's danger
             var def = _sim.Content.Units[u.Def[t]];
             if (def.Damage > 0 && !def.IsGame && def.Role is not (UnitRole.Worker or UnitRole.Trader or UnitRole.Hauler)) _fighters.Add(t);
         }

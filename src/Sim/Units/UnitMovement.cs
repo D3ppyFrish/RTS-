@@ -458,7 +458,7 @@ public sealed partial class UnitMovement
             if (nx != cx && nz != cz
                 && (!Walk.TryStep(w, cx, cz, cy, nx, cz, out _) || !Walk.TryStep(w, cx, cz, cy, cx, nz, out _)))
                 return false;
-            if (!Walk.TryStep(w, cx, cz, cy, nx, nz, out int ny) || ny < cy - 1 || Shut(w, u.Owner[i], nx, ny, nz)) return false;
+            if (!Walk.TryStep(w, cx, cz, cy, nx, nz, out int ny) || ny < cy - 1 || Shut(w, GateSide(u, i), nx, ny, nz)) return false;
             (cx, cz, cy) = (nx, nz, ny);
         }
         return true;
@@ -525,7 +525,7 @@ public sealed partial class UnitMovement
         int x = g.ColumnX(n), z = g.ColumnZ(n);
         Fix64 dx = Fix64.FromInt(x) + Fix64.Half - u.X[i], dz = Fix64.FromInt(z) + Fix64.Half - u.Z[i];
         if (Fix64.Sqrt(dx * dx + dz * dz) <= u.ArriveRadius[i] + Fix64.One) return; // already about as near as it gets
-        var near = _sim.Paths.Request(x, z, g.Level(n), u.Owner[i]);
+        var near = _sim.Paths.Request(x, z, g.Level(n), GateSide(u, i));
         near.Fallback = true;
         // A formation that cannot get to its places gathers there as a crowd does (see Simulation.ApplyMove).
         if (u.Formation[i])
@@ -768,10 +768,10 @@ public sealed partial class UnitMovement
                 // Diagonal: both side cells must be enterable too, so units cannot squeeze between corners.
                 if (!Walk.TryStep(w, cx, cz, u.Y[i], tx, cz, out int sy) || !Walk.TryStep(w, cx, cz, u.Y[i], cx, tz, out int sy2))
                     return false;
-                if (Shut(w, u.Owner[i], tx, sy, cz) || Shut(w, u.Owner[i], cx, sy2, tz)) return false;
+                if (Shut(w, GateSide(u, i), tx, sy, cz) || Shut(w, GateSide(u, i), cx, sy2, tz)) return false;
             }
             if (!Walk.TryStep(w, cx, cz, u.Y[i], tx, tz, out ny)) return false;
-            if (Shut(w, u.Owner[i], tx, ny, tz)) return false;
+            if (Shut(w, GateSide(u, i), tx, ny, tz)) return false;
             if (waypoint >= 0 && ny < u.Y[i] - 1 && tz * w.SizeX + tx != waypoint) return false;
         }
         u.X[i] = nx;
@@ -779,6 +779,12 @@ public sealed partial class UnitMovement
         u.Y[i] = ny;
         return true;
     }
+
+    /// <summary>
+    /// The side whose gates let unit i through: its owner's, or for a skinchanger in disguise the side whose worker it
+    /// looks like (the gatekeeper takes it for one of theirs; MonsterSystem.Skinchangers.cs).
+    /// </summary>
+    internal static int GateSide(UnitStore u, int i) => u.Guise[i] != 0 ? u.Guise[i] - 1 : u.Owner[i];
 
     /// <summary>True if standing at level y of column (x, z) puts a unit of the player in someone else's gate.</summary>
     private bool Shut(VoxelWorld w, int player, int x, int y, int z)

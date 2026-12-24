@@ -76,6 +76,9 @@ public partial class PlayerControl : Node
 {
     /// <summary>The player you play (0 unless the game was started with --player).</summary>
     public static int LocalPlayer { get; internal set; }
+
+    /// <summary>The action camera Shift+C turns on and off (set by Main).</summary>
+    public ActionCamera? ActionCam { get; set; }
     /// <summary>
     /// Whether the terrain tool (T: dig any block, place stone) can be used. It is a sandbox tool for trying
     /// things out, so matches started from the start screen go without it.
@@ -442,6 +445,12 @@ public partial class PlayerControl : Node
             int g = (int)(code - Key.Key0);
             if (key.CtrlPressed) AssignGroup(g);
             else RecallGroup(g);
+            return;
+        }
+        if (code == Key.C && key.ShiftPressed && !key.CtrlPressed)
+        {
+            ActionCam?.Toggle(); // Shift+C, before C places a farm
+            GetViewport().SetInputAsHandled();
             return;
         }
         if (code == Key.N && key.ShiftPressed && !key.CtrlPressed)
@@ -5030,6 +5039,7 @@ public partial class PlayerControl : Node
                $"boss_windups={_sim.Combat.Windups.Count} boss_moves={_sim.Combat.BossMoves} boss_landed={(_sim.Combat.Landings.Count > 0 ? _sim.Tick - _sim.Combat.Landings[^1].Tick : -1)} boss_hits={_sim.Combat.BossMoveHits} dodges={_sim.Combat.Dodges} boss_interrupts={_sim.Combat.BossInterrupts} boss_finishers={_sim.Combat.BossFinishers} " +
                $"warlords={_sim.Monsters.Warlords.Count(l => !l.Cleared)} warlord_state={_sim.Monsters.Warlords.Select(l => l.Warlord.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_escapes={_sim.Monsters.Warlords.Sum(l => l.Escapes)} warband={_sim.Monsters.Warlords.Sum(l => l.Band.Count)} warlord_prepared={_sim.Monsters.Warlords.Select(l => l.Prepared.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} warlord_rival={_sim.Monsters.Warlords.Select(l => l.Rival).LastOrDefault(-1)} warlord_taunts={_sim.Events.All.Count(e => e.Kind == GameEventKind.WarlordTaunt)} " +
                $"hideouts={Hideouts().Count()} bandit_state={Hideouts().Select(l => l.Waylay.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} ambushes={Hideouts().Sum(l => l.Ambushes)} bandits_robbed={Hideouts().Sum(l => l.Robbed)} lying_in_wait={Enumerable.Range(0, _sim.Units.Count).Count(_sim.Monsters.LyingInWait)} " +
+               $"hollows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Guise != null && !l.Cleared)} impostors={_sim.Monsters.Impostors.Count(m => m.State != GuiseState.Unmasked)} in_disguise={Enumerable.Range(0, _sim.Units.Count).Count(i => _sim.Units.Guise[i] != 0)} unmasked={_sim.Monsters.Unmaskings} skin_mischiefs={_sim.Monsters.Mischiefs} impostor_state={_sim.Monsters.Impostors.Select(m => m.State.ToString().ToLowerInvariant()).LastOrDefault() ?? "none"} " +
                $"burrows={_sim.Monsters.Lairs.Count(l => l.Monster.Lair!.Burrow != null && !l.Cleared)} burrowers_under={_sim.Monsters.Delves.Count(d => d.Under)} digging_in={_sim.Monsters.Delves.Count(d => !d.Under)} churn={_sim.Monsters.Churn.Count} bursts={_sim.Monsters.Bursts} driven_up={_sim.Monsters.DrivenUp} rumbles={_sim.Events.All.Count(e => e.Kind == GameEventKind.Rumbling)} burrow_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Lair!.Burrow != null).Sum(l => l.Loads.Count)} " +
                $"flyers={Flyers().Count()} flying={Flyers().Count(_sim.Combat.Aloft)} player_flyers={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer)} player_flying={Flyers().Count(i => _sim.Units.Owner[i] < Simulation.WildPlayer && _sim.Combat.Aloft(i))} snatched={_sim.Monsters.Lairs.Sum(l => l.Snatched)} flyer_loads={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Loads.Count)} flyers_raiding={_sim.Monsters.Lairs.Where(l => l.Monster.Flies).Sum(l => l.Raiders.Count)} " +
                $"coves={_sim.Monsters.Coves.Count} cove_state={PirateState()} cove_raids={_sim.Monsters.Coves.Sum(c => c.Raids)} " +

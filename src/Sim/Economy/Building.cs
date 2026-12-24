@@ -191,6 +191,13 @@ public sealed class Building
     public int AlarmX { get; internal set; }
     public int AlarmZ { get; internal set; }
     public long AlarmUntil { get; internal set; }
+    /// <summary>
+    /// The hue and cry (see <c>MonsterSystem.Skinchangers.cs</c>): mischief was done in a governed town at column (X, Z),
+    /// and until the tick <see cref="SearchUntil"/> (0 for none) its town guard searches round there for whoever did it.
+    /// </summary>
+    public int SearchX { get; internal set; }
+    public int SearchZ { get; internal set; }
+    public long SearchUntil { get; internal set; }
     /// <summary>The tick the governor last called for help (AutomationSystem.TownDefence.cs), or 0.</summary>
     public long HelpCalled { get; internal set; }
 
@@ -471,6 +478,7 @@ public sealed class BuildingStore
             Mix(b.Upgrade?.Index ?? -1); Mix(b.UpgradeWork); Mix(b.UpgradeWait);
             Mix(b.RallyX); Mix(b.RallyZ); Mix(b.RallyY); Mix(b.RallyArmy);
             Mix((int)b.Governor); Mix((int)b.GovernorMode); Mix(b.TownDefenceOff ? 1 : 0); Mix(b.AlarmX); Mix(b.AlarmZ); Mix(b.AlarmUntil); Mix(b.HelpCalled);
+            if (b.SearchUntil != 0) { Mix(b.SearchX); Mix(b.SearchZ); Mix(b.SearchUntil); }
             Mix(b.Planted); Mix(b.Grown ? 1 : 0);
             Mix(b.Mended); Mix(b.LastHit); Mix(b.LastHitBy);
             Mix(b.Salvaging ? 1 : 0); Mix(b.Salvaged);

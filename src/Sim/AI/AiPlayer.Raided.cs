@@ -36,6 +36,14 @@ public sealed partial class AiPlayer
                 _raiders.AddRange(lair.Pack);
                 _raiders.AddRange(lair.Band);
             }
+            else if (lair.Monster.Lair?.Guise != null)
+            {
+                // A skinchanger in disguise looks like one of its own workers: only one unmasked is a raider to it.
+                int had = _raiders.Count;
+                foreach (int id in lair.Raiders)
+                    if (sim.Units.IndexOf(id) is var at && at >= 0 && sim.Units.Guise[at] == 0) _raiders.Add(id);
+                if (_raiders.Count == had) continue; // none unmasked: it knows of no raid
+            }
             else _raiders.AddRange(marching ? lair.Marching : lair.Raiders);
             // A camp that raids from under the ground (the rockmaws, MonsterSystem.Burrows.cs): the storage it comes for
             // wants a listening post by it, to drive the burrowers up before they burst (AiPlayer.Listening.cs).
