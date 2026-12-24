@@ -1847,6 +1847,15 @@ give, right after automation each tick, so a replay gives the same orders again.
   next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
   falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
   to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
+  Wild beasts falling on an army on its march (striking one of its soldiers more than 72 columns from where it is
+  going, `Beset`): the army closes ranks (`Army.ClosingRanks`), every soldier of it within 40 columns turning on the
+  beasts together rather than marching on and leaving those set upon to be pulled down one by one, until none has
+  struck it for 5 seconds (30 seconds at most, and not again for as long after); then it marches on. The spot is
+  remembered as a danger to its player for 10 minutes, 36 columns round (`FeltCount`, one spot for all within 36 of
+  it), and a march that learns of a new danger on the way plans again from where it stands, so the next army that
+  way goes round it. On a vast map's frontier the hurt of an army on the march stay with it rather than walk home
+  alone through the wilds. A player's soldiers marched by hand get none of this, so the frontier stays as deadly to
+  a blind march as ever.
 
 - **Battle lessons** (`ArmySystem.Lessons.cs`, `LessonTests`): each side keeps a short record, for the match, of what its
   rivals have done to it, and only of what it could see itself. Nothing is learned from a rival's side of the fog.
