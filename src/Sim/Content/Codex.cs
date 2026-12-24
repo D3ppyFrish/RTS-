@@ -297,6 +297,7 @@ public static class Codex
             if (u.Undermine > 0) t.Add($"Your sappers {near} work {u.Undermine}% faster");
             if (u.Quicken > 0) t.Add($"Your casters {near} cast again {u.Quicken}% sooner");
             if (u.Hasten > 0) t.Add($"Your workers {near} work {u.Hasten}% faster");
+            if (u.Mire > 0) t.Add($"Your brood {near} regenerate {u.Mire}% faster, as if in the water");
         }
         if (u.Drums != null) t.Add($"Beats the charge: your units in earshot walk {u.Drums.Speed}% faster");
         if (u.Assassin > 0) t.Add($"An assassin: deals workers, casters and heroes {u.Assassin}% damage");
