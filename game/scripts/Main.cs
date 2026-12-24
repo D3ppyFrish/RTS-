@@ -1169,17 +1169,19 @@ public partial class Main : Node3D
             if (won && run?.State == Rts.Sim.World.ConquestState.Won)
             {
                 (title, color) = ("The realm is yours", MatchEndPanel.VictoryColor);
-                summary = $"{battle.Region.Name} has fallen, and with it the last of the Sundered Realm. The conquest is won in {run.Fought} battles.";
+                summary = $"{battle.Region.Name} has fallen, and with it the last of the Sundered Realm. The conquest is won in {run.Fought} battles, and written in the chronicle.";
             }
             else if (won)
             {
                 (title, color) = ("Region taken", MatchEndPanel.VictoryColor);
-                summary = $"{battle.Region.Name} is yours.{guard} Choose your reward on the conquest map.";
+                string cry = battle.Twist is { Banners: > 0 } ? " The folk rally to you: a banner comes back." : "";
+                string more = battle.Twist is { MoreOffered: > 0 } t ? $" Its champion beaten, you choose from {Rts.Sim.World.ConquestRun.Offered + t.MoreOffered} rewards." : "";
+                summary = $"{battle.Region.Name} is yours.{guard}{cry}{more} Choose your reward on the conquest map.";
             }
             else if (run?.State == Rts.Sim.World.ConquestState.Lost && counted)
             {
                 (title, color) = ("The conquest is over", MatchEndPanel.DefeatColor);
-                summary = $"Driven back from {battle.Region.Name}, and that was the last banner.";
+                summary = $"Driven back from {battle.Region.Name}, and that was the last banner. The conquest is written in the chronicle.";
             }
             else
             {

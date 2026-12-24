@@ -66,6 +66,11 @@ using Rts.Sim.Replay;
 //                         --watch-after=SECONDS if given (a late spectator, who catches up); exit code 1 on a desync
 //     --net-map=FILE      with --net-host: play on this handmade map file (NAME.rtsmap) instead of a generated
 //                         map, a side for each of its starts; it is sent to every PC that joins (issue #429)
+//     --conquest          a whole conquest (see "Conquest" in docs/rules.md), a computer player standing in for the
+//                         conqueror at --level (default normal) with --faction (default settlers), --seed the run's
+//                         seed, --difficulty squire, captain (default) or warlord, --route full (every region before
+//                         the last, the default) or short, --minutes a battle at most (default 60, then lost), --size
+//                         the map, --as-made the realm as it was made (no dealing); prints each battle and how it ended
 //     --battle            a stress match (BattleBench): --players (default 6) sides from the usual start in test mode,
 //                         each with a big town of finished buildings and --soldiers=N (default 80) soldiers sent into
 //                         one battle in the middle; --minutes default 3. With --profile, prints where the time
@@ -85,6 +90,17 @@ foreach (var a in args)
 
 string Opt(string key, string fallback) => opts.TryGetValue(key, out var v) ? v : fallback;
 var ci = CultureInfo.InvariantCulture;
+
+if (opts.ContainsKey("conquest"))
+{
+    // --conquest: a whole conquest played headless, a computer player standing in for the conqueror.
+    var conquerorLevel = Enum.Parse<AiLevel>(Opt("level", "normal"), ignoreCase: true);
+    int conquestSize = int.Parse(Opt("size", Rts.Sim.World.RegionGenerator.DefaultSize.ToString(ci)), ci);
+    long conquestTicks = long.Parse(Opt("minutes", "60"), ci) * 60 * Simulation.TicksPerSecond;
+    return Rts.Tools.MatchRunner.ConquestPlay.Run(ulong.Parse(Opt("seed", "1234"), ci), Opt("faction", "settlers"), conquerorLevel,
+        conquestSize, conquestTicks, Opt("route", "full") == "full",
+        Enum.Parse<Rts.Sim.World.ConquestDifficulty>(Opt("difficulty", "captain"), ignoreCase: true), !opts.ContainsKey("as-made"));
+}
 
 List<int> told = new();
 // --trace: one line a minute for each player still in the match.

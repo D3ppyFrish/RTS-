@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using Rts.Sim.Content;
 
@@ -15,42 +16,70 @@ namespace Rts.Sim.World;
 /// <param name="Xp">Its experience (the Settlers' evolving).</param>
 /// <param name="Renown">A hero's renown (hero levels).</param>
 /// <param name="Learned">A hero's skills picked (<see cref="Units.UnitStore.Learned"/>).</param>
-public sealed record CarriedUnit(string Unit, int Valor, int Xp, int Renown, int Learned)
+/// <param name="Relics">The relics it bears, by id, joined with '+' ("" for none): given back to it on the next field.</param>
+public sealed record CarriedUnit(string Unit, int Valor, int Xp, int Renown, int Learned, string Relics = "")
 {
-    internal string Encode() => string.Create(CultureInfo.InvariantCulture, $"{Unit}:{Valor}:{Xp}:{Renown}:{Learned}");
+    internal string Encode() => string.Create(CultureInfo.InvariantCulture,
+        $"{Unit}:{Valor}:{Xp}:{Renown}:{Learned}{(Relics.Length > 0 ? ":" + Relics : "")}");
+
+    /// <summary>The relics it bears.</summary>
+    public IEnumerable<RelicDef> RelicDefs(ContentDb content)
+    {
+        foreach (var id in Relics.Split('+', StringSplitOptions.RemoveEmptyEntries))
+            if (content.TryGetRelic(id, out var r)) yield return r;
+    }
 
     internal static CarriedUnit? Parse(ContentDb content, string text)
     {
         var p = text.Split(':');
-        if (p.Length != 5 || !content.TryGetUnit(p[0], out _)) return null;
+        if (p.Length is not (5 or 6) || !content.TryGetUnit(p[0], out _)) return null;
         static int N(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Max(0, n) : 0;
-        return new CarriedUnit(p[0], N(p[1]), N(p[2]), N(p[3]), N(p[4]));
+        // Relics this game no longer has are left out.
+        var relics = new List<string>();
+        if (p.Length == 6)
+            foreach (var id in p[5].Split('+', StringSplitOptions.RemoveEmptyEntries))
+                if (content.TryGetRelic(id, out _)) relics.Add(id);
+        return new CarriedUnit(p[0], N(p[1]), N(p[2]), N(p[3]), N(p[4]), string.Join("+", relics));
     }
 }
 
 /// <summary>
 /// One battle of a conquest, as the match is set up for it (<see cref="Simulation.Conquest"/>): the region fought for, the
-/// boons picked so far (each given at the start, in order), the honour guard carried over, and how many regions were
-/// taken before it (the realm rallies: its rivals start richer for each). Kept in the command log as one word
+/// boons picked so far (each given at the start, in order), the honour guard carried over, how many regions were taken
+/// before it (the realm rallies: its rivals start richer for each, by <paramref name="Rally"/> percent of
+/// <see cref="ConquestSystem.RallyGoods"/>), and the twist the run dealt the region. Kept in the command log as one word
 /// (<see cref="Encode"/>), so a replay starts the battle the same way.
 /// </summary>
-public sealed record ConquestBattle(ConquestRegionDef Region, IReadOnlyList<BoonDef> Boons, IReadOnlyList<CarriedUnit> Guard, int Taken)
+public sealed record ConquestBattle(ConquestRegionDef Region, IReadOnlyList<BoonDef> Boons, IReadOnlyList<CarriedUnit> Guard, int Taken,
+    ConquestTwistDef? Twist = null, int Rally = 100)
 {
-    /// <summary>The battle as one word with no spaces: <c>REGION|BOON,BOON|UNIT:V:X:R:L,...|TAKEN</c>.</summary>
+    /// <summary>Played with fog of war: the region's own, or its twist's.</summary>
+    public bool Fog => Region.Fog || Twist?.Fog == true;
+    public bool DayNight => Region.DayNight || Twist?.DayNight == true;
+    public bool Awakening => Region.Awakening || Twist?.Awakening == true;
+    public bool WorldEvents => Region.WorldEvents || Twist?.WorldEvents == true;
+    public bool Dominion => Region.Dominion;
+
+    /// <summary>
+    /// The battle as one word with no spaces: <c>REGION|BOON,BOON|UNIT:V:X:R:L[:RELIC+RELIC],...|TAKEN</c>, then
+    /// <c>|TWIST|RALLY</c> if it has a twist or a rally other than 100 (battles written before twists read as none, 100).
+    /// </summary>
     public string Encode()
     {
         var b = new List<string>();
         foreach (var boon in Boons) b.Add(boon.Id);
         var g = new List<string>();
         foreach (var c in Guard) g.Add(c.Encode());
-        return string.Create(CultureInfo.InvariantCulture, $"{Region.Id}|{string.Join(",", b)}|{string.Join(",", g)}|{Taken}");
+        var text = string.Create(CultureInfo.InvariantCulture, $"{Region.Id}|{string.Join(",", b)}|{string.Join(",", g)}|{Taken}");
+        if (Twist != null || Rally != 100) text += string.Create(CultureInfo.InvariantCulture, $"|{Twist?.Id ?? ""}|{Rally}");
+        return text;
     }
 
-    /// <summary>The battle <see cref="Encode"/> wrote, or null if it names a region, boon or unit this game does not have.</summary>
+    /// <summary>The battle <see cref="Encode"/> wrote, or null if it names a region, boon, twist or unit this game does not have.</summary>
     public static ConquestBattle? Parse(ContentDb content, string text)
     {
         var p = text.Split('|');
-        if (p.Length != 4 || content.Region(p[0]) is not { } region) return null;
+        if (p.Length is not (4 or 6) || content.Region(p[0]) is not { } region) return null;
         var boons = new List<BoonDef>();
         foreach (var id in p[1].Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -64,7 +93,52 @@ public sealed record ConquestBattle(ConquestRegionDef Region, IReadOnlyList<Boon
             guard.Add(c);
         }
         if (!int.TryParse(p[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int taken) || taken < 0) return null;
-        return new ConquestBattle(region, boons, guard, taken);
+        ConquestTwistDef? twist = null;
+        int rally = 100;
+        if (p.Length == 6)
+        {
+            if (p[4].Length > 0 && (twist = content.Twist(p[4])) == null) return null;
+            if (!int.TryParse(p[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out rally) || rally < 0) return null;
+        }
+        return new ConquestBattle(region, boons, guard, taken, twist, rally);
+    }
+}
+
+/// <summary>
+/// How hard a conquest is, picked when it begins (see <see cref="ConquestRun.Difficulty"/>): the banners it starts with,
+/// the rivals' levels moved from the regions' own, and how much the realm rallies for each region taken.
+/// </summary>
+public enum ConquestDifficulty : byte
+{
+    /// <summary>5 banners, every rival a level easier (Easy at the least), the realm rallying at half.</summary>
+    Squire,
+    /// <summary>3 banners and the regions' own rivals: the conquest as it was made.</summary>
+    Captain,
+    /// <summary>2 banners, every rival a level harder (Hard at the most), the realm rallying half as much again.</summary>
+    Warlord,
+}
+
+/// <summary>
+/// A conquest finished, won or lost, for the chronicle of past conquests (see <see cref="ConquestRun.Record"/>): who
+/// marched, how hard, how far they got, in how many battles, the banners left and the heroes and veterans who lived to the
+/// end. Kept as one line (<see cref="Encode"/>).
+/// </summary>
+public sealed record ConquestRecord(string Faction, ConquestDifficulty Difficulty, bool Won, int Regions, int Battles, int Banners,
+    int Heroes, int Veterans, ulong Seed)
+{
+    public string Encode() => string.Create(CultureInfo.InvariantCulture,
+        $"{Faction}|{Difficulty.ToString().ToLowerInvariant()}|{(Won ? "won" : "lost")}|{Regions}|{Battles}|{Banners}|{Heroes}|{Veterans}|{Seed}");
+
+    /// <summary>The record <see cref="Encode"/> wrote, or null.</summary>
+    public static ConquestRecord? Parse(string text)
+    {
+        var p = text.Trim().Split('|');
+        if (p.Length != 9 || p[0].Length == 0 || !Enum.TryParse<ConquestDifficulty>(p[1], true, out var d) || p[2] is not ("won" or "lost")) return null;
+        var n = new int[5];
+        for (int k = 0; k < 5; k++)
+            if (!int.TryParse(p[3 + k], NumberStyles.Integer, CultureInfo.InvariantCulture, out n[k]) || n[k] < 0) return null;
+        if (!ulong.TryParse(p[8], NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong seed)) return null;
+        return new ConquestRecord(p[0], d, p[2] == "won", n[0], n[1], n[2], n[3], n[4], seed);
     }
 }
 
@@ -81,19 +155,21 @@ public enum ConquestState : byte
 
 /// <summary>
 /// A conquest (see "Conquest" in docs/rules.md): a run across the regions of <c>data/conquest.json</c> with one faction,
-/// one battle a region. A region can be attacked once it borders one taken (or is a start). Taking one offers
-/// <see cref="Offered"/> boons (<c>data/boons.json</c>) to pick one from, given at the start of every battle after, and the
-/// heroes and best veterans who lived carry over as the honour guard (<see cref="Guard"/>). A battle lost costs a banner;
-/// with none left the conquest is lost. Taking the final region wins it. Kept between sessions as text
-/// (<see cref="Save"/>, <see cref="Load"/>); plain data with no clock or chance but the run's own seed.
+/// one battle a region. A new run deals the realm afresh from its seed: which peoples hold each region
+/// (<see cref="RivalsOf"/>) and the twist each region between the first and the last has (<see cref="TwistOf"/>). A region
+/// can be attacked once it borders one taken (or is a start). Taking one offers <see cref="Offered"/> boons
+/// (<c>data/boons.json</c>) to pick one from, given at the start of every battle after, and the heroes and best veterans
+/// who lived carry over as the honour guard (<see cref="Guard"/>), relics and all. A battle lost costs a banner; with none
+/// left the conquest is lost. Taking the final region wins it. Kept between sessions as text (<see cref="Save"/>,
+/// <see cref="Load"/>); plain data with no clock or chance but the run's own seed.
 /// </summary>
 public sealed class ConquestRun
 {
-    /// <summary>Banners a conquest starts with: battles that may be lost.</summary>
+    /// <summary>Banners a conquest at the Captain's difficulty starts with: battles that may be lost.</summary>
     public const int StartBanners = 3;
     /// <summary>The most banners a conquest can hold.</summary>
     public const int MostBanners = 5;
-    /// <summary>Boons offered to pick one from after a region is taken.</summary>
+    /// <summary>Boons offered to pick one from after a region is taken (more with some twists).</summary>
     public const int Offered = 3;
     /// <summary>The most soldiers (heroes aside) who carry over as the honour guard.</summary>
     public const int GuardSize = 6;
@@ -103,21 +179,51 @@ public sealed class ConquestRun
     private readonly List<BoonDef> _boons = new();
     private readonly List<BoonDef> _offer = new();
     private readonly List<CarriedUnit> _guard = new();
+    // The realm as this run dealt it, by region index: the factions holding it (null: the region's own) and its twist.
+    private readonly FactionDef[]?[] _holders;
+    private readonly ConquestTwistDef?[] _twists;
 
-    private ConquestRun(ContentDb content, FactionDef faction, ulong seed)
+    private ConquestRun(ContentDb content, FactionDef faction, ulong seed, ConquestDifficulty difficulty)
     {
         _content = content;
         Faction = faction;
         Seed = seed;
+        Difficulty = difficulty;
+        Banners = BannersFor(difficulty);
+        _holders = new FactionDef[]?[content.Regions.Count];
+        _twists = new ConquestTwistDef?[content.Regions.Count];
     }
 
-    /// <summary>A new conquest with this faction.</summary>
-    public static ConquestRun Begin(ContentDb content, FactionDef faction, ulong seed) => new(content, faction, seed);
+    /// <summary>
+    /// A new conquest with this faction at this difficulty, the realm dealt from the seed (with <paramref name="deal"/>
+    /// false, the regions' own rivals and no twists: the realm as it was made).
+    /// </summary>
+    public static ConquestRun Begin(ContentDb content, FactionDef faction, ulong seed,
+        ConquestDifficulty difficulty = ConquestDifficulty.Captain, bool deal = true)
+    {
+        var run = new ConquestRun(content, faction, seed, difficulty);
+        if (deal) run.Deal();
+        return run;
+    }
+
+    /// <summary>The banners a conquest at this difficulty starts with.</summary>
+    public static int BannersFor(ConquestDifficulty d) => d switch { ConquestDifficulty.Squire => 5, ConquestDifficulty.Warlord => 2, _ => StartBanners };
+
+    /// <summary>Levels every rival plays above (or below) its region's at this difficulty.</summary>
+    public static int LevelsFor(ConquestDifficulty d) => d switch { ConquestDifficulty.Squire => -1, ConquestDifficulty.Warlord => 1, _ => 0 };
+
+    /// <summary>How much the realm rallies for each region taken at this difficulty, in percent of <see cref="ConquestSystem.RallyGoods"/>.</summary>
+    public static int RallyFor(ConquestDifficulty d) => d switch { ConquestDifficulty.Squire => 50, ConquestDifficulty.Warlord => 150, _ => 100 };
 
     public FactionDef Faction { get; }
-    /// <summary>The run's seed: each region's land is made from it, the same every time it is fought.</summary>
+    /// <summary>The run's seed: the realm is dealt from it, and each region's land made from it, the same every time it is fought.</summary>
     public ulong Seed { get; }
-    public int Banners { get; private set; } = StartBanners;
+    public ConquestDifficulty Difficulty { get; }
+    /// <summary>The banners it started with.</summary>
+    public int StartingBanners => BannersFor(Difficulty);
+    /// <summary>True if the realm was dealt (holders and twists), false for the realm as it was made.</summary>
+    public bool Dealt { get; private set; }
+    public int Banners { get; private set; }
     /// <summary>Battles fought, won or lost.</summary>
     public int Fought { get; private set; }
     public ConquestState State { get; private set; }
@@ -136,6 +242,26 @@ public sealed class ConquestRun
 
     public bool Taken(ConquestRegionDef region) => _taken.Contains(region.Index);
 
+    /// <summary>The twist this run dealt the region, or null (the starts, the final region, a realm not dealt).</summary>
+    public ConquestTwistDef? TwistOf(ConquestRegionDef region) => _twists[region.Index];
+
+    /// <summary>
+    /// The rivals who hold the region in this run: the region's own, with the faction this run dealt in each one's place,
+    /// at its level moved by the difficulty and the twist (Easy to Hard), with its leader.
+    /// </summary>
+    public IReadOnlyList<ConquestRivalDef> RivalsOf(ConquestRegionDef region)
+    {
+        var holders = _holders[region.Index];
+        int levels = LevelsFor(Difficulty) + (TwistOf(region)?.LevelUp ?? 0);
+        var list = new List<ConquestRivalDef>(region.Rivals.Count);
+        for (int k = 0; k < region.Rivals.Count; k++)
+        {
+            var rival = region.Rivals[k];
+            list.Add(rival.With(holders != null && k < holders.Length ? holders[k] : rival.Faction, levels));
+        }
+        return list;
+    }
+
     /// <summary>True if the region can be attacked now: not taken, a start or bordering one taken, no reward to pick first.</summary>
     public bool CanAttack(ConquestRegionDef region)
     {
@@ -147,7 +273,8 @@ public sealed class ConquestRun
     }
 
     /// <summary>The battle for the region, as the match is set up for it.</summary>
-    public ConquestBattle Battle(ConquestRegionDef region) => new(region, _boons.ToArray(), _guard.ToArray(), _taken.Count);
+    public ConquestBattle Battle(ConquestRegionDef region) =>
+        new(region, _boons.ToArray(), _guard.ToArray(), _taken.Count, TwistOf(region), RallyFor(Difficulty));
 
     /// <summary>The seed of the region's land: the same each time it is fought in this run.</summary>
     public ulong BattleSeed(ConquestRegionDef region)
@@ -160,8 +287,56 @@ public sealed class ConquestRun
     }
 
     /// <summary>
-    /// The battle for <paramref name="region"/> was won: it is taken, the survivors carry over as the honour guard, and
-    /// <see cref="Offered"/> boons are offered (none for the final region: the conquest is won).
+    /// Deals the realm from the seed: every rival's faction drawn from the playable factions but the conqueror's (no
+    /// region held twice by one people; a start keeps its own unless they are the conqueror's), and a twist for every region but the starts and the final one, none twice while
+    /// there are enough.
+    /// </summary>
+    private void Deal()
+    {
+        Dealt = true;
+        var rng = new DeterministicRandom(Seed ^ 0x5DEECE66DUL ^ ((ulong)(Faction.Index + 1) << 48));
+        var pool = new List<FactionDef>();
+        foreach (var f in _content.Factions)
+            if (!f.Preview && f != Faction) pool.Add(f);
+        Shuffle(pool, rng);
+        int next = 0;
+        foreach (var r in _content.Regions)
+        {
+            if (pool.Count == 0) break;
+            // A start keeps its own holders (the fair first fight it was made as), unless they are the conqueror's people.
+            if (r.Start && !r.Rivals.Any(v => v.Faction == Faction)) continue;
+            var dealt = new FactionDef[r.Rivals.Count];
+            for (int k = 0; k < dealt.Length; k++)
+            {
+                for (int tries = 0; tries < pool.Count; tries++)
+                {
+                    var f = pool[next++ % pool.Count];
+                    if (Array.IndexOf(dealt, f) < 0) { dealt[k] = f; break; }
+                }
+                dealt[k] ??= r.Rivals[k].Faction;
+            }
+            _holders[r.Index] = dealt;
+        }
+        var twists = new List<ConquestTwistDef>(_content.Twists);
+        Shuffle(twists, rng);
+        int t = 0;
+        foreach (var r in _content.Regions)
+            if (!r.Start && !r.Final && twists.Count > 0) _twists[r.Index] = twists[t++ % twists.Count];
+    }
+
+    private static void Shuffle<T>(List<T> list, DeterministicRandom rng)
+    {
+        for (int k = list.Count - 1; k > 0; k--)
+        {
+            int j = rng.Range(0, k + 1);
+            (list[k], list[j]) = (list[j], list[k]);
+        }
+    }
+
+    /// <summary>
+    /// The battle for <paramref name="region"/> was won: it is taken, the survivors carry over as the honour guard, its
+    /// twist's banners come back, and <see cref="Offered"/> boons (more with its twist) are offered (none for the final
+    /// region: the conquest is won).
     /// </summary>
     public void Win(ConquestRegionDef region, IReadOnlyList<CarriedUnit> survivors)
     {
@@ -176,7 +351,9 @@ public sealed class ConquestRun
             State = ConquestState.Won;
             return;
         }
-        MakeOffer();
+        var twist = TwistOf(region);
+        Banners = Math.Min(MostBanners, Banners + (twist?.Banners ?? 0));
+        MakeOffer(Offered + (twist?.MoreOffered ?? 0));
     }
 
     /// <summary>The battle for <paramref name="region"/> was lost: a banner is lost (the conquest too, with the last). The honour guard falls back alive.</summary>
@@ -199,14 +376,27 @@ public sealed class ConquestRun
         return true;
     }
 
-    private void MakeOffer()
+    /// <summary>The run for the chronicle of past conquests, once it is won or lost (null while under way).</summary>
+    public ConquestRecord? Record()
+    {
+        if (State == ConquestState.Marching) return null;
+        int heroes = 0, veterans = 0;
+        foreach (var g in _guard)
+        {
+            if (_content.TryGetUnit(g.Unit, out var def) && def.Hero) heroes++;
+            else veterans++;
+        }
+        return new ConquestRecord(Faction.Id, Difficulty, State == ConquestState.Won, _taken.Count, Fought, Banners, heroes, veterans, Seed);
+    }
+
+    private void MakeOffer(int count)
     {
         _offer.Clear();
         var pool = new List<BoonDef>();
         foreach (var b in _content.Boons)
             if (!(b.Once && _boons.Contains(b)) && !(b.Banners > 0 && Banners >= MostBanners)) pool.Add(b);
         var rng = new DeterministicRandom(Seed ^ ((ulong)Fought * 0xD1B54A32D192ED03UL) ^ ((ulong)_taken.Count << 40));
-        while (_offer.Count < Offered && pool.Count > 0)
+        while (_offer.Count < count && pool.Count > 0)
         {
             int k = rng.Range(0, pool.Count);
             _offer.Add(pool[k]);
@@ -225,9 +415,10 @@ public sealed class ConquestRun
             foreach (var i in items) l.Add(id(i));
             return string.Join(",", l);
         }
-        sb.Append("conquest 1\n");
+        sb.Append("conquest 2\n");
         sb.Append("faction ").Append(Faction.Id).Append('\n');
         sb.Append("seed ").Append(Seed.ToString(ci)).Append('\n');
+        sb.Append("difficulty ").Append(Difficulty.ToString().ToLowerInvariant()).Append('\n');
         sb.Append("banners ").Append(Banners.ToString(ci)).Append('\n');
         sb.Append("fought ").Append(Fought.ToString(ci)).Append('\n');
         sb.Append("state ").Append(State.ToString().ToLowerInvariant()).Append('\n');
@@ -236,10 +427,27 @@ public sealed class ConquestRun
         sb.Append("boons ").Append(Ids(_boons, b => b.Id)).Append('\n');
         sb.Append("offer ").Append(Ids(_offer, b => b.Id)).Append('\n');
         sb.Append("guard ").Append(Ids(_guard, g => g.Encode())).Append('\n');
+        if (Dealt)
+        {
+            // The realm as dealt: REGION=FACTION+FACTION, and REGION=TWIST.
+            var holders = new List<string>();
+            var twists = new List<string>();
+            foreach (var r in _content.Regions)
+            {
+                if (_holders[r.Index] is { } h) holders.Add(r.Id + "=" + Ids(h, f => f.Id).Replace(',', '+'));
+                if (_twists[r.Index] is { } t) twists.Add(r.Id + "=" + t.Id);
+            }
+            sb.Append("holders ").Append(string.Join(",", holders)).Append('\n');
+            sb.Append("twists ").Append(string.Join(",", twists)).Append('\n');
+        }
         return sb.ToString();
     }
 
-    /// <summary>A conquest <see cref="Save"/> wrote, or null if it is not one (or its faction is gone). Regions, boons and units this game no longer has are left out.</summary>
+    /// <summary>
+    /// A conquest <see cref="Save"/> wrote, or null if it is not one (or its faction is gone). Regions, boons, twists,
+    /// factions and units this game no longer has are left out. A conquest saved before the realm was dealt (version 1)
+    /// goes on as it began: the regions' own rivals, no twists, the Captain's difficulty.
+    /// </summary>
     public static ConquestRun? Load(ContentDb content, string text)
     {
         var fields = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -251,12 +459,13 @@ public sealed class ConquestRun
             else fields[line[..sp]] = line[(sp + 1)..];
         }
         var ci = CultureInfo.InvariantCulture;
-        if (!fields.TryGetValue("conquest", out var version) || version != "1") return null;
+        if (!fields.TryGetValue("conquest", out var version) || version is not ("1" or "2")) return null;
         if (!fields.TryGetValue("faction", out var fid) || !content.TryGetFaction(fid, out var faction)) return null;
         if (!fields.TryGetValue("seed", out var seedText) || !ulong.TryParse(seedText, NumberStyles.Integer, ci, out ulong seed)) return null;
-        var run = new ConquestRun(content, faction, seed);
+        var difficulty = fields.TryGetValue("difficulty", out var dt) && Enum.TryParse<ConquestDifficulty>(dt, true, out var d) ? d : ConquestDifficulty.Captain;
+        var run = new ConquestRun(content, faction, seed, difficulty);
         int Num(string key, int fallback) => fields.TryGetValue(key, out var v) && int.TryParse(v, NumberStyles.Integer, ci, out int n) ? n : fallback;
-        run.Banners = Math.Clamp(Num("banners", StartBanners), 0, MostBanners);
+        run.Banners = Math.Clamp(Num("banners", run.StartingBanners), 0, MostBanners);
         run.Fought = Math.Max(0, Num("fought", 0));
         IEnumerable<string> List(string key) => fields.TryGetValue(key, out var v) ? v.Split(',', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
         foreach (var id in List("taken"))
@@ -267,6 +476,24 @@ public sealed class ConquestRun
             if (content.Boon(id) is { } b && !run._offer.Contains(b)) run._offer.Add(b);
         foreach (var g in List("guard"))
             if (CarriedUnit.Parse(content, g) is { } c) run._guard.Add(c);
+        if (fields.ContainsKey("holders") || fields.ContainsKey("twists"))
+        {
+            run.Dealt = true;
+            foreach (var pair in List("holders"))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length != 2 || content.Region(kv[0]) is not { } r) continue;
+                var dealt = new List<FactionDef>();
+                foreach (var f in kv[1].Split('+', StringSplitOptions.RemoveEmptyEntries))
+                    if (content.TryGetFaction(f, out var fd)) dealt.Add(fd);
+                if (dealt.Count == r.Rivals.Count) run._holders[r.Index] = dealt.ToArray();
+            }
+            foreach (var pair in List("twists"))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length == 2 && content.Region(kv[0]) is { } r && content.Twist(kv[1]) is { } t) run._twists[r.Index] = t;
+            }
+        }
         if (fields.TryGetValue("last", out var last))
         {
             var p = last.Split(' ');

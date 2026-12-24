@@ -4,7 +4,9 @@
 // region, the same each time it is fought), with its twist: "fog", "dayNight", "awakening", "worldEvents", "dominion"
 // (holding most of the ancient sites wins), and "rivalGoods" the rivals start with besides. A "start" region can be
 // attacked first; any other once a region it "links" to (either way) is taken. Taking the "final" one wins the conquest.
-// "x" and "y" place it on the map, in percent; "twist" says in a few words what is different there.
+// "x" and "y" place it on the map, in percent; "twist" says in a few words what is different there. A new conquest deals
+// the rivals' factions afresh (the conqueror's own left out; their levels and leaders stay the region's) and a twist from
+// data/twists.json to every region but the starts and the final one, so the descriptions name leaders, not peoples.
 [
   {
     "id": "border_marches", "name": "The Border Marches", "x": 13, "y": 54, "start": true,
@@ -15,7 +17,7 @@
   },
   {
     "id": "mistfen", "name": "Mistfen", "x": 33, "y": 79,
-    "description": "A drowned country of reeds and pools where the brood waits under the water. You will not see them coming, and the nights are long.",
+    "description": "A drowned country of reeds and pools, where Sel Varrow's people wait unseen. You will not see them coming, and the nights are long.",
     "twist": "Fog of war, day and night",
     "fog": true, "dayNight": true,
     "links": ["border_marches", "old_crown", "heartscar_hollow"],
@@ -31,7 +33,7 @@
   },
   {
     "id": "old_crown", "name": "The Old Crown Lands", "x": 53, "y": 52,
-    "description": "The heart of the fallen kingdom, strewn with its ruins. Whoever holds the ancient sites holds the land; the elves mean it to be them.",
+    "description": "The heart of the fallen kingdom, strewn with its ruins. Whoever holds the ancient sites holds the land, and Ilsabet Thorne means to hold them first.",
     "twist": "Hold the ancient sites to win",
     "dominion": true, "worldEvents": true,
     "links": ["mistfen", "ironcrag", "ashen_throne"],
@@ -39,7 +41,7 @@
   },
   {
     "id": "heartscar_hollow", "name": "Heartscar Hollow", "x": 60, "y": 84,
-    "description": "Something old beats under this valley, and the hive has dug down to it. Fight fast, before the dark power wakes.",
+    "description": "Something old beats under this valley, and Old Maudrin's diggers have gone down to it. Fight fast, before the dark power wakes.",
     "twist": "The Awakening: the dark power stirs",
     "awakening": true, "dayNight": true,
     "links": ["mistfen", "ashen_throne"],
