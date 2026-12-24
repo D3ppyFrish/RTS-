@@ -614,6 +614,8 @@ public sealed partial class CombatSystem
                 }
                 return true;
             }
+            // Chasing it and it got away (out of its leash): it lets that one be (see UnitStore.Spurned).
+            if (t >= 0 && u.Order[i] == UnitOrder.Chase && order != CombatOrder.Attack) u.Spurned[i] = u.Target[i];
             t = -1;
             u.Target[i] = 0;
             u.LosBlocked[i] = false;
@@ -726,6 +728,8 @@ public sealed partial class CombatSystem
                     if (Fix64.Abs(dx) > s || Fix64.Abs(dz) > s) continue;
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
+                    // Not the one it last gave up chasing: it answers that one only if it hits it (UnitStore.Spurned).
+                    if (u.Id[j] == u.Spurned[i]) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
@@ -1074,6 +1078,7 @@ public sealed partial class CombatSystem
     private void GiveUp(int i)
     {
         var u = U;
+        if (u.Target[i] != 0) u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
         u.Target[i] = u.TargetBuilding[i] = u.BreachFor[i] = 0;
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;

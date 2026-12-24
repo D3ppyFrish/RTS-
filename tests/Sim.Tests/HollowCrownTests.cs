@@ -320,6 +320,44 @@ public class HollowCrownTests
     }
 
     [Fact]
+    public void The_hollow_kings_host_marches_past_a_beast_up_a_cliff_it_cannot_reach_on_to_the_vault()
+    {
+        // Seen in a playtest on seed 42: below a cliff a werewolf stood on, the King turned to chase it (the way up led
+        // off east), let it go as he got too far, turned back for the vault, saw it again, and so on for twenty minutes
+        // while his host was picked off. Having let it go, he leaves it be.
+        var sim = Real("the_sealed_deep", 42);
+        sim.Step();
+        var c = sim.Campaign;
+        var vault = c.Vault!;
+        int given = sim.Mission!.Units.Sum(g => g.Count);
+        var host = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(given).ToArray();
+        var home = Own(sim, 0, IsSoldier).Where(id => !host.Contains(id)).ToArray();
+        bool reached = false;
+        Play(sim, 420, () =>
+        {
+            Defend(sim, home);
+            if (sim.Tick % (12 * Tps) != 0) return;
+            var alive = host.Where(sim.Units.Exists).ToArray();
+            if (sim.Ruins.Guarded(vault)) sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, vault.X, vault.Z, vault.Y + 1));
+            else sim.Schedule(sim.Tick, new SearchRuinCommand(0, alive, vault.Index));
+        }, until: () => c.Stage == 1 || (reached |= sim.Units.IndexOf(c.Hero) is var k && k >= 0
+            && Math.Abs(sim.Units.X[k].FloorToInt() - vault.X) + Math.Abs(sim.Units.Z[k].FloorToInt() - vault.Z) < 16));
+        Assert.True(reached || c.Stage == 1, $"the King is at {sim.Units.X[sim.Units.IndexOf(c.Hero)].FloorToInt()},{sim.Units.Z[sim.Units.IndexOf(c.Hero)].FloorToInt()}, the vault at {vault.X},{vault.Z}");
+    }
+
+    [Fact]
+    public void A_journey_the_hero_must_come_home_from_has_no_warlord_camped_on_the_map()
+    {
+        // The Sealed Deep on seed 1234 put the warlord's camp on the road to the vault; the King's host walked into his
+        // warband and fell. A mission about the warlord, or one whose hero may fall, keeps him.
+        foreach (var (mission, warlord) in new[] { ("the_sealed_deep", false), ("the_grave_shroud", false), ("red_moon_over_the_free_towns", true), ("the_warlords_due", true) })
+        {
+            var sim = Real(mission);
+            Assert.Equal(warlord, sim.Monsters.Lairs.Any(l => l.Monster.Lair!.Warlord != null));
+        }
+    }
+
+    [Fact]
     public void A_vault_stage_shows_the_nearest_vault_and_is_done_once_it_is_searched()
     {
         var sim = Real("the_sealed_deep");

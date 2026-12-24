@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Rts.Sim.Economy;
 
 namespace Rts.Sim.Units;
@@ -63,12 +64,13 @@ public sealed partial class MonsterSystem
     /// <summary>
     /// Match setup, after the necromancers: the warlords' camps (<see cref="LairDef.Warlord"/>), each monster's
     /// <see cref="LairDef.Count"/> of them on the map whatever its size (none on a map too small for any of its biome's lairs),
-    /// spread as <see cref="PlaceWild()"/> spreads the rest. The warlord rises at the camp's first step (as the barrows' dead,
+    /// spread as <see cref="PlaceWild()"/> spreads the rest (none on a hero's journey, see <see cref="HerosJourney"/>). The warlord rises at the camp's first step (as the barrows' dead,
     /// see <see cref="Lair.Unrisen"/>), so every unit placed with the map keeps its number. Returns the camps placed.
     /// </summary>
     public List<Lair> PlaceWarlords()
     {
         var placed = new List<Lair>();
+        if (HerosJourney()) return placed;
         var monsters = _sim.Content.WildMonsters;
         long area = (long)World.SizeX * World.SizeZ;
         for (int k = 0; k < monsters.Count; k++)
@@ -92,6 +94,14 @@ public sealed partial class MonsterSystem
         }
         return placed;
     }
+
+    /// <summary>
+    /// True for a story mission whose hero must walk out with a small warband and come home alive
+    /// (<see cref="Content.MissionDef.KeepHero"/>) and that is not about the warlord: the map has no warlord's camp then, so
+    /// the march to a chapel or a vault does not run blind into his whole warband, which no such warband can beat.
+    /// </summary>
+    private bool HerosJourney() => _sim.Mission is { KeepHero: true } m
+        && !m.Stages.Any(st => st.Goal is Content.MissionGoal.RazeCamp or Content.MissionGoal.SlayWarlord);
 
     /// <summary>The warlord is in the world: he bears his relic, is one of the chiefs, and half his first warband stands by him.</summary>
     private void StartWarlord(Lair lair, WarlordDef war)

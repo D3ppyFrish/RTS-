@@ -289,7 +289,7 @@
           { "by": "Morvaine the Unburied", "text": "Remember: out here nothing mends your bones but the gravecallers, and they spend a soul for each mending. Bring them home whole.", "at": 45 }
         ],
         "forces": [
-          { "units": { "risen_dead": 6 }, "along": 55, "trigger": 14, "target": "hero", "text": "Hask's dead stagger up out of the reeds",
+          { "units": { "risen_dead": 8 }, "along": 55, "trigger": 14, "target": "hero", "text": "Hask's dead stagger up out of the reeds",
             "lines": [ { "by": "Hask Greyhand", "text": "Ohh, a king! A real crowned skull, walking my fen. You'll make a lovely lamp-post when I'm done with you." } ] }
         ]
       },
@@ -302,7 +302,7 @@
           { "by": "Aurek, the Hollow King", "text": "Kill him. Then I take the shroud myself: no common bone may wear a king's grave-clothes.", "at": 6 }
         ],
         "forces": [
-          { "units": { "necromancer": 1, "risen_dead": 6, "barrow_wight": 2 }, "bearing": "south-west", "distance": 128, "delay": 3, "target": "hero", "text": "Hask Greyhand comes out of the chapel with his dead" }
+          { "units": { "necromancer": 1, "risen_dead": 10, "barrow_wight": 3 }, "bearing": "south-west", "distance": 128, "delay": 3, "target": "hero", "text": "Hask Greyhand comes out of the chapel with his dead" }
         ]
       },
       {
@@ -311,10 +311,10 @@
         "reward": { "iron": 60, "gold": 60 },
         "lines": [
           { "by": "Morvaine the Unburied", "text": "The shroud is yours again, Majesty. Stand still and it hides you and those beside you, until you strike. Come home." },
-          { "by": "Sexton Pell", "text": "Mistress! Riders on the north road with torches and the queen's colours. They're hunting for whatever rang that bell.", "at": 20 }
+          { "by": "Sexton Pell", "text": "Mistress! Riders on the north road with torches and the queen's colours. They're hunting for whatever rang that bell.", "at": 4 }
         ],
         "forces": [
-          { "units": { "bandit": 8 }, "bearing": "north", "distance": 60, "delay": 25, "target": "hero", "text": "Bounty-riders hunt the Hollow King on the road home" }
+          { "units": { "bandit": 8 }, "bearing": "north", "distance": 60, "delay": 6, "target": "hero", "text": "Bounty-riders hunt the Hollow King on the road home" }
         ]
       }
     ],
