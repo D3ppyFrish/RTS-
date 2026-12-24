@@ -280,6 +280,7 @@ public partial class StartScreen : CanvasLayer
         column.AddChild(_factionGrid);
         foreach (var faction in content.Factions)
         {
+            if (faction.Preview) continue; // still being made (the Gravebound): offered once it is (see FactionDef.Preview)
             var card = FactionCard(faction, out var b);
             _factionGrid.AddChild(card);
             _factionCards.Add(card);
@@ -653,7 +654,7 @@ public partial class StartScreen : CanvasLayer
     /// </summary>
     private void Relayout()
     {
-        int count = Math.Max(1, _content.Factions.Count);
+        int count = Math.Max(1, _factionCards.Count);
         int columns = count <= 4 ? count : (count + 1) / 2;
         // The panel's own margins (28 a side) and a little room round it.
         int window = (int)GetViewport().GetVisibleRect().Size.X - 2 * 28 - 2 * 16;
@@ -1010,6 +1011,8 @@ public partial class StartScreen : CanvasLayer
         faction.AddThemeFontSizeOverride("font_size", 16);
         for (int f = 0; f < _content.Factions.Count; f++)
         {
+            // A faction still being made is not offered. Those come last in the data, so each item's index stays its faction's.
+            if (_content.Factions[f].Preview) continue;
             faction.AddItem(_content.Factions[f].Name, f);
             faction.SetItemTooltip(f, $"Rival {k + 1} plays the {_content.Factions[f].Name}" + (_content.Factions[f] == _mine ? ", as you do" : ""));
         }

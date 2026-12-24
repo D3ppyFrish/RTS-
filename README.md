@@ -198,6 +198,9 @@ replay made with different data says so instead of drifting apart.
   `"assassin"` in `data/units.json`, and the same `ambush` tech effect for a first blow out of hiding; see
   [Clan Kage](docs/rules.md#clan-kage)) and the Fey (units paid in mana too, `"mana"` in `data/units.json`, and a
   shrine channelling from the trees round it, `"nature"` in `data/buildings.json`; see [The Fey](docs/rules.md#the-fey)).
+  The Gravebound, an undead host still being made (`"preview": true` in `data/factions.json` keeps them off the start
+  screen), pay their soldiers in souls, their mana, harvested from every death near them (`"souls"` in
+  `data/factions.json`; see [The Gravebound](docs/rules.md#the-gravebound)).
   Player 0 plays the first
   faction, player 1 the second, and so on; picking a faction on the start screen picks the player who
   has it.

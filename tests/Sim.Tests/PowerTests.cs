@@ -57,6 +57,7 @@ public class PowerTests
         var kinds = new List<PowerKind>();
         foreach (var f in content.Factions)
         {
+            if (f.Preview && f.Power == null) continue; // a faction still being made may not have its power yet
             Assert.NotNull(f.Power);
             Assert.False(string.IsNullOrEmpty(f.Power!.Name));
             Assert.False(string.IsNullOrEmpty(f.Power.Description));

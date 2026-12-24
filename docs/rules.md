@@ -3869,6 +3869,53 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
 
+## The Gravebound
+
+The Gravebound are the ninth faction, an undead host that grows by the deaths round it instead of by feeding its towns
+(`GraveboundTests`; `Economy/EconomySystem.Souls.cs`). **Still being made** (`"preview": true` in `data/factions.json`,
+`FactionDef.Preview`): the start screen, its rival lists and the conquest do not offer them yet, but a match set up with
+them (the match runner's `--factions`, a saved match) plays them as any other. A faction still being made comes last in
+the data, so the factions before it keep their places. They are not the wild's dead (the barrows' wights, the
+necromancers' risen): those raise themselves from graves and blood; the Gravebound are a player's side with a town, and
+harvest souls.
+
+- **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **skeletons** instead of spearmen,
+  **bone archers** instead of archers, **grave riders** instead of riders and **gravecallers** instead of mages and
+  healers. Workers and sappers are everyone's: living thralls, paid in food as anyone's. They start with as many units
+  as anyone, their own in place of those they replace.
+  - The **skeleton** (line infantry, 70 hit points, speed 4, 8 slashing damage a second, a rusted shield that stops 15%
+    of blows from in front) costs 15 wood and 10 souls, trained in 12 seconds.
+  - The **bone archer** (ranged, 45 hit points, 6 piercing damage every 1.2 seconds at 9 blocks, as far as an archer)
+    costs 25 wood and 10 souls; needs Archery.
+  - The **grave rider** (cavalry, 110 hit points, speed 7.5, 12 piercing damage a second) costs 20 wood, 5 iron and 25
+    souls; needs Horse breeding.
+  - The **gravecaller** (caster, 45 hit points, 10 crushing damage every 2 seconds at 8 blocks, splashing 1.5 blocks)
+    can open a Chasm (see Terrain magic). 20 stone and 25 souls; needs Basic magic.
+- **Souls** (`"souls"` in `data/factions.json`, `FactionDef.Souls`, `EconomySystem.HarvestSouls`): the Gravebound's mana is
+  souls, the same pool, shown and spent as mana (`UnitDef.Mana`): their soldiers are paid in souls and a little wood,
+  stone or iron, never in food. Souls come
+  - from **every death near them**: each unit with life in it (one that bleeds: not one of the dead, a machine, a ship or
+    a golem; an illusion fades and gives none) that dies in a fight within 10 columns of one of their living units or
+    finished buildings gives them 3 souls, a hero 15, whoever killed it and whoever it served: a rival's, the wild's,
+    their own living workers. Two rivals fighting next to a skeleton feed the Gravebound. Each Gravebound player in reach
+    takes the soul;
+  - from **their town halls**: each finished one gives 1 soul every 5 seconds, the old graves under it, so a host that has
+    not fought yet can still raise a few;
+  - from a **shrine**, whose keeper channels crystal into mana as anyone's does.
+  They start with as much as anyone (50).
+- **The dead** (`"undead"` on a unit, `UnitDef.Undead`; `"bleeds": false`):
+  - they **never break and run**, however much heart they lose (`CombatSystem`, the rout check);
+  - they **do not bleed**, so they leave no blood and cannot bleed to death;
+  - **no healer mends them** (`StepHeals` passes them by for the living), and **they do not mend in the field**: out of
+    the fight they get their hit points back only at home (within reach of one of their town halls, houses or field
+    hospitals, at the home rate; `CombatSystem.GraveRest`). A Gravebound army far from home wears down and has to be
+    replaced with fresh dead or brought home.
+- **Their weakness**, then: no healing away from home, and soldiers that cost souls, which come from fighting. A rival who
+  turtles behind walls and keeps its dead away from them starves them of souls; one who meets them in open battle feeds
+  them.
+- Everyone's buildings, techs and the rest; their own buildings, techs, hero and power come later.
+- The numbers are first guesses, to be balanced against the others.
+
 ## Dropped relics and the Dusk Staff
 
 Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the block where it fell
