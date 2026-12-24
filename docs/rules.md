@@ -1820,19 +1820,33 @@ give, right after automation each tick, so a replay gives the same orders again.
   weighs, nearest first and one army to a building; a raid that falls back outmatched leaves that building alone for
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
   it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
-  reach of its towers and the defenders that turn out round it; 110 columns short, never past our own town, while
-  they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's door),
+  reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
+  town, whatever the approach, while they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's
+  door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
   and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
   place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
   still on the road) they strike together as one host (see "Fighting as one"). The attack fails when half its armies fall back
-  outmatched or it is down to 40% of the weight it struck with: every army is pulled back to gather again, the
-  defence that beat it is remembered, and the approach changes, from another side a quarter turn round the town,
-  then wearing the town down first (raiding its outlying buildings within 64 columns until twice its defence), and
-  so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
+  outmatched or it is down to 40% of the weight it struck with: the armies fall back 110 columns short of the town on
+  the way home, clear of known dangers (those regrouping on their own do so and come there after), and recover there
+  for at least 45 seconds and until none is still regrouping or healing (3 minutes at most). The defence that beat it
+  is remembered, and the approach changes: from another side a quarter turn round the town (the other way if that
+  side's gathering place is in danger), then wearing the town down first (raiding its outlying buildings within 64
+  columns until twice its defence), and so on in turn. Reinforcements put under the general mid-attack join the host. With nothing of the enemy's left
   there the town is taken and the general goes back to defending. It says what it does and why (`Says`), and an
   attack, a pull back, help sent home, a force driven off, a raid beaten off or a town taken comes as an alert
   (`GameEventKind.GeneralNews`). Any order of the player's to one of its armies (a goal, a charge or a retreat,
-  joining or leaving a host) wins: that army leaves the general's command until it is put back.
+  joining or leaving a host) wins: that army leaves the general's command until it is put back. With no armies left
+  under it, it says so.
+- **Safe marches** (`ArmySystem.Route.cs`, `SafeMarchTests`): an army marching 40 columns or more plans its way round
+  the dangers its player knows of (`Perils`): monster lairs and camps it has seen that are not cleared (the warlord's
+  camp among them), out to how far their pack chases and roams plus 10 columns, and enemy town halls it has seen, out
+  to 40 columns. When the straight way passes within one, and neither end is inside it (an army clearing a lair, or
+  attacking a town, still goes there), it marches first to a waypoint beside it (`Army.ViaX`, `ViaZ`): to the side
+  the way already leans, 1 to 2.5 times the danger's reach out from its middle, on dry ground, with both legs and the
+  waypoint clear of every danger (or crossing just one other, when nothing better is found). From there it plans the
+  next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
+  falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
+  to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
 
 Armies are part of the game state. The Army rows of the selection panel (F8, issue #344) form armies and give
 goals, setups and calls; see [Playing](playing.md). All the numbers
