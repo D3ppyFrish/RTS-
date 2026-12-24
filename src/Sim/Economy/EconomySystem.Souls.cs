@@ -53,6 +53,7 @@ public sealed partial class EconomySystem
             int n = def.Hero ? rules.Hero : rules.PerDeath;
             if (n <= 0) continue;
             Player(p).Mana += n;
+            Player(p).SoulsGathered += n;
             SoulsHarvested += n;
             SoulsReaped++;
         }
@@ -81,6 +82,7 @@ public sealed partial class EconomySystem
             if (b.Def.Kind != BuildingKind.TownHall || !b.Active || SoulsOf(b.Owner) is not { Hall: > 0 } rules) continue;
             if (_sim.Tick % rules.HallTicks != 0) continue;
             Player(b.Owner).Mana += rules.Hall;
+            Player(b.Owner).SoulsGathered += rules.Hall;
         }
     }
 }

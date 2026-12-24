@@ -6050,8 +6050,36 @@ played with Survival, and is not offered for network matches.
   razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
   in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
   a Normal computer rival).
-- Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
-  it is won. Missions earn no achievements.
+- **Campaigns** (`"campaign"` on each mission, its first's `"campaignStory"` saying what it is about; `MissionDef.Campaign`,
+  `Previous`, `Next`, `Part`): missions of one campaign are played in the order written. The Campaign list has a tab for
+  each.
+- **More goals** (`HollowCrownTests`): **souls**, a count of souls gathered during the stage (from the dying and the town
+  halls, spent or not: `PlayerEconomy.SoulsGathered`); **army** with a `"unit"`, only units of that type count (one lich);
+  **relic**, the hero bears the relic named (a `"bearing"` and `"distance"` say where its keeper is, for the stage's
+  place); **vault**, the sealed vault nearest the start searched by the player, made known to them as the stage starts
+  (the alert and the panel's Look show it with the height slice cut over it; no vault on the map, nothing to do);
+  **cities**, a count of city-states' towns held at once (every town if the map has fewer). Forces may lie in wait
+  `"along"` the way to any stage's place (reach, relic, vault).
+- **Story said as it goes**: a stage's line with `"at"` is said that many seconds in, and a force's `"lines"` as it comes
+  (each with an alert, `GameEventKind.MissionLine`: line 1000 × (force + 1) + its line for a force's,
+  `CampaignSystem.LineOf`); the panel shows the last four said (`CampaignSystem.Story`).
+- **Given at the start** besides units and goods: `"techs"`, known with every tech they need first; and `"event"`, a
+  world event (`data/events.json`) announced `"at"` seconds in, though world events are otherwise off in a mission.
+- **The Hollow Crown** (Gravebound): under the barrows the bell tolls and the dead wake to crown the Hollow King, whom
+  the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
+  and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
+  from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
+  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
+  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
+  behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
+  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
+  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
+  ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
+  one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
 
 ## Start screen, match end and replays
