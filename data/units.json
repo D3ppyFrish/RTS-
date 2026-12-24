@@ -695,6 +695,16 @@
     "speed": 2.5, "hp": 200, "model": "treant", "damage": 14, "attackTime": 1.5, "range": 1.75, "sight": 8,
     "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 2, "legs": 2 }, "rooted": 3, "fallsAsTree": true,
     "cost": { "food": 40, "wood": 90 }, "trainTime": 25, "trainedAt": "barracks", "requires": "elf_treants", "start": false },
+  // The wildwood queen (a hero, one of a kind, after Wake the wood): the glade folk's queen and their best bow. The wood
+  // answers her ("greening"): while she stands still, every "every" seconds a full-grown tree springs up on the nearest
+  // tree square with room within "radius" columns of her, until "most" trees stand that near; so her people fight in a
+  // wood wherever she stops, with their Forest veil, Woodland stride, Barkskin and Heartwood. Calls the volleys too.
+  { "id": "wildwood_queen", "name": "Wildwood queen", "faction": "elves", "role": "ranged",
+    "description": "A hero, one of a kind: the glade folk's queen, crowned in antler and living leaf, with a great bow of heartwood. The wood answers her: while she stands still a tree springs up near her every 4 seconds, until 8 stand round her, so her people fight in a wood wherever she stops. Your archers near her hit a quarter harder, and your side holds its nerve. Shoots 13 blocks, and never runs. Needs Wake the wood.",
+    "speed": 5, "hp": 150, "model": "wildwood_queen", "damage": 9, "attackTime": 1.2, "range": 13, "sight": 14,
+    "attack": "pierce", "armor": { "head": 1, "torso": 2 },
+    "hero": true, "rally": 10, "steady": 30, "volley": 25, "greening": { "every": 4, "radius": 8, "most": 8 },
+    "cost": { "food": 120, "wood": 30, "stone": 20 }, "trainTime": 30, "trainedAt": "barracks", "requires": "elf_treants", "start": false },
 
   // The Dwarves' own (see "replaces" in factions.json): short, stout and iron-clad, with no horses. Their hammerers in
   // place of spearmen and riders, crossbowmen in place of archers and runesmiths in place of mages all see in the dark.

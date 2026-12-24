@@ -291,6 +291,11 @@ public sealed class UnitDef
     /// it (see <c>CombatSystem.MireOf</c>).
     /// </summary>
     public int Mire { get; init; }
+    /// <summary>
+    /// The wood answers it (<c>"greening"</c>, the Elves' Wildwood queen; see <c>CombatSystem.Greening.cs</c>): while it
+    /// stands still, trees spring up round it. Null for every other unit.
+    /// </summary>
+    public GreeningDef? Greening { get; init; }
 
     /// <summary>
     /// A war drummer (<c>"drums"</c> in the data; the Orcs'): its own side's broken units within its
@@ -547,6 +552,20 @@ public sealed class WebDef
     public Fix64 Range { get; init; }
     /// <summary>Ticks between two webs spat (<c>"every"</c> in the data, seconds).</summary>
     public int EveryTicks { get; init; }
+}
+
+/// <summary>
+/// Trees springing up round a unit that stands still (see <see cref="UnitDef.Greening"/>): every <see cref="EveryTicks"/>
+/// one grows on the nearest tree square with room within <see cref="Radius"/> columns, until <see cref="Most"/> stand that near.
+/// </summary>
+public sealed class GreeningDef
+{
+    /// <summary>Ticks between two trees (<c>"every"</c> in the data, seconds).</summary>
+    public int EveryTicks { get; init; } = 4 * Simulation.TicksPerSecond;
+    /// <summary>Columns from the unit within which a tree may spring up, and within which they are counted.</summary>
+    public int Radius { get; init; } = 8;
+    /// <summary>Trees standing within <see cref="Radius"/> at which no more spring up.</summary>
+    public int Most { get; init; } = 8;
 }
 
 /// <summary>A bewitching blow (<c>"bewitch"</c> on a unit): the struck unit's blows deal less for a while.</summary>

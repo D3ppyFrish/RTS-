@@ -110,6 +110,9 @@ public static partial class Sculpted
         ["glade_warden"] = Low("glade_warden"),
         ["elf_archer"] = Low("elf_archer"),
         ["druid"] = Low("druid"),
+        // The wildwood queen (scripts/restyle/wildwood_queen.py, no Meshy model): the elf archer an eighth bigger, repainted
+        // emerald and gold, crowned with antlers.
+        ["wildwood_queen"] = Low("wildwood_queen"),
         ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
         // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
         ["reptilians/worker"] = Low("reptilians_worker"),

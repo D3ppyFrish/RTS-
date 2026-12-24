@@ -299,6 +299,7 @@ public static class Codex
             if (u.Hasten > 0) t.Add($"Your workers {near} work {u.Hasten}% faster");
             if (u.Mire > 0) t.Add($"Your brood {near} regenerate {u.Mire}% faster, as if in the water");
         }
+        if (u.Greening is { } green) t.Add($"The wood answers it: while it stands still a tree springs up within {green.Radius} blocks every {green.EveryTicks / Simulation.TicksPerSecond} seconds, until {green.Most} stand there");
         if (u.Drums != null) t.Add($"Beats the charge: your units in earshot walk {u.Drums.Speed}% faster");
         if (u.Assassin > 0) t.Add($"An assassin: deals workers, casters and heroes {u.Assassin}% damage");
         if (u.Camouflage) t.Add("Hidden while it stands still");

@@ -2085,6 +2085,8 @@ public partial class Hud : CanvasLayer
             lines.Add($"Drives the work: your workers within {Number(form.Rally)} blocks gather, build and farm {form.Hasten}% faster");
         if (form.Rally > Fix64.Zero && form.Mire > 0 && (form.Rally != from.Rally || form.Mire != from.Mire))
             lines.Add($"Carries the mire: your brood within {Number(form.Rally)} blocks regenerate {form.Mire}% faster, as if in the water");
+        if (form.Greening is { } green && from.Greening == null)
+            lines.Add($"The wood answers it: while it stands still a tree springs up within {green.Radius} blocks every {green.EveryTicks / Simulation.TicksPerSecond} seconds, until {green.Most} stand there");
         var spells = new List<string>();
         if (form.EarthWall && !from.EarthWall) spells.Add("Earth Wall");
         if (form.IceBridge && !from.IceBridge) spells.Add("Ice Bridge");
@@ -5520,6 +5522,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (!_sim.Combat.InWater(i) && _sim.Combat.MireOf(i) > 0 && !_sim.Combat.Chilled(i)) heals += " (in the swamp king's mire)"; // healing as if in the water
+            if (_sim.Combat.Greening(i)) heals += " (the wood answers her: trees spring up round her)"; // the Elves' Wildwood queen standing still
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows
