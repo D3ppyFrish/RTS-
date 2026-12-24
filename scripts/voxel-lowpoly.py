@@ -236,6 +236,7 @@ def preview(path, models):
 # The models made this way and what each needs: the colours that glow (as Sculpted.cs lights them), boxes of the voxel
 # copy that glow (x0, y0, z0, x1, y1, z1 inclusive, as the rig's glows), how many triangles, how far to smooth.
 GOBLIN_EYE = 'ffdc28'
+SOUL = 'a65cff,e2c4ff'
 MODELS = {
     'pirate': {}, 'goblin_cutthroat': {'glow': GOBLIN_EYE}, 'goblin_slinger': {'glow': GOBLIN_EYE},
     'goblin_bomber': {'glow': GOBLIN_EYE + ',ff821e,ffdc5a'},
@@ -252,6 +253,9 @@ MODELS = {
     'dragon': {'glow': 'ffc436,ff701c', 'tris': 5000, 'smooth': 0.9},
     'glider': {'smooth': 0.7},
     'skyreaver': {'glow': 'ff3c1e', 'smooth': 0.7},
+    # The Gravebound, sculpted in voxels by scripts/restyle/gravebound.py: soul-fire eyes, gems and crystal, the lantern.
+    'skeleton': {'glow': SOUL}, 'bone_archer': {'glow': SOUL}, 'grave_rider': {'glow': SOUL, 'tris': 4500},
+    'gravecaller': {'glow': SOUL + ',78ff96'}, 'lich': {'glow': SOUL, 'tris': 4500},
     'stone_giant': {'boxes': [(79, 182, 47, 82, 186, 50, 'ffb340'), (86, 182, 47, 89, 186, 50, 'ffb340')], 'tris': 4500, 'smooth': 0.9, 'k': 14, 'spread': 4},
 }
 
