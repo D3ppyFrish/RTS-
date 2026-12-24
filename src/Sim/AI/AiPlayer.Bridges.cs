@@ -42,7 +42,7 @@ public sealed partial class AiPlayer
     private int _bridgeIdle; // looks in a row that found no bridge worth laying for the way to _bridgeGoal
     private (int X, int Z) _bridgeGoal = (-1, -1);
     private (int AX, int AZ, int BX, int BZ)? _bridge;
-    private readonly StepMap _bridgeFromHall = new(), _bridgeFromGoal = new();
+    private readonly StepMap _bridgeFromHall = new(), _bridgeFromGoal = new(), _bridgeLand = new();
     private readonly List<BridgeSpan> _bridgeSpans = new();
 
     /// <summary>The ends of the bridge it laid (or is laying) for the way to the enemy, if any.</summary>
@@ -188,15 +188,14 @@ public sealed partial class AiPlayer
         if (ends.Count == 0) return null;
 
         // From the town hall, only as far as it looks for a near bank (and on to the goal, for the way by land).
-        var fromHall = Steps(sim, new List<int> { start }, _bridgeFromHall, BridgeSearch, ends, _nearBanks);
-        int land = int.MaxValue;
-        foreach (int n in ends)
-            if (fromHall[n] >= 0) land = Math.Min(land, fromHall[n]);
+        var fromHall = Steps(sim, new List<int> { start }, _bridgeFromHall, BridgeSearch, near: _nearBanks);
+        int land = LandSteps(sim, start, ends, gx, gz, _bridgeLand);
 
         // Shortest whole way first; between ways as short, the straightest.
         int best = land == int.MaxValue ? int.MaxValue : land - BridgeSaves;
         // From the goal, only as far as a way over a bridge could still beat the way by land.
-        var fromGoal = Steps(sim, ends, _bridgeFromGoal, best);
+        var fromGoal = Steps(sim, ends, _bridgeFromGoal, best,
+            around: (g.ColumnX(start), g.ColumnZ(start), BridgeSearch + EconomySystem.MaxBridge + 1));
         long bestStraight = long.MaxValue;
         (int, int, int, int, int)? plan = null;
         foreach (int a in _nearBanks)

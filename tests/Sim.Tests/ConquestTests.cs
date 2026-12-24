@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using Rts.Sim.AI;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Replay;
@@ -254,6 +256,54 @@ public class ConquestTests
         Assert.Equal(a.StateHash(), b.StateHash());
         Assert.Single(a.Conquest.GuardIds);
         Assert.NotEqual(a.StateHash(), CommandLog.UsualStart(42, 96, 48, 96, factions: new string?[] { "settlers", "orcs" }).CreateSimulation().StateHash());
+    }
+
+    [Fact]
+    public void AConquestBattleSavedPartwayResumesExactlyAsIfItHadNeverStopped()
+    {
+        // Playtest: a dealt battle with everything that carries over (a hero bearing a relic, a veteran, boons, a twist
+        // and the rally), both sides played by computer players, saved at 3 minutes and resumed from the file.
+        const int Tps = Simulation.TicksPerSecond;
+        long saveAt = 3 * 60 * Tps, endAt = 5 * 60 * Tps;
+        var guard = new[] { new CarriedUnit("marshal", 300, 400, 120, 1, "giant_heart"), new CarriedUnit("spearman", 320, 0, 0, 0) };
+        var battle = new ConquestBattle(R("mistfen"), new[] { Db.Boon("war_chest")!, Db.Boon("longbows")! }, guard, 2,
+            Db.Twist("second_warband"), 150);
+        var log = CommandLog.UsualStart(3, 256, 64, 256, fog: true, conquest: battle.Encode(), factions: new string?[] { "settlers", "orcs" });
+        var sim = log.CreateSimulation();
+        sim.Recording = log;
+        var levels = new[] { AiLevel.Hard, AiLevel.Normal };
+        var ais = new[] { 0, 1 }.Select(p => new AiPlayer(p, log.Seed, levels[p])).ToList();
+        Assert.Equal(new[] { 0, 1 }, sim.Match.Players);
+        void Issue(Command c) => sim.Schedule(sim.Tick, c);
+        string? saved = null;
+        while (sim.Tick < endAt)
+        {
+            if (sim.Tick == saveAt) saved = MatchResume.Save(sim, 0, ais.Skip(1)).ToString();
+            foreach (var ai in ais) ai.Think(sim, Issue);
+            sim.Step();
+        }
+        Assert.NotNull(saved);
+        Assert.Contains("conquest mistfen|", saved);
+        Assert.Equal(2, sim.Conquest.GuardIds.Count); // the hero and the veteran were given at the start
+
+        var resume = new MatchResume(CommandLog.Parse(saved!)).PlayAll();
+        Assert.True(resume.Matches);
+        var again = resume.Sim;
+        Assert.Equal(battle.Encode(), again.ConquestBattle!.Encode());
+        var computer = Assert.Single(resume.Computers);
+        var yours = log.Commands.Where(c => c.Tick >= saveAt && c.Command.PlayerId == 0).ToList();
+        int next = 0;
+        void IssueAgain(Command c) => again.Schedule(again.Tick, c);
+        while (again.Tick < endAt)
+        {
+            while (next < yours.Count && yours[next].Tick == again.Tick) again.Schedule(again.Tick, yours[next++].Command);
+            computer.Think(again, IssueAgain);
+            again.Step();
+        }
+        Assert.Equal(sim.StateHash(), again.StateHash());
+        // The hero still bears its relic, so it carries on to the next battle.
+        var marshal = ConquestSystem.Survivors(again, 0).FirstOrDefault(c => c.Unit == "marshal");
+        if (marshal != null) Assert.Equal("giant_heart", marshal.Relics);
     }
 
     [Fact]

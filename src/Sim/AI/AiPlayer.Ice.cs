@@ -43,7 +43,7 @@ public sealed partial class AiPlayer
     private IceCrossing? _ice;
     private int _iceChecks;
     private long _iceNext;
-    private readonly StepMap _iceFromWave = new(), _iceFromGoal = new();
+    private readonly StepMap _iceFromWave = new(), _iceFromGoal = new(), _iceLand = new();
     // The nodes within reach of a near bank, for an ice crossing or a bridge (see Steps).
     private readonly List<int> _nearBanks = new();
     private readonly List<(int X, int Z, int Y, bool Room)> _icePlan = new();
@@ -286,25 +286,14 @@ public sealed partial class AiPlayer
         if (ends.Count == 0) return null;
 
         // From the wave, only as far as it looks for a near bank (and on to the goal, for the way by land).
-        var fromWave = Steps(sim, new List<int> { start }, _iceFromWave, IceSearch, ends, _nearBanks);
-        int land = int.MaxValue;
-        for (int dz = -2; dz <= 2; dz++)
-        for (int dx = -2; dx <= 2; dx++)
-        {
-            int x = gx + dx, z = gz + dz;
-            if ((uint)x >= (uint)g.SizeX || (uint)z >= (uint)g.SizeZ) continue;
-            for (int s = 0; s < WalkGraph.MaxLevels; s++)
-            {
-                int n = ((z * g.SizeX + x) << WalkGraph.LevelBits) + s;
-                if (g.Level(n) < 0) break;
-                if (fromWave[n] >= 0) land = Math.Min(land, fromWave[n]);
-            }
-        }
+        var fromWave = Steps(sim, new List<int> { start }, _iceFromWave, IceSearch, near: _nearBanks);
+        int land = LandSteps(sim, start, ends, gx, gz, _iceLand);
 
         // Shortest whole way first; between ways as short (diagonal steps count as one), the straightest.
         int best = land == int.MaxValue ? int.MaxValue : land - IceSaves;
         // From the goal, only as far as a way over the ice could still beat the way by land.
-        var fromGoal = Steps(sim, ends, _iceFromGoal, best);
+        var fromGoal = Steps(sim, ends, _iceFromGoal, best,
+            around: (g.ColumnX(start), g.ColumnZ(start), IceSearch + SpellSystem.IceLength + 1));
         long bestStraight = long.MaxValue;
         (int, int, int, int)? plan = null;
         foreach (int a in _nearBanks)
@@ -375,8 +364,15 @@ public sealed partial class AiPlayer
     /// further on may be left at -1. A whole-map walk was most of the time a bridge or an ice crossing took to plan.
     /// <paramref name="near"/>, if given, gets the nodes within <paramref name="within"/> steps, in node order.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="around"/>, if given, leaves out every node that cannot lie on a walk of at most
+    /// <paramref name="within"/> steps to a column within R of (X, Z): one whose steps plus how far it is outside that
+    /// square are over <paramref name="within"/> (a step moves at most one column). Every node within the square that is
+    /// within <paramref name="within"/> steps still gets its true count, so a search for a bridge's far bank by its
+    /// near bank finds the same, without walking the whole map to the goal.
+    /// </remarks>
     private int[] Steps(Simulation sim, List<int> from, StepMap map, int within = int.MaxValue, List<int>? untilAny = null,
-        List<int>? near = null)
+        List<int>? near = null, (int X, int Z, int R)? around = null)
     {
         var g = sim.Walkable;
         var queue = map.Done;
@@ -427,6 +423,11 @@ public sealed partial class AiPlayer
                 if ((edges & 4) == 0) continue;
                 int m = slot0 + offsets[d] + (int)(edges & 3);
                 if (into[m] >= 0) continue;
+                if (around is var (ox, oz, r))
+                {
+                    int outside = Math.Max(Math.Abs(g.ColumnX(m) - ox), Math.Abs(g.ColumnZ(m) - oz)) - r;
+                    if (outside > 0 && (long)next + outside > within) continue;
+                }
                 into[m] = next;
                 queue.Add(m);
                 if (wantedId != 0 && wanted[m] == wantedId) anyReached = true;
@@ -443,5 +444,66 @@ public sealed partial class AiPlayer
             near.Sort();
         }
         return into;
+    }
+    /// <summary>
+    /// The fewest steps on the walk graph from <paramref name="start"/> to any of <paramref name="ends"/> (all within two
+    /// columns of (gx, gz)), int.MaxValue if none can be walked to: the same count as a walk out from the start until
+    /// it reaches one (<see cref="Steps"/> with untilAny), found by an A* search toward the goal instead, so it walks
+    /// only round the way there and not the whole map (a look for a bridge on the vast map took up to half a second).
+    /// </summary>
+    private static int LandSteps(Simulation sim, int start, List<int> ends, int gx, int gz, StepMap map)
+    {
+        var g = sim.Walkable;
+        var seen = map.Done;
+        if (map.Steps.Length != g.NodeCount)
+        {
+            map.Steps = new int[g.NodeCount];
+            Array.Fill(map.Steps, -1);
+        }
+        else foreach (int n in seen) map.Steps[n] = -1;
+        seen.Clear();
+        if (map.Wanted.Length != g.NodeCount) map.Wanted = new int[g.NodeCount];
+        map.WantedId++;
+        foreach (int e in ends) map.Wanted[e] = map.WantedId;
+        var steps = map.Steps;
+        // How far the goal's square at least is (a step moves at most one column): never more than the true count,
+        // and one step changes it by at most one, so the first end taken from the queue has its fewest steps.
+        int Left(int n) => Math.Max(0, Math.Max(Math.Abs(g.ColumnX(n) - gx), Math.Abs(g.ColumnZ(n) - gz)) - 2);
+        int f0 = Left(start);
+        var buckets = new List<List<int>>(); // by steps plus what is left, from f0; the last in first, the deepest
+        void Push(int n, int f)
+        {
+            while (buckets.Count <= f - f0) buckets.Add(new List<int>());
+            buckets[f - f0].Add(n);
+        }
+        steps[start] = 0;
+        seen.Add(start);
+        Push(start, f0);
+        Span<int> offsets = stackalloc int[8];
+        for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
+        for (int b = 0; b < buckets.Count; b++)
+        {
+            var bucket = buckets[b];
+            while (bucket.Count > 0)
+            {
+                int n = bucket[^1];
+                bucket.RemoveAt(bucket.Count - 1);
+                int at = steps[n];
+                if (at + Left(n) != b + f0) continue; // taken already by a shorter way
+                if (map.Wanted[n] == map.WantedId) return at;
+                uint edges = g.Edges(n);
+                int slot0 = n & ~(WalkGraph.MaxLevels - 1);
+                for (int d = 0; d < 8; d++, edges >>= 3)
+                {
+                    if ((edges & 4) == 0) continue;
+                    int m = slot0 + offsets[d] + (int)(edges & 3);
+                    if (steps[m] >= 0 && steps[m] <= at + 1) continue;
+                    if (steps[m] < 0) seen.Add(m);
+                    steps[m] = at + 1;
+                    Push(m, at + 1 + Left(m));
+                }
+            }
+        }
+        return int.MaxValue;
     }
 }
