@@ -910,6 +910,19 @@ public sealed class InputScript
                 _waitFrames = 2;
                 return false;
             }
+            case "lookdragon":
+            {
+                // lookdragon [YAW PITCH DISTANCE]: the camera on the last dragon alive (MonsterSystem.Dragon.cs), over its feet.
+                if (main.Sim is not { } sim) return true;
+                int d = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Units.Hp[i] > 0 && sim.Content.Units[sim.Units.Def[i]].Dragon != null) d = i;
+                if (d < 0) return true;
+                main.FocusCamera(sim.Units.X[d].FloorToInt(), sim.Units.Z[d].FloorToInt(), parts.Length > 3 ? (float?)Float(parts[1]) : null,
+                    parts.Length > 3 ? Float(parts[2]) : 0, parts.Length > 3 ? Float(parts[3]) : 0);
+                _waitFrames = 2;
+                return false;
+            }
             case "lookimpostor":
             {
                 // lookimpostor [YAW PITCH DISTANCE]: the camera on the last skinchanger out on a raid (MonsterSystem.Skinchangers.cs).

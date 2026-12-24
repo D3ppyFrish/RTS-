@@ -11,10 +11,11 @@ Every pull request and every push to `develop` produces a Windows build. Open th
 It opens on the start screen: pick your faction, the Settlers (who start in the west), the Orcs (in the
 east) or the Deepfolk (an insect hive that hatches swarms in batches at brood chambers and burrows under walls;
 see [The Deepfolk](rules.md#the-deepfolk)) or the Elves (forest guardians with long-range archers, healing druids and
-living walls that grow back; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
+living walls that grow back, led by a hero, the wildwood queen, round whom the trees spring up while she stands; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
 the dark, stone walls from the first day, and the Book of Grudges; see [The Dwarves](rules.md#the-dwarves)) or the Reptilians
 (a swamp brood that regenerates, wades and hides in the water and floods the ground, but is sluggish at night and in the
-hills; see [The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
+hills, led by a hero, the swamp king, whose brood heal near him as if in the water; see
+[The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
 they stand still and whose kunoichi cut down workers, casters and heroes, weaker in bright daylight and stronger in the
 shadowed wilds, and whose town, but its walls and towers, is hidden under fog of war until you come within 5 columns
 of it, and who earn clan honour by assassinations, sabotage and scouting to train their master ninja; see
@@ -76,11 +77,12 @@ Guide opens its page in the Encyclopedia, Turn off hints stops them all. It goes
 at a time at least 12 seconds apart, and each shows once ever (kept in `settings.cfg`). Options has First-time hints to
 turn them on or off and Show them again to start over. Scripted and screenshot runs have them off unless `--hints`.
 
-The **Campaign** button, beside Tutorial, opens *The Ashmane War*: five story missions played in order, each opening
-once the one before it is won (kept on this computer). A mission sets up its own match, and a panel on the right
+The **Campaign** button, beside Tutorial, opens the story campaigns, a tab each: *The Ashmane War* (the Settlers) and
+*The Hollow Crown* (the Gravebound), five story missions each played in order, each opening once the one before it is
+won (kept on this computer). A mission sets up its own match, and a panel on the right
 gives the objective, how far along it is (a count or a clock), the objectives done and what the story's people say;
-its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective and each
-enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
+its Look button takes the camera to where the objective is, Hide folds it. Alerts tell you each new objective, each
+enemy force as it comes and what the story's people say as it goes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
 panel offers it again. See [Story missions](rules.md#story-missions).
 
 The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick how hard (Squire: 5 banners and

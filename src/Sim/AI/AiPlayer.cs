@@ -101,9 +101,9 @@ public sealed partial class AiPlayer
     /// <summary>Techs in the order it researches them (those its faction cannot have are skipped).</summary>
     public static readonly string[] TechOrder =
     {
-        "farming", "tools", "archery", "horse_breeding", "masonry", "sapping", "gliding", "basic_magic", "crop_rotation",
+        "farming", "tools", "archery", "reptile_lurkers", "elf_treants", "horse_breeding", "masonry", "sapping", "gliding", "basic_magic", "crop_rotation",
         "orc_war_drums", "orc_beast_pens", "orc_blood_rage", "orc_trophies", "orc_feast", "orc_plunder", "orc_run_down", "orc_thick_hides", "orc_bloodlust", "orc_horde", "orc_skyreavers", "deep_chitin", "deep_swarm", "deep_acid", "deep_trails", "deep_larder", "deep_teeming", "deep_acid_blood", "deep_terror", "deep_jaws", "settler_guilds", "settler_bell", "settler_veterans", "settler_march", "settler_mentors", "settler_camp", "settler_hearth", "settler_heirs", "settler_glory", "deep_warrens", "roads", "carts", "smelting",
-        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_treants", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_lurkers", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "silk_knives", "field_dressings", "field_hospital",
+        "settler_drill", "settler_combined_arms", "elf_thornwood", "elf_veil", "elf_stride", "elf_roots", "elf_far_shot", "elf_barkskin", "elf_return", "elf_starsight", "elf_heartwood", "dwarf_grudges", "dwarf_stubborn", "dwarf_stagger", "dwarf_brace", "dwarf_tunnel_fighters", "dwarf_hewn_stone", "dwarf_giant_slayers", "dwarf_vengeance", "dwarf_cave_in", "dwarf_wards", "reptile_raptors", "reptile_basking", "reptile_death_roll", "reptile_blood_scent", "reptile_shed_tail", "reptile_numbing", "reptile_sun_warmed", "reptile_low_water", "reptile_swift_swimmers", "reptile_torpor", "kage_shadow_strike", "kage_smoke_bombs", "kage_shadow_step", "kage_saboteurs", "kage_wall_climbing", "kage_plague", "kage_darkness", "kage_caltrops", "kage_curse", "kage_cut_roads", "kage_night_runners", "kage_lick_wounds", "kage_lone_blade", "kage_watchers", "kage_shadow_dance", "fey_glamour", "fey_wild_woods", "fey_fairy_paths", "fey_wild_hunt", "fey_moonlight", "fey_slumber", "fey_faerie_fire", "fey_mischief", "fey_ring_dance", "fey_tithe", "fey_quarry", "fey_will_o_wisp", "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "silk_knives", "field_dressings", "field_hospital",
     };
 
     /// <summary>The smart levels research the discovery techs they have opened after this many of their usual order.</summary>
@@ -138,6 +138,7 @@ public sealed partial class AiPlayer
     {
         // Classic puts up no field hospital, and the smart levels put theirs toward the enemy: not before they know where it is.
         if (OpensHospital(sim, tech) && (!Smart || !KnowsFront(sim))) return false;
+        if (BroodHasNoUse(sim, tech)) return false; // the Reptilians' horses and sun in a match without them (AiPlayer.Brood.cs)
         if (tech.Effects.Count == 0) return true;
         foreach (var e in tech.Effects)
             if (e.Type != TechEffectType.CutWebs) return true;
@@ -1140,7 +1141,7 @@ public sealed partial class AiPlayer
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 2 || Docks(sim, b.Def)) continue;
-            // A hero paid for in clan honour first, once it has the honour (see AiPlayer.Honour.cs).
+            // A hero first, once it can have one (see AiPlayer.Honour.cs).
             if (!hero && TrainHonourHero(sim, b, issue))
             {
                 hero = true;
@@ -1154,12 +1155,12 @@ public sealed partial class AiPlayer
             }
             int total = 0;
             foreach (string id in b.Def.Trains)
-                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && !d.SiegeTower && d.Drums == null && d.Honour == 0 && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
+                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && !d.Ram && !d.SiegeTower && d.Drums == null && !TrainedAlone(d) && d.Mana <= sim.Economy.Player(Player).Mana) total += RoleWeight(d.Role);
             if (total == 0) continue;
             int roll = _rng.Range(0, total);
             foreach (string id in b.Def.Trains)
             {
-                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.SiegeTower || d.Drums != null || d.Honour > 0 || d.Mana > sim.Economy.Player(Player).Mana) continue;
+                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || d.Ram || d.SiegeTower || d.Drums != null || TrainedAlone(d) || d.Mana > sim.Economy.Player(Player).Mana) continue;
                 roll -= RoleWeight(d.Role);
                 if (roll >= 0) continue;
                 if (Affordable(sim, d.Cost)) issue(new TrainCommand(Player, b.Id, d.Id));

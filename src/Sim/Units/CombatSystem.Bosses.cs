@@ -198,6 +198,7 @@ public sealed partial class CombatSystem
                 if (u.IndexOf(id) is var k && (k < 0 || u.Hp[k] <= 0 || u.Owner[k] != Simulation.WildPlayer)) _goneBosses.Add(id);
             foreach (int id in _goneBosses) _bosses.Remove(id);
         }
+        if (_grounding.Count > 0 && tick % Tps == 0) StepGrounding(); // flyers brought down (CombatSystem.Dragon.cs)
         foreach (var w in _windups) Dodge(w, tick);
     }
 
@@ -260,7 +261,9 @@ public sealed partial class CombatSystem
     private bool Aim(int i, BossMoveDef move, out Fix64 x, out int y, out Fix64 z)
     {
         var u = U;
-        (x, y, z) = (u.X[i], u.Y[i], u.Z[i]);
+        // A flyer's moves land on the ground under it, not up in the air where it is.
+        int floor = Def(i).Flies ? _sim.Movement.GroundUnder(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) : u.Y[i];
+        (x, y, z) = (u.X[i], floor, u.Z[i]);
         if (move.At == BossAim.Self)
         {
             Near(x, y, z, move.Radius, MoveHeight, u.Owner[i], allies: false, _inRing);
@@ -273,7 +276,14 @@ public sealed partial class CombatSystem
             (x, y, z) = Clamped(i, u.X[t], u.Y[t], u.Z[t], move.Range);
             return true;
         }
-        Near(u.X[i], u.Y[i], u.Z[i], reach, MoveHeight + 2, u.Owner[i], allies: false, _inRing);
+        // Fire with no foe to aim at falls on the building it batters (CombatSystem.Dragon.cs).
+        if (move.Burns > 0 && u.Target[i] == 0 && u.TargetBuilding[i] != 0 && _sim.Buildings.Get(u.TargetBuilding[i]) is { } tb
+            && tb.ColumnDistance(u.X[i].FloorToInt(), u.Z[i].FloorToInt()) <= reach.FloorToInt())
+        {
+            (x, y, z) = Clamped(i, Fix64.FromInt(tb.X + tb.MaxX + 1) / 2, tb.Y, Fix64.FromInt(tb.Z + tb.MaxZ + 1) / 2, move.Range);
+            return true;
+        }
+        Near(u.X[i], floor, u.Z[i], reach, MoveHeight + 2, u.Owner[i], allies: false, _inRing);
         int best = -1;
         Fix64 bestD = Fix64.Zero;
         Fix64 far2 = Fix64.FromInt(FarAtLeast * FarAtLeast);
@@ -340,6 +350,7 @@ public sealed partial class CombatSystem
             if (_hitBy[j] == 0) _hitBy[j] = u.Id[i];
             struck++;
         }
+        if (move.Burns > 0) Burn(move, b.X, b.Y, b.Z); // fire (CombatSystem.Dragon.cs)
         BossMoves++;
         BossMoveHits += struck;
         _landings.Add(new BossLanding(_sim.Tick, u.Id[i], move, b.X, b.Y, b.Z, struck));

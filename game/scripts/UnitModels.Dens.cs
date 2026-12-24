@@ -253,6 +253,20 @@ public static partial class UnitModels
             .Box(-3, 1, 12, -3, 1, 12, Bone).Box(2, 1, 12, 2, 1, 12, Bone)
             .Box(6, 1, 9, 8, 1, 9, Bone).Box(-6, 1, 3, -6, 1, 5, Bone),
 
+        // The dragon's lair: a scorched hollow in the hills, a ring of blackened boulders, the hoard heaped in the middle,
+        // the bones and broken arms of those who came for it, embers still glowing.
+        "dragon" => new Builder()
+            .Box(-13, 0, -13, 12, 0, 12, DarkRock).Box(-9, 0, -9, 8, 0, 8, Dark)                 // scorched ground
+            .Box(-13, 1, -13, -10, 5, -6, DarkRock).Box(9, 1, -12, 12, 6, -5, DarkRock)          // blackened boulders round it
+            .Box(-13, 1, 3, -10, 4, 10, DarkRock).Box(9, 1, 4, 12, 5, 11, DarkRock).Box(-4, 1, -13, 4, 7, -10, DarkRock)
+            .Box(-6, 1, -5, 5, 2, 4, Gold).Box(-4, 3, -3, 3, 4, 2, Gold).Box(-2, 5, -1, 1, 5, 0, Gold) // the hoard
+            .Box(6, 1, 6, 7, 1, 8, Gold).Box(-8, 1, 6, -7, 1, 6, Gold)                          // spilled coin
+            .Box(-2, 6, -2, -2, 6, -2, Crystal).Box(3, 3, 3, 3, 3, 3, CrystalPale)                // gems in it
+            .Box(7, 1, -3, 7, 1, 1, Bone).Box(-8, 1, -2, -8, 1, 2, Bone).Box(2, 1, 8, 5, 1, 8, Bone) // bones
+            .Box(-7, 2, -4, -7, 3, -4, Bone)                                                    // a skull
+            .Box(5, 1, -7, 5, 6, -7, Iron).Box(4, 4, -7, 6, 4, -7, Iron)                         // a sword stood in the ground
+            .Box(-6, 1, 7, -4, 3, 9, Iron),                                                      // a dented helm and shield
+
         "hydra" => new Builder()
             .Box(-12, 0, -12, 11, 0, 12, BogMud).Box(-9, 0, -8, 8, 0, 8, MudWet)
             .Box(-6, 0, -5, 5, 0, 5, BogPool)                                                  // the pool it sleeps in

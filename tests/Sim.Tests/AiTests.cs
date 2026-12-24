@@ -387,6 +387,27 @@ public class AiTests
     }
 
     [Fact]
+    public void AnElfComputerUpgradesItsGatesBesideLivingWallsThatHaveNoUpgrade()
+    {
+        // Playtest crash: the Elves' living walls (their barriers) have no upgrade, but sit in one stretch with
+        // barrier gates that do. Counting the cost of the whole stretch must skip them, not throw.
+        var sim = WithStarts(96, (40, 48));
+        sim.SetFaction(0, "elves");
+        var hall = sim.Economy.TownHall(0)!;
+        var ai = new AiPlayer(0, 1, AiLevel.Normal);
+        var log = new List<Command>();
+        PlayLogged(sim, new[] { ai }, log, () => false, AiPlayer.WallTicks - 5 * Tps);
+        hall.Stock[(int)Good.Stone] = 1000;
+        hall.Stock[(int)Good.Wood] = 1000;
+        Assert.True(PlayLogged(sim, new[] { ai }, log, () =>
+        {
+            hall.Stock[(int)Good.Wood] = Math.Max(hall.Stock[(int)Good.Wood], 1000);
+            return sim.Buildings.All.Any(b => b.Owner == 0 && b.Def.Id == "wooden_gate");
+        }, 8 * 60 * Tps), "the gates to be made wooden");
+        Assert.Contains(sim.Buildings.All, b => b.Owner == 0 && b.Def.Id == "living_wall");
+    }
+
+    [Fact]
     public void ANormalComputerWallsItsTownHallWithGates()
     {
         var sim = WithStarts(96, (40, 48));

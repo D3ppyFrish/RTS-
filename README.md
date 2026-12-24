@@ -42,6 +42,7 @@ scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's g
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
+scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
@@ -784,12 +785,19 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
   and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
   them in a row.
+  Their hero, the wildwood queen, is the low-poly elf archer made over by `scripts/restyle/wildwood_queen.py` (no Meshy
+  model): mesh and voxel copy grown an eighth bigger, the tunic emerald, the leather dark heartwood, the hair gold, and a
+  crown of antlers budding with leaves round a lit green stone; rigged after with `scripts/rig-lowpoly.py wildwood_queen`.
+  `scripts/ui-wildwood-queen-screenshots.sh` shows the wood springing up round her and a fight in it.
   The Reptilians' worker, sapper, scale guard, blowpiper and marsh shaman are Sawyer's Settlers made lizards by
   `scripts/restyle/reptilians.py` (`lizardify`: teal-green scales, a long toothed snout, amber eyes on the sides of
   the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an
   obsidian-toothed club, the archer's bow a reed blowpipe, the shaman's crystal a lit bog light), and the raptor
   rider's swamp raptor is sculpted at the Meshy scale with the scale guard astride it;
-  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row.
+  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row. Their hero, the swamp king, is the low-poly
+  scale guard itself made over by `scripts/restyle/swamp_king.py` (no Meshy model): mesh and voxel copy grown a quarter
+  bigger, the scales darkened and mossy, the club's teeth black obsidian, and a round crown of bone spikes with a lit
+  amber stone set on the skull; rigged after with `scripts/rig-lowpoly.py swamp_king`.
   Clan Kage's worker, sapper, kunoichi, shinobi, shuriken thrower, shadow caster and master ninja are Sawyer's
   Settlers made ratfolk by `scripts/restyle/kage.py` (`ratify`: grey-brown fur with a pale muzzle, a pointed snout
   with a pink nose and whiskers, red eyes, big round ears and a long bare tail, dressed in dark ninja wrappings with a

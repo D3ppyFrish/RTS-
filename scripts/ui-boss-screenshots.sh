@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for boss fights (CombatSystem.Bosses.cs). Seed 1234 in test mode: a wild stone giant is
-# put down on the open grass by six spearmen of the west start, who hold their ground (the hold stance, so the slam
+# put down on the open grass by knights of the west start (sturdy enough to last until its first wind-up
+# whatever the random draws), who hold their ground (the hold stance, so the slam
 # lands on them) and attack it. Shot as it winds up its ground slam (the warning ring on the ground, boss_windups >= 1), as the slam
 # lands (dust thrown out, the ground scuffed, and the giant glowing gold from its cracks while it stands
 # cracked open: boss_moves >= 1) and once more as it recovers (the cracked-open window is only a second).
@@ -20,7 +21,7 @@ STEPS="
 wait 20
 camera 166,404 30 50 30
 wait 5
-spawn spearman 164,402 8 0
+spawn knight 164,402 8 0
 spawn stone_giant 166,409 1 7
 ticks 2
 key escape

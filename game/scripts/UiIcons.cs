@@ -972,6 +972,12 @@ public static class UiIcons
             "..........k.", ".........ksk", "........kslk", ".......kslk.", "......kslk..", ".....kslk...",
             "..k.kslk....", ".kyksllk....", "..kyyk......", ".kyBkyk.....", "kBk..kyk....", ".k....k.....",
         },
+        // The dragonscale: a broad red-black scale, ridged, glowing orange at its heart, shaped like a shield.
+        ["dragonscale"] = new[]
+        {
+            "............", "..kkkkkkkk..", ".kRRRRRRRRk.", ".kRrrrrrrRk.", ".kRrRrrRrRk.", ".kRrroorrRk.",
+            ".kRryooyrRk.", "..kRryyrRk..", "..kRrrrrRk..", "...kRRRRk...", "....kRRk....", ".....kk.....",
+        },
         // The hydra scale: a broad green scale edged in gold, shaped like a shield.
         ["hydra_scale"] = new[]
         {

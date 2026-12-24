@@ -2091,6 +2091,10 @@ public partial class Hud : CanvasLayer
             lines.Add($"Quickens the spells: your casters within {Number(form.Rally)} blocks are ready to cast again {form.Quicken}% sooner");
         if (form.Rally > Fix64.Zero && form.Hasten > 0 && (form.Rally != from.Rally || form.Hasten != from.Hasten))
             lines.Add($"Drives the work: your workers within {Number(form.Rally)} blocks gather, build and farm {form.Hasten}% faster");
+        if (form.Rally > Fix64.Zero && form.Mire > 0 && (form.Rally != from.Rally || form.Mire != from.Mire))
+            lines.Add($"Carries the mire: your brood within {Number(form.Rally)} blocks regenerate {form.Mire}% faster, as if in the water");
+        if (form.Greening is { } green && from.Greening == null)
+            lines.Add($"The wood answers it: while it stands still a tree springs up within {green.Radius} blocks every {green.EveryTicks / Simulation.TicksPerSecond} seconds, until {green.Most} stand there");
         var spells = new List<string>();
         if (form.EarthWall && !from.EarthWall) spells.Add("Earth Wall");
         if (form.IceBridge && !from.IceBridge) spells.Add("Ice Bridge");
@@ -5544,7 +5548,11 @@ public partial class Hud : CanvasLayer
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
-                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
+                    ? $" (brought down, {(_sim.Combat.GroundedLeft(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: strike now)"
+                    : boss.Monster.Dragon != null && boss.Sleeping ? " (asleep on its hoard)"
+                    : (boss.Monster.Dragon != null && _sim.Combat.GroundingPercent(i) > 0 ? $" ({_sim.Combat.GroundingPercent(i)}% of the way to being brought down)" : "")
+                    + boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
                 {
                     Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
                     Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
@@ -5556,6 +5564,8 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Warded(i)) heals += " (warded by a rune)";
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
+            if (!_sim.Combat.InWater(i) && _sim.Combat.MireOf(i) > 0 && !_sim.Combat.Chilled(i)) heals += " (in the swamp king's mire)"; // healing as if in the water
+            if (_sim.Combat.Greening(i)) heals += " (the wood answers her: trees spring up round her)"; // the Elves' Wildwood queen standing still
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows

@@ -110,6 +110,9 @@ public static partial class Sculpted
         ["glade_warden"] = Low("glade_warden"),
         ["elf_archer"] = Low("elf_archer"),
         ["druid"] = Low("druid"),
+        // The wildwood queen (scripts/restyle/wildwood_queen.py, no Meshy model): the elf archer an eighth bigger, repainted
+        // emerald and gold, crowned with antlers.
+        ["wildwood_queen"] = Low("wildwood_queen"),
         ["treant"] = Low("treant", stride: 1.6f, bob: 1.5f),
         // The Reptilians: crocodile-snouted lizardfolk with long tails, in bone, reed and turtle shell; a raptor rider.
         ["reptilians/worker"] = Low("reptilians_worker"),
@@ -118,6 +121,9 @@ public static partial class Sculpted
         ["blowpiper"] = Low("blowpiper"),
         ["marsh_shaman"] = Low("marsh_shaman"),
         ["raptor_rider"] = Low("raptor_rider", stride: 1.6f, bob: 1.2f),
+        // The swamp king (scripts/restyle/swamp_king.py, no Meshy model): the scale guard a quarter bigger, repainted old
+        // and mossy, crowned in bone.
+        ["swamp_king"] = Low("swamp_king", stride: 1.4f, bob: 1.1f),
         // Clan Kage: ratfolk ninja, big round ears and long pink tails, in dark wrappings with the clan's sash.
         ["kage/worker"] = Low("kage_worker"),
         ["kage/sapper"] = Low("kage_sapper"),
@@ -212,6 +218,8 @@ public static partial class Sculpted
         // The harpy (scripts/restyle/harpy.py, no Meshy model): a lean bird-woman sculpted at the Meshy scale, her arms her
         // wings (grey feathers hanging behind each arm), rigged as a person is so the wings beat as the arms spread (Flap).
         ["harpy"] = Low("harpy"),
+        // The dragon, a wyvern sculpted in scripts/restyle/dragon.py: amber eyes and the fire in its throat lit; long, slow strides.
+        ["dragon"] = LowLit("dragon", 2.6f, 1.6f, Color.Color8(255, 196, 54), Color.Color8(255, 112, 28)),
         // The players' flyers (scripts/restyle/flyers.py, no Meshy model): the glider, a scout on canvas wings, and the Orcs'
         // skyreaver on wings of hide, both sculpted at the Meshy scale with the wings behind their arms, rigged so the wings
         // beat as the arms spread (Flap), as the harpy's do.

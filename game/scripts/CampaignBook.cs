@@ -8,7 +8,7 @@ namespace Rts.Game;
 
 /// <summary>
 /// The story missions won on this PC, kept between sessions in user://campaign.cfg: each one's id and the day it was first
-/// won. The first mission is always open; each won opens the next (see <see cref="Open"/>). A scripted or screenshot run
+/// won. Each campaign's first mission is always open; each won opens the next in its campaign (see <see cref="Open"/>). A scripted or screenshot run
 /// (<see cref="GameSettings.UseSaved"/> false) starts with none won and saves nothing, though what it wins still opens the
 /// next for the rest of the run.
 /// </summary>
@@ -27,8 +27,8 @@ public static class CampaignBook
         return Won.TryGetValue(def.Id, out var day) ? day : null;
     }
 
-    /// <summary>True if the mission can be played: the first, or one whose mission before it was won.</summary>
-    public static bool Open(MissionDef def, IReadOnlyList<MissionDef> all) => def.Index == 0 || WonOn(all[def.Index - 1]) != null;
+    /// <summary>True if the mission can be played: a campaign's first, or one whose mission before it in its campaign was won.</summary>
+    public static bool Open(MissionDef def, IReadOnlyList<MissionDef> all) => def.Previous == null || WonOn(def.Previous) != null;
 
     /// <summary>How many of <paramref name="all"/> have been won.</summary>
     public static int Count(IReadOnlyList<MissionDef> all)

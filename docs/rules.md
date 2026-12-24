@@ -1821,7 +1821,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
   it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
   reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
-  town, whatever the approach, while they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's
+  town, whatever the approach, while they have less than the weight the attack takes (moving up only once strong enough), so they wait for reinforcements away from the enemy's
   door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
   and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
   place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
@@ -1847,6 +1847,15 @@ give, right after automation each tick, so a replay gives the same orders again.
   next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
   falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
   to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
+  Wild beasts falling on an army on its march (striking one of its soldiers more than 72 columns from where it is
+  going, `Beset`): the army closes ranks (`Army.ClosingRanks`), every soldier of it within 40 columns turning on the
+  beasts together rather than marching on and leaving those set upon to be pulled down one by one, until none has
+  struck it for 5 seconds (30 seconds at most, and not again for as long after); then it marches on. The spot is
+  remembered as a danger to its player for 10 minutes, 36 columns round (`FeltCount`, one spot for all within 36 of
+  it), and a march that learns of a new danger on the way plans again from where it stands, so the next army that
+  way goes round it. On a vast map's frontier the hurt of an army on the march stay with it rather than walk home
+  alone through the wilds. A player's soldiers marched by hand get none of this, so the frontier stays as deadly to
+  a blind march as ever.
 
 - **Battle lessons** (`ArmySystem.Lessons.cs`, `LessonTests`): each side keeps a short record, for the match, of what its
   rivals have done to it, and only of what it could see itself. Nothing is learned from a rival's side of the fog.
@@ -1906,7 +1915,7 @@ fighting, so an army kept alive is worth more than a fresh one.
 ## Hero levels and skills
 
 `src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
-`data/heroskills.json`): every hero (the Settlers' six and Clan Kage's master ninja) grows as it fights, and picks how.
+`data/heroskills.json`): every hero (the Settlers' six, Clan Kage's master ninja, the Reptilians' swamp king, the Elves' wildwood queen and the Gravebound's lich) grows as it fights, and picks how.
 
 - **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
   unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
@@ -2540,6 +2549,46 @@ areas, and Orcs who beat a wolf keep it.
   storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
+- **The dragon sleeps on its hoard** (`DragonTests`; `dragon` in `data/units.json`, `"dragon"` on a unit, `DragonDef`,
+  `MonsterSystem.Dragon.cs`, `CombatSystem.Dragon.cs`): the most dangerous thing on the map, **one on every map** in a
+  scorched hollow in the hills far from every start (placed last of all, after every other lair: `PlaceDragons`). A great red wyvern: 5,200 hit
+  points, a bite of 40 every 1.6 seconds that hits whoever stands within 2 of its target, armour 4, sight 16, its blows
+  costing morale (`fear`), its shots and breath setting things alight (`ignites`). It bears the **dragonscale** (a relic:
+  +90 hit points, +7 damage). Its lair holds a **hoard of 1,500 gold** besides the usual reward (600 gold, 300 iron, 300
+  stone), all paid to whoever kills it. It cannot be tamed, not even by the Orcs.
+  - **It truly sleeps** (`UnitStore.Asleep`, `Lair.Sleeping`): it does not guard its den, so workers can creep in. Harm
+    wakes it for 30 seconds (`DragonRousedSeconds`), after which it settles down again once nobody is near.
+  - **Stealing from the hoard**: a worker within 8 columns of it (`"reach"`) carries off 20 gold a second (`"steal"`)
+    into its side's nearest storage. The first theft wakes it for good **8 seconds later** (`"wake"`), and it **goes for
+    the thief's town first** (`Lair.Thief`). Everyone with a storage hears of it ("... stole from the dragon's hoard and
+    woke it", `GameEventKind.DragonRobbed`).
+  - **Otherwise it wakes in the twenty-eighth minute** (`"first": 1680`) and **everyone is warned a minute before**
+    (`"warn": 60`, `GameEventKind.DragonStirs`). Then it rampages as the hydra does (`Rampage`), 35 seconds of burning at
+    each town and four minutes' rest at home between them, but **it is drawn to gold**: unless a thief woke it, it goes
+    for the player with the most gold in storage, never the same player twice running while another has storage
+    (`RichestTown`), so the side that is ahead feels it most.
+  - **It flies** 9 blocks over the ground (`flies`), straight over walls and water, so **only shots reach it in the air**:
+    arrows, bolts, spells, towers and siege engines. Flying, it **sets the forests under it alight** (35% a second over a
+    tree, `"scorch"`, `DragonScorched`).
+  - **Bringing it down** (`"ground": 18`, `CombatSystem.Ground`): every shot that lands while it is aloft counts (a
+    flyer's 2, a siege engine's 4, `ShotWeight`/`FlyerWeight`/`SiegeWeight`); 18 within a few seconds of each other
+    (they fade by a quarter a second after 8 seconds without one) **ground it for 9 seconds** (`"grounded": 9`): it
+    crashes down, its wind-up broken off, stunned a second, crawling at 40% pace and **taking 25% more from everything**
+    (`GroundedPercent`). That is when swords and spears get at it. Then it climbs back up. Players near it are told ("The
+    dragon is brought down ...", `GameEventKind.DragonGrounded`).
+  - **Its moves** (`boss`): **fire breath** (a ring of 3.5 on a foe up to 9 off, 70, the trees in it catching and
+    buildings in it scorched for 60, `"burns"` on a move); a **tail sweep** round itself (55, knocking down, then it stands
+    open for 1.5 seconds); and once below half its hit points the sky goes red and it **rains fire** on the back line (a
+    ring of 3 up to 18 off, 55, burning 40). With no foe in reach its breath goes on the building it is battering.
+  - **Computer players** (`AiPlayer.Dragon.cs`): when it comes within 48 columns of their town hall, every archer, caster
+    and siege engine at home turns on it, and their blades join only while it is grounded (`DragonStep`). Their hunting
+    parties go after it only with 16 or more shooters strong enough at twice its strength, ranged units first, and break
+    off below half that (`TooFewShooters`, from `HuntStep`).
+  - **Automatic armies** clearing lairs leave it alone unless they have 16 shooters or more and the strength to win
+    (`ArmySystem.CanBringDown`), or it is already their target.
+  The game draws it as a sculpted wyvern (`scripts/restyle/dragon.py`) whose arms are its wings and flap as the harpy's
+  do, and its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
+  first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
@@ -3183,12 +3232,36 @@ holding a hedge with archers on it and shooting what comes (`ElvesTests`).
   `Wound`): beyond the reach of anyone else's bow, so an elf archer kept at the end of her 12 columns wins every archery
   duel, but one the enemy has closed on shoots as before. Shots on buildings, archers aboard a ship and illusions gain
   nothing. Computer players research it after Grasping roots. The numbers are first guesses for playtesting.
+- **The wildwood queen** (`wildwood_queen`, ranged, a hero: one of a kind, never breaks; `WildwoodQueenTests`) is the
+  glade folk's queen and their best bow, crowned in antler and living leaf. The barracks trains her once they have Wake
+  the wood (120 food, 30 wood and 20 stone, 30 seconds, so she is paid for mostly in the food the Elves have to spare):
+  150 hit points, speed 5, 9 piercing damage every 1.2 seconds at **13 blocks**, sight 14, armour 1 on the head and 2 on
+  the torso. Her rally of 10 blocks steadies her side (30) and calls the volleys (their archers there hit 25% harder).
+  - **The wood answers her** (`"greening"`, `UnitDef.Greening`, `CombatSystem.Greening.cs`): every **4 seconds** she
+    looks, and if she has stood still since the last look (the same spot: shooting from where she stands counts, walking
+    does not), on open ground and out of the water, a **full-grown tree springs up** on the nearest tree square with room
+    within **8 columns** of her (`SpellSystem.GrowTreeAt`: no building, unit, water or anything else in the way), never
+    nearer than 3 columns so she and those by her are never hemmed in, until **8 trees** stand that near. Her people
+    then fight in a wood wherever she stops: Forest veil, Woodland stride, Barkskin and Heartwood all work round her in
+    the open field, where the Elves were as soft as anyone. The trees are trees like any other: cover from shots, in the
+    way of a charge, wood for workers, and they burn. `TreesGreened`; `greening` and `trees_greened` in `print`; the
+    unit panel says "the wood answers her" while she stands.
+  - Six hero skills of her own (`queen_*` in `data/heroskills.json`): Splitting arrow and Court of the glade (level 2),
+    Mercy of the wood and Green blood (3), Horn of the hunt and Evergreen (4).
+  - Computer players research Wake the wood early (right after Better tools on Hard, after Archery below it) and train
+    her at once, as every barracks hero (`AiPlayer.HonourHero`). From Normal up, while their wood is below 400 and no
+    enemy is near their town, she does not wait at the rally point: she stands at a spot 14 to 34 columns from the town
+    hall with the most room for trees (clear of the wall line, the quarry, lairs and the Heartscar, farthest from the
+    enemy among the best) and grows the woods back there for the wood cutters, who find the trees by themselves
+    (`AiPlayer.Wildwood.cs`, `QueenGrove`, `QueenSpot`). With wood to spare, or enemies at home, she is a soldier like
+    any other and goes out with the waves, growing a wood round her people wherever the fight stops. The numbers are
+    first guesses for playtesting.
 - **Their final tech** is the Song of the Eldertree (after Thornwood, Basic magic and Smelting), which opens their great
   work, the **Eldertree**: a living mound of wood as broad as a hall that also grows back (see
   [Ascendancy and great works](#ascendancy-and-great-works)).
 
 Computer players play the Elves as a balanced faction: they wall their town with living walls (the wall tool's
-building, `AiPlayer.FirstBuilding`), post archers on it, and research Thornwood, then Wake the wood, then Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
+building, `AiPlayer.FirstBuilding`), post archers on it, and research Wake the wood early (see the wildwood queen above), then Thornwood, Forest veil, Woodland stride, Grasping roots, Far shot, Barkskin, Return to the wood and Starsight, after their other
 techs; once they have Wake the wood their barracks train treants as any heavy infantry. All numbers are first guesses to be tuned
 in playtests.
 
@@ -3462,13 +3535,29 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   strength, a torpid one holds out. There is no unit panel note, so the panel keeps its width; `print` counts
   `torpid`, `torpor_hits` and `torpor_turned`. Computer players research it after Swift swimmers. The number is a
   first guess for playtesting.
+- **The swamp king** (`swamp_king`, heavy infantry, a hero: one of a kind, never breaks; `SwampKingTests`) is the brood's
+  oldest bull, a head taller than any scale guard and crowned in bone. The barracks trains him once they have Lurkers'
+  strike (100 food, 40 wood and 10 iron, 30 seconds): 210 hit points, speed 4.5, 15 crushing damage every 1.2 seconds at
+  1.75 blocks, armour 2 on the head, 3 on the torso and 1 on the arms; he regenerates, is amphibious and cold-blooded
+  like the rest of the brood. He **carries the swamp with him** (`"mire": 100`, `UnitDef.Mire`, `CombatSystem.MireOf`,
+  used in `SwampRegen`): their amphibious units within his rally range of **10 blocks** (himself too) regenerate as if
+  they stood in the water, twice as fast; standing in the water as well gives no more (the better of the two counts),
+  and the cold still stops it. He also steadies them (`steady` 30). His skills (`data/heroskills.json`): at level 2
+  *Swallow whole* (finisher, 25%) or *Tail sweep* (strikes: the 3 nearest at 40%); at 3 *Blood in the jaws* (lifesteal
+  35%) or *Bellow* (warcry: 20 morale within 10 blocks); at 4 *Shed the old skin* (second wind under 25%: half his hit
+  points back, once every 90 seconds) or *King of the marsh* (aura: 4 blocks further, half as strong again). Computer
+  players train him as soon as they can (see below). The numbers are first guesses for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
   down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, then Basking
-stones, after their other techs; once they have the pens their barracks train raptor riders as any cavalry. From Easy
+Computer players play the Reptilians as a waves faction and research Lurkers' strike right after Archery, then Raptor
+pens and Basking stones after their other techs. They leave out what does nothing for them in the match
+(`AiPlayer.Brood.cs`, `BroodHasNoUse`): Horse breeding (they ride no horses), Sun-warmed blood with day and night off,
+and Basking stones while their soldiers are never cold at home. As soon as they have Lurkers' strike, a barracks and the
+goods, they train their swamp king before anything else there, and again after he falls (`AiPlayer.Honour.cs`, as Clan
+Kage's master ninja); once they have the pens their barracks train raptor riders as any cavalry. From Easy
 up, once they have Basking stones and a finished barracks, and their soldiers would ever be cold at home (day and night
 are on, or the town hall stands in the hills), they lay basking stones whose warmth takes in their town hall, then,
 while they have twice the price in hand, a second lot by their barracks if the first does not reach it
@@ -6068,8 +6157,36 @@ played with Survival, and is not offered for network matches.
   razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
   in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
   a Normal computer rival).
-- Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
-  it is won. Missions earn no achievements.
+- **Campaigns** (`"campaign"` on each mission, its first's `"campaignStory"` saying what it is about; `MissionDef.Campaign`,
+  `Previous`, `Next`, `Part`): missions of one campaign are played in the order written. The Campaign list has a tab for
+  each.
+- **More goals** (`HollowCrownTests`): **souls**, a count of souls gathered during the stage (from the dying and the town
+  halls, spent or not: `PlayerEconomy.SoulsGathered`); **army** with a `"unit"`, only units of that type count (one lich);
+  **relic**, the hero bears the relic named (a `"bearing"` and `"distance"` say where its keeper is, for the stage's
+  place); **vault**, the sealed vault nearest the start searched by the player, made known to them as the stage starts
+  (the alert and the panel's Look show it with the height slice cut over it; no vault on the map, nothing to do);
+  **cities**, a count of city-states' towns held at once (every town if the map has fewer). Forces may lie in wait
+  `"along"` the way to any stage's place (reach, relic, vault).
+- **Story said as it goes**: a stage's line with `"at"` is said that many seconds in, and a force's `"lines"` as it comes
+  (each with an alert, `GameEventKind.MissionLine`: line 1000 × (force + 1) + its line for a force's,
+  `CampaignSystem.LineOf`); the panel shows the last four said (`CampaignSystem.Story`).
+- **Given at the start** besides units and goods: `"techs"`, known with every tech they need first; and `"event"`, a
+  world event (`data/events.json`) announced `"at"` seconds in, though world events are otherwise off in a mission.
+- **The Hollow Crown** (Gravebound): under the barrows the bell tolls and the dead wake to crown the Hollow King, whom
+  the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
+  and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
+  from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
+  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
+  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
+  behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
+  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
+  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
+  ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
+  one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
 
 ## Start screen, match end and replays
