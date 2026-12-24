@@ -2916,7 +2916,8 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army);
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army)
+                          + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
         _armyGeneralButton.SetPressedNoSignal(army.UnderGeneral);
         foreach (var (button, st) in _strategyButtons)

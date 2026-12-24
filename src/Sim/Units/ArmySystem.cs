@@ -552,6 +552,7 @@ public sealed partial class ArmySystem
     {
         // A general looks at the war even with no armies left, so that it says so (ArmySystem.General.cs).
         StepGenerals();
+        StepLessons(); // what each side learns from its battles (ArmySystem.Lessons.cs)
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
@@ -1331,6 +1332,8 @@ public sealed partial class ArmySystem
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(_nextId);
         Mix(_armies.Count);
+        foreach (var (p, l) in _lessons) // what the sides have learned (ArmySystem.Lessons.cs)
+            foreach (var t in l.Traps) { Mix(p); Mix(t.Rival); Mix(t.X); Mix(t.Z); Mix(t.Times); Mix(t.Last); }
         foreach (var a in _armies)
         {
             Mix(a.Id); Mix(a.Owner); Mix((int)a.Goal); Mix(a.X); Mix(a.Z); Mix(a.X2); Mix(a.Z2); Mix(a.StandX); Mix(a.StandZ);

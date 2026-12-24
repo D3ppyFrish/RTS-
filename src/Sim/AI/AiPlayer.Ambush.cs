@@ -35,6 +35,8 @@ public sealed partial class AiPlayer
     private (int X, int Z) _ambushAt;
     private long _ambushSent, _ambushNext;
     private int _ambushSize;
+    // Where its ambushes were found, beaten or waited for nothing, and when: it lays the next one elsewhere.
+    private readonly List<(int X, int Z, long Tick)> _spentTraps = new();
 
     /// <summary>The army (id) of its ambush party that is out, or 0.</summary>
     public int AmbushArmy => _ambushArmy;
@@ -105,10 +107,22 @@ public sealed partial class AiPlayer
         if (home.Count < party + AmbushKeep) return;
         var (hx, hz) = Middle(hall);
         if (EnemyHall(sim, hx, hz) is not { } foe) return;
-        if (TrapWithCover(sim, hx, hz, foe.X, foe.Z, distance) is not { } spot)
+        // Learned (ArmySystem.Lessons.cs): lie in wait on the side that rival's raids keep coming from, not the straight way.
+        int tx = foe.X, tz = foe.Z;
+        string way = $"on the way from their town hall at {foe.X},{foe.Z}";
+        if (sim.Armies.Approach(Player, foe.Owner) is { } habit)
+        {
+            var (sx, sz) = ArmySystem.SideWay(habit.Side);
+            int far = distance * 2 + 16;
+            tx = Math.Clamp(hx + sx * far / 100, 1, sim.World.SizeX - 2);
+            tz = Math.Clamp(hz + sz * far / 100, 1, sim.World.SizeZ - 2);
+            way = $"on the side their raids keep coming from ({habit.Times} times)";
+        }
+        _spentTraps.RemoveAll(t => sim.Tick - t.Tick > (long)ArmySystem.TrapForgetSeconds * Tps);
+        if ((TrapWithCover(sim, hx, hz, tx, tz, distance, _spentTraps) ?? TrapWithCover(sim, hx, hz, tx, tz, distance)) is not { } spot)
         {
             _ambushNext = sim.Tick + AmbushAgainTicks;
-            Note(sim, $"finds no cover to lie in wait on the way from their town hall at {foe.X},{foe.Z}");
+            Note(sim, $"finds no cover to lie in wait {way}");
             return;
         }
         // Its archers first (they strike from cover best), then the rest; no machines, none hurt.
@@ -127,7 +141,7 @@ public sealed partial class AiPlayer
         _ambushSize = go.Count;
         AmbushesLaid++;
         issue(new ArmyCommand(Player, go.ToArray(), 0));
-        Note(sim, $"sends {go.Count} to lie in wait at {spot.X},{spot.Z}, on the way from their town hall at {foe.X},{foe.Z}");
+        Note(sim, $"sends {go.Count} to lie in wait at {spot.X},{spot.Z}, {way}");
     }
 
     /// <summary>Columns of cover (sampled every other column each way) round a trap that are enough to lie in.</summary>
@@ -138,7 +152,8 @@ public sealed partial class AiPlayer
     /// columns out if there is cover round it to lie in (see <see cref="ArmySystem.Covered"/>), else the nearest of the spots
     /// a little nearer home, further out or to either side of the way that has; null if none has.
     /// </summary>
-    private static (int X, int Z)? TrapWithCover(Simulation sim, int hx, int hz, int tx, int tz, int distance)
+    private static (int X, int Z)? TrapWithCover(Simulation sim, int hx, int hz, int tx, int tz, int distance,
+        List<(int X, int Z, long Tick)>? spent = null)
     {
         long dx = tx - hx, dz = tz - hz;
         long len = Math.Max(1, IntMath.ISqrt(dx * dx + dz * dz));
@@ -150,6 +165,7 @@ public sealed partial class AiPlayer
             var (x, z) = Toward(hx, hz, tx, tz, d, sim.World);
             x = Math.Clamp(x + (int)(-dz * side / len), 1, sim.World.SizeX - 2);
             z = Math.Clamp(z + (int)(dx * side / len), 1, sim.World.SizeZ - 2);
+            if (spent != null && spent.Exists(t => (long)(t.X - x) * (t.X - x) + (long)(t.Z - z) * (t.Z - z) < (long)ArmySystem.TrapMerge * ArmySystem.TrapMerge)) continue;
             if (CoverAround(sim, x, z) >= AmbushCoverNeeded) return (x, z);
         }
         return null;
@@ -176,7 +192,14 @@ public sealed partial class AiPlayer
     {
         var u = sim.Units;
         var members = new List<int>();
-        if (sim.Armies.Get(_ambushArmy) is { } a) members.AddRange(a.Members);
+        if (sim.Armies.Get(_ambushArmy) is { } a)
+        {
+            members.AddRange(a.Members);
+            // A trap that was found, beaten or that nobody walked into is spent: the next is laid somewhere else, as a rival who
+            // met it there will march round it (ArmySystem.Lessons.cs).
+            if (sim.Armies.Learns && (a.Spotter != 0 || why is "is beaten" or "waited long enough")) _spentTraps.Add((_ambushAt.X, _ambushAt.Z, sim.Tick));
+        }
+        else if (sim.Armies.Learns && why == "is beaten") _spentTraps.Add((_ambushAt.X, _ambushAt.Z, sim.Tick));
         _ambushArmy = 0;
         _ambushNext = sim.Tick + AmbushAgainTicks;
         Note(sim, $"its ambush party {why} and comes home");
