@@ -740,6 +740,14 @@
     "speed": 8, "hp": 95, "model": "raptor_rider", "damage": 10, "attackTime": 1, "range": 1.5, "sight": 10,
     "attack": "slash", "armor": { "head": 1, "torso": 1 }, "hobble": { "pace": 50, "time": 2 }, "regen": 1, "amphibious": true, "coldBlooded": true,
     "cost": { "food": 55, "wood": 30 }, "trainTime": 18, "trainedAt": "barracks", "requires": "reptile_raptors", "start": false },
+  // The swamp king (a hero, one of a kind, after Lurkers' strike): the brood's old bull, huge and scarred, who carries the
+  // swamp with it ("mire": the brood near it regenerates as if in the water) and grows by the fight as every hero does.
+  { "id": "swamp_king", "name": "Swamp king", "faction": "reptilians", "role": "heavy_infantry",
+    "description": "A hero, one of a kind: the brood's oldest bull, a head taller than any scale guard, crowned in bone and swinging a great obsidian-toothed maul. Carries the swamp with it: your brood within 10 blocks regenerate as if they stood in the water, and hold their nerve. Regenerates, wades as fast as he walks and lies hidden in the water. Cold-blooded, and never runs. Needs Lurkers' strike.",
+    "speed": 4.5, "hp": 210, "model": "swamp_king", "damage": 15, "attackTime": 1.2, "range": 1.75, "sight": 10,
+    "attack": "crush", "armor": { "head": 2, "torso": 3, "arms": 1 }, "regen": 1, "amphibious": true, "coldBlooded": true,
+    "hero": true, "rally": 10, "steady": 30, "mire": 100,
+    "cost": { "food": 100, "wood": 40, "iron": 10 }, "trainTime": 30, "trainedAt": "barracks", "requires": "reptile_lurkers", "start": false },
 
   // Clan Kage's own (see "replaces" in factions.json): ratfolk ninja, natives of the continent. Frail in open battle, they
   // hide while they stand still (shinobi and kunoichi), strike harder in the shadowed wilds and softer in the daylight.

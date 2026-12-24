@@ -86,12 +86,16 @@ public sealed partial class CombatSystem
         return false;
     }
 
-    /// <summary>Unit i's regeneration (percent a second), <paramref name="regen"/> in the usual way: none in the cold, double in the water.</summary>
+    /// <summary>
+    /// Unit i's regeneration (percent a second), <paramref name="regen"/> in the usual way: none in the cold, double in
+    /// the water, or as much faster as a Swamp king's mire near it makes it (<see cref="MireOf"/>), the better of the two.
+    /// </summary>
     private int SwampRegen(int i, UnitDef def, int regen)
     {
         if (def.ColdBlooded && Chilled(i)) return 0;
-        if (def.Amphibious && InWater(i)) return regen * 2;
-        return regen;
+        if (!def.Amphibious) return regen;
+        int more = Math.Max(InWater(i) ? 100 : 0, MireOf(i));
+        return more > 0 ? regen * (100 + more) / 100 : regen;
     }
 
     /// <summary>

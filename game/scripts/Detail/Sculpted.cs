@@ -118,6 +118,9 @@ public static partial class Sculpted
         ["blowpiper"] = Low("blowpiper"),
         ["marsh_shaman"] = Low("marsh_shaman"),
         ["raptor_rider"] = Low("raptor_rider", stride: 1.6f, bob: 1.2f),
+        // The swamp king (scripts/restyle/swamp_king.py, no Meshy model): the scale guard a quarter bigger, repainted old
+        // and mossy, crowned in bone.
+        ["swamp_king"] = Low("swamp_king", stride: 1.4f, bob: 1.1f),
         // Clan Kage: ratfolk ninja, big round ears and long pink tails, in dark wrappings with the clan's sash.
         ["kage/worker"] = Low("kage_worker"),
         ["kage/sapper"] = Low("kage_sapper"),

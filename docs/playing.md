@@ -14,7 +14,8 @@ see [The Deepfolk](rules.md#the-deepfolk)) or the Elves (forest guardians with l
 living walls that grow back; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
 the dark, stone walls from the first day, and the Book of Grudges; see [The Dwarves](rules.md#the-dwarves)) or the Reptilians
 (a swamp brood that regenerates, wades and hides in the water and floods the ground, but is sluggish at night and in the
-hills; see [The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
+hills, led by a hero, the swamp king, whose brood heal near him as if in the water; see
+[The Reptilians](rules.md#the-reptilians)) or Clan Kage (ratfolk ninja whose shinobi and kunoichi hide while
 they stand still and whose kunoichi cut down workers, casters and heroes, weaker in bright daylight and stronger in the
 shadowed wilds, and whose town, but its walls and towers, is hidden under fog of war until you come within 5 columns
 of it, and who earn clan honour by assassinations, sabotage and scouting to train their master ninja; see

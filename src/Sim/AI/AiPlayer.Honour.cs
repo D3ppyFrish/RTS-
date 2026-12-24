@@ -4,24 +4,26 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// Clan honour (Clan Kage's), at every level. Honour comes on its own as its waves kill rival workers and casters, its
-// saboteurs sabotage and its scouts find rival town halls. It trains nothing that costs honour by the usual weights
-// (see Train and Weight); instead, a barracks that can train such a hero (the master ninja) trains one as soon as the
-// player has the honour and the goods for it and has none living or queued, before anything else there. The hero then
-// fights in the army as any soldier does.
+// Heroes trained at a barracks (Clan Kage's master ninja, paid for in clan honour; the Reptilians' swamp king), at every
+// level. Honour comes on its own as its waves kill rival workers and casters, its saboteurs sabotage and its scouts find
+// rival town halls. It trains no such hero by the usual weights (see Train and Weight); instead, a barracks that can
+// train one trains it as soon as the player has it unlocked, the honour (if any) and the goods for it and has none living
+// or queued, before anything else there. The hero then fights in the army as any soldier does (and for itself, see
+// hero tactics).
 public sealed partial class AiPlayer
 {
     /// <summary>
-    /// The unit costing honour that barracks b should train now, if any: unlocked, a hero the player has none of
-    /// (living or queued), with the honour for it in hand and its goods affordable.
+    /// The hero (or other unit costing honour) that barracks b should train now, if any: unlocked, a hero the player
+    /// has none of (living or queued), with the honour for it in hand and its goods affordable.
     /// </summary>
     private UnitDef? HonourHero(Simulation sim, Building b)
     {
         var econ = sim.Economy;
-        if (econ.HonourOf(Player) == null) return null;
+        bool honour = econ.HonourOf(Player) != null;
         foreach (string id in b.Def.Trains)
         {
-            if (!sim.Content.TryGetUnit(id, out var d) || d.Honour <= 0 || !econ.Unlocked(Player, d)) continue;
+            if (!sim.Content.TryGetUnit(id, out var d) || !TrainedAlone(d) || !econ.Unlocked(Player, d)) continue;
+            if (d.Honour > 0 && !honour) continue;
             if (!econ.HasHonour(Player, d.Honour) || (d.Hero && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)) continue;
             return d;
         }
@@ -34,7 +36,10 @@ public sealed partial class AiPlayer
         if (HonourHero(sim, b) is not { } hero) return false;
         issue(new TrainCommand(Player, b.Id, hero.Id));
         if (Hard) Spend(hero.Cost);
-        Note(sim, $"trains its {hero.Name.ToLowerInvariant()} for honour");
+        Note(sim, hero.Honour > 0 ? $"trains its {hero.Name.ToLowerInvariant()} for honour" : $"trains its {hero.Name.ToLowerInvariant()}");
         return true;
     }
+
+    /// <summary>True for a unit it trains on its own (see <see cref="TrainHonourHero"/>), not by the usual weights: one costing honour, or a hero.</summary>
+    private static bool TrainedAlone(UnitDef d) => d.Honour > 0 || d.Hero;
 }
