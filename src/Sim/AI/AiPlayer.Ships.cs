@@ -222,7 +222,9 @@ public sealed partial class AiPlayer
                 (bx, bz) => WaterBy(sim.World, bx, bz, bx + dockDef.SizeX - 1, bz + dockDef.SizeZ - 1) && ShoreGround(sim, dockDef, bx, bz),
                 unpaid: true)) return null;
         Chart(sim);
-        if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz) < OpenWater)
+        // Only whether the water opens onto OpenWater columns matters here, so the search stops there: on a big map
+        // the sea beyond a good dock is most of the map, and searching all of it was most of a big map's thinking.
+        if (!Launch(sim, x, z, x + dockDef.SizeX - 1, z + dockDef.SizeZ - 1, out int wx, out int wz) || SailFrom(sim, wx, wz, OpenWater) < OpenWater)
         {
             _dockLook = sim.Tick + 10 * SeaLookTicks;
             return null;
@@ -799,7 +801,7 @@ public sealed partial class AiPlayer
         short t = _top![c];
         if (t != Unscanned) return t;
         t = -1;
-        for (int y = w.SizeY - 1; y >= 0; y--)
+        for (int y = w.TopBound(x, z); y >= 0; y--)
         {
             var b = w.Get(x, y, z);
             if (b == BlockType.Air) continue;
@@ -812,9 +814,11 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// The ways by water from column (x, z) to every column, as a ship goes (see <see cref="BoatSystem"/>: water at
-    /// the same level, no corner cut past land), into <see cref="_sea"/>; how many columns can be reached.
+    /// the same level, no corner cut past land), into <see cref="_sea"/>; how many columns can be reached. With
+    /// <paramref name="enough"/>, the search stops once that many are reached (the count is then <paramref name="enough"/>
+    /// and <see cref="_sea"/> holds only part of the ways, so nothing should read it after).
     /// </summary>
-    private int SailFrom(Simulation sim, int x, int z)
+    private int SailFrom(Simulation sim, int x, int z, int enough = int.MaxValue)
     {
         var w = sim.World;
         int n = w.SizeX * w.SizeZ;
@@ -828,7 +832,7 @@ public sealed partial class AiPlayer
         while (_seaQueue.TryDequeue(out int c, out int d))
         {
             if (d != _sea[c]) continue;
-            count++;
+            if (++count >= enough) return count;
             int cx = c % w.SizeX, cz = c / w.SizeX, s = WaterTop(sim, cx, cz);
             for (int k = 0; k < WalkGraph.Dirs.Length; k++)
             {
