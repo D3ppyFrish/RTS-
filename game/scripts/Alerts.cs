@@ -334,7 +334,7 @@ public partial class Alerts : VBoxContainer
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted
-        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.TechDiscovered;
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded;
 
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
     private string TollUnpaid(GameEvent e)

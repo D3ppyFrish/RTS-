@@ -6252,5 +6252,5 @@ same alert again while it still shows is counted on it ("x3") and moves to the t
 columns of each other share one "Your buildings are under attack" alert, so one long fight stays one line. An alert goes
 after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
 research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
-filled, a power or world event over, a tech found) goes after 12 seconds, and is the first to drop off when the five are
+filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
 full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.
