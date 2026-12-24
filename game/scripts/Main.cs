@@ -242,6 +242,7 @@ public partial class Main : Node3D
 
     private Simulation _sim = null!;
     private CameraRig _rig = null!;
+    private ActionCamera _actionCam = null!;
     private ChunkRenderer _chunks = null!;
     private TerrainMaterials _terrain = null!;
     private FogOfWar _fog = null!;
@@ -877,6 +878,12 @@ public partial class Main : Node3D
         ShowNetStatus();
         _hud.CannotSave = _session != null ? "a networked match cannot be saved yet" : _sim.Recording != null ? null : _noReplay.Length > 0 ? _noReplay : "it is not recorded";
         _hud.SaveRequested += () => SaveGame(autosave: false);
+        // The action camera (Shift+C, the Action cam button): the game takes the camera to the action until you take it back.
+        _actionCam = new ActionCamera { Name = "ActionCamera" };
+        _match.AddChild(_actionCam);
+        _actionCam.Init(_sim, _rig, _fog, () => _hud.Watching);
+        _hud.ActionCam = _actionCam;
+        _control.ActionCam = _actionCam;
         if (Spectating)
         {
             // A spectator (issue #409): nobody to surrender or save for; the players pause and set the pace.
@@ -1039,6 +1046,7 @@ public partial class Main : Node3D
         _lighting.UpdateFrame(alpha);
         _ambience.UpdateFrame((float)delta);
         _atmosphere.UpdateFrame((float)delta);
+        _actionCam.UpdateFrame((float)delta);
         _sounds.UpdateFrame((float)delta, _clock.Paused || _ended);
         if (_lifeCheck && ++_lifeFrame % 20 == 0)
         {
@@ -1653,7 +1661,7 @@ public partial class Main : Node3D
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
                $"truce={TruceState()} deal={DealState()} " +
                $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();

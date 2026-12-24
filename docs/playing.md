@@ -121,6 +121,7 @@ Controls:
 | WASD / arrows, Q/E, R/F | pan, rotate, tilt the camera |
 | Mouse at the window's edge | pans the camera that way (edge scrolling; turn it off in Options) |
 | Middle mouse drag (Shift to pan), wheel | orbit, zoom |
+| Shift+C, or the Action cam button beside Encyclopedia | the action camera on or off: the game takes the camera to the action (see below) |
 | Left click, left drag | select a unit or building, box-select your units (Shift adds, double-click picks that type on screen) |
 | Right click | depends on what is under the cursor: units attack an enemy unit or building (an enemy storehouse they capture instead, or attack if any of its owner's units are within 8 blocks); workers gather a tree (or a felled tree's rubble), berry bush, herb plant (pale green clumps in the swamps), stone or ore, build a site or start a plan, repair a damaged building, wall, gate or tower of yours (every faction, no tech needed; they go on along a wall; the building's panel says it is damaged or being repaired), take down a building of yours marked to take down (Craft guilds, Settlers only: the **Take down** button on its panel marks it), mend a damaged catapult or battering ram of yours where it stands (Craft guilds, Settlers only), or work a farm, smelter, quarry or mine, go on supply duty at a storehouse or town hall of yours that has supply rules (carts too, and they do nothing else), or clean up blood on the ground (the stains within 8 columns, nearest first); caravans trade with a city-state's town; on an old ruin nobody has searched yet, the selected units walk in and search it (see [Old ruins](rules.md#old-ruins-and-what-they-hold)); on a lost band's camp (two tents by a fire), they walk to the fire and talk the band round to join you (see [Lost bands](rules.md#lost-bands)); by a quest giver (a hooded figure by a lantern, a scroll over them), they walk over and hear the quest out (see [Quests](rules.md#quests-out-in-the-wild)); otherwise move there |
 | Ctrl+right click | attack-move: walk there and fight whatever is met on the way; on an enemy storehouse, burn it |
@@ -237,6 +238,23 @@ building's health, progress, goods, workers and training queue (with train butto
 button); a storehouse or town hall of yours has a Keep stocked button per good for its supply rules (click
 for more, right click for less; see [Supply rules](rules.md#automation)). Units that can evolve get a row of evolve buttons per type (hover one for what the form gains
 and gives up). Workers carrying goods have a load on their back in the goods' colour.
+
+**The action camera** (`src/Sim/ActionDirector.cs` picks, `game/scripts/ActionCamera.cs` films; Shift+C or the
+**Action cam** button beside Encyclopedia) hands the camera to the game, for watching fights that run themselves or a
+replay. Twice a second it looks over the match for the best moment to watch: the biggest fight going on (units of two
+hostile sides trading blows, weighed by how many are fighting, the heroes and bosses among them and the dead of the
+last few seconds), a siege (walls, gates, towers or a town hall being hit), heroes of two sides fighting in the same
+place (a hero duel), a boss winding up a move, or a faction power coming down. It glides there and frames the moment,
+low and close on a boss or a duel, higher over a power's ring, and slowly circles it, following the fight as it moves.
+It holds a shot at least 5 seconds; a fight half again as big cuts in after that, and after 22 seconds anything half as
+good does, for a change of scene; a boss's wind-up or a power coming down cuts in at once. A fight that has gone quiet
+is watched 3.5 seconds more, then it moves on, or circles where it is until something starts. Cuts to somewhere far
+swoop up over the land and down again, each from a new side. A caption at the foot of the screen says what it watches
+("Battle: 14 fighting", "Boss: Stone giant winds up", "Faction power: Crack the Earth", "Hero duel: Marshal"). The
+camera is yours again the instant you move it (a camera key, the window's edge, the middle mouse button, the wheel,
+the minimap, an alert, a control group pressed twice) or give an order; it never turns on by itself. With fog of war it
+shows only what you can see; in a replay or as a spectator it sees everything. It only watches: a match plays exactly
+the same with it on or off.
 
 **The minimap** (`game/scripts/Minimap.cs`, F3 hides and shows it) is the whole map from above, as you know it: the
 land in the colour of its top block (grass, sand, water, woods, stone, roads and roofs), lighter where it is high and
