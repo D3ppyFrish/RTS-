@@ -130,6 +130,7 @@ public partial class Hud : CanvasLayer
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
+    private Button _companyButton = null!;
     private Button _questButton = null!;
     private Button _questsButton = null!;
     private int _nextQuest;
@@ -1740,6 +1741,13 @@ public partial class Hud : CanvasLayer
         _bandButton.Visible = false;
         _bandButton.Pressed += () => _control.WelcomeBand();
         abilities.AddChild(_bandButton);
+        _companyButton = MakeToolButton("Hire the company");
+        _companyButton.Name = "company_hire";
+        _companyButton.Icon = UiIcons.Get("company");
+        _companyButton.ToggleMode = false;
+        _companyButton.Visible = false;
+        _companyButton.Pressed += () => _control.HireCompany();
+        abilities.AddChild(_companyButton);
 
         _questButton = MakeToolButton("Hear the quest");
         _questButton.Name = "quest_hear";
@@ -3986,6 +3994,7 @@ public partial class Hud : CanvasLayer
         RefreshDen();
         RefreshRuin();
         RefreshBand();
+        RefreshCompany();
         RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
@@ -4882,6 +4891,36 @@ public partial class Hud : CanvasLayer
                                   $"{band.Def.Workers} join you as workers once you have room for them in your houses" +
                                   (band.Def.Goods.Length > 0 ? $", bringing {CostText(band.Def.Goods)}" : "") +
                                   ". The first side to take them in gets them. Right click on the camp does the same.";
+    }
+
+    private void RefreshCompany()
+    {
+        var co = _control.NearCompany();
+        _companyButton.Visible = co != null;
+        if (co == null) return;
+        int player = PlayerControl.LocalPlayer;
+        var mercs = _sim.Mercs;
+        int price = mercs.PriceFor(player, co);
+        string name = co.Def.Name;
+        bool mine = co.State == Rts.Sim.Units.CompanyState.Hired && co.Holder == player;
+        _companyButton.Disabled = !mercs.CanHire(player, co);
+        _companyButton.Text = co.State switch
+        {
+            _ when mine && price > 0 => $"Pay {name} on   {price} gold ({mercs.SecondsLeft(co)}s left)",
+            _ when mine => $"{Capital(name)}: paid two contracts ahead ({mercs.SecondsLeft(co)}s left)",
+            Rts.Sim.Units.CompanyState.Hired when price > 0 => $"Buy {name} away   {price} gold",
+            Rts.Sim.Units.CompanyState.Broken => $"{Capital(name)} mourn their captain",
+            Rts.Sim.Units.CompanyState.Raiding => $"{Capital(name)} are out raiding",
+            _ when price > 0 => $"Hire {name}   {price} gold",
+            _ => $"{Capital(name)} are on the road",
+        };
+        int seconds = co.Def.ContractTicks / Simulation.TicksPerSecond;
+        _companyButton.TooltipText = $"{Capital(name)}, led by {co.Def.Captain}: {co.Def.Style}. {co.Def.Lore}\n" +
+            $"A contract is {co.Def.Fee} gold for {seconds} s. Hired, the captain and {co.AtCamp + co.Out.Count} soldiers come out " +
+            "as your own army, set to defend your towns (under your general if you have one); they need no houses. " +
+            "Pay them on before the contract runs out, or they " + (co.Def.Temper == Rts.Sim.Content.CompanyTemper.Raid ? "turn on you and raid your town" : "walk home") +
+            ". A rival who has seen the camp can buy them away for half again what you paid. If the captain falls, the company breaks. " +
+            "Right click on the camp hires them too.";
     }
 
     private void RefreshDen()

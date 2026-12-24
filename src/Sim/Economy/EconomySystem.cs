@@ -426,7 +426,7 @@ public sealed partial class EconomySystem
     {
         int n = 0;
         for (int i = 0; i < U.Count; i++)
-            if (U.Owner[i] == player && U.Town[i] == 0 && U.Illusion[i] == 0) n++;
+            if (U.Owner[i] == player && U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0) n++;
         return n;
     }
 
@@ -666,7 +666,7 @@ public sealed partial class EconomySystem
         if (_population.Length < players) _population = new int[players];
         Array.Clear(_population);
         for (int i = 0; i < U.Count; i++)
-            if (U.Town[i] == 0 && U.Illusion[i] == 0) _population[U.Owner[i]]++; // a city-state's own and illusions take no housing
+            if (U.Town[i] == 0 && U.Company[i] == 0 && U.Illusion[i] == 0) _population[U.Owner[i]]++; // a city-state's own, mercenary companies and illusions take no housing
     }
 
     /// <summary>Once a second: what each player gathered in food since the same second a minute ago.</summary>

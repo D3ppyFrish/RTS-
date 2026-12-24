@@ -1215,7 +1215,7 @@ public sealed partial class AiPlayer
         var list = new List<int>();
         for (int i = 0; i < u.Count; i++)
         {
-            if (u.Owner[i] != player || u.Subdued[i] || u.Town[i] != 0 || u.Penned[i] != 0 || u.RunStage[i] != 0) continue;
+            if (u.Owner[i] != player || u.Subdued[i] || u.Town[i] != 0 || u.Company[i] < 0 || u.Penned[i] != 0 || u.RunStage[i] != 0) continue; // a company walking home takes no orders
             if (u.Illusion[i] > 0) continue; // the Fey's illusions are no army (AiPlayer.Glamour.cs)
             var def = sim.Content.Units[u.Def[i]];
             // A siege tower fights nothing but marches with the waves, for their ladders (AiPlayer.Ladders.cs).

@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -165,6 +165,7 @@ public static class ContentLoader
                 ReadFile("relics.json", "relic", ReadRelic);
                 ReadFile("ruins.json", "find", ReadRuinFind);
                 ReadFile("bands.json", "band", ReadBand);
+                ReadFile("companies.json", "company", ReadCompany);
                 ReadFile("omens.json", "omen", ReadOmen);
                 ReadFile("events.json", "world event", ReadWorldEvent);
                 ReadFile("waves.json", "wave", ReadWave);
@@ -1882,6 +1883,65 @@ public static class ContentLoader
                 Workers = o.Int("workers", 1, 20, 1, required: true),
                 Goods = o.Cost("goods"),
                 Omen = o.Bool("omen"),
+            });
+        }
+
+        private void ReadCompany(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "captain", "leader", "troops", "fee", "contract", "plan", "stance", "formation", "fallBack", "temper", "colour", "style", "lore", "motto");
+            if (id == null) return;
+            foreach (var c in _db.Companies)
+                if (c.Id == id)
+                {
+                    o.Error("another company already has this id");
+                    return;
+                }
+            UnitDef? Fighter(string unitId, string key)
+            {
+                if (!_db.TryGetUnit(unitId, out var u)) { o.Error($"\"{key}\" names \"{unitId}\", which is not a unit"); return null; }
+                // Checked once every unit's building, form and city-state is known.
+                _resolve.Add(() =>
+                {
+                    if (u.TrainedAt != null || u.Lair != null || u.HiredFrom != null || u.EvolvesFrom != null || !u.CanAttack || u.IsBoat || u.Role == UnitRole.Worker)
+                        o.Error($"\"{key}\" names \"{unitId}\": a company's soldier is a fighting unit that is not trained, evolved into, hired at a city-state or kept in a lair");
+                });
+                return u;
+            }
+            var leaderId = o.Str("leader", true);
+            var leader = leaderId == null ? null : Fighter(leaderId, "leader");
+            var troops = new List<CompanyTroop>();
+            if (!o.E.TryGetProperty("troops", out var te) || te.ValueKind != JsonValueKind.Object)
+                o.Error("\"troops\" should be units and how many, such as { \"raven_shield\": 4 }");
+            else
+                foreach (var p in te.EnumerateObject())
+                {
+                    if (!p.Value.TryGetInt32Safe(out int n) || n < 1 || n > 20) { o.Error($"\"troops\": \"{p.Name}\" should be a count from 1 to 20"); continue; }
+                    if (Fighter(p.Name, "troops") is { } u) troops.Add(new CompanyTroop(u, n));
+                }
+            if (troops.Count == 0) o.Error("a company needs \"troops\"");
+            var colour = o.Str("colour", false) ?? "#888888";
+            if (colour.Length != 7 || colour[0] != '#' || !int.TryParse(colour.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out _))
+                o.Error("\"colour\" should be \"#rrggbb\"");
+            if (leader == null) return;
+            _db.Add(new CompanyDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Captain = o.Str("captain", true) ?? id,
+                Leader = leader,
+                Troops = troops.ToArray(),
+                Fee = o.Int("fee", 1, 10000, 100, required: true),
+                ContractTicks = o.Int("contract", 10, MaxSeconds, 240, required: true) * Tps,
+                Plan = o.Enum("plan", BattlePlan.None, required: false),
+                Stance = o.Enum("stance", UnitStance.Aggressive, required: false),
+                Formation = !o.Has("formation") || o.Bool("formation"),
+                FallBack = o.Int("fallBack", 0, ArmySystem.MaxFallBack, 0),
+                Temper = o.Enum("temper", CompanyTemper.Leave, required: false),
+                Colour = colour,
+                Style = o.Str("style", false) ?? "",
+                Lore = o.Str("lore", false) ?? "",
+                Motto = o.Str("motto", false) ?? "",
             });
         }
 
@@ -4590,6 +4650,21 @@ public static class ContentLoader
                 h.Add(b.Workers);
                 h.Add(b.Goods);
                 h.Add(b.Omen ? 1 : 0);
+            }
+            h.Add(db.Companies.Count);
+            foreach (var c in db.Companies)
+            {
+                h.Add(c.Id);
+                h.Add(c.Leader.Index);
+                h.Add(c.Troops.Length);
+                foreach (var t in c.Troops) { h.Add(t.Unit.Index); h.Add(t.Count); }
+                h.Add(c.Fee);
+                h.Add(c.ContractTicks);
+                h.Add((int)c.Plan);
+                h.Add((int)c.Stance);
+                h.Add(c.Formation ? 1 : 0);
+                h.Add(c.FallBack);
+                h.Add((int)c.Temper);
             }
             h.Add(db.Waves.Count);
             foreach (var w in db.Waves)

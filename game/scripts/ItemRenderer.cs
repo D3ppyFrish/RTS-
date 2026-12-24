@@ -58,6 +58,7 @@ public partial class ItemRenderer : Node3D
     {
         _time += delta;
         DrawWarlords();
+        DrawCompanies(); // the mercenary companies' camps (ItemRenderer.Companies.cs)
         float s = ChunkMesher.BlockSize;
         int shown = 0;
         foreach (var item in _sim.Items.Items)

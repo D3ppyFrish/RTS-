@@ -464,6 +464,13 @@ public sealed class UnitStore
     public int[] Town = Array.Empty<int>();
 
     /// <summary>
+    /// The mercenary company the unit serves (see <see cref="MercenarySystem"/>): its index plus one while it fights for
+    /// its employer, minus that while it is leaving (walking home, taking no orders), 0 for any other unit. A company's
+    /// soldiers need no housing.
+    /// </summary>
+    public int[] Company = Array.Empty<int>();
+
+    /// <summary>
     /// How hurt each part of each unit is: the hit points lost there and not yet mended, at most 255, at
     /// <c>i * Body.Parts + (int)part</c> (see <see cref="Wound(int, BodyPart)"/>). Healing mends them.
     /// </summary>
@@ -776,6 +783,7 @@ public sealed class UnitStore
         HornLeft[i] = 0;
         Aboard[i] = 0;
         Town[i] = 0;
+        Company[i] = 0;
         Array.Clear(Wounds, i * Body.Parts, Body.Parts);
         Array.Clear(ExtraArmour, i * Body.Parts, Body.Parts);
         StopBleeding(i);
@@ -900,7 +908,7 @@ public sealed class UnitStore
             Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
-            Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Relic[i]); Mix(Aboard[i]);
+            Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Company[i]); Mix(Relic[i]); Mix(Aboard[i]);
             if (Boldness[i] != HeroBoldness.Steady || Rejoin[i] != 0) { Mix((int)Boldness[i] + 77); Mix(Rejoin[i]); }
             if (Relic2[i] != 0 || Relic3[i] != 0 || HornLeft[i] != 0) { Mix(Relic2[i]); Mix(Relic3[i]); Mix(HornLeft[i]); }
             if (QuakeReady[i] != 0 || WardReady[i] != 0 || HornReady[i] != 0) { Mix(QuakeReady[i]); Mix(WardReady[i]); Mix(HornReady[i]); }
@@ -946,7 +954,7 @@ public sealed class UnitStore
         ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
-        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
+        Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Company[to] = Company[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
         Relic2[to] = Relic2[from]; Relic3[to] = Relic3[from]; HornLeft[to] = HornLeft[from];
         QuakeReady[to] = QuakeReady[from]; WardReady[to] = WardReady[from]; HornReady[to] = HornReady[from];
         Array.Copy(Wounds, from * Body.Parts, Wounds, to * Body.Parts, Body.Parts);
@@ -995,7 +1003,7 @@ public sealed class UnitStore
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);
         Array.Resize(ref Auto, capacity); Array.Resize(ref Held, capacity); Array.Resize(ref AutoCast, capacity); Array.Resize(ref Priorities, capacity);
         Array.Resize(ref Xp, capacity); Array.Resize(ref Valor, capacity);
-        Array.Resize(ref Renown, capacity); Array.Resize(ref Learned, capacity); Array.Resize(ref WindReady, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity);
+        Array.Resize(ref Renown, capacity); Array.Resize(ref Learned, capacity); Array.Resize(ref WindReady, capacity); Array.Resize(ref Subdued, capacity); Array.Resize(ref Town, capacity); Array.Resize(ref Company, capacity);
         Array.Resize(ref Relic, capacity); Array.Resize(ref Relic2, capacity); Array.Resize(ref Relic3, capacity);
         Array.Resize(ref QuakeReady, capacity); Array.Resize(ref WardReady, capacity); Array.Resize(ref HornReady, capacity); Array.Resize(ref HornLeft, capacity);
         Array.Resize(ref Aboard, capacity);

@@ -747,6 +747,22 @@ public static partial class UnitModels
 
     private static Builder? Make(string model) => model switch
     {
+        // The mercenary companies' soldiers: in the voxel look, the Settlers they are repainted from (see scripts/restyle/companies.py).
+        "raven_captain" => Make("marshal"),
+        "raven_shield" => Make("knight"),
+        "raven_crossbow" => Make("crossbowman"),
+        "sash_captain" => Make("wolfheart"),
+        "sash_blade" => Make("pathfinder"),
+        "sash_archer" => Make("ranger"),
+        "dune_captain" => Make("horselord"),
+        "dune_lancer" => Make("lancer"),
+        "dune_outrider" => Make("outrider"),
+        "cowl_captain" => Make("bowmaster"),
+        "cowl_longbow" => Make("longbowman"),
+        "cowl_spear" => Make("spearman"),
+        "oath_captain" => Make("battle_priest"),
+        "oath_knight" => Make("knight"),
+        "oath_sister" => Make("healer"),
         "worker" => new Builder().Humanoid()
             .Box(3, 3, 0, 3, 11, 0, Wood).Box(2, 11, -1, 4, 11, 1, Steel),               // pickaxe
         "spearman" => new Builder().Humanoid().Cape(bottom: 3)

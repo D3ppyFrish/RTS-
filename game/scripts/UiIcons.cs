@@ -888,6 +888,12 @@ public static class UiIcons
             "............", "...kk.......", "..kwbk......", ".kwwbbk.....", ".kwkkbk.....", "kwwkckbk..f.",
             "kwkcckbk.fyf", "kwkcckbbkfyf", "kkkkkkkkkkfk", "........kBBk", "............", "............",
         },
+        // A mercenary company: its banner on a pole, a gold coin on it (what it fights for).
+        ["company"] = new[]
+        {
+            "kk..........", "kkkkkkkkkk..", "kkrrrrrrrk..", "kkrryyyrrk..", "kkryYYyyrk..", "kkryYyyyrk..",
+            "kkrryyyrrk..", "kkrrrrrrrk..", "kkrrkrrkrk..", "kkkk.kk.kk..", "kk..........", "kk..........",
+        },
         // A quest giver's scroll: parchment with lines of writing and a red seal.
         ["quest"] = new[]
         {
