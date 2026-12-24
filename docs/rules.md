@@ -1821,7 +1821,7 @@ give, right after automation each tick, so a replay gives the same orders again.
   2 minutes; with nothing to raid they hold the border, a third of the way to the enemy. *Take a town* (a click on
   it): all but one guard (with three or more) gather 56 columns short of it on the side of our nearest town (out of
   reach of its towers and the defenders that turn out round it; 110 columns short on the way home, never past our own
-  town, whatever the approach, while they have less than half the weight the attack takes, so they wait for reinforcements away from the enemy's
+  town, whatever the approach, while they have less than the weight the attack takes (moving up only once strong enough), so they wait for reinforcements away from the enemy's
   door; either spot moved toward home off any danger the player knows of, see "Safe marches"),
   and once they weigh 150% of its defence as last seen and are all in place (or have waited 60 seconds with enough in
   place, and those in place at least 60% of their whole weight, so one army never strikes alone while the rest are
@@ -1906,7 +1906,7 @@ fighting, so an army kept alive is worth more than a fresh one.
 ## Hero levels and skills
 
 `src/Sim/Units/HeroSystem.cs` and `src/Sim/Units/CombatSystem.HeroSkills.cs` (tests in `HeroSkillTests.cs`, skills in
-`data/heroskills.json`): every hero (the Settlers' six and Clan Kage's master ninja) grows as it fights, and picks how.
+`data/heroskills.json`): every hero (the Settlers' six, Clan Kage's master ninja and the Reptilians' swamp king) grows as it fights, and picks how.
 
 - **Renown** (`UnitStore.Renown`): from the moment it is a hero, it earns 1 for each hit point it takes off an enemy
   unit (as valour is earned) and 25 for each enemy unit it kills, and 2 for each second it spends building (so the
@@ -3502,13 +3502,29 @@ and flood the ground on purpose, but grow sluggish in the cold (`ReptiliansTests
   strength, a torpid one holds out. There is no unit panel note, so the panel keeps its width; `print` counts
   `torpid`, `torpor_hits` and `torpor_turned`. Computer players research it after Swift swimmers. The number is a
   first guess for playtesting.
+- **The swamp king** (`swamp_king`, heavy infantry, a hero: one of a kind, never breaks; `SwampKingTests`) is the brood's
+  oldest bull, a head taller than any scale guard and crowned in bone. The barracks trains him once they have Lurkers'
+  strike (100 food, 40 wood and 10 iron, 30 seconds): 210 hit points, speed 4.5, 15 crushing damage every 1.2 seconds at
+  1.75 blocks, armour 2 on the head, 3 on the torso and 1 on the arms; he regenerates, is amphibious and cold-blooded
+  like the rest of the brood. He **carries the swamp with him** (`"mire": 100`, `UnitDef.Mire`, `CombatSystem.MireOf`,
+  used in `SwampRegen`): their amphibious units within his rally range of **10 blocks** (himself too) regenerate as if
+  they stood in the water, twice as fast; standing in the water as well gives no more (the better of the two counts),
+  and the cold still stops it. He also steadies them (`steady` 30). His skills (`data/heroskills.json`): at level 2
+  *Swallow whole* (finisher, 25%) or *Tail sweep* (strikes: the 3 nearest at 40%); at 3 *Blood in the jaws* (lifesteal
+  35%) or *Bellow* (warcry: 20 morale within 10 blocks); at 4 *Shed the old skin* (second wind under 25%: half his hit
+  points back, once every 90 seconds) or *King of the marsh* (aura: 4 blocks further, half as strong again). Computer
+  players train him as soon as they can (see below). The numbers are first guesses for playtesting.
 - **Their final tech** is the Brood Mother's call (after Lurkers' strike, Basic magic and Smelting), which opens their
   great work, the **Brood Mother's mound**, a mound of reed thatch (see
   [Ascendancy and great works](#ascendancy-and-great-works)). With their soldiers the Reptilians hack the dusk tree
   down, as the Orcs do (see [The dusk tree](#the-dusk-tree)).
 
-Computer players play the Reptilians as a waves faction and research Lurkers' strike, then Raptor pens, then Basking
-stones, after their other techs; once they have the pens their barracks train raptor riders as any cavalry. From Easy
+Computer players play the Reptilians as a waves faction and research Lurkers' strike right after Archery, then Raptor
+pens and Basking stones after their other techs. They leave out what does nothing for them in the match
+(`AiPlayer.Brood.cs`, `BroodHasNoUse`): Horse breeding (they ride no horses), Sun-warmed blood with day and night off,
+and Basking stones while their soldiers are never cold at home. As soon as they have Lurkers' strike, a barracks and the
+goods, they train their swamp king before anything else there, and again after he falls (`AiPlayer.Honour.cs`, as Clan
+Kage's master ninja); once they have the pens their barracks train raptor riders as any cavalry. From Easy
 up, once they have Basking stones and a finished barracks, and their soldiers would ever be cold at home (day and night
 are on, or the town hall stands in the hills), they lay basking stones whose warmth takes in their town hall, then,
 while they have twice the price in hand, a second lot by their barracks if the first does not reach it

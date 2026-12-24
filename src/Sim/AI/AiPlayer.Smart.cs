@@ -1184,7 +1184,7 @@ public sealed partial class AiPlayer
         foreach (var b in sim.Buildings.All)
         {
             if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 2 || Docks(sim, b.Def)) continue;
-            // A hero paid for in clan honour first, once it has the honour (see AiPlayer.Honour.cs).
+            // A hero first, once it can have one (see AiPlayer.Honour.cs).
             if (!hero && TrainHonourHero(sim, b, issue))
             {
                 hero = trained = true;
@@ -1256,7 +1256,7 @@ public sealed partial class AiPlayer
         // Rams only against walls and gates (they go at nothing else), and catapults counted without them.
         if (def.Ram) return KnowsWalls(sim) && Rams(sim) < RamsWanted ? 3 : 0;
         if (def.Drums != null) return Drummers(sim) < DrummersWanted ? 3 : 0; // one goes with each wave
-        if (def.Honour > 0) return 0; // trained for honour on its own (see TrainHonourHero)
+        if (TrainedAlone(def)) return 0; // heroes and what costs honour are trained on their own (see TrainHonourHero)
         if (def.Mana > sim.Economy.Player(Player).Mana) return 0; // the Fey's wisps and enchanters: once it has the mana
         if (def.SiegeTower) return KnowsWalls(sim) && SiegeTowers(sim) < SiegeTowersWanted ? 3 : 0;
         if (def.Role == UnitRole.Siege) return mine[(int)UnitRole.Siege] - Rams(sim) - SiegeTowers(sim) < 2 ? 2 : 0;
@@ -1395,8 +1395,10 @@ public sealed partial class AiPlayer
                 && sim.Economy.CanUpgrade(b) == PlaceResult.Ok) first = b;
         if (first == null) return;
         var total = new int[Goods.Count];
+        // A wall or gate of the same tier can have no upgrade (a faction's gate that is already its best), so it costs nothing.
         foreach (var b in sim.Economy.Stretch(first))
-            foreach (var g in b.Def.Upgrade!.Cost) total[(int)g.Good] += g.Amount;
+            if (b.Def.Upgrade != null)
+                foreach (var g in b.Def.Upgrade.Cost) total[(int)g.Good] += g.Amount;
         var stock = sim.Economy.Stockpile(Player);
         foreach (var good in Goods.All)
             if (total[(int)good] > 0 && stock[(int)good] < total[(int)good] + _keep[(int)good] + WallUpgradeSpare) return;

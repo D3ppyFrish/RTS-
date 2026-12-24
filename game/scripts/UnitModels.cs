@@ -833,6 +833,13 @@ public static partial class UnitModels
             .Box(-2, 7, -1, 1, 8, 0, LizardScaleDark).Box(-3, 9, -1, -3, 9, 0, Bone).Box(2, 9, -1, 2, 9, 0, Bone)  // thick scales, bone pauldrons
             .Box(-4, 4, -1, -4, 9, 1, Hide).Box(-4, 4, -1, -4, 4, 1, Bone).Box(-4, 9, -1, -4, 9, 1, Bone)         // hide shield rimmed with bone
             .Box(2, 4, 1, 2, 11, 1, Wood).Box(3, 8, 1, 3, 11, 1, Obsidian).Box(1, 9, 1, 1, 11, 1, Obsidian),       // club with obsidian teeth
+        // The swamp king (a hero): an old bull of a scale guard, crowned in bone, with an obsidian-toothed maul.
+        "swamp_king" => new Builder().Lizard()
+            .Box(-2, 7, -1, 1, 8, 0, LizardScaleDark).Box(-3, 9, -1, -3, 9, 0, Bone).Box(2, 9, -1, 2, 9, 0, Bone)  // thick scales, bone pauldrons
+            .Box(-2, 13, -2, 1, 13, 1, Bone).Box(-2, 14, -2, -2, 14, -2, Bone).Box(1, 14, -2, 1, 14, -2, Bone)    // bone crown
+            .Box(-1, 14, 1, 0, 15, 1, Bone)
+            .Box(-4, 4, -1, -4, 9, 1, Hide).Box(-4, 4, -1, -4, 4, 1, Bone).Box(-4, 9, -1, -4, 9, 1, Bone)         // hide shield rimmed with bone
+            .Box(2, 4, 1, 2, 12, 1, Wood).Box(2, 9, 0, 3, 12, 2, Obsidian),                                     // great maul
         // A blowpiper: a long reed blowpipe held to the snout, a pouch of darts.
         "blowpiper" => new Builder().Lizard()
             .Box(0, 11, 4, 0, 11, 10, Reed).Box(0, 11, 10, 0, 11, 10, Toxic)                                     // blowpipe, a venom-green dart

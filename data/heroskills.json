@@ -123,5 +123,19 @@
   { "id": "lich_claim", "hero": "lich", "level": 4, "kind": "finisher", "name": "Claim the soul", "percent": 20,
     "description": "A blast that leaves an enemy at a fifth of its hit points or less tears its soul out." },
   { "id": "lich_phylactery", "hero": "lich", "level": 4, "kind": "second_wind", "name": "Phylactery", "below": 30, "percent": 50, "seconds": 90,
-    "description": "Brought under 30% of its hit points, it draws half of them back from its hidden heart, once every 90 seconds." }
+    "description": "Brought under 30% of its hit points, it draws half of them back from its hidden heart, once every 90 seconds." },
+
+  // The swamp king: the Reptilians' hero, the brood's oldest bull.
+  { "id": "king_swallow", "hero": "swamp_king", "level": 2, "kind": "finisher", "name": "Swallow whole", "percent": 25,
+    "description": "A blow that leaves an enemy at a quarter of its hit points or less swallows it whole: it dies outright." },
+  { "id": "king_tail", "hero": "swamp_king", "level": 2, "kind": "strikes", "name": "Tail sweep", "count": 3, "radius": 2, "percent": 40,
+    "description": "Each blow also sweeps the three enemies nearest the one it strikes with its tail, at 40% of the damage." },
+  { "id": "king_blood", "hero": "swamp_king", "level": 3, "kind": "lifesteal", "name": "Blood in the jaws", "percent": 35,
+    "description": "Gets back 35% of the damage its blows deal as hit points." },
+  { "id": "king_bellow", "hero": "swamp_king", "level": 3, "kind": "warcry", "name": "Bellow", "radius": 10, "amount": 20,
+    "description": "Each enemy it kills gives its side within 10 blocks 20 morale and takes 20 from the enemies there." },
+  { "id": "king_shed", "hero": "swamp_king", "level": 4, "kind": "second_wind", "name": "Shed the old skin", "below": 25, "percent": 50, "seconds": 90,
+    "description": "Brought under a quarter of its hit points, it sheds its torn skin and gets half of them back and full heart, once every 90 seconds." },
+  { "id": "king_marsh", "hero": "swamp_king", "level": 4, "kind": "aura", "name": "King of the marsh", "radius": 4, "percent": 50,
+    "description": "Its mire and steadying reach 4 blocks further, and are half as strong again." }
 ]

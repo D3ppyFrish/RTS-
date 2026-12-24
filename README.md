@@ -789,7 +789,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an
   obsidian-toothed club, the archer's bow a reed blowpipe, the shaman's crystal a lit bog light), and the raptor
   rider's swamp raptor is sculpted at the Meshy scale with the scale guard astride it;
-  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row.
+  `scripts/ui-restyle-reptilians-screenshots.sh` stands them in a row. Their hero, the swamp king, is the low-poly
+  scale guard itself made over by `scripts/restyle/swamp_king.py` (no Meshy model): mesh and voxel copy grown a quarter
+  bigger, the scales darkened and mossy, the club's teeth black obsidian, and a round crown of bone spikes with a lit
+  amber stone set on the skull; rigged after with `scripts/rig-lowpoly.py swamp_king`.
   Clan Kage's worker, sapper, kunoichi, shinobi, shuriken thrower, shadow caster and master ninja are Sawyer's
   Settlers made ratfolk by `scripts/restyle/kage.py` (`ratify`: grey-brown fur with a pale muzzle, a pointed snout
   with a pink nose and whiskers, red eyes, big round ears and a long bare tail, dressed in dark ninja wrappings with a

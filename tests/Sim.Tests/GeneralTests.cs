@@ -265,6 +265,30 @@ public class GeneralTests
         Assert.Equal(GeneralNote.BuildingUp, g.Note);
         Assert.Contains("Waiting for reinforcements", sim.Armies.Says(g));
         Assert.Equal(GeneralTask.Gather, a.Task);
+        // It waits out of the town's reach, further back than the armies gather to strike.
+        Assert.True(IntMath.Distance(g.StageX, g.StageZ, tx, tz) > ArmySystem.StageBack + 10, $"waits at {g.StageX},{g.StageZ}");
+    }
+
+    [Fact]
+    public void ShortOfTheStrengthItTakesAnArmyWaitsWellBackAndMovesUpOnceStrongEnough()
+    {
+        // Playtest on the vast map: at more than half the strength but not enough, an army waited at the gathering place
+        // 56 columns from the town and was picked off while the reinforcements never came.
+        var sim = World(out _);
+        var theirs = sim.Economy.PlaceFinished(1, sim.Content.Building("town_hall"), 140, 140)!;
+        var (tx, tz) = Mid(theirs);
+        Foes(sim, 4, tx - 8, tz - 8, unit: "knight");
+        var a = Form(sim, 6, 30, 30);
+        Command(sim, a);
+        War(sim, WarStrategy.TakeTown, tx, tz);
+        var g = sim.Armies.GeneralOf(0)!;
+        RunUntil(sim, () => g.Note == GeneralNote.BuildingUp, 30 * Tps, "waiting for reinforcements");
+        Assert.True(IntMath.Distance(g.StageX, g.StageZ, tx, tz) > ArmySystem.StageBack + 10, $"waits at {g.StageX},{g.StageZ}");
+        // Reinforcements come: strong enough now, they move up to gather and then go in together.
+        var b = Form(sim, 10, 34, 30);
+        Command(sim, b);
+        RunUntil(sim, () => g.Striking, 150 * Tps, "the attack once strong enough");
+        Assert.True(IntMath.Distance(g.StageX, g.StageZ, tx, tz) <= ArmySystem.StageBack + 2, $"gathered at {g.StageX},{g.StageZ}");
     }
 
     [Fact]

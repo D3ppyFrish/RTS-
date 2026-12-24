@@ -162,6 +162,9 @@ public sealed partial class CombatSystem
     // This tick's heroes that drive the work (see UnitDef.Hasten), likewise: their own side's workers near them
     // work faster (read by the economy the next tick, which steps before combat).
     private readonly List<(int Owner, Fix64 X, int Y, Fix64 Z, Fix64 Range, int Percent)> _hastens = new();
+    // This tick's heroes that carry the mire (see UnitDef.Mire), likewise: their own side's amphibious units near them
+    // regenerate as if in the water (CombatSystem.Swamp.cs).
+    private readonly List<(int Owner, Fix64 X, int Y, Fix64 Z, Fix64 Range, int Percent)> _mires = new();
     // This tick's bleeding (see StepBleeding): hit points lost to wounds, landing with the tick's hits.
     private int[] _bled = Array.Empty<int>();
     private readonly List<int> _dead = new();
@@ -2011,6 +2014,7 @@ public sealed partial class CombatSystem
         _undermines.Clear();
         _quickens.Clear();
         _hastens.Clear();
+        _mires.Clear();
         for (int h = 0; h < u.Count; h++)
         {
             var def = Def(h);
@@ -2023,6 +2027,7 @@ public sealed partial class CombatSystem
             if (def.Undermine > 0) _undermines.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Undermine)));
             if (def.Quicken > 0) _quickens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Quicken)));
             if (def.Hasten > 0) _hastens.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Hasten)));
+            if (def.Mire > 0) _mires.Add((u.Owner[h], u.X[h], u.Y[h], u.Z[h], rally, More(def.Mire)));
             int steady = Math.Min(90, More(def.Steady)), inspire = More(def.Inspire), volley = More(def.Volley);
             Near(u.X[h], u.Y[h], u.Z[h], rally, MoraleHeight, u.Owner[h], allies: true, _near);
             foreach (int j in _near)
@@ -2063,11 +2068,18 @@ public sealed partial class CombatSystem
     /// </summary>
     public int HasteOf(int i) => _hastens.Count == 0 ? 0 : Best(_hastens, i, UnitRole.Worker);
 
-    /// <summary>The best percent of the heroes in the list that stood near unit i, if i is of the role; else 0.</summary>
-    private int Best(List<(int Owner, Fix64 X, int Y, Fix64 Z, Fix64 Range, int Percent)> heroes, int i, UnitRole role)
+    /// <summary>
+    /// Percent faster amphibious unit i regenerates because a hero of its own side that carries the mire
+    /// (<see cref="UnitDef.Mire"/>) stood within its rally range (and <see cref="MoraleHeight"/> levels) when the
+    /// tick began: the best of the heroes near it, else 0 (see <see cref="SwampRegen"/>).
+    /// </summary>
+    public int MireOf(int i) => _mires.Count == 0 || (uint)i >= (uint)U.Count || !Def(i).Amphibious ? 0 : Best(_mires, i, null);
+
+    /// <summary>The best percent of the heroes in the list that stood near unit i, if i is of the role (any role for null); else 0.</summary>
+    private int Best(List<(int Owner, Fix64 X, int Y, Fix64 Z, Fix64 Range, int Percent)> heroes, int i, UnitRole? role)
     {
         var u = U;
-        if ((uint)i >= (uint)u.Count || Def(i).Role != role) return 0;
+        if ((uint)i >= (uint)u.Count || (role != null && Def(i).Role != role)) return 0;
         int best = 0;
         foreach (var s in heroes)
         {

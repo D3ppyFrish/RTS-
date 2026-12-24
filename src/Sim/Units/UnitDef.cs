@@ -284,6 +284,13 @@ public sealed class UnitDef
     /// the work (see <c>CombatSystem.HasteOf</c>).
     /// </summary>
     public int Hasten { get; init; }
+    /// <summary>
+    /// Percent faster its own side's amphibious units (itself included) regenerate while within its
+    /// <see cref="Rally"/> range, as if they stood in the water (which doubles it, so 100 matches the water; the
+    /// better of the two counts, not both). The cold still stops it. The Reptilians' Swamp king carries its mire with
+    /// it (see <c>CombatSystem.MireOf</c>).
+    /// </summary>
+    public int Mire { get; init; }
 
     /// <summary>
     /// A war drummer (<c>"drums"</c> in the data; the Orcs'): its own side's broken units within its
