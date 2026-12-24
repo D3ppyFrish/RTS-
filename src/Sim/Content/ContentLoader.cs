@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "conquest.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -174,6 +174,7 @@ public static class ContentLoader
                 ReadFile("leaders.json", "leader", ReadLeader);
                 ReadFile("missions.json", "mission", ReadMission);
                 ReadFile("boons.json", "boon", ReadBoon);
+                ReadFile("twists.json", "twist", ReadTwist);
                 ReadFile("conquest.json", "region", ReadRegion);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
@@ -2077,6 +2078,49 @@ public static class ContentLoader
                     else list.Add((u, n));
                 }
                 def.Units = list.ToArray();
+            });
+        }
+
+        private void ReadTwist(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "fog", "dayNight", "awakening", "worldEvents", "rivalGoods", "rivalValor", "rivalUnits",
+                "levelUp", "goods", "moreOffered", "banners");
+            if (id == null) return;
+            if (_db.Twist(id) != null)
+            {
+                o.Error("another twist already has this id");
+                return;
+            }
+            var def = new ConquestTwistDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Awakening = o.Bool("awakening"),
+                WorldEvents = o.Bool("worldEvents"),
+                RivalGoods = o.Cost("rivalGoods"),
+                RivalValor = o.Int("rivalValor", 0, CombatSystem.MaxValor, 0),
+                LevelUp = o.Int("levelUp", 0, 2, 0),
+                Goods = o.Cost("goods"),
+                MoreOffered = o.Int("moreOffered", 0, 2, 0),
+                Banners = o.Int("banners", 0, 2, 0),
+            };
+            var given = UnitCounts(o, "rivalUnits", 20);
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit of a player's");
+                    else list.Add((u, n));
+                }
+                def.RivalUnits = list.ToArray();
             });
         }
 
@@ -4602,6 +4646,14 @@ public static class ContentLoader
             {
                 h.Add(b.Id); h.Add(b.Goods); h.Add(b.Valor); h.Add(b.Banners); h.Add(b.Once ? 1 : 0);
                 foreach (var (u, n) in b.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Twists.Count);
+            foreach (var t in db.Twists)
+            {
+                h.Add(t.Id);
+                h.Add(t.Fog ? 1 : 0); h.Add(t.DayNight ? 1 : 0); h.Add(t.Awakening ? 1 : 0); h.Add(t.WorldEvents ? 1 : 0);
+                h.Add(t.RivalGoods); h.Add(t.RivalValor); h.Add(t.LevelUp); h.Add(t.Goods); h.Add(t.MoreOffered); h.Add(t.Banners);
+                foreach (var (u, n) in t.RivalUnits) { h.Add(u.Index); h.Add(n); }
             }
             h.Add(db.Regions.Count);
             foreach (var r in db.Regions)

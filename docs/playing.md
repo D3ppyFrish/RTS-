@@ -83,12 +83,16 @@ its Look button takes the camera to where the objective is, Hide folds it. Alert
 enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
 panel offers it again. See [Story missions](rules.md#story-missions).
 
-The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick a faction to march with, pick a
-region you can reach (pulsing gold) and Attack: each region is a battle on its own land against its own rivals, with
-a twist such as fog, two rivals at once or the ancient sites to hold. Win and the region is yours: pick one of three
-lasting rewards (goods, extra troops, a banner back), and your heroes and up to six of your best veterans march on into
-the next battle with their ranks. Lose and a banner falls; lose all three and the conquest is over. Take the Ashen
-Throne to win. The conquest is kept on this computer between sessions. See [Conquest](rules.md#conquest).
+The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick how hard (Squire: 5 banners and
+easier rivals; Captain: 3 banners; Warlord: 2 banners and harder rivals) and a faction to march with; the chronicle of
+your past conquests is listed underneath. Every conquest deals the realm afresh: which peoples hold each region, and a
+twist waiting in each one between the first and the last (a veteran garrison, a second warband, a champion who pays a
+fourth reward, rich land, a rallying cry that gives a banner back...), shown as a badge on the map. Pick a region you
+can reach (pulsing gold) and Attack: each region is a battle on its own land against its holders. Win and the region is
+yours: pick one of the lasting rewards (goods, extra troops, a banner back), and your heroes, with their relics, and up
+to six of your best veterans march on into the next battle with their ranks. Lose and a banner falls; lose them all and
+the conquest is over. Take the Ashen Throne to win. The conquest is kept on this computer between sessions. See
+[Conquest](rules.md#conquest).
 
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your

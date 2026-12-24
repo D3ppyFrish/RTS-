@@ -19,6 +19,7 @@ public class ConquestTests
     private static ConquestRegionDef R(string id) => Db.Region(id) ?? throw new ArgumentException(id);
 
     private static ConquestRun NewRun(ulong seed = 7) => ConquestRun.Begin(Db, Db.Faction("settlers"), seed);
+    private static ConquestRun AsMade(ulong seed = 7) => ConquestRun.Begin(Db, Db.Faction("settlers"), seed, deal: false);
 
     private static Simulation Flat(ConquestBattle battle)
     {
@@ -107,7 +108,7 @@ public class ConquestTests
     [Fact]
     public void AFreshBannerGivesOneBackAndOnceBoonsAreNotOfferedAgain()
     {
-        var run = NewRun();
+        var run = AsMade();
         run.Lose(R("border_marches"));
         Assert.Equal(ConquestRun.StartBanners - 1, run.Banners);
         // Find a seed's offer with the banner in it by winning until it comes up; every offer is drawn by the run's seed.
@@ -253,5 +254,196 @@ public class ConquestTests
         Assert.Equal(a.StateHash(), b.StateHash());
         Assert.Single(a.Conquest.GuardIds);
         Assert.NotEqual(a.StateHash(), CommandLog.UsualStart(42, 96, 48, 96, factions: new string?[] { "settlers", "orcs" }).CreateSimulation().StateHash());
+    }
+
+    [Fact]
+    public void EachRunDealsTheRealmAfresh()
+    {
+        var a = NewRun(1);
+        var b = NewRun(2);
+        Assert.True(a.Dealt);
+        bool differ = false;
+        foreach (var r in Db.Regions)
+        {
+            var rivals = a.RivalsOf(r);
+            Assert.Equal(r.Rivals.Count, rivals.Count);
+            // Never the conqueror's own people, never a faction still being made, never one people twice in a region.
+            Assert.All(rivals, v => Assert.NotEqual(a.Faction, v.Faction));
+            Assert.All(rivals, v => Assert.False(v.Faction.Preview));
+            Assert.Equal(rivals.Count, rivals.Select(v => v.Faction).Distinct().Count());
+            // Their levels and leaders are the region's (the Captain's difficulty).
+            for (int k = 0; k < rivals.Count; k++)
+            {
+                Assert.Equal(r.Rivals[k].Leader, rivals[k].Leader);
+                if (a.TwistOf(r)?.LevelUp is null or 0) Assert.Equal(r.Rivals[k].Level, rivals[k].Level);
+            }
+            // A start keeps its own holders, the fair first fight it was made as.
+            if (r.Start) Assert.Equal(r.Rivals.Select(v => v.Faction), rivals.Select(v => v.Faction));
+            // A twist for every region but the starts and the last.
+            Assert.Equal(!r.Start && !r.Final, a.TwistOf(r) != null);
+            differ |= a.TwistOf(r) != b.TwistOf(r) || rivals[0].Faction != b.RivalsOf(r)[0].Faction;
+        }
+        Assert.True(differ);
+        // Unless they are the conqueror's own people.
+        var orcs = ConquestRun.Begin(Db, Db.Faction("orcs"), 1);
+        Assert.NotEqual(Db.Faction("orcs"), orcs.RivalsOf(R("border_marches"))[0].Faction);
+        var twists = Db.Regions.Select(a.TwistOf).Where(t => t != null).ToList();
+        Assert.Equal(twists.Count, twists.Distinct().Count());
+        // The same seed deals the same realm; a realm as made keeps the regions' own rivals and has no twists.
+        var again = NewRun(1);
+        Assert.All(Db.Regions, r => Assert.Equal(a.RivalsOf(r).Select(v => v.Faction), again.RivalsOf(r).Select(v => v.Faction)));
+        var made = AsMade(1);
+        Assert.All(Db.Regions, r => Assert.Equal(r.Rivals.Select(v => v.Faction), made.RivalsOf(r).Select(v => v.Faction)));
+        Assert.All(Db.Regions, r => Assert.Null(made.TwistOf(r)));
+    }
+
+    [Fact]
+    public void TheDifficultySetsTheBannersTheRivalsLevelsAndTheRally()
+    {
+        var squire = ConquestRun.Begin(Db, Db.Faction("orcs"), 3, ConquestDifficulty.Squire, deal: false);
+        var captain = ConquestRun.Begin(Db, Db.Faction("orcs"), 3, ConquestDifficulty.Captain, deal: false);
+        var warlord = ConquestRun.Begin(Db, Db.Faction("orcs"), 3, ConquestDifficulty.Warlord, deal: false);
+        Assert.Equal((5, 3, 2), (squire.Banners, captain.Banners, warlord.Banners));
+        var mist = R("mistfen"); // Normal
+        Assert.Equal(AI.AiLevel.Easy, squire.RivalsOf(mist)[0].Level);
+        Assert.Equal(AI.AiLevel.Normal, captain.RivalsOf(mist)[0].Level);
+        Assert.Equal(AI.AiLevel.Hard, warlord.RivalsOf(mist)[0].Level);
+        Assert.Equal(AI.AiLevel.Easy, squire.RivalsOf(R("border_marches"))[0].Level); // Easy at the least
+        Assert.Equal(AI.AiLevel.Hard, warlord.RivalsOf(R("ashen_throne"))[0].Level); // Hard at the most
+        Assert.Equal(50, squire.Battle(R("border_marches")).Rally);
+        Assert.Equal(150, warlord.Battle(R("border_marches")).Rally);
+        // Two banners lost and a Warlord's conquest is over.
+        warlord.Lose(R("border_marches"));
+        warlord.Lose(R("border_marches"));
+        Assert.Equal(ConquestState.Lost, warlord.State);
+    }
+
+    [Fact]
+    public void ATwistChangesTheBattleAndWhatTakingTheRegionPays()
+    {
+        var champion = Db.Twist("champion")!;
+        var cry = Db.Twist("rallying_cry")!;
+        // Find runs whose second region has each twist (every twist is dealt somewhere, by the seed).
+        ConquestRun Find(ConquestTwistDef twist, out ConquestRegionDef region)
+        {
+            for (ulong seed = 1; ; seed++)
+            {
+                var run = NewRun(seed);
+                foreach (var r in new[] { R("mistfen"), R("ironcrag") })
+                    if (run.TwistOf(r) == twist) { region = r; return run; }
+            }
+        }
+        var a = Find(champion, out var ra);
+        Assert.Equal(ra.Rivals[0].Level + 1, a.RivalsOf(ra)[0].Level);
+        a.Win(R("border_marches"), Array.Empty<CarriedUnit>());
+        a.Choose(a.Offer.First(b => b.Banners == 0));
+        a.Win(ra, Array.Empty<CarriedUnit>());
+        Assert.Equal(ConquestRun.Offered + 1, a.Offer.Count); // four rewards to pick from
+
+        var b = Find(cry, out var rb);
+        b.Lose(R("border_marches"));
+        b.Win(R("border_marches"), Array.Empty<CarriedUnit>());
+        b.Choose(b.Offer.First(x => x.Banners == 0));
+        int before = b.Banners;
+        b.Win(rb, Array.Empty<CarriedUnit>());
+        Assert.Equal(before + 1, b.Banners);
+
+        // Its match settings join the region's own.
+        var night = new ConquestBattle(R("ironcrag"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 1, Db.Twist("long_night"));
+        Assert.True(night.Fog && night.DayNight);
+        Assert.False(new ConquestBattle(R("ironcrag"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 1).Fog);
+    }
+
+    [Fact]
+    public void ATwistGivesTheRivalsSoldiersValourAndGoodsAndThePlayerTheirs()
+    {
+        var plain = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0));
+        plain.Step();
+        int Soldiers(Simulation s, int p) => Enumerable.Range(0, s.Units.Count).Count(i => s.Units.Owner[i] == p && s.Combat.Soldier(i));
+        var warband = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0, Db.Twist("second_warband")));
+        warband.Step();
+        Assert.Equal(8, warband.Conquest.TwistUnits);
+        Assert.Equal(Soldiers(plain, 1) + 8, Soldiers(warband, 1));
+        Assert.Equal(Soldiers(plain, 0), Soldiers(warband, 0));
+
+        var garrison = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0, Db.Twist("veteran_garrison")));
+        garrison.Step();
+        var u = garrison.Units;
+        Assert.All(Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == 1 && garrison.Combat.Soldier(i)), i => Assert.Equal(1, garrison.Combat.RankOf(i)));
+        Assert.All(Enumerable.Range(0, u.Count).Where(i => u.Owner[i] == 0), i => Assert.Equal(0, u.Valor[i]));
+
+        var rich = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0, Db.Twist("rich_land")));
+        rich.Step();
+        Assert.Equal(plain.Economy.TownHall(0)!.Stock[(int)Good.Gold] + 250, rich.Economy.TownHall(0)!.Stock[(int)Good.Gold]);
+        var dug = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0, Db.Twist("dug_in")));
+        dug.Step();
+        Assert.Equal(plain.Economy.TownHall(1)!.Stock[(int)Good.Stone] + 300, dug.Economy.TownHall(1)!.Stock[(int)Good.Stone]);
+
+        // Half the rally for a Squire.
+        var squire = Flat(new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 2, Rally: 50));
+        squire.Step();
+        Assert.Equal(plain.Economy.TownHall(1)!.Stock[(int)Good.Wood] + ConquestSystem.RallyGoods, squire.Economy.TownHall(1)!.Stock[(int)Good.Wood]);
+    }
+
+    [Fact]
+    public void HeroesCarryTheirRelicsIntoTheNextBattle()
+    {
+        var sim = Flat(new ConquestBattle(R("border_marches"), Array.Empty<BoonDef>(), Array.Empty<CarriedUnit>(), 0));
+        sim.Step();
+        int hero = sim.Units.IndexOf(sim.SpawnUnit(0, "marshal", 60, 100));
+        var relics = Db.Relics.Where(r => sim.CanBear(hero, r)).Take(2).ToArray();
+        Assert.Equal(2, relics.Length);
+        foreach (var r in relics) Assert.True(sim.GiveRelic(hero, r));
+        var survivors = ConquestSystem.Survivors(sim, 0);
+        var carried = survivors.Single(c => c.Unit == "marshal");
+        Assert.Equal(string.Join("+", relics.Select(r => r.Id)), carried.Relics);
+
+        // Written into the battle and read back, then borne again on the next field.
+        var next = new ConquestBattle(R("mistfen"), Array.Empty<BoonDef>(), survivors, 1, Db.Twist("dug_in"), 100);
+        var back = ConquestBattle.Parse(Db, next.Encode())!;
+        Assert.Equal(next.Guard, back.Guard);
+        Assert.Equal(next.Twist, back.Twist);
+        var field = Flat(back);
+        field.Step();
+        int again = field.Units.IndexOf(field.Conquest.GuardIds.Single());
+        Assert.All(relics, r => Assert.True(field.Bears(again, r)));
+        // A relic this game no longer has is left out.
+        Assert.Equal("", ConquestBattle.Parse(Db, "border_marches||marshal:0:0:0:0:no_such_relic|0")!.Guard.Single().Relics);
+    }
+
+    [Fact]
+    public void ADealtRunAndItsRecordAreSavedAndAnOldSaveGoesOnAsMade()
+    {
+        var run = ConquestRun.Begin(Db, Db.Faction("dwarves"), 77, ConquestDifficulty.Warlord);
+        run.Win(R("border_marches"), new[] { new CarriedUnit("marshal", 0, 0, 300, 1, Db.Relics.First(r => r.Hero).Id) });
+        var text = run.Save();
+        Assert.StartsWith("conquest 2\n", text);
+        var back = ConquestRun.Load(Db, text)!;
+        Assert.Equal(ConquestDifficulty.Warlord, back.Difficulty);
+        Assert.True(back.Dealt);
+        Assert.All(Db.Regions, r => Assert.Equal(run.TwistOf(r), back.TwistOf(r)));
+        Assert.All(Db.Regions, r => Assert.Equal(run.RivalsOf(r).Select(v => (v.Faction, v.Level)), back.RivalsOf(r).Select(v => (v.Faction, v.Level))));
+        Assert.Equal(run.Guard, back.Guard);
+        Assert.Equal(text, back.Save());
+
+        // A conquest saved before the realm was dealt goes on as it began.
+        var old = "conquest 1\nfaction settlers\nseed 5\nbanners 2\nfought 2\nstate marching\nlast border_marches won\ntaken border_marches\nboons war_chest\noffer \nguard spearman:150:0:0:0\n";
+        var loaded = ConquestRun.Load(Db, old)!;
+        Assert.False(loaded.Dealt);
+        Assert.Equal(ConquestDifficulty.Captain, loaded.Difficulty);
+        Assert.Equal(2, loaded.Banners);
+        Assert.Equal(R("mistfen").Rivals.Select(v => v.Faction), loaded.RivalsOf(R("mistfen")).Select(v => v.Faction));
+        Assert.True(loaded.CanAttack(R("mistfen")));
+        Assert.Equal("mistfen|war_chest|spearman:150:0:0:0|1", loaded.Battle(R("mistfen")).Encode());
+
+        // The record of a finished run.
+        Assert.Null(run.Record());
+        var lost = ConquestRun.Begin(Db, Db.Faction("elves"), 9, ConquestDifficulty.Warlord);
+        lost.Lose(R("border_marches"));
+        lost.Lose(R("border_marches"));
+        var rec = lost.Record()!;
+        Assert.Equal(new ConquestRecord("elves", ConquestDifficulty.Warlord, false, 0, 2, 0, 0, 0, 9), rec);
+        Assert.Equal(rec, ConquestRecord.Parse(rec.Encode()));
+        Assert.Null(ConquestRecord.Parse("nonsense"));
     }
 }
