@@ -30,8 +30,14 @@ namespace Rts.Sim.World;
 /// <para><b>Score.</b> Each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1); each
 /// wave beaten scores 100 times its number, a boss wave 500 more. The match ends when the player has no town hall left
 /// or surrenders (see <see cref="MatchSystem"/>). All numbers are first guesses for playtesting.</para>
+///
+/// <para><b>Every run its own.</b> Each wave beaten deals the survivor three boons of <c>data/survivalboons.json</c>
+/// (<see cref="Offer"/>; rare ones after a boss wave) to pick one from with a <see cref="PickBoonCommand"/>; boons last
+/// the run and add up (<see cref="Held"/>). From the third wave every wave but a boss wave has a twist of
+/// <c>data/wavetwists.json</c> (two from the sixteenth: <see cref="TwistsOf"/>), dealt by the seed and told with the
+/// warning. See SurvivalSystem.Boons.cs for what the boons do.</para>
 /// </summary>
-public sealed class SurvivalSystem
+public sealed partial class SurvivalSystem
 {
     private const int Tps = Simulation.TicksPerSecond;
     /// <summary>Ticks into the match that wave 1 comes: 3 minutes.</summary>
@@ -50,6 +56,12 @@ public sealed class SurvivalSystem
     public const int MostOut = 120;
     /// <summary>Most of one kind of monster in a wave, however many rounds the repeats have come.</summary>
     public const int MostOfAKind = 60;
+    /// <summary>How much harder each hardening of the late rounds strikes, in percent (<see cref="HardenedOf"/>).</summary>
+    public const int HardenEdge = 40;
+    /// <summary>How much less each hardening of the late rounds takes, in percent.</summary>
+    public const int HardenGuard = 15;
+    /// <summary>The most less the monsters of a wave take, in percent, twists and hardening together.</summary>
+    public const int MostGuard = 70;
     /// <summary>Columns from the town hall that a wave comes out of the wild (fewer on a small map).</summary>
     public const int Reach = 70;
     /// <summary>Columns from its building that a wave stops walking and batters it.</summary>
@@ -76,6 +88,14 @@ public sealed class SurvivalSystem
         internal readonly List<int> Worth = new();
         /// <summary>Its monsters still in the wild (ids), in the order they came.</summary>
         public IReadOnlyList<int> Monsters => MonsterIds;
+        /// <summary>Its twists (see <see cref="TwistsOf"/>).</summary>
+        public IReadOnlyList<WaveTwistDef> Twists { get; internal set; } = Array.Empty<WaveTwistDef>();
+        /// <summary>Percent more its monsters deal (Blood-mad), and less they take (Ironhide).</summary>
+        public int Edge { get; internal set; }
+        public int Guard { get; internal set; }
+        /// <summary>Percent more goods it leaves once beaten (Laden with plunder, the Gilded horde), and more score.</summary>
+        public int RewardPercent { get; internal set; }
+        public int ScorePercent { get; internal set; }
     }
 
     private readonly Simulation _sim;
@@ -103,7 +123,13 @@ public sealed class SurvivalSystem
     /// <summary>Where the next wave comes out of the wild, once <see cref="Warned"/>.</summary>
     public int NextX { get; private set; } = -1;
     public int NextZ { get; private set; } = -1;
+    /// <summary>With the next wave From two sides (see <see cref="WaveTwistKind.Pincer"/>), the second bearing it comes from, or -1, and where.</summary>
+    public int SecondBearing { get; private set; } = -1;
+    public int SecondX { get; private set; } = -1;
+    public int SecondZ { get; private set; } = -1;
     private int _lastBearing = -1;
+    // Every monster of the waves out now, by id, and its wave.
+    private readonly Dictionary<int, Wave> _waveOf = new();
     private readonly List<(int X, int Y, int Z)> _spots = new();
 
     /// <summary>Ticks left until the next wave comes.</summary>
@@ -142,10 +168,27 @@ public sealed class SurvivalSystem
         return (def, units);
     }
 
+    /// <summary>
+    /// How many times wave <paramref name="number"/> is hardened: none before the repeats, once in their first round, one
+    /// more every round after. By then its counts are near <see cref="MostOfAKind"/>, so the horde grows in strength in place
+    /// of numbers: each hardening strikes <see cref="HardenEdge"/>% harder and takes <see cref="HardenGuard"/>% less
+    /// (at most <see cref="MostGuard"/>% less, twists and all).
+    /// </summary>
+    public int HardenedOf(int number)
+    {
+        var all = _sim.Content.Waves;
+        if (number <= all.Count) return 0;
+        int repeats = 0;
+        foreach (var w in all)
+            if (w.Repeat) repeats++;
+        int round = (number - all.Count - 1) / Math.Max(1, repeats) + 1;
+        return round;
+    }
+
     /// <summary>What is in the wave, as the player is told it: "5 wolves and 3 gnolls".</summary>
     public string Describe(int number)
     {
-        var (_, units) = WaveOf(number);
+        var units = UnitsOf(number);
         var parts = new List<string>();
         foreach (var (u, n) in units) parts.Add(n == 1 ? $"a {u.Name.ToLowerInvariant()}" : $"{n} {Plural(u.Name.ToLowerInvariant())}");
         if (parts.Count == 1) return parts[0];
@@ -160,12 +203,14 @@ public sealed class SurvivalSystem
         int p = _sim.Survival;
         if (p < 0 || _sim.Match.Over) return;
         long t = _sim.Tick;
+        Fallen(p); // the boons that work on the waves' dead (SurvivalSystem.Boons.cs)
         if (t % Tps == 0)
         {
             Prune(p);
             Drive(p);
+            CallStorm(p);
         }
-        if (!Warned && t >= NextAt - WarnTicks) Warn(p);
+        if (!Warned && t >= NextAt - WarnFor(Came + 1)) Warn(p);
         if (t < NextAt) return;
         if (MonstersOut >= MostOut)
         {
@@ -183,6 +228,7 @@ public sealed class SurvivalSystem
         var hall = _sim.Economy.TownHall(p);
         int number = Came + 1;
         NextBearing = -1;
+        SecondBearing = -1;
         if (hall != null) PickGate(hall, number);
         _sim.Events.WaveComing(p, NextX, NextX >= 0 ? Math.Max(0, Walk.GroundLevel(_sim.World, NextX, NextZ)) : -1, NextZ,
             number, NextBearing, (int)Math.Max(0, NextAt - _sim.Tick));
@@ -193,26 +239,59 @@ public sealed class SurvivalSystem
         int number = ++Came;
         Warned = false;
         NextAt = _sim.Tick + HoldTicks;
-        var (def, units) = WaveOf(number);
+        var def = WaveOf(number).Def;
+        var units = UnitsOf(number);
         var hall = _sim.Economy.TownHall(p);
         if (hall == null || NextBearing < 0) return; // nowhere to come from: the wave is lost in the wild
         _lastBearing = NextBearing;
         int total = 0;
         foreach (var (_, n) in units) total += n;
-        var spots = Spots(NextX, NextZ, total);
+        bool split = SecondBearing >= 0;
+        var spots = Spots(NextX, NextZ, split ? (total + 1) / 2 : total);
+        var other = split ? Spots(SecondX, SecondZ, total / 2) : spots;
         if (spots.Count == 0) return;
+        if (other.Count == 0) (other, split) = (spots, false);
         var goal = Goal(p, NextX, NextZ);
-        var wave = new Wave { Number = number, Def = def, Building = goal?.Id ?? 0 };
-        int next = 0;
+        var twists = TwistsOf(number);
+        var wave = new Wave { Number = number, Def = def, Building = goal?.Id ?? 0, Twists = twists };
+        foreach (var tw in twists)
+        {
+            if (tw.Kind == WaveTwistKind.Frenzied) wave.Edge += tw.Percent;
+            if (tw.Kind == WaveTwistKind.Ironhide) wave.Guard += tw.Percent;
+            if (tw.Kind == WaveTwistKind.Laden) wave.RewardPercent += tw.Percent;
+        }
+        int hardened = HardenedOf(number);
+        wave.Edge += hardened * HardenEdge;
+        wave.Guard = Math.Min(MostGuard, wave.Guard + hardened * HardenGuard);
+        int greed = Sum(SurvivalBoonKind.Greed, b => b.Reward);
+        wave.RewardPercent += greed;
+        wave.ScorePercent += greed;
+        // Beast-binder: of the strongest kind (not a boss), so many come over to the survivor's side.
+        int turn = Sum(SurvivalBoonKind.Turncoat, b => b.Count);
+        UnitDef? strongest = null;
+        foreach (var (u, _) in units)
+            if (u.Boss == null && (strongest == null || u.MaxHp > strongest.MaxHp)) strongest = u;
+        int next = 0, a = 0, b2 = 0;
+        var turned = new List<int>();
         foreach (var (u, n) in units)
             for (int k = 0; k < n; k++)
             {
-                var (x, y, z) = spots[next++ % spots.Count];
+                bool second = split && (next++ & 1) == 1;
+                var (x, y, z) = second ? other[b2++ % other.Count] : spots[a++ % spots.Count];
+                if (u == strongest && turn > 0)
+                {
+                    turn--;
+                    int mine = _sim.SpawnUnit(p, u.Id, x, z, y);
+                    if (mine > 0) { turned.Add(mine); _mustered.Add(mine); Turned++; }
+                    continue;
+                }
                 int id = _sim.SpawnUnit(Simulation.WildPlayer, u.Id, x, z, y);
                 if (id <= 0) continue;
                 wave.MonsterIds.Add(id);
                 wave.Worth.Add(Math.Max(1, u.MaxHp / 10));
+                _waveOf[id] = wave;
             }
+        Muster(p, hall, number);
         if (wave.MonsterIds.Count == 0) return;
         _out.Add(wave);
         if (goal != null)
@@ -220,6 +299,7 @@ public sealed class SurvivalSystem
             var (gx, gz) = Middle(goal);
             _sim.Issue(new AttackMoveCommand(Simulation.WildPlayer, wave.MonsterIds.ToArray(), gx, gz));
         }
+        if (turned.Count > 0) _sim.Issue(new AttackMoveCommand(p, turned.ToArray(), NextX, NextZ));
         _sim.Events.WaveCame(p, NextX, spots[0].Y, NextZ, number, NextBearing, wave.MonsterIds.Count);
     }
 
@@ -233,6 +313,8 @@ public sealed class SurvivalSystem
         var g = _sim.Walkable;
         var (hx, hz) = Middle(hall);
         int reach = Math.Clamp(Math.Min(w.SizeX, w.SizeZ) / 3, 16, Reach);
+        var twists = TwistsOf(number);
+        if (Has(twists, WaveTwistKind.Close)) reach = Math.Max(16, reach / 2);
         Reachable(hall, reach + 12);
         var found = new List<(int Bearing, int X, int Z)>();
         for (int b = 0; b < Bearings.Length; b++)
@@ -256,6 +338,16 @@ public sealed class SurvivalSystem
         var rng = new DeterministicRandom(_sim.Seed ^ 0x5D1A7E0BADC0FFEEUL ^ (ulong)number * 0x9E3779B97F4A7C15UL);
         var pick = found[rng.Range(0, found.Count)];
         (NextBearing, NextX, NextZ) = pick;
+        if (!Has(twists, WaveTwistKind.Pincer)) return;
+        // From two sides: the second gate as far round from the first as there is one (opposite at best).
+        int bestGap = 0;
+        foreach (var f in found)
+        {
+            int gap = Math.Abs(f.Bearing - pick.Bearing);
+            gap = Math.Min(gap, Bearings.Length - gap);
+            if (gap > bestGap) (bestGap, SecondBearing, SecondX, SecondZ) = (gap, f.Bearing, f.X, f.Z);
+        }
+        if (bestGap < 2) SecondBearing = -1;
     }
 
     /// <summary>Marks (with <see cref="_stamp"/>) the columns that can be walked to from round the hall, within <paramref name="range"/> columns of it.</summary>
@@ -346,6 +438,7 @@ public sealed class SurvivalSystem
                 if (i >= 0 && u.Owner[i] == Simulation.WildPlayer && !u.Subdued[i]) continue;
                 Score += wave.Worth[m];
                 Slain++;
+                _waveOf.Remove(wave.MonsterIds[m]);
                 wave.MonsterIds.RemoveAt(m);
                 wave.Worth.RemoveAt(m--);
             }
@@ -358,11 +451,15 @@ public sealed class SurvivalSystem
     private void BeatWave(int p, Wave wave)
     {
         Beaten++;
-        Score += (long)WaveScore * wave.Number + (wave.Def.Boss ? BossScore : 0);
+        Score += ((long)WaveScore * wave.Number + (wave.Def.Boss ? BossScore : 0)) * (100 + wave.ScorePercent) / 100;
         if (_sim.Economy.TownHall(p) is { } hall)
-            foreach (var g in wave.Def.Reward) hall.Stock[(int)g.Good] += g.Amount;
-        if (_out.Count == 0) NextAt = Math.Min(NextAt, _sim.Tick + (wave.Def.Boss ? BossQuietTicks : QuietTicks));
+            foreach (var g in wave.Def.Reward) hall.Stock[(int)g.Good] += g.Amount * (100 + wave.RewardPercent) / 100;
+        long quiet = (wave.Def.Boss ? BossQuietTicks : QuietTicks) * (100 + Sum(SurvivalBoonKind.Respite, b => b.Percent)) / 100;
+        if (_out.Count == 0) NextAt = Math.Min(NextAt, _sim.Tick + quiet);
         _sim.Events.WaveBeaten(p, wave.Number, wave.Def.Index, (int)Math.Max(0, NextAt - _sim.Tick));
+        if (_out.Count == 0) SendHome(p); // Call to arms (SurvivalSystem.Boons.cs)
+        Rest(p); // Hearth fires (SurvivalSystem.Boons.cs)
+        Deal(p, wave);
     }
 
     /// <summary>
@@ -404,9 +501,11 @@ public sealed class SurvivalSystem
         ulong h = 0xCBF29CE484222325UL;
         void Mix(long v) { h = (h ^ (ulong)v) * 0x100000001B3UL; }
         Mix(Came); Mix(Beaten); Mix(Slain); Mix(Score); Mix(NextAt); Mix(Warned ? 1 : 0); Mix(NextBearing); Mix(NextX); Mix(NextZ);
+        Mix(SecondBearing); Mix(SecondX); Mix(SecondZ);
+        MixBoons(Mix);
         foreach (var w in _out)
         {
-            Mix(w.Number); Mix(w.Building);
+            Mix(w.Number); Mix(w.Building); Mix(w.Edge); Mix(w.Guard); Mix(w.RewardPercent);
             foreach (int id in w.MonsterIds) Mix(id);
         }
         return h;

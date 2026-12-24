@@ -1208,6 +1208,7 @@ public sealed partial class CombatSystem
         if (!blocked) drunk += QuakeAt(i, def, t, dealt); // a hero relic's quake, if the blow fells t (CombatSystem.Relics.cs)
         if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
         DrinkLife(i, drunk); // a hero's lifesteal
+        SwearOath(i, t, drunk); // Survival's Blood oath (CombatSystem.Survival.cs)
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
             part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
@@ -1284,6 +1285,7 @@ public sealed partial class CombatSystem
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
             if (!splash) damage = FinishOff(i, t, damage); // a hero's finisher (CombatSystem.HeroSkills.cs)
+            if (!splash) damage = Behead(i, t, damage); // Survival's Headsman (CombatSystem.Survival.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
@@ -1364,6 +1366,7 @@ public sealed partial class CombatSystem
             if (boost != 0) m = m * (100 + boost) / 100;
             if (guard != 0) m = m * (100 - guard) / 100;
         }
+        m = SurvivalEdge(i, t, m); // a wave's twists in Survival (CombatSystem.Survival.cs)
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }
 

@@ -5194,6 +5194,7 @@ public partial class PlayerControl : Node
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
                $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
+               $"boons_offered={_sim.Waves.Offer.Count} boons_held={_sim.Waves.Held.Count} next_twists={(_sim.Waves.Warned ? _sim.Waves.TwistsOf(_sim.Waves.Came + 1).Count : 0)} wave_bursts={_sim.Waves.Burst} " +
                $"match_over={(_sim.Match.Over ? 1 : 0)} " +
                $"landfall={(_sim.Landfall ? 1 : 0)} camp_work={_sim.Landings.Camp(LocalPlayer)?.Work ?? -1} landing={_sim.Landings.PartyLeft} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +

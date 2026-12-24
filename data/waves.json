@@ -22,10 +22,14 @@
     "reward": { "stone": 200, "iron": 60, "gold": 40 } },
   { "id": "crawlers", "name": "Crawlers and spiders from under the hills", "units": { "cave_crawler": 8, "giant_spider": 4 },
     "reward": { "food": 100, "iron": 40 } },
+  { "id": "harpies", "name": "Harpies down from the crags", "units": { "harpy": 6, "giant_hornet": 6 },
+    "reward": { "food": 100, "gold": 40 } },
   { "id": "dead", "name": "The dead walk", "units": { "risen_dead": 10, "barrow_wight": 3 },
     "reward": { "food": 100, "stone": 80 } },
   { "id": "pirates", "name": "Pirates come ashore", "units": { "pirate": 7, "bandit": 4 },
     "reward": { "wood": 120, "gold": 50 } },
+  { "id": "marauders", "name": "A warband without its warlord", "units": { "marauder": 5, "marauder_shield": 3, "marauder_pike": 3, "marauder_bow": 3 },
+    "reward": { "wood": 120, "iron": 60, "gold": 40 } },
   { "id": "stalkers", "name": "Shade stalkers and werewolves", "units": { "shade_stalker": 6, "werewolf": 3 },
     "reward": { "food": 120, "crystal": 20 } },
   { "id": "giant", "name": "A stone giant comes down from the hills", "units": { "stone_giant": 1, "gnoll": 4, "bog_horror": 3 }, "boss": true,
@@ -38,6 +42,8 @@
     "reward": { "food": 150, "iron": 60 } },
   { "id": "swarm", "name": "The swarm", "units": { "giant_hornet": 10, "giant_spider": 6, "cave_crawler": 8 }, "repeat": true,
     "reward": { "food": 150, "wood": 100 } },
+  { "id": "blight_horrors", "name": "The blight horror and its hounds", "units": { "blight_horror": 1, "blight_hound": 6 }, "repeat": true,
+    "reward": { "food": 150, "crystal": 40 } },
   { "id": "hydra", "name": "The hydra rises from the swamp", "units": { "hydra": 1, "blight_brute": 2, "bog_horror": 4 }, "boss": true, "repeat": true,
     "reward": { "stone": 300, "iron": 150, "gold": 100 } }
 ]
