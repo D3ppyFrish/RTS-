@@ -69,7 +69,8 @@ scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 
 `RegionGenerator` (src/Sim/World) builds the region from a seed with integer maths, 768×128×768 by default
 (`RegionGenerator.DefaultSize`, issue #45, and `DefaultHeight`; the start screen's Map size picks it or the large
-1024×128×1024 map, `RegionGenerator.LargeSize`, (flow fields reach maps up to 2048 across); `--world=WxHxD` picks another size, and the features are laid out
+1024×128×1024 map, `RegionGenerator.LargeSize`, or the vast 1536×128×1536 one, `VastSize`, both with a frontier of
+elder lairs and motherlodes far from the starts (`MonsterSystem.Frontier.cs`), (flow fields reach maps up to 2048 across); `--world=WxHxD` picks another size, and the features are laid out
 for 512 across and 64 high and scale with it). On a map at least 96 high, the land's 64 layers sit on
 `RegionGenerator.DeepLayers` more of deep rock (64 on the default map), with **the deep caves** running through it:
 two levels of domed chambers on a grid about `DeepSpacing` (120) blocks apart under most of the map, joined by

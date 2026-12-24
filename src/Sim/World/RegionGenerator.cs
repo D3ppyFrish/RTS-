@@ -71,6 +71,12 @@ public static partial class RegionGenerator
     public const int LargeSize = 1024;
 
     /// <summary>
+    /// The vast map's width and depth in blocks, the start screen's biggest: four times the default map's land, most of it
+    /// the frontier far from every start, with its elder lairs and motherlodes (see MonsterSystem.Frontier.cs).
+    /// </summary>
+    public const int VastSize = 1536;
+
+    /// <summary>
     /// How many times bigger than the first trees a generated map's trees grow (see
     /// <see cref="VoxelWorld.TreeScale"/>): twice, so the world's trees tower over its people.
     /// </summary>

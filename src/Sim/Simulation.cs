@@ -554,7 +554,8 @@ public sealed class Simulation
             Quests.Place(); // so everything else is where it would be without quests
             Monsters.PlaceBurrowers(); // the rockmaws' pits leave the rest where it was before them
             Ruins.PlaceGuards(); // the vaults' guardians after even those, so every other lair is where it was
-            Monsters.PlaceSkinchangers(); // last of all: the skinchangers' hollows, only marked until they come
+            Monsters.PlaceSkinchangers(); // the skinchangers' hollows, only marked until they come
+            Monsters.PlaceFrontier(); // last of all, on a map bigger than the default: motherlodes and elder lairs
         }
         return towns;
     }

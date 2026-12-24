@@ -60,6 +60,7 @@ public sealed partial class MonsterSystem
             {
                 int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                 if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || NearHerd(x, z)) continue;
+                if (!FrontierOnly(n, def.Count, x, z)) continue; // past the default map's count, only out in the frontier
                 if (Place(monster, x, z, pack: false) is { } lair)
                 {
                     lair.Unrisen = true;
