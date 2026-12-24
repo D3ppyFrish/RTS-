@@ -764,6 +764,24 @@ public enum TechEffectType : byte
     /// blast) lands <see cref="TechEffect.Percent"/> harder (see <c>Units/CombatSystem.Gnaw.cs</c>).
     /// </summary>
     Gnaw,
+    /// <summary>
+    /// The Gravebound's The reaping: their harvest of souls (<see cref="FactionDef.Souls"/>) reaches
+    /// <see cref="TechEffect.Percent"/> further (see <c>Economy/EconomySystem.Souls.cs</c>).
+    /// </summary>
+    Reaping,
+    /// <summary>
+    /// The Gravebound's Soul-mending: each <see cref="TechEffect.Unit"/> of the player's, every <see cref="TechEffect.Ticks"/>,
+    /// gives <see cref="TechEffect.Amount"/> hit points back to the most hurt of the player's dead within
+    /// <see cref="TechEffect.Radius"/> blocks, for <see cref="TechEffect.Most"/> souls (mana) a mending (see
+    /// <c>Units/CombatSystem.SoulMending.cs</c>).
+    /// </summary>
+    SoulMending,
+    /// <summary>
+    /// The Gravebound's Rise again: an enemy soldier with life in it killed by a unit of the player's within
+    /// <see cref="TechEffect.Radius"/> columns of one of the player's casters that is one of the dead rises where it fell as a
+    /// <see cref="TechEffect.Unit"/> of the player's, while they have the housing (see <c>Units/CombatSystem.SoulMending.cs</c>).
+    /// </summary>
+    RiseAgain,
 }
 
 /// <summary>What a <see cref="TechEffectType.Reveal"/> effect shows on the map.</summary>

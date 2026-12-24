@@ -49,7 +49,7 @@ public sealed partial class EconomySystem
         int x = u.X[dead].FloorToInt(), z = u.Z[dead].FloorToInt();
         for (int p = 0; p < _players.Count && p < Simulation.WildPlayer; p++)
         {
-            if (Faction(p).Souls is not { } rules || !Near(p, dead, x, z, rules.Reach)) continue;
+            if (Faction(p).Souls is not { } rules || !Near(p, dead, x, z, rules.Reach * (100 + ReapPercent(p)) / 100)) continue;
             int n = def.Hero ? rules.Hero : rules.PerDeath;
             if (n <= 0) continue;
             Player(p).Mana += n;

@@ -233,4 +233,111 @@ public class GraveboundTests
         Assert.True(Hp(sim, hurt) > wmax / 2);
         Assert.True(sim.Units.Exists(healer));
     }
+
+    [Fact]
+    public void TheGraveboundHaveTheirOwnTechsAndGreatWork()
+    {
+        var content = ContentDb.Default;
+        var grave = content.Faction("gravebound");
+        Assert.Equal(new[] { "grave_reaping", "grave_soul_mending", "grave_rise_again", "grave_bone_ward", "grave_black_crown" },
+            content.Techs.Where(t => t.Faction == grave).Select(t => t.Id));
+        Assert.Equal(grave, content.Building("necropolis").Faction);
+        Assert.Equal(BuildingKind.GreatWork, content.Building("necropolis").Kind);
+    }
+
+    [Fact]
+    public void TheReapingReachesFurther()
+    {
+        var sim = Flat();
+        var rules = sim.Content.Faction("gravebound").Souls!;
+        var p = sim.Economy.Player(P);
+        sim.SpawnUnit(P, "skeleton", 20, 20);
+        int x = 20 + rules.Reach + 3; // beyond the reach, within half again
+        int start = p.Mana;
+        int a = Dying(sim, 1, "spearman", x, 22);
+        sim.SpawnUnit(2, "spearman", x, 23);
+        UntilDead(sim, a);
+        Assert.Equal(start, p.Mana);
+
+        sim.Economy.Grant(P, sim.Content.Tech("grave_reaping"));
+        start = p.Mana;
+        int b = Dying(sim, 1, "spearman", x, 26);
+        sim.SpawnUnit(2, "spearman", x, 27);
+        UntilDead(sim, b);
+        Assert.Equal(start + rules.PerDeath, p.Mana);
+    }
+
+    [Fact]
+    public void GravecallersMendTheDeadForSoulsOnceTheyKnowSoulMending()
+    {
+        var sim = Flat();
+        var u = sim.Units;
+        int caller = sim.SpawnUnit(P, "gravecaller", 60, 60);
+        int skel = sim.SpawnUnit(P, "skeleton", 62, 60);
+        int worker = sim.SpawnUnit(P, "worker", 60, 62); // living: not theirs to mend
+        int max = sim.Content.Unit("skeleton").MaxHp, wmax = sim.Content.Unit("worker").MaxHp;
+        u.Hp[u.IndexOf(skel)] = max / 2;
+        u.Hp[u.IndexOf(worker)] = wmax / 2;
+        var p = sim.Economy.Player(P);
+        sim.Run(5 * Tps);
+        Assert.Equal(max / 2, Hp(sim, skel)); // nothing without the tech
+
+        sim.Economy.Grant(P, sim.Content.Tech("grave_soul_mending"));
+        var mend = sim.Economy.SoulMendingOf(P)!;
+        p.Mana = 2 * mend.Most; // souls for two mendings
+        sim.Run(4 * mend.Ticks);
+        Assert.Equal(max / 2 + 2 * mend.Amount, Hp(sim, skel));
+        Assert.Equal(0, p.Mana);
+        Assert.Equal(2 * mend.Amount, sim.Combat.SoulMended);
+        Assert.True(sim.Units.Exists(caller));
+    }
+
+    [Fact]
+    public void EnemiesSlainNearAGravecallerRiseAgainAsSkeletons()
+    {
+        var sim = Flat();
+        Place(sim, P, "town_hall", 10, 10); // housing
+        sim.Economy.Grant(P, sim.Content.Tech("grave_soul_mending"));
+        sim.Economy.Grant(P, sim.Content.Tech("grave_rise_again"));
+        sim.SpawnUnit(P, "gravecaller", 40, 40);
+        int skeletons = Count(sim, P, "skeleton");
+        // A Settler's spearman cut down by a skeleton beside the gravecaller rises as one of theirs.
+        int foe = Dying(sim, 1, "spearman", 42, 42);
+        sim.SpawnUnit(P, "skeleton", 42, 43);
+        UntilDead(sim, foe);
+        Assert.Equal(skeletons + 2, Count(sim, P, "skeleton"));
+        Assert.Equal(1, sim.Combat.RisenAgain);
+
+        // One killed far from any gravecaller stays down, as does a worker.
+        int far = Dying(sim, 1, "spearman", 80, 80);
+        sim.SpawnUnit(P, "skeleton", 80, 81);
+        UntilDead(sim, far);
+        int worker = Dying(sim, 1, "worker", 40, 44);
+        sim.SpawnUnit(P, "skeleton", 41, 44);
+        UntilDead(sim, worker);
+        Assert.Equal(1, sim.Combat.RisenAgain);
+    }
+
+    [Fact]
+    public void TheLichIsAHeroRaisedForSouls()
+    {
+        var sim = Flat();
+        var lich = sim.Content.Unit("lich");
+        Assert.True(lich.Hero && lich.Undead && !lich.Bleeds);
+        Assert.Equal(sim.Content.Faction("gravebound"), lich.Faction);
+        var barracks = Place(sim, P, "barracks", 20, 20);
+        var store = Place(sim, P, "storehouse", 10, 10);
+        foreach (var g in Goods.All) store.Stock[(int)g] = 500;
+        var p = sim.Economy.Player(P);
+        p.Mana = 2 * lich.Mana;
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich"));
+        sim.Step();
+        Assert.Empty(barracks.Queue); // it needs Soul-mending first
+        sim.Economy.Grant(P, sim.Content.Tech("grave_soul_mending"));
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich"));
+        sim.Schedule(sim.Tick, new TrainCommand(P, barracks.Id, "lich")); // one of a kind
+        sim.Step();
+        Assert.Equal(new[] { lich.Index }, barracks.Queue);
+        Assert.Equal(lich.Mana, p.Mana);
+    }
 }

@@ -3957,7 +3957,30 @@ harvest souls.
 - **Their weakness**, then: no healing away from home, and soldiers that cost souls, which come from fighting. A rival who
   turtles behind walls and keeps its dead away from them starves them of souls; one who meets them in open battle feeds
   them.
-- Everyone's buildings, techs and the rest; their own buildings, techs, hero and power come later.
+- **Their techs** (`Units/CombatSystem.SoulMending.cs`; `GraveboundTests`):
+  - **The reaping** (`grave_reaping`, 60 wood and 40 stone, no tech before it; the `reaping` tech effect): their harvest of
+    souls reaches half again as far, 15 columns.
+  - **Soul-mending** (`grave_soul_mending`, after Basic magic; the `soul_mending` tech effect): every 3 seconds each
+    gravecaller (one not running, asleep or frozen) mends 8 hit points of the most hurt of their dead within 5 blocks
+    (never itself, never the living) for 1 soul; with no souls left it mends nobody. The only mending their dead get in
+    the field, and it is drawn as a healer's.
+  - **Rise again** (`grave_rise_again`, after Soul-mending; the `rise_again` tech effect): an enemy soldier with life in it
+    (not a worker, hero, cart, machine, ship, illusion or wild monster) killed by one of their units within 6 columns of
+    one of their gravecallers (any caster of theirs that is one of the dead) rises where it fell, once the dead are
+    gone, as a skeleton of theirs, while they have the housing for it. It still gives its soul.
+  - **Bone ward** (`grave_bone_ward`, after The reaping; `unit_hp`): their skeletons have a third more hit points.
+  - **The Black Crown** (`grave_black_crown`, after The reaping, Basic magic and Smelting) lets them raise their great
+    work, **the Necropolis** (`necropolis`), in the deep caves (see Ascendancy and great works).
+- **The lich** (`lich`; a hero, one of a kind, trained at the barracks once they know Soul-mending, for 40 stone, 20 iron
+  and 120 souls, 40 seconds): a crowned skeleton caster (180 hit points, 16 crushing damage every 2 seconds at 9 blocks,
+  splashing 2 blocks, Chasm). Their bone archers within 10 blocks of it shoot a quarter harder and their casters there are
+  ready to cast again a third sooner (`volley` 25, `quicken` 50). It never runs, and no healer mends it.
+- **Their power, The Dead Walk** (`"kind": "graves"`, `PowerSystem.Graves`; see Faction powers): after a 5-second warning
+  the ground round the spot splits and up to 10 skeletons claw up out of it (any open ground a unit can stand on within 7
+  columns, not water or a building), fighting for 40 seconds before they crumble; and every enemy within 7 columns (but
+  heroes, machines, ships and the dead) loses 30 morale at once. It charges on souls spent (40 a hundred, soldiers and
+  spells alike) and kills (10 each).
+- Everyone's buildings and the rest.
 - The numbers are first guesses, to be balanced against the others.
 
 ## Dropped relics and the Dusk Staff
@@ -5576,6 +5599,7 @@ The powers (radius in columns round the spot):
 | Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
 | Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
 | Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+| Gravebound (still being made) | The Dead Walk (7) | spending souls (40 per 100, soldiers and spells), 10 a kill | Up to 10 skeletons claw up out of the ground round it and fight for 40 seconds, then crumble; every enemy there loses 30 morale | Heroes, machines, ships and the dead feel no dread; water and buildings keep the dead under |
 
 In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
 and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is

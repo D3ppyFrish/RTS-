@@ -35,7 +35,7 @@
 // A unit is replaced by a unit and a building by a building, of the faction or of everyone. See "The Deepfolk" in
 // docs/rules.md.
 // power (optional): the faction's one spectacular move (see "Faction powers" in docs/rules.md, Units/PowerSystem.cs):
-// kind (legends, roar, brood, forest, quake, swamp, night or dream: what it does), name, description, radius (columns
+// kind (legends, roar, brood, forest, quake, swamp, night, dream or graves: what it does), name, description, radius (columns
 // round the spot it reaches), warn (seconds everyone sees it coming before it lands), seconds (how long it lasts once
 // it lands), amount (how strong: a percent or damage, as the kind says), most and unit (the units it makes, if any),
 // and charge: what fills it, in charge points (1000 fills it): damage, ranged and water per 100 hit points its units
@@ -86,5 +86,6 @@
     "description": "An undead host that harvests the souls of all who die near it instead of feeding its towns. Its dead never eat, bleed or run, but no healer can mend them and they mend only at home.",
     "replaces": { "spearman": "skeleton", "archer": "bone_archer", "rider": "grave_rider", "mage": "gravecaller", "healer": "gravecaller" },
     "souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 },
-    "duskTree": "raze", "aiStyle": "waves" }
+    "duskTree": "raze", "aiStyle": "waves",
+    "power": { "kind": "graves", "name": "The Dead Walk", "description": "The ground splits and the dead claw their way up out of it: skeletons rise round the spot and fight until they crumble, and every enemy there is struck with dread.", "radius": 7, "warn": 5, "seconds": 40, "amount": 30, "most": 10, "unit": "skeleton", "charge": { "mana": 40, "kill": 10 } } }
 ]
