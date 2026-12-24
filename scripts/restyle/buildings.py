@@ -15,7 +15,7 @@ import bpy, bmesh
 from mathutils import Vector, noise
 
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'models', 'buildings')
-TEAM, GLASS, EMBER = 'team', 'glass', 'ember'
+TEAM, GLASS, EMBER, SOULFIRE = 'team', 'glass', 'ember', 'soulfire'
 
 # --- the palette ----------------------------------------------------------------------------------------------
 THATCH, THATCH_D, THATCH_L = (0.74, 0.54, 0.25), (0.48, 0.32, 0.14), (0.84, 0.64, 0.32)
@@ -3019,7 +3019,171 @@ def fey(kind):
         flowers(10, 0.0, W, D - 0.3, D + 0.6)
 
 
-FACTION_STYLES = {'orcs': orcs, 'dwarves': dwarves, 'kage': kage, 'elves': elves, 'reptilians': reptilians, 'fey': fey}
+GRAVE_STONE, GRAVE_STONE_D, GRAVE_STONE_L = (0.56, 0.54, 0.58), (0.42, 0.40, 0.45), (0.72, 0.70, 0.72)
+GRAVE_SLATE, GRAVE_SLATE_D = (0.32, 0.30, 0.38), (0.24, 0.22, 0.29)
+GRAVE_MOSS = (0.30, 0.38, 0.24)
+
+
+def gravebound(kind):
+    """The Gravebound: their town a graveyard. Crypts of dark stone with steep slate roofs and pointed windows lit
+    with violet soul-fire, iron railings with spiked tops, leaning headstones and crosses about; the hall a chapel of
+    the dead with a bell spire and braziers of soul-fire at its door, the barracks an ossuary with skulls stacked in
+    its niches, the storehouse a sepulchre with coffins stood outside it."""
+    W, D = SIZES[kind]
+    wall = {'house': 1.7, 'town_hall': 2.8, 'barracks': 2.0, 'storehouse': 1.8}[kind]
+    z0 = 0.3
+
+    def headstone(x, y, h=0.8, lean=0.0, cross=False):
+        if cross:
+            beam((x, y, 0.0), (x + lean, y, h + 0.15), 0.1, GRAVE_STONE_L)
+            beam((x - 0.25 + lean * 0.7, y, h - 0.1), (x + 0.25 + lean * 0.7, y, h - 0.1), 0.09, GRAVE_STONE_L)
+        else:
+            w = 0.46
+            pts = [(x - w / 2, 0.0), (x + w / 2, 0.0), (x + w / 2 + lean, h - w / 2)]
+            for i in range(1, 5):
+                a = math.pi * i / 5
+                pts.append((x + lean + math.cos(a) * w / 2, h - w / 2 + math.sin(a) * w / 2))
+            pts.append((x - w / 2 + lean, h - w / 2))
+            prism(pts, y - 0.06, y + 0.06, rng.choice((GRAVE_STONE, GRAVE_STONE_L)), 0.05)
+        blob(x, y + 0.25, 0.02, 0.18, 0.3, 0.06, (0.30, 0.24, 0.18), lump=0.2)   # the grave's mound
+
+    def railing(x0, x1, y, h=0.6):
+        beam((x0, y, h * 0.85), (x1, y, h * 0.85), 0.03, IRON)
+        beam((x0, y, h * 0.3), (x1, y, h * 0.3), 0.03, IRON)
+        n = max(2, int((x1 - x0) / 0.22))
+        for k in range(n + 1):
+            x = x0 + (x1 - x0) * k / n
+            beam((x, y, 0.0), (x, y, h), 0.025, IRON)
+            cyl(x, y, h + 0.06, 0.04, 0.12, IRON, verts=4, r2=0.0)
+
+    def lancet(x, y, z, w, h, facing='+y'):
+        """A pointed window, soul-fire within, in a frame of pale stone."""
+        d = 0.03 if facing == '+y' else -0.03
+        pts = [(x - w / 2, z), (x + w / 2, z), (x + w / 2, z + h - w * 0.6), (x, z + h), (x - w / 2, z + h - w * 0.6)]
+        big = [(px + (px - x) * 0.35, pz + (pz - z - h / 2) * 0.12) for px, pz in pts]
+        prism(big, y - 0.02, y + d * 1.5, GRAVE_STONE_L, 0.03)
+        prism(pts, y + d * 1.5, y + d * 2.5, SOULFIRE, 0.0)
+
+    def crypt(x0, y0, x1, y1, h, roof_h, windows=True):
+        stones(x0 - 0.1, y0 - 0.1, x1 + 0.1, y1 + 0.1, z0, courses=1, col=GRAVE_STONE_D)
+        box(x0, y0, z0, x1, y1, z0 + h, GRAVE_STONE, 0.03, jitter=0.06)
+        # buttresses at the corners, stepped
+        for x in (x0, x1):
+            for y in (y0, y1):
+                box(x - 0.18, y - 0.18, 0.0, x + 0.18, y + 0.18, z0 + h * 0.85, GRAVE_STONE_D, 0.02)
+                cyl(x, y, z0 + h * 0.85 + 0.15, 0.16, 0.3, GRAVE_STONE_D, verts=4, r2=0.0)
+        # a band of moss low on the walls
+        box(x0 - 0.02, y0 - 0.02, z0, x1 + 0.02, y1 + 0.02, z0 + 0.15, GRAVE_MOSS, 0.0, jitter=0.12)
+        hip_roof((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + 0.5, y1 - y0 + 0.5, z0 + h, roof_h, GRAVE_SLATE, GRAVE_SLATE_D,
+                 flare=0.05, rings=5, power=0.9, peak=0.08)
+        if windows:
+            n = max(1, int((x1 - x0) / 1.4))
+            for k in range(n):
+                x = x0 + (x1 - x0) * (k + 0.5) / n
+                if abs(x - W / 2) > 0.7 or y1 < D - 0.5:
+                    lancet(x, y1, z0 + h * 0.3, 0.32, h * 0.5)
+                lancet(x, y0, z0 + h * 0.3, 0.32, h * 0.5, facing='-y')
+
+    def brazier(x, y, z=0.0):
+        cyl(x, y, z + 0.35, 0.06, 0.7, IRON, verts=6)
+        cyl(x, y, z + 0.75, 0.18, 0.14, IRON, verts=8, r2=0.24)
+        blob(x, y, z + 0.9, 0.16, 0.16, 0.18, SOULFIRE, lump=0.3)
+
+    def skulls(x, y, z, n=3, facing='+y'):
+        d = 1 if facing == '+y' else -1
+        for k in range(n):
+            sx = x + (k - (n - 1) / 2) * 0.2
+            blob(sx, y, z, 0.09, 0.09, 0.09, BONE, lump=0.05)
+            for e in (-0.035, 0.035):
+                blob(sx + e, y + d * 0.08, z + 0.01, 0.025, 0.02, 0.025, (0.08, 0.06, 0.1), lump=0.0)
+
+    def dead_tree(x, y, h=2.2):
+        beam((x, y, 0.0), (x + 0.1, y, h), 0.1, BARK_D)
+        for k, (dx, dy, dz) in enumerate(((0.6, 0.1, 0.5), (-0.5, 0.2, 0.4), (0.2, -0.5, 0.45), (-0.2, -0.3, 0.6))):
+            zz = h * (0.55 + 0.12 * k)
+            beam((x + 0.05, y, zz), (x + dx, y + dy, zz + dz), 0.045, BARK_D)
+
+    if kind == 'house':
+        crypt(0.5, 0.4, W - 0.5, D - 1.3, wall, 1.6)
+        door(W / 2, D - 1.3, 0.8, 1.2, col=GRAVE_SLATE_D)
+        skulls(W / 2, D - 1.25, z0 + 1.55, n=3)
+        for x, y, c, l in ((0.35, D - 0.55, False, 0.05), (1.05, D - 0.35, True, -0.06), (W - 1.05, D - 0.4, False, -0.08), (W - 0.35, D - 0.6, True, 0.04)):
+            headstone(x, y, lean=l, cross=c)
+        railing(-0.1, 1.3, D + 0.15)
+        railing(W - 1.3, W + 0.1, D + 0.15)
+        flag(W - 0.4, 0.4, z0 + wall + 0.1, 1.2)
+    elif kind == 'town_hall':
+        crypt(1.0, 0.8, W - 1.0, D - 1.6, wall, 2.2)
+        # the bell spire over the door
+        sx, sy = W / 2, D - 2.0
+        box(sx - 0.7, sy - 0.7, z0 + wall, sx + 0.7, sy + 0.7, z0 + wall + 1.8, GRAVE_STONE, 0.03)
+        for (ax, ay, f) in ((sx, sy + 0.71, '+y'), (sx, sy - 0.71, '-y')):
+            lancet(ax, ay, z0 + wall + 0.5, 0.36, 1.0, facing=f)
+        hip_roof(sx, sy, 1.7, 1.7, z0 + wall + 1.8, 2.6, GRAVE_SLATE, GRAVE_SLATE_D, flare=0.05, rings=6, power=0.8, peak=0.05)
+        beam((sx, sy, z0 + wall + 4.4), (sx, sy, z0 + wall + 5.1), 0.05, IRON)
+        beam((sx - 0.22, sy, z0 + wall + 4.85), (sx + 0.22, sy, z0 + wall + 4.85), 0.04, IRON)
+        door(W / 2, D - 1.6, 1.2, 1.8, col=GRAVE_SLATE_D)
+        skulls(W / 2, D - 1.55, z0 + 2.15, n=5)
+        for x in (W / 2 - 1.3, W / 2 + 1.3):
+            brazier(x, D - 0.9)
+        banner(W / 2 - 2.0, D - 1.55, z0 + wall - 0.2, 0.7, 1.5)
+        banner(W / 2 + 2.0, D - 1.55, z0 + wall - 0.2, 0.7, 1.5)
+        for k, (x, y) in enumerate(((0.3, 1.0), (0.4, 2.4), (0.3, 3.8), (W - 0.3, 1.2), (W - 0.4, 2.6), (W - 0.3, 4.0), (0.5, D - 0.4), (W - 0.5, D - 0.4))):
+            headstone(x, y, lean=rng.uniform(-0.08, 0.08), cross=k % 3 == 1)
+        railing(-0.1, W / 2 - 1.6, D + 0.2)
+        railing(W / 2 + 1.6, W + 0.1, D + 0.2)
+        dead_tree(0.6, 0.3, 2.6)
+    elif kind == 'barracks':
+        crypt(0.5, 0.5, W - 0.5, D - 1.4, wall, 1.4, windows=False)
+        # niches along the front stacked with skulls
+        for x in (1.1, W - 1.1):
+            box(x - 0.45, D - 1.42, z0 + 0.4, x + 0.45, D - 1.35, z0 + 1.5, (0.08, 0.06, 0.1))
+            for row in range(3):
+                skulls(x, D - 1.36, z0 + 0.55 + row * 0.33, n=4)
+        for x in (W / 2 - 1.6, W / 2 + 1.6):
+            lancet(x, 0.5, z0 + 0.6, 0.32, 1.0, facing='-y')
+        door(W / 2, D - 1.4, 1.0, 1.5, col=GRAVE_SLATE_D)
+        skulls(W / 2, D - 1.35, z0 + 1.75, n=3)
+        brazier(W / 2 + 0.9, D - 0.7)
+        # a rack of rusted spears and a round shield of the owner's colour
+        beam((0.3, D - 0.5, 0.0), (0.3, D - 0.5, 1.2), 0.05, TIMBER_D)
+        beam((1.7, D - 0.5, 0.0), (1.7, D - 0.5, 1.2), 0.05, TIMBER_D)
+        beam((0.2, D - 0.5, 1.0), (1.8, D - 0.5, 1.0), 0.04, TIMBER_D)
+        for k in range(4):
+            x = 0.5 + k * 0.33
+            beam((x, D - 0.45, 0.0), (x + 0.05, D - 0.55, 1.6), 0.025, TIMBER)
+            cyl(x + 0.06, D - 0.56, 1.68, 0.04, 0.18, (0.44, 0.36, 0.30), verts=4, r2=0.0)
+        cyl(W - 0.6, D - 0.35, 0.55, 0.42, 0.06, TEAM, verts=12, axis='Y')
+        blob(W - 0.6, D - 0.3, 0.55, 0.1, 0.06, 0.1, BONE, lump=0.05)
+        flag(W - 0.5, 0.5, z0 + wall + 0.1, 1.3)
+        headstone(W - 1.3, D - 0.4, lean=0.06, cross=True)
+    else:  # storehouse
+        crypt(0.5, 0.5, W - 0.5, D - 1.2, wall, 1.5, windows=False)
+        # a wide arched mouth with iron gates opened
+        pts = [(W / 2 - 0.8, z0), (W / 2 + 0.8, z0), (W / 2 + 0.8, z0 + 0.9)]
+        for i in range(1, 6):
+            a = math.pi * i / 6
+            pts.append((W / 2 + math.cos(a) * 0.8, z0 + 0.9 + math.sin(a) * 0.6))
+        pts.append((W / 2 - 0.8, z0 + 0.9))
+        prism(pts, D - 1.25, D - 1.15, (0.06, 0.05, 0.08), 0.0)
+        for sx in (-1, 1):
+            box(W / 2 + sx * 0.85 - 0.04, D - 1.15, z0, W / 2 + sx * 0.85 + 0.04, D - 0.45, z0 + 1.2, IRON, 0.0)
+        skulls(W / 2, D - 1.15, z0 + 1.7, n=3)
+        for x in (1.0, W - 1.0):
+            lancet(x, D - 1.2, z0 + 0.5, 0.3, 0.9)
+        # coffins stood and stacked outside
+        for k, (x, y, up) in enumerate(((0.35, D - 0.4, True), (W - 0.35, D - 0.5, True), (W - 1.2, D - 0.2, False))):
+            if up:
+                box(x - 0.2, y - 0.12, 0.0, x + 0.2, y + 0.12, 1.1, TIMBER_D, 0.02, wonk=0.04)
+                beam((x - 0.12, y + 0.13, 0.75), (x + 0.12, y + 0.13, 0.75), 0.03, IRON)
+            else:
+                box(x - 0.55, y - 0.2, 0.0, x + 0.55, y + 0.2, 0.3, TIMBER_D, 0.02)
+                box(x - 0.5, y - 0.18, 0.3, x + 0.5, y + 0.18, 0.58, TIMBER, 0.02)
+        headstone(0.9, D - 0.25, lean=-0.05)
+        flag(W - 0.5, 0.5, z0 + wall + 0.1, 1.2)
+
+
+FACTION_STYLES = {'orcs': orcs, 'dwarves': dwarves, 'kage': kage, 'elves': elves, 'reptilians': reptilians, 'fey': fey, 'gravebound': gravebound}
 for _f, _style in FACTION_STYLES.items():
     for _kind in SIZES:
         globals()[f'_{_kind}_{_f}'] = (lambda s=_style, k=_kind: (lambda: s(k)))()
@@ -3074,6 +3238,8 @@ def write(name):
                 rgb, a = (0.34, 0.42, 0.52), 128
             elif col == EMBER:
                 rgb, a = (1.0, 0.55 + rng.uniform(-0.08, 0.08), 0.18), 160
+            elif col == SOULFIRE:  # the Gravebound's violet soul-fire, glowing as a fire does
+                rgb, a = (0.66 + rng.uniform(-0.05, 0.05), 0.36, 1.0), 160
             else:
                 rgb, a = shade(col, jit), 255
                 if f.normal.z < -0.3:  # undersides (eaves, sills) in shade

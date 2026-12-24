@@ -4005,6 +4005,14 @@ harvest souls.
   and 120 souls, 40 seconds): a crowned skeleton caster (180 hit points, 16 crushing damage every 2 seconds at 9 blocks,
   splashing 2 blocks, Chasm). Their bone archers within 10 blocks of it shoot a quarter harder and their casters there are
   ready to cast again a third sooner (`volley` 25, `quicken` 50). It never runs, and no healer mends it.
+- **Their look** (look only; `scripts/restyle/gravebound.py`, `gravebound` in `scripts/restyle/buildings.py`): every one of
+  their soldiers is bare bone with violet soul-fire in its eyes, its owner's colour on a shield, a hood, a caparison or a
+  robe: the skeleton with a rusted spear and a round shield, the bone archer hooded with a quiver and a long bow, the grave
+  rider a skeleton knight with a lance on a dead horse whose ribs show, the gravecaller robed with a lantern of green
+  grave-light, the lich a head taller, crowned, with a soul crystal on its staff. Their town is a graveyard: the house a
+  crypt, the town hall a chapel of the dead with a bell spire, the barracks an ossuary stacked with skulls, the
+  storehouse a sepulchre with coffins outside, all dark stone and slate, windows lit violet, headstones and iron
+  railings about.
 - **Their power, The Dead Walk** (`"kind": "graves"`, `PowerSystem.Graves`; see Faction powers): after a 5-second warning
   the ground round the spot splits and up to 10 skeletons claw up out of it (any open ground a unit can stand on within 7
   columns, not water or a building), fighting for 40 seconds before they crumble; and every enemy within 7 columns (but
