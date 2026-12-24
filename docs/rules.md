@@ -3916,10 +3916,9 @@ All numbers are first guesses to be tuned in playtests.
 ## The Gravebound
 
 The Gravebound are the ninth faction, an undead host that grows by the deaths round it instead of by feeding its towns
-(`GraveboundTests`; `Economy/EconomySystem.Souls.cs`). **Still being made** (`"preview": true` in `data/factions.json`,
-`FactionDef.Preview`): the start screen, its rival lists and the conquest do not offer them yet, but a match set up with
-them (the match runner's `--factions`, a saved match) plays them as any other. A faction still being made comes last in
-the data, so the factions before it keep their places. They are not the wild's dead (the barrows' wights, the
+(`GraveboundTests`; `Economy/EconomySystem.Souls.cs`). A faction can be marked as still being made (`"preview": true` in
+`data/factions.json`, `FactionDef.Preview`): the start screen, its rival lists and the conquest then leave it out, but a
+match set up with it still plays it; such a faction comes last in the data. No faction is marked so now. They are not the wild's dead (the barrows' wights, the
 necromancers' risen): those raise themselves from graves and blood; the Gravebound are a player's side with a town, and
 harvest souls.
 
@@ -5599,7 +5598,7 @@ The powers (radius in columns round the spot):
 | Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
 | Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
 | Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
-| Gravebound (still being made) | The Dead Walk (7) | spending souls (40 per 100, soldiers and spells), 10 a kill | Up to 10 skeletons claw up out of the ground round it and fight for 40 seconds, then crumble; every enemy there loses 30 morale | Heroes, machines, ships and the dead feel no dread; water and buildings keep the dead under |
+| Gravebound | The Dead Walk (7) | spending souls (40 per 100, soldiers and spells), 10 a kill | Up to 10 skeletons claw up out of the ground round it and fight for 40 seconds, then crumble; every enemy there loses 30 morale | Heroes, machines, ships and the dead feel no dread; water and buildings keep the dead under |
 
 In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
 and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is

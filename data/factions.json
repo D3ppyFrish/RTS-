@@ -82,7 +82,7 @@
     "replaces": { "spearman": "sprite", "rider": "sprite", "archer": "wisp", "mage": "enchanter", "shrine": "fairy_ring" },
     "duskTree": "heal", "aiStyle": "waves",
     "power": { "kind": "dream", "name": "Midsummer Dream", "description": "Every enemy round it falls asleep, waking only when hurt. Heroes, machines and ships do not sleep.", "radius": 10, "warn": 5, "seconds": 12, "charge": { "mana": 80, "damage": 20 } } },
-  { "id": "gravebound", "name": "Gravebound", "uiLook": "crystal", "preview": true,
+  { "id": "gravebound", "name": "Gravebound", "uiLook": "crystal",
     "description": "An undead host that harvests the souls of all who die near it instead of feeding its towns. Its dead never eat, bleed or run, but no healer can mend them and they mend only at home.",
     "replaces": { "spearman": "skeleton", "archer": "bone_archer", "rider": "grave_rider", "mage": "gravecaller", "healer": "gravecaller" },
     "souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 },
