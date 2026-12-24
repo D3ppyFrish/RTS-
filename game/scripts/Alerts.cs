@@ -333,7 +333,7 @@ public partial class Alerts : VBoxContainer
     /// </summary>
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
-        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted
+        or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.CompanyLeft or GameEventKind.TributeSent or GameEventKind.OrderPosted
         or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
@@ -402,6 +402,14 @@ public partial class Alerts : VBoxContainer
                 ? "The writing in the ruin tells of a sealed vault in the deep caves: click to look"
                 : "Your units found a sealed vault in the deep caves, its sentinels standing guard: click to look", ResearchColour),
             GameEventKind.BandJoined => (BandJoined(e), GoodColour),
+            GameEventKind.CompanyHired => (CompanyText(e, d => e.Detail == 1
+                ? $"You paid {d.Name} on: they fight for you a while longer"
+                : $"{Capital(d.Name)} fight for you now, {d.Captain} at their head: \"{d.Motto}\""), GoodColour),
+            GameEventKind.CompanyLost => (CompanyText(e, d => $"The {Faction(e.Subject)} bought {d.Name} away from you"), AttackColour),
+            GameEventKind.ContractEnding => (CompanyText(e, d => $"The contract of {d.Name} is nearly up: pay them on or they {(d.Temper == CompanyTemper.Raid ? "turn on you" : "go home")}"), ResearchColour),
+            GameEventKind.CompanyLeft => (CompanyText(e, d => $"{Capital(d.Name)} went home unpaid"), Hud.PlainColour),
+            GameEventKind.CompanyRaids => (CompanyText(e, d => $"{Capital(d.Name)} went unpaid and turned to raiding your town"), AttackColour),
+            GameEventKind.CompanyBroken => (CompanyText(e, d => $"{d.Captain} fell: {d.Name} go home to mourn"), AttackColour),
             GameEventKind.QuestTaken => (QuestText(e, q => $"Quest: {q.Def.Name}, from {q.Def.Giver}: {QuestGoal(_sim, q)}"), ResearchColour),
             GameEventKind.QuestDone => (QuestText(e, q => $"Quest done: {q.Def.Name}: {QuestReward(q.Def)}"), GoodColour),
             GameEventKind.QuestLost => (QuestText(e, q => e.Subject >= 0 && e.Subject < Simulation.WildPlayer
@@ -606,6 +614,9 @@ public partial class Alerts : VBoxContainer
         return $"{Capital(def.Name)} joined you: {def.Workers} workers{goods}";
     }
 
+    private string CompanyText(GameEvent e, Func<CompanyDef, string> text) =>
+        e.Def >= 0 && e.Def < _sim.Mercs.Companies.Count ? text(_sim.Mercs.Companies[e.Def].Def) : "A mercenary company";
+
     private string QuestText(GameEvent e, Func<Rts.Sim.World.Quest, string> text) =>
         e.Def >= 0 && e.Def < _sim.Quests.Quests.Count ? text(_sim.Quests.Quests[e.Def]) : "A quest";
 
@@ -701,6 +712,8 @@ public partial class Alerts : VBoxContainer
             ? (_sim.Content.Omens[e.Def].Lore is { Length: > 0 } omenLore ? omenLore : null)
         : e.Kind is GameEventKind.WorldEventComing or GameEventKind.WorldEventBegan && e.Def >= 0 && e.Def < _sim.Content.WorldEvents.Count
             ? (_sim.Content.WorldEvents[e.Def].Lore is { Length: > 0 } eventLore ? eventLore : null)
+        : e.Kind == GameEventKind.CompanyHired && e.Detail == 0 && e.Def >= 0 && e.Def < _sim.Mercs.Companies.Count
+            ? (_sim.Mercs.Companies[e.Def].Def.Lore is { Length: > 0 } companyLore ? companyLore : null)
         : (e.Kind is GameEventKind.BandJoined or GameEventKind.BandNeedsRoom) && e.Def >= 0 && e.Def < _sim.Bands.Bands.Count
             ? (_sim.Bands.Bands[e.Def].Def.Lore is { Length: > 0 } lore ? lore : null)
         : e.Kind == GameEventKind.RuinSearched && e.Def >= 0 && e.Def < _sim.Ruins.Ruins.Count

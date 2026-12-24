@@ -944,6 +944,13 @@ public sealed record SearchRuinCommand(int PlayerId, int[] Units, int Ruin) : Un
 }
 
 /// <summary>
+/// The player hires one of the mercenary companies camped out in the wild (by its index in
+/// <see cref="Units.MercenarySystem.Companies"/>), paying its price in gold (see <see cref="Units.MercenarySystem.PriceFor"/>):
+/// from its camp, away from a rival who hired it, or for another contract if it is theirs already.
+/// </summary>
+public sealed record HireCompanyCommand(int PlayerId, int Company) : Command(PlayerId);
+
+/// <summary>
 /// The units go to one of the lost bands camped out in the wild (by its index in <see cref="World.BandSystem.Bands"/>)
 /// and talk it round to join their player (see <see cref="World.BandSystem"/>).
 /// </summary>

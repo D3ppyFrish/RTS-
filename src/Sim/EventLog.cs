@@ -400,6 +400,24 @@ public enum GameEventKind : byte
     /// for a bane the role (<see cref="Units.UnitRole"/>).
     /// </summary>
     ArmyLearned,
+    /// <summary>
+    /// The player hired a mercenary company (see <see cref="Units.MercenarySystem"/>). (x, y, z) is its camp,
+    /// <see cref="GameEvent.Def"/> its index, <see cref="GameEvent.Detail"/> 1 for a contract run on, 0 for a new one.
+    /// </summary>
+    CompanyHired,
+    /// <summary>A rival bought the player's mercenary company away. <see cref="GameEvent.Subject"/> is the rival.</summary>
+    CompanyLost,
+    /// <summary>The player's mercenary company's contract runs out soon (<see cref="Units.MercenarySystem.WarnTicks"/>).</summary>
+    ContractEnding,
+    /// <summary>The player's mercenary company left, its contract run out.</summary>
+    CompanyLeft,
+    /// <summary>
+    /// The player's mercenary company, unpaid, turned on them and raids their town. (x, y, z) is the building it goes for,
+    /// <see cref="GameEvent.Subject"/> its id.
+    /// </summary>
+    CompanyRaids,
+    /// <summary>The captain of the player's mercenary company fell: it broke and goes home.</summary>
+    CompanyBroken,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -620,6 +638,30 @@ public sealed partial class EventLog
     /// <summary>The player learned where the vault lies, from the writing in a ruin (<paramref name="told"/>) or by coming near it.</summary>
     internal void VaultFound(int player, World.AncientRuin vault, bool told) =>
         Add(player, GameEventKind.VaultFound, vault.X, vault.Y + 1, vault.Z, 0, vault.Index, told ? 1 : 0);
+
+    /// <summary>The player hired the mercenary company (or ran its contract on).</summary>
+    internal void CompanyHired(int player, Units.MercCompany c, bool renewed) =>
+        Add(player, GameEventKind.CompanyHired, c.X, c.Y, c.Z, 0, c.Index, renewed ? 1 : 0);
+
+    /// <summary>A rival bought the player's mercenary company away.</summary>
+    internal void CompanyLost(int player, Units.MercCompany c, int rival) =>
+        Add(player, GameEventKind.CompanyLost, c.X, c.Y, c.Z, rival, c.Index);
+
+    /// <summary>The player's mercenary company's contract runs out soon.</summary>
+    internal void ContractEnding(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.ContractEnding, c.X, c.Y, c.Z, 0, c.Index);
+
+    /// <summary>The player's mercenary company left them.</summary>
+    internal void CompanyLeft(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.CompanyLeft, c.X, c.Y, c.Z, 0, c.Index);
+
+    /// <summary>The player's unpaid mercenary company raids their building.</summary>
+    internal void CompanyRaids(int player, Units.MercCompany c, Economy.Building target) =>
+        Add(player, GameEventKind.CompanyRaids, target.X, target.Y, target.Z, target.Id, c.Index);
+
+    /// <summary>The captain of the player's mercenary company fell.</summary>
+    internal void CompanyBroken(int player, Units.MercCompany c) =>
+        Add(player, GameEventKind.CompanyBroken, c.X, c.Y, c.Z, 0, c.Index);
 
     /// <summary>The lost band joined the player; the unit (id) talked it round.</summary>
     internal void BandJoined(int player, World.LostBand band, int unitId) =>

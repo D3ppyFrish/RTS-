@@ -930,6 +930,14 @@ public partial class PlayerControl : Node
                 if (own.Count == 0) return;
             }
         }
+        if (CompanyUnder(screen) is { } company && _sim.Mercs.CanHire(LocalPlayer, company))
+        {
+            // A mercenary company's camp: hire it (it stands up and comes to defend your towns).
+            _sim.Schedule(_sim.Tick, new HireCompanyCommand(LocalPlayer, company.Index));
+            _rings.ShowMarker(new Vector3(company.X + 0.5f, company.Y, company.Z + 0.5f) * bs, SelectionRenderer.Work);
+            Changed?.Invoke();
+            return;
+        }
         if (BandUnder(screen) is { } band)
         {
             // A lost band's camp: the selected units walk to the fire and talk the band round to join you.
@@ -3036,6 +3044,55 @@ public partial class PlayerControl : Node
         return best;
     }
 
+    /// <summary>
+    /// The mercenary company the Hire button is about (see <see cref="MercenarySystem"/>): one of yours that a selected unit
+    /// serves in (to pay it on), or else the camp you have seen nearest your selected units within
+    /// <see cref="RuinOfferRange"/> columns of one of them, or null.
+    /// </summary>
+    /// <summary>How near a camp (in columns) a selected unit brings up the Hire button: close, so an army marching by keeps its own panel.</summary>
+    public const int CompanyOfferRange = 10;
+
+    public MercCompany? NearCompany()
+    {
+        var own = OwnSelected();
+        if (own.Count == 0 || _sim.Mercs.Companies.Count == 0) return null;
+        var u = _sim.Units;
+        foreach (int id in own)
+            if (_sim.Mercs.Of(u.IndexOf(id)) is { State: Rts.Sim.Units.CompanyState.Hired } co && co.Holder == LocalPlayer) return co;
+        MercCompany? best = null;
+        long bestD = long.MaxValue;
+        foreach (var co in _sim.Mercs.Companies)
+        {
+            if (!Fog.HasSeen(co.X, co.Z)) continue;
+            foreach (int id in own)
+            {
+                int i = u.IndexOf(id);
+                if (i < 0) continue;
+                long dx = u.X[i].FloorToInt() - co.X, dz = u.Z[i].FloorToInt() - co.Z;
+                if (Math.Abs(dx) > CompanyOfferRange || Math.Abs(dz) > CompanyOfferRange || dx * dx + dz * dz >= bestD) continue;
+                best = co;
+                bestD = dx * dx + dz * dz;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Hires (or pays on) the company the Hire button is about (see <see cref="NearCompany"/>).</summary>
+    public void HireCompany()
+    {
+        if (NearCompany() is not { } co || !_sim.Mercs.CanHire(LocalPlayer, co)) return;
+        _sim.Schedule(_sim.Tick, new HireCompanyCommand(LocalPlayer, co.Index));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The camp of a mercenary company under the cursor (its fire or the ground round it), if you have seen it.</summary>
+    public MercCompany? CompanyUnder(Vector2 screen)
+    {
+        if (_sim.Mercs.Companies.Count == 0 || !VoxelRay.FromScreen(_rig.Camera, screen, World, HiddenFrom, out var hit, out _) || !Fog.HasSeen(hit.X, hit.Z)) return null;
+        var co = _sim.Mercs.At(hit.X, hit.Z);
+        return co != null && hit.Y >= co.Y - 3 && hit.Y <= co.Y + 3 ? co : null;
+    }
+
     /// <summary>Your selected units talk round the lost band near them (see <see cref="NearBand"/>).</summary>
     public void WelcomeBand()
     {
@@ -5115,6 +5172,11 @@ public partial class PlayerControl : Node
                $"vault_near={(NearRuin() is { Deep: true } nv ? nv.Index : -1)} slice_to={SelectionCutLevel()} " +
                $"bands={_sim.Bands.Bands.Count} band_near={NearBand()?.Index ?? -1} band_talking={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && _sim.Bands.Talking(u.Id[i]) >= 0)} " +
                $"bands_joined={_sim.Bands.Bands.Count(b => b.JoinedBy == LocalPlayer)} " +
+               $"companies={_sim.Mercs.Companies.Count} company_near={NearCompany()?.Index ?? -1} " +
+               $"companies_hired={_sim.Mercs.Companies.Count(c => c.State == CompanyState.Hired && c.Holder == LocalPlayer)} " +
+               $"company_soldiers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Company[i] > 0)} " +
+               $"company_at={string.Join(";", _sim.Mercs.Companies.Select(c => $"{c.Def.Id}@{c.X},{c.Z}"))} " +
+               $"company_state={string.Join(";", _sim.Mercs.Companies.Select(c => c.State))} " +
                $"quests={_sim.Quests.Quests.Count} quest_near={NearQuest()?.Index ?? -1} quests_taken={_sim.Quests.Quests.Count(q => q.Has(LocalPlayer))} " +
                $"quests_done={_sim.Quests.Quests.Count(q => q.DoneBy == LocalPlayer)} " +
                $"sites_active={(_sim.Sites.Active ? 1 : 0)} sites_held={_sim.Sites.Held(LocalPlayer)} sites_leader={_sim.Sites.Leader} " +

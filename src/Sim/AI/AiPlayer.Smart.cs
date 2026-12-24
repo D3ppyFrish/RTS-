@@ -653,6 +653,7 @@ public sealed partial class AiPlayer
         TotemStep(sim, home, issue);
         home.RemoveAll(_totemParty.Contains);
         Hire(sim, issue);
+        Companies(sim, hall, issue); // mercenary companies (AiPlayer.Companies.cs)
         Mend(sim, hall, issue);
         RuinStep(sim, hall, home, GuardPercent, issue);
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);

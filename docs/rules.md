@@ -4290,6 +4290,49 @@ in, and each tells a little of what drove them out, so the land tells its story.
   that dies, stops, loses the room or has not brought the band in within 2 minutes gives up, and that band is left
   alone for 10 minutes. The classic level leaves them be. All numbers are first guesses for playtesting.
 
+## Mercenary companies
+
+A usual match (a map of 256 blocks a side or more) puts the camps of named mercenary companies out in the grassland
+and the forests (`MercenarySystem.Place`, 3 for every two 512×512 blocks), away from the starts, ruins, lairs, herds,
+towns, lost bands and quest givers. Each is one company from `data/companies.json`, with its own captain, soldiers,
+colours, way of fighting, price and temper:
+
+| Company | Captain | Soldiers | Fee | Contract | Fights | Unpaid |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Iron Ravens | Captain Orla Vane | 4 shields, 4 crossbows | 150 gold | 4 min | hold the line, holding its ground in formation | go home |
+| The Red Sashes | Brannoc Redhand | 5 blades, 3 archers | 100 gold | 3 min | aggressive, no formation | turn to raiding |
+| The Sandwolf Riders | Yusra Dunewind | 3 lancers, 3 outriders | 170 gold | 200 s | cautious, falling back at 40% | go home |
+| The Grey Cowls | Old Maddock | 5 longbows, 3 spears | 120 gold | 4 min | hold the line, falling back at 30% | go home |
+| The Ashen Oath | Mother Imra | 4 knights, 2 sisters (healers) | 200 gold | 4 min | hold the line, aggressive stance | go home |
+
+The camp shows three tents in the company's colour, a fire, a banner and the company standing round the fire, with
+its price floating over it.
+
+- **Hiring.** Any side that has seen the camp can hire the company for its fee in gold (`HireCompanyCommand`): select
+  any units and right click on the camp, or use the **Hire** button with a unit of yours near it. The captain and the
+  soldiers the company has stand up at the camp as your own units and your own army, set up the company's way
+  (formation, stance, fall back, battle plan) and sent to defend your towns, holding 8 columns out from your nearest
+  town hall towards the camp. If you have a general, the army is put under it. They need no houses. Hired soldiers
+  take your orders like any others; the army can be given any goal.
+- **The captain** is a hero while the company serves: earning renown, learning skills (`data/heroskills.json`) and
+  never breaking. Their aura (steadying, volleys, spurs or a blessing) helps the company and your own units near them.
+- **Paying on.** The contract runs out after its time; 30 seconds before it does you are warned. Paying the fee again
+  (the same button, or a right click on the camp) adds another contract's time, up to two contracts ahead.
+- **Buying away.** A rival who has seen the camp can buy a hired company away from you for half again what was last
+  paid for it (rounded up to 5 gold): its units change sides where they stand and you are told. The next rival pays
+  half again more.
+- **Unpaid.** When the contract runs out, a company that goes home stops taking orders and walks back to its camp,
+  where it can be hired again. The Red Sashes instead turn on the side that stopped paying: they go wild and attack
+  that side's nearest storehouse or town hall for up to 90 seconds, then go home (sooner if half of them fall, their
+  captain falls or there is nothing left to raid).
+- **Losses.** Soldiers lost come back one at a time at the camp, one every 45 seconds while the company is camped. If
+  the captain falls, the company breaks: the rest go home and the company cannot be hired for 5 minutes while it
+  mourns.
+
+Computer players from Normal up hire a company when their town is threatened or they have gold to spare (one at a
+time, Hard two), pay it on when they are threatened or rich, and Hard buys away a rival's company that is near its
+town (`AI/AiPlayer.Companies.cs`). The numbers are first guesses to be tuned in playtests.
+
 ## Quests out in the wild
 
 `src/Sim/World/QuestSystem.cs` (tests in `QuestTests`): people met out in the open country who ask for something done,
