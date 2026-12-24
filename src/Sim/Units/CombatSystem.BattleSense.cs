@@ -56,6 +56,10 @@ public sealed partial class CombatSystem
         if (Combo(i, def, j)) w = w * ComboWeight / 100;
         // An enemy that has left itself open or stands alone (CombatSystem.Openings.cs).
         w = w * OpeningPercent(j) / 100;
+        // A hero sizes up enemy heroes and bosses, finishes the wounded and guards its side's other heroes (CombatSystem.HeroTactics.cs).
+        if (def.Hero && Tactical(i)) w = w * HeroWeight(i, j, target) / 100;
+        // Everyone covers their heroes: an enemy fighting one counts as nearer.
+        if (u.Target[j] != 0 && GuardsHero(i, j)) w = w * GuardWeight / 100;
         if (u.Rout[j] > 0) w = w * RoutingWeight / 100;
         else if (u.Hp[j] * 3 <= _sim.MaxHpOf(j)) w = w * WoundedWeight / 100;
         if (def.IsRanged && target.Flies && Aloft(j)) w = w * SkyWeight / 100;

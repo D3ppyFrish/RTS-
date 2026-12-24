@@ -119,6 +119,7 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _skillRow = null!;
     private Label _skillLabel = null!;
     private Button _autoSkillButton = null!;
+    private Button _boldnessButton = null!;
     private readonly List<Button> _skillButtons = new();
     private string _skillKey = "";
     private HBoxContainer _tameRow = null!;
@@ -1874,6 +1875,15 @@ public partial class Hud : CanvasLayer
                                        "with many enemies near, staying alive when hurt, leading with many of your own near.";
         _autoSkillButton.Pressed += () => _control.ToggleAutoSkills();
         _skillRow.AddChild(_autoSkillButton);
+        _boldnessButton = MakeToolButton("Steady");
+        _boldnessButton.Name = "hero_boldness";
+        _boldnessButton.ToggleMode = false;
+        _boldnessButton.TooltipText = "How boldly the selected heroes fight on their own. Steady: take on an enemy hero or boss they are a " +
+                                      "match for, pull out at a third of their health. Cautious: only fights they clearly win, out at half. " +
+                                      "Bold: fights they might win, out at a fifth. Off: fight as any soldier. They come back once healed; " +
+                                      "your own orders always come first.";
+        _boldnessButton.Pressed += () => _control.CycleHeroBoldness();
+        _skillRow.AddChild(_boldnessButton);
         column.AddChild(_skillRow);
     }
 
@@ -1926,7 +1936,17 @@ public partial class Hud : CanvasLayer
         bool auto = heroes.Auto(player);
         _autoSkillButton.Text = auto ? "Auto skills: on" : "Auto skills: off";
         _autoSkillButton.SetPressedNoSignal(auto);
+        _boldnessButton.Text = BoldnessName(u.Boldness[hero]);
     }
+
+    /// <summary>A hero's boldness as its button says it.</summary>
+    public static string BoldnessName(HeroBoldness b) => b switch
+    {
+        HeroBoldness.Cautious => "Cautious",
+        HeroBoldness.Bold => "Bold",
+        HeroBoldness.Off => "Tactics: off",
+        _ => "Steady",
+    };
 
     /// <summary>What a kind of hero skill is, in a word or two, for tooltips and the unit panel.</summary>
     public static string SkillKindName(HeroSkillKind kind) => kind switch

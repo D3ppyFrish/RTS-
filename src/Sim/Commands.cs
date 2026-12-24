@@ -891,6 +891,16 @@ public sealed record LearnSkillCommand(int PlayerId, int Unit, string Skill) : C
 /// <summary>From now on the game picks the player's heroes' skills for them (or, off, the player picks each). See <see cref="Units.HeroSystem"/>.</summary>
 public sealed record AutoSkillsCommand(int PlayerId, bool On) : Command(PlayerId);
 
+/// <summary>
+/// Sets how boldly the player's heroes among the units fight on their own (see <see cref="Units.HeroBoldness"/> and
+/// "Hero tactics" in docs/rules.md); units that are not heroes keep it for when they become one.
+/// </summary>
+public sealed record HeroBoldnessCommand(int PlayerId, int[] Units, Units.HeroBoldness Boldness) : UnitsCommand(PlayerId, Units)
+{
+    public bool Equals(HeroBoldnessCommand? other) => base.Equals(other) && Boldness == other!.Boldness;
+    public override int GetHashCode() => HashCode.Combine(base.GetHashCode(), Boldness);
+}
+
 /// <summary>What a player whose faction tames monsters does with a monster their units beat (see <see cref="Units.MonsterSystem"/>).</summary>
 public enum TameChoice : byte
 {
