@@ -2056,7 +2056,8 @@ areas, and Orcs who beat a wolf keep it.
   (`MonsterSystem.WildCount`, `BeyondWildness`): the land beyond the default map's area counts twice, so the
   large 1024 map (`RegionGenerator.LargeSize`, picked on the start screen) has 5.75 times the data's count
   rather than 4 (5, 11, 5, 11 and 11; any other kind likewise), and the default map and smaller ones get as
-  many as ever. Each den is at least 100 blocks from
+  many as ever (the vast 1536 map, `VastSize`, 15.75 times). Raiding camps beyond the default map's count go out to
+  the frontier rather than to the starts (see [The frontier](#the-frontier-of-the-large-and-vast-maps)). Each den is at least 100 blocks from
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
   Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
@@ -4428,6 +4429,31 @@ Heartscar. All numbers are first guesses for playtesting.
 - **In the game**: the stalkers have their own model (a big blue-black wolf with a grey-blue mane and pale eyes)
   and the shade pelt its own icon.
 
+## The frontier of the large and vast maps
+
+`src/Sim/Units/MonsterSystem.Frontier.cs` (`PlaceFrontier`, last of all in `Simulation.SpawnCities`; tests in
+`FrontierTests`): a map bigger than the default one (the large 1024 map and the vast 1536 one, `RegionGenerator.VastSize`)
+is more perilous the further you go from the towns, and richer. The default map and smaller ones have no frontier and
+play as they always did. All numbers are first guesses for playtesting.
+
+- **Where**: every column at least 360 columns from every start (`FrontierGap`). On the large map with four sides it
+  is the far corners and the middle; on the vast map most of the land.
+- **Raiding camps stay out of the towns' laps**: a raiding monster (gnoll war camps, harpy eyries, rockmaw pits) gets
+  more camps on a bigger map, but only as many are put in reach of the starts as each start gets on the default map with
+  two sides (at least one a start; `AimedRaidCamps`). The rest go out where no start is within their raid's range: a
+  side that settles out there meets them. (Before, every extra camp was put by a start, and on the large map two or
+  three camps raided each town from the first minutes.)
+- **Elder lairs**: every lair on the land whose den is in the frontier is an elder lair (`Lair.Elder`): half as many
+  again of its monster join its pack at the start (rounded up, at least one more), and clearing it pays double its
+  monster's reward. Lurkers in pools, hollows, necromancers, warlords, pirate coves and barrows keep their own ways.
+- **Motherlodes**: one for each 216,000 columns of land beyond the default map's area (2 on the large map, 8 on the
+  vast; `MotherlodeArea`), on nearly level, dry ground in the frontier, at least 120 columns apart: a mound five columns
+  across of gold ore over two layers of gold ore in the ground (over 60 blocks of gold), with a spire of crystal three
+  blocks tall in its middle. Each is kept by an elder lair of a monster of its biome, its den 9 columns off the lode
+  (`KeeperReach`). Gold ore is dug for gold and the crystal for mana, as anywhere.
+- **In the game**: the unit panel says a monster is of an elder lair of the frontier. Test and scripted runs:
+  `elder_lairs` and `motherlodes` in `print`.
+
 ## Natural hazards
 
 `src/Sim/World/HazardSystem.cs` (tests in `WildsTests`, `HazardTests`, `QuicksandTests` and `RockfallTests`, issues #45, #66 and #78): ground that
@@ -6015,7 +6041,7 @@ in `src/Sim/World/MapEditor.cs` (`MapEditorTests`), so the same strokes always m
 
 The editor says what stops a map being played (`MapEditor.Problems`): fewer than 2 starts, starts that do not run 1, 2,
 3 and so on, a start no longer on open dry ground, or two starts closer than 40 columns. Saved maps with two starts or
-more are listed in the start screen's **Map** list after Standard and Large, as "name (N sides)": picking one gives the
+more are listed in the start screen's **Map** list after Standard, Large and Vast, as "name (N sides)": picking one gives the
 match a side for each start (the rivals are added or taken away to fit), and the match is played on it with the usual
 start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
 loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the

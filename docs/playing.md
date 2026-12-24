@@ -26,7 +26,8 @@ same as yours makes a mirror match) and its own computer level; with two sides y
 more the sides take turns along the west and east coasts. Then the
 world seed, the map size (Standard, 768 by 768 blocks, or Large, 1024 by 1024: nearly twice the land, the towns
 about 700 blocks apart instead of 520, and the land beyond the standard map's twice as thick with monster lairs; see
-[Monsters and taming](rules.md#monsters-and-taming)), whether the computer plays your rivals and how well (each rival's level: Easy, Normal, which
+[Monsters and taming](rules.md#monsters-and-taming); or Vast, 1536 by 1536: four times the land, most of it a frontier
+of elder lairs and guarded motherlodes of gold, see [The frontier](rules.md#the-frontier-of-the-large-and-vast-maps)), whether the computer plays your rivals and how well (each rival's level: Easy, Normal, which
 is the default, Hard, or Classic, the first computer player; hover a level to read how it plays; beside it, from Easy up, the rival's leader, Any leader by chance or one of eight by name and temperament: a raider who comes early and often, a builder who walls up and goes for a great work, a schemer who strikes when your army is away, or a steady one; they talk to you through the alerts, and hovering their truce button reminds you who leads them, see [Winning and computer players](rules.md#winning-and-computer-players). No level
 is given anything you are not, and only Classic sees through the fog of war), and whether there is fog of
 war, then Start match. The computer plays the two factions differently: the Orcs mass their soldiers and
