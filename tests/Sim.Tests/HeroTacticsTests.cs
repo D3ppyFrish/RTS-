@@ -192,6 +192,8 @@ public class HeroTacticsTests
         sim.Economy.PlaceFinished(Me, sim.Content.Building("town_hall"), 6, 50);
         int marshal = sim.SpawnUnit(Me, "marshal", 40, 20, Stand);
         Hold(sim, Rival, "spearman", 41, 20);
+        Hold(sim, Rival, "spearman", 41, 21);
+        Hold(sim, Rival, "spearman", 40, 21);
         Steps(sim, Tps);
         Wound(sim, marshal, 30);
         Steps(sim, Tps);
