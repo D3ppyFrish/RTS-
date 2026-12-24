@@ -171,7 +171,7 @@ void fragment() {
         }
         switch (def.Id)
         {
-            case "crossbowman": return new Look(Missile.Bolt, Steel);
+            case "crossbowman" or "raven_crossbow": return new Look(Missile.Bolt, Steel);
             case "blowpiper": return new Look(Missile.Dart, Acid);
             case "shuriken_thrower": return new Look(Missile.Star, Steel);
             case "goblin_slinger": return new Look(Missile.Pebble, Rock);

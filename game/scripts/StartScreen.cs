@@ -556,8 +556,9 @@ public partial class StartScreen : CanvasLayer
         campaign.ToggleMode = false;
         campaign.AddThemeFontSizeOverride("font_size", 18);
         campaign.CustomMinimumSize = new Vector2(150, 52);
-        campaign.TooltipText = "The Ashmane War: story missions played in order, each with its own objectives and a twist, " +
-                               "from the settlers' landfall on the wild coast to the war with Korrak Ashmane. Each won opens the next.";
+        campaign.TooltipText = "Two campaigns of story missions played in order, each with its own objectives and a twist: The Ashmane War, " +
+                               "the settlers' landfall on the wild coast and their war with Korrak Ashmane; and The Hollow Crown, the Gravebound " +
+                               "rising from the barrows to crown a dead king. Each mission won opens the next.";
         Hud.Frame(campaign, Hud.PlainColour);
         campaign.Pressed += () => CampaignPanel.Toggle(this, _content.Missions, m => StartPressed?.Invoke(MatchSetup.ForMission(m, CurrentSetup().Seed)));
         startRow.AddChild(campaign);

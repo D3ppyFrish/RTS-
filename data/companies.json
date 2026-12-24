@@ -1,0 +1,44 @@
+// The mercenary companies camped out in the wild (see Units/MercenarySystem.cs and "Mercenary companies" in
+// docs/rules.md). A usual match puts some out away from the starts, each one of these (shuffled by the map's seed).
+// Any side that has seen a camp hires the company there for gold, for a while; a rival can buy a hired company away
+// by beating what was paid by half again. Hired, the company forms an army of its own for its employer:
+//   name, captain: the company and who leads it; leader: the captain's unit (a hero: the company breaks if it falls)
+//   troops: its soldiers at full strength (units and how many); lost ones come back one at a time at the camp
+//   fee: gold a contract costs; contract: seconds it runs
+//   plan, stance, formation, fallBack: how its army fights (see "Battle plans" and the army setup in docs/rules.md)
+//   temper: what it does when the contract runs out unpaid: leave (walks home) or raid (turns on its employer)
+//   colour: its banner and its soldiers' cloth; style: how it fights, in a few words
+//   lore: who they are; motto: what the captain says on being hired
+// All numbers are first guesses for playtesting.
+[
+  { "id": "iron_ravens", "name": "the Iron Ravens", "captain": "Captain Orla Vane", "leader": "raven_captain",
+    "troops": { "raven_shield": 4, "raven_crossbow": 4 },
+    "fee": 150, "contract": 240, "plan": "hold_the_line", "stance": "hold", "formation": true, "fallBack": 0, "temper": "leave",
+    "colour": "#2e3140", "style": "crossbows behind a wall of shields",
+    "lore": "\"Forty winters we have held other men's walls. We do not run, we do not loot, and we do not work for free.\"",
+    "motto": "The Ravens hold. Point us at the wall." },
+  { "id": "red_sashes", "name": "the Red Sashes", "captain": "Brannoc Redhand", "leader": "sash_captain",
+    "troops": { "sash_blade": 5, "sash_archer": 3 },
+    "fee": 100, "contract": 180, "plan": "aggressive", "stance": "aggressive", "formation": false, "fallBack": 0, "temper": "raid",
+    "colour": "#b3202a", "style": "fast raiders who hit first and chase the broken",
+    "lore": "\"Pay us and we fight for you. Stop paying, and we come and collect.\"",
+    "motto": "Coin in hand, blood on the grass. Lead on." },
+  { "id": "sandwolves", "name": "the Sandwolf Riders", "captain": "Yusra Dunewind", "leader": "dune_captain",
+    "troops": { "dune_lancer": 3, "dune_outrider": 3 },
+    "fee": 170, "contract": 200, "plan": "cautious", "stance": "aggressive", "formation": false, "fallBack": 40, "temper": "leave",
+    "colour": "#d6a648", "style": "riders who strike, pull back and strike again",
+    "lore": "\"We came up out of the dry country chasing a war that ended before we got there. We stayed for the next one.\"",
+    "motto": "The wind is at our backs. Show us the enemy." },
+  { "id": "grey_cowls", "name": "the Grey Cowls", "captain": "Old Maddock", "leader": "cowl_captain",
+    "troops": { "cowl_longbow": 5, "cowl_spear": 3 },
+    "fee": 120, "contract": 240, "plan": "hold_the_line", "stance": "hold", "formation": true, "fallBack": 30, "temper": "leave",
+    "colour": "#6f7d66", "style": "longbows that shoot from far behind a few spears",
+    "lore": "\"Hunters, poachers, a deserter or two. We shoot what we are paid to shoot and nothing else.\"",
+    "motto": "Give us a hill and a clear field, and nothing will cross it." },
+  { "id": "ashen_oath", "name": "the Ashen Oath", "captain": "Mother Imra", "leader": "oath_captain",
+    "troops": { "oath_knight": 4, "oath_sister": 2 },
+    "fee": 200, "contract": 240, "plan": "hold_the_line", "stance": "aggressive", "formation": true, "fallBack": 0, "temper": "leave",
+    "colour": "#e4e0d6", "style": "armoured knights kept on their feet by their healers",
+    "lore": "\"We swore on the ashes of our order to sell our swords only to the living, and to bury what we break.\"",
+    "motto": "We are sworn. Your quarrel is ours until the coin runs out." }
+]

@@ -876,8 +876,9 @@ void fragment() {
             // few seconds its borrowed skin ripples, a pale shiver that a watchful player can catch.
             if (u.Guise[i] != 0 && pale == 0f && Mathf.PosMod(_time + id * 0.37f, 7f) < 0.25f)
                 pale = 0.35f + 0.3f * Mathf.Sin(Mathf.PosMod(_time + id * 0.37f, 7f) * Mathf.Pi * 4f);
-            // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly.
-            bool asleep = u.Asleep[i] > 0;
+            // Asleep under the Fey's enchanted sleep: it lies on its side where it fell, breathing slowly. A dragon asleep on
+            // its hoard (MonsterSystem.Dragon.cs) is drawn standing over it, its wings folded, as it would be awake.
+            bool asleep = u.Asleep[i] > 0 && defs[u.Def[i]].Dragon == null;
             if (asleep) y += 0.3f + 0.02f * Mathf.Sin(_time * 1.5f + id);
             // Staggered by a dwarf's hammer blow (the Dwarves' Staggering blows): it reels where it stands, swaying side to side.
             else if (u.Staggered[i] > 0) yaw += Mathf.Sin(_time * 14f + id) * 0.3f;
@@ -1396,7 +1397,7 @@ void fragment() {
     /// <summary>The models of riders on their mounts (and centaurs), who go over sideways rather than backwards.</summary>
     private static readonly HashSet<string> MountedModels = new()
     {
-        "rider", "lancer", "outrider", "horselord", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
+        "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "raptor_rider", "giant_rider", "centaur_archer", "centaur_lancer", "pack_pony",
     };
     private static bool Mounted(string model) => MountedModels.Contains(model[(model.LastIndexOf('/') + 1)..]);
 

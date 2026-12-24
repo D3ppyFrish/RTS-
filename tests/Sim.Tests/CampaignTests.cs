@@ -91,7 +91,7 @@ public class CampaignTests
     [Fact]
     public void The_campaign_has_five_missions_in_order_each_with_stages_and_a_story()
     {
-        var missions = ContentDb.Default.Missions;
+        var missions = ContentDb.Default.Missions.Where(m => m.Campaign == "The Ashmane War").ToList();
         Assert.Equal(new[] { "ashes_on_the_shore", "the_long_road", "the_greywater_ford", "the_warlords_due", "firstblood" }, missions.Select(m => m.Id));
         Assert.All(missions, m =>
         {

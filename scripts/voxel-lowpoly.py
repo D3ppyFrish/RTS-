@@ -250,6 +250,7 @@ MODELS = {
     'dusk_warden': {'glow': '4de6f2,d696f0', 'tris': 4500, 'smooth': 0.8},
     'hydra': {'glow': 'ffdb33', 'smooth': 3.2, 'tris': 5000},
     'harpy': {'smooth': 0.7},
+    'dragon': {'glow': 'ffc436,ff701c', 'tris': 5000, 'smooth': 0.9},
     'glider': {'smooth': 0.7},
     'skyreaver': {'glow': 'ff3c1e', 'smooth': 0.7},
     # The Gravebound, sculpted in voxels by scripts/restyle/gravebound.py: soul-fire eyes, gems and crystal, the lantern.

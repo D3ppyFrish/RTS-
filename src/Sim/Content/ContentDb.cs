@@ -28,6 +28,7 @@ public sealed class ContentDb
     private readonly Dictionary<string, RelicDef> _relicsById = new(StringComparer.Ordinal);
     private readonly List<RuinFindDef> _ruinFinds = new();
     private readonly List<BandDef> _bands = new();
+    private readonly List<CompanyDef> _companies = new();
     private readonly List<OmenDef> _omens = new();
     private readonly List<WorldEventDef> _worldEvents = new();
     private readonly List<WaveDef> _waves = new();
@@ -82,6 +83,8 @@ public sealed class ContentDb
     public IReadOnlyList<RuinFindDef> RuinFinds => _ruinFinds;
     /// <summary>The lost bands camped out in the wild, one to a camp (see <see cref="BandDef"/>, <see cref="World.BandSystem"/>).</summary>
     public IReadOnlyList<BandDef> Bands => _bands;
+    /// <summary>The mercenary companies camped out in the wild, for hire (see <see cref="CompanyDef"/>, <see cref="Units.MercenarySystem"/>).</summary>
+    public IReadOnlyList<CompanyDef> Companies => _companies;
     /// <summary>The omens of the waking, in the data's order (see <see cref="OmenDef"/>, <see cref="World.OmenSystem"/>).</summary>
     public IReadOnlyList<OmenDef> Omens => _omens;
     /// <summary>The world events, in the data's order (see <see cref="WorldEventDef"/>, <see cref="World.WorldEventSystem"/>).</summary>
@@ -302,6 +305,12 @@ public sealed class ContentDb
     {
         def.Index = _bands.Count;
         _bands.Add(def);
+    }
+
+    internal void Add(CompanyDef def)
+    {
+        def.Index = _companies.Count;
+        _companies.Add(def);
     }
 
     internal void Add(LeaderDef def)

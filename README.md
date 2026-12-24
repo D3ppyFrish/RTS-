@@ -42,6 +42,7 @@ scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's g
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
 scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
+scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising
 scripts/ui-omens-screenshots.sh       # scripted omens of the waking (--omen=ID): a falling star and its crater of crystal, an eclipse, beasts fleeing the heart
@@ -87,7 +88,7 @@ small boats can cross the land by water while the deep-draft ships go round, gra
 a hill range with stone ridges and a sheer ridge across it with a pass a stone giant guards (`RaiseRidges`, see Monsters and taming in [the rules](docs/rules.md#monsters-and-taming)), lodes of gold ore (`PlaceGold`, see Gold in [Economy](docs/rules.md#economy)) and pools of lava, a swamp with patches of poison bog (see
 [Natural hazards](docs/rules.md#natural-hazards)), a cavern with ore, crystal and a little gold under the hills, and old
 stone ruins (broken stone brick walls and fallen stone to clear for stone, `RegionGenerator.RuinsPer512` for
-each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`), and last the quest givers (`QuestSystem.Place`, 3 for each 512×512 blocks), each with a quest from `data/quests.json`. A bigger map gets more features, not just bigger ones (issue #67,
+each 512×512 blocks), each holding a find from `data/ruins.json` for the first side to search it. A usual match also puts the camps of lost bands out in the open country (`BandSystem.Place`, 2 for each 512×512 blocks), each one band from `data/bands.json` for the first side to talk it round (but the bands marked `"omen": true`, which only an omen of the waking brings, from `data/omens.json`), then the quest givers (`QuestSystem.Place`, 3 for each 512×512 blocks), each with a quest from `data/quests.json`, and last the camps of mercenary companies (`MercenarySystem.Place`, 3 for every two 512×512 blocks), each one company from `data/companies.json`. A bigger map gets more features, not just bigger ones (issue #67,
 `RegionGenerator.FeatureSets`): one more, smaller hill range (with its own cavern, crawler nests and lava) in
 the swamp's half and one more swamp in the hills' half for each further 512×512 blocks of land, so the 768
 map has two of each. `RegionMap.Caverns` and `RegionMap.Ruins` list where they are. Each
@@ -179,7 +180,7 @@ onto it.
 ### Game data
 
 Factions, techs, buildings, units, the combat role table and the city-states are data, in six JSON files under `data/`
-(with relics, ruin finds, lost bands, omens, quests, achievements, the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
+(with relics, ruin finds, lost bands, mercenary companies (`data/companies.json`), omens, quests, achievements, the campaign's story missions (`data/missions.json`) and the computer players' leaders, `data/leaders.json`, in their own files)
 (comments and trailing commas allowed; each file describes its fields at the top). They are built into the simulation core,
 so the game, the tests and the match runner all play with the same content; `--data=DIR` makes the game
 load a folder of edited copies instead. `ContentLoader` checks everything before the game starts and
@@ -784,6 +785,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
   and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
   them in a row.
+  Their hero, the wildwood queen, is the low-poly elf archer made over by `scripts/restyle/wildwood_queen.py` (no Meshy
+  model): mesh and voxel copy grown an eighth bigger, the tunic emerald, the leather dark heartwood, the hair gold, and a
+  crown of antlers budding with leaves round a lit green stone; rigged after with `scripts/rig-lowpoly.py wildwood_queen`.
+  `scripts/ui-wildwood-queen-screenshots.sh` shows the wood springing up round her and a fight in it.
   The Reptilians' worker, sapper, scale guard, blowpiper and marsh shaman are Sawyer's Settlers made lizards by
   `scripts/restyle/reptilians.py` (`lizardify`: teal-green scales, a long toothed snout, amber eyes on the sides of
   the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an

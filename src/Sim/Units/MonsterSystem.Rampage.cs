@@ -66,7 +66,15 @@ public sealed partial class MonsterSystem
     /// biome's lairs), spread as <see cref="PlaceWild()"/> spreads the rest and <see cref="WildGap"/> from the herds too.
     /// Returns the lairs placed.
     /// </summary>
-    public List<Lair> PlaceRoamers()
+    public List<Lair> PlaceRoamers() => PlaceRoamers(dragons: false);
+
+    /// <summary>
+    /// Match setup, last of all: the dragons' lairs (<see cref="UnitDef.Dragon"/>), placed as <see cref="PlaceRoamers()"/>
+    /// places the other roaming bosses but after every other lair, so the rest lie where they did before dragons came in.
+    /// </summary>
+    public List<Lair> PlaceDragons() => PlaceRoamers(dragons: true);
+
+    private List<Lair> PlaceRoamers(bool dragons)
     {
         var placed = new List<Lair>();
         var monsters = _sim.Content.WildMonsters;
@@ -75,7 +83,7 @@ public sealed partial class MonsterSystem
         {
             var monster = monsters[k];
             var def = monster.Lair!;
-            if (def.Rampage == null || WildCount(def.Count, area) == 0) continue;
+            if (def.Rampage == null || (monster.Dragon != null) != dragons || WildCount(def.Count, area) == 0) continue;
             var rng = new DeterministicRandom(_sim.Seed ^ 0x6D7A12C5UL ^ (ulong)(k + 1) * 0x9E3779B97F4A7C15UL);
             for (int n = 0; n < def.Count; n++)
             for (int t = 0; t < WildTries; t++)
@@ -201,6 +209,7 @@ public sealed partial class MonsterSystem
     {
         int lead = U.IndexOf(lair.PackIds[0]);
         int x = U.X[lead].FloorToInt(), z = U.Z[lead].FloorToInt();
+        if (lair.Monster.Dragon != null && lair.Thief < 0 && RichestTown(lair, x, z) is { } hoard) return hoard;
         if (lair.RampagePlayer < 0) return StorageNearest(lair.X, lair.Z, -1);
         for (int k = 1; k <= Simulation.WildPlayer; k++)
         {

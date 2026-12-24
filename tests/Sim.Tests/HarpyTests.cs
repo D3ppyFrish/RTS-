@@ -49,7 +49,7 @@ public class HarpyTests
         Assert.Same(db.Relic("storm_pinion"), lair.PrizeFor(db.Faction("settlers"))!.Relic);
         Assert.Contains(harpy, db.WildMonsters);
         // The only wild flyer; the players' flyers are in FlyerTests.
-        Assert.Equal(new[] { "harpy" }, db.Units.Where(u => u.Flies && u.Role == UnitRole.Monster).Select(u => u.Id));
+        Assert.Equal(new[] { "harpy", "dragon" }, db.Units.Where(u => u.Flies && u.Role == UnitRole.Monster).Select(u => u.Id));
     }
 
     [Fact]

@@ -1158,10 +1158,9 @@ public partial class Main : Node3D
             if (story.Won)
             {
                 bool first = !_hud.Watching && CampaignBook.Record(mission);
-                var missions = _sim.Content.Missions;
                 (title, color) = ("Mission won", MatchEndPanel.VictoryColor);
                 summary = $"{mission.Name}: every objective done." + (mission.Victory.Count > 0 ? $" {story.Speaker(mission.Victory[^1])}: “{mission.Victory[^1].Text}”" : "") +
-                          (mission.Index + 1 < missions.Count ? $"{(first ? " The next mission is open" : " Next")}: {missions[mission.Index + 1].Name}, in the Campaign list." : " The campaign is won.");
+                          (mission.Next is { } next ? $"{(first ? " The next mission is open" : " Next")}: {next.Name}, in the Campaign list." : $" {(mission.Campaign.Length > 0 ? mission.Campaign : "The campaign")} is won.");
             }
             else
             {

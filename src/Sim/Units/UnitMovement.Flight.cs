@@ -69,6 +69,7 @@ public sealed partial class UnitMovement
         var w = _sim.World;
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         int ground = GroundUnder(x, z);
+        if (def.Flight!.Ground > 0 && _sim.Combat.Grounded(i)) return ground; // brought down (CombatSystem.Dragon.cs)
         int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
         if (t >= 0)
         {
@@ -102,6 +103,7 @@ public sealed partial class UnitMovement
     private void SteerFlight(UnitStore u, int i, UnitDef def, ref Fix64 vx, ref Fix64 vz)
     {
         var speed = _sim.Economy.SpeedPerTick(u.Owner[i], def);
+        if (def.Flight!.Ground > 0 && _sim.Combat.Grounded(i)) speed = speed * CombatSystem.GroundedPace / 100; // crawling, brought down
         bool chase = u.Order[i] == UnitOrder.Chase;
         Fix64 dx, dz;
         int t = chase && u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;

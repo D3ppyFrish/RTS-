@@ -130,6 +130,7 @@ public partial class Hud : CanvasLayer
     private Button _denButton = null!;
     private Button _ruinButton = null!;
     private Button _bandButton = null!;
+    private Button _companyButton = null!;
     private Button _questButton = null!;
     private Button _questsButton = null!;
     private int _nextQuest;
@@ -1740,6 +1741,13 @@ public partial class Hud : CanvasLayer
         _bandButton.Visible = false;
         _bandButton.Pressed += () => _control.WelcomeBand();
         abilities.AddChild(_bandButton);
+        _companyButton = MakeToolButton("Hire the company");
+        _companyButton.Name = "company_hire";
+        _companyButton.Icon = UiIcons.Get("company");
+        _companyButton.ToggleMode = false;
+        _companyButton.Visible = false;
+        _companyButton.Pressed += () => _control.HireCompany();
+        abilities.AddChild(_companyButton);
 
         _questButton = MakeToolButton("Hear the quest");
         _questButton.Name = "quest_hear";
@@ -2085,6 +2093,8 @@ public partial class Hud : CanvasLayer
             lines.Add($"Drives the work: your workers within {Number(form.Rally)} blocks gather, build and farm {form.Hasten}% faster");
         if (form.Rally > Fix64.Zero && form.Mire > 0 && (form.Rally != from.Rally || form.Mire != from.Mire))
             lines.Add($"Carries the mire: your brood within {Number(form.Rally)} blocks regenerate {form.Mire}% faster, as if in the water");
+        if (form.Greening is { } green && from.Greening == null)
+            lines.Add($"The wood answers it: while it stands still a tree springs up within {green.Radius} blocks every {green.EveryTicks / Simulation.TicksPerSecond} seconds, until {green.Most} stand there");
         var spells = new List<string>();
         if (form.EarthWall && !from.EarthWall) spells.Add("Earth Wall");
         if (form.IceBridge && !from.IceBridge) spells.Add("Ice Bridge");
@@ -3988,6 +3998,7 @@ public partial class Hud : CanvasLayer
         RefreshDen();
         RefreshRuin();
         RefreshBand();
+        RefreshCompany();
         RefreshQuest();
         RefreshSluice();
         RefreshSalvage();
@@ -4898,6 +4909,36 @@ public partial class Hud : CanvasLayer
                                   ". The first side to take them in gets them. Right click on the camp does the same.";
     }
 
+    private void RefreshCompany()
+    {
+        var co = _control.NearCompany();
+        _companyButton.Visible = co != null;
+        if (co == null) return;
+        int player = PlayerControl.LocalPlayer;
+        var mercs = _sim.Mercs;
+        int price = mercs.PriceFor(player, co);
+        string name = co.Def.Name;
+        bool mine = co.State == Rts.Sim.Units.CompanyState.Hired && co.Holder == player;
+        _companyButton.Disabled = !mercs.CanHire(player, co);
+        _companyButton.Text = co.State switch
+        {
+            _ when mine && price > 0 => $"Pay {name} on   {price} gold ({mercs.SecondsLeft(co)}s left)",
+            _ when mine => $"{Capital(name)}: paid two contracts ahead ({mercs.SecondsLeft(co)}s left)",
+            Rts.Sim.Units.CompanyState.Hired when price > 0 => $"Buy {name} away   {price} gold",
+            Rts.Sim.Units.CompanyState.Broken => $"{Capital(name)} mourn their captain",
+            Rts.Sim.Units.CompanyState.Raiding => $"{Capital(name)} are out raiding",
+            _ when price > 0 => $"Hire {name}   {price} gold",
+            _ => $"{Capital(name)} are on the road",
+        };
+        int seconds = co.Def.ContractTicks / Simulation.TicksPerSecond;
+        _companyButton.TooltipText = $"{Capital(name)}, led by {co.Def.Captain}: {co.Def.Style}. {co.Def.Lore}\n" +
+            $"A contract is {co.Def.Fee} gold for {seconds} s. Hired, the captain and {co.AtCamp + co.Out.Count} soldiers come out " +
+            "as your own army, set to defend your towns (under your general if you have one); they need no houses. " +
+            "Pay them on before the contract runs out, or they " + (co.Def.Temper == Rts.Sim.Content.CompanyTemper.Raid ? "turn on you and raid your town" : "walk home") +
+            ". A rival who has seen the camp can buy them away for half again what you paid. If the captain falls, the company breaks. " +
+            "Right click on the camp hires them too.";
+    }
+
     private void RefreshDen()
     {
         int player = PlayerControl.LocalPlayer;
@@ -5519,7 +5560,11 @@ public partial class Hud : CanvasLayer
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
-                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
+                    ? $" (brought down, {(_sim.Combat.GroundedLeft(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: strike now)"
+                    : boss.Monster.Dragon != null && boss.Sleeping ? " (asleep on its hoard)"
+                    : (boss.Monster.Dragon != null && _sim.Combat.GroundingPercent(i) > 0 ? $" ({_sim.Combat.GroundingPercent(i)}% of the way to being brought down)" : "")
+                    + boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
                 {
                     Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
                     Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
@@ -5532,6 +5577,7 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.Chilled(i)) heals += " (sluggish in the cold)"; // the cold-blooded at night and in the hills
             else if (_sim.Combat.KeptWarm(i)) heals += " (warmed by basking stones)";
             if (!_sim.Combat.InWater(i) && _sim.Combat.MireOf(i) > 0 && !_sim.Combat.Chilled(i)) heals += " (in the swamp king's mire)"; // healing as if in the water
+            if (_sim.Combat.Greening(i)) heals += " (the wood answers her: trees spring up round her)"; // the Elves' Wildwood queen standing still
             if (u.Staggered[i] > 0) heals += " (staggered by a hammer blow)"; // the Dwarves' Staggering blows
             if (u.Frozen[i] > 0) heals += " (frozen fast in the ice: a heavy blow shatters it)"; // elemental combos (CombatSystem.Elements.cs)
             if (u.Owner[i] == PlayerControl.LocalPlayer && _sim.Combat.IsBraced(i)) heals += " (braced)"; // the Dwarves' Braced crossbows

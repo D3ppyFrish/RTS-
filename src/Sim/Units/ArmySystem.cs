@@ -1200,11 +1200,40 @@ public sealed partial class ArmySystem
             }
             if (!(left && !lair.Cleared) && standing == null) continue;
             if (!kept && !seen && !vault && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            if (!kept && def.Rampage != null && lair.Monster.Dragon != null && !CanBringDown(a, lair)) continue; // knows when not to try
             long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
         return best == null ? null : (best, beast, totem);
+    }
+
+    /// <summary>The fewest ranged soldiers and engines an army clearing the lairs takes on a dragon with.</summary>
+    public const int DragonShooters = 16;
+
+    /// <summary>
+    /// True if the army could bring a dragon down and kill it: at least <see cref="DragonShooters"/> of its soldiers not off
+    /// healing shoot (ranged soldiers and siege engines), and their hit points together times their damage a second
+    /// together is more than the dragon's weight (see <see cref="Power"/>). Up in the air only shots reach it, so an army of blades alone leaves it be however big it is.
+    /// </summary>
+    public bool CanBringDown(Army a, Lair lair)
+    {
+        var u = U;
+        int shooters = 0;
+        long hp = 0, dps = 0, theirs = 0;
+        foreach (var m in a.Roll)
+        {
+            if (m.Healing || u.IndexOf(m.Id) is not (var i and >= 0)) continue;
+            var def = _sim.Content.Units[u.Def[i]];
+            if (!def.IsRanged && def.Role != UnitRole.Siege) continue;
+            shooters++;
+            hp += u.Hp[i];
+            dps += (long)def.Damage * Simulation.TicksPerSecond / System.Math.Max(1, def.AttackTicks);
+        }
+        foreach (int id in lair.Pack)
+            if (u.IndexOf(id) is var j and >= 0) theirs += Power(j);
+        // Many shooting at once: their hit points together times their damage a second together (a crowd outlasts it).
+        return shooters >= DragonShooters && hp * dps > theirs;
     }
 
     /// <summary>The ancient site the army taking the sites goes after at this step (set by <see cref="StepArmy"/>).</summary>

@@ -42,7 +42,7 @@ run "$OUT/ui-campaign-menu.log" --menu --seed=1234
 mapfile -t UI < <(grep '^UI ' "$OUT/ui-campaign-menu.log")
 [ "${#UI[@]}" -eq 2 ] || fail "expected 2 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" campaign_open)" -eq 1 ] || fail "the Campaign button did not open the list: ${UI[0]}"
-[ "$(field "${UI[0]}" campaign)" = "open,locked,locked,locked,locked" ] || fail "only the first mission should be open: ${UI[0]}"
+[ "$(field "${UI[0]}" campaign)" = "open,locked,locked,locked,locked,open,locked,locked,locked,locked" ] || fail "only each campaign's first mission should be open: ${UI[0]}"
 line="${UI[1]}"
 [ "$(field "$line" screen)" = match ] && [ "$(field "$line" mission)" = ashes_on_the_shore ] || fail "Play did not start the first mission: $line"
 [ "$(field "$line" mission_stage)" -eq 0 ] && [ "$(field "$line" mission_lines)" -ge 2 ] || fail "the panel does not show the first objective's story: $line"

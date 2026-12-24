@@ -143,6 +143,12 @@ public static partial class UnitModels
     private static readonly Color HydraFin = new(0.62f, 0.5f, 0.18f);
     private static readonly Color HydraMouth = new(0.55f, 0.16f, 0.14f);
     private static readonly Color HydraEye = new(1f, 0.86f, 0.2f);
+    private static readonly Color DragonScale = new(0.6f, 0.15f, 0.12f);
+    private static readonly Color DragonDark = new(0.38f, 0.09f, 0.08f);
+    private static readonly Color DragonBelly = new(0.81f, 0.6f, 0.29f);
+    private static readonly Color DragonHide = new(0.46f, 0.13f, 0.13f);
+    private static readonly Color DragonEye = new(1f, 0.77f, 0.21f);
+    private static readonly Color DragonFire = new(1f, 0.44f, 0.11f);
     private static readonly Color Bark = new(0.37f, 0.26f, 0.16f);
     private static readonly Color BarkDark = new(0.24f, 0.16f, 0.1f);
     private static readonly Color TreantEye = new(0.85f, 1f, 0.45f);
@@ -747,6 +753,22 @@ public static partial class UnitModels
 
     private static Builder? Make(string model) => model switch
     {
+        // The mercenary companies' soldiers: in the voxel look, the Settlers they are repainted from (see scripts/restyle/companies.py).
+        "raven_captain" => Make("marshal"),
+        "raven_shield" => Make("knight"),
+        "raven_crossbow" => Make("crossbowman"),
+        "sash_captain" => Make("wolfheart"),
+        "sash_blade" => Make("pathfinder"),
+        "sash_archer" => Make("ranger"),
+        "dune_captain" => Make("horselord"),
+        "dune_lancer" => Make("lancer"),
+        "dune_outrider" => Make("outrider"),
+        "cowl_captain" => Make("bowmaster"),
+        "cowl_longbow" => Make("longbowman"),
+        "cowl_spear" => Make("spearman"),
+        "oath_captain" => Make("battle_priest"),
+        "oath_knight" => Make("knight"),
+        "oath_sister" => Make("healer"),
         "worker" => new Builder().Humanoid()
             .Box(3, 3, 0, 3, 11, 0, Wood).Box(2, 11, -1, 4, 11, 1, Steel),               // pickaxe
         "spearman" => new Builder().Humanoid().Cape(bottom: 3)
@@ -779,6 +801,14 @@ public static partial class UnitModels
             .Box(-2, 13, -3, 1, 14, 1, ElfGreenDark).Box(-1, 15, -2, 0, 15, -1, ElfGreenDark)                  // pointed hood
             .Bow(1, 16, x: -4, wood: Yew)
             .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Cloth),                                 // quiver and fletchings
+        // The wildwood queen (a hero): an elf archer's longbow of heartwood, a green cape, and a crown of antlers budding with
+        // leaves round a glowing green stone.
+        "wildwood_queen" => new Builder().Elf().Cape(bottom: 2)
+            .Box(-2, 14, -2, 1, 14, 1, Gold).Box(-1, 14, 2, 0, 14, 2, Lamp)                                      // circlet, green stone
+            .Box(-3, 15, 0, -3, 17, 0, Antler).Box(-4, 17, 0, -4, 18, 0, Antler).Box(2, 15, 0, 2, 17, 0, Antler).Box(3, 17, 0, 3, 18, 0, Antler) // antlers
+            .Box(-5, 18, 0, -5, 18, 0, Leaf).Box(4, 18, 0, 4, 18, 0, Leaf)                                       // budding leaves
+            .Bow(1, 16, x: -4, wood: Bark)
+            .Box(0, 6, -2, 1, 12, -2, Leather).Box(0, 13, -2, 1, 13, -2, Gold),                                  // quiver, golden fletchings
         // A druid: a long robe, a crown of leaves, and a crooked staff with green growing from its head.
         "druid" => new Builder().Elf(legs: false).Box(-2, 0, -1, 1, 4, 0, TeamDark).Box(-2, 0, 1, 1, 1, 1, TeamDark)
             .Box(-2, 9, 1, 1, 9, 1, ElfGreenDark)                                                             // mantle
@@ -1509,6 +1539,27 @@ public static partial class UnitModels
         // green with a pale gold belly, a ridge of gold fins down its back to a long tapering tail, and three long necks
         // rising off its shoulders, the middle one tallest and the other two fanning out, each with a wedge of a head,
         // gaping red jaws, white fangs and glowing yellow eyes. A band round the middle neck once it is someone's.
+        // The dragon: a wyvern standing on two great hind legs, blood-red scales, a plated gold belly, a long tail behind, a
+        // horned head held high, its forelimbs its wings: dark red hide hanging behind each arm to the ground. Amber eyes
+        // and the fire in its throat. (Close up it is the sculpted scripts/restyle/dragon.py.)
+        "dragon" => new Builder()
+            .Box(-7, 0, 0, -4, 1, 4, Dark).Box(3, 0, 0, 6, 1, 4, Dark)                         // talons
+            .Box(-6, 2, -1, -4, 8, 1, DragonScale).Box(3, 2, -1, 5, 8, 1, DragonScale)         // shanks
+            .Box(-7, 9, -3, 6, 14, 3, DragonScale)                                             // thighs and hips
+            .Box(-3, 8, -8, 2, 12, -4, DragonScale).Box(-2, 4, -14, 1, 8, -9, DragonScale)     // the tail, sweeping down
+            .Box(-1, 1, -20, 1, 3, -15, DragonDark).Box(-1, 0, -24, 0, 1, -21, Bone)
+            .Box(-6, 15, -3, 5, 24, 3, DragonScale).Box(-4, 14, 3, 3, 22, 4, DragonBelly)       // chest, gold belly plates
+            .Box(-5, 18, -4, 4, 24, -4, DragonDark).Box(-1, 25, -5, 0, 26, -4, Bone)            // dark back, a spine
+            .Box(-3, 25, -1, 2, 29, 3, DragonScale).Box(-1, 26, 4, 0, 28, 4, DragonFire)        // neck, the fire in it
+            .Box(-3, 30, -1, 2, 33, 4, DragonScale).Box(-2, 30, 5, 1, 32, 9, DragonScale)       // skull, long snout
+            .Box(-2, 29, 4, 1, 29, 8, DragonBelly)                                             // jaw
+            .Box(-3, 32, 4, -3, 32, 4, DragonEye).Box(2, 32, 4, 2, 32, 4, DragonEye)           // eyes
+            .Box(-4, 34, -3, -3, 36, 0, Bone).Box(2, 34, -3, 3, 36, 0, Bone)                   // horns sweeping back
+            .Box(-4, 37, -5, -4, 38, -3, Bone).Box(3, 37, -5, 3, 38, -3, Bone)
+            .Box(-8, 13, -1, -7, 23, 1, DragonScale).Box(6, 13, -1, 7, 23, 1, DragonScale)     // arms
+            .Box(-9, 2, -12, -9, 23, -2, DragonHide).Box(8, 2, -12, 8, 23, -2, DragonHide)     // the wings behind them
+            .Box(-9, 23, -2, -9, 23, 0, Bone).Box(8, 23, -2, 8, 23, 0, Bone)
+            .Box(-9, 2, -12, -9, 4, -6, DragonDark).Box(8, 2, -12, 8, 4, -6, DragonDark),
         "hydra" => new Builder()
             .Box(-10, 0, 3, -6, 6, 7, HydraDark).Box(5, 0, 3, 9, 6, 7, HydraDark)              // front legs
             .Box(-10, 0, -9, -6, 6, -5, HydraDark).Box(5, 0, -9, 9, 6, -5, HydraDark)          // hind legs
