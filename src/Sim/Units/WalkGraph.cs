@@ -68,6 +68,30 @@ public sealed class WalkGraph
     /// <summary>Bumped every time a column gains or loses its last road (see <see cref="RoadColumn"/>).</summary>
     public int RoadVersion { get; private set; }
 
+    // The column each bump of RoadVersion was for, from version _roadChangesFrom on (see RoadChangesSince).
+    private readonly List<int> _roadChanges = new();
+    private int _roadChangesFrom;
+
+    /// <summary>
+    /// The columns that gained or lost their last road since <paramref name="version"/> of <see cref="RoadVersion"/>, in
+    /// the order they did (a column may be in it more than once); false if they are no longer kept.
+    /// </summary>
+    public bool RoadChangesSince(int version, List<int> into)
+    {
+        into.Clear();
+        if (version < _roadChangesFrom || version > RoadVersion) return false;
+        for (int k = version - _roadChangesFrom; k < _roadChanges.Count; k++) into.Add(_roadChanges[k]);
+        return true;
+    }
+
+    /// <summary>Forgets the road changes before <paramref name="version"/> (nothing asks for them any more).</summary>
+    public void DropRoadChanges(int version)
+    {
+        int n = Math.Clamp(version - _roadChangesFrom, 0, _roadChanges.Count);
+        _roadChanges.RemoveRange(0, n);
+        _roadChangesFrom += n;
+    }
+
     /// <summary>True if a unit stands on a road at some level of the column.</summary>
     public bool RoadColumn(int column)
     {
@@ -382,7 +406,11 @@ public sealed class WalkGraph
             _base[first + s] = Plain;
             _edges[first + s] = 0;
         }
-        if (hadRoad != hasRoad) RoadVersion++;
+        if (hadRoad != hasRoad)
+        {
+            _roadChanges.Add(column);
+            RoadVersion++;
+        }
     }
 
     /// <summary>Rebuilds <see cref="_into"/> for the nodes of column (x, z) from its neighbours' edges.</summary>

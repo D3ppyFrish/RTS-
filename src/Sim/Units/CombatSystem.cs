@@ -134,6 +134,9 @@ public sealed partial class CombatSystem
     private readonly int _cellsX, _cellsZ;
     private int _players = 1;
     private int[] _head = Array.Empty<int>();
+    // The cells of _head that BuildGrid filled, to empty them again next time; the grid's size then.
+    private int[] _usedCells = Array.Empty<int>();
+    private int _usedCount, _gridSize = -1;
     private int[] _next = Array.Empty<int>();
     // This tick's damage to each unit (by index), the nearest unit (id) to hit it and how far off that was
     // (squared), and the change to its morale from this tick's deaths. They all land together.
@@ -2225,8 +2228,17 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++) players = Math.Max(players, u.Owner[i] + 1);
         _players = players;
         int size = _cellsX * _cellsZ * players;
-        if (_head.Length < size) _head = new int[size];
-        Array.Fill(_head, -1, 0, size);
+        // Only the cells filled last time are emptied again (on the vast map the grid is over a megabyte, emptied
+        // twice a tick); the whole grid only when its layout changes with the number of players.
+        if (size != _gridSize)
+        {
+            if (_head.Length < size) _head = new int[size];
+            Array.Fill(_head, -1, 0, size);
+            _gridSize = size;
+        }
+        else for (int k = 0; k < _usedCount; k++) _head[_usedCells[k]] = -1;
+        _usedCount = 0;
+        if (_usedCells.Length < u.Count) _usedCells = new int[u.Capacity];
         if (_next.Length < u.Capacity) _next = new int[u.Capacity];
         for (int i = u.Count - 1; i >= 0; i--)
         {
@@ -2235,6 +2247,7 @@ public sealed partial class CombatSystem
             int cx = Math.Clamp(u.X[i].FloorToInt() / CellSize, 0, _cellsX - 1);
             int cz = Math.Clamp(u.Z[i].FloorToInt() / CellSize, 0, _cellsZ - 1);
             int c = (cz * _cellsX + cx) * players + u.Owner[i];
+            if (_head[c] < 0) _usedCells[_usedCount++] = c;
             _next[i] = _head[c];
             _head[c] = i;
         }

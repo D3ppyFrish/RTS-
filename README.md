@@ -292,6 +292,12 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
 ```
 
+On the vast map the whole-map searches were the stutters: so the ways over the water (`Ways`, from
+`BoatSystem.WaysTo`) are worked out only as far as something reads them, over the water as it was when they were
+asked for, and the path searches' distances to the nearest road (`PathService.RoadDistance`) are brought up to date
+only round the roads laid or taken up. Both give the same numbers as the whole-map search (`WaysTests`,
+`RoadDistanceTests`), so matches play out the same.
+
 `--conquest` plays a whole conquest headless (`tools/MatchRunner/ConquestPlay.cs`), a computer player standing in for
 the conqueror in every battle as the game sets it up: `--faction` (default settlers), `--level` (the stand-in's, default
 normal), `--difficulty` (squire, captain or warlord), `--seed` (the run's), `--route=short` to march on the last region
