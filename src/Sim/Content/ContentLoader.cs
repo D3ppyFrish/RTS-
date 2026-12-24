@@ -673,7 +673,7 @@ public static class ContentLoader
                         mo.Error("should be an object: { \"id\": \"slam\", \"name\": \"Ground slam\", ... }");
                         continue;
                     }
-                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down");
+                    mo.Keys("id", "name", "at", "range", "radius", "windup", "damage", "attack", "every", "first", "exposed", "wounded", "down", "burns");
                     var at = mo.Str("at", false) switch
                     {
                         null or "foe" => BossAim.Foe,
@@ -696,6 +696,7 @@ public static class ContentLoader
                         ExposedTicks = mo.Int("exposed", 0, 100, 0) * Tps / 10,
                         Wounded = mo.Bool("wounded"),
                         DownTicks = mo.Int("down", 0, 50, 0) * Tps / 10,
+                        Burns = mo.Int("burns", 0, 1000, 0),
                     };
                     if (at != BossAim.Self && move.Range <= Fix64.Zero) mo.Error("a move that lands on a foe (\"foe\" or \"far\") needs a \"range\"");
                     moves.Add(move);
@@ -763,12 +764,41 @@ public static class ContentLoader
                 o.Error("should be an object: { \"height\": 6, \"low\": 15, \"snatch\": true }");
                 return null;
             }
-            o.Keys("height", "low", "snatch");
-            return new FlightDef
+            o.Keys("height", "low", "snatch", "ground", "grounded");
+            int ground = o.Int("ground", 0, 200, 0);
+            var flight = new FlightDef
             {
                 Height = o.Int("height", 3, 16, 6),
                 LowTicks = o.Int("low", 0, 100, 15) * Tps / 10,
                 Snatch = o.Bool("snatch"),
+                Ground = ground,
+                GroundedTicks = o.Int("grounded", 1, 60, 8) * Tps,
+            };
+            return flight;
+        }
+
+        /// <summary>A dragon's ways, from <c>"dragon": { "hoard": 1500, "steal": 25, "reach": 7, "wake": 8, "warn": 60, "scorch": 30 }</c>.</summary>
+        private DragonDef? Dragon(Obj owner)
+        {
+            if (!owner.E.TryGetProperty("dragon", out var e)) return null;
+            var o = new Obj(_errors, owner.File, "dragon", $"{owner.Where}, dragon", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"hoard\": 1500, \"steal\": 25, \"reach\": 7, \"wake\": 8, \"warn\": 60, \"scorch\": 30 }");
+                return null;
+            }
+            o.Keys("hoard", "steal", "reach", "wake", "warn", "scorch");
+            if (!owner.E.TryGetProperty("flies", out _) || !owner.E.TryGetProperty("lair", out var le) || le.ValueKind != JsonValueKind.Object
+                || !le.TryGetProperty("rampage", out _))
+                o.Error("a dragon \"flies\" and keeps a \"lair\" that \"rampage\"s: it sleeps on its hoard between rampages");
+            return new DragonDef
+            {
+                Hoard = o.Int("hoard", 0, 100000, 1500),
+                Steal = o.Int("steal", 0, 1000, 25),
+                Reach = o.Int("reach", 2, 32, 7),
+                WakeTicks = o.Int("wake", 1, 600, 8) * Tps,
+                WarnTicks = o.Int("warn", 0, 600, 60) * Tps,
+                Scorch = o.Int("scorch", 0, 100, 30),
             };
         }
 
@@ -1568,7 +1598,7 @@ public static class ContentLoader
             o.Keys("id", "name", "description", "role", "speed", "hp", "model", "cost", "trainTime", "trainedAt", "requires",
                 "faction", "damage", "attackTime", "range", "sight", "splash", "weakTo", "heal", "healTime", "healRange",
                 "regen", "work", "evolvesFrom", "lair", "ride", "hiredFrom", "fromDen", "attack", "body", "armor", "shield",
-                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss");
+                "bleeds", "tracksBlood", "blast", "earthWall", "iceBridge", "chasm", "growForest", "start", "hero", "rally", "steady", "inspire", "volley", "spur", "undermine", "quicken", "hasten", "mire", "greening", "awakening", "brood", "bounty", "nightRegen", "rooted", "fallsAsTree", "game", "minRange", "lobs", "machine", "carry", "runs", "ram", "gates", "cover", "seats", "catch", "fishTime", "crater", "ignites", "lightning", "sails", "deep", "batch", "burst", "drums", "pen", "darkSight", "hearing", "caveWise", "web", "hobble", "bewitch", "gore", "poison", "fear", "flood", "amphibious", "coldBlooded", "camouflage", "shadowborn", "assassin", "mana", "honour", "keg", "siegeTower", "undead", "flies", "boss", "dragon");
             if (id == null) return;
             if (_db.TryGetUnit(id, out _))
             {
@@ -1671,6 +1701,7 @@ public static class ContentLoader
                 Bewitch = Bewitch(o),
                 Gore = Gore(o),
                 Flight = Flight(o),
+                Dragon = Dragon(o),
                 Boss = Boss(o, o.Enum("attack", AttackKind.Slash, required: false)),
                 Keg = Keg(o),
                 Poison = Poison(o),
@@ -2256,7 +2287,7 @@ public static class ContentLoader
         {
             var id = o.Id();
             o.Keys("id", "name", "description", "faction", "rival", "rivalLevel", "rivalLeader", "fog", "dayNight", "landfall", "awakening",
-                "units", "hero", "heroName", "keepHero", "warband", "goods", "stages", "victory");
+                "units", "hero", "heroName", "keepHero", "warband", "goods", "stages", "victory", "campaign", "campaignStory", "techs", "event");
             if (id == null) return;
             if (_db.Mission(id) != null)
             {
@@ -2300,7 +2331,38 @@ public static class ContentLoader
                 Goods = o.Cost("goods"),
                 Stages = stages,
                 Victory = Lines(o, "victory"),
+                Campaign = o.Str("campaign", false) ?? "",
+                CampaignStory = o.Str("campaignStory", false) ?? "",
+                EventAt = EventAt(o),
             };
+            // The mission before it in its campaign (missions of one campaign are played in the order written).
+            for (int k = _db.Missions.Count - 1; k >= 0; k--)
+                if (_db.Missions[k].Campaign == def.Campaign)
+                {
+                    def.Previous = _db.Missions[k];
+                    def.Part = def.Previous.Part + 1;
+                    def.Previous.Next = def;
+                    break;
+                }
+            if (o.E.TryGetProperty("event", out var ev) && ev.ValueKind == JsonValueKind.Object && ev.TryGetProperty("id", out var eid) && eid.ValueKind == JsonValueKind.String)
+            {
+                string evId = eid.GetString()!;
+                def.Event = System.Linq.Enumerable.FirstOrDefault(_db.WorldEvents, w => w.Id == evId);
+                if (def.Event == null) o.Error($"\"event\" is \"{evId}\", which is not in events.json");
+            }
+            else if (o.Has("event")) o.Error("\"event\" should be { \"id\": a world event, \"at\": seconds in }");
+            if (o.E.TryGetProperty("techs", out var tv))
+            {
+                var techs = new List<TechDef>();
+                if (tv.ValueKind != JsonValueKind.Array) o.Error("\"techs\" should list tech ids: [ \"smelting\", ... ]");
+                else
+                    foreach (var t in tv.EnumerateArray())
+                    {
+                        if (t.ValueKind == JsonValueKind.String && System.Linq.Enumerable.FirstOrDefault(_db.Techs, x => x.Id == t.GetString()) is { } td) techs.Add(td);
+                        else o.Error($"\"techs\" names {t}, which is not in techs.json");
+                    }
+                def.Techs = techs;
+            }
             var faction = o.Str("faction", true);
             if (faction != null)
             {
@@ -2324,6 +2386,7 @@ public static class ContentLoader
                 if (stage.Goal == MissionGoal.Conquer && def.Rival == null) o.Error("a \"conquer\" stage needs a \"rival\" to conquer");
             if (keep || stages.Exists(s => s.Goal == MissionGoal.Reach))
                 if (heroId == null) o.Error("a \"reach\" stage needs a \"hero\" to bring there");
+            if (stages.Exists(s => s.Goal == MissionGoal.Relic) && heroId == null) o.Error("a \"relic\" stage needs a \"hero\" to bear it");
             _db.Add(def);
             var given = UnitCounts(o, "units", 50);
             _resolve.Add(() =>
@@ -2356,6 +2419,12 @@ public static class ContentLoader
             });
         }
 
+        private static int EventAt(Obj o)
+        {
+            if (!o.E.TryGetProperty("event", out var ev) || ev.ValueKind != JsonValueKind.Object) return 0;
+            return ev.TryGetProperty("at", out var at) && at.TryGetInt32Safe(out int n) && n >= 0 && n <= MaxSeconds ? n : 0;
+        }
+
         private static int Bearing(Obj o, string key, bool home)
         {
             var text = o.Str(key, false);
@@ -2368,7 +2437,7 @@ public static class ContentLoader
 
         private MissionStageDef? ReadStage(Obj o, List<(MissionForceDef, List<(string, int)>, Obj)> units)
         {
-            o.Keys("goal", "text", "building", "count", "seconds", "bearing", "distance", "radius", "place", "limit", "reward", "lines", "forces");
+            o.Keys("goal", "text", "building", "unit", "relic", "count", "seconds", "bearing", "distance", "radius", "place", "limit", "reward", "lines", "forces");
             var goal = o.Enum("goal", MissionGoal.Build, required: true);
             var text = o.Str("text", true);
             if (text == null) return null;
@@ -2388,11 +2457,12 @@ public static class ContentLoader
                             continue;
                         }
                         var f = new Obj(_errors, o.File, "force", $"{o.Where} force {n}", e);
-                        f.Keys("units", "bearing", "distance", "along", "delay", "trigger", "target", "text");
+                        f.Keys("units", "bearing", "distance", "along", "delay", "trigger", "target", "text", "lines");
                         int bearing = Bearing(f, "bearing", false);
                         if (bearing < 0 && !f.Has("along")) f.Error("needs a \"bearing\" to come from, or \"along\": how far along the way to the stage's place it waits");
                         if (bearing >= 0 && f.Has("along")) f.Error("has both \"bearing\" and \"along\": it comes from one place");
-                        if (f.Has("along") && goal != MissionGoal.Reach) f.Error("\"along\" is for a \"reach\" stage, on the way to its place");
+                        if (f.Has("along") && goal is not (MissionGoal.Reach or MissionGoal.Relic or MissionGoal.Vault))
+                            f.Error("\"along\" is for a stage with a place (\"reach\", \"relic\" or \"vault\"), on the way to it");
                         var force = new MissionForceDef
                         {
                             Bearing = bearing,
@@ -2402,6 +2472,7 @@ public static class ContentLoader
                             Trigger = f.Int("trigger", 0, 64, 0),
                             Target = f.Enum("target", MissionTarget.Hall, required: false),
                             Text = f.Str("text", false) ?? "",
+                            Lines = Lines(f, "lines"),
                         };
                         var list = UnitCounts(f, "units", 60);
                         if (list.Count == 0) f.Error("needs \"units\": the monsters in it and how many of each, such as { \"bandit\": 6 }");
@@ -2411,15 +2482,17 @@ public static class ContentLoader
                 }
             }
             if (goal == MissionGoal.Defeat && forces.Count == 0) o.Error("a \"defeat\" stage needs \"forces\" to defeat");
-            int bearingAt = goal == MissionGoal.Reach ? Bearing(o, "bearing", true) : -1;
+            bool placed = goal == MissionGoal.Reach || goal == MissionGoal.Relic && o.Has("bearing");
+            int bearingAt = placed ? Bearing(o, "bearing", true) : -1;
             var stage = new MissionStageDef
             {
                 Goal = goal,
                 Text = text,
-                Count = goal is MissionGoal.Build or MissionGoal.Army ? o.Int("count", 1, 200, 1) : 0,
+                Count = goal is MissionGoal.Build or MissionGoal.Army or MissionGoal.Cities ? o.Int("count", 1, 200, 1)
+                    : goal == MissionGoal.Souls ? o.Int("count", 1, 5000, 50, required: true) : 0,
                 Seconds = goal == MissionGoal.Hold ? o.Int("seconds", 10, MaxSeconds, 60, required: true) : 0,
                 Bearing = bearingAt,
-                Distance = goal == MissionGoal.Reach && bearingAt >= 0 ? o.Int("distance", 10, 400, 60, required: true) : 0,
+                Distance = placed && bearingAt >= 0 ? o.Int("distance", 10, 400, 60, required: true) : 0,
                 Radius = o.Int("radius", 2, 20, 6),
                 Place = o.Str("place", false) ?? "",
                 Limit = o.Int("limit", 0, MaxSeconds, 0),
@@ -2437,6 +2510,25 @@ public static class ContentLoader
                 }
             }
             else if (o.Has("building")) o.Error("\"building\" is only for a \"build\" stage");
+            if (o.Str("unit", false) is { } unitId)
+            {
+                if (goal != MissionGoal.Army) o.Error("\"unit\" is only for an \"army\" stage");
+                else _resolve.Add(() =>
+                {
+                    if (_db.TryGetUnit(unitId, out var u) && u.Role is not (UnitRole.Monster or UnitRole.Boat)) stage.Unit = u;
+                    else o.Error($"\"unit\" is \"{unitId}\", which is not a unit of the player's");
+                });
+            }
+            if (goal == MissionGoal.Relic)
+            {
+                var r = o.Str("relic", true);
+                if (r != null)
+                {
+                    if (_db.TryGetRelic(r, out var rd)) stage.Relic = rd;
+                    else o.Error($"\"relic\" is \"{r}\", which is not in relics.json");
+                }
+            }
+            else if (o.Has("relic")) o.Error("\"relic\" is only for a \"relic\" stage");
             return stage;
         }
 
@@ -2472,8 +2564,16 @@ public static class ContentLoader
                 if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("by", out var by) && by.ValueKind == JsonValueKind.String
                     && e.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() is { Length: > 0 and <= 300 } text
                     && by.GetString() is { Length: > 0 and <= 60 } who)
-                    lines.Add(new MissionLine(who, text));
-                else o.Error($"\"{key}\": each line is {{ \"by\": \"who says it\", \"text\": \"what they say, at most 300 characters\" }}");
+                {
+                    int at = 0;
+                    if (e.TryGetProperty("at", out var av) && (!av.TryGetInt32Safe(out at) || at < 0 || at > MaxSeconds))
+                    {
+                        o.Error($"\"{key}\": a line's \"at\" is the seconds into the stage it is said, from 0 to {MaxSeconds}");
+                        at = 0;
+                    }
+                    lines.Add(new MissionLine(who, text, at));
+                }
+                else o.Error($"\"{key}\": each line is {{ \"by\": \"who says it\", \"text\": \"what they say, at most 300 characters\" (, \"at\": seconds in) }}");
             }
             return lines;
         }

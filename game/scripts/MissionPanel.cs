@@ -22,6 +22,9 @@ public partial class MissionPanel : CanvasLayer
     private PlayerControl _control = null!;
     private bool _folded;
     private int _shownStage = -2;
+    private int _shownLines = -1;
+    /// <summary>Story lines shown at most: the latest said.</summary>
+    private const int MostLines = 4;
     private string _shownObjective = "";
     private double _since;
 
@@ -96,7 +99,7 @@ public partial class MissionPanel : CanvasLayer
         _look = Hud.MakeButton("Look");
         _look.Name = "mission_look";
         _look.ToggleMode = false;
-        _look.TooltipText = "Look at where the objective is: the place to reach, the warlord or his camp, or the enemies out now.";
+        _look.TooltipText = "Look at where the objective is: the place to reach, the vault, the town to take, the warlord or his camp, or the enemies out now.";
         Hud.Frame(_look, Hud.PlainColour);
         _look.Pressed += Look;
         row.AddChild(_look);
@@ -114,6 +117,12 @@ public partial class MissionPanel : CanvasLayer
     private void Look()
     {
         if (_sim.Campaign.Mark() is not { } m) return;
+        // A vault deep under the land: looked at with the height slice cut over it.
+        if (_sim.Campaign.Vault != null && _sim.Campaign.PlaceY >= 0)
+        {
+            _control.FocusAt(m.X, _sim.Campaign.PlaceY, m.Z);
+            return;
+        }
         _control.LookAt(m.X, System.Math.Max(0, _sim.World.SurfaceHeight(m.X, m.Z)), m.Z);
     }
 
@@ -169,16 +178,19 @@ public partial class MissionPanel : CanvasLayer
             _objective.Text = objective;
         }
         _look.Visible = !c.Over && c.Mark() != null;
-        if (!force && stage == _shownStage) return;
+        var lines = c.Story();
+        if (!force && stage == _shownStage && lines.Count == _shownLines) return;
         _shownStage = stage;
+        _shownLines = lines.Count;
         var done = new List<string>();
         for (int k = 0; k < stage && k < def.Stages.Count; k++) done.Add("✓ " + def.Stages[k].Text);
         _done.Text = string.Join("\n", done);
         _done.Visible = done.Count > 0;
         foreach (var child in _story.GetChildren()) child.QueueFree();
-        var lines = c.Won ? def.Victory : stage < def.Stages.Count ? def.Stages[stage].Lines : new List<MissionLine>();
-        foreach (var line in lines)
+        // The last few said, the newest at the bottom: a long stage's earlier lines give way.
+        for (int k = System.Math.Max(0, lines.Count - MostLines); k < lines.Count; k++)
         {
+            var line = lines[k];
             var box = new VBoxContainer();
             box.AddThemeConstantOverride("separation", 0);
             var who = Hud.MakeLabel(c.Speaker(line), 13);

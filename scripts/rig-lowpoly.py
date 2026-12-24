@@ -131,7 +131,7 @@ LEG_L, LEG_R, TORSO, HEAD, ARM_L, ARM_R = 1, 2, 3, 4, 5, 6
 # higher for each step back, so the hump of the back stays with the body), headw half the head's width where it is wider
 # than the shoulders (a ruff, ears). wings: sheets behind the arms are wings the arms carry (the glider's canvas, the
 # skyreaver's hide), not a cloak of the back's, however far behind the back they reach.
-HINTS = {'glider': {'wings': True, 'thick': 0.03}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
+HINTS = {'glider': {'wings': True, 'thick': 0.03}, 'dragon': {'wings': True, 'thick': 0.02}, 'skyreaver': {'wings': True, 'thick': 0.035}, 'marshal': {'mirror': True}, 'demolisher': {'noarm': (ARM_R,)}, 'ironshield': {'thick': 0.03},
          'gnoll': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}, 'werewolf': {'neck': 0.85, 'nod': 0.8, 'headw': 0.16}}
 
 def unlimbed():

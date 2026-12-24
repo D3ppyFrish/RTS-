@@ -143,4 +143,50 @@ public class SafeMarchTests
         Assert.Empty(sim.Armies.All);
         Assert.Equal(GeneralNote.NoArmies, g.Note);
     }
+
+    [Fact]
+    public void BeastsThatFallOnAMarchMeetTheWholeArmyAndTheSpotIsGoneRoundAfter()
+    {
+        // A wolf pack nobody has seen, by the way: the army marches into it blind.
+        var sim = World(fog: true);
+        var lair = sim.Monsters.Place(sim.Content.Unit("wolf"), 100, 104)!;
+        var a = Form(sim, 9, 30, 100);
+        Goal(sim, a, ArmyGoal.Hold, 175, 100);
+        Assert.Equal(-1, a.ViaX); // nothing known on the way
+        bool closed = false;
+        for (int t = 0; t < 150 * Tps && Dist2(a.PosX, a.PosZ, a.StandX, a.StandZ) > 8 * 8; t++)
+        {
+            sim.Step();
+            closed |= a.ClosingRanks;
+        }
+        // Set upon, it closed ranks and fought the pack together, then marched on and got there.
+        Assert.True(closed, "closed ranks against the pack");
+        Assert.True(Dist2(a.PosX, a.PosZ, a.StandX, a.StandZ) <= 8 * 8, $"got there (at {a.PosX},{a.PosZ})");
+        Assert.False(a.ClosingRanks);
+        // The spot is remembered: the next army sent that way goes round it.
+        Assert.Equal(1, sim.Armies.FeltCount(0));
+        var felt = sim.Armies.Perils(0).Single();
+        Assert.True(Dist2(felt.X, felt.Z, lair.X, lair.Z) <= 20 * 20, $"felt at {felt.X},{felt.Z}");
+        var b = Form(sim, 4, 30, 100);
+        Goal(sim, b, ArmyGoal.Hold, 175, 100);
+        Assert.True(b.ViaX >= 0, "a waypoint round where the beasts struck");
+        Assert.True(Dist2(b.ViaX, b.ViaZ, felt.X, felt.Z) > (long)felt.R * felt.R);
+        // Forgotten after a while.
+        sim.Run(ArmySystem.FeltSeconds * Tps);
+        Assert.Equal(0, sim.Armies.FeltCount(0));
+    }
+
+    [Fact]
+    public void SoldiersMarchedByHandAreLeftToTheirFate()
+    {
+        // The frontier stays dangerous for a player who marches blind: only armies' own marches close ranks and remember.
+        var sim = World(fog: true);
+        sim.Monsters.Place(sim.Content.Unit("wolf"), 100, 104);
+        var ids = new int[9];
+        for (int k = 0; k < ids.Length; k++) ids[k] = sim.SpawnUnit(0, "spearman", 30 + k % 3 * 2, 100 + k / 3 * 2);
+        sim.Schedule(sim.Tick, new MoveCommand(0, ids, 175, 100));
+        sim.Run(60 * Tps);
+        Assert.Equal(0, sim.Armies.FeltCount(0));
+        Assert.Empty(sim.Armies.Perils(0).Where(p => p.R == ArmySystem.FeltRadius));
+    }
 }

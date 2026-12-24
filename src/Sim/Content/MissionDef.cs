@@ -23,8 +23,16 @@ public enum MissionGoal : byte
     RazeCamp,
     /// <summary>Kill the map's warlord himself.</summary>
     SlayWarlord,
-    /// <summary>Win the match: every rival out.</summary>
+    /// <summary>Win the match: every rival out (or a great work of the player's standing long enough, see <see cref="World.AscendancySystem"/>).</summary>
     Conquer,
+    /// <summary>Reap <see cref="MissionStageDef.Count"/> souls from the dying (a faction that harvests souls, the Gravebound) during the stage.</summary>
+    Souls,
+    /// <summary>The mission's hero bears <see cref="MissionStageDef.Relic"/>.</summary>
+    Relic,
+    /// <summary>Open (search) a sealed vault in the deep caves: the one nearest the start, made known to the player as the stage starts.</summary>
+    Vault,
+    /// <summary>Hold <see cref="MissionStageDef.Count"/> city-states' towns at once.</summary>
+    Cities,
 }
 
 /// <summary>Where a force of a story mission comes after the hero or the town (see <see cref="MissionForceDef.Target"/>).</summary>
@@ -38,7 +46,8 @@ public enum MissionTarget : byte
 
 /// <summary>A line of a story mission's story, said by one of its characters (see <see cref="MissionStageDef.Lines"/>).</summary>
 /// <param name="By">Who says it: a name, or "{warlord}" for the map's warlord chief and "{rival}" for the rival's leader.</param>
-public sealed record MissionLine(string By, string Text);
+/// <param name="At">Seconds into its stage that it is said (0: as the stage starts); a line of a force is said as the force comes.</param>
+public sealed record MissionLine(string By, string Text, int At = 0);
 
 /// <summary>
 /// A force of wild monsters a stage of a story mission sends (see <see cref="MissionStageDef.Forces"/>): what is in it,
@@ -68,6 +77,8 @@ public sealed class MissionForceDef
     public MissionTarget Target { get; init; }
     /// <summary>What the player is told as it comes ("Bandits burst from the trees!").</summary>
     public string Text { get; init; } = "";
+    /// <summary>The story told as it comes: someone calling it out, or its leader's threat.</summary>
+    public IReadOnlyList<MissionLine> Lines { get; init; } = Array.Empty<MissionLine>();
 }
 
 /// <summary>One stage of a story mission: what it asks for, what it says as it starts, and the forces it sends.</summary>
@@ -78,12 +89,17 @@ public sealed class MissionStageDef
     public required string Text { get; init; }
     /// <summary>The building to have, for <see cref="MissionGoal.Build"/>.</summary>
     public BuildingDef? Building { get; internal set; }
-    /// <summary>How many, for <see cref="MissionGoal.Build"/> and <see cref="MissionGoal.Army"/>.</summary>
+    /// <summary>How many, for <see cref="MissionGoal.Build"/>, <see cref="MissionGoal.Army"/>, <see cref="MissionGoal.Souls"/> and <see cref="MissionGoal.Cities"/>.</summary>
     public int Count { get; init; }
+    /// <summary>For <see cref="MissionGoal.Army"/>: only units of this type count (the faction's own in its place), or null for every soldier.</summary>
+    public UnitDef? Unit { get; internal set; }
+    /// <summary>The relic the hero must bear, for <see cref="MissionGoal.Relic"/>.</summary>
+    public RelicDef? Relic { get; internal set; }
     /// <summary>Seconds to hold out, for <see cref="MissionGoal.Hold"/>.</summary>
     public int Seconds { get; init; }
     /// <summary>
-    /// The stage's place, for <see cref="MissionGoal.Reach"/>: one of the eight bearings round the start, <see cref="Distance"/>
+    /// The stage's place, for <see cref="MissionGoal.Reach"/> (and where a <see cref="MissionGoal.Relic"/> stage's
+    /// foe is, if it names one): one of the eight bearings round the start, <see cref="Distance"/>
     /// columns out, or -1 for the start itself (home).
     /// </summary>
     public int Bearing { get; init; } = -1;
@@ -142,6 +158,21 @@ public sealed class MissionDef
     public int Warband { get; init; }
     /// <summary>Goods put in the player's town hall at the start besides the usual.</summary>
     public GoodAmount[] Goods { get; init; } = Array.Empty<GoodAmount>();
+    /// <summary>Techs the player knows from the start (and every tech they need before them).</summary>
+    public IReadOnlyList<TechDef> Techs { get; internal set; } = Array.Empty<TechDef>();
+    /// <summary>A world event announced <see cref="EventAt"/> seconds in (see <see cref="World.WorldEventSystem"/>), or null.</summary>
+    public WorldEventDef? Event { get; internal set; }
+    public int EventAt { get; init; }
+    /// <summary>The campaign it belongs to (its name, "The Ashmane War"); missions of one campaign are played in order.</summary>
+    public string Campaign { get; init; } = "";
+    /// <summary>The campaign's story in a line or two, for the campaign list (written on its first mission).</summary>
+    public string CampaignStory { get; init; } = "";
+    /// <summary>The mission before it in its campaign, which opens it once won; null for a campaign's first.</summary>
+    public MissionDef? Previous { get; internal set; }
+    /// <summary>The mission after it in its campaign, or null for a campaign's last.</summary>
+    public MissionDef? Next { get; internal set; }
+    /// <summary>Its place in its campaign, from 0.</summary>
+    public int Part { get; internal set; }
     public IReadOnlyList<MissionStageDef> Stages { get; init; } = Array.Empty<MissionStageDef>();
     /// <summary>The story told when it is won.</summary>
     public IReadOnlyList<MissionLine> Victory { get; init; } = Array.Empty<MissionLine>();

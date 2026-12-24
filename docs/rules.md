@@ -1847,6 +1847,15 @@ give, right after automation each tick, so a replay gives the same orders again.
   next leg, up to 4 waypoints a march; one it gets no nearer for 20 seconds (water or a cliff in the way) it gives up and goes on. It plans once for each place it is sent and again when it goes out after
   falling back, so the cost is small. Every goal's march uses it, the general's armies too; a player's direct orders
   to soldiers never do. Computer players from Normal up send their waves the same way (`AiPlayer.Launch`, `_via`).
+  Wild beasts falling on an army on its march (striking one of its soldiers more than 72 columns from where it is
+  going, `Beset`): the army closes ranks (`Army.ClosingRanks`), every soldier of it within 40 columns turning on the
+  beasts together rather than marching on and leaving those set upon to be pulled down one by one, until none has
+  struck it for 5 seconds (30 seconds at most, and not again for as long after); then it marches on. The spot is
+  remembered as a danger to its player for 10 minutes, 36 columns round (`FeltCount`, one spot for all within 36 of
+  it), and a march that learns of a new danger on the way plans again from where it stands, so the next army that
+  way goes round it. On a vast map's frontier the hurt of an army on the march stay with it rather than walk home
+  alone through the wilds. A player's soldiers marched by hand get none of this, so the frontier stays as deadly to
+  a blind march as ever.
 
 - **Battle lessons** (`ArmySystem.Lessons.cs`, `LessonTests`): each side keeps a short record, for the match, of what its
   rivals have done to it, and only of what it could see itself. Nothing is learned from a rival's side of the fog.
@@ -2540,6 +2549,46 @@ areas, and Orcs who beat a wolf keep it.
   storage nearest its den, and the **hydra scale falls where it died**, for the first fighting unit of anyone's to walk
   over (`DroppedItemSystem`). Orcs beat it as they beat any monster, and keep it. The game shows what it is doing in the
   unit panel ("on the march to smash a town"). All numbers are first guesses for playtesting.
+- **The dragon sleeps on its hoard** (`DragonTests`; `dragon` in `data/units.json`, `"dragon"` on a unit, `DragonDef`,
+  `MonsterSystem.Dragon.cs`, `CombatSystem.Dragon.cs`): the most dangerous thing on the map, **one on every map** in a
+  scorched hollow in the hills far from every start (placed last of all, after every other lair: `PlaceDragons`). A great red wyvern: 5,200 hit
+  points, a bite of 40 every 1.6 seconds that hits whoever stands within 2 of its target, armour 4, sight 16, its blows
+  costing morale (`fear`), its shots and breath setting things alight (`ignites`). It bears the **dragonscale** (a relic:
+  +90 hit points, +7 damage). Its lair holds a **hoard of 1,500 gold** besides the usual reward (600 gold, 300 iron, 300
+  stone), all paid to whoever kills it. It cannot be tamed, not even by the Orcs.
+  - **It truly sleeps** (`UnitStore.Asleep`, `Lair.Sleeping`): it does not guard its den, so workers can creep in. Harm
+    wakes it for 30 seconds (`DragonRousedSeconds`), after which it settles down again once nobody is near.
+  - **Stealing from the hoard**: a worker within 8 columns of it (`"reach"`) carries off 20 gold a second (`"steal"`)
+    into its side's nearest storage. The first theft wakes it for good **8 seconds later** (`"wake"`), and it **goes for
+    the thief's town first** (`Lair.Thief`). Everyone with a storage hears of it ("... stole from the dragon's hoard and
+    woke it", `GameEventKind.DragonRobbed`).
+  - **Otherwise it wakes in the twenty-eighth minute** (`"first": 1680`) and **everyone is warned a minute before**
+    (`"warn": 60`, `GameEventKind.DragonStirs`). Then it rampages as the hydra does (`Rampage`), 35 seconds of burning at
+    each town and four minutes' rest at home between them, but **it is drawn to gold**: unless a thief woke it, it goes
+    for the player with the most gold in storage, never the same player twice running while another has storage
+    (`RichestTown`), so the side that is ahead feels it most.
+  - **It flies** 9 blocks over the ground (`flies`), straight over walls and water, so **only shots reach it in the air**:
+    arrows, bolts, spells, towers and siege engines. Flying, it **sets the forests under it alight** (35% a second over a
+    tree, `"scorch"`, `DragonScorched`).
+  - **Bringing it down** (`"ground": 18`, `CombatSystem.Ground`): every shot that lands while it is aloft counts (a
+    flyer's 2, a siege engine's 4, `ShotWeight`/`FlyerWeight`/`SiegeWeight`); 18 within a few seconds of each other
+    (they fade by a quarter a second after 8 seconds without one) **ground it for 9 seconds** (`"grounded": 9`): it
+    crashes down, its wind-up broken off, stunned a second, crawling at 40% pace and **taking 25% more from everything**
+    (`GroundedPercent`). That is when swords and spears get at it. Then it climbs back up. Players near it are told ("The
+    dragon is brought down ...", `GameEventKind.DragonGrounded`).
+  - **Its moves** (`boss`): **fire breath** (a ring of 3.5 on a foe up to 9 off, 70, the trees in it catching and
+    buildings in it scorched for 60, `"burns"` on a move); a **tail sweep** round itself (55, knocking down, then it stands
+    open for 1.5 seconds); and once below half its hit points the sky goes red and it **rains fire** on the back line (a
+    ring of 3 up to 18 off, 55, burning 40). With no foe in reach its breath goes on the building it is battering.
+  - **Computer players** (`AiPlayer.Dragon.cs`): when it comes within 48 columns of their town hall, every archer, caster
+    and siege engine at home turns on it, and their blades join only while it is grounded (`DragonStep`). Their hunting
+    parties go after it only with 16 or more shooters strong enough at twice its strength, ranged units first, and break
+    off below half that (`TooFewShooters`, from `HuntStep`).
+  - **Automatic armies** clearing lairs leave it alone unless they have 16 shooters or more and the strength to win
+    (`ArmySystem.CanBringDown`), or it is already their target.
+  The game draws it as a sculpted wyvern (`scripts/restyle/dragon.py`) whose arms are its wings and flap as the harpy's
+  do, and its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
+  first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in
   Survival (`MonsterSystem.PlaceWarlords`, after every other lair). Unlike the hydra he does not visit every town in turn: he picks
@@ -6065,8 +6114,36 @@ played with Survival, and is not offered for network matches.
   razed, then the warlord himself slain; he waits at his camp with his whole warband of 15 from the start, `"warband"`
   in the data, where on a usual map he has only 3 by him and the starting army walked over him in a minute) and *Firstblood* (Korrak Ashmane's raiders beaten off, then his Orc town taken,
   a Normal computer rival).
-- Missions won are kept per computer (`user://campaign.cfg`); the first is always open, each other once the one before
-  it is won. Missions earn no achievements.
+- **Campaigns** (`"campaign"` on each mission, its first's `"campaignStory"` saying what it is about; `MissionDef.Campaign`,
+  `Previous`, `Next`, `Part`): missions of one campaign are played in the order written. The Campaign list has a tab for
+  each.
+- **More goals** (`HollowCrownTests`): **souls**, a count of souls gathered during the stage (from the dying and the town
+  halls, spent or not: `PlayerEconomy.SoulsGathered`); **army** with a `"unit"`, only units of that type count (one lich);
+  **relic**, the hero bears the relic named (a `"bearing"` and `"distance"` say where its keeper is, for the stage's
+  place); **vault**, the sealed vault nearest the start searched by the player, made known to them as the stage starts
+  (the alert and the panel's Look show it with the height slice cut over it; no vault on the map, nothing to do);
+  **cities**, a count of city-states' towns held at once (every town if the map has fewer). Forces may lie in wait
+  `"along"` the way to any stage's place (reach, relic, vault).
+- **Story said as it goes**: a stage's line with `"at"` is said that many seconds in, and a force's `"lines"` as it comes
+  (each with an alert, `GameEventKind.MissionLine`: line 1000 × (force + 1) + its line for a force's,
+  `CampaignSystem.LineOf`); the panel shows the last four said (`CampaignSystem.Story`).
+- **Given at the start** besides units and goods: `"techs"`, known with every tech they need first; and `"event"`, a
+  world event (`data/events.json`) announced `"at"` seconds in, though world events are otherwise off in a mission.
+- **The Hollow Crown** (Gravebound): under the barrows the bell tolls and the dead wake to crown the Hollow King, whom
+  the first Brightspear queen buried three hundred years ago; Morvaine the Unburied, Sexton Pell (the one living thrall)
+  and the King tell it, Hask Greyhand and Ysolde Brightspear stand against them. *The Bell Beneath* (40 souls gathered
+  from grave-robbers and wolves, then the lich raised: an ossuary, Basic magic, Soul-mending, a crypt and 120 souls,
+  with bounty-men and robbers coming), *The Grave-shroud* (the King, who must live, and a warband to the drowned chapel
+  past Hask's dead in the reeds; Hask himself and his dead slain, his Grave-shroud taken up by the King; home past
+  bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
+  nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
+  behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
+  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
+  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
+  ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
+  one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
 
 ## Start screen, match end and replays

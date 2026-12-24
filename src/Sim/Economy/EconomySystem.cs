@@ -115,6 +115,8 @@ public sealed class PlayerEconomy
     /// through shrines and spells.
     /// </summary>
     public int Mana { get; set; } = EconomySystem.StartingMana;
+    /// <summary>Souls gathered since the match began (from the dying and from town halls; see EconomySystem.Souls.cs), spent or not.</summary>
+    public long SoulsGathered { get; internal set; }
     /// <summary>
     /// Clan honour (Clan Kage's; see <see cref="Content.FactionDef.Honour"/>), earned by contracts carried out, lost by
     /// dishonourable defeats and spent on what costs honour (see <see cref="EconomySystem.Honour"/>). Not a good: nobody

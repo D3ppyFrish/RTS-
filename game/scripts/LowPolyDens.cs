@@ -46,7 +46,7 @@ public static class LowPolyDens
         ["wolf"] = Wolf, ["boar"] = Boar, ["stone_giant"] = StoneGiant, ["bog_horror"] = BogHorror, ["giant_crab"] = GiantCrab,
         ["cave_crawler"] = CaveCrawler, ["cave_wyrm"] = CaveWyrm, ["shade_stalker"] = ShadeStalker, ["giant_spider"] = GiantSpider,
         ["giant_hornet"] = GiantHornet, ["gnoll"] = Gnoll, ["pirate"] = Pirate, ["werewolf"] = Werewolf, ["barrow_wight"] = Barrow,
-        ["hydra"] = Hydra, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw,
+        ["hydra"] = Hydra, ["dragon"] = Dragon, ["necromancer"] = Necromancer, ["harpy"] = Harpy, ["warlord"] = Warlord, ["rockmaw"] = Rockmaw,
     };
 
     /// <summary>The den of <paramref name="id"/> ("den" for the plain one, else a monster's id) as a mesh; null if it has no low-poly look.</summary>
@@ -495,6 +495,37 @@ public static class LowPolyDens
         k.Stick(V(-1.4f, 1f, 9.6f), V(1.4f, 1f, 9.6f), 0.2f, 0.2f, Iron, 3);
         BoneAt(k, V(2, 0.7f, 11), V(4.5f, 0.7f, 11.3f));
         BoneAt(k, V(-5, 0.7f, 12), V(-4.8f, 0.7f, 14.5f));
+    }
+
+    private static readonly Color Scorched = C(0.12f, 0.1f, 0.1f), Ember = C(1f, 0.42f, 0.1f);
+
+    /// <summary>The dragon's lair: a scorched hollow ringed with blackened boulders, the hoard heaped in the middle with gems
+    /// in it, embers glowing in the ash, the bones, a skull and the broken arms of those who came for it.</summary>
+    private static void Dragon(LowPolyKit k)
+    {
+        k.Plate(V(0, 0, 0), 13f, 13f, 0.4f, DarkRock, 12);
+        k.Plate(V(0, 0.05f, 0), 9.5f, 9f, 0.55f, Scorched, 11);
+        foreach (var (x, z, r, h) in new[] { (-11.5f, -9f, 2.6f, 5f), (10.5f, -8.5f, 2.4f, 6f), (-11.5f, 6.5f, 2.2f, 4.5f),
+                     (10.5f, 7.5f, 2.3f, 5f), (0f, -11.5f, 4.2f, 7f), (-5f, -11f, 2f, 3.5f), (5.5f, -10.5f, 2.1f, 4f) })
+            k.Rock(V(x, h * 0.45f, z), V(r, h * 0.55f, r), DarkRock, 0.25f, Obsidian);
+        // the hoard: a heap of coin, crowns and cups, gems in it
+        k.Mound(V(0, 0.3f, -0.5f), 6f, 5f, 5f, Gold, sides: 11, rough: 0.16f);
+        k.Mound(V(6.5f, 0.3f, 7f), 1.4f, 0.7f, 1.2f, Gold, sides: 6, rough: 0.2f);
+        k.Mound(V(-7.5f, 0.3f, 6f), 1f, 0.5f, 1f, Gold, sides: 6, rough: 0.2f);
+        k.Crystal(V(-1.8f, 4f, -1.5f), V(-0.4f, 2.4f, 0.2f), 0.5f, Crystal, CrystalPale);
+        k.Crystal(V(2.5f, 2.6f, 2.5f), V(0.6f, 1.8f, 0.4f), 0.4f, C(0.3f, 0.85f, 0.5f), C(0.6f, 1f, 0.75f));
+        k.Disc(V(3.2f, 3.4f, -2.5f), V(0.3f, 1, 0.4f), 1f, 1f, Gold, 8, 0.25f);    // a shield of gold on the heap
+        // embers in the ash
+        foreach (var (x, z) in new[] { (-6f, -4f), (7.5f, 2.5f), (-3.5f, 7.5f), (8f, -4.5f) })
+            k.Crystal(V(x, 0.4f, z), V(0, 1, 0), 0.35f, Ember, Fire);
+        // the bones and broken arms of those who came for it
+        BoneAt(k, V(7, 0.9f, -3), V(7.2f, 0.9f, 1));
+        BoneAt(k, V(-8, 0.9f, -2), V(-8.3f, 0.9f, 2));
+        BoneAt(k, V(2, 0.9f, 8), V(5, 0.9f, 8.3f));
+        k.Blob(V(-7f, 1.5f, -4f), V(0.9f, 0.8f, 1f), Bone, sides: 6);
+        k.Stick(V(5f, 0.3f, -7f), V(5.2f, 6f, -7f), 0.25f, 0.2f, Iron, 4);         // a sword stood in the ground
+        k.Stick(V(4f, 4.5f, -7f), V(6.3f, 4.5f, -7f), 0.25f, 0.25f, Iron, 4);
+        k.Disc(V(-5f, 1.2f, 8f), V(-0.4f, 1, 0.2f), 1.3f, 1.3f, Iron, 8, 0.3f);      // a dented shield
     }
 
     private static void Hydra(LowPolyKit k)

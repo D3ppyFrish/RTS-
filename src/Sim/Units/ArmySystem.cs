@@ -218,6 +218,13 @@ public sealed class Army
     internal readonly List<(int X, int Z)> Skirted = new();
     /// <summary>The nearest it has got to its waypoint (squared columns), and when it last got nearer (tick).</summary>
     internal long ViaBest, ViaTick;
+    /// <summary>How many dangers its player knew of when its route was last planned (ArmySystem.Route.cs).</summary>
+    internal int PerilsKnown;
+    /// <summary>Where it is closing ranks against wild beasts on the march, and until when (tick; 0 when it is not): ArmySystem.Route.cs.</summary>
+    internal int BesetX, BesetZ;
+    internal long BesetUntil, BesetSince = -(1L << 40);
+    /// <summary>True while it is closing ranks against wild beasts on the march (ArmySystem.Route.cs).</summary>
+    public bool ClosingRanks => BesetUntil > 0;
 
     /// <summary>Under the player's general (see <c>ArmySystem.General.cs</c>): the general gives it its goals until the player gives it one.</summary>
     public bool UnderGeneral { get; internal set; }
@@ -556,6 +563,7 @@ public sealed partial class ArmySystem
         if (_armies.Count == 0) return;
         StepHosts(); // joint attacks and help between armies (ArmySystem.Joint.cs)
         StepSightings(); // enemies seen, for armies training counters (ArmySystem.Counter.cs)
+        ForgetFelt(); // dangers felt on the march long enough ago (ArmySystem.Route.cs)
         long tick = _sim.Tick;
         for (int k = 0; k < _armies.Count; k++)
         {
@@ -603,8 +611,11 @@ public sealed partial class ArmySystem
                 m.Healing = m.Field = true;
                 m.InBody = false;
             }
-            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null)
+            else if (_sim.Combat.Hurt(i) && Home(a.Owner, u.X[i].FloorToInt(), u.Z[i].FloorToInt()) != null
+                     && !(a.State == ArmyState.Advancing && _sim.Monsters.InFrontier(u.X[i].FloorToInt(), u.Z[i].FloorToInt())))
             {
+                // Out in a vast map's frontier it stays with the army rather than walk home alone through the wilds
+                // (MonsterSystem.Frontier.cs), where those sent home were pulled down on the way.
                 m.Healing = true;
                 m.InBody = false;
                 healing.Add(i);
@@ -635,6 +646,8 @@ public sealed partial class ArmySystem
             // A battle plan's rules (ArmySystem.Plans.cs) take over reading the battle: outmatched or losing where it
             // stands, it falls back to regroup only when a rule says so (ArmySystem.Sense.cs).
             if (a.Rules.Count > 0 ? FollowPlan(a, fit) : ReadBattle(a, fit)) return;
+            // Wild beasts falling on it on the march: it closes ranks against them (ArmySystem.Route.cs).
+            if (Beset(a, fit)) return;
         }
         else if (a.State == ArmyState.FallingBack && a.RegroupUntil > 0)
         {
@@ -1187,11 +1200,40 @@ public sealed partial class ArmySystem
             }
             if (!(left && !lair.Cleared) && standing == null) continue;
             if (!kept && !seen && !vault && _sim.Vision.At(a.Owner, lair.X, lair.Z) == Sight.Unseen) continue;
+            if (!kept && def.Rampage != null && lair.Monster.Dragon != null && !CanBringDown(a, lair)) continue; // knows when not to try
             long ld = kept ? -1 : Dist2(lair.X, lair.Z, a.PosX, a.PosZ);
             if (best != null && (ld > bestD || ld == bestD && lair.Id > best.Id)) continue;
             (best, bestD, beast, totem) = standing != null ? (lair, ld, -1, standing) : (lair, ld, near, null);
         }
         return best == null ? null : (best, beast, totem);
+    }
+
+    /// <summary>The fewest ranged soldiers and engines an army clearing the lairs takes on a dragon with.</summary>
+    public const int DragonShooters = 16;
+
+    /// <summary>
+    /// True if the army could bring a dragon down and kill it: at least <see cref="DragonShooters"/> of its soldiers not off
+    /// healing shoot (ranged soldiers and siege engines), and their hit points together times their damage a second
+    /// together is more than the dragon's weight (see <see cref="Power"/>). Up in the air only shots reach it, so an army of blades alone leaves it be however big it is.
+    /// </summary>
+    public bool CanBringDown(Army a, Lair lair)
+    {
+        var u = U;
+        int shooters = 0;
+        long hp = 0, dps = 0, theirs = 0;
+        foreach (var m in a.Roll)
+        {
+            if (m.Healing || u.IndexOf(m.Id) is not (var i and >= 0)) continue;
+            var def = _sim.Content.Units[u.Def[i]];
+            if (!def.IsRanged && def.Role != UnitRole.Siege) continue;
+            shooters++;
+            hp += u.Hp[i];
+            dps += (long)def.Damage * Simulation.TicksPerSecond / System.Math.Max(1, def.AttackTicks);
+        }
+        foreach (int id in lair.Pack)
+            if (u.IndexOf(id) is var j and >= 0) theirs += Power(j);
+        // Many shooting at once: their hit points together times their damage a second together (a crowd outlasts it).
+        return shooters >= DragonShooters && hp * dps > theirs;
     }
 
     /// <summary>The ancient site the army taking the sites goes after at this step (set by <see cref="StepArmy"/>).</summary>

@@ -657,6 +657,7 @@ public sealed partial class AiPlayer
         RuinStep(sim, hall, home, GuardPercent, issue);
         if (_waveLair == 0) ScoutStep(sim, hall, home, issue);
         else home.Remove(_scout);
+        DragonStep(sim, hall, home, issue); // a dragon over the town (AiPlayer.Dragon.cs)
         HuntStep(sim, hall, home, GuardPercent, issue);
         DelveStep(sim, hall, home, GuardPercent, issue);
         EventStep(sim, hall, home, GuardPercent, issue); // world events (AiPlayer.WorldEvents.cs)

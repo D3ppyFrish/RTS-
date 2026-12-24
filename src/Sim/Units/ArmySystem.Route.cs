@@ -32,10 +32,34 @@ public sealed partial class ArmySystem
     public const int ViaStuckSeconds = 20;
     /// <summary>A plan is for the place it was made for: a goal moved further than this (columns) is planned again.</summary>
     private const int ReplanAfter = 16;
+    /// <summary>How far round (columns) the spot where wild beasts fell on a marching army it keeps off afterwards.</summary>
+    public const int FeltRadius = 36;
+    /// <summary>How long (seconds) that spot is remembered as a danger.</summary>
+    public const int FeltSeconds = 600;
+    /// <summary>An army closing ranks against wild beasts goes on with its march once none has been at it for this long (seconds).</summary>
+    public const int BesetSeconds = 5;
+    /// <summary>The longest (seconds) an army closes ranks at a time before it marches on regardless.</summary>
+    public const int BesetMostSeconds = 30;
+    /// <summary>How far (columns) from the beasts' spot an army's soldiers turn back to fight them together.</summary>
+    public const int BesetReach = 40;
+
+    // Where wild beasts fell on a player's marching armies, and until when (ticks) it is a danger: (owner, x, z, until),
+    // in the order felt.
+    private readonly List<(int Owner, int X, int Z, long Until)> _felt = new();
+
+    /// <summary>The spots where wild beasts fell on the player's marching armies, still remembered (see <see cref="Beset"/>).</summary>
+    public int FeltCount(int player)
+    {
+        int n = 0;
+        foreach (var f in _felt)
+            if (f.Owner == player) n++;
+        return n;
+    }
 
     /// <summary>
-    /// The dangers the player knows of (see the class notes), in a fixed order: lairs in lair order, then enemy town halls in
-    /// building order, then the rivals' ambushes it has learned to march round (<see cref="Traps"/>), oldest first.
+    /// The dangers the player knows of (see the class notes), in a fixed order: lairs in lair order, the spots where wild
+    /// beasts fell on its marching armies in the order felt (<see cref="Beset"/>), then enemy town halls in building order,
+    /// then the rivals' ambushes it has learned to march round (<see cref="Traps"/>), oldest first.
     /// </summary>
     public List<Peril> Perils(int player)
     {
@@ -46,6 +70,9 @@ public sealed partial class ArmySystem
             if (_sim.Vision.At(player, lair.X, lair.Z) == Sight.Unseen) continue;
             list.Add(new Peril(lair.X, lair.Z, Math.Max(def.Guard, def.Leash) + lair.Roam + PerilMargin));
         }
+        // Where wild beasts fell on its marching armies (see Beset).
+        foreach (var f in _felt)
+            if (f.Owner == player) list.Add(new Peril(f.X, f.Z, FeltRadius));
         foreach (var b in _sim.Buildings.All)
         {
             if (b.Planned || b.Def.Kind != BuildingKind.TownHall || b.Owner < 0 || b.Owner >= Simulation.WildPlayer) continue;
@@ -143,6 +170,9 @@ public sealed partial class ArmySystem
     private (int X, int Z) Route(Army a, int x, int z)
     {
         if (a.RouteSet && Far(a.RouteX, a.RouteZ, x, z, ReplanAfter)) a.RouteSet = false;
+        // A danger it did not know of when it planned (a lair seen on the way, the wilds' edge, beasts that fell on it or on
+        // another army): planned again from where it stands.
+        if (a.RouteSet && Perils(a.Owner).Count != a.PerilsKnown) a.RouteSet = false;
         if (!a.RouteSet)
         {
             a.RouteSet = true;
@@ -170,12 +200,73 @@ public sealed partial class ArmySystem
         return a.ViaX >= 0 ? (a.ViaX, a.ViaZ) : (x, z);
     }
 
+    /// <summary>
+    /// Once a second for each army on the march: a soldier of it struck by a wild beast, far from where the
+    /// army is going, marks the beast's spot as a danger to its player for <see cref="FeltSeconds"/> (one spot for all
+    /// within <see cref="FeltRadius"/> of it), so its marches, and every other army's of the same player, go round it from
+    /// then on. The army closes ranks there: the whole of it near the fight turns on the beasts together, rather than
+    /// marching on and leaving those set upon to be pulled down one by one, until no beast has been at it for
+    /// <see cref="BesetSeconds"/> (or for at most <see cref="BesetMostSeconds"/>); then it marches on. True while it is closing ranks.
+    /// </summary>
+    private bool Beset(Army a, List<int> fit)
+    {
+        if (!a.RouteSet || a.Goal is ArmyGoal.ClearLairs or ArmyGoal.Ambush) return EndBeset(a);
+        var u = U;
+        int bx = -1, bz = -1;
+        foreach (int i in fit)
+        {
+            if (u.HitBy[i] == 0 || u.IndexOf(u.HitBy[i]) is var j && (j < 0 || u.Owner[j] != Simulation.WildPlayer)) continue;
+            int x = u.X[j].FloorToInt(), z = u.Z[j].FloorToInt();
+            if (!Far(x, z, a.RouteX, a.RouteZ, FeltRadius * 2)) continue; // the fight it is going to
+            (bx, bz) = (x, z);
+            break;
+        }
+        if (bx >= 0)
+        {
+            long until = _sim.Tick + (long)FeltSeconds * Tps;
+            int k = _felt.FindIndex(f => f.Owner == a.Owner && !Far(f.X, f.Z, bx, bz, FeltRadius));
+            if (k >= 0) _felt[k] = (a.Owner, _felt[k].X, _felt[k].Z, until);
+            else _felt.Add((a.Owner, bx, bz, until));
+            // At most BesetMostSeconds at a time, and not again until as long after: beasts it cannot pull down (out of
+            // reach, or coming on without end) do not hold it up for good.
+            if (a.BesetUntil == 0 && _sim.Tick >= a.BesetSince + 2L * BesetMostSeconds * Tps) a.BesetSince = _sim.Tick;
+            if (_sim.Tick < a.BesetSince + (long)BesetMostSeconds * Tps)
+                (a.BesetX, a.BesetZ, a.BesetUntil) = (bx, bz, _sim.Tick + (long)BesetSeconds * Tps);
+        }
+        if (a.BesetUntil <= _sim.Tick) return EndBeset(a);
+        var close = new List<int>();
+        foreach (int i in fit)
+        {
+            if (u.Id[i] == a.Tower && a.Tower != 0 || _taken.Contains(u.Id[i])) continue;
+            if (!Far(u.X[i].FloorToInt(), u.Z[i].FloorToInt(), a.BesetX, a.BesetZ, BesetReach)) close.Add(i);
+        }
+        if (close.Count > 0) Issue(new AttackMoveCommand(a.Owner, Ids(close), a.BesetX, a.BesetZ));
+        return true;
+    }
+
+    /// <summary>Done closing ranks (see <see cref="Beset"/>): on with the march, every soldier given its orders again. False.</summary>
+    private static bool EndBeset(Army a)
+    {
+        if (a.BesetUntil == 0) return false;
+        a.BesetUntil = 0;
+        a.Fresh = true;
+        return false;
+    }
+
+    /// <summary>Forgets the spots felt longer ago than <see cref="FeltSeconds"/>.</summary>
+    private void ForgetFelt()
+    {
+        long tick = _sim.Tick;
+        _felt.RemoveAll(f => f.Until <= tick);
+    }
+
     /// <summary>The next waypoint from where the army stands to where its route goes, round the dangers it has not gone round yet.</summary>
     private void PlanLeg(Army a)
     {
         (a.ViaX, a.ViaZ) = (-1, -1);
-        if (a.Skirted.Count >= 4) return; // four waypoints is enough planning for one march
         var perils = Perils(a.Owner);
+        a.PerilsKnown = perils.Count;
+        if (a.Skirted.Count >= 4) return; // four waypoints is enough planning for one march
         var skip = new List<int>();
         foreach (var (px, pz) in a.Skirted)
             for (int k = 0; k < perils.Count; k++)
@@ -192,6 +283,9 @@ public sealed partial class ArmySystem
         {
             if (!a.RouteSet) continue;
             mix(a.Id); mix(a.RouteX); mix(a.RouteZ); mix(a.ViaX); mix(a.ViaZ); mix(a.Skirted.Count); mix(a.ViaBest); mix(a.ViaTick);
+            mix(a.PerilsKnown); mix(a.BesetX); mix(a.BesetZ); mix(a.BesetUntil); mix(a.BesetSince);
         }
+        mix(_felt.Count);
+        foreach (var f in _felt) { mix(f.Owner); mix(f.X); mix(f.Z); mix(f.Until); }
     }
 }

@@ -5509,7 +5509,11 @@ public partial class Hud : CanvasLayer
                 heals += $" (its barrow being consecrated, {rite.Rite * 100 / rite.Monster.Lair!.Barrow!.RiteTicks}%)";
             if (_sim.Monsters.WarlordLair(i) is { } warCamp) heals += WarlordText(warCamp, i); // the warlord (MonsterSystem.Warlord.cs)
             if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Monster.Lair!.Rampage != null && l.Pack.Contains(u.Id[i])) is { } boss)
-                heals += boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
+                heals += boss.Monster.Dragon != null && _sim.Combat.Grounded(i) // the dragon (CombatSystem.Dragon.cs)
+                    ? $" (brought down, {(_sim.Combat.GroundedLeft(i) + Simulation.TicksPerSecond - 1) / Simulation.TicksPerSecond}s: strike now)"
+                    : boss.Monster.Dragon != null && boss.Sleeping ? " (asleep on its hoard)"
+                    : (boss.Monster.Dragon != null && _sim.Combat.GroundingPercent(i) > 0 ? $" ({_sim.Combat.GroundingPercent(i)}% of the way to being brought down)" : "")
+                    + boss.Rampage switch // a roaming boss (MonsterSystem.Rampage.cs)
                 {
                     Rts.Sim.Units.RampageState.Asleep => " (asleep in its lair)",
                     Rts.Sim.Units.RampageState.Marching => " (on the march to smash a town)",
