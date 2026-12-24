@@ -35,7 +35,7 @@ public sealed partial class ArmySystem
 
     /// <summary>
     /// The dangers the player knows of (see the class notes), in a fixed order: lairs in lair order, then enemy town halls in
-    /// building order.
+    /// building order, then the rivals' ambushes it has learned to march round (<see cref="Traps"/>), oldest first.
     /// </summary>
     public List<Peril> Perils(int player)
     {
@@ -53,6 +53,7 @@ public sealed partial class ArmySystem
             var (x, z) = Centre(b);
             list.Add(new Peril(x, z, TownPeril));
         }
+        AddTraps(player, list); // ambushes it has learned of (ArmySystem.Lessons.cs)
         return list;
     }
 

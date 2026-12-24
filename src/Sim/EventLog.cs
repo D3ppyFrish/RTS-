@@ -376,6 +376,13 @@ public enum GameEventKind : byte
     /// (<see cref="Economy.Speciality"/>) and <see cref="GameEvent.Detail"/> its rank now (0: lost).
     /// </summary>
     TownSpeciality,
+    /// <summary>
+    /// The player's side learned something from its battles (see Units/ArmySystem.Lessons.cs). (x, y, z) is where,
+    /// <see cref="GameEvent.Subject"/> the rival it is about, <see cref="GameEvent.Def"/> what (<see cref="Units.ArmyLesson"/>)
+    /// and <see cref="GameEvent.Detail"/> for a trap the times met there, for a way in the side (<see cref="Units.ArmySystem.Approach"/>),
+    /// for a bane the role (<see cref="Units.UnitRole"/>).
+    /// </summary>
+    ArmyLearned,
 }
 
 /// <summary>What a <see cref="GameEventKind.Sighted"/> scout report found.</summary>
@@ -700,6 +707,9 @@ public sealed partial class EventLog
 
     internal void AmbushFound(int player, int owner, int army, int x, int z, int count) =>
         Add(player, GameEventKind.ArmyAmbushFound, x, _sim.World.SurfaceHeight(x, z), z, owner, army, count);
+
+    internal void ArmyLearned(int player, int rival, Units.ArmyLesson lesson, int x, int z, int detail) =>
+        Add(player, GameEventKind.ArmyLearned, x, _sim.World.SurfaceHeight(x, z), z, rival, (int)lesson, detail);
 
     internal void ArmyCounters(int player, int army, int x, int z, int def, Units.UnitRole foe, int foes) =>
         Add(player, GameEventKind.ArmyCounters, x, _sim.World.SurfaceHeight(x, z), z, army, def, (int)foe * 1000 + Math.Min(foes, 999));

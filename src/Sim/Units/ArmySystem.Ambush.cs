@@ -458,7 +458,11 @@ public sealed partial class ArmySystem
         if (by >= 0 || struck)
         {
             a.Spotter = spotter >= 0 ? u.Id[spotter] : 0;
-            if (by >= 0 && spotter >= 0) _sim.Events.AmbushFound(by, a.Owner, a.Id, u.X[spotter].FloorToInt(), u.Z[spotter].FloorToInt(), fit.Count);
+            if (by >= 0 && spotter >= 0)
+            {
+                _sim.Events.AmbushFound(by, a.Owner, a.Id, u.X[spotter].FloorToInt(), u.Z[spotter].FloorToInt(), fit.Count);
+                LearnTrap(by, a.Owner, a.X, a.Z); // the finder remembers where it lay (ArmySystem.Lessons.cs)
+            }
             if (Strikes(a, look.Weight))
             {
                 // Found, it fights; set upon unseen, it still has the surprise.
@@ -508,6 +512,15 @@ public sealed partial class ArmySystem
             _sim.Combat.PrimeAmbush(ids, _sim.Tick + SurpriseSeconds * Tps);
             _sim.Combat.ShakeAmbushed(_inTrap, SurpriseMorale);
             a.Surprises++;
+            // Each side caught in it remembers where (ArmySystem.Lessons.cs).
+            int caught = 0;
+            foreach (int t in _inTrap)
+            {
+                int o = u.Owner[t];
+                if ((uint)o >= Simulation.WildPlayer || (caught & 1 << o) != 0) continue;
+                caught |= 1 << o;
+                LearnTrap(o, a.Owner, a.X, a.Z);
+            }
         }
         Issue(new ChargeCommand(a.Owner, ids));
         if (_inTrap.Count == 0)

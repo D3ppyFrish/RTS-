@@ -37,6 +37,8 @@ public enum LeaderMoment : byte
     Triumph,
     /// <summary>It lost a town hall and fights on.</summary>
     Losing,
+    /// <summary>It learned one of a rival's habits (see <c>Units/ArmySystem.Lessons.cs</c>): an ambush met twice, the side raids come from, the troops that keep killing its soldiers.</summary>
+    Learned,
 }
 
 /// <summary>A thing a leader says, and when.</summary>
