@@ -135,8 +135,10 @@ public static partial class Sculpted
         ["wisp"] = Low("wisp"),
         ["enchanter"] = Low("enchanter"),
         ["wild_huntsman"] = Low("wild_huntsman", stride: 1.8f, bob: 1.2f),
-        // The Gravebound (scripts/restyle/gravebound.py, no Meshy model): the Settlers they stand in for repainted as the dead,
-        // skin to bare bone, cloth to grave rags, iron to rust, their owner's colour a faded tabard, soul-fire lit violet.
+        // The Gravebound (scripts/restyle/gravebound.py, no Meshy model): sculpted by hand in voxels as bare bone, the skeleton
+        // with a rusted spear and a round shield of its owner's colour, the bone archer hooded and with a quiver, the grave
+        // rider a skeleton knight on a dead horse with its ribs bare, the gravecaller robed with a lantern of grave-light,
+        // the lich crowned in a high-collared mantle; soul-fire eyes lit violet.
         ["skeleton"] = Low("skeleton"),
         ["bone_archer"] = Low("bone_archer"),
         ["grave_rider"] = Low("grave_rider", stride: 5f, bob: 1.5f),

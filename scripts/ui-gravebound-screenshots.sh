@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the Gravebound, the undead host. First the start screen: the Gravebound picked
 # (nine factions to choose from) and the match started with them. Then in test mode as the Gravebound: a close-up of a skeleton, a bone archer, a grave rider, a gravecaller and the lich, then
-# Settler spearmen killed among skeletons: their souls fill the Gravebound's pool (shown as mana). Saves PNGs to OUT_DIR
+# Settler spearmen killed among skeletons: their souls fill the Gravebound's pool (shown as mana); last their crypts, chapel, ossuary and
+# sepulchre (the town hall, house, barracks and storehouse in their own graveyard look). Saves PNGs to OUT_DIR
 # and fails if the UI state is not as expected.
 # Usage: scripts/ui-gravebound-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -54,6 +55,9 @@ camera 159,398 15 14 4
 wait 5
 print
 shot $OUT/ui-gravebound-close.png
+camera 159,398 25 40 12
+wait 5
+shot $OUT/ui-gravebound-zoom.png
 spawn skeleton 155,406 6
 spawn spearman 158,406 4 1
 ticks 400
@@ -61,6 +65,14 @@ camera 157,406 25 40 12
 wait 5
 print
 shot $OUT/ui-gravebound-souls.png
+building town_hall 146,414
+building house 156,416
+building barracks 163,414
+building storehouse 172,415
+ticks 2
+camera 161,417 20 38 22
+wait 5
+shot $OUT/ui-gravebound-town.png
 "
 LOG="$OUT/ui-gravebound.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
