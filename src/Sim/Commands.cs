@@ -1068,6 +1068,12 @@ public sealed record MarketCommand(int PlayerId, int[] Units, int Hall) : UnitsC
 /// </summary>
 public sealed record SurrenderCommand(int PlayerId) : Command(PlayerId);
 
+/// <summary>
+/// Survival: the player holding out takes <paramref name="Boon"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>)
+/// of the boons they were dealt (see <see cref="World.SurvivalSystem.Offer"/>). Nothing happens if it is not one of them.
+/// </summary>
+public sealed record PickBoonCommand(int PlayerId, int Boon) : Command(PlayerId);
+
 // ---- Test mode (see Sandbox.SandboxSystem): carried out only in a match started in test mode ----
 
 /// <summary>Test mode: <paramref name="Count"/> units of type <paramref name="Unit"/> for <paramref name="Owner"/> (a player, or <see cref="Simulation.WildPlayer"/>) on the ground around column (X, Z).</summary>

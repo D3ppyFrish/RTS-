@@ -40,7 +40,7 @@ scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk in
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
-scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
 scripts/ui-awakening-screenshots.sh   # scripted dark power (--awakening --awaken=2): the corrupted Heartscar, its button, broods rising

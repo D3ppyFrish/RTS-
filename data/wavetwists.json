@@ -1,0 +1,37 @@
+// The twists on the waves of Survival (see World/SurvivalSystem.cs and "Survival" in docs/rules.md). From the third wave
+// on every wave but a boss wave comes with one twist, two from the sixteenth, dealt by the map's seed (never the twist
+// the wave before had) from those whose "from" it has reached, and told with the wave's warning.
+//   kind: pincer    the wave splits and comes from two bearings at once
+//         close     it comes out of the wild half as far out, with half the warning
+//         ironhide  its monsters take "percent" percent less
+//         frenzied  its monsters deal "percent" percent more
+//         teeming   twice as many of its smallest kind
+//         join      "units" come with it (any monster in units.json)
+//         laden     it carries plunder: "percent" percent more goods once beaten
+// All numbers are first guesses for playtesting.
+[
+  { "id": "pincer", "name": "From two sides", "kind": "pincer", "from": 4,
+    "text": "The wave splits and comes at you from two sides at once." },
+  { "id": "close", "name": "Out of the near woods", "kind": "close", "from": 3,
+    "text": "It comes out of the wild half as far out, with half the warning." },
+  { "id": "ironhide", "name": "Ironhide", "kind": "ironhide", "percent": 40, "from": 5,
+    "text": "Its monsters are hardened: they take 40% less from every blow." },
+  { "id": "frenzied", "name": "Blood-mad", "kind": "frenzied", "percent": 40, "from": 4,
+    "text": "Its monsters are mad with hunger: they strike 40% harder." },
+  { "id": "teeming", "name": "Teeming", "kind": "teeming", "from": 3,
+    "text": "Twice as many of its smallest kind." },
+  { "id": "laden", "name": "Laden with plunder", "kind": "laden", "percent": 100, "from": 3,
+    "text": "They carry plunder: twice the goods once they are beaten." },
+  { "id": "harpies", "name": "Harpies overhead", "kind": "join", "units": { "harpy": 4 }, "from": 5,
+    "text": "Harpies fly with it, over walls and water: only shots reach them." },
+  { "id": "marauders", "name": "Marauder outriders", "kind": "join", "units": { "marauder": 3, "marauder_bow": 2 }, "from": 6,
+    "text": "A band of a warlord's marauders rides with it." },
+  { "id": "necromancer", "name": "A necromancer walks with them", "kind": "join", "units": { "necromancer": 1, "risen_dead": 5 }, "from": 7,
+    "text": "A necromancer and his dead walk with the wave." },
+  { "id": "skinchangers", "name": "Skinchangers among them", "kind": "join", "units": { "skinchanger": 3 }, "from": 8,
+    "text": "Skinchangers run with the pack." },
+  { "id": "rockmaws", "name": "Rockmaws", "kind": "join", "units": { "rockmaw": 2 }, "from": 10,
+    "text": "Two armoured rockmaws grind along with it." },
+  { "id": "blight_horror", "name": "A blight horror", "kind": "join", "units": { "blight_horror": 1 }, "from": 14,
+    "text": "A towering blight horror comes with it, its wounds closing as you watch." }
+]

@@ -5950,11 +5950,13 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   boss wave).
 - **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
   boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
-  armoured against everything but crushing blows).
-  After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
-  the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
-  the horde outgrows any town in the end: a Hard computer survivor falls between about 40 and 60 minutes in.
-- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
+  armoured against everything but crushing blows), with harpies and hornets before the dead and a warlord's marauders
+  before the shade stalkers. After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm,
+  blight horrors and the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end. The repeats are hardened too, once in their first round and once more every
+  round after (`HardenedOf`): each hardening strikes 40% harder and takes 15% less (at most 70% less, twists and all),
+  so the horde keeps growing in strength once its numbers stop. The wave button names it ("Hardened x2").
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave (twice that with Long horns, half with a close twist) the player is told its name, what is in it and where
   from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
   can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
   nothing can walk to gets no wave that time.
@@ -5966,6 +5968,40 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
 - **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
   beaten 100 times its number, a boss wave 500 more.
+- **Boons** (`data/survivalboons.json`, `SurvivalBoonDef`, `SurvivalSystem.Boons.cs`): once a wave is beaten, three
+  boons are dealt (every wave up to the tenth, every second wave after: `DealsAfter`) and the survivor picks one for the
+  rest of the run on the cards under the top bar (`PickBoonCommand`, "boon P N" in the log; the next deal waits until it
+  is picked). A boss wave beaten deals three rare boons in place of any not picked. Each boon changes how the run plays
+  rather than adding a few percent, and they combine:
+  - *Head money* (King's ransom, rare: three times): every monster of the waves killed pays a fifth of its score in gold.
+  - *Blasting powder* (Black powder, rare): the waves' monsters burst as they fall, hurting the others round them (at
+    most 50 however many are held, less the wave's ironhide and hardening), so a packed horde goes up in chains.
+  - *Gravecaller* (Legion of bone, rare): every fourth (second) monster of the waves killed rises where it fell as one of
+    the survivor's skeletons, at most 12 (20) at once.
+  - *Beast binder* (Great binding, rare): two (five) of each wave's strongest kind but a boss come out of the wild on the
+    survivor's side and fight their own pack, slinking back into the wild once the waves are beaten.
+  - *Call to arms*: as each wave comes, three of the faction's own spearmen (one more every tenth wave) join at the town
+    hall; they go home once the waves are beaten.
+  - *Stone ward*: the survivor's buildings take 30% less from the wild (at most 50% less).
+  - *Blood oath*: the survivor's units heal 15% of what they deal to the waves.
+  - *Headsman* (Executioner, rare): the survivor's blows finish off any monster of the waves (not a boss) at 15% (a
+    quarter) of its hit points or less.
+  - *Gilded horde*: a gamble, every wave after half as big again for two and a half times the goods and score.
+  - *Hearth fires* (taken once): every unit of the survivor's healed whole, bleeding stopped, when a wave is beaten.
+  - *Long horns*: every warning twice as early and every quiet 60% longer.
+  - *Storm caller* (rare, taken once): while a wave is out, lightning strikes its biggest monster every 10 seconds,
+    hurting everything of the waves round it (less their ironhide and hardening).
+  A boon is dealt until it is held twice; boons of a kind add up (headsman and blood oath to a limit). Every boon held
+  makes every wave after 6% bigger, so the horde grows with the survivor's strength.
+- **Twists** (`data/wavetwists.json`, `WaveTwistDef`, `SurvivalSystem.TwistsOf`): from wave 3 every wave but a boss's
+  comes with a twist (two from wave 16), named in the warning and on the wave button, picked by the seed from those its
+  number has reached and never one the last wave had: *pincer* (split between two bearings at once), *close* (half as far
+  out with half the warning), *ironhide* (40% less from every blow), *frenzied* (striking 40% harder), *teeming* (twice
+  its smallest kind), *laden* (twice the goods), or the newer enemies joining it: harpies, a warlord's marauders, a
+  necromancer and his dead, skinchangers, rockmaws, a blight horror.
+- **Best runs** are kept by the game (`SurvivalRecord`, `game/scripts/SurvivalBook.cs`, user://survival.cfg): the ten
+  best by waves beaten then score, with the faction and boons; the end panel says where a run placed and the start
+  screen's Survival box lists them.
 - **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.

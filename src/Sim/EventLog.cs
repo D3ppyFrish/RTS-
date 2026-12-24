@@ -227,6 +227,10 @@ public enum GameEventKind : byte
     WaveCame,
     /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
     WaveBeaten,
+    /// <summary>Survival: after wave <see cref="GameEvent.Def"/> the player is dealt <see cref="GameEvent.Detail"/> boons to pick one from (see <see cref="World.SurvivalSystem.Offer"/>); <see cref="GameEvent.Subject"/> is 1 for rare ones.</summary>
+    BoonOffered,
+    /// <summary>Survival: the player took boon <see cref="GameEvent.Def"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>), their <see cref="GameEvent.Detail"/>th.</summary>
+    BoonTaken,
     /// <summary>
     /// The player's army training counters (see ArmySystem.Counter.cs) starts training a new kind to beat the enemy seen.
     /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the unit
@@ -748,6 +752,12 @@ public sealed partial class EventLog
 
     internal void WaveBeaten(int player, int number, int wave, int ticks) =>
         Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);
+
+    internal void BoonOffered(int player, int number, int count, bool rare) =>
+        Add(player, GameEventKind.BoonOffered, -1, -1, -1, rare ? 1 : 0, number, count);
+
+    internal void BoonTaken(int player, int boon, int held) =>
+        Add(player, GameEventKind.BoonTaken, -1, -1, -1, 0, boon, held);
 
     /// <summary>The player's prospector sounded the ground at (x, y, z) and found <paramref name="found"/> new blocks of ore.</summary>
     internal void Prospected(int player, int x, int y, int z, int found) =>

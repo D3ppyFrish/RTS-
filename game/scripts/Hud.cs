@@ -4548,7 +4548,7 @@ public partial class Hud : CanvasLayer
         bool boss = waves.WaveOf(next).Def.Boss;
         _waveButton.Text = left > 0
             ? $"Wave {waves.Came}: {left} left   ·   next in {clock}   ·   score {waves.Score:N0}"
-            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}   ·   score {waves.Score:N0}";
+            : $"{(boss ? "Boss wave" : "Wave")} {next} in {clock}{from}{TwistNames(waves, next)}   ·   score {waves.Score:N0}";
         int framed = left > 0 ? 2 : waves.Warned ? 1 : 0;
         if (_waveFramed != framed)
         {
@@ -4560,8 +4560,20 @@ public partial class Hud : CanvasLayer
             $"Survival: hold your town against the wild. Wave {next}, {def.Name}{(def.Boss ? " (a boss wave)" : "")}: {waves.Describe(next)}." +
             (waves.Warned && waves.NextBearing >= 0 ? $"\nIt comes{from} in {clock}." : $"\nYou will be told where it comes from {SurvivalSystem.WarnTicks / Simulation.TicksPerSecond} seconds before it comes.") +
             (left > 0 ? $"\n{left} of the waves out are still coming for you; a wave not beaten in {SurvivalSystem.HoldTicks / (60 * Simulation.TicksPerSecond)} minutes does not hold the next back." : "") +
+            (waves.Warned && waves.TwistsOf(next).Count > 0 ? "\n" + string.Join("\n", waves.TwistsOf(next).Select(t => $"{t.Name}: {t.Text}")) : "") +
             $"\nBeaten: {waves.Beaten} wave{(waves.Beaten == 1 ? "" : "s")}, {waves.Slain} monsters slain. Score {waves.Score:N0}." +
+            (waves.Held.Count > 0 ? $"\nBoons held: {string.Join(", ", waves.Held.Select(b => b.Name))}." : "") +
             "\nEach wave beaten leaves goods in your town hall and a quiet spell before the next. Click to look where it comes from.";
+    }
+
+    /// <summary>The next wave's twists once you are told of it, for the wave button: "  ·  Ironhide".</summary>
+    private static string TwistNames(SurvivalSystem waves, int next)
+    {
+        if (!waves.Warned) return "";
+        var names = waves.TwistsOf(next).Select(t => t.Name).ToList();
+        int hard = waves.HardenedOf(next);
+        if (hard > 0) names.Add(hard > 1 ? $"Hardened x{hard}" : "Hardened");
+        return names.Count > 0 ? "   ·   " + string.Join(", ", names) : "";
     }
 
     /// <summary>Who holds the town, as the player sees it: neutral, yours, or another player's.</summary>
