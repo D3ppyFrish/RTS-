@@ -287,14 +287,14 @@ empire panel). The work done at its buildings counts for the hall, in seconds: t
 (**Magic**); an eighth of each round of farm work and of each orchard basket (**Farm**, since a town has many
 farmers); and ten seconds for each lot traded at a market (**Trade**).
 
-- Every 10 seconds each hall looks at its counts. Once one kind has 300 seconds it is the town's speciality, rank 1;
-  at 1500 seconds the town is renowned, rank 2. It keeps it until another kind has half again as much.
+- Every 10 seconds each hall looks at its counts. Once one kind has 600 seconds it is the town's speciality, rank 1;
+  at 2400 seconds the town is renowned, rank 2. It keeps it until another kind has half again as much.
 - Its buildings of that kind then work 20% faster (35% when renowned): smelters and workshops make, barracks train
   and shrines channel faster, a round of farm work takes less time, and a lot sold at its market brings that much
   more gold (never more than buying it back costs). Orchards count toward Farm but are not sped up.
 - **A reason to raid**: every finished building of the town that is lost (burned, captured or knocked down; walls
   and bridges aside) takes 15% of all its counts, and with its hall knocked down the speciality is gone. A town that
-  falls below 300 seconds loses its speciality. Its owner hears when a town earns, grows or loses one.
+  falls below 600 seconds loses its speciality. Its owner hears when a town earns, grows or loses one.
 - **Governors** pick one on their own: a governor's aim is the town's speciality, else the work it has done most,
   else its focus's lean (Growth: Forge once you have a smelter, Farm before; Army and Defence: War); the hall's panel
   shows it. Once the town has earned its speciality and you have 12 workers, with nothing more pressing (no building,

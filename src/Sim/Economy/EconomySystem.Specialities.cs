@@ -44,9 +44,9 @@ public sealed partial class EconomySystem
     /// <summary>Columns from a hall's middle its town reaches.</summary>
     public const int SpecialityReach = 48;
     /// <summary>Seconds of work of one kind for a speciality (rank 1).</summary>
-    public const int RankOneWork = 300;
+    public const int RankOneWork = 600;
     /// <summary>Seconds of work of its kind for rank 2.</summary>
-    public const int RankTwoWork = 1500;
+    public const int RankTwoWork = 2400;
     /// <summary>Percent faster its buildings work at rank 1.</summary>
     public const int RankOneBonus = 20;
     /// <summary>Percent faster at rank 2.</summary>

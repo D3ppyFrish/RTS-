@@ -61,11 +61,11 @@ public class SpecialityTests
         var a = Place(sim, P, "smelter", 24, 10);
         var b = Place(sim, P, "smelter", 24, 20);
         var far = Place(sim, P, "smelter", 100, 100); // out of the town: counts for nothing, gets nothing
-        foreach (var s in new[] { a, b, far }) Feed(s, 1000);
+        foreach (var s in new[] { a, b, far }) Feed(s, 3000);
         Assert.Equal(Speciality.None, hall.Speciality);
 
-        // Two smelters working: 300 seconds of work in 150 seconds, settled at the next look.
-        RunUntil(sim, () => hall.Speciality == Speciality.Forge, (150 + 20) * Tps, "a Forge town");
+        // Two smelters working: the work for rank 1 in half the time, settled at the next look.
+        RunUntil(sim, () => hall.Speciality == Speciality.Forge, (EconomySystem.RankOneWork / 2 + 20) * Tps, "a Forge town");
         Assert.Equal(1, hall.SpecialityRank);
         Assert.InRange(EconomySystem.SpecialityWork(hall, Speciality.Forge), EconomySystem.RankOneWork, EconomySystem.RankOneWork + 20);
         Assert.Equal(EconomySystem.RankOneBonus, a.TownBonus);
@@ -90,15 +90,15 @@ public class SpecialityTests
         var sim = Flat(128);
         var hall = Place(sim, P, "town_hall", 10, 10);
         var smelter = Place(sim, P, "smelter", 24, 10);
-        Feed(smelter, 1000);
-        RunUntil(sim, () => hall.Speciality == Speciality.Forge, 320 * Tps, "a Forge town");
+        Feed(smelter, 3000);
+        RunUntil(sim, () => hall.Speciality == Speciality.Forge, (EconomySystem.RankOneWork + 20) * Tps, "a Forge town");
         Feed(smelter, -smelter.Stock[(int)Good.IronOre] / EconomySystem.OrePerIngot); // the smelting stops
         smelter.Stock[(int)Good.Coal] = 0;
 
         // Barracks training all the time: War catches up, but the town stays a Forge town until War has half again as much.
         var barracks = new[] { Place(sim, P, "barracks", 24, 26), Place(sim, P, "barracks", 36, 26) };
         for (int k = 0; k < 12; k++) Place(sim, P, "house", 50 + (k % 4) * 6, 10 + (k / 4) * 6); // room for all they train
-        for (int t = 0; t < 400 * Tps; t++)
+        for (int t = 0; t < (EconomySystem.RankOneWork * EconomySystem.SwitchPercent / 200 + 100) * Tps; t++)
         {
             foreach (var bk in barracks)
                 if (bk.Queue.Count == 0) bk.Queue.Add(sim.Content.Unit("spearman").Index); // queued for nothing: it is the work that counts
@@ -119,8 +119,8 @@ public class SpecialityTests
         var hall = Place(sim, P, "town_hall", 10, 10);
         var smelter = Place(sim, P, "smelter", 24, 10);
         var store = Place(sim, P, "storehouse", 24, 20);
-        Feed(smelter, 1000);
-        RunUntil(sim, () => hall.Speciality == Speciality.Forge, 320 * Tps, "a Forge town");
+        Feed(smelter, 3000);
+        RunUntil(sim, () => hall.Speciality == Speciality.Forge, (EconomySystem.RankOneWork + 20) * Tps, "a Forge town");
         smelter.Stock[(int)Good.IronOre] = smelter.Stock[(int)Good.Coal] = 0; // the smelting stops
         sim.Run(EconomySystem.SpecialityTicks * 2);
         int before = EconomySystem.SpecialityWork(hall, Speciality.Forge);
@@ -199,7 +199,7 @@ public class SpecialityTests
         int cx = hall.X + hall.Def.SizeX / 2, cz = hall.Z + hall.Def.SizeZ / 2;
         Place(sim, P, "storehouse", cx + 20, cz - 2);
         var smelter = Place(sim, P, "smelter", cx - 16, cz - 16);
-        Feed(smelter, 1000);
+        Feed(smelter, 3000);
         var ids = new int[AutomationSystem.SpecialityWorkers];
         for (int k = 0; k < ids.Length; k++) ids[k] = sim.SpawnUnit(P, "worker", cx - 10 + k, cz + 12);
         sim.Schedule(0, new StopCommand(P, ids)); // held: they build nothing, so the sites stay as laid
@@ -211,7 +211,7 @@ public class SpecialityTests
 
         int Smelters() => sim.Buildings.All.Count(b => b.Owner == P && b.Def.Kind == BuildingKind.Smelter && !b.Planned);
         Assert.Equal(1, Smelters());
-        RunUntil(sim, () => hall.Speciality == Speciality.Forge, 320 * Tps, "a Forge town");
+        RunUntil(sim, () => hall.Speciality == Speciality.Forge, (EconomySystem.RankOneWork + 20) * Tps, "a Forge town");
         Assert.Equal(1, Smelters()); // nothing before the speciality is earned
         RunUntil(sim, () => Smelters() == 2, 120 * Tps, "a second smelter for the Forge town");
         sim.Run(60 * Tps);
@@ -242,9 +242,9 @@ public class SpecialityTests
         Assert.Equal(near.Id, ai.HallToHit(sim, 13, 13)); // nearest first
 
         // The further town grows into a Forge town: worth going a little further for.
-        Feed(Place(sim, 1, "smelter", 64, 22), 1000);
-        Feed(Place(sim, 1, "smelter", 70, 22), 1000);
-        RunUntil(sim, () => rich.Speciality == Speciality.Forge, 200 * Tps, "a Forge town");
+        Feed(Place(sim, 1, "smelter", 64, 22), 3000);
+        Feed(Place(sim, 1, "smelter", 70, 22), 3000);
+        RunUntil(sim, () => rich.Speciality == Speciality.Forge, (EconomySystem.RankOneWork / 2 + 50) * Tps, "a Forge town");
         Assert.Equal(rich.Id, ai.HallToHit(sim, 13, 13));
         // But not one much further than the nearest: from beside the near town, it is still the near one.
         Assert.Equal(near.Id, ai.HallToHit(sim, 40, 13));
@@ -271,7 +271,7 @@ public class SpecialityTests
         {
             var sim = Flat(128);
             Place(sim, P, "town_hall", 10, 10);
-            Feed(Place(sim, P, "smelter", 24, 10), 1000);
+            Feed(Place(sim, P, "smelter", 24, 10), 3000);
             sim.Run(320 * Tps);
             return sim;
         }
