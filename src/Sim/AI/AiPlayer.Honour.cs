@@ -14,7 +14,7 @@ public sealed partial class AiPlayer
 {
     /// <summary>
     /// The hero (or other unit costing honour) that barracks b should train now, if any: unlocked, a hero the player
-    /// has none of (living or queued), with the honour for it in hand and its goods affordable.
+    /// has none of (living or queued), with the honour (and mana) for it in hand and its goods affordable.
     /// </summary>
     private UnitDef? HonourHero(Simulation sim, Building b)
     {
@@ -24,7 +24,8 @@ public sealed partial class AiPlayer
         {
             if (!sim.Content.TryGetUnit(id, out var d) || !TrainedAlone(d) || !econ.Unlocked(Player, d)) continue;
             if (d.Honour > 0 && !honour) continue;
-            if (!econ.HasHonour(Player, d.Honour) || (d.Hero && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)) continue;
+            if (!econ.HasHonour(Player, d.Honour) || (d.Hero && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)
+                || d.Mana > econ.Player(Player).Mana) continue; // the lich is raised for souls (mana) too
             return d;
         }
         return null;

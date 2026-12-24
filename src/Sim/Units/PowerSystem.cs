@@ -355,6 +355,7 @@ public sealed class PowerSystem
             PowerKind.Quake => Quake(c, def),
             PowerKind.Swamp => Swamp(c, def),
             PowerKind.Night => Night(c, def),
+            PowerKind.Graves => Graves(c, def),
             _ => Dream(c, def),
         };
         if (!did)
@@ -502,6 +503,56 @@ public sealed class PowerSystem
             }
         }
         foreach (int t in hit) Strike(t, def.Amount, DownTicks);
+        return true;
+    }
+
+    /// <summary>
+    /// The dead walk: up to the power's most of its unit claw up out of the ground round the spot (any open ground a unit can
+    /// stand on, not water or a building; spread out by a hash, nearest first) and fight until their time is up, when they
+    /// crumble; and every enemy round it (but heroes, machines, ships and the dead) loses the power's amount of morale.
+    /// </summary>
+    private bool Graves(Call c, PowerDef def)
+    {
+        if (def.Unit == null || !_sim.Content.TryGetUnit(def.Unit, out var dead)) return false;
+        var w = _sim.World;
+        var spots = new List<(long D, uint H, int X, int Z, int Y)>();
+        for (int dz = -c.Radius; dz <= c.Radius; dz++)
+        for (int dx = -c.Radius; dx <= c.Radius; dx++)
+        {
+            int x = c.X + dx, z = c.Z + dz;
+            if (dx * dx + dz * dz > c.Radius * c.Radius || !w.InBounds(x, 1, z)) continue;
+            if (_sim.Buildings.AtColumn(x, z) != null || _sim.Cities.Crowds(x, z, x, z)) continue;
+            int y = Walk.GroundLevel(w, x, z);
+            if (y < 1 || Math.Abs(y - c.Y) > Height || w.Get(x, y, z) == BlockType.Water) continue;
+            spots.Add((dx * dx + dz * dz, DeterministicRandom.Hash(x, z, _sim.Seed + 73), x, z, y));
+        }
+        int made = 0;
+        if (spots.Count > 0)
+        {
+            spots.Sort((a, b) => a.H != b.H ? a.H.CompareTo(b.H) : a.D.CompareTo(b.D));
+            for (int k = 0; k < spots.Count && made < Math.Max(1, def.Most); k++)
+            {
+                var s = spots[k];
+                int id = _sim.SpawnUnit(c.Owner, dead.Id, s.X, s.Z, s.Y);
+                if (id < 0) continue;
+                _summoned[id] = c.Lands + def.Ticks;
+                made++;
+            }
+        }
+        if (made == 0) return false;
+        Made += made;
+        c.Count = made;
+        var u = U;
+        Fix64 r2 = Fix64.FromInt(c.Radius * c.Radius);
+        for (int t = 0; t < u.Count; t++)
+        {
+            if (u.Hp[t] <= 0 || !Hostile(c.Owner, u.Owner[t]) || u.Aboard[t] != 0) continue;
+            var d = _sim.Content.Units[u.Def[t]];
+            if (d.Hero || d.Machine || d.IsBoat || d.Undead) continue;
+            Fix64 dx = u.X[t] - Fix64.FromInt(c.X), dz = u.Z[t] - Fix64.FromInt(c.Z);
+            if (dx * dx + dz * dz > r2 || Math.Abs(u.Y[t] - c.Y) > Height) continue;
+            u.Morale[t] = Math.Max(0, u.Morale[t] - def.Amount);
+        }
         return true;
     }
 

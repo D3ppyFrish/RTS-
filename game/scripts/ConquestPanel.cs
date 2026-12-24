@@ -9,13 +9,14 @@ namespace Rts.Game;
 
 /// <summary>
 /// The conquest map (see <see cref="ConquestRun"/>, "Conquest" in docs/rules.md), opened by the start screen's Conquest
-/// button and again on coming back from a conquest battle. With no conquest under way it asks for a faction to march
-/// with. Then: the map of the Sundered Realm, every region coloured by whether it is taken, can be attacked or is out of
-/// reach, the roads between them; the region picked, its twist, its rivals and an Attack button; the banners left, the
-/// rewards picked and the honour guard who will march into the next battle. After a region is taken it offers three
-/// rewards to pick one from before the next attack. Esc or Close shuts it. Named for scripted input: conquest_panel,
-/// conquest_faction_ID, conquest_region_ID, conquest_attack, conquest_boon_N (the Nth reward offered), conquest_new, conquest_abandon,
-/// conquest_close.
+/// button and again on coming back from a conquest battle. With no conquest under way it asks how hard and for a faction
+/// to march with, over the chronicle of past conquests. Then: the map of the Sundered Realm as this run dealt it, every
+/// region coloured by whether it is taken, can be attacked or is out of reach, its twist's icon beside it, the roads between
+/// them; the region picked, its twists, its rivals and an Attack button; the banners left, the rewards picked and the
+/// honour guard who will march into the next battle. After a region is taken it offers three rewards (four with some
+/// twists) to pick one from before the next attack. Esc or Close shuts it. Named for scripted input: conquest_panel,
+/// conquest_difficulty_ID, conquest_faction_ID, conquest_region_ID, conquest_attack, conquest_boon_N (the Nth reward offered),
+/// conquest_new, conquest_abandon, conquest_close.
 /// </summary>
 public partial class ConquestPanel : CanvasLayer
 {
@@ -23,6 +24,7 @@ public partial class ConquestPanel : CanvasLayer
     private ContentDb _content = null!;
     private Action<MatchSetup>? _play;
     private ConquestRegionDef? _picked;
+    private static ConquestDifficulty _difficulty = ConquestDifficulty.Captain;
     private VBoxContainer _side = null!;
     private MapView _map = null!;
     private Label _header = null!;
@@ -53,7 +55,8 @@ public partial class ConquestPanel : CanvasLayer
     public static string Describe(ContentDb content)
     {
         var run = ConquestBook.Run(content);
-        if (run == null) return $"conquest_open={(IsOpen ? 1 : 0)} conquest=none";
+        int chronicle = ConquestBook.Chronicle(content).Count;
+        if (run == null) return $"conquest_open={(IsOpen ? 1 : 0)} conquest=none conquest_chronicle={chronicle} conquest_difficulty={_difficulty.ToString().ToLowerInvariant()}";
         var open = new List<string>();
         foreach (var r in content.Regions)
             if (run.CanAttack(r)) open.Add(r.Id);
@@ -64,7 +67,17 @@ public partial class ConquestPanel : CanvasLayer
         return $"conquest_open={(IsOpen ? 1 : 0)} conquest={run.State.ToString().ToLowerInvariant()} conquest_faction={run.Faction.Id} " +
                $"conquest_taken={run.TakenRegions.Count} conquest_banners={run.Banners} conquest_fought={run.Fought} conquest_guard={run.Guard.Count} " +
                $"conquest_attackable={(open.Count > 0 ? string.Join(",", open) : "none")} conquest_offer={(offer.Count > 0 ? string.Join(",", offer) : "none")} " +
-               $"conquest_boons={(boons.Count > 0 ? string.Join(",", boons) : "none")} conquest_picked={_open?._picked?.Id ?? "none"}";
+               $"conquest_boons={(boons.Count > 0 ? string.Join(",", boons) : "none")} conquest_picked={_open?._picked?.Id ?? "none"} " +
+               $"conquest_difficulty={run.Difficulty.ToString().ToLowerInvariant()} conquest_dealt={(run.Dealt ? 1 : 0)} conquest_chronicle={chronicle} " +
+               $"conquest_picked_twist={(_open?._picked is { } p ? run.TwistOf(p)?.Id ?? "none" : "none")} " +
+               $"conquest_picked_rivals={(_open?._picked is { } q ? RivalIds(run, q) : "none")}";
+    }
+
+    private static string RivalIds(ConquestRun run, ConquestRegionDef r)
+    {
+        var ids = new List<string>();
+        foreach (var v in run.RivalsOf(r)) ids.Add(v.Faction.Id);
+        return string.Join(",", ids);
     }
 
     public override void _Ready()
@@ -150,9 +163,14 @@ public partial class ConquestPanel : CanvasLayer
         var run = ConquestBook.Run(_content);
         _header.Text = run == null
             ? "Pick a faction and take the realm one region at a time. Each region taken gives a lasting reward, and your heroes and best veterans march on."
-            : $"The {run.Faction.Name}   ·   {run.TakenRegions.Count} of {_content.Regions.Count} regions taken   ·   " +
-              $"banners {new string('■', run.Banners)}{new string('□', Math.Max(0, ConquestRun.StartBanners - run.Banners))}   ·   {run.Fought} battle{(run.Fought == 1 ? "" : "s")} fought";
-        foreach (var c in _side.GetChildren()) c.QueueFree();
+            : $"The {run.Faction.Name}, {DifficultyName(run.Difficulty)}   ·   {run.TakenRegions.Count} of {_content.Regions.Count} regions taken   ·   " +
+              $"banners {new string('■', run.Banners)}{new string('□', Math.Max(0, run.StartingBanners - run.Banners))}   ·   {run.Fought} battle{(run.Fought == 1 ? "" : "s")} fought";
+        // Taken out at once, so the new controls get their names (the old ones are only freed at the frame's end).
+        foreach (var c in _side.GetChildren())
+        {
+            _side.RemoveChild(c);
+            c.QueueFree();
+        }
         if (run == null) FactionPicker();
         else if (run.State == ConquestState.Won) Ended(run, true);
         else if (run.State == ConquestState.Lost) Ended(run, false);
@@ -188,21 +206,88 @@ public partial class ConquestPanel : CanvasLayer
         return b;
     }
 
+    internal static string DifficultyName(ConquestDifficulty d) => d switch
+    {
+        ConquestDifficulty.Squire => "Squire",
+        ConquestDifficulty.Warlord => "Warlord",
+        _ => "Captain",
+    };
+
+    private static string DifficultyText(ConquestDifficulty d) => d switch
+    {
+        ConquestDifficulty.Squire => "5 banners, every rival a level easier, the realm slow to rally against you.",
+        ConquestDifficulty.Warlord => "2 banners, every rival a level harder, the realm quick to rally against you.",
+        _ => "3 banners and the rivals as the realm holds them.",
+    };
+
     private void FactionPicker()
     {
+        Line("How hard a road", 20, Gold);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 6);
+        _side.AddChild(row);
+        foreach (var d in new[] { ConquestDifficulty.Squire, ConquestDifficulty.Captain, ConquestDifficulty.Warlord })
+        {
+            var level = d;
+            var b = Hud.MakeButton(DifficultyName(d));
+            b.Name = $"conquest_difficulty_{d.ToString().ToLowerInvariant()}";
+            b.ToggleMode = false;
+            b.CustomMinimumSize = new Vector2(130, 38);
+            b.TooltipText = DifficultyText(d);
+            Hud.Frame(b, d == _difficulty ? Hud.AccentColour : Hud.PlainColour);
+            b.Pressed += () =>
+            {
+                _difficulty = level;
+                Callable.From(Refresh).CallDeferred();
+            };
+            row.AddChild(b);
+        }
+        Line(DifficultyText(_difficulty), 13, dim: true);
         Line("Choose who marches", 20, Gold);
-        Line("Your faction for the whole conquest. Every region is a battle against the rivals who hold it; lose three and the conquest is over.", 14, dim: true);
+        Line("Your faction for the whole conquest. The realm is dealt afresh for every conquest: who holds each region, and the twist that waits there.", 14, dim: true);
         foreach (var f in _content.Factions)
         {
             if (f.Preview) continue; // still being made (see FactionDef.Preview)
             var faction = f;
-            Action($"conquest_faction_{f.Id}", $"March with the {f.Name}", Hud.PlainColour, () =>
+            int wins = 0;
+            foreach (var rec in ConquestBook.Chronicle(_content))
+                if (rec.Won && rec.Faction == f.Id) wins++;
+            Action($"conquest_faction_{f.Id}", $"March with the {f.Name}" + (wins > 0 ? $"   ♛ {wins}" : ""), Hud.PlainColour, () =>
             {
-                var run = ConquestBook.Begin(_content, faction);
+                var run = ConquestBook.Begin(_content, faction, _difficulty);
                 _picked = FirstAttackable(run);
-                Refresh();
-            }, tip: f.Description);
+                Callable.From(Refresh).CallDeferred();
+            }, tip: f.Description + (wins > 0 ? $"\nConquered the realm {wins} time{(wins == 1 ? "" : "s")}." : ""));
         }
+        Chronicle();
+    }
+
+    /// <summary>The chronicle of past conquests, the latest first.</summary>
+    private void Chronicle()
+    {
+        var chronicle = ConquestBook.Chronicle(_content);
+        _side.AddChild(new HSeparator());
+        Line("The chronicle", 16, Gold);
+        if (chronicle.Count == 0)
+        {
+            Line("No conquest has ended yet. Win or lose, every one is written here.", 12, dim: true);
+            return;
+        }
+        int won = 0;
+        foreach (var r in chronicle)
+            if (r.Won) won++;
+        Line($"{chronicle.Count} conquest{(chronicle.Count == 1 ? "" : "s")}, {won} won.", 12, dim: true);
+        for (int k = 0; k < chronicle.Count && k < 8; k++) Line("• " + RecordText(chronicle[k]), 12, chronicle[k].Won ? MatchEndPanel.VictoryColor : null);
+    }
+
+    private string RecordText(ConquestRecord r)
+    {
+        string who = _content.TryGetFaction(r.Faction, out var f) ? f.Name : r.Faction;
+        string how = r.Won
+            ? $"won the realm in {r.Battles} battles, {r.Banners} banner{(r.Banners == 1 ? "" : "s")} left"
+            : $"fell after {r.Regions} region{(r.Regions == 1 ? "" : "s")} in {r.Battles} battles";
+        string guard = r.Heroes + r.Veterans > 0 ? $"; {r.Heroes} hero{(r.Heroes == 1 ? "" : "es")} and {r.Veterans} veteran{(r.Veterans == 1 ? "" : "s")} lived to the end" : "";
+        return $"The {who} ({DifficultyName(r.Difficulty)}): {how}{guard}.";
     }
 
     private void Ended(ConquestRun run, bool won)
@@ -210,12 +295,13 @@ public partial class ConquestPanel : CanvasLayer
         Line(won ? "The realm is yours" : "The conquest is over", 24, won ? MatchEndPanel.VictoryColor : MatchEndPanel.DefeatColor);
         Line(won ? $"The {run.Faction.Name} took the Ashen Throne in {run.Fought} battles, with {run.Banners} banner{(run.Banners == 1 ? "" : "s")} still flying."
                  : $"Every banner is lost. The {run.Faction.Name} took {run.TakenRegions.Count} of {_content.Regions.Count} regions in {run.Fought} battles.", 15);
+        if (run.Record() is { } record) Line("Written in the chronicle: " + RecordText(record), 13, dim: true);
         Action("conquest_new", "Begin a new conquest", Hud.AccentColour, () =>
         {
-            ConquestBook.Abandon();
+            ConquestBook.Abandon(_content);
             _picked = null;
-            Refresh();
-        });
+            Callable.From(Refresh).CallDeferred();
+        }, tip: "The realm is dealt afresh: new holders, new twists.");
     }
 
     private void OfferRow(ConquestRun run)
@@ -230,7 +316,7 @@ public partial class ConquestPanel : CanvasLayer
             {
                 ConquestBook.Choose(_content, boon);
                 _picked = FirstAttackable(ConquestBook.Run(_content));
-                Refresh();
+                Callable.From(Refresh).CallDeferred();
             });
             button.CustomMinimumSize = new Vector2(400, 66);
             button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -254,10 +340,16 @@ public partial class ConquestPanel : CanvasLayer
         bool can = run.CanAttack(r);
         Line(r.Name + (r.Final ? "  (the last battle)" : ""), 22, taken ? MatchEndPanel.VictoryColor : can ? Gold : null);
         if (r.Twist.Length > 0) Line(r.Twist, 15, new Color(1f, 0.86f, 0.55f));
+        if (run.TwistOf(r) is { } twist)
+        {
+            var t = Line($"This time: {twist.Name}. {twist.Text}", 14, new Color(1f, 0.7f, 0.45f));
+            t.Name = "conquest_twist";
+        }
         Line(r.Description, 14);
-        foreach (var rival in r.Rivals)
+        foreach (var rival in run.RivalsOf(r))
             Line($"Held by the {rival.Faction.Name} ({rival.Level.ToString().ToLowerInvariant()})" + (rival.Leader != null ? $", led by {rival.Leader.Name}" : ""), 13, dim: true);
-        if (run.TakenRegions.Count > 0) Line($"The realm rallies: its rivals start with {ConquestSystem.RallyGoods * run.TakenRegions.Count} more food, wood, stone and gold each.", 12, dim: true);
+        int rally = ConquestSystem.RallyGoods * run.TakenRegions.Count * ConquestRun.RallyFor(run.Difficulty) / 100;
+        if (rally > 0) Line($"The realm rallies: its rivals start with {rally} more food, wood, stone and gold each.", 12, dim: true);
         string why = taken ? "Taken." : can ? "" : "Out of reach: take a region that borders it first.";
         if (why.Length > 0) Line(why, 13, dim: true);
         Action("conquest_attack", taken ? "Taken" : $"Attack {r.Name}", can ? Hud.AccentColour : Hud.PlainColour, () =>
@@ -281,15 +373,17 @@ public partial class ConquestPanel : CanvasLayer
         {
             if (!_content.TryGetUnit(g.Unit, out var def)) continue;
             string what = def.Hero ? $"hero, level {HeroSystem.LevelFor(g.Renown)}" : CombatSystem.RankNames[CombatSystem.RankFor(g.Valor)];
-            Line($"• {def.Name} ({what})", 12);
+            var relics = new List<string>();
+            foreach (var relic in g.RelicDefs(_content)) relics.Add(relic.Name);
+            Line($"• {def.Name} ({what})" + (relics.Count > 0 ? $", bearing {string.Join(", ", relics)}" : ""), 12);
         }
         if (run.State == ConquestState.Marching)
         {
             var abandon = Action("conquest_abandon", "Abandon this conquest", Hud.PlainColour, () =>
             {
-                ConquestBook.Abandon();
+                ConquestBook.Abandon(_content);
                 _picked = null;
-                Refresh();
+                Callable.From(Refresh).CallDeferred();
             }, tip: "Give up the conquest under way and pick a faction again.");
             abandon.CustomMinimumSize = new Vector2(400, 32);
         }
@@ -320,7 +414,11 @@ public partial class ConquestPanel : CanvasLayer
         internal void Rebuild(ConquestRun? run)
         {
             _run = run;
-            foreach (var c in GetChildren()) c.QueueFree();
+            foreach (var c in GetChildren())
+            {
+                RemoveChild(c);
+                c.QueueFree();
+            }
             foreach (var r in Host.Content.Regions)
             {
                 var region = r;
@@ -331,7 +429,7 @@ public partial class ConquestPanel : CanvasLayer
                     FocusMode = FocusModeEnum.None,
                     Size = new Vector2(Radius * 2 + 8, Radius * 2 + 8),
                     Position = At(r) - new Vector2(Radius + 4, Radius + 4),
-                    TooltipText = r.Name + (r.Twist.Length > 0 ? "\n" + r.Twist : ""),
+                    TooltipText = r.Name + (r.Twist.Length > 0 ? "\n" + r.Twist : "") + (run?.TwistOf(r) is { } twist ? $"\nThis time: {twist.Name}" : ""),
                     MouseDefaultCursorShape = CursorShape.PointingHand,
                 };
                 b.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
@@ -432,6 +530,14 @@ public partial class ConquestPanel : CanvasLayer
                 }
                 else
                     DrawCircle(p, 6, new Color(0.2f, 0.18f, 0.16f));
+                // This run's twist, as a badge on the region's shoulder.
+                if (_run?.TwistOf(r) is { } twist && !taken && twist.Icon.Length > 0 && UiIcons.Has(twist.Icon))
+                {
+                    var at = p + new Vector2(rad * 0.75f, -rad * 0.75f);
+                    DrawCircle(at, 12, new Color(0.97f, 0.92f, 0.78f));
+                    DrawArc(at, 12, 0, Mathf.Tau, 24, new Color(0.62f, 0.35f, 0.12f), 2f, true);
+                    DrawTextureRect(UiIcons.Get(twist.Icon), new Rect2(at - new Vector2(8, 8), new Vector2(16, 16)), false);
+                }
                 int fs = 15;
                 var w = font.GetStringSize(r.Name, HorizontalAlignment.Left, -1, fs).X;
                 var tp = p + new Vector2(-w / 2, rad + 20);

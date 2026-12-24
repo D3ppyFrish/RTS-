@@ -21,7 +21,9 @@ shadowed wilds, and whose town, but its walls and towers, is hidden under fog of
 of it, and who earn clan honour by assassinations, sabotage and scouting to train their master ninja; see
 [Clan Kage](rules.md#clan-kage)) or the Fey (tricksters of old magic: cheap, frail sprites, wisps and enchanters, the last two
 paid in mana too, and fairy rings that channel mana from the trees round them instead of shrines and crystal; see
-[The Fey](rules.md#the-fey)), and under Against your rivals: one to start with, and **Add rival** for up to six, a
+[The Fey](rules.md#the-fey)) or the Gravebound (an undead host paid in souls, gathered from every death near them, that
+never breaks and is not healed away from home; their gravecallers raise the enemy's fallen as skeletons; see
+[The Gravebound](rules.md#the-gravebound)), and under Against your rivals: one to start with, and **Add rival** for up to six, a
 free-for-all where every side fights every other (**Remove** takes one out again). Each rival has its own faction (the
 same as yours makes a mirror match) and its own computer level; with two sides you start in the west or east, and with
 more the sides take turns along the west and east coasts. Then the
@@ -36,7 +38,7 @@ come in big waves from an open town; the Settlers (at Normal and Hard) wall thei
 stronger as the match goes on, and at Hard post their archers on it and keep a quarter of their soldiers
 at home behind it when the rest attack.
 Each faction has its own look for the menus, panels and buttons: castle stone for the Settlers, rough
-timber for the Orcs and the Elves, dark slate for the Deepfolk, castle stone for the Dwarves too, timber for the Reptilians, dark slate for Clan Kage and the Fey. The start screen changes to the look of the faction you pick. Destroy the other side's
+timber for the Orcs and the Elves, dark slate for the Deepfolk, castle stone for the Dwarves too, timber for the Reptilians, dark slate for Clan Kage and the Fey, violet-trimmed crystal slate for the Gravebound. The start screen changes to the look of the faction you pick. Destroy the other side's
 town hall to win, or (unless switched off on the start screen) hold more than half of the old ruins, the
 ancient sites, for 3 minutes: soldiers standing alone in one for 15 seconds take it, and the sites button in the
 top bar says how many you hold and counts down when someone holds most (see
@@ -82,12 +84,16 @@ its Look button takes the camera to where the objective is, Hide folds it. Alert
 enemy force as it comes. Lose your town, or the hero a mission says must live, and the mission is failed; the end
 panel offers it again. See [Story missions](rules.md#story-missions).
 
-The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick a faction to march with, pick a
-region you can reach (pulsing gold) and Attack: each region is a battle on its own land against its own rivals, with
-a twist such as fog, two rivals at once or the ancient sites to hold. Win and the region is yours: pick one of three
-lasting rewards (goods, extra troops, a banner back), and your heroes and up to six of your best veterans march on into
-the next battle with their ranks. Lose and a banner falls; lose all three and the conquest is over. Take the Ashen
-Throne to win. The conquest is kept on this computer between sessions. See [Conquest](rules.md#conquest).
+The **Conquest** button, beside Campaign, opens the map of *the Sundered Realm*. Pick how hard (Squire: 5 banners and
+easier rivals; Captain: 3 banners; Warlord: 2 banners and harder rivals) and a faction to march with; the chronicle of
+your past conquests is listed underneath. Every conquest deals the realm afresh: which peoples hold each region, and a
+twist waiting in each one between the first and the last (a veteran garrison, a second warband, a champion who pays a
+fourth reward, rich land, a rallying cry that gives a banner back...), shown as a badge on the map. Pick a region you
+can reach (pulsing gold) and Attack: each region is a battle on its own land against its holders. Win and the region is
+yours: pick one of the lasting rewards (goods, extra troops, a banner back), and your heroes, with their relics, and up
+to six of your best veterans march on into the next battle with their ranks. Lose and a banner falls; lose them all and
+the conquest is over. Take the Ashen Throne to win. The conquest is kept on this computer between sessions. See
+[Conquest](rules.md#conquest).
 
 Tick **Landfall: arrive by ship** on the start screen and the match opens at sea: your first people sail in on
 ships off your coast and come ashore, the workers build your town hall where your town starts (it holds your

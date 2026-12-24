@@ -322,6 +322,15 @@ public sealed partial class EconomySystem
     /// </summary>
     public int TitheMana(int player) => Find(player)?.TitheMana ?? 0;
 
+    /// <summary>The player's Soul-mending (a <see cref="TechEffectType.SoulMending"/> tech), or null.</summary>
+    public TechEffect? SoulMendingOf(int player) => Find(player)?.SoulMending;
+
+    /// <summary>The player's Rise again (a <see cref="TechEffectType.RiseAgain"/> tech), or null.</summary>
+    public TechEffect? RiseAgainOf(int player) => Find(player)?.RiseAgain;
+
+    /// <summary>Percent further the player's harvest of souls reaches (a <see cref="TechEffectType.Reaping"/> tech).</summary>
+    public int ReapPercent(int player) => Find(player)?.ReapPercent ?? 0;
+
     /// <summary>
     /// How many percent more the player's units' hits on enemy units deal from underground (a
     /// <see cref="TechEffectType.TunnelFight"/> tech); 0 if they have none.
@@ -796,6 +805,9 @@ public sealed partial class EconomySystem
         p.Bloodlust = null;
         p.GiantSlayer = null;
         p.TitheMana = 0;
+        p.ReapPercent = 0;
+        p.SoulMending = null;
+        p.RiseAgain = null;
         p.TunnelFightPercent = 0;
         p.HewnStonePercent = 0;
         p.SunWarmedPercent = 0;
@@ -939,6 +951,9 @@ public sealed partial class EconomySystem
                         if (p.GiantSlayer == null || e.Percent > p.GiantSlayer.Percent || (e.Percent == p.GiantSlayer.Percent && e.Amount < p.GiantSlayer.Amount)) p.GiantSlayer = e;
                         break;
                     case TechEffectType.Tithe: p.TitheMana = Math.Max(p.TitheMana, e.Amount); break;
+                    case TechEffectType.Reaping: p.ReapPercent = Math.Max(p.ReapPercent, e.Percent); break;
+                    case TechEffectType.SoulMending: if (p.SoulMending == null || e.Amount > p.SoulMending.Amount) p.SoulMending = e; break;
+                    case TechEffectType.RiseAgain: if (p.RiseAgain == null || e.Radius > p.RiseAgain.Radius) p.RiseAgain = e; break;
                     case TechEffectType.TunnelFight: p.TunnelFightPercent = Math.Max(p.TunnelFightPercent, e.Percent); break;
                     case TechEffectType.HewnStone: p.HewnStonePercent = Math.Max(p.HewnStonePercent, e.Percent); break;
                     case TechEffectType.SunWarmed: p.SunWarmedPercent = Math.Max(p.SunWarmedPercent, e.Percent); break;

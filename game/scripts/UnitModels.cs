@@ -1485,6 +1485,15 @@ public static partial class UnitModels
             .Box(-3, 6, -2, 2, 11, -2, NecroRobe).Box(-2, 15, -2, 1, 15, 1, NecroRobe)          // cloak and cowl
             .Box(3, 0, 1, 3, 14, 1, Dark).Box(4, 14, 1, 4, 14, 1, Dark)                         // staff
             .Box(4, 12, 0, 4, 13, 2, Bone).Box(4, 11, 1, 4, 11, 1, SoulFire),                   // finger bones and the lantern
+        // The lich: a crowned skeleton in long rotted robes of its owner's colour, its soul-fire burning bright, a tall staff
+        // topped with a skull.
+        "lich" => new Builder().Skeleton(legs: false)
+            .Box(-3, 0, -2, 2, 5, 1, NecroRobe).Box(-2, 0, 2, 1, 2, 2, TeamDark)                // long robes
+            .Box(-3, 6, -2, 2, 11, -2, TeamDark).Box(-3, 11, -1, 2, 11, 1, NecroRobe)           // cloak and mantle
+            .Box(-2, 14, -2, 1, 14, 1, Gold).Box(-2, 15, -2, -2, 16, -2, Gold).Box(1, 15, -2, 1, 16, -2, Gold) // the crown
+            .Box(-2, 15, 1, -2, 16, 1, Gold).Box(1, 15, 1, 1, 16, 1, Gold)
+            .Box(-1, 6, 1, 0, 9, 1, SoulFire)                                                   // soul-fire burning through
+            .Box(4, 0, 1, 4, 17, 1, Dark).Box(3, 18, 0, 5, 20, 2, Bone).Box(4, 19, 2, 4, 19, 2, SoulFire), // staff and skull
         // A bandit: a hooded outlaw in a patched green cloak, a dark scarf drawn up over the face so only the eyes show,
         // leather-wrapped legs and wrists, and a long knife held low in the right hand.
         "bandit" => new Builder().Humanoid()

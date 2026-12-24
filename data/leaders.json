@@ -10,7 +10,8 @@
 // No temperament gives a leader anything its level does not have. Lines are what it says to its rivals, as alerts, at
 // these moments: greeting (early on), attack (a wave or joint attack sets out), raid (a foray party sets out), beaten
 // (a wave of its is beaten), defend (its town is attacked), triumph (it brought down a rival's town hall), losing (it
-// lost a town hall and fights on). Every moment needs at least one line. The leaders are listed with the temperaments
+// lost a town hall and fights on), learned (it has learned one of a rival's habits: an ambush
+// met twice, the side raids come from, the troops that keep killing its soldiers). Every moment needs at least one line. The leaders are listed with the temperaments
 // taking turns, so that rivals left to chance in the same match are of different temperaments.
 [
   {
@@ -23,7 +24,8 @@
       "beaten": [ "A scratch. We'll be back before it scabs.", "Fall back, fall back! Ride again tomorrow." ],
       "defend": [ "At my door? Bold. Foolish, but bold.", "Every rider home, now!" ],
       "triumph": [ "Your hall burns bright. I do love a bonfire.", "Too slow. You were always too slow." ],
-      "losing": [ "You took my hall. I'll take ten of yours.", "Burn it all, then. I travel light." ]
+      "losing": [ "You took my hall. I'll take ten of yours.", "Burn it all, then. I travel light." ],
+      "learned": [ "Same trick twice? I learn faster than that.", "Try something new, neighbour. That one is worn out." ]
     }
   },
   {
@@ -36,7 +38,8 @@
       "beaten": [ "Back behind the walls. We have time.", "A dent. Mend it and try again." ],
       "defend": [ "Let them break their teeth on the gate.", "To the walls! Nobody gets through." ],
       "triumph": [ "Built in haste, fallen in haste.", "Your hall had poor footings." ],
-      "losing": [ "One hall gone. The stone remembers.", "Dig in deeper. We do not move." ]
+      "losing": [ "One hall gone. The stone remembers.", "Dig in deeper. We do not move." ],
+      "learned": [ "I have seen how you come. The stone has too.", "Once is chance. Twice is a habit. I mark habits." ]
     }
   },
   {
@@ -49,7 +52,8 @@
       "beaten": [ "You were where you should not have been.", "Patience. There is always another night." ],
       "defend": [ "Ah, you found me. How tiresome.", "Everyone home. Quietly." ],
       "triumph": [ "You never saw it coming. They never do.", "Such a pity. It was a lovely hall." ],
-      "losing": [ "A setback. I have others planned.", "You will regret being so thorough." ]
+      "losing": [ "A setback. I have others planned.", "You will regret being so thorough." ],
+      "learned": [ "You repeat yourself. How careless.", "I know your favourite move now. Try another." ]
     }
   },
   {
@@ -62,7 +66,8 @@
       "beaten": [ "Well fought. We'll do better.", "Back home, see to the wounded." ],
       "defend": [ "They're here! Hold the town!", "Stand fast, all of you." ],
       "triumph": [ "Your hall has fallen. Yield while you can.", "Well fought, but it is done." ],
-      "losing": [ "We lost the hall, not the war.", "Regroup. We are not finished." ]
+      "losing": [ "We lost the hall, not the war.", "Regroup. We are not finished." ],
+      "learned": [ "We have learned from that. It won't work again.", "Noted. We will be ready next time." ]
     }
   },
   {
@@ -75,7 +80,8 @@
       "beaten": [ "Ha! You bite back. Good.", "Pull back, lick the wounds, hunt again." ],
       "defend": [ "You hunt me? I'll show you hunting.", "Turn and fight, all of you!" ],
       "triumph": [ "Down it goes! Who's next?", "Your hall, my trophy." ],
-      "losing": [ "No hall? Then the whole land is my camp.", "I'm angrier now. You'll see." ]
+      "losing": [ "No hall? Then the whole land is my camp.", "I'm angrier now. You'll see." ],
+      "learned": [ "Hah! That old trick again? I have seen it.", "I know your tricks now, little chief." ]
     }
   },
   {
@@ -88,7 +94,8 @@
       "beaten": [ "Back to the walls. They have never failed me.", "We will come stronger. We always do." ],
       "defend": [ "You come to me? Good. My walls are hungry.", "Archers to the walls." ],
       "triumph": [ "You should have built thicker walls.", "Slow and steady. And now you fall." ],
-      "losing": [ "Walls can be rebuilt. So can I.", "One stone lost. A mountain remains." ]
+      "losing": [ "Walls can be rebuilt. So can I.", "One stone lost. A mountain remains." ],
+      "learned": [ "Patience teaches. I have learned your ways.", "Every blow you strike shows me the next." ]
     }
   },
   {
@@ -101,7 +108,8 @@
       "beaten": [ "A feint, darling. Only a feint.", "You saw through that one. Not the next." ],
       "defend": [ "Uninvited, and so rude.", "Close the doors. We are not at home." ],
       "triumph": [ "Was that your hall? It's gone now.", "Checkmate, I believe." ],
-      "losing": [ "Clever. Let me be cleverer.", "You have made an enemy, you know." ]
+      "losing": [ "Clever. Let me be cleverer.", "You have made an enemy, you know." ],
+      "learned": [ "I wear a mask for each of your tricks now.", "Predictable. I had hoped for better." ]
     }
   },
   {
@@ -114,7 +122,8 @@
       "beaten": [ "We misjudged them. Learn from it.", "Home, and heal." ],
       "defend": [ "The town is ours to keep. Defend it!", "Everyone to the hall!" ],
       "triumph": [ "Their hall is down. Press on.", "A clean victory. Well done, all." ],
-      "losing": [ "A hall lost. We carry on.", "Hold together. We can turn this." ]
+      "losing": [ "A hall lost. We carry on.", "Hold together. We can turn this." ],
+      "learned": [ "A lesson learned. We adjust.", "Fairly done, once. Not twice." ]
     }
   }
 ]

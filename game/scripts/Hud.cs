@@ -2918,7 +2918,8 @@ public partial class Hud : CanvasLayer
         _armyLabel.Text = $"Army {army.Id}: {army.Count} soldiers, {GoalText(army)}{state}" +
                           $"\n{body} with the main body" + (healing > 0 ? $", {healing} home healing" : "") +
                           (army.Count - body - healing > 0 ? $", {army.Count - body - healing} on the way" : "") +
-                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army);
+                          KeepText(army) + JointText(army) + SiegeText(army) + TacticsText(army) + PlanText(army) + GeneralText(army)
+                          + (_sim.Armies.LessonText(army) is { } lesson ? "\n" + lesson : "");
         var general = _sim.Armies.GeneralOf(PlayerControl.LocalPlayer);
         _armyGeneralButton.SetPressedNoSignal(army.UnderGeneral);
         foreach (var (button, st) in _strategyButtons)
@@ -6242,6 +6243,9 @@ public partial class Hud : CanvasLayer
         }
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
+        // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
+        if (econ.SoulsOf(player) is { } souls)
+            _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

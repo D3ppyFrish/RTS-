@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "conquest.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -174,6 +174,7 @@ public static class ContentLoader
                 ReadFile("leaders.json", "leader", ReadLeader);
                 ReadFile("missions.json", "mission", ReadMission);
                 ReadFile("boons.json", "boon", ReadBoon);
+                ReadFile("twists.json", "twist", ReadTwist);
                 ReadFile("conquest.json", "region", ReadRegion);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
@@ -2081,6 +2082,49 @@ public static class ContentLoader
             });
         }
 
+        private void ReadTwist(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "fog", "dayNight", "awakening", "worldEvents", "rivalGoods", "rivalValor", "rivalUnits",
+                "levelUp", "goods", "moreOffered", "banners");
+            if (id == null) return;
+            if (_db.Twist(id) != null)
+            {
+                o.Error("another twist already has this id");
+                return;
+            }
+            var def = new ConquestTwistDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Fog = o.Bool("fog"),
+                DayNight = o.Bool("dayNight"),
+                Awakening = o.Bool("awakening"),
+                WorldEvents = o.Bool("worldEvents"),
+                RivalGoods = o.Cost("rivalGoods"),
+                RivalValor = o.Int("rivalValor", 0, CombatSystem.MaxValor, 0),
+                LevelUp = o.Int("levelUp", 0, 2, 0),
+                Goods = o.Cost("goods"),
+                MoreOffered = o.Int("moreOffered", 0, 2, 0),
+                Banners = o.Int("banners", 0, 2, 0),
+            };
+            var given = UnitCounts(o, "rivalUnits", 20);
+            _db.Add(def);
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit");
+                    else if (u.Role is UnitRole.Monster or UnitRole.Boat) o.Error($"\"rivalUnits\" names \"{unit}\", which is not a unit of a player's");
+                    else list.Add((u, n));
+                }
+                def.RivalUnits = list.ToArray();
+            });
+        }
+
         private void ReadRegion(Obj o)
         {
             var id = o.Id();
@@ -3551,6 +3595,37 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Reaping:
+                        // { "type": "reaping", "percent": 50 }: the harvest of souls reaches "percent" further.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
+                    case TechEffectType.SoulMending:
+                    {
+                        // { "type": "soul_mending", "unit": "gravecaller", "hp": 8, "range": 5, "seconds": 3, "souls": 1 }:
+                        // each "unit" mends the most hurt of its side's dead in "range" by "hp" every "seconds", for "souls".
+                        o.Keys("type", "unit", "hp", "range", "seconds", "souls");
+                        var mender = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (mender != null && !_db.TryGetUnit(mender, out unit)) o.Error($"\"unit\" is \"{mender}\", which is not a unit");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Unit = unit, Amount = o.Int("hp", 1, 1000, 0, required: true), Radius = o.Int("range", 1, 20, 5),
+                            Ticks = o.Int("seconds", 1, 60, 3) * Tps, Most = o.Int("souls", 0, 100, 1),
+                        });
+                        break;
+                    }
+                    case TechEffectType.RiseAgain:
+                    {
+                        // { "type": "rise_again", "unit": "skeleton", "radius": 6 }: an enemy soldier the player's units kill
+                        // within "radius" of one of their dead casters rises as a "unit" of theirs.
+                        o.Keys("type", "unit", "radius");
+                        var risen = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (risen != null && !_db.TryGetUnit(risen, out unit)) o.Error($"\"unit\" is \"{risen}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Radius = o.Int("radius", 1, 30, 6) });
+                        break;
+                    }
                     case TechEffectType.Tithe:
                         // { "type": "tithe", "mana": 5 }: an enemy unit killed by a unit of the player's gives them "mana".
                         o.Keys("type", "mana");
@@ -4573,6 +4648,14 @@ public static class ContentLoader
             {
                 h.Add(b.Id); h.Add(b.Goods); h.Add(b.Valor); h.Add(b.Banners); h.Add(b.Once ? 1 : 0);
                 foreach (var (u, n) in b.Units) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.Twists.Count);
+            foreach (var t in db.Twists)
+            {
+                h.Add(t.Id);
+                h.Add(t.Fog ? 1 : 0); h.Add(t.DayNight ? 1 : 0); h.Add(t.Awakening ? 1 : 0); h.Add(t.WorldEvents ? 1 : 0);
+                h.Add(t.RivalGoods); h.Add(t.RivalValor); h.Add(t.LevelUp); h.Add(t.Goods); h.Add(t.MoreOffered); h.Add(t.Banners);
+                foreach (var (u, n) in t.RivalUnits) { h.Add(u.Index); h.Add(n); }
             }
             h.Add(db.Regions.Count);
             foreach (var r in db.Regions)

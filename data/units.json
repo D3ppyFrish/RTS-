@@ -826,6 +826,13 @@
     "speed": 4, "hp": 45, "model": "gravecaller", "damage": 10, "attackTime": 2, "range": 8, "sight": 9, "splash": 1.5,
     "attack": "crush", "chasm": true, "bleeds": false, "undead": true,
     "cost": { "stone": 20 }, "mana": 25, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The Gravebound's lich: a hero, one of a kind, raised for souls once its gravecallers know Soul-mending.
+  { "id": "lich", "name": "Lich", "faction": "gravebound", "role": "caster",
+    "description": "A hero, one of a kind, raised for 120 souls: a crowned skeleton in rotted robes, the soul-fire in it burning bright. Hurls great bolts of grave-cold that hit everyone near where they land, and can open a chasm. Your bone archers near the Lich shoot a quarter harder and your casters there cast again sooner. Never runs; no healer can mend it.",
+    "speed": 4, "hp": 180, "model": "lich", "damage": 16, "attackTime": 2, "range": 9, "sight": 11, "splash": 2,
+    "attack": "crush", "chasm": true, "bleeds": false, "undead": true, "armor": { "head": 1, "torso": 2 },
+    "hero": true, "rally": 10, "volley": 25, "quicken": 50,
+    "cost": { "stone": 40, "iron": 20 }, "mana": 120, "trainTime": 40, "trainedAt": "barracks", "requires": "grave_soul_mending", "start": false },
   // Barrow wights: the old dead of the burial mounds out in the grassland, four to a barrow. By day they lie still in it and
   // stir only when hurt; by night they walk on the players' storage nearest the barrow within "range" columns, fighting
   // whatever they meet, and batter it till dawn sends them home. The barrow raises a new one every "grow" seconds even once

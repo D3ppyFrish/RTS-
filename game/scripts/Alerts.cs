@@ -334,7 +334,7 @@ public partial class Alerts : VBoxContainer
     public static bool IsMinor(GameEventKind kind) => kind is GameEventKind.BuildingFinished or GameEventKind.UnitTrained
         or GameEventKind.UnitPromoted or GameEventKind.ResearchDone or GameEventKind.HeroLevelled or GameEventKind.LeaderSays
         or GameEventKind.WarlordTaunt or GameEventKind.BandJoined or GameEventKind.TributeSent or GameEventKind.OrderPosted
-        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded;
+        or GameEventKind.OrderFilled or GameEventKind.PowerEnded or GameEventKind.WorldEventEnded or GameEventKind.ArmyLearned;
 
     /// <summary>Why a toll town's guards fight the player's units: they struck it, or cannot pay its toll.</summary>
     private string TollUnpaid(GameEvent e)
@@ -503,6 +503,8 @@ public partial class Alerts : VBoxContainer
                 _ => $"Army {e.Subject}'s ambush was found: it slips away",
             }, (ArmyAmbushNews)e.Def is ArmyAmbushNews.Sprung ? GoodColour : (ArmyAmbushNews)e.Def is ArmyAmbushNews.LetPass ? ScoutColour : AttackColour),
             GameEventKind.ArmyAmbushFound => ($"Your scouts found {e.Detail} enemy soldiers lying in wait", ScoutColour),
+            GameEventKind.ArmyLearned when (ArmyLesson)e.Def == ArmyLesson.Trap =>
+                ($"Your armies learned: {Possessive(_sim.FactionOf(e.Subject).Name)} soldiers lie in wait here (met twice). They march round it now", ScoutColour),
             GameEventKind.ArmyCounters => ($"Army {e.Subject} now trains {ArmySystem.Many(content.Units[e.Def])} to replace its losses: " +
                 $"they beat the {e.Detail % 1000} {ArmySystem.FoeWord((UnitRole)(e.Detail / 1000))} you have seen", ScoutColour),
             GameEventKind.PowerComing when e.Subject != e.Player =>
@@ -536,6 +538,7 @@ public partial class Alerts : VBoxContainer
             PowerKind.Quake => $"{name}: the earth split in {n} places",
             PowerKind.Swamp => $"{name}: the swamp rose over {n} columns",
             PowerKind.Night => $"{name}: {n} enemies blinded",
+            PowerKind.Graves => $"{name}: {n} of the dead clawed up out of the ground",
             _ => $"{name}: {n} enemies fell asleep",
         };
     }

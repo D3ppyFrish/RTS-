@@ -21,6 +21,8 @@ public enum PowerKind : byte
     Night,
     /// <summary>The Fey's midsummer dream: every enemy round it falls asleep.</summary>
     Dream,
+    /// <summary>The Gravebound's the dead walk: the dead claw up out of the ground round it and fight, and the enemy there is struck with dread.</summary>
+    Graves,
 }
 
 /// <summary>

@@ -122,6 +122,24 @@ public class AiAmbushTests
     }
 
     [Fact]
+    public void AnAmbushThatCaughtNobodyIsSpentAndTheNextIsLaidSomewhereElse()
+    {
+        // Battle lessons (ArmySystem.Lessons.cs): a rival that met the trap there marches round it, so it moves on.
+        var (sim, ai) = Scene(AiLevel.Hard, "maudrin", rocks: (40, 90));
+        var (from, _, _) = AiPlayer.AmbushPlan(AiLevel.Hard, Temperament.Builder)!.Value;
+        Assert.True(Play(sim, ai, () => ai.AmbushArmy != 0, from + 30 * Tps), Story(ai));
+        Play(sim, ai, () => false, 2 * Tps);
+        var first = sim.Armies.Get(ai.AmbushArmy)!;
+        var (fx, fz) = (first.X, first.Z);
+        Assert.True(Play(sim, ai, () => ai.AmbushArmy == 0, AiPlayer.AmbushOutTicks + 10 * Tps), Story(ai));
+        Assert.True(Play(sim, ai, () => ai.AmbushArmy != 0 && sim.Armies.Get(ai.AmbushArmy)?.Goal == ArmyGoal.Ambush,
+            AiPlayer.AmbushAgainTicks + 30 * Tps), Story(ai));
+        var next = sim.Armies.Get(ai.AmbushArmy)!;
+        long d2 = (long)(next.X - fx) * (next.X - fx) + (long)(next.Z - fz) * (next.Z - fz);
+        Assert.True(d2 >= (long)ArmySystem.TrapMerge * ArmySystem.TrapMerge, $"first at {fx},{fz}, next at {next.X},{next.Z}");
+    }
+
+    [Fact]
     public void WithNoCoverOnTheWayItSendsNoParty()
     {
         // Open grass all the way: a party sent there would find no cover and walk home again, time after time.
