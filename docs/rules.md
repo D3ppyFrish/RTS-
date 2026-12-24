@@ -3913,7 +3913,21 @@ harvest souls.
 - **Their weakness**, then: no healing away from home, and soldiers that cost souls, which come from fighting. A rival who
   turtles behind walls and keeps its dead away from them starves them of souls; one who meets them in open battle feeds
   them.
-- Everyone's buildings, techs and the rest; their own buildings, techs, hero and power come later.
+- **Their techs** (`Units/CombatSystem.SoulMending.cs`; `GraveboundTests`):
+  - **The reaping** (`grave_reaping`, 60 wood and 40 stone, no tech before it; the `reaping` tech effect): their harvest of
+    souls reaches half again as far, 15 columns.
+  - **Soul-mending** (`grave_soul_mending`, after Basic magic; the `soul_mending` tech effect): every 3 seconds each
+    gravecaller (one not running, asleep or frozen) mends 8 hit points of the most hurt of their dead within 5 blocks
+    (never itself, never the living) for 1 soul; with no souls left it mends nobody. The only mending their dead get in
+    the field, and it is drawn as a healer's.
+  - **Rise again** (`grave_rise_again`, after Soul-mending; the `rise_again` tech effect): an enemy soldier with life in it
+    (not a worker, hero, cart, machine, ship, illusion or wild monster) killed by one of their units within 6 columns of
+    one of their gravecallers (any caster of theirs that is one of the dead) rises where it fell, once the dead are
+    gone, as a skeleton of theirs, while they have the housing for it. It still gives its soul.
+  - **Bone ward** (`grave_bone_ward`, after The reaping; `unit_hp`): their skeletons have a third more hit points.
+  - **The Black Crown** (`grave_black_crown`, after The reaping, Basic magic and Smelting) lets them raise their great
+    work, **the Necropolis** (`necropolis`), in the deep caves (see Ascendancy and great works).
+- Everyone's buildings and the rest; their own hero and power come later.
 - The numbers are first guesses, to be balanced against the others.
 
 ## Dropped relics and the Dusk Staff

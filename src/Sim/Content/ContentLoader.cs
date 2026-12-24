@@ -3550,6 +3550,37 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Reaping:
+                        // { "type": "reaping", "percent": 50 }: the harvest of souls reaches "percent" further.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
+                    case TechEffectType.SoulMending:
+                    {
+                        // { "type": "soul_mending", "unit": "gravecaller", "hp": 8, "range": 5, "seconds": 3, "souls": 1 }:
+                        // each "unit" mends the most hurt of its side's dead in "range" by "hp" every "seconds", for "souls".
+                        o.Keys("type", "unit", "hp", "range", "seconds", "souls");
+                        var mender = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (mender != null && !_db.TryGetUnit(mender, out unit)) o.Error($"\"unit\" is \"{mender}\", which is not a unit");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Unit = unit, Amount = o.Int("hp", 1, 1000, 0, required: true), Radius = o.Int("range", 1, 20, 5),
+                            Ticks = o.Int("seconds", 1, 60, 3) * Tps, Most = o.Int("souls", 0, 100, 1),
+                        });
+                        break;
+                    }
+                    case TechEffectType.RiseAgain:
+                    {
+                        // { "type": "rise_again", "unit": "skeleton", "radius": 6 }: an enemy soldier the player's units kill
+                        // within "radius" of one of their dead casters rises as a "unit" of theirs.
+                        o.Keys("type", "unit", "radius");
+                        var risen = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (risen != null && !_db.TryGetUnit(risen, out unit)) o.Error($"\"unit\" is \"{risen}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Radius = o.Int("radius", 1, 30, 6) });
+                        break;
+                    }
                     case TechEffectType.Tithe:
                         // { "type": "tithe", "mana": 5 }: an enemy unit killed by a unit of the player's gives them "mana".
                         o.Keys("type", "mana");

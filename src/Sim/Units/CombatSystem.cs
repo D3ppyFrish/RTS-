@@ -401,6 +401,7 @@ public sealed partial class CombatSystem
         if (Resolve()) BuildGrid();
         _smitten.Clear();
         StepHeals();
+        StepSoulMending(); // the Gravebound's gravecallers (CombatSystem.SoulMending.cs)
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
@@ -1607,6 +1608,7 @@ public sealed partial class CombatSystem
             Count(_losses, u.Owner[d]);
             _sim.Economy.Slain(d, killer); // clan honour: an assassination, or a hero lost
             _sim.Economy.HarvestSouls(d); // the Gravebound's souls (EconomySystem.Souls.cs)
+            if (killer >= 0) RiseAgain(d, killer); // the Gravebound's Rise again (CombatSystem.SoulMending.cs)
             Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
             BurstAcid(d); // the Deepfolk's Acid blood (CombatSystem.AcidBlood.cs)
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
@@ -1656,6 +1658,7 @@ public sealed partial class CombatSystem
         // A beaten monster that is tamed lives on, on its new side: it did not die.
         if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
+        if (_rising.Count > 0) RaiseRisen();
         return true;
     }
 
