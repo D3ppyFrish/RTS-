@@ -1077,7 +1077,9 @@ public partial class StartScreen : CanvasLayer
         name.AddThemeColorOverride("font_color", team.Lightened(0.45f));
         row.AddChild(name);
 
-        var faction = new OptionButton { Name = $"start_rival{k + 1}_faction", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(170, 0) };
+        // With sides to choose (two rivals or more) the row's choices are kept narrower, so two rows still fit on a line.
+        bool sides = _rivals.Count > 1;
+        var faction = new OptionButton { Name = $"start_rival{k + 1}_faction", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(sides ? 150 : 170, 0), FitToLongestItem = !sides };
         faction.AddThemeFontSizeOverride("font_size", 16);
         for (int f = 0; f < _content.Factions.Count; f++)
         {
@@ -1095,7 +1097,7 @@ public partial class StartScreen : CanvasLayer
         };
         row.AddChild(faction);
 
-        var level = new OptionButton { Name = $"start_rival{k + 1}_level", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 0) };
+        var level = new OptionButton { Name = $"start_rival{k + 1}_level", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(sides ? 110 : 130, 0), FitToLongestItem = !sides };
         level.AddThemeFontSizeOverride("font_size", 16);
         for (int l = 0; l < Levels.Length; l++)
         {
@@ -1106,7 +1108,7 @@ public partial class StartScreen : CanvasLayer
         level.TooltipText = "How well the computer plays this rival";
         level.Disabled = !_computer.ButtonPressed;
         // Its leader (data/leaders.json): by chance, or one picked; how it plays is in the tooltip.
-        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(160, 0) };
+        var leader = new OptionButton { Name = $"start_rival{k + 1}_leader", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(150, 0), FitToLongestItem = !sides };
         leader.AddThemeFontSizeOverride("font_size", 16);
         leader.AddItem("Any leader", 0);
         leader.SetItemTooltip(0, "A leader picked by chance as the match starts");
@@ -1136,7 +1138,7 @@ public partial class StartScreen : CanvasLayer
         // Its side, once there are two or more rivals: against everyone, your ally, or on the enemy team.
         if (_rivals.Count > 1)
         {
-            var side = new OptionButton { Name = $"start_rival{k + 1}_side", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 0) };
+            var side = new OptionButton { Name = $"start_rival{k + 1}_side", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0), FitToLongestItem = false };
             side.AddThemeFontSizeOverride("font_size", 16);
             for (int t = 0; t < SideNames.Length; t++)
             {
@@ -1154,6 +1156,7 @@ public partial class StartScreen : CanvasLayer
         }
 
         var where = Hud.MakeLabel(Where(p), 14);
+        where.Visible = !sides; // the name's tooltip still says where
         where.ThemeTypeVariation = UiStyle.Dim;
         where.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         where.CustomMinimumSize = new Vector2(36, 0);
@@ -1161,7 +1164,7 @@ public partial class StartScreen : CanvasLayer
 
         if (_rivals.Count > 1 && SelectedMap == null)
         {
-            var remove = Hud.MakeButton("Remove");
+            var remove = Hud.MakeButton("X");
             remove.Name = $"start_rival{k + 1}_remove";
             remove.ToggleMode = false;
             remove.TooltipText = $"Take rival {k + 1} out of the match";

@@ -362,7 +362,7 @@ public partial class Alerts : VBoxContainer
 
     /// <summary>An ally leader's line, if one goes with the event ("Vessa: “...”"), or "".</summary>
     private string AllyLine(int ally, int line) =>
-        _sim.Leaders.Of(ally) is { } leader && line >= 0 && line < leader.Lines.Count ? $" {leader.Name}: \u201c{leader.Lines[line].Text}\u201d" : "";
+        _sim.Leaders.Of(ally) is { } leader && line >= 0 && line < leader.Lines.Count ? $". {leader.Name}: \u201c{leader.Lines[line].Text}\u201d" : "";
 
     /// <summary>An ally calling on you (see <see cref="AllianceSystem"/>), its leader's plea with a call for help.</summary>
     private string AllyCallText(GameEvent e)

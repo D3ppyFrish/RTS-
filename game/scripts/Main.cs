@@ -100,6 +100,8 @@ namespace Rts.Game;
 ///   --ai-level=L          how well they play: easy, normal (the default), hard or classic (see AiLevel)
 ///   --ai-levels=A,B,..    each computer player's level, in player order (--ai-level for any not given)
 ///   --players=N           a map with a start for each of N sides (2 to 7, default 2): a free-for-all
+///   --teams=T0,T1,..      each player's team, in player order: players on one team are allies (see
+///                         Rts.Sim.AllianceSystem), sharing sight and winning together; 0,1,0,1 is two against two
 ///   --daynight[=off]      day, night and weather (see Rts.Sim.Conditions): night, bad weather and mist shorten
 ///                         sight and make ranged shots miss. A match started from the command line has them only
 ///                         with --daynight or --time-of-day; on the start screen they are ticked unless --daynight=off

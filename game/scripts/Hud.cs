@@ -886,6 +886,8 @@ public partial class Hud : CanvasLayer
         under.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         under.OffsetTop = 54;
         bar.GetParent().AddChild(under);
+        // The Allies menu (see Hud.Allies.cs) opens under its button, over the row.
+        if (_allyMenu != null) bar.GetParent().AddChild(_allyMenu);
         // The fair's offers on a row of their own, under the bar's second row (placed in RefreshWorldEvent).
         // Right of the alerts and left of the height slice, so it covers neither.
         _fairRow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);

@@ -90,7 +90,6 @@ public partial class Hud
             AllyButton(answer, $"ally_{ally}_no", "No", "Tell them you cannot").Pressed += () => _control.AnswerAlly(ally, false);
             _allyRows.Add((ally, row, name, answer, call));
         }
-        under.GetParent().CallDeferred(Node.MethodName.AddChild, _allyMenu);
     }
 
     private static string Lower(Good g) => g.ToString().ToLowerInvariant();
@@ -153,7 +152,10 @@ public partial class Hud
         if (_allyMenu.Visible)
         {
             var r = _alliesButton.GetGlobalRect();
-            _allyMenu.Position = new Vector2(r.Position.X, r.End.Y + 4);
+            // Under its button, kept inside the window, and over the corner buttons it may reach.
+            float right = GetViewport().GetVisibleRect().Size.X - 8;
+            _allyMenu.Position = new Vector2(Mathf.Max(8, Mathf.Min(r.Position.X, right - _allyMenu.Size.X)), r.End.Y + 4);
+            if (_allyMenu.GetIndex() != _allyMenu.GetParent().GetChildCount() - 1) _allyMenu.MoveToFront();
         }
     }
 

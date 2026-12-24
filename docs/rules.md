@@ -5099,6 +5099,61 @@ caravans trade at the other's town halls.
   hash; `ui-trade-screenshots.sh` agrees a deal with the computer and sends a caravan to its hall. All numbers are
   first guesses for playtesting.
 
+## Allies
+
+`src/Sim/AllianceSystem.cs`, `src/Sim/AI/AiPlayer.Allies.cs`: computer players as teammates. Players can be put on
+teams before the match starts (`AllianceSystem.SetTeam`; the start screen's Side choice per rival, `--teams=0,1,0,1`
+in the game and the match runner, `teams 0 1 0 1` in a command log). By default every player is on a team of their
+own, a free-for-all, and nothing below happens.
+
+- **One side**: allies never fight each other (`TruceSystem.Hostile`), so no truces or deals are needed between them
+  (none can be offered). They share sight: whatever one sees and hears, its allies do (`VisionSystem.Stamp`/`Hear`),
+  and allied units are always seen. The match goes on while two sides that are not allies are in play; an ally going
+  out does not end it, and when the last enemy falls the whole team wins (`MatchSystem.Won`), those already out too.
+- **Calls to arms** (`AllyCallCommand`): a player calls one ally or every ally to **attack** a spot (an enemy town),
+  **hold** a spot, or **help** at their town; or asks one ally for up to 1000 of a good. A call waits 30 seconds for an
+  answer (`AllyAnswerCommand`: yes or no, a reason and the leader's line), and a new call of the same kind takes the
+  place of one still waiting. Calls are kept 2 minutes. **Join** and **aid** calls are news: an ally telling you it
+  joins your attack, or sends soldiers to your town unasked.
+- **Goods** (`GiftCommand`): a player sends an ally goods from their storage nearest their town hall into the ally's
+  storage nearest the ally's town hall, at once.
+- **Computer allies** (from Easy up; the Classic one keeps to its own plan and says so) answer every call:
+  - **Call to arms**: no, and why, when its own town is attacked, its soldiers are out already (aid out, or a wave of
+    its own for a call to attack), it has fewer than 4 soldiers to spare after its town guard, or there is no way there
+    on land for its army within three times the straight distance. Otherwise yes: its spare soldiers march out as an
+    army (aggressive, in formation). Called to attack, it gathers 30 columns short of the town and strikes when 3 of the
+    caller's soldiers are within 30 columns of it, or after 2 minutes, and comes home once the town is razed. Called to
+    hold, it holds the spot 3 minutes; called to help, it stays until no enemy is near for 20 seconds. A call for help
+    from the same ally while its aid is out sends the aid on to the new spot. The aid comes home when beaten (below its
+    retreat share), when its own town is attacked, or after 6 minutes.
+  - **Its own calls**: when the enemy at its town weighs more than 70% of its soldiers at home, it calls its allies to
+    help (at most once a minute), with its leader's plea. Launching a wave or a joint attack, it calls its allies to
+    attack the same town (at most once a minute).
+  - **Unasked**: every 5 seconds with soldiers to spare and none out, it helps an ally's town it sees with 3 or more
+    rival players' soldiers in it (monsters raiding it are the ally's own affair), or joins an ally's army of 6 or more
+    marching on a town, and tells the ally.
+  - **Goods**: asked, it gives what it has over 150 of the good (and over what it keeps in reserve), or says it is
+    short. Every 3 minutes, with more than 600 of food, wood or stone, it sends 100 to an ally with less than 30.
+  - **In character**: every answer carries one of its leader's `agree` or `refuse` lines, and a call for help its
+    `plea` line (`data/leaders.json`).
+- **Your armies help too**: an army set to **Defend the towns** goes to an ally's town hall within 120 columns of where
+  it waits once the enemy is there and your own towns are clear (`ArmySystem.AllyReach`), and the **general** sends
+  its defence to an allied town hall within 120 columns of one of yours when your towns are clear and it is not out to
+  take a town (`ArmySystem.DefendHome`).
+- **In the game**: on the start screen, with two or more rivals, each has a Side: Enemy (alone against everyone), Ally
+  or Enemy team (allied with the other rivals on it). In the match the Allies button under the top bar takes the place
+  of an ally's truce and trade buttons; it turns gold and says how many are calling when an ally waits for your answer.
+  Its menu: Attack here and Hold here (then click the spot), Help my town (your town hall nearest where you look), and
+  per ally Ask and Send buttons for food, wood, stone and gold (100 at a time) and, while it calls on you, Yes and No.
+  Alerts tell you of every call, answer (yes or no, why, and the leader's words) and gift. The match end says Victory
+  when your team wins, even if your own town fell.
+- `AllianceTests` checks that allies never fight while rivals do, the team win, an ally going out not ending the match,
+  shared sight, gifts, calls and answers and calls running out, the log, a computer ally giving goods or saying it is
+  short, a computer ally answering a call to arms (too few, then yes with an army holding the spot, sent on to a call
+  for help, then busy for a call to attack), and an army defending an ally's town; `ui-allies-screenshots.sh` shows
+  the start screen's sides and the Allies menu, sends goods, asks for them and calls for help. The match runner's
+  `--teams` prints the team's win and the calls, answers and gifts. All numbers are first guesses for playtesting.
+
 ## Winning and computer players
 
 `src/Sim/MatchSystem.cs`: every player given a town hall at the start is in the match. A player with no
