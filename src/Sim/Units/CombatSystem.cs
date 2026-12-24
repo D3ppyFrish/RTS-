@@ -584,7 +584,7 @@ public sealed partial class CombatSystem
             t = u.IndexOf(u.Target[i]);
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
-            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
@@ -625,7 +625,7 @@ public sealed partial class CombatSystem
         // A guard first goes for whoever hits its charge, and fights only near its charge.
         bool guarding = order == CombatOrder.Guard;
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
-        if (by >= 0 && !u.Delving[by] && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
+        if (by >= 0 && !u.Delving[by] && Foes(i, by) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
         // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
@@ -1636,7 +1636,7 @@ public sealed partial class CombatSystem
             RaiseWarcry(killer); // a hero's warcry (CombatSystem.HeroSkills.cs)
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
-            monsters.Beaten(d, u.Owner[killer]);
+            monsters.Beaten(d, u.Owner[killer], killer);
             if (monsters.Tames(d, killer, PendingTamed(u.Owner[killer])))
             {
                 _tamed.Add((u.Id[d], u.Owner[killer]));
@@ -2264,6 +2264,12 @@ public sealed partial class CombatSystem
 
     /// <summary>True if units of the two sides fight each other (different sides, not at peace: see <see cref="TruceSystem"/>).</summary>
     private bool Hostile(int a, int b) => _sim.Truces.Hostile(a, b);
+
+    /// <summary>
+    /// True if unit i fights unit t: their sides are at war, or both are the wild side's and of kinds at feud
+    /// (see MonsterSystem.Wilds.cs).
+    /// </summary>
+    private bool Foes(int i, int t) => Hostile(U.Owner[i], U.Owner[t]) || (U.Owner[i] == U.Owner[t] && _sim.Monsters.Feuds(i, t));
 
     private void Near(Fix64 x, int y, Fix64 z, Fix64 radius, int height, int owner, bool allies, List<int> result)
     {

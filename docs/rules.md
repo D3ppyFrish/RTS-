@@ -2680,6 +2680,49 @@ areas, and Orcs who beat a wolf keep it.
   waiting and selects the next on each click (a box around several selects them all). They have a gold
   ring under them, and their panel has Ride (greyed out until a spearman is near enough) and Recruit.
 
+### Living wilds
+
+`MonsterSystem.Wilds.cs`, tests in `LivingWildsTests`. The lairs are not only camps waiting for soldiers: the kinds of
+monster fight over the land, hunt, grow on what they kill and take each other's dens. None of it raises an alert; it is
+all seen on the map, as packs that fight, grow, walk off to new dens and give chase.
+
+- **Feuds** (`rivals` in a lair in `data/units.json`, `LairDef.Rivals`, `MonsterSystem.Feuds`): wolves feud with wild boar
+  and gnolls, shade stalkers with wolves, werewolves with wild boar, bog horrors with giant crabs (each feud goes both
+  ways). A pack at home with nobody of the players' to go after goes after the nearest wild unit of a kind it names
+  within its guard radius and 4 more (`FeudReach`), as it would a player's unit; when a player's unit and a rival are
+  both near, it goes for the nearer. It picks such a fight only at full strength, and once a feud is fought out it
+  licks its wounds for 2 minutes (`FeudRestSeconds`) before it picks another, so the borders flare up now and then
+  rather than all the time; it always fights back. A monster struck by a rival kind turns on it, even from a player's unit it was
+  chasing. Two packs of one kind never fight, and the city-states' monsters stay out of it.
+- **Hunting and feeding**: red deer among a kind's rivals are its prey (wolves, gnolls, shade stalkers, werewolves). A
+  pack hunts deer that stray near only while it is below its fed size, half as many again as it starts with
+  (`FedSize`: 6 wolves, 5 boar). Every rival or deer a pack kills feeds it: one more of its monster is born at its den,
+  up to that size (a pack that grows on its own, the stalkers', only counts the kill). So a pack left in good hunting
+  ground grows, and deer near dens are thinned by the wolves before the hunters get them.
+- **Taking dens**: a lair whose last beast falls to a rival kind's pack is the victors'. If the victors are a plain pack
+  spread across the map (wolves, boar, shade stalkers, giant crabs: no totem, raids, pools, pass, cave, hours or
+  rampage of their own, `Settles`), half of that pack (at least one, keeping at least one) moves into the den, a lair
+  of theirs that roams, feeds and spreads as theirs do. The old den is gone; nobody gets its reward or its prize.
+  Emptied by a kind that does not settle (gnolls, werewolves), the den is left as a player would leave it.
+- **New tenants** (`Resettle`): a cleared den nobody has used, left for 5 minutes (`ResettleSeconds`) with no building
+  of anyone's within 40 columns, no start within 100 and no player's unit within 16 (`ResettleWatch`), gets a new pack.
+  The nearest lair within 96 columns (`ResettleRange`) of a kind that spreads through the den's biome and settles dens,
+  at full strength, not fighting and under its spreading cap (see "Packs spread"), has a pack born at its den as when
+  it spreads, which walks over and makes the den its own. The old den is gone. Use a den, or build by it, to keep the
+  land calm.
+- **Riled packs** (`Riled`): a pack one of whose beasts is struck by a player's unit is riled for 15 seconds after the
+  last blow (`RileSeconds`). Riled, it gives chase up to 56 columns from home (`RileLeash`) rather than its leash, does
+  not wander on, and where it loses its quarry it stays and goes after whoever it sees before it calms down and goes
+  home. Strike one and run, and the pack follows into a rival kind's den, where the feud takes over, or into a rival
+  player's outpost.
+- **So**: a player can let two dens wear each other down and finish the winners, lead a riled pack into the rival's
+  woodcutters, or keep a cleared corner quiet with a lodge or an outpost. Left alone, the wild shifts on its own: dens
+  change hands, packs swell where the deer are and the strongest kinds take more of the map.
+- **In the game**: the unit panel of a wild beast says "fighting the wild boars over its ground", "hunting a red deer",
+  "riled: giving chase far from its den" or "of a pack grown on its kills"; a den taken over is drawn as the new
+  tenants' den, and the cleared-lair pop-up says "A pack of wolves has moved into the wild boar den". All numbers are
+  first guesses for playtesting.
+
 ### Cleared dens
 
 `DenTests` (issue #3): once a lair is cleared, its den can be used once, by a player with one of their

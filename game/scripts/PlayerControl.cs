@@ -5163,6 +5163,10 @@ public partial class PlayerControl : Node
                $"unit={(first >= 0 ? _sim.Content.Units[u.Def[first]].Id : "none")} xp={(first >= 0 ? u.Xp[first] : 0)} " +
                $"can_evolve={canEvolve} evolved={evolved} heroes={heroes} auto_evolve={(autoForms.Count > 0 ? string.Join(',', autoForms) : "none")} " +
                $"beaten={beaten} monsters={monsters} riders={riders} wild={wild} lairs={lairs} " +
+               $"wild_feuding={Enumerable.Range(0, u.Count).Count(i => _sim.Monsters.IsWild(i) && u.Target[i] != 0 && _sim.Monsters.Feuds(i, u.IndexOf(u.Target[i])))} " +
+               $"wild_kills={_sim.Monsters.Lairs.Sum(l => l.Kills)} dens_taken={_sim.Monsters.Lairs.Count(l => l.TakenBy != 0)} " +
+               $"riled_packs={_sim.Monsters.Lairs.Count(l => !l.Cleared && _sim.Monsters.Riled(l))} " +
+               $"lair_kinds={string.Join(',', _sim.Monsters.Lairs.Where(l => !l.Cleared).GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}"))} " +
                $"den_usable={(UsableDen() != null ? 1 : 0)} dens_used={densUsed} den_buildings={lodges} den_forms={denForms} relics={relics} dropped_items={_sim.Items.Items.Count} item0_at={(_sim.Items.Items.Count > 0 ? $"{_sim.Items.Items[0].X},{_sim.Items.Items[0].Y},{_sim.Items.Items[0].Z}" : "none")} " +
                $"city={(_sim.Cities.Get(SelectedCity)?.Def.Id ?? "none")} holder={town?.Holder ?? -1} " +
                $"totem_owner={(town != null ? _sim.Cities.Totem(town)?.Owner ?? -1 : -1)} guards={town?.Guards.Count() ?? 0} " +

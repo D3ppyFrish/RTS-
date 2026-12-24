@@ -5483,6 +5483,7 @@ public partial class Hud : CanvasLayer
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Sleeping && l.Pack.Contains(u.Id[i])) is { } den)
                 heals += den.Monster.Lair!.Barrow != null ? " (lying still in its barrow till nightfall)" : " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs), barrow wights (MonsterSystem.Barrows.cs)
             if (_sim.Monsters.WalkingDead(i)) heals += " (walking on a town in the dark)";
+            heals += WildsText(i); // the living wilds (MonsterSystem.Wilds.cs)
             // Necromancers and the dead they raise (MonsterSystem.Necromancers.cs).
             if (_sim.Monsters.NecromancerLair(i) is { } necro)
                 heals += necro.Necro switch
@@ -6275,8 +6276,26 @@ public partial class Hud : CanvasLayer
         return label;
     }
 
-    private static string Plural(string name) =>
-        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name + "s";
+    public static string Plural(string name) =>
+        name.EndsWith("shaman") ? name + "s" : name.EndsWith("man") ? name[..^3] + "men" : name.EndsWith("deer") ? name
+        : name.EndsWith("f") ? name[..^1] + "ves" : name + "s";
+
+    /// <summary>What a wild monster is up to among the other kinds (MonsterSystem.Wilds.cs): a feud, a hunt, a riled chase, a fed pack.</summary>
+    private string WildsText(int i)
+    {
+        var u = _sim.Units;
+        if (!_sim.Monsters.IsWild(i) || _sim.Monsters.PackOf(i) is not { } pack) return "";
+        string text = "";
+        int t = u.Target[i] != 0 ? u.IndexOf(u.Target[i]) : -1;
+        if (t >= 0 && _sim.Monsters.Feuds(i, t))
+        {
+            var foe = _sim.Content.Units[u.Def[t]];
+            text += foe.IsGame ? $" (hunting a {foe.Name.ToLowerInvariant()})" : $" (fighting the {Plural(foe.Name.ToLowerInvariant())} over its ground)";
+        }
+        else if (_sim.Monsters.Riled(pack)) text += " (riled: giving chase far from its den)";
+        if (pack.Pack.Count > pack.Monster.Lair!.Pack && pack.Kills > 0) text += " (of a pack grown on its kills)";
+        return text;
+    }
 
     /// <summary>The unit panel's words for a warlord or one of his warband: who he is, whom he hunts, and what he has learned.</summary>
     private string WarlordText(Rts.Sim.Units.Lair camp, int i)
