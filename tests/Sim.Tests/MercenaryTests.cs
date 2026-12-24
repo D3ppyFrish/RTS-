@@ -280,4 +280,12 @@ public class MercenaryTests
         }
         Assert.Equal(Play(), Play());
     }
+
+    [Fact]
+    public void HiresAreLoggedForReplays()
+    {
+        var log = Replay.CommandLog.Parse("rts-log 1\nseed 1\nworld 32 16 32\nticks 10\n5 hire-company 1 2\n");
+        Assert.Equal(new HireCompanyCommand(1, 2), log.Commands[0].Command);
+        Assert.Contains("5 hire-company 1 2", log.ToString());
+    }
 }
