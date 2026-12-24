@@ -35,6 +35,8 @@ public partial class Hud : CanvasLayer
     private PlayerControl _control = null!;
 
     private readonly Label[] _stockLabels = new Label[Goods.Count];
+    /// <summary>The goods the local player has had any of this match: shown on the top bar from then on (see <see cref="ShowStock"/>).</summary>
+    private readonly bool[] _goodsHad = new bool[Goods.Count];
     private Label _popLabel = null!;
     private Label _manaLabel = null!;
     private Label _honourLabel = null!;
@@ -119,6 +121,7 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _skillRow = null!;
     private Label _skillLabel = null!;
     private Button _autoSkillButton = null!;
+    private Button _boldnessButton = null!;
     private readonly List<Button> _skillButtons = new();
     private string _skillKey = "";
     private HBoxContainer _tameRow = null!;
@@ -1874,6 +1877,15 @@ public partial class Hud : CanvasLayer
                                        "with many enemies near, staying alive when hurt, leading with many of your own near.";
         _autoSkillButton.Pressed += () => _control.ToggleAutoSkills();
         _skillRow.AddChild(_autoSkillButton);
+        _boldnessButton = MakeToolButton("Steady");
+        _boldnessButton.Name = "hero_boldness";
+        _boldnessButton.ToggleMode = false;
+        _boldnessButton.TooltipText = "How boldly the selected heroes fight on their own. Steady: take on an enemy hero or boss they are a " +
+                                      "match for, pull out at a third of their health. Cautious: only fights they clearly win, out at half. " +
+                                      "Bold: fights they might win, out at a fifth. Off: fight as any soldier. They come back once healed; " +
+                                      "your own orders always come first.";
+        _boldnessButton.Pressed += () => _control.CycleHeroBoldness();
+        _skillRow.AddChild(_boldnessButton);
         column.AddChild(_skillRow);
     }
 
@@ -1926,7 +1938,17 @@ public partial class Hud : CanvasLayer
         bool auto = heroes.Auto(player);
         _autoSkillButton.Text = auto ? "Auto skills: on" : "Auto skills: off";
         _autoSkillButton.SetPressedNoSignal(auto);
+        _boldnessButton.Text = BoldnessName(u.Boldness[hero]);
     }
+
+    /// <summary>A hero's boldness as its button says it.</summary>
+    public static string BoldnessName(HeroBoldness b) => b switch
+    {
+        HeroBoldness.Cautious => "Cautious",
+        HeroBoldness.Bold => "Bold",
+        HeroBoldness.Off => "Tactics: off",
+        _ => "Steady",
+    };
 
     /// <summary>What a kind of hero skill is, in a word or two, for tooltips and the unit panel.</summary>
     public static string SkillKindName(HeroSkillKind kind) => kind switch
@@ -4193,6 +4215,9 @@ public partial class Hud : CanvasLayer
         {
             // The race alone (the id, "Goblins"), so three towns' buttons fit in the top bar; the tooltip has the name.
             button.Text = $"{char.ToUpperInvariant(town.Def.Id[0])}{town.Def.Id[1..]}: {HolderText(town, player)}";
+            // Only once you have found the town (or someone holds it), so the row under the top bar is not six buttons for
+            // places you have never heard of; with fog of war off every town is in sight from the start.
+            button.Visible = town.Holder >= 0 || _sim.Vision.At(player, town.X, town.Z) != Rts.Sim.Sight.Unseen;
             button.SetPressedNoSignal(_control.SelectedCity == town.Id);
         }
         RefreshTruces();
@@ -5448,6 +5473,8 @@ public partial class Hud : CanvasLayer
             if (_sim.Combat.TakenRoot(i)) heals += " (rooted)"; // a treant standing its ground heals even in a fight
             if (_sim.Combat.InSmoke(i)) heals += " (in smoke)";
             if (_sim.Combat.Blinded(i)) heals += " (blinded by the dark)";
+            if (_sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Elder && l.Pack.Contains(u.Id[i])) is { } elder)
+                heals += elder.Monster.Lair!.Reward.Length > 0 ? " (of an elder lair of the frontier: a bigger pack, double the reward)" : " (of an elder lair of the frontier: a bigger pack)"; // MonsterSystem.Frontier.cs
             if (u.Asleep[i] > 0 && _sim.Monsters.IsWild(i) && _sim.Monsters.Lairs.FirstOrDefault(l => l.Sleeping && l.Pack.Contains(u.Id[i])) is { } den)
                 heals += den.Monster.Lair!.Barrow != null ? " (lying still in its barrow till nightfall)" : " (asleep in its den till nightfall)"; // the werewolves (MonsterSystem.Night.cs), barrow wights (MonsterSystem.Barrows.cs)
             if (_sim.Monsters.WalkingDead(i)) heals += " (walking on a town in the dark)";
@@ -6204,11 +6231,21 @@ public partial class Hud : CanvasLayer
         var econ = _sim.Economy;
         int player = PlayerControl.LocalPlayer;
         var stock = econ.Stockpile(player);
-        foreach (var good in Goods.All) _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
-        // Herbs only once you have some: the top bar is full, and most sides never pick any.
-        _stockLabels[(int)Good.Herbs].GetParent<Control>().Visible = stock[(int)Good.Herbs] > 0;
+        foreach (var good in Goods.All)
+        {
+            _stockLabels[(int)good].Text = stock[(int)good].ToString(CultureInfo.InvariantCulture);
+            // Food, wood and stone always; every other good (ore, coal, iron, gold, crystal, planks, cut stone, bricks...)
+            // from the first time you have any, then for good, so the first minutes' top bar is not a row of zeros for
+            // goods you cannot make yet. Herbs only while you have some: most sides never pick any.
+            if (stock[(int)good] > 0) _goodsHad[(int)good] = true;
+            _stockLabels[(int)good].GetParent<Control>().Visible = good == Good.Herbs ? stock[(int)good] > 0
+                : good is Good.Food or Good.Wood or Good.Stone || _goodsHad[(int)good];
+        }
         _popLabel.Text = $"{econ.Population(player)} / {econ.Housing(player)}";
         _manaLabel.Text = econ.Player(player).Mana.ToString(CultureInfo.InvariantCulture);
+        // The Gravebound's mana is souls, harvested from the dying near them (EconomySystem.Souls.cs).
+        if (econ.SoulsOf(player) is { } souls)
+            _manaLabel.GetParent<Control>().TooltipText = $"Souls (your mana): every living unit that dies within {souls.Reach} columns of your units or buildings gives you {souls.PerDeath} (a hero {souls.Hero}), whoever killed it, and each town hall {souls.Hall} every {souls.HallTicks / Simulation.TicksPerSecond} seconds. Spent on your soldiers and spells. Souls harvested this match: {econ.SoulsHarvested}";
         // Clan honour, for a faction that keeps it (Clan Kage).
         _honourLabel.GetParent<Control>().Visible = econ.HonourOf(player) != null;
         _honourLabel.Text = econ.Honour(player).ToString(CultureInfo.InvariantCulture);

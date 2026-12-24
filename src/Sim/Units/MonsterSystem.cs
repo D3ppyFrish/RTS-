@@ -49,6 +49,11 @@ public sealed class Lair
     /// It stays set once the totem is down; the lair is cleared then.
     /// </summary>
     public int Totem { get; internal set; }
+    /// <summary>
+    /// An elder lair of the frontier (see MonsterSystem.Frontier.cs): its pack is bigger than its monster's usual one and
+    /// clearing it pays more.
+    /// </summary>
+    public bool Elder { get; internal set; }
     // The player whose unit last struck the totem, or -1.
     internal int TotemHitBy = -1;
 
@@ -574,21 +579,26 @@ public sealed partial class MonsterSystem
             if (def.Pass && PlaceInPasses(monster, placed) > 0) continue;
             if (def.Cave && PlaceInCaves(monster, count, placed) > 0) continue;
             var starts = _sim.Map.Starts;
+            int aimed = AimedRaidCamps(def.Count, count, starts.Count);
             for (int n = 0; n < count; n++)
             {
                 // A raiding camp is put in reach of each start in turn (the n-th camp the n-th start's, round again), so
-                // every side is raided alike; with no ground in reach of that start it goes anywhere in its biome.
-                int aim = raiders && def.Raid != null && starts.Count > 0 ? n % starts.Count : -1;
+                // every side is raided alike; with no ground in reach of that start it goes anywhere in its biome. On a map
+                // bigger than the default one, the camps past those a start gets on it go out to the frontier instead
+                // (MonsterSystem.Frontier.cs), out of reach of every start, so a bigger map is wilder without more raids at home.
+                int aim = raiders && def.Raid != null && starts.Count > 0 && n < aimed ? n % starts.Count : -1;
                 if (aim >= 0 && TryWild(aim)) continue;
+                if (raiders && def.Raid != null && n >= aimed && TryWild(-1, far: def.Raid.Range)) continue;
                 TryWild(-1);
             }
 
-            bool TryWild(int aim)
+            bool TryWild(int aim, int far = 0)
             {
                 for (int t = 0; t < WildTries; t++)
                 {
                     int x = rng.Range(0, World.SizeX), z = rng.Range(0, World.SizeZ);
                     if (_sim.Map.BiomeAt(x, z) != def.Biome || !WildSiteFits(x, z) || (raiders && NearHerd(x, z))) continue;
+                    if (far > 0 && NearestStart(x, z) <= far) continue;
                     // A skin hollow keeps deep in its wood, the biome all round it, and is only marked now: it comes into
                     // the world with its first skinchanger (MonsterSystem.Skinchangers.cs).
                     if (def.Guise != null)
@@ -1464,6 +1474,12 @@ public sealed partial class MonsterSystem
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
+        if (lair.Elder) // an elder lair of the frontier pays more (MonsterSystem.Frontier.cs)
+        {
+            var paid = new GoodAmount[reward.Length];
+            for (int k = 0; k < reward.Length; k++) paid[k] = reward[k] with { Amount = reward[k].Amount * (100 + ElderRewardPercent) / 100 };
+            reward = paid;
+        }
         if (_sim.Happenings.RewardPercent is var more and > 0) // a blood moon pays more (World/WorldEventSystem.cs)
         {
             var paid = new GoodAmount[reward.Length];

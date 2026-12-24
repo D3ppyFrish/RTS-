@@ -46,6 +46,8 @@
     "description": "Win a match as Clan Kage." },
   { "id": "win_fey", "name": "Old magic", "icon": "fairy_ring", "win": true, "faction": "fey",
     "description": "Win a match as the Fey." },
+  { "id": "win_gravebound", "name": "The dead walk", "icon": "crown", "win": true, "faction": "gravebound",
+    "description": "Win a match as the Gravebound." },
 
   { "id": "two_hundred_fallen", "name": "Two hundred fallen", "icon": "bow", "kills": 200,
     "description": "Kill 200 units in one match." },

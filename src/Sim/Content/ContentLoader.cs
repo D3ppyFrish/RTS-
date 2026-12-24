@@ -240,7 +240,7 @@ public static class ContentLoader
         private void ReadFaction(Obj o)
         {
             var id = o.Id();
-            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power");
+            o.Keys("id", "name", "description", "uiLook", "experience", "tamesMonsters", "tameMost", "duskTree", "aiStyle", "look", "replaces", "hiddenVillage", "native", "honour", "power", "souls", "preview");
             if (id == null) return;
             if (_db.TryGetFaction(id, out _) || id == _db.Wild.Id)
             {
@@ -262,6 +262,8 @@ public static class ContentLoader
                 HiddenVillage = o.Int("hiddenVillage", 0, 40, 0),
                 Native = o.Bool("native"),
                 Honour = Honour(o),
+                Souls = Souls(o),
+                Preview = o.Bool("preview"),
                 Power = Power(o),
             };
             _db.Add(faction);
@@ -437,6 +439,30 @@ public static class ContentLoader
                 BuildingLost = o.Int("buildingLost", 0, 10000, 5),
                 HallLost = o.Int("hallLost", 0, 10000, 20),
                 HeroLost = o.Int("heroLost", 0, 10000, 20),
+            };
+        }
+
+        /// <summary>
+        /// A faction's harvest of souls, <c>"souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 }</c>,
+        /// or null if it harvests none.
+        /// </summary>
+        private SoulRules? Souls(Obj faction)
+        {
+            if (!faction.E.TryGetProperty("souls", out var e)) return null;
+            var o = new Obj(_errors, faction.File, "souls", $"{faction.Where}, souls", e);
+            if (e.ValueKind != JsonValueKind.Object)
+            {
+                o.Error("should be an object: { \"reach\": 10, \"perDeath\": 3, ... }");
+                return null;
+            }
+            o.Keys("reach", "perDeath", "hero", "hall", "hallSeconds");
+            return new SoulRules
+            {
+                Reach = o.Int("reach", 1, 64, 10),
+                PerDeath = o.Int("perDeath", 0, 1000, 3),
+                Hero = o.Int("hero", 0, 10000, 15),
+                Hall = o.Int("hall", 0, 1000, 1),
+                HallTicks = o.Int("hallSeconds", 1, 600, 5) * Simulation.TicksPerSecond,
             };
         }
 
@@ -3555,6 +3581,37 @@ public static class ContentLoader
                         o.Keys("type", "percent");
                         effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
                         break;
+                    case TechEffectType.Reaping:
+                        // { "type": "reaping", "percent": 50 }: the harvest of souls reaches "percent" further.
+                        o.Keys("type", "percent");
+                        effects.Add(new TechEffect { Type = type, Percent = o.Int("percent", 1, 300, 0, required: true) });
+                        break;
+                    case TechEffectType.SoulMending:
+                    {
+                        // { "type": "soul_mending", "unit": "gravecaller", "hp": 8, "range": 5, "seconds": 3, "souls": 1 }:
+                        // each "unit" mends the most hurt of its side's dead in "range" by "hp" every "seconds", for "souls".
+                        o.Keys("type", "unit", "hp", "range", "seconds", "souls");
+                        var mender = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (mender != null && !_db.TryGetUnit(mender, out unit)) o.Error($"\"unit\" is \"{mender}\", which is not a unit");
+                        effects.Add(new TechEffect
+                        {
+                            Type = type, Unit = unit, Amount = o.Int("hp", 1, 1000, 0, required: true), Radius = o.Int("range", 1, 20, 5),
+                            Ticks = o.Int("seconds", 1, 60, 3) * Tps, Most = o.Int("souls", 0, 100, 1),
+                        });
+                        break;
+                    }
+                    case TechEffectType.RiseAgain:
+                    {
+                        // { "type": "rise_again", "unit": "skeleton", "radius": 6 }: an enemy soldier the player's units kill
+                        // within "radius" of one of their dead casters rises as a "unit" of theirs.
+                        o.Keys("type", "unit", "radius");
+                        var risen = o.Str("unit", true);
+                        UnitDef? unit = null;
+                        if (risen != null && !_db.TryGetUnit(risen, out unit)) o.Error($"\"unit\" is \"{risen}\", which is not a unit");
+                        effects.Add(new TechEffect { Type = type, Unit = unit, Radius = o.Int("radius", 1, 30, 6) });
+                        break;
+                    }
                     case TechEffectType.Tithe:
                         // { "type": "tithe", "mana": 5 }: an enemy unit killed by a unit of the player's gives them "mana".
                         o.Keys("type", "mana");
@@ -4014,6 +4071,9 @@ public static class ContentLoader
         private void CheckRequired()
         {
             if (_db.Factions.Count == 0) _errors.Add("factions.json: there must be at least one faction");
+            for (int f = 1; f < _db.Factions.Count; f++)
+                if (_db.Factions[f - 1].Preview && !_db.Factions[f].Preview)
+                    _errors.Add($"factions.json: {_db.Factions[f].Id} comes after {_db.Factions[f - 1].Id}, still being made (\"preview\"): those come last");
             if (!_db.TryGetBuilding("town_hall", out var hall) || hall.Kind != BuildingKind.TownHall)
                 _errors.Add("buildings.json: there must be a building \"town_hall\" of kind town_hall (every player starts with one)");
             else if (hall.Requires.Count > 0 || hall.Faction != null)
@@ -4095,6 +4155,12 @@ public static class ContentLoader
                 h.Add((int)f.AiStyle);
                 h.Add((int)f.Look);
                 if (f.Native) h.Add(3300);
+                if (f.Preview) h.Add(3301);
+                if (f.Souls is { } souls)
+                {
+                    h.Add(3302);
+                    h.Add(souls.Reach); h.Add(souls.PerDeath); h.Add(souls.Hero); h.Add(souls.Hall); h.Add(souls.HallTicks);
+                }
                 foreach (var (from, to) in f.UnitReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 foreach (var (from, to) in f.BuildingReplacements) { h.Add(from.Id); h.Add(to.Id); }
                 if (f.Honour is { } hon)

@@ -111,5 +111,17 @@
   { "id": "ninja_vanish", "hero": "master_ninja", "level": 4, "kind": "second_wind", "name": "Into the smoke", "below": 25, "percent": 40, "seconds": 75,
     "description": "Brought under a quarter of its hit points, it gets 40% of them back and full heart, once every 75 seconds." },
   { "id": "ninja_master", "hero": "master_ninja", "level": 4, "kind": "aura", "name": "Sensei", "radius": 4, "percent": 50,
-    "description": "Its steadying reaches 4 blocks further, and its side near it hold half as firm again." }
+    "description": "Its steadying reaches 4 blocks further, and its side near it hold half as firm again." },
+  { "id": "lich_reap", "hero": "lich", "level": 2, "kind": "strikes", "name": "Soul scythe", "count": 2, "radius": 3, "percent": 50,
+    "description": "Each blast that lands reaps on into the two enemies nearest it within 3 blocks, at half the damage." },
+  { "id": "lich_court", "hero": "lich", "level": 2, "kind": "aura", "name": "Court of the dead", "radius": 4, "percent": 50,
+    "description": "Its rally reaches 4 blocks further, and what it gives the dead near it is half as strong again." },
+  { "id": "lich_drink", "hero": "lich", "level": 3, "kind": "lifesteal", "name": "Drink the living", "percent": 30,
+    "description": "Gets back 30% of the damage its blasts deal as hit points." },
+  { "id": "lich_dread", "hero": "lich", "level": 3, "kind": "dread", "name": "Grave chill", "amount": 10,
+    "description": "Each blast that lands takes 10 morale from the struck." },
+  { "id": "lich_claim", "hero": "lich", "level": 4, "kind": "finisher", "name": "Claim the soul", "percent": 20,
+    "description": "A blast that leaves an enemy at a fifth of its hit points or less tears its soul out." },
+  { "id": "lich_phylactery", "hero": "lich", "level": 4, "kind": "second_wind", "name": "Phylactery", "below": 30, "percent": 50, "seconds": 90,
+    "description": "Brought under 30% of its hit points, it draws half of them back from its hidden heart, once every 90 seconds." }
 ]

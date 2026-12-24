@@ -1909,6 +1909,49 @@ fighting, so an army kept alive is worth more than a fresh one.
 - Test and scripted runs: `renown N` in `InputScript.cs`; `hero_level`, `hero_pick`, `skills_learned`, `auto_skills`,
   `hero_strikes`, `finishing_blows` in `print`; `scripts/ui-hero-skills-screenshots.sh`.
 
+## Hero tactics
+
+`src/Sim/Units/CombatSystem.HeroTactics.cs` (tests in `HeroTacticsTests.cs`): a player's hero fighting on its own fights
+like a hero, not like any soldier, as boldly as its player sets it (`HeroBoldnessCommand`, `UnitStore.Boldness`; the hero
+row's boldness button). Every hero starts **Steady**; it can be set **Bold**, **Cautious** or **Off** (no hero tactics: it
+fights as any soldier does). Computer players' heroes are Steady too.
+
+- **Sizing up** (`Beats`): an enemy hero or a wild boss in sight is weighed against the hero, each side's might (hit
+  points times damage a second, as armies weigh units) with half that of the fighters of its own side within 8 columns
+  (`HelpRadius`). Steady wants at least as much as the other side, Cautious half again as much, Bold 60% of it
+  (`MarginPercent`). One it is a match for it seeks out: it counts as nearer for its battle sense (30% of the distance,
+  `DuelWeight`); one it is not it leaves to the others (four times as far, `OutmatchedWeight`). So a lone Marshal leaves
+  a stone giant alone, but with a dozen knights round it a bold one leads the fight on it (and its finisher's crushing
+  blows land, see Boss fights).
+- **Finishing**: with a finishing blow learned, an enemy at or under the blow's mark counts as nearer (30%,
+  `FinishWeight`; not machines or boats).
+- **Guarding**: an enemy fighting a hero counts as nearer (50%, `GuardWeight`) for every other unit of the hero's side,
+  heroes and soldiers alike, so they close round a hero in trouble.
+- **Pulling out** (`StepHeroTactics`, twice a second): down to its boldness's mark (`PullOutPercent`: Cautious half its hit
+  points, Steady a third, Bold a fifth; 20 more when what hit it last is a hero or boss it is no match for,
+  `OutmatchedExtra`), with an enemy on it (it was hit, or an enemy fighter is within 6 columns), a hero not in an army
+  walks out of the fight without fighting. It does not if the enemy it fights would fall in under half the time the
+  enemies on it take to bring it down (`Winning`): it finishes that fight first. It goes to a healer of its side in sight;
+  else behind its own side, 5 columns beyond the middle of their fighters within 16 columns (two at least) on the far side
+  from the enemy (`HeroCover`); else, if no enemy melee fighter within 6 columns is faster than it (`Outrun`: then walking
+  off would only give it its back, and it fights on), to its nearest town hall within 120 columns (`PullOutReach`; at home
+  already it fights for it), or 14 columns straight away from the enemy. A melee hero with a healer in sight is patched up
+  behind it as any soldier is (see Patching up the wounded), and an army's hero is sent home or to a healer by its army:
+  both at the hero's own mark (`CombatSystem.Hurt` reads it), so a bold hero stays in the line longer and a cautious one
+  leaves sooner.
+- **Recovering** (`HeroRecovering`): until it is back to 90% of its hit points (`ArmySystem.HealedPercent`) a hero that
+  pulled out holds its ground, striking only what comes within its reach; then, standing idle, it attack-moves back to
+  where it left the fight (where it was going, if it was on an attack-move or a patrol), fighting on the way.
+- **Direct orders win**: all of this is only for its own fights (fighting what it meets, an attack-move or a patrol). A
+  hero told to attack, guard, move or hold its ground does as it is told however hurt, and any order given to one that
+  pulled out calls off its going back.
+- **On and off** (`HeroTacticsTests.Waves`): a Marshal and four spearmen holding a town against six waves of a rival's
+  spearmen (3 to 8 a wave, the last led by the rival's Marshal), two spearmen joining at each wave, twelve times over:
+  with tactics off the Marshal lived through 3 of the 12, Steady 5, Cautious 5, Bold 4; the Steady survivors earned
+  nearly twice the renown (3987 to 2111), and the side killed about as many (265 of the rival's units to 271).
+- Counted: `HeroPullOuts`, `HeroRejoins`; boldness and the spot to go back to are in the units' state hash. All numbers are
+  first guesses for playtesting.
+
 ## Evolution
 
 `src/Sim/Units/EvolutionSystem.cs` is the Settlers' signature: their units earn experience and evolve.
@@ -2056,7 +2099,8 @@ areas, and Orcs who beat a wolf keep it.
   (`MonsterSystem.WildCount`, `BeyondWildness`): the land beyond the default map's area counts twice, so the
   large 1024 map (`RegionGenerator.LargeSize`, picked on the start screen) has 5.75 times the data's count
   rather than 4 (5, 11, 5, 11 and 11; any other kind likewise), and the default map and smaller ones get as
-  many as ever. Each den is at least 100 blocks from
+  many as ever (the vast 1536 map, `VastSize`, 15.75 times). Raiding camps beyond the default map's count go out to
+  the frontier rather than to the starts (see [The frontier](#the-frontier-of-the-large-and-vast-maps)). Each den is at least 100 blocks from
   every start and 40 from any other lair or town. A boar herd is three boars (80 hit points, quick, tusks
   that pierce) that pay 200 food; Orcs who beat a boar can ride it, and the spearman becomes a tusker (see
   Beast mounts, below). A stone giant stands alone and is a **late-game boss** (issue #308,
@@ -3909,6 +3953,75 @@ it that stand by one of their fairy rings take the paths to their finished ring 
 for them (`Weight` in `AiPlayer.Smart.cs`; the Classic level's barracks choice too), and the town governor likewise.
 All numbers are first guesses to be tuned in playtests.
 
+## The Gravebound
+
+The Gravebound are the ninth faction, an undead host that grows by the deaths round it instead of by feeding its towns
+(`GraveboundTests`; `Economy/EconomySystem.Souls.cs`). A faction can be marked as still being made (`"preview": true` in
+`data/factions.json`, `FactionDef.Preview`): the start screen, its rival lists and the conquest then leave it out, but a
+match set up with it still plays it; such a faction comes last in the data. No faction is marked so now. They are not the wild's dead (the barrows' wights, the
+necromancers' risen): those raise themselves from graves and blood; the Gravebound are a player's side with a town, and
+harvest souls.
+
+- **Their own units** (`"replaces"` in `data/factions.json`): the barracks trains **skeletons** instead of spearmen,
+  **bone archers** instead of archers, **grave riders** instead of riders and **gravecallers** instead of mages and
+  healers. Workers and sappers are everyone's: living thralls, paid in food as anyone's. They start with as many units
+  as anyone, their own in place of those they replace.
+  - The **skeleton** (line infantry, 70 hit points, speed 4, 8 slashing damage a second, a rusted shield that stops 15%
+    of blows from in front) costs 15 wood and 10 souls, trained in 12 seconds.
+  - The **bone archer** (ranged, 45 hit points, 6 piercing damage every 1.2 seconds at 9 blocks, as far as an archer)
+    costs 25 wood and 10 souls; needs Archery.
+  - The **grave rider** (cavalry, 110 hit points, speed 7.5, 12 piercing damage a second) costs 20 wood, 5 iron and 25
+    souls; needs Horse breeding.
+  - The **gravecaller** (caster, 45 hit points, 10 crushing damage every 2 seconds at 8 blocks, splashing 1.5 blocks)
+    can open a Chasm (see Terrain magic). 20 stone and 25 souls; needs Basic magic.
+- **Souls** (`"souls"` in `data/factions.json`, `FactionDef.Souls`, `EconomySystem.HarvestSouls`): the Gravebound's mana is
+  souls, the same pool, shown and spent as mana (`UnitDef.Mana`): their soldiers are paid in souls and a little wood,
+  stone or iron, never in food. Souls come
+  - from **every death near them**: each unit with life in it (one that bleeds: not one of the dead, a machine, a ship or
+    a golem; an illusion fades and gives none) that dies in a fight within 10 columns of one of their living units or
+    finished buildings gives them 3 souls, a hero 15, whoever killed it and whoever it served: a rival's, the wild's,
+    their own living workers. Two rivals fighting next to a skeleton feed the Gravebound. Each Gravebound player in reach
+    takes the soul;
+  - from **their town halls**: each finished one gives 1 soul every 5 seconds, the old graves under it, so a host that has
+    not fought yet can still raise a few;
+  - from a **shrine**, whose keeper channels crystal into mana as anyone's does.
+  They start with as much as anyone (50).
+- **The dead** (`"undead"` on a unit, `UnitDef.Undead`; `"bleeds": false`):
+  - they **never break and run**, however much heart they lose (`CombatSystem`, the rout check);
+  - they **do not bleed**, so they leave no blood and cannot bleed to death;
+  - **no healer mends them** (`StepHeals` passes them by for the living), and **they do not mend in the field**: out of
+    the fight they get their hit points back only at home (within reach of one of their town halls, houses or field
+    hospitals, at the home rate; `CombatSystem.GraveRest`). A Gravebound army far from home wears down and has to be
+    replaced with fresh dead or brought home.
+- **Their weakness**, then: no healing away from home, and soldiers that cost souls, which come from fighting. A rival who
+  turtles behind walls and keeps its dead away from them starves them of souls; one who meets them in open battle feeds
+  them.
+- **Their techs** (`Units/CombatSystem.SoulMending.cs`; `GraveboundTests`):
+  - **The reaping** (`grave_reaping`, 60 wood and 40 stone, no tech before it; the `reaping` tech effect): their harvest of
+    souls reaches half again as far, 15 columns.
+  - **Soul-mending** (`grave_soul_mending`, after Basic magic; the `soul_mending` tech effect): every 3 seconds each
+    gravecaller (one not running, asleep or frozen) mends 8 hit points of the most hurt of their dead within 5 blocks
+    (never itself, never the living) for 1 soul; with no souls left it mends nobody. The only mending their dead get in
+    the field, and it is drawn as a healer's.
+  - **Rise again** (`grave_rise_again`, after Soul-mending; the `rise_again` tech effect): an enemy soldier with life in it
+    (not a worker, hero, cart, machine, ship, illusion or wild monster) killed by one of their units within 6 columns of
+    one of their gravecallers (any caster of theirs that is one of the dead) rises where it fell, once the dead are
+    gone, as a skeleton of theirs, while they have the housing for it. It still gives its soul.
+  - **Bone ward** (`grave_bone_ward`, after The reaping; `unit_hp`): their skeletons have a third more hit points.
+  - **The Black Crown** (`grave_black_crown`, after The reaping, Basic magic and Smelting) lets them raise their great
+    work, **the Necropolis** (`necropolis`), in the deep caves (see Ascendancy and great works).
+- **The lich** (`lich`; a hero, one of a kind, trained at the barracks once they know Soul-mending, for 40 stone, 20 iron
+  and 120 souls, 40 seconds): a crowned skeleton caster (180 hit points, 16 crushing damage every 2 seconds at 9 blocks,
+  splashing 2 blocks, Chasm). Their bone archers within 10 blocks of it shoot a quarter harder and their casters there are
+  ready to cast again a third sooner (`volley` 25, `quicken` 50). It never runs, and no healer mends it.
+- **Their power, The Dead Walk** (`"kind": "graves"`, `PowerSystem.Graves`; see Faction powers): after a 5-second warning
+  the ground round the spot splits and up to 10 skeletons claw up out of it (any open ground a unit can stand on within 7
+  columns, not water or a building), fighting for 40 seconds before they crumble; and every enemy within 7 columns (but
+  heroes, machines, ships and the dead) loses 30 morale at once. It charges on souls spent (40 a hundred, soldiers and
+  spells alike) and kills (10 each).
+- Everyone's buildings and the rest.
+- The numbers are first guesses, to be balanced against the others.
+
 ## Dropped relics and the Dusk Staff
 
 Issue #73. A unit that dies bearing a relic or the Dusk Staff drops it in the block where it fell
@@ -4467,6 +4580,31 @@ Heartscar. All numbers are first guesses for playtesting.
   monster, and keep them.
 - **In the game**: the stalkers have their own model (a big blue-black wolf with a grey-blue mane and pale eyes)
   and the shade pelt its own icon.
+
+## The frontier of the large and vast maps
+
+`src/Sim/Units/MonsterSystem.Frontier.cs` (`PlaceFrontier`, last of all in `Simulation.SpawnCities`; tests in
+`FrontierTests`): a map bigger than the default one (the large 1024 map and the vast 1536 one, `RegionGenerator.VastSize`)
+is more perilous the further you go from the towns, and richer. The default map and smaller ones have no frontier and
+play as they always did. All numbers are first guesses for playtesting.
+
+- **Where**: every column at least 360 columns from every start (`FrontierGap`). On the large map with four sides it
+  is the far corners and the middle; on the vast map most of the land.
+- **Raiding camps stay out of the towns' laps**: a raiding monster (gnoll war camps, harpy eyries, rockmaw pits) gets
+  more camps on a bigger map, but only as many are put in reach of the starts as each start gets on the default map with
+  two sides (at least one a start; `AimedRaidCamps`). The rest go out where no start is within their raid's range: a
+  side that settles out there meets them. (Before, every extra camp was put by a start, and on the large map two or
+  three camps raided each town from the first minutes.)
+- **Elder lairs**: every lair on the land whose den is in the frontier is an elder lair (`Lair.Elder`): half as many
+  again of its monster join its pack at the start (rounded up, at least one more), and clearing it pays double its
+  monster's reward. Lurkers in pools, hollows, necromancers, warlords, pirate coves and barrows keep their own ways.
+- **Motherlodes**: one for each 216,000 columns of land beyond the default map's area (2 on the large map, 8 on the
+  vast; `MotherlodeArea`), on nearly level, dry ground in the frontier, at least 120 columns apart: a mound five columns
+  across of gold ore over two layers of gold ore in the ground (over 60 blocks of gold), with a spire of crystal three
+  blocks tall in its middle. Each is kept by an elder lair of a monster of its biome, its den 9 columns off the lode
+  (`KeeperReach`). Gold ore is dug for gold and the crystal for mana, as anywhere.
+- **In the game**: the unit panel says a monster is of an elder lair of the frontier. Test and scripted runs:
+  `elder_lairs` and `motherlodes` in `print`.
 
 ## Natural hazards
 
@@ -5500,6 +5638,7 @@ The powers (radius in columns round the spot):
 | Reptilians | The Swamp Rises (9) | 30 per 100 damage, 30 more fighting in water, 10 a kill | The soft ground round it floods for 40 seconds, enemies on it taking 15 and swept off their feet, then wading | Stone, roads and slopes stay dry |
 | Clan Kage | Night of Blades (14) | honour (20 a point), 25 per 100 damage | A great pall of darkness for 20 seconds: enemies in it are blinded and the clan strikes 50% harder in it | Step out of the dark to see again |
 | Fey | Midsummer Dream (10) | spending mana (80 per 100), 20 per 100 damage | Every enemy round it falls asleep for 12 seconds, waking when hurt | Heroes, machines, ships and great monsters never sleep |
+| Gravebound | The Dead Walk (7) | spending souls (40 per 100, soldiers and spells), 10 a kill | Up to 10 skeletons claw up out of the ground round it and fight for 40 seconds, then crumble; every enemy there loses 30 morale | Heroes, machines, ships and the dead feel no dread; water and buildings keep the dead under |
 
 In the game the warning is a ring in the power's colour with a column of light, the landing a flash and a shockwave,
 and each power its own look (the banner, the cracks, the brood bursting out, the flood). The first time a power is
@@ -6055,7 +6194,7 @@ in `src/Sim/World/MapEditor.cs` (`MapEditorTests`), so the same strokes always m
 
 The editor says what stops a map being played (`MapEditor.Problems`): fewer than 2 starts, starts that do not run 1, 2,
 3 and so on, a start no longer on open dry ground, or two starts closer than 40 columns. Saved maps with two starts or
-more are listed in the start screen's **Map** list after Standard and Large, as "name (N sides)": picking one gives the
+more are listed in the start screen's **Map** list after Standard, Large and Vast, as "name (N sides)": picking one gives the
 match a side for each start (the rivals are added or taken away to fit), and the match is played on it with the usual
 start, lairs and city-states. Map files keep the tree size too (format 6, `VoxelWorld.TreeScale`), so trees on a
 loaded map are felled as on a generated one. A match on a handmade map is recorded like any other: its log names the
@@ -6288,5 +6427,9 @@ its spoils and what you can make of its den, with Look there and Close (clicking
 A research recommendation ("Research Archery: your barracks' archers need it", or "your Defence governor
 wants archers") opens the tech tree instead, with that tech picked out in gold and marked "recommended" until the tree closes.
 Right-clicking an alert dismisses it at once (and closes its pop-up if open); the rest move up. The
-same alert again within 10 seconds is counted on the one showing ("x3"); an alert goes after 20 seconds
-on screen, not counting time paused.
+same alert again while it still shows is counted on it ("x3") and moves to the top, and buildings of yours hit within 40
+columns of each other share one "Your buildings are under attack" alert, so one long fight stays one line. An alert goes
+after 20 seconds on screen, not counting time paused. Routine news (a building finished, a unit trained or promoted,
+research done, a hero's level, a rival leader's or the warlord's taunt, a band joined, tribute sent, an order posted or
+filled, a power or world event over) goes after 12 seconds, and is the first to drop off when the five are
+full, so it never pushes an attack or a warning off the column; news that comes to a column full of those is left out.

@@ -163,7 +163,10 @@ public partial class StartScreen : CanvasLayer
     {
         (Rts.Sim.World.RegionGenerator.DefaultSize, "Standard", "768 by 768 blocks: the usual map."),
         (Rts.Sim.World.RegionGenerator.LargeSize, "Large", "1024 by 1024 blocks: nearly twice the land, farther apart, and the land beyond the usual map's " +
-            "is twice as thick with monster lairs. Takes longer to make and to cross."),
+            "is twice as thick with monster lairs, its far reaches a frontier of elder lairs and guarded gold. Takes longer to make and to cross."),
+        (Rts.Sim.World.RegionGenerator.VastSize, "Vast (needs more memory)", "Needs more memory than the large map: about 4 GB at its peak. 1536 by 1536 blocks: four times the usual land, most of it a perilous frontier far from every town, " +
+            "where elder lairs keep bigger packs and pay double, and motherlodes of gold and crystal lie under their keepers' eyes. " +
+            "Takes much longer to make and to cross; best for 4 or more sides."),
     };
 
     /// <summary>The computer player's levels on the start screen, in the order shown.</summary>
@@ -280,6 +283,7 @@ public partial class StartScreen : CanvasLayer
         column.AddChild(_factionGrid);
         foreach (var faction in content.Factions)
         {
+            if (faction.Preview) continue; // still being made (the Gravebound): offered once it is (see FactionDef.Preview)
             var card = FactionCard(faction, out var b);
             _factionGrid.AddChild(card);
             _factionCards.Add(card);
@@ -653,7 +657,7 @@ public partial class StartScreen : CanvasLayer
     /// </summary>
     private void Relayout()
     {
-        int count = Math.Max(1, _content.Factions.Count);
+        int count = Math.Max(1, _factionCards.Count);
         int columns = count <= 4 ? count : (count + 1) / 2;
         // The panel's own margins (28 a side) and a little room round it.
         int window = (int)GetViewport().GetVisibleRect().Size.X - 2 * 28 - 2 * 16;
@@ -1010,6 +1014,8 @@ public partial class StartScreen : CanvasLayer
         faction.AddThemeFontSizeOverride("font_size", 16);
         for (int f = 0; f < _content.Factions.Count; f++)
         {
+            // A faction still being made is not offered. Those come last in the data, so each item's index stays its faction's.
+            if (_content.Factions[f].Preview) continue;
             faction.AddItem(_content.Factions[f].Name, f);
             faction.SetItemTooltip(f, $"Rival {k + 1} plays the {_content.Factions[f].Name}" + (_content.Factions[f] == _mine ? ", as you do" : ""));
         }

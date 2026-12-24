@@ -56,6 +56,18 @@ public class WorldEventTests
     }
 
     [Fact]
+    public void TheWorldEventHintShowsOnceAnEventIsAnnounced()
+    {
+        var sim = WithStarts();
+        var hint = Rts.Sim.Tutorial.Hints.Find("world_events")!;
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, P0, hint, out _));
+        Assert.NotNull(sim.Happenings.Announce(Def(sim, WorldEventKind.Fair)));
+        Assert.True(Rts.Sim.Tutorial.Hints.Due(sim, P0, hint, out var control));
+        Assert.Equal("world_event_button", control);
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, P0, Rts.Sim.Tutorial.Hints.Find("treasure_wreck")!, out _));
+    }
+
+    [Fact]
     public void BadEventDataIsRefused()
     {
         var files = ContentTests.Files();

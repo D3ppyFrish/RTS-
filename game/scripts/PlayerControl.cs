@@ -2905,6 +2905,26 @@ public partial class PlayerControl : Node
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// The selected heroes of yours fight the next boldness on from the first one's: Steady, Bold, Cautious, Off, then
+    /// Steady again (see "Hero tactics" in docs/rules.md).
+    /// </summary>
+    public void CycleHeroBoldness()
+    {
+        var u = _sim.Units;
+        var heroes = Selected.Select(u.IndexOf).Where(i => i >= 0 && u.Owner[i] == LocalPlayer && _sim.Heroes.IsHero(i)).ToList();
+        if (heroes.Count == 0) return;
+        var next = u.Boldness[heroes[0]] switch
+        {
+            HeroBoldness.Steady => HeroBoldness.Bold,
+            HeroBoldness.Bold => HeroBoldness.Cautious,
+            HeroBoldness.Cautious => HeroBoldness.Off,
+            _ => HeroBoldness.Steady,
+        };
+        _sim.Schedule(_sim.Tick, new HeroBoldnessCommand(LocalPlayer, heroes.Select(i => u.Id[i]).ToArray(), next));
+        Changed?.Invoke();
+    }
+
     // ---- Taming ----
 
     /// <summary>The selected units of yours that are beaten monsters waiting for your choice, in selection order.</summary>
@@ -5117,7 +5137,7 @@ public partial class PlayerControl : Node
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
                $"hall_up={(_sim.Economy.TownHall(LocalPlayer) != null ? 1 : 0)} " +
                $"sites_left={_sim.Sites.TicksLeft} sites_claim={_sim.Ruins.Ruins.Max(r => (int?)r.Claim) ?? 0} " +
-               $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} " +
+               $"ore={stock[(int)Good.IronOre]} coal={stock[(int)Good.Coal]} crystal={stock[(int)Good.Crystal]} gold={stock[(int)Good.Gold]} mining_gold={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.GoldOre)} mana={_sim.Economy.Player(LocalPlayer).Mana} souls_reaped={_sim.Economy.SoulsReaped} soul_mended={_sim.Combat.SoulMended} risen_again={_sim.Combat.RisenAgain} " +
                $"planks={stock[(int)Good.Planks]} sawmills={OwnWorkshops(Good.Planks)} sawyers={WorkshopWorkers(Good.Planks)} " +
                $"cut_stone={stock[(int)Good.CutStone]} herbs={stock[(int)Good.Herbs]} picking_herbs={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Gather && u.JobBlock[i] == BlockType.Herb)} herbal_heals={(_sim.Combat.HealsWithHerbs(LocalPlayer) ? 1 : 0)} mason_yards={OwnWorkshops(Good.CutStone)} masons={WorkshopWorkers(Good.CutStone)} " +
                $"shrines={OwnKind(BuildingKind.Shrine)} keepers={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Job[i] == UnitJob.Haul && _sim.Buildings.Get(u.JobTarget[i])?.Def.Kind == BuildingKind.Shrine)} " +

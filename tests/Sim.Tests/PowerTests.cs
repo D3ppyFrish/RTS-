@@ -211,6 +211,24 @@ public class PowerTests
     }
 
     [Fact]
+    public void TheDeadWalkOutOfTheGroundStrikingTheEnemyWithDreadThenCrumble()
+    {
+        var sim = Flat("gravebound");
+        var def = sim.Content.Faction("gravebound").Power!;
+        Assert.Equal(PowerKind.Graves, def.Kind);
+        int foe = sim.SpawnUnit(1, "spearman", 40, 40, Stand);
+        Hold(sim, 1, foe);
+        int morale = sim.Units.Morale[I(sim, foe)];
+        CallAndLand(sim, 40, 40);
+        var dead = Enumerable.Range(0, sim.Units.Count).Where(i => sim.Units.Owner[i] == 0 && sim.Powers.Summoned(i)).ToList();
+        Assert.Equal(def.Most, dead.Count);
+        Assert.All(dead, i => Assert.Equal("skeleton", sim.Content.Units[sim.Units.Def[i]].Id));
+        Assert.True(I(sim, foe) < 0 || sim.Units.Morale[I(sim, foe)] < morale);
+        sim.Run(def.Ticks + Tps);
+        Assert.DoesNotContain(Enumerable.Range(0, sim.Units.Count), i => sim.Units.Owner[i] == 0);
+    }
+
+    [Fact]
     public void StoneGroundKeepsTheBroodUnderAndTheChargeComesBack()
     {
         var sim = Flat("deepfolk");

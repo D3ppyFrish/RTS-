@@ -795,6 +795,36 @@
     "speed": 8, "hp": 75, "model": "wild_huntsman", "damage": 8, "attackTime": 1, "range": 1.5, "sight": 10,
     "attack": "pierce", "armor": { "torso": 1 }, "bewitch": { "percent": 40, "time": 3 },
     "cost": { "food": 40, "wood": 15 }, "mana": 15, "trainTime": 16, "trainedAt": "barracks", "requires": "fey_wild_hunt", "start": false },
+  // The Gravebound's own (see "replaces" in factions.json): the dead raised to serve, paid in souls (their mana, see "souls"
+  // in factions.json) and a little wood, stone or iron, never food. They do not bleed, never break and run, and get no
+  // healer's help: they mend only at home (see "The Gravebound" in docs/rules.md).
+  { "id": "skeleton", "name": "Skeleton", "faction": "gravebound", "role": "line_infantry",
+    "description": "Bare bones held together by a soul-fire, with a rusted shield and a short sword. Paid in souls, not food. Never runs, never bleeds, but no healer can mend it: it mends only at home. They stand in for spearmen.",
+    "speed": 4, "hp": 70, "model": "skeleton", "damage": 8, "attackTime": 1, "range": 1.5, "sight": 8,
+    "attack": "slash", "armor": { "head": 1, "torso": 1 }, "shield": 15, "bleeds": false, "undead": true,
+    "cost": { "wood": 15 }, "mana": 10, "trainTime": 12, "trainedAt": "barracks" },
+  { "id": "bone_archer", "name": "Bone archer", "faction": "gravebound", "role": "ranged",
+    "description": "A hooded skeleton with a bow of black yew. Shoots as far as an archer. Paid in souls, not food; never runs, but mends only at home.",
+    "speed": 4, "hp": 45, "model": "bone_archer", "damage": 6, "attackTime": 1.2, "range": 9, "sight": 10,
+    "attack": "pierce", "bleeds": false, "undead": true,
+    "cost": { "wood": 25 }, "mana": 10, "trainTime": 14, "trainedAt": "barracks", "requires": "archery" },
+  { "id": "grave_rider", "name": "Grave rider", "faction": "gravebound", "role": "cavalry",
+    "description": "A dead knight on the bones of a warhorse, with a long rusted lance. Paid in souls and iron, not food; never runs, but mends only at home.",
+    "speed": 7.5, "hp": 110, "model": "grave_rider", "damage": 12, "attackTime": 1, "range": 1.5, "sight": 10,
+    "attack": "pierce", "armor": { "head": 1, "torso": 1 }, "bleeds": false, "undead": true,
+    "cost": { "wood": 20, "iron": 5 }, "mana": 25, "trainTime": 18, "trainedAt": "barracks", "requires": "horse_breeding" },
+  { "id": "gravecaller", "name": "Gravecaller", "faction": "gravebound", "role": "caster",
+    "description": "A robed skeleton in a skull mask, with a staff hung with finger bones. Hurls bolts of grave-cold that hit everyone near where they land, and can open a chasm. Paid in souls and stone; never runs, but mends only at home. It stands in for both mage and healer: the Gravebound have no healers.",
+    "speed": 4, "hp": 45, "model": "gravecaller", "damage": 10, "attackTime": 2, "range": 8, "sight": 9, "splash": 1.5,
+    "attack": "crush", "chasm": true, "bleeds": false, "undead": true,
+    "cost": { "stone": 20 }, "mana": 25, "trainTime": 20, "trainedAt": "barracks", "requires": "basic_magic" },
+  // The Gravebound's lich: a hero, one of a kind, raised for souls once its gravecallers know Soul-mending.
+  { "id": "lich", "name": "Lich", "faction": "gravebound", "role": "caster",
+    "description": "A hero, one of a kind, raised for 120 souls: a crowned skeleton in rotted robes, the soul-fire in it burning bright. Hurls great bolts of grave-cold that hit everyone near where they land, and can open a chasm. Your bone archers near the Lich shoot a quarter harder and your casters there cast again sooner. Never runs; no healer can mend it.",
+    "speed": 4, "hp": 180, "model": "lich", "damage": 16, "attackTime": 2, "range": 9, "sight": 11, "splash": 2,
+    "attack": "crush", "chasm": true, "bleeds": false, "undead": true, "armor": { "head": 1, "torso": 2 },
+    "hero": true, "rally": 10, "volley": 25, "quicken": 50,
+    "cost": { "stone": 40, "iron": 20 }, "mana": 120, "trainTime": 40, "trainedAt": "barracks", "requires": "grave_soul_mending", "start": false },
   // Barrow wights: the old dead of the burial mounds out in the grassland, four to a barrow. By day they lie still in it and
   // stir only when hurt; by night they walk on the players' storage nearest the barrow within "range" columns, fighting
   // whatever they meet, and batter it till dawn sends them home. The barrow raises a new one every "grow" seconds even once

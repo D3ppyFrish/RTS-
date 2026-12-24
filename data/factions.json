@@ -35,13 +35,19 @@
 // A unit is replaced by a unit and a building by a building, of the faction or of everyone. See "The Deepfolk" in
 // docs/rules.md.
 // power (optional): the faction's one spectacular move (see "Faction powers" in docs/rules.md, Units/PowerSystem.cs):
-// kind (legends, roar, brood, forest, quake, swamp, night or dream: what it does), name, description, radius (columns
+// kind (legends, roar, brood, forest, quake, swamp, night, dream or graves: what it does), name, description, radius (columns
 // round the spot it reaches), warn (seconds everyone sees it coming before it lands), seconds (how long it lasts once
 // it lands), amount (how strong: a percent or damage, as the kind says), most and unit (the units it makes, if any),
 // and charge: what fills it, in charge points (1000 fills it): damage, ranged and water per 100 hit points its units
 // take off enemy units (ranged: by its ranged units; water: standing in water; both on top of damage), taken per 100 hit
 // points its units lose, kill per enemy unit killed, loss per unit of its own lost, tame per monster tamed, trained
 // per unit trained or hatched, mana per 100 mana spent, honour per point of clan honour earned.
+// souls (optional): the faction harvests souls, which are its mana (see "The Gravebound" in docs/rules.md,
+// Economy/EconomySystem.Souls.cs): every unit with life in it (one that bleeds) that dies within reach columns of one of
+// its players' living units or finished buildings gives them perDeath souls (a hero: hero), whoever killed it; and each
+// finished town hall of theirs gives hall souls every hallSeconds. Units paid in "mana" (units.json) are paid in souls.
+// preview (optional): still being made: the start screen, the conquest and the campaign do not offer it, but a match set up
+// with it (the match runner's --factions, a saved match) plays it as any other.
 [
   { "id": "settlers", "name": "Settlers", "uiLook": "stone", "description": "Humans who grow their units into new forms through experience.",
     "experience": { "levels": [150, 500], "perDamage": 1, "perKill": 10, "perBuildSecond": 1, "perMinute": 5 },
@@ -75,5 +81,11 @@
   { "id": "fey", "name": "Fey", "uiLook": "crystal", "description": "Tricksters of old magic: cheap, frail sprites and wisps, enchanters with strong spells, and mana drawn from the living woods instead of crystal.",
     "replaces": { "spearman": "sprite", "rider": "sprite", "archer": "wisp", "mage": "enchanter", "shrine": "fairy_ring" },
     "duskTree": "heal", "aiStyle": "waves",
-    "power": { "kind": "dream", "name": "Midsummer Dream", "description": "Every enemy round it falls asleep, waking only when hurt. Heroes, machines and ships do not sleep.", "radius": 10, "warn": 5, "seconds": 12, "charge": { "mana": 80, "damage": 20 } } }
+    "power": { "kind": "dream", "name": "Midsummer Dream", "description": "Every enemy round it falls asleep, waking only when hurt. Heroes, machines and ships do not sleep.", "radius": 10, "warn": 5, "seconds": 12, "charge": { "mana": 80, "damage": 20 } } },
+  { "id": "gravebound", "name": "Gravebound", "uiLook": "crystal",
+    "description": "An undead host that harvests the souls of all who die near it instead of feeding its towns. Its dead never eat, bleed or run, but no healer can mend them and they mend only at home.",
+    "replaces": { "spearman": "skeleton", "archer": "bone_archer", "rider": "grave_rider", "mage": "gravecaller", "healer": "gravecaller" },
+    "souls": { "reach": 10, "perDeath": 3, "hero": 15, "hall": 1, "hallSeconds": 5 },
+    "duskTree": "raze", "aiStyle": "waves",
+    "power": { "kind": "graves", "name": "The Dead Walk", "description": "The ground splits and the dead claw their way up out of it: skeletons rise round the spot and fight until they crumble, and every enemy there is struck with dread.", "radius": 7, "warn": 5, "seconds": 40, "amount": 30, "most": 10, "unit": "skeleton", "charge": { "mana": 40, "kill": 10 } } }
 ]

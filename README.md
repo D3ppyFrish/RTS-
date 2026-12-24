@@ -69,7 +69,8 @@ scripts/setup.sh --with-export-templates && scripts/export-windows.sh
 
 `RegionGenerator` (src/Sim/World) builds the region from a seed with integer maths, 768×128×768 by default
 (`RegionGenerator.DefaultSize`, issue #45, and `DefaultHeight`; the start screen's Map size picks it or the large
-1024×128×1024 map, `RegionGenerator.LargeSize`, the most the flow fields reach; `--world=WxHxD` picks another size, and the features are laid out
+1024×128×1024 map, `RegionGenerator.LargeSize`, or the vast 1536×128×1536 one, `VastSize`, both with a frontier of
+elder lairs and motherlodes far from the starts (`MonsterSystem.Frontier.cs`), (flow fields reach maps up to 2048 across); `--world=WxHxD` picks another size, and the features are laid out
 for 512 across and 64 high and scale with it). On a map at least 96 high, the land's 64 layers sit on
 `RegionGenerator.DeepLayers` more of deep rock (64 on the default map), with **the deep caves** running through it:
 two levels of domed chambers on a grid about `DeepSpacing` (120) blocks apart under most of the map, joined by
@@ -198,6 +199,8 @@ replay made with different data says so instead of drifting apart.
   `"assassin"` in `data/units.json`, and the same `ambush` tech effect for a first blow out of hiding; see
   [Clan Kage](docs/rules.md#clan-kage)) and the Fey (units paid in mana too, `"mana"` in `data/units.json`, and a
   shrine channelling from the trees round it, `"nature"` in `data/buildings.json`; see [The Fey](docs/rules.md#the-fey)).
+  The Gravebound, an undead host, pay their soldiers in souls, their mana, harvested from every death near them (`"souls"` in
+  `data/factions.json`; see [The Gravebound](docs/rules.md#the-gravebound)).
   Player 0 plays the first
   faction, player 1 the second, and so on; picking a faction on the start screen picks the player who
   has it.
@@ -469,6 +472,15 @@ and onto the screen, so what was dug or fell shows at once however fast the came
   the triangles. Crowns get the colour their leaves have on average (`ChunkMesher.HorizonColor`).
 
 `--lod=off` draws everything as finely as the nearest; `--lod-reach=A,B,C` sets the three distances.
+
+Memory on the big maps: from 100 m a chunk with solid ground over every one of its columns (the deep rock
+and its caves, under the land) is not meshed at all (`ChunkRenderer.Buried`); it was a quarter of the far
+land's triangles. With the height slice on they are meshed again (`SetSliced`), and digging down to one
+makes it dirty, so it is looked at again then. Loading meshes the chunks in batches of 512
+(`LoadBatch`), each batch's vertex arrays handed to the engine before the next is made, and collects
+the garbage before the match starts: holding every chunk's arrays at once was gigabytes at the peak.
+Peak memory with the fog off, after (before): usual map 2.2 GB (3.5), large 2.5 GB (4.7), vast 4.2 GB (8.2),
+measured on the software renderer, where the meshes are in the same memory.
 
 The ground and water are drawn **low-poly** by default (`LowPolyMesher`, `ChunkRenderer.LowPoly`): the
 ground is one smoothed surface over the blocks (surface nets: a vertex in each cell between eight block

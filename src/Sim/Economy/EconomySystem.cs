@@ -217,6 +217,12 @@ public sealed class PlayerEconomy
     internal TechEffect? GiantSlayer;
     /// <summary>The player's Fairy tithe (<see cref="TechEffectType.Tithe"/>): mana for each enemy their units kill, 0 if none.</summary>
     internal int TitheMana;
+    /// <summary>The player's The reaping (<see cref="TechEffectType.Reaping"/>): percent further their harvest of souls reaches.</summary>
+    internal int ReapPercent;
+    /// <summary>The player's Soul-mending (<see cref="TechEffectType.SoulMending"/>), or null.</summary>
+    internal TechEffect? SoulMending;
+    /// <summary>The player's Rise again (<see cref="TechEffectType.RiseAgain"/>), or null.</summary>
+    internal TechEffect? RiseAgain;
     /// <summary>The player's Tunnel fighters (<see cref="TechEffectType.TunnelFight"/>): percent more their units' hits deal from underground, 0 if none.</summary>
     internal int TunnelFightPercent;
     /// <summary>The player's Deep-hewn stone (<see cref="TechEffectType.HewnStone"/>): percent less every hit on their buildings deals, 0 if none.</summary>
@@ -643,6 +649,7 @@ public sealed partial class EconomySystem
         StepSaboteurWaits();
         StepCutWaits();
         StepHonour();
+        StepSouls();
         StepLenses();
         StepDeepFinds();
         SettlePrices();

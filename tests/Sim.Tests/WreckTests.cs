@@ -60,6 +60,19 @@ public class WreckTests
     }
 
     [Fact]
+    public void TheWreckHintIsForSidesWithADock()
+    {
+        var sim = Coast();
+        var wreck = Rts.Sim.Tutorial.Hints.Find("treasure_wreck")!;
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, 0, wreck, out _));
+        Assert.NotNull(sim.Happenings.Announce(Def(sim)));
+        Assert.True(Rts.Sim.Tutorial.Hints.Due(sim, 0, wreck, out _));
+        // The wreck has its own hint, not the general world events one; a side with no dock is not told.
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, 0, Rts.Sim.Tutorial.Hints.Find("world_events")!, out _));
+        Assert.False(Rts.Sim.Tutorial.Hints.Due(sim, 2, wreck, out _));
+    }
+
+    [Fact]
     public void AWreckComesOnlyOnceSomeoneHasADockAndLiesOutOnTheOpenSea()
     {
         var dry = Coast(docks: false);

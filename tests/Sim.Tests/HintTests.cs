@@ -114,6 +114,23 @@ public class HintTests
         Assert.False(Due(sim, "automation"));
         for (int t = 0; t < Hints.AutomationSeconds * Simulation.TicksPerSecond; t++) sim.Step();
         Assert.True(Due(sim, "automation"));
+        // Not once the town already runs itself.
+        sim.Schedule(sim.Tick, new AutomateAllCommand(0, true));
+        sim.Step();
+        Assert.True(sim.Economy.AutoWorkers(0));
+        Assert.False(Due(sim, "automation"));
+    }
+
+    [Fact]
+    public void TheActionCameraHintWaitsForASecondBattleAndNoNewHintShowsAtTheStart()
+    {
+        var sim = Home();
+        Assert.False(Due(sim, "action_camera"));
+        foreach (var id in new[] { "world_events", "treasure_wreck", "vaults", "action_camera" })
+        {
+            Assert.NotNull(Hints.Find(id));
+            Assert.False(Due(sim, id), id);
+        }
     }
 
     [Fact]

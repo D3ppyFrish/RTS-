@@ -554,7 +554,8 @@ public sealed class Simulation
             Quests.Place(); // so everything else is where it would be without quests
             Monsters.PlaceBurrowers(); // the rockmaws' pits leave the rest where it was before them
             Ruins.PlaceGuards(); // the vaults' guardians after even those, so every other lair is where it was
-            Monsters.PlaceSkinchangers(); // then: the skinchangers' hollows, only marked until they come
+            Monsters.PlaceSkinchangers(); // the skinchangers' hollows, only marked until they come
+            Monsters.PlaceFrontier(); // on a map bigger than the default: motherlodes and elder lairs
             Monsters.PlaceDragons(); // last of all: the dragon's lair, so every other lair is where it was before it
         }
         return towns;
@@ -695,6 +696,7 @@ public sealed class Simulation
         Lap(11);
         Evolution.Step();
         Heroes.Step();
+        Combat.StepHeroTactics(); // heroes pulling out of a fight and going back (CombatSystem.HeroTactics.cs)
         Lap(12);
         Monsters.Step();
         Lap(13);
@@ -774,23 +776,26 @@ public sealed class Simulation
         // A new order clears the queued ones, unless it is the next of them being started (issue #378).
         if (command is UnitsCommand queued && !_startingQueued) Queues.Note(queued);
         // Any other order stops units working on the dusk tree.
-        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand released and not (DuskTreeCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             DuskTree.Release(this, released);
-        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand left and not (SearchRuinCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Ruins.Release(left);
-        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand talked and not (WelcomeBandCommand or BloomCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Bands.Release(talked);
-        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand stopped and not (EarthWallCommand or IceBridgeCommand or ChasmCommand or GrowForestCommand or FloodCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Spells.Release(stopped);
         // An order to go somewhere or fight lowers a shield wall first (see CombatSystem.ShieldWall.cs).
-        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or StopCommand or EvolveCommand))
+        if (command is UnitsCommand lowered and not (ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand or StopCommand or EvolveCommand))
             Combat.LowerWalls(lowered);
         // Any other order to go somewhere calls off a beast's way into a pen (see CombatSystem.Stampede.cs).
-        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
+        if (command is UnitsCommand unpenned and not (PenCommand or StanceCommand or HeroBoldnessCommand or ShieldWallCommand or ChargeCommand or ForcedMarchCommand or SmokeCommand or CaltropsCommand or GlamourCommand or DarknessCommand or CurseCommand or SlumberCommand or WardCommand or CaveInCommand or AutomateCommand or AutoCastCommand or PriorityCommand))
             Combat.CallOffPen(unpenned);
         // Any other order to a warship ends its sea watch (Units/BoatSystem.Watch.cs).
-        if (command is UnitsCommand watched and not (SeaWatchCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
+        if (command is UnitsCommand watched and not (SeaWatchCommand or StanceCommand or HeroBoldnessCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
             Boats.CallOffWatch(watched);
+        // Any other order to a hero that pulled out of a fight calls off its going back (Units/HeroSystem.Tactics.cs).
+        if (command is UnitsCommand rejoined and not (HeroBoldnessCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
+            Combat.CallOffRejoin(rejoined);
         switch (command)
         {
             case DigCommand d when BlockInfo.IsDiggable(World.Get(d.X, d.Y, d.Z)):
@@ -921,6 +926,7 @@ public sealed class Simulation
             case AutoEvolveCommand e: Evolution.Apply(e); break;
             case LearnSkillCommand l: Heroes.Apply(l); break;
             case AutoSkillsCommand a: Heroes.Apply(a); break;
+            case HeroBoldnessCommand hb: Combat.Apply(hb); break;
             case TameCommand t: Monsters.Apply(t); break;
             case DenCommand d: Monsters.Apply(d); break;
             case DuskTreeCommand dt: DuskTree.Apply(dt); break;

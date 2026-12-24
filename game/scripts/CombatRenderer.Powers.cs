@@ -34,6 +34,7 @@ public partial class CombatRenderer
         PowerKind.Quake => new Color(0.85f, 0.6f, 0.35f),
         PowerKind.Swamp => new Color(0.3f, 0.75f, 0.7f),
         PowerKind.Night => new Color(0.55f, 0.35f, 0.95f),
+        PowerKind.Graves => new Color(0.72f, 0.45f, 1f),
         _ => new Color(1f, 0.6f, 0.95f),
     };
 
@@ -98,7 +99,7 @@ public partial class CombatRenderer
             if (age < 8) Lamp(p + Vector3.Up * bs, col.Lerp(Colors.White, 0.3f), 6f * (1 - age / 8f), r * 2.5f);
             Ring(p, r * (0.3f + 1.0f * f), With(col.Lerp(Colors.White, 0.5f * (1 - f)), 0.95f * (1 - f)), band: 0.1f, hot: 0.8f * (1 - f), body: 0.4f);
             if (c.Kind == PowerKind.Roar) Ring(p, r * (0.1f + 1.3f * Math.Max(0f, f - 0.2f)), With(col, 0.8f * (1 - f)), band: 0.08f, hot: 0.5f, body: 0.5f);
-            DustRing(p, r * (0.4f + 0.8f * f), With(c.Kind is PowerKind.Quake or PowerKind.Roar or PowerKind.Brood ? Earth : col, 0.8f * (1 - f * f)), band: 0.35f);
+            DustRing(p, r * (0.4f + 0.8f * f), With(c.Kind is PowerKind.Quake or PowerKind.Roar or PowerKind.Brood or PowerKind.Graves ? Earth : col, 0.8f * (1 - f * f)), band: 0.35f);
             Pool(p, r, With(col, 0.4f * (1 - f)), hot: 0.2f, falloff: 1.3f, body: 0.6f);
             int n = N(c.Kind is PowerKind.Quake or PowerKind.Brood ? 28 : 18);
             for (int j = 0; j < n; j++)

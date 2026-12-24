@@ -402,10 +402,11 @@ public sealed partial class CombatSystem
         if (Resolve()) BuildGrid();
         _smitten.Clear();
         StepHeals();
+        StepSoulMending(); // the Gravebound's gravecallers (CombatSystem.SoulMending.cs)
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && !Def(i).Undead && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
     }
 
     /// <summary>
@@ -762,15 +763,15 @@ public sealed partial class CombatSystem
     /// True if the unit holds its ground when it has no order: in a shield wall, on the hold stance, on the retreat stance and
     /// hurt, or standing on top of a wall or gate (it does not jump down after an enemy).
     /// </summary>
-    public bool Holding(int i) => U.ShieldWall[i] || U.Stance[i] switch
+    public bool Holding(int i) => U.ShieldWall[i] || (U.Rejoin[i] != 0 && HeroRecovering(i)) || U.Stance[i] switch
     {
         UnitStance.Hold => true,
         UnitStance.Retreat => Hurt(i) || _sim.Economy.WallUnder(i) != null,
         _ => _sim.Economy.WallUnder(i) != null,
     };
 
-    /// <summary>True if the unit is down to <see cref="RetreatPercent"/> of its hit points or less.</summary>
-    public bool Hurt(int i) => U.Hp[i] * 100 <= _sim.MaxHpOf(i) * RetreatPercent;
+    /// <summary>True if the unit is down to <see cref="RetreatPercent"/> of its hit points or less (a hero with tactics: its boldness's mark, <see cref="HurtPercent"/>).</summary>
+    public bool Hurt(int i) => U.Hp[i] * 100 <= _sim.MaxHpOf(i) * HurtPercent(i);
 
     /// <summary>
     /// How far unit i sees target t: its sight, a quarter more for a ranged unit on the high ground, less in
@@ -1609,6 +1610,8 @@ public sealed partial class CombatSystem
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);
             _sim.Economy.Slain(d, killer); // clan honour: an assassination, or a hero lost
+            _sim.Economy.HarvestSouls(d); // the Gravebound's souls (EconomySystem.Souls.cs)
+            if (killer >= 0) RiseAgain(d, killer); // the Gravebound's Rise again (CombatSystem.SoulMending.cs)
             Larder(d); // the Deepfolk's Hive larder (CombatSystem.Larder.cs)
             BurstAcid(d); // the Deepfolk's Acid blood (CombatSystem.AcidBlood.cs)
             _sim.Evolution.Bequeath(d); // the Settlers' Heirs of the fallen (EvolutionSystem.cs)
@@ -1658,6 +1661,7 @@ public sealed partial class CombatSystem
         // A beaten monster that is tamed lives on, on its new side: it did not die.
         if (_tamed.Count > 0) _deaths.RemoveAll(f => f.Tick == _sim.Tick && Tamed(f.Id));
         if (_fallen.Count > 0) PlantFallen();
+        if (_rising.Count > 0) RaiseRisen();
         return true;
     }
 
@@ -1714,7 +1718,7 @@ public sealed partial class CombatSystem
             foreach (int j in _near)
             {
                 int max = _sim.MaxHpOf(j);
-                if (j == i || u.Hp[j] >= max) continue;
+                if (j == i || u.Hp[j] >= max || Def(j).Undead) continue; // the dead are past a healer's help (the Gravebound)
                 // A bleeding ally comes before any that is not: it is worse off than its hit points say.
                 long share = (long)u.Hp[j] * 1000 / max + (u.Bleeding[j] != 0 ? 0 : 1000);
                 if (share > bestShare || (share == bestShare && u.Id[j] > u.Id[best])) continue;
@@ -1899,6 +1903,8 @@ public sealed partial class CombatSystem
             int lick = LickOf(i);
             if (lick > regen) regen = lick;
             bool resting = tick - u.LastFight[i] >= rules.RecoveryDelayTicks;
+            // The Gravebound's dead do not mend in the field: only laid back in the grave earth of home (see GraveRest).
+            if (resting && def.Undead && !GraveRest(i)) resting = false;
             if (!resting && regen == 0) continue;
             int max = _sim.MaxHpOf(i);
             if (u.Hp[i] >= max) continue;
@@ -1919,6 +1925,12 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
+    /// True if unit i, one of the undead, may rest and mend: a wild one anywhere (the barrows' dead, as ever), a player's only
+    /// at home (<see cref="AtHome"/>): the Gravebound's dead get no healer's help and do not mend in the field.
+    /// </summary>
+    private bool GraveRest(int i) => U.Owner[i] >= Simulation.WildPlayer || AtHome(i);
+
+    /// <summary>
     /// True if unit i is healing on its own: it is hurt and has been out of the fight for the recovery delay;
     /// <paramref name="atHome"/> if it heals at the home rate. For display.
     /// </summary>
@@ -1930,6 +1942,7 @@ public sealed partial class CombatSystem
             return false;
         _homesFound = false; // buildings may have changed since the last tick's look
         atHome = AtHome(i);
+        if (Def(i).Undead && u.Owner[i] < Simulation.WildPlayer && !atHome) return false; // the Gravebound mend only at home
         return true;
     }
 

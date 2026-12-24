@@ -14,7 +14,7 @@ namespace Rts.Game;
 /// <list type="bullet">
 /// <item><b>Timber</b>: dark planks framed in lighter wood, parchment text, gold highlights and Cinzel headings, like the harbour town (the Orcs').</item>
 /// <item><b>Stone</b>: grey castle masonry with bevelled edges, bronze highlights and blackletter-ish headings, like the castle siege (the Settlers').</item>
-/// <item><b>Crystal</b>: dark slate with violet trim, glowing cyan highlights, pixel-font headings and angular text, like the crystal rift (no faction yet).</item>
+/// <item><b>Crystal</b>: dark slate with violet trim, glowing cyan highlights, pixel-font headings and angular text, like the crystal rift (the Gravebound).</item>
 /// </list>
 /// Panels and buttons are small pixel-art pictures painted in code (plank, brick or slate patterns inside a
 /// bevelled frame) at two screen pixels per picture pixel, so they match the blocky world, and tiled to any
