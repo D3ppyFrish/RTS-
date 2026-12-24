@@ -474,6 +474,15 @@ and onto the screen, so what was dug or fell shows at once however fast the came
 
 `--lod=off` draws everything as finely as the nearest; `--lod-reach=A,B,C` sets the three distances.
 
+Memory on the big maps: from 100 m a chunk with solid ground over every one of its columns (the deep rock
+and its caves, under the land) is not meshed at all (`ChunkRenderer.Buried`); it was a quarter of the far
+land's triangles. With the height slice on they are meshed again (`SetSliced`), and digging down to one
+makes it dirty, so it is looked at again then. Loading meshes the chunks in batches of 512
+(`LoadBatch`), each batch's vertex arrays handed to the engine before the next is made, and collects
+the garbage before the match starts: holding every chunk's arrays at once was gigabytes at the peak.
+Peak memory with the fog off, after (before): usual map 2.2 GB (3.5), large 2.5 GB (4.7), vast 4.2 GB (8.2),
+measured on the software renderer, where the meshes are in the same memory.
+
 The ground and water are drawn **low-poly** by default (`LowPolyMesher`, `ChunkRenderer.LowPoly`): the
 ground is one smoothed surface over the blocks (surface nets: a vertex in each cell between eight block
 centres where ground meets open space), flat-shaded, a colour to each triangle. Flat ground stays exactly at

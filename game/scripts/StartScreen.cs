@@ -164,7 +164,7 @@ public partial class StartScreen : CanvasLayer
         (Rts.Sim.World.RegionGenerator.DefaultSize, "Standard", "768 by 768 blocks: the usual map."),
         (Rts.Sim.World.RegionGenerator.LargeSize, "Large", "1024 by 1024 blocks: nearly twice the land, farther apart, and the land beyond the usual map's " +
             "is twice as thick with monster lairs, its far reaches a frontier of elder lairs and guarded gold. Takes longer to make and to cross."),
-        (Rts.Sim.World.RegionGenerator.VastSize, "Vast (needs lots of memory)", "Needs a lot of memory: about twice the large map's, 8 GB or more on some PCs. 1536 by 1536 blocks: four times the usual land, most of it a perilous frontier far from every town, " +
+        (Rts.Sim.World.RegionGenerator.VastSize, "Vast (needs more memory)", "Needs more memory than the large map: about 4 GB at its peak. 1536 by 1536 blocks: four times the usual land, most of it a perilous frontier far from every town, " +
             "where elder lairs keep bigger packs and pay double, and motherlodes of gold and crystal lie under their keepers' eyes. " +
             "Takes much longer to make and to cross; best for 4 or more sides."),
     };

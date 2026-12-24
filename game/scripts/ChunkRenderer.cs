@@ -150,6 +150,9 @@ public partial class ChunkRenderer : Node3D
         TreeCuts.Clear();
     }
 
+    /// <summary>Chunks meshed at once while loading (see <see cref="LoadAll"/>).</summary>
+    private const int LoadBatch = 512;
+
     /// <summary>Meshes every chunk in parallel and blocks until all are on screen. Returns milliseconds taken.</summary>
     public double LoadAll()
     {
@@ -164,9 +167,21 @@ public partial class ChunkRenderer : Node3D
             var chunk = ChunkAt((cx, cy, cz));
             jobs.Add(((cx, cy, cz), chunk, Want(chunk, eye)));
         }
-        var data = new ChunkMeshData[jobs.Count];
-        Parallel.For(0, jobs.Count, i => data[i] = Build(jobs[i].Key, jobs[i].Lod));
-        for (int i = 0; i < jobs.Count; i++) Store(jobs[i].Chunk, jobs[i].Key, jobs[i].Lod, data[i]);
+        // In batches, each batch's vertex arrays handed to the engine and let go before the next is made: holding
+        // every chunk's arrays at once took gigabytes more at its peak on the big maps than the meshes need.
+        var data = new ChunkMeshData[Math.Min(LoadBatch, jobs.Count)];
+        for (int from = 0; from < jobs.Count; from += LoadBatch)
+        {
+            int n = Math.Min(LoadBatch, jobs.Count - from);
+            Parallel.For(0, n, i => data[i] = Build(jobs[from + i].Key, jobs[from + i].Lod));
+            for (int i = 0; i < n; i++)
+            {
+                Store(jobs[from + i].Chunk, jobs[from + i].Key, jobs[from + i].Lod, data[i]);
+                data[i] = null!;
+            }
+        }
+        // What the meshing left behind given back now, before the match starts, rather than kept by the collector.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         return sw.Elapsed.TotalMilliseconds;
     }
 
@@ -354,6 +369,9 @@ public partial class ChunkRenderer : Node3D
 
     private ChunkMeshData Build((int, int, int) key, ChunkLod lod)
     {
+        // Far off, rock under the land is not seen: nothing is made for it, and all it would take is memory
+        // (the deep caves were a quarter of the far land's triangles). Cut away by the slice, it is made as before.
+        if (lod >= ChunkLod.Far && !_sliced && Buried(key)) return new ChunkMeshData();
         var (padded, half) = Copy(key, lod);
         BlockType[]? wide = null;
         if (LowPoly)
@@ -367,6 +385,37 @@ public partial class ChunkRenderer : Node3D
         _bufferPool.Add(padded);
         if (half != null) _halfPool.Add(half);
         return data;
+    }
+
+    private volatile bool _sliced;
+
+    /// <summary>
+    /// Whether the land is cut away by a slice (see TerrainMaterials.SetSlice): the far rock under it is then
+    /// seen, so it is made again (see <see cref="Buried"/>).
+    /// </summary>
+    public void SetSliced(bool sliced)
+    {
+        if (_sliced == sliced) return;
+        _sliced = sliced;
+        foreach (var (key, chunk) in _chunks)
+            if (chunk.Shown >= (int)ChunkLod.Far || chunk.Built[(int)ChunkLod.Far] != 0 || chunk.Built[(int)ChunkLod.Horizon] != 0)
+                if (Buried(key)) chunk.Content++;
+    }
+
+    /// <summary>
+    /// Whether every column of a chunk has solid ground over its top: none of it can be seen from the sky.
+    /// Digging down to its top makes it dirty (see <see cref="MarkBlockDirty"/>), so it is looked at again then.
+    /// </summary>
+    private bool Buried((int, int, int) key)
+    {
+        const int s = VoxelWorld.ChunkSize;
+        var (cx, cy, cz) = key;
+        int top = (cy + 1) * s - 1;
+        if (top >= _world.SizeY - 1) return false;
+        for (int z = cz * s; z < cz * s + s; z++)
+        for (int x = cx * s; x < cx * s + s; x++)
+            if (_world.SurfaceHeight(x, z) <= top) return false;
+        return true;
     }
 
     private void Upload()
