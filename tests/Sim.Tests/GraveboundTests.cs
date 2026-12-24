@@ -12,7 +12,7 @@ namespace Rts.Sim.Tests;
 /// The Gravebound, the undead host (see "The Gravebound" in docs/rules.md): their own skeletons, bone archers, grave riders
 /// and gravecallers, paid in souls (their mana) and never food; souls harvested from every death near them
 /// (<see cref="FactionDef.Souls"/>, <c>EconomySystem.Souls.cs</c>) and trickling from their town halls; their dead never break
-/// and run, get no healer's help and mend only at home. Still being made, so not offered at the start (<see cref="FactionDef.Preview"/>).
+/// and run, get no healer's help and mend only at home.
 /// </summary>
 public class GraveboundTests
 {
@@ -59,13 +59,12 @@ public class GraveboundTests
     }
 
     [Fact]
-    public void TheGraveboundAreTheNinthFactionStillBeingMade()
+    public void TheGraveboundAreTheNinthFactionOfferedLikeTheRest()
     {
         var content = ContentDb.Default;
         var grave = content.Faction("gravebound");
         Assert.Equal(8, grave.Index);
-        Assert.True(grave.Preview);
-        Assert.All(content.Factions.Where(f => f != grave), f => Assert.False(f.Preview));
+        Assert.All(content.Factions, f => Assert.False(f.Preview));
         Assert.Equal(new[] { ("spearman", "skeleton"), ("archer", "bone_archer"), ("rider", "grave_rider"), ("mage", "gravecaller"), ("healer", "gravecaller") },
             grave.UnitReplacements.Select(r => (r.From.Id, r.To.Id)));
         Assert.NotNull(grave.Souls);
