@@ -11,7 +11,7 @@ Every pull request and every push to `develop` produces a Windows build. Open th
 It opens on the start screen: pick your faction, the Settlers (who start in the west), the Orcs (in the
 east) or the Deepfolk (an insect hive that hatches swarms in batches at brood chambers and burrows under walls;
 see [The Deepfolk](rules.md#the-deepfolk)) or the Elves (forest guardians with long-range archers, healing druids and
-living walls that grow back; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
+living walls that grow back, led by a hero, the wildwood queen, round whom the trees spring up while she stands; see [The Elves](rules.md#the-elves)) or the Dwarves (sturdy, iron-clad soldiers who see in
 the dark, stone walls from the first day, and the Book of Grudges; see [The Dwarves](rules.md#the-dwarves)) or the Reptilians
 (a swamp brood that regenerates, wades and hides in the water and floods the ground, but is sluggish at night and in the
 hills, led by a hero, the swamp king, whose brood heal near him as if in the water; see

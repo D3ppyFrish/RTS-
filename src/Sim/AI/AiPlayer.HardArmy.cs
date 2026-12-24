@@ -163,6 +163,7 @@ public sealed partial class AiPlayer
         home.Remove(_denRunner); // on its way to a den (AiPlayer.Dens.cs)
         home.Remove(_itemRunner); // on its way to a dropped item (AiPlayer.Items.cs)
         home.Remove(_bandRunner); // on its way to a lost band (AiPlayer.Bands.cs)
+        QueenGrove(sim, hall, home, issue); // the Elves' queen growing the woods back by the town (AiPlayer.Wildwood.cs)
         var engines = HoldEngines(sim, home); // not sent on parties: they wait for a wave
         TotemStep(sim, home, issue);
         home.RemoveAll(_totemParty.Contains);

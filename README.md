@@ -785,6 +785,10 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   dressed in leaf green, moss and gold; the warden's spear made a leaf-bladed sword, the druid's staff blossom lit),
   and the treant is sculpted at the Meshy scale with its eyes lit; `scripts/ui-restyle-elves-screenshots.sh` stands
   them in a row.
+  Their hero, the wildwood queen, is the low-poly elf archer made over by `scripts/restyle/wildwood_queen.py` (no Meshy
+  model): mesh and voxel copy grown an eighth bigger, the tunic emerald, the leather dark heartwood, the hair gold, and a
+  crown of antlers budding with leaves round a lit green stone; rigged after with `scripts/rig-lowpoly.py wildwood_queen`.
+  `scripts/ui-wildwood-queen-screenshots.sh` shows the wood springing up round her and a fight in it.
   The Reptilians' worker, sapper, scale guard, blowpiper and marsh shaman are Sawyer's Settlers made lizards by
   `scripts/restyle/reptilians.py` (`lizardify`: teal-green scales, a long toothed snout, amber eyes on the sides of
   the head, a crest of red spines and a long tail, dressed in hide, bone and reed; the scale guard's spear made an
