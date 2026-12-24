@@ -88,6 +88,11 @@ public sealed partial class CombatSystem
     public const int MeleeHeight = 1;
     /// <summary>Most levels between a melee unit and an enemy it goes after on its own.</summary>
     public const int MeleeSearchHeight = 3;
+    /// <summary>
+    /// Most levels between a ranged unit and an enemy it goes after (or keeps after) on its own: a monster in the deep
+    /// caves far under its feet, through the rock, is nobody's to chase. An order to attack it still stands.
+    /// </summary>
+    public const int RangedSearchHeight = 12;
     /// <summary>A target a unit found itself is let go beyond this many times its sight.</summary>
     public static readonly Fix64 Leash = Fix64.FromRatio(3, 2);
     /// <summary>A unit answers a hit from an enemy up to this many times its sight away.</summary>
@@ -585,7 +590,7 @@ public sealed partial class CombatSystem
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
             if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
-                && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
+                && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
@@ -713,6 +718,7 @@ public sealed partial class CombatSystem
                     int dy = u.Y[i] - u.Y[j];
                     // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
                     if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
+                    if (def.IsRanged && !def.Flies && Math.Abs(dy) > RangedSearchHeight) continue;
                     // A unit outlined in faerie fire is in the light wherever it stands (CombatSystem.FaerieFire.cs).
                     Fix64 s = litPct > darkPct && (u.Glowing[j] > 0 || cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt())) ? litSight : darkSight;
                     if (def.IsRanged && dy >= HighGround) s *= HighGroundBonus;
@@ -739,6 +745,10 @@ public sealed partial class CombatSystem
         }
         return best;
     }
+
+    /// <summary>True if unit i shoots and target t is further above or below it than it goes after on its own (see <see cref="RangedSearchHeight"/>).</summary>
+    private bool OutOfDepth(int i, UnitDef def, int t) =>
+        def.IsRanged && !def.Flies && Math.Abs(U.Y[i] - U.Y[t]) > RangedSearchHeight;
 
     /// <summary>How far unit i hits target t from: its range, a quarter more for a ranged unit on the high ground.</summary>
     private Fix64 Reach(int i, UnitDef def, int t) =>

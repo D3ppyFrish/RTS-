@@ -387,6 +387,33 @@ public class HollowCrownTests
     }
 
     [Fact]
+    public void Red_moons_host_marches_over_the_deep_caves_to_the_town_without_stopping_for_what_lives_below()
+    {
+        // Seen in a playtest: on the way to the nearest town the Hollow King and his archers locked on to cave crawlers
+        // seventy levels under their feet, and stood "chasing" them for twenty minutes under the town's towers.
+        var sim = Real("red_moon_over_the_free_towns");
+        var c = sim.Campaign;
+        sim.Step();
+        int given = sim.Mission!.Units.Sum(g => g.Count);
+        var host = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(given).ToArray();
+        Assert.Contains(c.Hero, host);
+        var town = sim.Cities.Towns.OrderBy(t => (long)(t.X - c.StartX) * (t.X - c.StartX) + (long)(t.Z - c.StartZ) * (t.Z - c.StartZ)).First();
+        Play(sim, 150, () =>
+        {
+            if (sim.Tick % (3 * Tps) != 0) return;
+            var u = sim.Units;
+            var alive = host.Where(u.Exists).ToArray();
+            int king = u.IndexOf(c.Hero);
+            var totem = sim.Buildings.All.FirstOrDefault(b => b.Id == town.TotemId);
+            if (king >= 0 && totem != null && IntMath.Distance(u.X[king].FloorToInt(), u.Z[king].FloorToInt(), town.X, town.Z) < 14)
+                sim.Schedule(sim.Tick, new AttackBuildingCommand(0, alive, totem.Id));
+            else sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, town.X, town.Z));
+        }, until: () => c.Stage == 1);
+        Assert.Equal(1, c.Stage);
+        Assert.Equal(0, town.Holder);
+    }
+
+    [Fact]
     public void A_cities_stage_counts_the_towns_held_at_once()
     {
         var sim = Real("red_moon_over_the_free_towns");
