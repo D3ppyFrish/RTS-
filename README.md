@@ -378,7 +378,7 @@ in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
 a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`

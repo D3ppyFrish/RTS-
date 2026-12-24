@@ -133,6 +133,20 @@ void Trace(Simulation sim, IReadOnlyList<AiPlayer> players)
         Console.WriteLine($"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m dragon {(lair.Sleeping ? "asleep" : lair.Rampage.ToString().ToLowerInvariant())} " +
             $"at {u.X[d].FloorToInt()},{u.Z[d].FloorToInt()} hp {u.Hp[d]} after p{lair.RampagePlayer} visits {lair.Rampages} groundings {sim.Combat.Groundings} burned {sim.Combat.BuildingsBurned}");
     }
+    // The living wilds (MonsterSystem.Wilds.cs): kills in the wild, dens taken or resettled, and the lairs standing by kind.
+    {
+        int kills = 0, taken = 0;
+        var standing = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        foreach (var lair in sim.Monsters.Lairs)
+        {
+            kills += lair.Kills;
+            if (lair.TakenBy != 0) taken++;
+            if (!lair.Cleared) standing[lair.Monster.Id] = standing.GetValueOrDefault(lair.Monster.Id) + 1;
+        }
+        var kinds = new List<string>();
+        foreach (var (k, v) in standing) kinds.Add($"{k}:{v}");
+        Console.WriteLine($"{sim.Tick / (60 * Simulation.TicksPerSecond),2}m wilds kills {kills} dens_taken {taken} lairs {string.Join(" ", kinds)}");
+    }
     foreach (var ai in players)
     {
         int p = ai.Player;

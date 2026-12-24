@@ -849,7 +849,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -1284,6 +1284,19 @@ public static class ContentLoader
                     if (!_db.TryGetBuilding(totemId, out var t)) o.Error($"\"totem\" is \"{totemId}\", which is not a building");
                     else if (t.Kind != BuildingKind.Totem) o.Error($"\"totem\" is \"{totemId}\", which is not of kind totem");
                     else def.Totem = t;
+                });
+            if (o.Ids("rivals") is { Count: > 0 } rivalIds)
+                _resolve.Add(() =>
+                {
+                    var rivals = new List<UnitDef>();
+                    foreach (var rid in rivalIds)
+                    {
+                        if (!_db.TryGetUnit(rid, out var ru)) o.Error($"\"rivals\" names \"{rid}\", which is not a unit");
+                        else if (ru.Lair == null || ru.Role != UnitRole.Monster) o.Error($"\"rivals\" names \"{rid}\", which is not a monster with a \"lair\"");
+                        else if (ru.Lair == def) o.Error("\"rivals\" names the monster itself");
+                        else if (!rivals.Contains(ru)) rivals.Add(ru);
+                    }
+                    def.Rivals = rivals;
                 });
             if (!dusk) Prizes(o, def);
             return def;
@@ -4613,6 +4626,8 @@ public static class ContentLoader
                     h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
+                    h.Add(lair.Rivals.Count);
+                    foreach (var r in lair.Rivals) h.Add(r.Index);
                     if (lair.Burrow is { } burrowDef)
                     {
                         h.Add(211);
