@@ -78,6 +78,7 @@ public sealed partial class AiPlayer
     {
         if (_leaderSet) return;
         _leaderSet = true;
+        issue(new ComputerCommand(Player)); // a computer player: see LeaderSystem.IsComputer
         if (!Smart || _leaderWanted == null) return;
         Leader = _leaderWanted == AnyLeader ? PickLeader(sim.Content, _seed, Player) : sim.Content.Leader(_leaderWanted);
         if (Leader == null) return;

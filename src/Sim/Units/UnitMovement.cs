@@ -549,13 +549,30 @@ public sealed partial class UnitMovement
     /// <summary>Traps (see <see cref="TrapLimit"/>) ruled out in turn before a unit going as near as it can stays put.</summary>
     public const int TrapTries = 8;
     private ulong[] _seen = Array.Empty<ulong>();
-    // The search's queue: nodes in the order they were found, read from the front (never wraps, so it
-    // visits in the same order a first-in first-out queue would).
+    // The search's nodes: every node it found, in the order it found them (to clear their bits), and the ones it
+    // took off the queue, nearest the goal first as it went.
     private int[] _open = Array.Empty<int>();
+    private int[] _taken = Array.Empty<int>();
+    // The queue: (score << NodeBits) | node, smallest first (ties to the lowest node).
+    private readonly System.Collections.Generic.PriorityQueue<long, long> _nearQueue = new();
+    private const int NodeBits = 26; // 2048 x 2048 columns x 4 levels is 2^24 nodes
+
+    /// <summary>How near node a of graph g is to the goal (gx, gy, gz): across first, then in height.</summary>
+    private static long NearScore(WalkGraph g, int a, int gx, int gy, int gz)
+    {
+        int col = g.Column(a), az = col / g.SizeX, ax = col - az * g.SizeX;
+        long dx = ax - gx, dz = az - gz, dy = g.Level(a) - gy;
+        return (dx * dx + dz * dz) * 1024 + Math.Abs(dy);
+    }
 
     /// <summary>
     /// The node unit i can walk to that is nearest to the goal (across first, then in height; ties to the
     /// lowest node number), searching at most <see cref="NearestSearchLimit"/> nodes; -1 if it stands nowhere.
+    /// A player's unit searches nearest the goal first (#593): a breadth-first search spent its nodes all round the
+    /// unit, so one far off whose way bent round a ravine stopped where the nodes ran out, well short of where it could
+    /// get to. For now only a person's units do (a design call, #593): computer players' and the wild's still search
+    /// breadth-first and so march on a far goal in hops, each order taking them about as far as the nodes reach. Their
+    /// marches and raids getting there whole in one go reshuffled how computer players' matches went.
     /// </summary>
     private int NearestReachable(UnitStore u, int i, int gx, int gy, int gz)
     {
@@ -567,18 +584,26 @@ public sealed partial class UnitMovement
         if (_seen.Length < words) _seen = new ulong[words]; // all clear: each search clears the bits it set
         var seen = _seen;
         var open = _open;
-        int head = 0, tail = 0;
         if (open.Length == 0) open = _open = new int[1024];
+        if (_taken.Length < NearestSearchLimit) _taken = new int[NearestSearchLimit];
+        var taken = _taken;
+        var queue = _nearQueue;
+        queue.Clear();
+        int owner = u.Owner[i];
+        bool nearFirst = owner != Simulation.WildPlayer && !_sim.Leaders.IsComputer(owner);
+        long found = 0; // breadth-first: nodes in the order they were found
+        int tail = 0;
         open[tail++] = start;
         seen[start >> 6] |= 1UL << start;
+        queue.Enqueue(start, ((nearFirst ? NearScore(g, start, gx, gy, gz) : found++) << NodeBits) | (uint)start);
         int visited = 0;
-        int sizeX = g.SizeX;
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
-        while (head < tail && visited < NearestSearchLimit)
+        while (queue.Count > 0 && visited < NearestSearchLimit)
         {
-            int a = open[head++];
-            visited++;
+            long key = queue.Dequeue();
+            int a = (int)(key & ((1L << NodeBits) - 1));
+            taken[visited++] = a;
             if (tail + 8 > open.Length)
             {
                 Array.Resize(ref open, open.Length * 2);
@@ -594,8 +619,10 @@ public sealed partial class UnitMovement
                 if ((seen[b >> 6] & bit) != 0) continue;
                 seen[b >> 6] |= bit;
                 open[tail++] = b;
+                queue.Enqueue(b, ((nearFirst ? NearScore(g, b, gx, gy, gz) : found++) << NodeBits) | (uint)b);
             }
         }
+        queue.Clear();
         // Clear the bits this search set (every node it saw is in open), not the whole map's: this runs for
         // every unit giving up on its way, and a big map's bits are a few hundred kilobytes.
         for (int k = 0; k < tail; k++) seen[open[k] >> 6] = 0;
@@ -609,11 +636,9 @@ public sealed partial class UnitMovement
             long bestScore = long.MaxValue;
             for (int k = 0; k < visited; k++)
             {
-                int a = open[k];
+                int a = taken[k];
                 if (_notOut.Contains(a)) continue;
-                int col = g.Column(a), az = col / sizeX, ax = col - az * sizeX;
-                long dx = ax - gx, dz = az - gz, dy = g.Level(a) - gy;
-                long score = (dx * dx + dz * dz) * 1024 + Math.Abs(dy);
+                long score = NearScore(g, a, gx, gy, gz);
                 if (score < bestScore || (score == bestScore && a < best))
                 {
                     bestScore = score;

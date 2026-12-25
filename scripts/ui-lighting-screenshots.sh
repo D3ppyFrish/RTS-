@@ -187,6 +187,8 @@ shot $OUT/close.png
 "
 FOCUS="$(grep '^UI' "$LOG" | tail -1)"
 [ "$(field "$FOCUS" soft_focus)" = 1.00 ] || fail "no soft focus with the camera in close: soft_focus=$(field "$FOCUS" soft_focus)"
+[ "$(field "$FOCUS" sea_marked)" = 1 ] || fail "the sea's surface is not marked for the soft focus: sea_marked=$(field "$FOCUS" sea_marked)"
+[[ "$(field "$FOCUS" outer_bed)" =~ ^[0-9]+$ ]] || fail "no bed under the sea beyond the map's edge: outer_bed=$(field "$FOCUS" outer_bed)"
 
 # A wall going up: the traced light follows it.
 game --time-of-day=15 --lighting=high --test-mode --cam-yaw=45 --cam-pitch=35 --cam-distance=30 --input="
