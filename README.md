@@ -153,7 +153,8 @@ light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The ligh
 renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
 (`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
 one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, torchlight throwing the
-soldiers' shadows, a held flash of lightning, the lava field by night, and the traced light following a wall put
+soldiers' shadows, a held flash of lightning, the lava field by night, the water (the sea shore, the sea toward
+the setting sun, the swamp's trees mirrored in its channels), and the traced light following a wall put
 up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
 second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
@@ -507,6 +508,16 @@ tree or bush), so flat land breaks into broad facets. Steep grass turns to bare 
 ores, lava, crystal, ice, farmland and roads are smoothed; buildings, trees, rubble, bushes and stumps keep
 their voxel look. Water is a triangle pair to a block, its surface lowered a tenth of a block and rolled by
 soft waves in the water shader (vertices on the surface marked in UV.x), each triangle lit as one facet.
+Along a shore the surface is carried on over the block of land beside it (`LowPolyMesher.Shore`), level with
+the water where it touches it and dipping under the land at its far side, so the water ends where the smoothed
+land rises out of it and not along the blocks' edges; land a block or two wide between two waters, a drop
+beside the water and anything that is not smoothed ground keep the side the water had before. The water shader
+(`TerrainMaterials.WaterCodeFor`) reads what is under the water from the picture's depth: clear over the
+shallows with ripples of sunlight on the bed, dark over the deep, foam where it runs out to nothing (the shore,
+a hull, a wading unit's legs). Each facet mirrors the sky as it is drawn and, on the full renderer from Medium
+Lighting up, the land: the mirrored view is followed across the picture already drawn behind the water
+(`mirrored_land`; 14, 26 or 40 steps by Lighting quality, `WorldLighting.WaterMirrorSteps`, `water_mirror` in
+`print`), so it can only show what is on screen.
 It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
 a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
 about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's
