@@ -837,6 +837,12 @@ public sealed class LairDef
     /// </summary>
     public Economy.BuildingDef? Totem { get; internal set; }
     /// <summary>
+    /// The other kinds of monster this one fights over the land (<c>rivals</c> in the data, see MonsterSystem.Wilds.cs):
+    /// a pack at home goes after one of them that comes within its guard radius as it would a player's unit, and wild
+    /// game named here is its prey, hunted while the pack is hungry. Empty for none.
+    /// </summary>
+    public IReadOnlyList<UnitDef> Rivals { get; internal set; } = Array.Empty<UnitDef>();
+    /// <summary>
     /// The packs spread across the map found new lairs the longer they are left (see <see cref="MonsterSystem"/>,
     /// "Spreading"): every this many ticks a lair whose pack is at full strength and not fighting has a new pack born
     /// at its den, which goes off to a new den of its own in the same biome; 0 for a monster whose lairs never spread.

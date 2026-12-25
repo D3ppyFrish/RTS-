@@ -1075,6 +1075,12 @@ public sealed record MarketCommand(int PlayerId, int[] Units, int Hall) : UnitsC
 /// </summary>
 public sealed record SurrenderCommand(int PlayerId) : Command(PlayerId);
 
+/// <summary>
+/// Survival: the player holding out takes <paramref name="Boon"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>)
+/// of the boons they were dealt (see <see cref="World.SurvivalSystem.Offer"/>). Nothing happens if it is not one of them.
+/// </summary>
+public sealed record PickBoonCommand(int PlayerId, int Boon) : Command(PlayerId);
+
 // ---- Test mode (see Sandbox.SandboxSystem): carried out only in a match started in test mode ----
 
 /// <summary>Test mode: <paramref name="Count"/> units of type <paramref name="Unit"/> for <paramref name="Owner"/> (a player, or <see cref="Simulation.WildPlayer"/>) on the ground around column (X, Z).</summary>
@@ -1253,3 +1259,19 @@ public sealed record LeaderCommand(int PlayerId, int Leader) : Command(PlayerId)
 /// match, as an alert (see <see cref="LeaderSystem"/>).
 /// </summary>
 public sealed record LeaderSaysCommand(int PlayerId, int Line) : Command(PlayerId);
+
+/// <summary>
+/// A call to an ally (<paramref name="Ally"/>, or -1 for every ally): attack the town at (X, Z) with me, hold it, come and
+/// help there, or send <paramref name="Amount"/> of <paramref name="Good"/> (see <see cref="AllianceSystem"/>).
+/// </summary>
+public sealed record AllyCallCommand(int PlayerId, int Ally, AllyCallKind Kind, int X, int Z, Economy.Good Good = Economy.Good.Food, int Amount = 0)
+    : Command(PlayerId);
+
+/// <summary>
+/// The player answers an ally's call (<see cref="AllyCall.Id"/>): yes or no and why; <paramref name="Line"/> is the leader's
+/// line said with it (an index into <see cref="Content.LeaderDef.Lines"/>), or -1.
+/// </summary>
+public sealed record AllyAnswerCommand(int PlayerId, int Call, bool Yes, AllyReason Reason, int Line = -1) : Command(PlayerId);
+
+/// <summary>The player gives an ally (<paramref name="To"/>) some of a good from their storage (see <see cref="AllianceSystem"/>).</summary>
+public sealed record GiftCommand(int PlayerId, int To, Economy.Good Good, int Amount) : Command(PlayerId);

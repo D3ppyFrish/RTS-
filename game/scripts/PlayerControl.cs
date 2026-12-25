@@ -87,7 +87,7 @@ public partial class PlayerControl : Node
     private const float DragThreshold = 6f;
     private const ulong DoubleTapMs = 350;
 
-    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, Test }
+    public enum ToolMode { Select, Terrain, Build, Road, Tunnel, Dig, Wall, Bridge, Ramp, Ladder, Dam, EarthWall, IceBridge, Chasm, GrowForest, Flood, Fell, Prospect, Kindle, Stampede, Gaze, ShadowStep, Darkness, Curse, Slumber, Ward, CaveIn, Sabotage, Climb, CutRoad, FairyPath, Zone, ArmyGoal, PatrolArea, FleetGoal, Power, AllyCall, Test }
 
     /// <summary>Building hotkeys, in the order the HUD lists them; Key.None for a building placed from its button only.</summary>
     public static readonly (Key Key, string Building)[] BuildKeys =
@@ -321,6 +321,10 @@ public partial class PlayerControl : Node
                             return;
                         case ToolMode.Darkness:
                             DarkAt(mb.Position);
+                            GetViewport().SetInputAsHandled();
+                            return;
+                        case ToolMode.AllyCall:
+                            AllyCallAt(mb.Position);
                             GetViewport().SetInputAsHandled();
                             return;
                         case ToolMode.Power:
@@ -5195,6 +5199,7 @@ public partial class PlayerControl : Node
                $"eclipsed={(_sim.Conditions.Eclipsed ? 1 : 0)} omen_crystal={OmenCrystal()} " +
                $"survival={_sim.Survival} waves_came={_sim.Waves.Came} waves_beaten={_sim.Waves.Beaten} wave_warned={(_sim.Waves.Warned ? 1 : 0)} " +
                $"wave_from={_sim.Waves.NextBearing} waves_out={_sim.Waves.Out.Count} wave_monsters={_sim.Waves.MonstersOut} wave_score={_sim.Waves.Score} " +
+               $"boons_offered={_sim.Waves.Offer.Count} boons_held={_sim.Waves.Held.Count} next_twists={(_sim.Waves.Warned ? _sim.Waves.TwistsOf(_sim.Waves.Came + 1).Count : 0)} wave_bursts={_sim.Waves.Burst} " +
                $"match_over={(_sim.Match.Over ? 1 : 0)} " +
                $"landfall={(_sim.Landfall ? 1 : 0)} camp_work={_sim.Landings.Camp(LocalPlayer)?.Work ?? -1} landing={_sim.Landings.PartyLeft} " +
                $"aboard={Enumerable.Range(0, u.Count).Count(i => u.Owner[i] == LocalPlayer && u.Aboard[i] != 0)} " +
@@ -5226,6 +5231,10 @@ public partial class PlayerControl : Node
                $"unit={(first >= 0 ? _sim.Content.Units[u.Def[first]].Id : "none")} xp={(first >= 0 ? u.Xp[first] : 0)} " +
                $"can_evolve={canEvolve} evolved={evolved} heroes={heroes} auto_evolve={(autoForms.Count > 0 ? string.Join(',', autoForms) : "none")} " +
                $"beaten={beaten} monsters={monsters} riders={riders} wild={wild} lairs={lairs} " +
+               $"wild_feuding={Enumerable.Range(0, u.Count).Count(i => _sim.Monsters.IsWild(i) && u.Target[i] != 0 && _sim.Monsters.Feuds(i, u.IndexOf(u.Target[i])))} " +
+               $"wild_kills={_sim.Monsters.Lairs.Sum(l => l.Kills)} dens_taken={_sim.Monsters.Lairs.Count(l => l.TakenBy != 0)} " +
+               $"riled_packs={_sim.Monsters.Lairs.Count(l => !l.Cleared && _sim.Monsters.Riled(l))} " +
+               $"lair_kinds={string.Join(',', _sim.Monsters.Lairs.Where(l => !l.Cleared).GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}"))} " +
                $"den_usable={(UsableDen() != null ? 1 : 0)} dens_used={densUsed} den_buildings={lodges} den_forms={denForms} relics={relics} dropped_items={_sim.Items.Items.Count} item0_at={(_sim.Items.Items.Count > 0 ? $"{_sim.Items.Items[0].X},{_sim.Items.Items[0].Y},{_sim.Items.Items[0].Z}" : "none")} " +
                $"city={(_sim.Cities.Get(SelectedCity)?.Def.Id ?? "none")} holder={town?.Holder ?? -1} " +
                $"totem_owner={(town != null ? _sim.Cities.Totem(town)?.Owner ?? -1 : -1)} guards={town?.Guards.Count() ?? 0} " +

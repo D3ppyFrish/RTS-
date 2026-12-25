@@ -82,6 +82,12 @@ public partial class UnitRenderer : Node3D
     private const int FloatsPerInstance = 20;
 
     /// <summary>Each player's colour; the last is the wild monsters' (<see cref="Simulation.WildPlayer"/>).</summary>
+    /// <summary>
+    /// Set by the match's finale (<see cref="MatchFinale"/>): the sides whose units cheer while they are not fighting.
+    /// Null for none. The look only.
+    /// </summary>
+    public Func<int, bool>? Cheering { get; set; }
+
     public static readonly Color[] TeamColors =
     {
         new(0.2f, 0.45f, 0.95f), new(0.9f, 0.2f, 0.15f), new(0.25f, 0.75f, 0.3f), new(0.95f, 0.8f, 0.2f),
@@ -244,6 +250,15 @@ public partial class UnitRenderer : Node3D
 
     /// <summary>The arrows, bolts and darts the shooters drawn close up this frame have in hand or laid ready (see <see cref="DetailedUnits.Shafts"/>).</summary>
     public List<DetailedUnits.Loaded> Shafts => _detail.Shafts;
+
+    private SpellRenderer? _spells;
+    private long _conjured;
+
+    /// <summary>Lets the units know who has just cast a terrain spell (see <see cref="Strike.Conjure"/>).</summary>
+    public void Follow(SpellRenderer spells) => _spells = spells;
+
+    /// <summary>Frames a caster was drawn working the ground it has just moved with a terrain spell: for scripted tests.</summary>
+    public long Conjured => _conjured;
 
     /// <summary>The way unit <paramref name="id"/> faces as drawn (level, length 1); false for one never drawn.</summary>
     public static bool Facing(int id, out Vector3 dir)
@@ -786,6 +801,8 @@ void fragment() {
             float x = Mathf.Lerp(px, cx, alpha), z = Mathf.Lerp(pz, cz, alpha);
             (x, z) = DrawnAt(_sim, i, x, z, alpha);
             float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z);
+            // Over a chasm opening or closing, it rides the ground down or up.
+            y = SpellRenderer.Carried(x, z, u.Y[i], y);
 
             int id = u.Id[i];
             if (id >= _yawById.Length) Array.Resize(ref _yawById, Math.Max(id + 1, _yawById.Length * 2));
@@ -834,8 +851,22 @@ void fragment() {
                 && defs[u.Def[i]].Heal > 0 && detailed
                 && new Vector3(x * bs, y * bs, z * bs).DistanceSquaredTo(eye) < DetailedUnits.Distance * DetailedUnits.Distance
                 && Tends(i, defs[u.Def[i]], alpha, out healIn);
-            bool stance = fighting || closing || work != Strike.Jab || tending;
+            // A caster that has just moved the ground with a terrain spell (and has struck no blow since) works it with its
+            // whole body while the ground moves. The spell is cast at a stroke, so it is in the pose at once.
+            float castSince = 0f;
+            var castKind = SpellRenderer.Kind.WallRise;
+            var castAt = Vector3.Zero;
+            bool conjuring = false;
+            if (detailed && _spells != null && work == Strike.Jab && _spells.CastBy(id, out long castTick, out castKind, out castAt))
+            {
+                Room(id);
+                castSince = (_sim.Tick - 1 - castTick + alpha) / Simulation.TicksPerSecond;
+                conjuring = castSince >= 0f && castSince < DetailedUnits.ConjureTime && _hitTickById[id] <= castTick && u.Rout[i] == 0 && u.Asleep[i] == 0;
+            }
+            tending &= !conjuring;
+            bool stance = fighting || closing || work != Strike.Jab || tending || conjuring;
             _fightById[id] = Mathf.MoveToward(_fightById[id], stance ? 1f : 0f, delta * (stance ? FightInPerSecond : FightOutPerSecond));
+            if (conjuring) _fightById[id] = Math.Max(_fightById[id], Math.Min(1f, castSince / 0.1f));
             float fight = Mathf.SmoothStep(0f, 1f, _fightById[id]);
             // It turns towards where it wants to face, easing in and never faster than a steady turning speed, so a
             // sudden new heading is a quick turn instead of a snap.
@@ -843,6 +874,8 @@ void fragment() {
             // Standing, it turns to the one it tends.
             if (tending && dx * dx + dz * dz < 1e-5f && u.IndexOf(_tendById[id]) is int tended and >= 0)
                 (fx, fz) = (u.X[tended].ToFloat() - x, u.Z[tended].ToFloat() - z);
+            // And to the ground it is moving.
+            if (conjuring && dx * dx + dz * dz < 1e-5f) (fx, fz) = (castAt.X / bs - x, castAt.Z / bs - z);
             if (fx * fx + fz * fz > 1e-6f) _yawById[id] = TurnTowards(_yawById[id], Mathf.Atan2(fx, fz), delta);
             float yaw = _yawById[id];
             // Molting: it shudders where it stands, its shell splitting, and is drawn pale until the new one hardens.
@@ -891,6 +924,14 @@ void fragment() {
                 yaw += Mathf.Sin(_time * 22f + id) * 0.12f;
             }
 
+            // The match won (see MatchFinale): the winners not in a fight cheer, arms up and down and now and then a jump.
+            float cheer = 0f;
+            if (Cheering != null && fight < 0.2f && !asleep && !defs[u.Def[i]].Machine && !defs[u.Def[i]].IsBoat && Cheering(u.Owner[i]))
+            {
+                float beat = _time * 3.1f + (id & 31) * 0.7f;
+                cheer = 0.55f + 0.45f * Mathf.Sin(beat);
+                y += 0.22f * Mathf.Max(0f, Mathf.Sin(beat * 0.5f + 1f)) * (((id >> 1) & 1) == 0 ? 1f : 0.45f);
+            }
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
@@ -949,6 +990,20 @@ void fragment() {
                     mo.Until = beat - mo.Since;
                     mo.Finisher = -1;
                 }
+                else if (conjuring)
+                {
+                    // The ground it moves: raised (a wall, a chasm closing) or opened.
+                    mo.Style = Strike.Conjure;
+                    mo.Period = DetailedUnits.ConjureTime;
+                    mo.Since = castSince;
+                    mo.Until = 0f;
+                    mo.Blow = castKind == SpellRenderer.Kind.ChasmOpen ? 1 : 0;
+                    mo.Finisher = -1;
+                    // The light of the spell at its staff: there with the cast, and going out as the ground comes to rest.
+                    float held = DetailedUnits.ConjurePlant + DetailedUnits.ConjureHeave;
+                    _gatherById[id] = Math.Clamp(1f - (castSince - held) / DetailedUnits.ConjureHold, 0f, 1f) * Math.Min(1f, castSince / 0.06f);
+                    _conjured++;
+                }
                 else if (tending)
                 {
                     // Its heals as the rules give them, and the next as its time comes round.
@@ -992,7 +1047,7 @@ void fragment() {
                 if (_flinches.TryGetValue(id, out var knock))
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
-                mo.Flourish = _flourishes.GetValueOrDefault(id);
+                mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.

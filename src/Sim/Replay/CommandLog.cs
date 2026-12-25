@@ -163,6 +163,12 @@ public sealed class CommandLog
     /// in data order (see <see cref="Simulation.FactionOf"/>).
     /// </summary>
     public IReadOnlyList<string?>? Factions { get; init; }
+
+    /// <summary>
+    /// Each player's team, by player id ("teams T0 T1 ..." in the log), or null for a free-for-all (see
+    /// <see cref="AllianceSystem.SetTeam"/>); players on one team are allies.
+    /// </summary>
+    public IReadOnlyList<int>? Teams { get; init; }
     /// <summary>
     /// How many players the map has starts for ("players N" in the log, 2 if not given): each start's player is in the
     /// match once given a town hall (see <see cref="Simulation.PlaceStartingBuildings"/>).
@@ -228,7 +234,8 @@ public sealed class CommandLog
     public static CommandLog UsualStart(ulong seed, int sizeX, int sizeY, int sizeZ, ContentDb? content = null, bool fog = false, bool dayNight = false,
         int dayStart = Conditions.StartMinute, bool testMode = false, int treeScale = Rts.Sim.World.RegionGenerator.DefaultTreeScale,
         bool dominion = false, bool awakening = false, IReadOnlyList<string?>? factions = null, int players = 2,
-        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false, string? conquest = null)
+        string? mapName = null, ulong mapHash = 0, bool landfall = false, int survival = -1, string? mission = null, bool worldEvents = false, string? conquest = null,
+        IReadOnlyList<int>? teams = null)
     {
         content ??= ContentDb.Default;
         return new CommandLog
@@ -237,7 +244,7 @@ public sealed class CommandLog
             StartBuildings = true, StartLairs = true, StartCities = true, ContentHash = content.Hash, Fog = fog, DayNight = dayNight, DayStart = dayStart,
             TestMode = testMode, TreeScale = treeScale, Dominion = dominion, Awakening = awakening, Landfall = landfall, Survival = survival, Mission = mission, WorldEvents = worldEvents, Conquest = conquest,
             Factions = factions is { Count: > 0 } ? factions.ToArray() : null, Players = players,
-            MapName = mapName, MapHash = mapHash,
+            MapName = mapName, MapHash = mapHash, Teams = teams is { Count: > 0 } ? teams.ToArray() : null,
         };
     }
 
@@ -284,6 +291,8 @@ public sealed class CommandLog
                         throw new InvalidOperationException($"This match was played with a faction this game does not have: {id}");
                     sim.SetFaction(p, faction);
                 }
+        if (Teams != null)
+            for (int p = 0; p < Teams.Count && p < Simulation.WildPlayer; p++) sim.Allies.SetTeam(p, Teams[p]);
         if (StartBuildings) sim.PlaceStartingBuildings();
         if (StartUnits > 0) sim.SpawnStartingUnits(StartUnits);
         if (StartLairs) sim.SpawnLairs();
@@ -305,7 +314,7 @@ public sealed class CommandLog
             StartBuildings = StartBuildings, StartLairs = StartLairs, StartCities = StartCities, Fog = Fog, DayNight = DayNight,
             DayStart = DayStart, TestMode = TestMode, Dominion = Dominion, Awakening = Awakening, Landfall = Landfall, WorldEvents = WorldEvents, Survival = Survival, Mission = Mission, Conquest = Conquest, TreeScale = TreeScale,
             Factions = Factions, Players = Players, ContentHash = ContentHash, You = You, StateHash = StateHash,
-            MapName = MapName, MapHash = MapHash,
+            MapName = MapName, MapHash = MapHash, Teams = Teams,
         };
         copy.Computers.AddRange(Computers);
         foreach (var c in Commands)
@@ -346,6 +355,7 @@ public sealed class CommandLog
         if (TreeScale != 1) w.WriteLine(string.Create(ci, $"trees {TreeScale}"));
         if (Players != 2) w.WriteLine(string.Create(ci, $"players {Players}"));
         if (MapName != null) w.WriteLine(string.Create(ci, $"map {MapName} {MapHash:x16}"));
+        if (Teams != null) w.WriteLine("teams " + string.Join(" ", Teams.Select(t => t.ToString(ci))));
         if (Factions != null)
             for (int p = 0; p < Factions.Count; p++)
                 if (Factions[p] is { } id) w.WriteLine(string.Create(ci, $"faction {p} {id}"));
@@ -497,7 +507,11 @@ public sealed class CommandLog
                 GrowForestCommand gf => string.Create(ci, $"{tick} growforest {gf.PlayerId} {gf.X1} {gf.Z1} {gf.X2} {gf.Z2} {Ids(gf.Units)}"),
                 HireCommand hr => string.Create(ci, $"{tick} hire {hr.PlayerId} {hr.City} {Name(hr.Unit)}"),
                 SurrenderCommand su => string.Create(ci, $"{tick} surrender {su.PlayerId}"),
+                PickBoonCommand pb => string.Create(ci, $"{tick} boon {pb.PlayerId} {pb.Boon}"),
                 TruceCommand tr => string.Create(ci, $"{tick} truce {tr.PlayerId} {tr.Other}"),
+                AllyCallCommand acl => string.Create(ci, $"{tick} allycall {acl.PlayerId} {acl.Ally} {acl.Kind} {acl.X} {acl.Z} {acl.Good} {acl.Amount}"),
+                AllyAnswerCommand aan => string.Create(ci, $"{tick} allyanswer {aan.PlayerId} {aan.Call} {(aan.Yes ? 1 : 0)} {aan.Reason} {aan.Line}"),
+                GiftCommand gf => string.Create(ci, $"{tick} gift {gf.PlayerId} {gf.To} {gf.Good} {gf.Amount}"),
                 EndTruceCommand et => string.Create(ci, $"{tick} endtruce {et.PlayerId} {et.Other}"),
                 TradeDealCommand td => string.Create(ci, $"{tick} deal {td.PlayerId} {td.Other}"),
                 EndTradeDealCommand ed => string.Create(ci, $"{tick} enddeal {ed.PlayerId} {ed.Other}"),
@@ -545,6 +559,7 @@ public sealed class CommandLog
         int treeScale = 1;
         int players = 2;
         var factions = new List<string?>();
+        List<int>? teams = null;
         int? you = null;
         ulong? stateHash = null;
         var computers = new List<(int, AI.AiLevel, string?)>();
@@ -601,6 +616,15 @@ public sealed class CommandLog
                         if (!IsMapName(f[1])) throw new FormatException($"map: bad map name {f[1]}");
                         mapName = f[1];
                         mapHash = ulong.Parse(f[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+                        break;
+                    case "teams":
+                        teams = new List<int>();
+                        for (int k = 1; k < f.Length; k++)
+                        {
+                            int t = Int(f[k]);
+                            if (t < 0 || t >= Simulation.WildPlayer) throw new FormatException($"teams: no team {t}");
+                            teams.Add(t);
+                        }
                         break;
                     case "players":
                         players = Int(f[1]);
@@ -783,7 +807,11 @@ public sealed class CommandLog
                             "growforest" => new GrowForestCommand(Int(f[2]), ParseIds(f[7]), Int(f[3]), Int(f[4]), Int(f[5]), Int(f[6])),
                             "hire" => new HireCommand(Int(f[2]), Int(f[3]), Name(f[4])),
                             "surrender" => new SurrenderCommand(Int(f[2])),
+                            "boon" => new PickBoonCommand(Int(f[2]), Int(f[3])),
                             "truce" => new TruceCommand(Int(f[2]), Int(f[3])),
+                            "allycall" => new AllyCallCommand(Int(f[2]), Int(f[3]), ParseEnum<AllyCallKind>(f[4]), Int(f[5]), Int(f[6]), ParseEnum<Good>(f[7]), Int(f[8])),
+                            "allyanswer" => new AllyAnswerCommand(Int(f[2]), Int(f[3]), Int(f[4]) != 0, ParseEnum<AllyReason>(f[5]), Int(f[6])),
+                            "gift" => new GiftCommand(Int(f[2]), Int(f[3]), ParseEnum<Good>(f[4]), Int(f[5])),
                             "endtruce" => new EndTruceCommand(Int(f[2]), Int(f[3])),
                             "deal" => new TradeDealCommand(Int(f[2]), Int(f[3])),
                             "enddeal" => new EndTradeDealCommand(Int(f[2]), Int(f[3])),
@@ -838,6 +866,7 @@ public sealed class CommandLog
             MapName = mapName,
             MapHash = mapHash,
             Factions = factions.Count > 0 ? factions.ToArray() : null,
+            Teams = teams,
             You = you,
             StateHash = stateHash,
         };

@@ -27,7 +27,7 @@ public enum TownLifeLevel
 /// How much the lighting does (see <see cref="WorldLighting"/>). Low: the sun's shadows, soft corner shading and glow.
 /// Medium adds light shafts and glowing haze, light bleeding between nearby surfaces, and shadows cast by the lamps
 /// nearest where the camera looks (lanterns, torches, fires, spells: 4, then 8 at High and 12 at Ultra, see
-/// WorldLighting.Lamps.cs). High (the default) adds traced global illumination: light bounces off the land and
+/// WorldLighting.Lamps.cs), and the land mirrored in the water (followed further at High and Ultra). High (the default) adds traced global illumination: light bounces off the land and
 /// buildings, and the sky's light is shut out under trees, roofs and overhangs. Ultra traces more rays, further and finer.
 /// </summary>
 public enum LightingQuality

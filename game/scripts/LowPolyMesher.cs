@@ -394,17 +394,24 @@ public static class LowPolyMesher
 
     /// <summary>
     /// Appends the water of a chunk from its padded copy: a triangle pair to each block face of water open to
-    /// the air (and, on the surface, to the ground beside it, so no gap shows where the smoothed shore pulls
-    /// back). Vertices on the surface carry UV.x = 1: the water shader moves them with the waves.
+    /// the air. Vertices on the surface carry UV.x = 1: the water shader moves them with the waves.
+    ///
+    /// Along a shore the surface is carried on over the land beside it (<see cref="Shore"/>, from
+    /// <paramref name="wide"/>, the copy <see cref="BuildGround"/> was given), so the water ends where the smoothed
+    /// land rises out of it and not along the blocks' edges: where it touches the water the surface is level with
+    /// it and moves with the waves, and its far side dips under the land. Call right after
+    /// <see cref="BuildGround"/> for the same chunk, on the same thread: it reads where the land was drawn.
     /// </summary>
-    public static void BuildWater(ReadOnlySpan<BlockType> padded, Triangles output)
+    public static void BuildWater(ReadOnlySpan<BlockType> padded, ReadOnlySpan<BlockType> wide, Triangles output)
     {
         var colour = ChunkMesher.ColorOf(BlockType.Water);
+        bool any = false;
         for (int y = 0; y < S; y++)
         for (int z = 0; z < S; z++)
         for (int x = 0; x < S; x++)
         {
             if (padded[Pad(x, y, z)] != BlockType.Water) continue;
+            any = true;
             bool surface = padded[Pad(x, y + 1, z)] == BlockType.Air;
             float top = y + 1 - (surface ? WaterDrop : 0f);
             if (surface)
@@ -412,17 +419,7 @@ public static class LowPolyMesher
                 var c = colour; c.A = 0.7f;
                 var p00 = new Vector3(x, top, z); var p10 = new Vector3(x + 1, top, z);
                 var p01 = new Vector3(x, top, z + 1); var p11 = new Vector3(x + 1, top, z + 1);
-                // Alternate the diagonal, so the waves fold into a lattice of facets.
-                if (((x + z) & 1) == 0)
-                {
-                    WaterTri(output, p00, p10, p11, Vector3.Up, c, 1, 1, 1);
-                    WaterTri(output, p00, p11, p01, Vector3.Up, c, 1, 1, 1);
-                }
-                else
-                {
-                    WaterTri(output, p00, p10, p01, Vector3.Up, c, 1, 1, 1);
-                    WaterTri(output, p10, p11, p01, Vector3.Up, c, 1, 1, 1);
-                }
+                Top(output, x, z, p00, p10, p01, p11, c, 1, 1, 1, 1);
             }
             if (padded[Pad(x, y - 1, z)] == BlockType.Air)
             {
@@ -433,7 +430,9 @@ public static class LowPolyMesher
             {
                 int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
                 var n = padded[Pad(x + dx, y, z + dz)];
-                if (n != BlockType.Air && !(surface && IsSmooth(n))) continue;
+                // Open to the air, or, on the surface, against land the surface is not carried over: a side, so no
+                // gap shows where the smoothed shore pulls back.
+                if (n != BlockType.Air && !(surface && IsSmooth(n) && !Shore(wide, x + dx, y, z + dz))) continue;
                 var c = colour * (dx != 0 ? 0.8f : 0.65f); c.A = 0.7f;
                 float fx = dx > 0 ? x + 1 : x, fz = dz > 0 ? z + 1 : z;
                 Vector3 b0, b1;
@@ -443,6 +442,115 @@ public static class LowPolyMesher
                 Face(output, b0, b1, t1, t0, new Vector3(dx, 0, dz), c, surface ? 1 : 0);
             }
         }
+
+        // The shore. Most chunks have no water in or beside them.
+        if (!any && !AnyOpenWater(wide)) return;
+        Span<float> h = stackalloc float[4];
+        Span<float> mark = stackalloc float[4];
+        for (int y = 0; y < S; y++)
+        for (int z = 0; z < S; z++)
+        for (int x = 0; x < S; x++)
+        {
+            if (!Shore(wide, x, y, z)) continue;
+            float level = y + 1 - WaterDrop;
+            bool shows = false;
+            for (int k = 0; k < 4; k++)
+            {
+                int i = x + (k & 1), j = z + (k >> 1);
+                float land = LandAt(i, y, j);
+                // Where the waves lift the surface it shows a little higher up the land.
+                shows |= land < level + ShoreWave;
+                bool wet = false, inner = true;
+                for (int q = 0; q < 4; q++)
+                {
+                    int bx = i - (q & 1), bz = j - (q >> 1);
+                    wet |= OpenWater(wide, bx, y, bz);
+                    inner &= Shore(wide, bx, y, bz);
+                }
+                // A corner on the water moves with it; one with shore all round it lies a little lower (the
+                // water runs up the land thinning out); and at the far side of the shore the surface ends under
+                // the land, wherever the land is.
+                mark[k] = wet ? 1 : 0;
+                h[k] = wet ? level : inner ? level - ShoreFall : Mathf.Min(level - ShoreFall, land - ShoreUnder);
+            }
+            if (!shows) continue;
+            var c = colour; c.A = 0.7f;
+            Top(output, x, z, new Vector3(x, h[0], z), new Vector3(x + 1, h[1], z), new Vector3(x, h[2], z + 1), new Vector3(x + 1, h[3], z + 1),
+                c, mark[0], mark[1], mark[2], mark[3]);
+        }
+    }
+
+    /// <summary>How far (blocks) the water's surface falls over a block of shore, how far under the land it ends, and how high the waves lift it.</summary>
+    private const float ShoreFall = 0.12f, ShoreUnder = 0.06f, ShoreWave = 0.16f;
+
+    /// <summary>The surface over one block: a triangle pair, the diagonal alternating so the waves fold into a lattice of facets.</summary>
+    private static void Top(Triangles output, int x, int z, Vector3 p00, Vector3 p10, Vector3 p01, Vector3 p11, Color c, float m00, float m10, float m01, float m11)
+    {
+        if (((x + z) & 1) == 0)
+        {
+            WaterTri(output, p00, p10, p11, Vector3.Up, c, m00, m10, m11);
+            WaterTri(output, p00, p11, p01, Vector3.Up, c, m00, m11, m01);
+        }
+        else
+        {
+            WaterTri(output, p00, p10, p01, Vector3.Up, c, m00, m10, m01);
+            WaterTri(output, p10, p11, p01, Vector3.Up, c, m10, m11, m01);
+        }
+    }
+
+    /// <summary>Water with open air over it: its surface is drawn.</summary>
+    private static bool OpenWater(ReadOnlySpan<BlockType> wide, int x, int y, int z) =>
+        wide[Wide(x, y, z)] == BlockType.Water && wide[Wide(x, y + 1, z)] == BlockType.Air;
+
+    /// <summary>Whether any water with open air over it lies in the chunk or within two blocks of it.</summary>
+    private static bool AnyOpenWater(ReadOnlySpan<BlockType> wide)
+    {
+        for (int y = 0; y < S; y++)
+        for (int z = -2; z < S + 2; z++)
+        for (int x = -2; x < S + 2; x++)
+            if (OpenWater(wide, x, y, z)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the water's surface is carried over land block (x, y, z): smoothed land not under water, beside
+    /// open water at its own level, with land behind it that is not beside any (so a bar or a dam a block or two
+    /// wide, which is drawn rounded off lower than the water, is not drowned), and with no drop beside it for
+    /// the water to hang over.
+    /// </summary>
+    private static bool Shore(ReadOnlySpan<BlockType> wide, int x, int y, int z)
+    {
+        if (!IsSmooth(wide[Wide(x, y, z)]) || wide[Wide(x, y + 1, z)] == BlockType.Water) return false;
+        bool water = false, inland = false;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            if (dx == 0 && dz == 0) continue;
+            var n = wide[Wide(x + dx, y, z + dz)];
+            if (n == BlockType.Air) return false;
+            if (n == BlockType.Water) water |= wide[Wide(x + dx, y + 1, z + dz)] == BlockType.Air;
+            else inland |= IsSmooth(n) && Inland(wide, x + dx, y, z + dz);
+        }
+        return water && inland;
+    }
+
+    /// <summary>Land with no water beside it at its own level.</summary>
+    private static bool Inland(ReadOnlySpan<BlockType> wide, int x, int y, int z)
+    {
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (wide[Wide(x + dx, y, z + dz)] == BlockType.Water) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// The height (blocks, chunk-local) the land was drawn at by <see cref="BuildGround"/> at block corner (i, j)
+    /// of the tops of the blocks at level <paramref name="y"/>; no height at all (far above) inside solid ground.
+    /// </summary>
+    private static float LandAt(int i, int y, int j)
+    {
+        int ci = Cell(i - 1, y, j - 1);
+        return _state![ci] == 0 ? float.MaxValue : _cell![ci].Y;
     }
 
     /// <summary>A quad b0 b1 t1 t0 (bottom edge then top edge) facing <paramref name="outward"/>; the top edge marked <paramref name="topMark"/>.</summary>

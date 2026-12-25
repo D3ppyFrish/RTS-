@@ -404,6 +404,20 @@ public sealed partial class ArmySystem
             long t = Enemy(g.Owner, hx, hz, DefendRadius, out _, out _);
             if (t > worstThreat) (worst, worstThreat) = (hall, t);
         }
+        // With our own towns clear, an ally's town attacked within AllyReach of one of ours is ours to help, unless the
+        // war is taking a town (see AllianceSystem).
+        if (worst == null && g.Strategy != WarStrategy.TakeTown && halls.Count > 0)
+            foreach (var b in _sim.Buildings.All)
+            {
+                if (!b.Active || b.Def.Kind != BuildingKind.TownHall || !_sim.Allies.Allied(g.Owner, b.Owner)) continue;
+                var (bx, bz) = Centre(b);
+                bool close = false;
+                foreach (var hall in halls)
+                    if (Centre(hall) is var (cx, cz) && !Far(bx, bz, cx, cz, AllyReach)) close = true;
+                if (!close) continue;
+                long t = Enemy(g.Owner, bx, bz, DefendRadius, out _, out _);
+                if (t > worstThreat) (worst, worstThreat) = (b, t);
+            }
         if (worst == null)
         {
             foreach (var a in force)

@@ -994,7 +994,7 @@ public sealed partial class AiPlayer
     /// Steps (straight or diagonal, each one) on the walk graph from the node to within two columns of (gx, gz), if
     /// that is at most <paramref name="limit"/>; else -1.
     /// </summary>
-    private int LandSteps(Simulation sim, int node, int gx, int gz, int limit)
+    private int LandSteps(Simulation sim, int node, int gx, int gz, int limit, int near = 2)
     {
         var g = sim.Walkable;
         if (node < 0) return -1;
@@ -1011,9 +1011,9 @@ public sealed partial class AiPlayer
         else foreach (int n in map.Done) steps[n] = -1;
         map.Done.Clear();
         int sizeX = g.SizeX;
-        static int Left(int x, int z, int gx, int gz) => Math.Max(0, Math.Max(Math.Abs(x - gx), Math.Abs(z - gz)) - 2);
+        static int Left(int x, int z, int gx, int gz, int near) => Math.Max(0, Math.Max(Math.Abs(x - gx), Math.Abs(z - gz)) - near);
         int startColumn = node >> WalkGraph.LevelBits;
-        int f0 = Left(startColumn % sizeX, startColumn / sizeX, gx, gz);
+        int f0 = Left(startColumn % sizeX, startColumn / sizeX, gx, gz, near);
         if (f0 > limit) return -1;
         var buckets = map.Buckets;
         foreach (var list in buckets) list.Clear();
@@ -1032,7 +1032,7 @@ public sealed partial class AiPlayer
                 bucket.RemoveAt(bucket.Count - 1);
                 int at = steps[n];
                 int column = n >> WalkGraph.LevelBits, nz = column / sizeX, nx = column - nz * sizeX;
-                int left = Left(nx, nz, gx, gz);
+                int left = Left(nx, nz, gx, gz, near);
                 if (at + left != b + f0) continue; // taken already by a shorter way
                 if (left == 0) return at;
                 uint edges = g.Edges(n);
@@ -1043,7 +1043,7 @@ public sealed partial class AiPlayer
                     int m = slot0 + offsets[d] + (int)(edges & 3);
                     if (steps[m] >= 0 && steps[m] <= at + 1) continue;
                     var (sdx, sdz) = WalkGraph.Dirs[d];
-                    int f = at + 1 + Left(nx + sdx, nz + sdz, gx, gz);
+                    int f = at + 1 + Left(nx + sdx, nz + sdz, gx, gz, near);
                     if (f > limit) continue;
                     if (steps[m] < 0) map.Done.Add(m);
                     steps[m] = at + 1;

@@ -2,8 +2,9 @@
 # Scripted-input screenshot test for terrain magic: your army (--battle) is box-selected, the Earth Wall tool
 # (Shift+Y) is drawn as a line between the two armies and its three mages raise a wall of earth along it
 # together, three columns thick (group spells, issue #39). A second line draws nothing while they all wait, and
-# the wall crumbles back into the ground when its time is up. Saves PNGs to
-# OUT_DIR and fails if the UI state is not as expected.
+# the wall crumbles back into the ground when its time is up. The ground is drawn moving (SpellRenderer.cs): the
+# wall heaves up along its line and slumps back down, with a picture of each on its way, and the mages are drawn
+# casting it. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-spell-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/spells}")"
@@ -35,7 +36,9 @@ shot $OUT/ui-earth-wall-drag.png
 up here
 ticks 4
 print
-wait 3
+shot $OUT/ui-earth-wall-rising.png
+ticks 50
+print
 shot $OUT/ui-earth-wall-raised.png
 key shift+y
 wait 2
@@ -45,7 +48,9 @@ print
 camera 260,416 210 40 22
 wait 5
 shot $OUT/ui-earth-wall-behind.png
-ticks 920
+untilspell fall
+shot $OUT/ui-earth-wall-crumbling.png
+ticks 50
 print
 camera 260,416 300 50 26
 wait 5
@@ -59,7 +64,7 @@ fail() { echo "UI spell test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 ! grep -q '^Input script' "$LOG" || fail "a scripted step failed: $(grep '^Input script' "$LOG")"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 # The army is selected, with at least two mages among it, both ready.
 [ "$(field "${UI[0]}" own)" -ge 12 ] || fail "the army is not selected: ${UI[0]}"
 [ "$(field "${UI[0]}" casters)" -ge 2 ] && [ "$(field "${UI[0]}" caster_ready)" -eq 1 ] || fail "no ready mages selected: ${UI[0]}"
@@ -71,9 +76,25 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" earth_walls)" -eq 1 ] && [ "$(field "${UI[2]}" earth_blocks)" -eq 72 ] || fail "the wall did not rise: ${UI[2]}"
 [ "$(field "${UI[2]}" tool)" = Select ] || fail "the tool stayed on: ${UI[2]}"
 [ "$(field "${UI[2]}" caster_ready)" -eq 0 ] || fail "a mage did not join the group spell: ${UI[2]}"
+# It is drawn on its way up: a piece of ground made for it and moving, the chunks still drawing the open air where
+# it will stand (the low-poly ground only: not with RTS_ARGS=--terrain=voxel or blocks), its three mages found.
+PIECES=1
+[[ "${RTS_ARGS:-}" != *--terrain=* || "${RTS_ARGS:-}" == *--terrain=lowpoly* ]] || PIECES=0
+[ "$(field "${UI[2]}" wall_rises)" -eq 1 ] && [ "$(field "${UI[2]}" spell_pieces)" -eq $PIECES ] && [ "$(field "${UI[2]}" spell_moving)" -eq $PIECES ] || fail "the wall is not drawn rising: ${UI[2]}"
+[ "$(field "${UI[2]}" spell_veiled)" -eq $((72 * PIECES)) ] || fail "the chunks do not wait for the wall: ${UI[2]}"
+[ "$(field "${UI[2]}" spell_casts)" -eq 3 ] || fail "the wall's casters were not found: ${UI[2]}"
+# Two and a half seconds on it is up: the piece is gone, the chunks draw the wall themselves, and the mages were
+# drawn casting it, with the light, the dust and the clods of it.
+[ "$(field "${UI[3]}" spell_moving)" -eq 0 ] && [ "$(field "${UI[3]}" spell_veiled)" -eq 0 ] || fail "the risen wall was not handed back to the chunks: ${UI[3]}"
+[ "$(field "${UI[3]}" conjured)" -ge 3 ] || fail "no mage was drawn casting: ${UI[3]}"
+[ "$(field "${UI[3]}" spell_effects)" -ge 1 ] || fail "the wall rose without its light and dust: ${UI[3]}"
 # With every mage waiting, a second line raises nothing.
-[ "$(field "${UI[3]}" earth_walls)" -eq 1 ] && [ "$(field "${UI[3]}" earth_blocks)" -eq 72 ] || fail "a second wall rose: ${UI[3]}"
-# It crumbles when its time is up.
-[ "$(field "${UI[4]}" earth_walls)" -eq 0 ] && [ "$(field "${UI[4]}" earth_blocks)" -eq 0 ] || fail "the wall did not crumble: ${UI[4]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
+[ "$(field "${UI[4]}" earth_walls)" -eq 1 ] && [ "$(field "${UI[4]}" earth_blocks)" -eq 72 ] || fail "a second wall rose: ${UI[4]}"
+[ "$(field "${UI[4]}" wall_rises)" -eq 1 ] || fail "a second wall was drawn rising: ${UI[4]}"
+# It crumbles when its time is up, drawn slumping back into the ground.
+[ "$(field "${UI[5]}" earth_walls)" -eq 0 ] && [ "$(field "${UI[5]}" earth_blocks)" -eq 0 ] || fail "the wall did not crumble: ${UI[5]}"
+[ "$(field "${UI[5]}" wall_falls)" -eq 1 ] && [ "$(field "${UI[5]}" spell_pieces)" -eq $((2 * PIECES)) ] || fail "the wall is not drawn crumbling: ${UI[5]}"
+[ "$(field "${UI[5]}" spell_moving)" -eq 0 ] && [ "$(field "${UI[5]}" spell_veiled)" -eq 0 ] || fail "the crumbled wall's ground was not handed back: ${UI[5]}"
+[ "$(field "${UI[5]}" spell_effects)" -ge 2 ] || fail "the wall crumbled without its dust: ${UI[5]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 6 ] || fail "missing screenshots"
 echo "UI spell screenshot test OK: $OUT"

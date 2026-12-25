@@ -227,6 +227,10 @@ public enum GameEventKind : byte
     WaveCame,
     /// <summary>Survival: wave <see cref="GameEvent.Def"/> (its wave in the data <see cref="GameEvent.Subject"/>) is beaten; the next comes in <see cref="GameEvent.Detail"/> ticks.</summary>
     WaveBeaten,
+    /// <summary>Survival: after wave <see cref="GameEvent.Def"/> the player is dealt <see cref="GameEvent.Detail"/> boons to pick one from (see <see cref="World.SurvivalSystem.Offer"/>); <see cref="GameEvent.Subject"/> is 1 for rare ones.</summary>
+    BoonOffered,
+    /// <summary>Survival: the player took boon <see cref="GameEvent.Def"/> (its index in <see cref="Content.ContentDb.SurvivalBoons"/>), their <see cref="GameEvent.Detail"/>th.</summary>
+    BoonTaken,
     /// <summary>
     /// The player's army training counters (see ArmySystem.Counter.cs) starts training a new kind to beat the enemy seen.
     /// (x, z) is where the army stands, <see cref="GameEvent.Subject"/> the army's id, <see cref="GameEvent.Def"/> the unit
@@ -419,6 +423,23 @@ public enum GameEventKind : byte
     /// <summary>The captain of the player's mercenary company fell: it broke and goes home.</summary>
     CompanyBroken,
     /// <summary>
+    /// An ally (<see cref="GameEvent.Subject"/>) calls on the player (see <see cref="AllianceSystem"/>): <see cref="GameEvent.Def"/>
+    /// is what they ask (<see cref="AllyCallKind"/>), <see cref="GameEvent.Detail"/> the call's id; (x, z) is the spot, or for
+    /// goods the good (x) and how many (z), with y -1.
+    /// </summary>
+    AllyCalled,
+    /// <summary>
+    /// An ally (<see cref="GameEvent.Subject"/>) answered the player's call: <see cref="GameEvent.Def"/> is the call's kind
+    /// (<see cref="AllyCallKind"/>) times 256 plus the reason (<see cref="AllyReason"/>), plus 65536 for yes;
+    /// <see cref="GameEvent.Detail"/> the ally leader's line said with it, or -1; (x, z) the call's spot.
+    /// </summary>
+    AllyAnswered,
+    /// <summary>
+    /// An ally (<see cref="GameEvent.Subject"/>) gave the player goods: <see cref="GameEvent.Def"/> the good
+    /// (<see cref="Economy.Good"/>), <see cref="GameEvent.Detail"/> how many; (x, y, z) the storage they went into.
+    /// </summary>
+    GiftReceived,
+    /// <summary>
     /// A colossus came into the world (see <c>CombatSystem.Colossi.cs</c>); every player is told. (x, y, z) is where it
     /// stands, <see cref="GameEvent.Subject"/> its unit id, <see cref="GameEvent.Def"/> its unit type and
     /// <see cref="GameEvent.Detail"/> its owner.
@@ -529,6 +550,19 @@ public sealed partial class EventLog
     }
 
     /// <summary>Player <paramref name="speaker"/>'s leader says line <paramref name="line"/> to <paramref name="player"/>.</summary>
+    internal void AllyCalled(int player, AllyCall c)
+    {
+        if (c.Kind == AllyCallKind.Goods) Add(player, GameEventKind.AllyCalled, (int)c.Good, -1, c.Amount, c.From, (int)c.Kind, c.Id);
+        else Add(player, GameEventKind.AllyCalled, c.X, _sim.World.SurfaceHeight(c.X, c.Z), c.Z, c.From, (int)c.Kind, c.Id);
+    }
+
+    internal void AllyAnswered(AllyCall c, int line) =>
+        Add(c.From, GameEventKind.AllyAnswered, c.X, c.Kind == AllyCallKind.Goods ? -1 : _sim.World.SurfaceHeight(c.X, c.Z), c.Z, c.To,
+            (int)c.Kind * 256 + (int)c.Reason + (c.Yes ? 65536 : 0), line);
+
+    internal void GiftReceived(int player, int from, Economy.Good good, int amount, Economy.Building store) =>
+        Add(player, GameEventKind.GiftReceived, (store.X + store.MaxX) / 2, store.Y, (store.Z + store.MaxZ) / 2, from, (int)good, amount);
+
     internal void LeaderSays(int player, int speaker, int leader, int line)
     {
         var hall = _sim.Economy.TownHall(speaker);
@@ -837,6 +871,12 @@ public sealed partial class EventLog
 
     internal void WaveBeaten(int player, int number, int wave, int ticks) =>
         Add(player, GameEventKind.WaveBeaten, -1, -1, -1, wave, number, ticks);
+
+    internal void BoonOffered(int player, int number, int count, bool rare) =>
+        Add(player, GameEventKind.BoonOffered, -1, -1, -1, rare ? 1 : 0, number, count);
+
+    internal void BoonTaken(int player, int boon, int held) =>
+        Add(player, GameEventKind.BoonTaken, -1, -1, -1, 0, boon, held);
 
     /// <summary>The player's prospector sounded the ground at (x, y, z) and found <paramref name="found"/> new blocks of ore.</summary>
     internal void Prospected(int player, int x, int y, int z, int found) =>

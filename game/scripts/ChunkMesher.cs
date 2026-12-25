@@ -207,7 +207,7 @@ public static class ChunkMesher
         LowPolyMesher.BuildGround(wide, cx, cy, cz, ground);
         LowPolyFoliage.BuildCover(padded, cx, cy, cz, plants, cover: lod <= ChunkLod.Near);
         LowPolyFoliage.BuildTrees(padded, cx, cy, cz, plants);
-        LowPolyMesher.BuildWater(padded, waterTris);
+        LowPolyMesher.BuildWater(padded, wide, waterTris);
         // What is left: not ground, not water, not drawn above, and (but on the horizon) not drawn in fine voxels.
         var rest = _stripped ??= new BlockType[padded.Length];
         bool any = false;

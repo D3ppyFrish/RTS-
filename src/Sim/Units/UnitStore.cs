@@ -367,6 +367,13 @@ public sealed class UnitStore
     /// <summary>Chases in a row that ended out of reach of the target.</summary>
     public int[] ChaseRetry = Array.Empty<int>();
     /// <summary>
+    /// The enemy (id) it last gave up chasing, out of its reach or its leash (a werewolf up a cliff, a crawler in the
+    /// caves far below): it does not pick that one again on its own, only answers it if it hits it, so it
+    /// no longer turns back and forth between that enemy and where it was going. Cleared once it takes on another
+    /// enemy, so the one it let be can be picked again later. 0 for none.
+    /// </summary>
+    public int[] Spurned = Array.Empty<int>();
+    /// <summary>
     /// The building (id) it was sent to attack and could not get to, while it breaks through a wall in the way
     /// (see <see cref="CombatSystem"/>): it goes back to that building when the wall is down. 0 otherwise.
     /// </summary>
@@ -763,7 +770,7 @@ public sealed class UnitStore
         Target[i] = TargetBuilding[i] = DestX[i] = DestZ[i] = DestY[i] = 0;
         PatrolX[i] = PatrolZ[i] = PatrolY[i] = PatrolState[i] = AreaX[i] = AreaZ[i] = 0;
         GuardUnit[i] = GuardBuilding[i] = 0;
-        Cooldown[i] = Rout[i] = ChaseRetry[i] = CombatWait[i] = HitBy[i] = BreachFor[i] = 0;
+        Cooldown[i] = Rout[i] = ChaseRetry[i] = CombatWait[i] = HitBy[i] = BreachFor[i] = Spurned[i] = 0;
         Morale[i] = CombatSystem.MaxMorale;
         LosBlocked[i] = PatchingUp[i] = false;
         Stance[i] = UnitStance.Aggressive;
@@ -905,7 +912,7 @@ public sealed class UnitStore
             Mix((int)Carry[i]); Mix(CarryAmount[i]);
             Mix((int)Combat[i]); Mix(Target[i]); Mix(TargetBuilding[i]); Mix(DestX[i]); Mix(DestZ[i]); Mix(DestY[i]);
             Mix(PatrolX[i]); Mix(PatrolZ[i]); Mix(PatrolY[i]); Mix(PatrolState[i]); Mix(AreaX[i]); Mix(AreaZ[i]); Mix(GuardUnit[i]); Mix(GuardBuilding[i]);
-            Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
+            Mix(Cooldown[i]); Mix(Morale[i]); Mix(Rout[i]); Mix(ChaseRetry[i]); Mix(Spurned[i]); Mix(CombatWait[i]); Mix(HitBy[i]); Mix(BreachFor[i]);
             Mix(LosBlocked[i] ? 1 : 0); Mix((int)Stance[i]); Mix(LastFight[i]); Mix(Mending[i].Raw); Mix(PatchingUp[i] ? 1 : 0);
             Mix(Auto[i] ? 1 : 0); Mix(Held[i] ? 1 : 0); Mix(AutoCast[i] ? 1 : 0); Mix((long)Priorities[i]);
             Mix(Xp[i]); Mix(Valor[i]); Mix(Renown[i]); Mix(Learned[i]); Mix(WindReady[i]); Mix(Subdued[i] ? 1 : 0); Mix(Town[i]); Mix(Company[i]); Mix(Relic[i]); Mix(Aboard[i]);
@@ -951,7 +958,7 @@ public sealed class UnitStore
         PatrolX[to] = PatrolX[from]; PatrolZ[to] = PatrolZ[from]; PatrolY[to] = PatrolY[from]; PatrolState[to] = PatrolState[from]; AreaX[to] = AreaX[from]; AreaZ[to] = AreaZ[from];
         GuardUnit[to] = GuardUnit[from]; GuardBuilding[to] = GuardBuilding[from];
         Cooldown[to] = Cooldown[from]; Morale[to] = Morale[from]; Rout[to] = Rout[from];
-        ChaseRetry[to] = ChaseRetry[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
+        ChaseRetry[to] = ChaseRetry[from]; Spurned[to] = Spurned[from]; CombatWait[to] = CombatWait[from]; HitBy[to] = HitBy[from]; BreachFor[to] = BreachFor[from];
         LosBlocked[to] = LosBlocked[from]; Stance[to] = Stance[from]; LastFight[to] = LastFight[from]; Mending[to] = Mending[from]; PatchingUp[to] = PatchingUp[from];
         Auto[to] = Auto[from]; Held[to] = Held[from]; AutoCast[to] = AutoCast[from]; Priorities[to] = Priorities[from];
         Xp[to] = Xp[from]; Valor[to] = Valor[from]; Renown[to] = Renown[from]; Boldness[to] = Boldness[from]; Rejoin[to] = Rejoin[from]; Learned[to] = Learned[from]; WindReady[to] = WindReady[from]; Subdued[to] = Subdued[from]; Town[to] = Town[from]; Company[to] = Company[from]; Relic[to] = Relic[from]; Aboard[to] = Aboard[from];
@@ -997,7 +1004,7 @@ public sealed class UnitStore
         Array.Resize(ref PatrolX, capacity); Array.Resize(ref PatrolZ, capacity); Array.Resize(ref PatrolY, capacity);
         Array.Resize(ref PatrolState, capacity); Array.Resize(ref AreaX, capacity); Array.Resize(ref AreaZ, capacity); Array.Resize(ref GuardUnit, capacity); Array.Resize(ref GuardBuilding, capacity);
         Array.Resize(ref Cooldown, capacity); Array.Resize(ref Morale, capacity); Array.Resize(ref Rout, capacity);
-        Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
+        Array.Resize(ref ChaseRetry, capacity); Array.Resize(ref Spurned, capacity); Array.Resize(ref CombatWait, capacity); Array.Resize(ref HitBy, capacity);
         Array.Resize(ref BreachFor, capacity);
         Array.Resize(ref LosBlocked, capacity); Array.Resize(ref PatchingUp, capacity); Array.Resize(ref Stance, capacity); Array.Resize(ref Boldness, capacity); Array.Resize(ref Rejoin, capacity);
         Array.Resize(ref LastFight, capacity); Array.Resize(ref Mending, capacity);

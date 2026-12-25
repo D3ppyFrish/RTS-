@@ -88,6 +88,20 @@ public sealed class Lair
     public IReadOnlyList<int> Trackers => TrackerIds;
     // The player whose unit last killed or beat one of the pack, or -1.
     internal int LastBeatenBy = -1;
+    /// <summary>The lair whose pack killed the last of this one's, if a wild one did (see MonsterSystem.Wilds.cs); 0 if not.</summary>
+    internal int LastBeatenByLair;
+    /// <summary>The tick the pack is riled until, struck by a player's unit (see <see cref="MonsterSystem.Riled"/>).</summary>
+    public long RiledUntil { get; internal set; }
+    /// <summary>Rivals and prey the pack has killed (see MonsterSystem.Wilds.cs).</summary>
+    public int Kills { get; internal set; }
+    /// <summary>The lair of the pack that took over or moved into this cleared den (its den gone), or 0.</summary>
+    public int TakenBy { get; internal set; }
+    /// <summary>The tick the lair was cleared.</summary>
+    public long ClearedAt { get; internal set; }
+    /// <summary>True while the pack is in a fight it picked with a rival kind (see MonsterSystem.Wilds.cs).</summary>
+    public bool Feuding { get; internal set; }
+    /// <summary>The tick before which the pack picks no new fight with a rival kind: it licks its wounds after one.</summary>
+    public long NextFeud { get; internal set; }
     /// <summary>
     /// For a lair that lurks (see <see cref="LairDef.Lurk"/>): the shallow-water columns by the den its pack waits in,
     /// nearest the den first, one for each monster of the pack (the k-th of <see cref="Pack"/> waits in the k-th, round
@@ -404,6 +418,7 @@ public sealed partial class MonsterSystem
             Mix(lair.Used ? 1 : 0); Mix(lair.UsedBy); Mix(lair.Building); Mix(lair.Totem); Mix(lair.TotemHitBy);
             Mix(lair.Roam); Mix(lair.HomeX); Mix(lair.HomeY); Mix(lair.HomeZ); Mix(lair.NextRoam); Mix(lair.NextBirth);
             Mix(lair.NextSpread); Mix(lair.Parent);
+            Mix(lair.LastBeatenByLair); Mix(lair.RiledUntil); Mix(lair.Kills); Mix(lair.TakenBy); Mix(lair.ClearedAt); Mix(lair.Feuding ? 1 : 0); Mix(lair.NextFeud);
             Mix(lair.PackIds.Count);
             foreach (int id in lair.PackIds) Mix(id);
             Mix(lair.TrackerIds.Count);
@@ -455,6 +470,8 @@ public sealed partial class MonsterSystem
         }
         Mix(_ambush.Count);
         foreach (int id in _ambush) Mix(id);
+        Mix(_fed.Count);
+        foreach (int id in _fed) Mix(id);
         Mix(_waiting.Count);
         foreach (int id in _waiting) Mix(id);
         MixCoves(Mix);
@@ -1176,6 +1193,7 @@ public sealed partial class MonsterSystem
         if (_herds.Count > 0) StepHerds();
         if (_lairs.Count == 0) return;
         long tick = _sim.Tick;
+        if (_fed.Count > 0) Feed(); // packs fed by the rivals and prey they killed (MonsterSystem.Wilds.cs)
         // An ambusher that died, was beaten, or came out of the water with nobody to fight springs no ambush.
         if (_ambush.Count > 0) _ambush.RemoveAll(id => U.IndexOf(id) is var i && (i < 0 || !IsWild(i) || (U.Target[i] == 0 && !Submerged(i))));
         // A bandit lying in wait that died or was beaten lies in wait no more.
@@ -1205,6 +1223,7 @@ public sealed partial class MonsterSystem
             if (lair.PackIds.Count == 0 && !lair.Cleared && (lair.Totem != 0 || barrow != null) && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
             if (lair.PackIds.Count > 0)
             {
+                Rile(lair); // struck by a player, or by a rival kind (MonsterSystem.Wilds.cs)
                 if (lair.Monster.Lair!.Ambush > 0) LieInWait(lair);
                 if (!lair.Cleared && lair.NextBirth > 0 && tick >= lair.NextBirth) Grow(lair);
                 if (!lair.Cleared && lair.NextSpread > 0 && tick >= lair.NextSpread) Spread(lair);
@@ -1224,6 +1243,7 @@ public sealed partial class MonsterSystem
                 if ((tick + lair.Id) % GuardInterval == 0) Guard(lair);
             }
         }
+        if (tick % ResettleEvery == 0) Resettle(); // new tenants for the dens left empty (MonsterSystem.Wilds.cs)
         if (_founded.Count > 0) _lairs.AddRange(_founded);
         if (_coves.Count > 0) StepCoves();
     }
@@ -1318,7 +1338,7 @@ public sealed partial class MonsterSystem
     /// first of the pack's spots there that are no more than <see cref="GuardHeight"/> levels off it, and walks to the
     /// new den.
     /// </summary>
-    private void Found(Lair parent, int x, int y, int z)
+    private Lair? Found(Lair parent, int x, int y, int z)
     {
         var monster = parent.Monster;
         var def = monster.Lair!;
@@ -1333,12 +1353,9 @@ public sealed partial class MonsterSystem
             int id = _sim.SpawnUnit(Simulation.WildPlayer, monster.Id, px, pz, py);
             if (id > 0) lair.PackIds.Add(id);
         }
-        if (lair.PackIds.Count == 0) return;
-        if (def.GrowTicks > 0) lair.NextBirth = _sim.Tick + def.GrowTicks;
-        if (def.Roam > 0) StartRoaming(lair);
-        StartSpreading(lair);
-        _founded.Add(lair);
-        _sim.Issue(new MoveCommand(Simulation.WildPlayer, lair.PackIds.ToArray(), x, z, y));
+        if (lair.PackIds.Count == 0) return null;
+        Settle(lair, def);
+        return lair;
     }
 
     /// <summary>
@@ -1457,6 +1474,7 @@ public sealed partial class MonsterSystem
     private void Clear(Lair lair)
     {
         lair.Cleared = true;
+        lair.ClearedAt = _sim.Tick;
         bool warlord = lair.Monster.Lair!.Warlord != null;
         lair.ClearedBy = warlord ? lair.LastBeatenBy : lair.Totem != 0 ? lair.TotemHitBy : lair.Consecrated ? lair.RiteBy : lair.LastBeatenBy;
         // The warlord is dead: his bounty, and his warband left to guard the camp (see MonsterSystem.Warlord.cs).
@@ -1472,6 +1490,8 @@ public sealed partial class MonsterSystem
         int p = lair.ClearedBy;
         Economy.Discover(p, Rts.Sim.Content.Discovery.Lair);
         if (lair.Monster.Lair!.Pass) Economy.Discover(p, Rts.Sim.Content.Discovery.Giant);
+        // Emptied by a rival kind: the victors may take the den (MonsterSystem.Wilds.cs).
+        if (p == Simulation.WildPlayer) TakeOver(lair);
         if (p < 0 || p == Simulation.WildPlayer) return;
         var reward = WithHoard(lair);
         if (lair.Elder) // an elder lair of the frontier pays more (MonsterSystem.Frontier.cs)
@@ -1516,9 +1536,13 @@ public sealed partial class MonsterSystem
         if (def.Warlord != null && lair.Warlord != WarlordState.Mustering) return;
         int leashCols = def.Leash;
         if (_sim.Happenings.GuardPercent is var bold and > 0) leashCols = Math.Max(leashCols, def.Guard * (100 + bold) / 100 + def.Leash - def.Guard); // a blood moon
+        // Riled by a player's blow, the pack gives chase much further (MonsterSystem.Wilds.cs).
+        bool riled = Riled(lair) && lair.PackIds.Count > 0 && U.Town[U.IndexOf(lair.PackIds[0])] == 0;
+        if (riled) leashCols = Math.Max(leashCols, RileLeash);
         Fix64 leash = Fix64.FromInt(leashCols), home = Fix64.FromInt(HomeRadius);
-        Fix64 trackLeash = Fix64.FromInt(Math.Max(def.Leash, TrackRange));
+        Fix64 trackLeash = Fix64.FromInt(Math.Max(leashCols, TrackRange));
         int intruder = -2; // not looked for yet
+        int foe = -2; // the intruder, or a rival kind nearer home (MonsterSystem.Wilds.cs)
         bool fighting = false;
         _home.Clear();
         for (int k = 0; k < lair.PackIds.Count; k++)
@@ -1541,7 +1565,18 @@ public sealed partial class MonsterSystem
             // Busy: fighting, or chasing something it spotted itself.
             if (u.Target[i] != 0 || (u.Order[i] != UnitOrder.Idle && !goingHome)) continue;
             if (intruder == -2) intruder = Intruder(lair);
-            if (intruder >= 0) Attack(i, intruder);
+            if (foe == -2)
+            {
+                foe = intruder;
+                // It looks for rivals once a second, all the lairs in the same few ticks so the wild grid is built
+                // at most GuardInterval times a second (MonsterSystem.Wilds.cs).
+                if (_sim.Tick % Simulation.TicksPerSecond < GuardInterval && Rival(lair) is var rival and >= 0 && (foe < 0 || Distance2(rival, lair) < Distance2(foe, lair)))
+                {
+                    foe = rival;
+                    if (!Def(rival).IsGame) lair.Feuding = true;
+                }
+            }
+            if (foe >= 0) Attack(i, foe);
             else if (Track(lair, i) is int quarry and >= 0)
             {
                 Attack(i, quarry);
@@ -1557,9 +1592,12 @@ public sealed partial class MonsterSystem
                 if (!there && !headed) _sim.SendUnit(i, px, pz, py);
                 continue;
             }
-            else if (!goingHome && d2 > home * home) _home.Add(id);
+            // Riled, it stays out where it lost its quarry, ready for whoever it sees, until it calms down.
+            else if (!goingHome && d2 > home * home && !riled) _home.Add(id);
         }
-        if (lair.Roam > 0 && !fighting && intruder < 0 && _sim.Tick >= lair.NextRoam && MoveOn(lair))
+        // A feud fought out, the pack licks its wounds before it picks another (MonsterSystem.Wilds.cs).
+        if (lair.Feuding && !fighting && foe < 0) EndFeud(lair);
+        if (lair.Roam > 0 && !fighting && !riled && foe < 0 && _sim.Tick >= lair.NextRoam && MoveOn(lair))
         {
             // The pack wanders on together: all of it heads for the new spot.
             _home.Clear();
@@ -1724,9 +1762,11 @@ public sealed partial class MonsterSystem
     // --- Beating monsters --------------------------------------------------------------------------
 
     /// <summary>Unit i, a wild monster, was killed or beaten by a unit of the player's (in this tick's fighting).</summary>
-    internal void Beaten(int i, int player)
+    internal void Beaten(int i, int player, int killer = -1)
     {
         int id = U.Id[i];
+        // Killed by the wild itself: a feud's kill or a hunt's (MonsterSystem.Wilds.cs).
+        if (killer >= 0 && IsWild(killer)) KilledInTheWild(i, killer);
         // A monster with a bounty (the dark power's corrupted beasts) pays it into the player's storage nearest it.
         var bounty = Def(i).Bounty;
         if (bounty.Length > 0 && player >= 0 && player < Simulation.WildPlayer
@@ -1734,7 +1774,11 @@ public sealed partial class MonsterSystem
             foreach (var g in bounty) store.Stock[(int)g.Good] += g.Amount;
         foreach (var lair in _lairs)
         {
-            if (!lair.Cleared && lair.PackIds.Contains(id)) lair.LastBeatenBy = player;
+            if (!lair.Cleared && lair.PackIds.Contains(id))
+            {
+                lair.LastBeatenBy = player;
+                if (killer < 0 || !IsWild(killer)) lair.LastBeatenByLair = 0;
+            }
             if (lair.LoadList.Count > 0) TakeBack(lair, i, player);
         }
     }

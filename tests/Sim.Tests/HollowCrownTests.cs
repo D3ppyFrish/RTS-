@@ -320,6 +320,44 @@ public class HollowCrownTests
     }
 
     [Fact]
+    public void The_hollow_kings_host_marches_past_a_beast_up_a_cliff_it_cannot_reach_on_to_the_vault()
+    {
+        // Seen in a playtest on seed 42: below a cliff a werewolf stood on, the King turned to chase it (the way up led
+        // off east), let it go as he got too far, turned back for the vault, saw it again, and so on for twenty minutes
+        // while his host was picked off. Having let it go, he leaves it be.
+        var sim = Real("the_sealed_deep", 42);
+        sim.Step();
+        var c = sim.Campaign;
+        var vault = c.Vault!;
+        int given = sim.Mission!.Units.Sum(g => g.Count);
+        var host = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(given).ToArray();
+        var home = Own(sim, 0, IsSoldier).Where(id => !host.Contains(id)).ToArray();
+        bool reached = false;
+        Play(sim, 420, () =>
+        {
+            Defend(sim, home);
+            if (sim.Tick % (12 * Tps) != 0) return;
+            var alive = host.Where(sim.Units.Exists).ToArray();
+            if (sim.Ruins.Guarded(vault)) sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, vault.X, vault.Z, vault.Y + 1));
+            else sim.Schedule(sim.Tick, new SearchRuinCommand(0, alive, vault.Index));
+        }, until: () => c.Stage == 1 || (reached |= sim.Units.IndexOf(c.Hero) is var k && k >= 0
+            && Math.Abs(sim.Units.X[k].FloorToInt() - vault.X) + Math.Abs(sim.Units.Z[k].FloorToInt() - vault.Z) < 16));
+        Assert.True(reached || c.Stage == 1, $"the King is at {sim.Units.X[sim.Units.IndexOf(c.Hero)].FloorToInt()},{sim.Units.Z[sim.Units.IndexOf(c.Hero)].FloorToInt()}, the vault at {vault.X},{vault.Z}");
+    }
+
+    [Fact]
+    public void A_journey_the_hero_must_come_home_from_has_no_warlord_camped_on_the_map()
+    {
+        // The Sealed Deep on seed 1234 put the warlord's camp on the road to the vault; the King's host walked into his
+        // warband and fell. A mission about the warlord, or one whose hero may fall, keeps him.
+        foreach (var (mission, warlord) in new[] { ("the_sealed_deep", false), ("the_grave_shroud", false), ("red_moon_over_the_free_towns", true), ("the_warlords_due", true) })
+        {
+            var sim = Real(mission);
+            Assert.Equal(warlord, sim.Monsters.Lairs.Any(l => l.Monster.Lair!.Warlord != null));
+        }
+    }
+
+    [Fact]
     public void A_vault_stage_shows_the_nearest_vault_and_is_done_once_it_is_searched()
     {
         var sim = Real("the_sealed_deep");
@@ -361,12 +399,20 @@ public class HollowCrownTests
         Assert.Contains(sim.Events.All, e => e.Kind == GameEventKind.WorldEventComing && e.Player == 0);
         Assert.True(sim.Economy.HasTech(0, sim.Content.Tech("grave_reaping")));
         // The army breaks the nearest town's totem, then the next.
-        var army = Own(sim, 0, IsSoldier).ToArray();
+        // The host the mission gives takes the towns; the usual start's soldiers keep the barrow.
+        var army = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(sim.Mission!.Units.Sum(g => g.Count)).ToArray();
         Play(sim, 1500, () =>
         {
             if (sim.Tick % (4 * Tps) != 0) return;
             var u = sim.Units;
             var alive = army.Where(u.Exists).ToArray();
+            // Both towns held: the queen's sell-swords come for the barrow, and the whole host meets whatever is there.
+            if (c.Current?.Goal == MissionGoal.Defeat)
+            {
+                var foe = c.Forces.SelectMany(f => f.Monsters).Select(u.IndexOf).Where(k => k >= 0).DefaultIfEmpty(-1).First();
+                if (foe >= 0) sim.Schedule(sim.Tick, new AttackMoveCommand(0, Own(sim, 0, IsSoldier).ToArray(), u.X[foe].FloorToInt(), u.Z[foe].FloorToInt()));
+                return;
+            }
             var near = c.Forces.SelectMany(f => f.Monsters).Where(id => u.IndexOf(id) is int i && i >= 0 &&
                 Math.Abs(u.X[i].FloorToInt() - (sim.Economy.TownHall(0)?.X ?? 0)) + Math.Abs(u.Z[i].FloorToInt() - (sim.Economy.TownHall(0)?.Z ?? 0)) < 40).ToList();
             if (near.Count > 0)
@@ -383,7 +429,34 @@ public class HollowCrownTests
                 sim.Schedule(sim.Tick, new AttackBuildingCommand(0, alive, totem.Id));
             else sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, town.X, town.Z));
         });
-        Assert.True(c.Won, $"stage {c.Stage}, lost {c.Loss}, held {sim.Cities.Towns.Count(t => t.Holder == 0)}");
+        Assert.True(c.Won, $"stage {c.Stage}, lost {c.Loss}, held {sim.Cities.Towns.Count(t => t.Holder == 0)}, at {sim.Tick / Tps}s, soldiers {Own(sim, 0, IsSoldier).Count()}, foes {c.Forces.Sum(f => f.Monsters.Count)}");
+    }
+
+    [Fact]
+    public void Red_moons_host_marches_over_the_deep_caves_to_the_town_without_stopping_for_what_lives_below()
+    {
+        // Seen in a playtest: on the way to the nearest town the Hollow King and his archers locked on to cave crawlers
+        // seventy levels under their feet, and stood "chasing" them for twenty minutes under the town's towers.
+        var sim = Real("red_moon_over_the_free_towns");
+        var c = sim.Campaign;
+        sim.Step();
+        int given = sim.Mission!.Units.Sum(g => g.Count);
+        var host = Own(sim, 0, IsSoldier).OrderBy(id => id).TakeLast(given).ToArray();
+        Assert.Contains(c.Hero, host);
+        var town = sim.Cities.Towns.OrderBy(t => (long)(t.X - c.StartX) * (t.X - c.StartX) + (long)(t.Z - c.StartZ) * (t.Z - c.StartZ)).First();
+        Play(sim, 150, () =>
+        {
+            if (sim.Tick % (3 * Tps) != 0) return;
+            var u = sim.Units;
+            var alive = host.Where(u.Exists).ToArray();
+            int king = u.IndexOf(c.Hero);
+            var totem = sim.Buildings.All.FirstOrDefault(b => b.Id == town.TotemId);
+            if (king >= 0 && totem != null && IntMath.Distance(u.X[king].FloorToInt(), u.Z[king].FloorToInt(), town.X, town.Z) < 14)
+                sim.Schedule(sim.Tick, new AttackBuildingCommand(0, alive, totem.Id));
+            else sim.Schedule(sim.Tick, new AttackMoveCommand(0, alive, town.X, town.Z));
+        }, until: () => c.Stage == 1);
+        Assert.Equal(1, c.Stage);
+        Assert.Equal(0, town.Holder);
     }
 
     [Fact]
@@ -403,7 +476,8 @@ public class HollowCrownTests
         Set(sim.Cities.Towns[1], "Holder", 0);
         Set(sim.Cities.Towns[2], "Holder", 0);
         Play(sim, 2);
-        Assert.True(c.Won);
+        Assert.Equal(2, c.Stage); // two held: on to the queen's sell-swords
+        Assert.Equal(MissionGoal.Defeat, c.Current!.Goal);
     }
 
     [Fact]

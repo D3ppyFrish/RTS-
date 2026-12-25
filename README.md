@@ -40,7 +40,7 @@ scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk in
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
-scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
@@ -153,7 +153,8 @@ light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...). The ligh
 renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
 (`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
 one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, torchlight throwing the
-soldiers' shadows, a held flash of lightning, the lava field by night, and the traced light following a wall put
+soldiers' shadows, a held flash of lightning, the lava field by night, the water (the sea shore, the sea toward
+the setting sun, the swamp's trees mirrored in its channels), and the traced light following a wall put
 up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
 second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
@@ -323,7 +324,9 @@ dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --ru
 
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
 start for every player, even players on the west coast and odd ones on the east, each coast's starts spread
-evenly from north to south. A command log records it as `players N`. For example, four sides:
+evenly from north to south. A command log records it as `players N`. `--teams=0,1,0,1` puts the players on teams,
+in player order (two against two here: evens on the west coast, odds on the east, so each team shares a coast; see
+[Allies](docs/rules.md#allies)), recorded as `teams 0 1 0 1`. For example, four sides:
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40
@@ -376,9 +379,9 @@ steps such as `drag 500,300 900,600`, `click 1150,330 right`, `key space`, `key 
 in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the camera shows it, and
 `clickui NAME [right]` clicks (or right-clicks) a HUD button by name, such as `tech_roads` or `train_worker`; `clickmap X,Z [right] [ctrl]`
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
-between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
+between two blocks; `waitmatch` waits for a match started from the start screen; `untilend [FRAMES]` waits until the match is over for you, `untilfinale SECONDS` until the finale has played that long, and `skipfinale` skips the finale (`--finale=on` plays it in a scripted run); in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
 a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`
@@ -439,7 +442,8 @@ So that a script's frame counts mean what they did, a frame that is not drawn is
 match as a drawn frame does, and a script reads the same ticks and hashes either way. Before the frames of a
 screenshot are drawn the land's meshes are finished for where the camera is, however long that takes, so a
 picture does not depend on the PC's speed. To draw every frame, as a played game does, add `--draw=all`:
-`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`.
+`RTS_ARGS=--draw=all scripts/ui-dig-screenshots.sh`. In such a run (to film it, say, with the engine's
+`--write-movie`) the steps `draw off` and `draw on` stop drawing and start again, to pass quickly over a long wait.
 
 `Optimize=true` in the environment (`export Optimize=true`, or `Optimize=true scripts/ui-dig-screenshots.sh`)
 makes every `dotnet build` and `dotnet test` an optimised one: still the Debug configuration, the one Godot runs,
@@ -504,6 +508,16 @@ tree or bush), so flat land breaks into broad facets. Steep grass turns to bare 
 ores, lava, crystal, ice, farmland and roads are smoothed; buildings, trees, rubble, bushes and stumps keep
 their voxel look. Water is a triangle pair to a block, its surface lowered a tenth of a block and rolled by
 soft waves in the water shader (vertices on the surface marked in UV.x), each triangle lit as one facet.
+Along a shore the surface is carried on over the block of land beside it (`LowPolyMesher.Shore`), level with
+the water where it touches it and dipping under the land at its far side, so the water ends where the smoothed
+land rises out of it and not along the blocks' edges; land a block or two wide between two waters, a drop
+beside the water and anything that is not smoothed ground keep the side the water had before. The water shader
+(`TerrainMaterials.WaterCodeFor`) reads what is under the water from the picture's depth: clear over the
+shallows with ripples of sunlight on the bed, dark over the deep, foam where it runs out to nothing (the shore,
+a hull, a wading unit's legs). Each facet mirrors the sky as it is drawn and, on the full renderer from Medium
+Lighting up, the land: the mirrored view is followed across the picture already drawn behind the water
+(`mirrored_land`; 14, 26 or 40 steps by Lighting quality, `WorldLighting.WaterMirrorSteps`, `water_mirror` in
+`print`), so it can only show what is on screen.
 It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
 a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
 about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's
@@ -738,7 +752,26 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   (`WouldHeal`), the healer turns to them and is posed by `Strike.Tend` (`DetailedUnits.Skeleton.cs`: lifted, given,
   held out, back to rest) while the light gathers at the staff (`CombatRenderer.DrawCharges`); one trading blows
   itself fights instead, and its heals still cross. `print` gives `heals` (drawn so far) and `heal_gathered`
-  (frames a healer was drawn with the light gathering);
+  (frames a healer was drawn with the light gathering). Ground that a spell moves is drawn moving by
+  `SpellRenderer.cs`: after each tick it finds the earth walls and chasms that came and went in it from the spell
+  system's lists (a `Shift` each: `WallRise`, `WallFall`, `ChasmOpen`, `ChasmClose`), meshes that ground once as
+  the land's own smoothed surface (`LowPolyMesher.BuildGround`, over the world with the blocks that are gone laid
+  back in) and moves it a vertex at a time (`Move`: a wall stretched up out of its foot behind a wave from the
+  casters' end, a chasm's lid dropped along the crack), tucked under the land round it so nothing lies doubled.
+  A shift's line is worked out from how its columns lie (`Begin`), so one drawn at an angle runs the right way, and
+  with fog of war only the columns you see are made to move (`Build`): the rest stay as you last saw them.
+  While new ground is on its way the chunks go on drawing the land as it was (`ChunkRenderer.SetVeil`), and the
+  piece goes once they draw it as it is (`ChunkRenderer.Fresh`). Units over a chasm ride its lid down and up
+  (`SpellRenderer.Carried`, used wherever a unit's height is drawn). Who cast is worked out from whose wait began in
+  that tick (`FindCasters`), and they are posed by `Strike.Conjure` (`DetailedUnits.Skeleton.cs`). The light, dust,
+  clods and stones are effects like any other (`CombatRenderer.Spells.cs`), the crumble and the closing have
+  sounds of their own (`Sfx.EarthCrumble`, `Sfx.EarthHeave`). Low-poly ground only: `--terrain=voxel` and
+  `--terrain=blocks` keep the change at a stroke, with the effects. `print` gives `wall_rises`, `wall_falls`,
+  `chasm_opens`, `chasm_closes` (shifts begun so far), `spell_pieces` and `spell_tris` (pieces of ground made for
+  them, and their triangles), `spell_moving` (pieces there now), `spell_veiled` (blocks the chunks draw as they
+  were), `spell_casts` (casters found), `spell_build_ms`, `spell_effects` and `conjured` (frames a caster was drawn
+  casting); the scripted input's `untilspell rise|fall|open|close [N [FRAMES]]` waits for the Nth such move to
+  start (for FRAMES frames at most, 1800 unless given), for a picture of it on its way (`scripts/ui-spell-screenshots.sh`, `scripts/ui-chasm-screenshots.sh`);
   `scripts/ui-work-screenshots.sh` puts workers to felling, quarrying,
   digging and building close up and checks those counts, `scripts/ui-archery-screenshots.sh` has an archer
   and a crossbowman shoot at a knight each and checks that they held arrows and bolts, and

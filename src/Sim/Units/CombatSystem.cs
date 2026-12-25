@@ -88,6 +88,11 @@ public sealed partial class CombatSystem
     public const int MeleeHeight = 1;
     /// <summary>Most levels between a melee unit and an enemy it goes after on its own.</summary>
     public const int MeleeSearchHeight = 3;
+    /// <summary>
+    /// Most levels between a ranged unit and an enemy it goes after (or keeps after) on its own: a monster in the deep
+    /// caves far under its feet, through the rock, is nobody's to chase. An order to attack it still stands.
+    /// </summary>
+    public const int RangedSearchHeight = 12;
     /// <summary>A target a unit found itself is let go beyond this many times its sight.</summary>
     public static readonly Fix64 Leash = Fix64.FromRatio(3, 2);
     /// <summary>A unit answers a hit from an enemy up to this many times its sight away.</summary>
@@ -589,8 +594,8 @@ public sealed partial class CombatSystem
             t = u.IndexOf(u.Target[i]);
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
-            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
-                && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
+            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+                && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
@@ -614,6 +619,8 @@ public sealed partial class CombatSystem
                 }
                 return true;
             }
+            // Chasing it and it got away (out of its leash): it lets that one be (see UnitStore.Spurned).
+            if (t >= 0 && u.Order[i] == UnitOrder.Chase && order != CombatOrder.Attack) u.Spurned[i] = u.Target[i];
             t = -1;
             u.Target[i] = 0;
             u.LosBlocked[i] = false;
@@ -630,7 +637,7 @@ public sealed partial class CombatSystem
         // A guard first goes for whoever hits its charge, and fights only near its charge.
         bool guarding = order == CombatOrder.Guard;
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
-        if (by >= 0 && !u.Delving[by] && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
+        if (by >= 0 && !u.Delving[by] && Foes(i, by) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
         // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
@@ -647,6 +654,7 @@ public sealed partial class CombatSystem
         if (t >= 0 && BlindedFrom(i, t)) t = -1; // nor sees far in the dark (CombatSystem.Darkness.cs)
         if (t < 0) return false;
         u.Target[i] = u.Id[t];
+        if (u.Target[i] != u.Spurned[i]) u.Spurned[i] = 0; // on to another enemy: the one it let be may be picked again later
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
         return true;
@@ -718,6 +726,7 @@ public sealed partial class CombatSystem
                     int dy = u.Y[i] - u.Y[j];
                     // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
                     if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
+                    if (def.IsRanged && !def.Flies && Math.Abs(dy) > RangedSearchHeight) continue;
                     // A unit outlined in faerie fire is in the light wherever it stands (CombatSystem.FaerieFire.cs).
                     Fix64 s = litPct > darkPct && (u.Glowing[j] > 0 || cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt())) ? litSight : darkSight;
                     if (def.IsRanged && dy >= HighGround) s *= HighGroundBonus;
@@ -725,6 +734,8 @@ public sealed partial class CombatSystem
                     if (Fix64.Abs(dx) > s || Fix64.Abs(dz) > s) continue;
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
+                    // Not the one it last gave up chasing: it answers that one only if it hits it (UnitStore.Spurned).
+                    if (u.Id[j] == u.Spurned[i]) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
@@ -744,6 +755,10 @@ public sealed partial class CombatSystem
         }
         return best;
     }
+
+    /// <summary>True if unit i shoots and target t is further above or below it than it goes after on its own (see <see cref="RangedSearchHeight"/>).</summary>
+    private bool OutOfDepth(int i, UnitDef def, int t) =>
+        def.IsRanged && !def.Flies && Math.Abs(U.Y[i] - U.Y[t]) > RangedSearchHeight;
 
     /// <summary>How far unit i hits target t from: its range, a quarter more for a ranged unit on the high ground.</summary>
     private Fix64 Reach(int i, UnitDef def, int t) =>
@@ -1069,6 +1084,7 @@ public sealed partial class CombatSystem
     private void GiveUp(int i)
     {
         var u = U;
+        if (u.Target[i] != 0) u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
         u.Target[i] = u.TargetBuilding[i] = u.BreachFor[i] = 0;
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
@@ -1210,6 +1226,7 @@ public sealed partial class CombatSystem
         if (!blocked) drunk += QuakeAt(i, def, t, dealt); // a hero relic's quake, if the blow fells t (CombatSystem.Relics.cs)
         if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
         DrinkLife(i, drunk); // a hero's lifesteal
+        SwearOath(i, t, drunk); // Survival's Blood oath (CombatSystem.Survival.cs)
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
             part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
@@ -1287,6 +1304,7 @@ public sealed partial class CombatSystem
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
             if (!splash) damage = FinishOff(i, t, damage); // a hero's finisher (CombatSystem.HeroSkills.cs)
+            if (!splash) damage = Behead(i, t, damage); // Survival's Headsman (CombatSystem.Survival.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
@@ -1367,6 +1385,7 @@ public sealed partial class CombatSystem
             if (boost != 0) m = m * (100 + boost) / 100;
             if (guard != 0) m = m * (100 - guard) / 100;
         }
+        m = SurvivalEdge(i, t, m); // a wave's twists in Survival (CombatSystem.Survival.cs)
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }
 
@@ -1643,7 +1662,7 @@ public sealed partial class CombatSystem
             RaiseWarcry(killer); // a hero's warcry (CombatSystem.HeroSkills.cs)
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
-            monsters.Beaten(d, u.Owner[killer]);
+            monsters.Beaten(d, u.Owner[killer], killer);
             if (monsters.Tames(d, killer, PendingTamed(u.Owner[killer])))
             {
                 _tamed.Add((u.Id[d], u.Owner[killer]));
@@ -2281,6 +2300,12 @@ public sealed partial class CombatSystem
 
     /// <summary>True if units of the two sides fight each other (different sides, not at peace: see <see cref="TruceSystem"/>).</summary>
     private bool Hostile(int a, int b) => _sim.Truces.Hostile(a, b);
+
+    /// <summary>
+    /// True if unit i fights unit t: their sides are at war, or both are the wild side's and of kinds at feud
+    /// (see MonsterSystem.Wilds.cs).
+    /// </summary>
+    private bool Foes(int i, int t) => Hostile(U.Owner[i], U.Owner[t]) || (U.Owner[i] == U.Owner[t] && _sim.Monsters.Feuds(i, t));
 
     private void Near(Fix64 x, int y, Fix64 z, Fix64 radius, int height, int owner, bool allies, List<int> result)
     {

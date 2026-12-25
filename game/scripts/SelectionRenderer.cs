@@ -487,7 +487,7 @@ void fragment() {
         (x, z) = UnitRenderer.DrawnAt(_sim, i, x, z, alpha);
         // A boat is drawn many times a unit's size (UnitModels.BoatScale): its ring goes round its hull.
         float r = _sim.Content.Units[u.Def[i]].IsBoat ? BoatRing : 1f;
-        float y = Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + UnitRenderer.DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z, r * RingRadius / bs);
+        float y = SpellRenderer.Carried(x, z, u.Y[i], Mathf.Lerp(u.PrevY[i], u.Y[i], alpha) + UnitRenderer.DeckOffset(_sim, i) + ChunkRenderer.GroundDrop(x, u.Y[i], z, r * RingRadius / bs));
         int o = count * FloatsPerInstance;
         var b = _buffer;
         b[o + 0] = r; b[o + 1] = 0; b[o + 2] = 0; b[o + 3] = x * bs;

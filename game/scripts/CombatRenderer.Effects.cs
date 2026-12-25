@@ -121,6 +121,8 @@ void fragment() {
         Raised,
         /// <summary>A healer's heal (see <c>CombatRenderer.Heals.cs</c>): light from its staff to the one healed.</summary>
         Heal,
+        /// <summary>Ground that magic moves (see <c>CombatRenderer.Spells.cs</c>): the dust and the light of it.</summary>
+        Terrain,
     }
 
     /// <summary>What an orb is made of: what its burst throws out besides light.</summary>
@@ -232,6 +234,8 @@ void fragment() {
         public bool Sparks;
         /// <summary>A heal that left the healed whole again.</summary>
         public bool Whole;
+        /// <summary>Ground that magic moves: the shift it is the dust and the light of.</summary>
+        public SpellRenderer.Shift? Spell;
     }
 
     /// <summary>A batch of the light or the dust: instances with a colour and four numbers of their own for the shader.</summary>
@@ -298,7 +302,7 @@ void fragment() {
     /// </summary>
     public string Describe() =>
         $"effects={_taken} effects_alive={_fx.Count} effect_pieces={_pieces} effect_lights={_lit} effects_ms={(_fxFrames == 0 ? 0 : _fxMs / _fxFrames):F3} " +
-        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} " +
+        $"work_strokes={_strokes} work_kinds={WorkKinds()} raised={_raised} heals={_heals} heal_gathered={_gathered} spell_effects={_spellFx} " +
         $"held_arrows={_held[(int)Detail.DetailedUnits.Shaft.Arrow]} held_bolts={_held[(int)Detail.DetailedUnits.Shaft.Bolt]} " +
         $"held_darts={_held[(int)Detail.DetailedUnits.Shaft.Dart]} bowstrings={_held[(int)Detail.DetailedUnits.Shaft.String]} " +
         TreeCuts.Describe() + " " + DescribeCombos();
@@ -515,6 +519,7 @@ void fragment() {
         TakeShots();
         TakeWork();
         TakeHeals();
+        TakeSpells();
         double now = _sim.Tick - 1 + (double)alpha;
         // The match's own clock (an hour of it, round and round): what flickers stands still while the game does.
         _time = (float)(now / Simulation.TicksPerSecond % 3600.0);

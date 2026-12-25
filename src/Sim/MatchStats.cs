@@ -18,7 +18,11 @@ public readonly record struct StatSample(
     int Spent,
     int Kills,
     int Losses,
-    int Techs);
+    int Techs,
+    int Strength = 0);
+
+/// <summary>A town hall that fell (see <see cref="MatchStats.HallFalls"/>): when, whose, who last hit it (-1 if no one), and where its middle stood.</summary>
+public readonly record struct HallFall(long Tick, int Owner, int By, int X, int Y, int Z);
 
 /// <summary>What a statistic graph shows (see <see cref="MatchStats.Value"/>).</summary>
 public enum StatKind : byte
@@ -31,6 +35,8 @@ public enum StatKind : byte
     Gathered,
     /// <summary>Units killed so far (rivals' and monsters).</summary>
     Kills,
+    /// <summary>Strength: what the soldiers alive are worth, and a third of what the finished buildings are worth (see <see cref="StatSample.Strength"/>).</summary>
+    Strength,
 }
 
 /// <summary>
@@ -49,6 +55,7 @@ public sealed class MatchStats
     private readonly int[] _trained = new int[Simulation.WildPlayer];
     private readonly int[] _built = new int[Simulation.WildPlayer];
     private readonly int[] _lost = new int[Simulation.WildPlayer];
+    private readonly List<HallFall> _hallFalls = new();
     private bool _ended;
 
     public MatchStats(Simulation sim)
@@ -70,6 +77,9 @@ public sealed class MatchStats
     /// <summary>Finished buildings the player lost this match: knocked down, burned, fallen in or captured.</summary>
     public int Lost(int player) => (uint)player < Simulation.WildPlayer ? _lost[player] : 0;
 
+    /// <summary>Every finished town hall that fell this match (knocked down, burned, fallen in or captured), oldest first.</summary>
+    public IReadOnlyList<HallFall> HallFalls => _hallFalls;
+
     /// <summary>The most soldiers the player had at once, by the samples.</summary>
     public int PeakArmy(int player)
     {
@@ -84,6 +94,7 @@ public sealed class MatchStats
         StatKind.Army => s.Soldiers,
         StatKind.Workers => s.Workers,
         StatKind.Gathered => s.Gathered,
+        StatKind.Strength => s.Strength,
         _ => s.Kills,
     };
 
@@ -99,7 +110,10 @@ public sealed class MatchStats
 
     internal void BuildingLost(Building b)
     {
-        if (b.Active && (uint)b.Owner < Simulation.WildPlayer) _lost[b.Owner]++;
+        if (!b.Active || (uint)b.Owner >= Simulation.WildPlayer) return;
+        _lost[b.Owner]++;
+        if (b.Def.Kind == BuildingKind.TownHall)
+            _hallFalls.Add(new HallFall(_sim.Tick, b.Owner, b.LastHitBy, b.X + b.Def.SizeX / 2, b.Y, b.Z + b.Def.SizeZ / 2));
     }
 
     /// <summary>After the match system's step: a sample on every <see cref="SampleTicks"/>th tick and on the tick the match ends, then none.</summary>
@@ -122,17 +136,27 @@ public sealed class MatchStats
     {
         var u = _sim.Units;
         var content = _sim.Content;
-        int workers = 0, soldiers = 0;
+        int workers = 0, soldiers = 0, strength = 0;
         for (int i = 0; i < u.Count; i++)
         {
             if (u.Owner[i] != player || u.Hp[i] <= 0 || u.Town[i] != 0 || u.Illusion[i] > 0) continue;
-            var role = content.Units[u.Def[i]].Role;
+            var def = content.Units[u.Def[i]];
+            var role = def.Role;
             if (role == UnitRole.Worker) workers++;
-            else if (role is not (UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat)) soldiers++;
+            else if (role is not (UnitRole.Trader or UnitRole.Hauler or UnitRole.Boat))
+            {
+                soldiers++;
+                strength += Worth(def.Cost, def.MaxHp);
+            }
         }
-        int buildings = 0;
+        int buildings = 0, town = 0;
         foreach (var b in _sim.Buildings.All)
-            if (b.Owner == player && b.Active) buildings++;
+            if (b.Owner == player && b.Active)
+            {
+                buildings++;
+                town += Worth(b.Def.Cost, 0);
+            }
+        strength += town / 3;
         var economy = _sim.Economy;
         int stored = 0, gathered = 0, spent = 0;
         foreach (int n in economy.Stockpile(player)) stored += n;
@@ -143,7 +167,15 @@ public sealed class MatchStats
         foreach (var t in content.Techs)
             if (economy.HasTech(player, t)) techs++;
         return new StatSample(_sim.Tick, workers, soldiers, buildings, stored, gathered, spent,
-            _sim.Combat.Kills(player), _sim.Combat.Losses(player), techs);
+            _sim.Combat.Kills(player), _sim.Combat.Losses(player), techs, strength);
+    }
+
+    /// <summary>What a unit or building is worth to its side's strength: the goods it costs, all together (a unit that costs nothing, such as a tamed monster, half its hit points).</summary>
+    private static int Worth(GoodAmount[] cost, int hp)
+    {
+        int n = 0;
+        foreach (var c in cost) n += c.Amount;
+        return n > 0 ? n : hp / 2;
     }
 
     /// <summary>A plain-text table of every player's statistics at their last sample (the match runner's <c>--stats</c>).</summary>

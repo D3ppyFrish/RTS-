@@ -526,6 +526,12 @@ All the numbers are first guesses for playtesting.
   but not one that only changes how it fights or what it is (stance, shield wall, a charge or forced march, a
   spell of its own, evolving, automation). Ships take plain orders only. Queues are kept by unit id, in order,
   and are part of the state hash.
+- **What a unit goes after on its own**: a melee unit only enemies within 3 levels of it, a ranged one only within 12
+  (`RangedSearchHeight`): a cave crawler in the deep caves far under an army's feet is no one's to chase. An enemy a
+  unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
+  (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
+  no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
+  the spurned one, which can be picked again later. An attack order on it still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -2679,6 +2685,49 @@ areas, and Orcs who beat a wolf keep it.
 - **In the game**: when your units beat a monster, the Beaten button in the top bar counts the ones
   waiting and selects the next on each click (a box around several selects them all). They have a gold
   ring under them, and their panel has Ride (greyed out until a spearman is near enough) and Recruit.
+
+### Living wilds
+
+`MonsterSystem.Wilds.cs`, tests in `LivingWildsTests`. The lairs are not only camps waiting for soldiers: the kinds of
+monster fight over the land, hunt, grow on what they kill and take each other's dens. None of it raises an alert; it is
+all seen on the map, as packs that fight, grow, walk off to new dens and give chase.
+
+- **Feuds** (`rivals` in a lair in `data/units.json`, `LairDef.Rivals`, `MonsterSystem.Feuds`): wolves feud with wild boar
+  and gnolls, shade stalkers with wolves, werewolves with wild boar, bog horrors with giant crabs (each feud goes both
+  ways). A pack at home with nobody of the players' to go after goes after the nearest wild unit of a kind it names
+  within its guard radius and 4 more (`FeudReach`), as it would a player's unit; when a player's unit and a rival are
+  both near, it goes for the nearer. It picks such a fight only at full strength, and once a feud is fought out it
+  licks its wounds for 2 minutes (`FeudRestSeconds`) before it picks another, so the borders flare up now and then
+  rather than all the time; it always fights back. A monster struck by a rival kind turns on it, even from a player's unit it was
+  chasing. Two packs of one kind never fight, and the city-states' monsters stay out of it.
+- **Hunting and feeding**: red deer among a kind's rivals are its prey (wolves, gnolls, shade stalkers, werewolves). A
+  pack hunts deer that stray near only while it is below its fed size, half as many again as it starts with
+  (`FedSize`: 6 wolves, 5 boar). Every rival or deer a pack kills feeds it: one more of its monster is born at its den,
+  up to that size (a pack that grows on its own, the stalkers', only counts the kill). So a pack left in good hunting
+  ground grows, and deer near dens are thinned by the wolves before the hunters get them.
+- **Taking dens**: a lair whose last beast falls to a rival kind's pack is the victors'. If the victors are a plain pack
+  spread across the map (wolves, boar, shade stalkers, giant crabs: no totem, raids, pools, pass, cave, hours or
+  rampage of their own, `Settles`), half of that pack (at least one, keeping at least one) moves into the den, a lair
+  of theirs that roams, feeds and spreads as theirs do. The old den is gone; nobody gets its reward or its prize.
+  Emptied by a kind that does not settle (gnolls, werewolves), the den is left as a player would leave it.
+- **New tenants** (`Resettle`): a cleared den nobody has used, left for 5 minutes (`ResettleSeconds`) with no building
+  of anyone's within 40 columns, no start within 100 and no player's unit within 16 (`ResettleWatch`), gets a new pack.
+  The nearest lair within 96 columns (`ResettleRange`) of a kind that spreads through the den's biome and settles dens,
+  at full strength, not fighting and under its spreading cap (see "Packs spread"), has a pack born at its den as when
+  it spreads, which walks over and makes the den its own. The old den is gone. Use a den, or build by it, to keep the
+  land calm.
+- **Riled packs** (`Riled`): a pack one of whose beasts is struck by a player's unit is riled for 15 seconds after the
+  last blow (`RileSeconds`). Riled, it gives chase up to 56 columns from home (`RileLeash`) rather than its leash, does
+  not wander on, and where it loses its quarry it stays and goes after whoever it sees before it calms down and goes
+  home. Strike one and run, and the pack follows into a rival kind's den, where the feud takes over, or into a rival
+  player's outpost.
+- **So**: a player can let two dens wear each other down and finish the winners, lead a riled pack into the rival's
+  woodcutters, or keep a cleared corner quiet with a lodge or an outpost. Left alone, the wild shifts on its own: dens
+  change hands, packs swell where the deer are and the strongest kinds take more of the map.
+- **In the game**: the unit panel of a wild beast says "fighting the wild boars over its ground", "hunting a red deer",
+  "riled: giving chase far from its den" or "of a pack grown on its kills"; a den taken over is drawn as the new
+  tenants' den, and the cleared-lair pop-up says "A pack of wolves has moved into the wild boar den". All numbers are
+  first guesses for playtesting.
 
 ### Cleared dens
 
@@ -5166,6 +5215,61 @@ caravans trade at the other's town halls.
   hash; `ui-trade-screenshots.sh` agrees a deal with the computer and sends a caravan to its hall. All numbers are
   first guesses for playtesting.
 
+## Allies
+
+`src/Sim/AllianceSystem.cs`, `src/Sim/AI/AiPlayer.Allies.cs`: computer players as teammates. Players can be put on
+teams before the match starts (`AllianceSystem.SetTeam`; the start screen's Side choice per rival, `--teams=0,1,0,1`
+in the game and the match runner, `teams 0 1 0 1` in a command log). By default every player is on a team of their
+own, a free-for-all, and nothing below happens.
+
+- **One side**: allies never fight each other (`TruceSystem.Hostile`), so no truces or deals are needed between them
+  (none can be offered). They share sight: whatever one sees and hears, its allies do (`VisionSystem.Stamp`/`Hear`),
+  and allied units are always seen. The match goes on while two sides that are not allies are in play; an ally going
+  out does not end it, and when the last enemy falls the whole team wins (`MatchSystem.Won`), those already out too.
+- **Calls to arms** (`AllyCallCommand`): a player calls one ally or every ally to **attack** a spot (an enemy town),
+  **hold** a spot, or **help** at their town; or asks one ally for up to 1000 of a good. A call waits 30 seconds for an
+  answer (`AllyAnswerCommand`: yes or no, a reason and the leader's line), and a new call of the same kind takes the
+  place of one still waiting. Calls are kept 2 minutes. **Join** and **aid** calls are news: an ally telling you it
+  joins your attack, or sends soldiers to your town unasked.
+- **Goods** (`GiftCommand`): a player sends an ally goods from their storage nearest their town hall into the ally's
+  storage nearest the ally's town hall, at once.
+- **Computer allies** (from Easy up; the Classic one keeps to its own plan and says so) answer every call:
+  - **Call to arms**: no, and why, when its own town is attacked, its soldiers are out already (aid out, or a wave of
+    its own for a call to attack), it has fewer than 4 soldiers to spare after its town guard, or there is no way there
+    on land for its army within three times the straight distance. Otherwise yes: its spare soldiers march out as an
+    army (aggressive, in formation). Called to attack, it gathers 30 columns short of the town and strikes when 3 of the
+    caller's soldiers are within 30 columns of it, or after 2 minutes, and comes home once the town is razed. Called to
+    hold, it holds the spot 3 minutes; called to help, it stays until no enemy is near for 20 seconds. A call for help
+    from the same ally while its aid is out sends the aid on to the new spot. The aid comes home when beaten (below its
+    retreat share), when its own town is attacked, or after 6 minutes.
+  - **Its own calls**: when the enemy at its town weighs more than 70% of its soldiers at home, it calls its allies to
+    help (at most once a minute), with its leader's plea. Launching a wave or a joint attack, it calls its allies to
+    attack the same town (at most once a minute).
+  - **Unasked**: every 5 seconds with soldiers to spare and none out, it helps an ally's town it sees with 3 or more
+    rival players' soldiers in it (monsters raiding it are the ally's own affair), or joins an ally's army of 6 or more
+    marching on a town, and tells the ally.
+  - **Goods**: asked, it gives what it has over 150 of the good (and over what it keeps in reserve), or says it is
+    short. Every 3 minutes, with more than 600 of food, wood or stone, it sends 100 to an ally with less than 30.
+  - **In character**: every answer carries one of its leader's `agree` or `refuse` lines, and a call for help its
+    `plea` line (`data/leaders.json`).
+- **Your armies help too**: an army set to **Defend the towns** goes to an ally's town hall within 120 columns of where
+  it waits once the enemy is there and your own towns are clear (`ArmySystem.AllyReach`), and the **general** sends
+  its defence to an allied town hall within 120 columns of one of yours when your towns are clear and it is not out to
+  take a town (`ArmySystem.DefendHome`).
+- **In the game**: on the start screen, with two or more rivals, each has a Side: Enemy (alone against everyone), Ally
+  or Enemy team (allied with the other rivals on it). In the match the Allies button under the top bar takes the place
+  of an ally's truce and trade buttons; it turns gold and says how many are calling when an ally waits for your answer.
+  Its menu: Attack here and Hold here (then click the spot), Help my town (your town hall nearest where you look), and
+  per ally Ask and Send buttons for food, wood, stone and gold (100 at a time) and, while it calls on you, Yes and No.
+  Alerts tell you of every call, answer (yes or no, why, and the leader's words) and gift. The match end says Victory
+  when your team wins, even if your own town fell.
+- `AllianceTests` checks that allies never fight while rivals do, the team win, an ally going out not ending the match,
+  shared sight, gifts, calls and answers and calls running out, the log, a computer ally giving goods or saying it is
+  short, a computer ally answering a call to arms (too few, then yes with an army holding the spot, sent on to a call
+  for help, then busy for a call to attack), and an army defending an ally's town; `ui-allies-screenshots.sh` shows
+  the start screen's sides and the Allies menu, sends goods, asks for them and calls for help. The match runner's
+  `--teams` prints the team's win and the calls, answers and gifts. All numbers are first guesses for playtesting.
+
 ## Winning and computer players
 
 `src/Sim/MatchSystem.cs`: every player given a town hall at the start is in the match. A player with no
@@ -5897,6 +6001,16 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
 - **In the game**: the Earth Wall button (Shift+Y), the Ice Bridge button (Shift+'), the Chasm button (Shift+Z) and the Grow
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
+- **How it looks** (`game/scripts/SpellRenderer.cs`, `CombatRenderer.Spells.cs`; none of it is part of the rules, where
+  a wall is there, and a chasm open, in the tick it is cast): the ground an earth wall and a chasm move is drawn
+  moving. The casters plant their staffs and haul (to raise a wall) or raise them and thrust them at the line
+  (to open a chasm). A light in the caster's own colour runs the line from their end; the wall heaves up behind it
+  with a little overshoot, in about a second, throwing dust from its foot and clods from its top, and when its time
+  is up it slumps back unevenly into the ground under a cloud of dust. A chasm opens along a jagged crack of light:
+  the ground caves in behind it, the middle of the line first, with those standing on it, dust blows up and stones
+  roll off the lips; when it closes the ground comes up again under them, the edges first, and a seam of light
+  runs out along the crack as it shuts. With fog of war the ground moves only where you see: elsewhere the land
+  stays as you last saw it, and the light, dust and sound are held back like any shot's.
 
 ## Elemental combos
 
@@ -6092,11 +6206,13 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   boss wave).
 - **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
   boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
-  armoured against everything but crushing blows).
-  After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
-  the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
-  the horde outgrows any town in the end: a Hard computer survivor falls between about 40 and 60 minutes in.
-- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
+  armoured against everything but crushing blows), with harpies and hornets before the dead and a warlord's marauders
+  before the shade stalkers. After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm,
+  blight horrors and the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end. The repeats are hardened too, once in their first round and once more every
+  round after (`HardenedOf`): each hardening strikes 40% harder and takes 15% less (at most 70% less, twists and all),
+  so the horde keeps growing in strength once its numbers stop. The wave button names it ("Hardened x2").
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave (twice that with Long horns, half with a close twist) the player is told its name, what is in it and where
   from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
   can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
   nothing can walk to gets no wave that time.
@@ -6108,6 +6224,40 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
 - **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
   beaten 100 times its number, a boss wave 500 more.
+- **Boons** (`data/survivalboons.json`, `SurvivalBoonDef`, `SurvivalSystem.Boons.cs`): once a wave is beaten, three
+  boons are dealt (every wave up to the tenth, every second wave after: `DealsAfter`) and the survivor picks one for the
+  rest of the run on the cards under the top bar (`PickBoonCommand`, "boon P N" in the log; the next deal waits until it
+  is picked). A boss wave beaten deals three rare boons in place of any not picked. Each boon changes how the run plays
+  rather than adding a few percent, and they combine:
+  - *Head money* (King's ransom, rare: three times): every monster of the waves killed pays a fifth of its score in gold.
+  - *Blasting powder* (Black powder, rare): the waves' monsters burst as they fall, hurting the others round them (at
+    most 50 however many are held, less the wave's ironhide and hardening), so a packed horde goes up in chains.
+  - *Gravecaller* (Legion of bone, rare): every fourth (second) monster of the waves killed rises where it fell as one of
+    the survivor's skeletons, at most 12 (20) at once.
+  - *Beast binder* (Great binding, rare): two (five) of each wave's strongest kind but a boss come out of the wild on the
+    survivor's side and fight their own pack, slinking back into the wild once the waves are beaten.
+  - *Call to arms*: as each wave comes, three of the faction's own spearmen (one more every tenth wave) join at the town
+    hall; they go home once the waves are beaten.
+  - *Stone ward*: the survivor's buildings take 30% less from the wild (at most 50% less).
+  - *Blood oath*: the survivor's units heal 15% of what they deal to the waves.
+  - *Headsman* (Executioner, rare): the survivor's blows finish off any monster of the waves (not a boss) at 15% (a
+    quarter) of its hit points or less.
+  - *Gilded horde*: a gamble, every wave after half as big again for two and a half times the goods and score.
+  - *Hearth fires* (taken once): every unit of the survivor's healed whole, bleeding stopped, when a wave is beaten.
+  - *Long horns*: every warning twice as early and every quiet 60% longer.
+  - *Storm caller* (rare, taken once): while a wave is out, lightning strikes its biggest monster every 10 seconds,
+    hurting everything of the waves round it (less their ironhide and hardening).
+  A boon is dealt until it is held twice; boons of a kind add up (headsman and blood oath to a limit). Every boon held
+  makes every wave after 6% bigger, so the horde grows with the survivor's strength.
+- **Twists** (`data/wavetwists.json`, `WaveTwistDef`, `SurvivalSystem.TwistsOf`): from wave 3 every wave but a boss's
+  comes with a twist (two from wave 16), named in the warning and on the wave button, picked by the seed from those its
+  number has reached and never one the last wave had: *pincer* (split between two bearings at once), *close* (half as far
+  out with half the warning), *ironhide* (40% less from every blow), *frenzied* (striking 40% harder), *teeming* (twice
+  its smallest kind), *laden* (twice the goods), or the newer enemies joining it: harpies, a warlord's marauders, a
+  necromancer and his dead, skinchangers, rockmaws, a blight horror.
+- **Best runs** are kept by the game (`SurvivalRecord`, `game/scripts/SurvivalBook.cs`, user://survival.cfg): the ten
+  best by waves beaten then score, with the faction and boons; the end panel says where a run placed and the start
+  screen's Survival box lists them.
 - **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.
@@ -6216,10 +6366,12 @@ played with Survival, and is not offered for network matches.
   bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
   nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
   behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
-  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
-  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  moon announced 45 seconds in; a city-state's town taken with werewolves coming at the barrow, then two held at once,
+  then the queen's hired marauders broken as they come at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
   goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
   ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- A mission whose hero must come home alive (`"keepHero"`) and that is not about the warlord has no warlord's camp on
+  its map (`MonsterSystem.HerosJourney`): a small warband marching blind to a chapel or a vault cannot beat his camp.
 - Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
   one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
@@ -6252,10 +6404,53 @@ at once as they say (seed 1234 unless given, the computer only with `--ai`, fog 
 `--fog`, dominion only with `--dominion`, starting automated only with `--automation`), as the tests run it.
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
-you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows
-Victory, Defeat or Draw, how it came about, the match time and the seed, and the match's statistics (below). Look
-around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
-and Quit leaves.
+you (you won, lost your last town hall or surrendered), the finale plays (below), then the clock stops and
+`MatchEndPanel` shows Victory, Defeat or Draw, how it came about, the match time and the seed, the story of the war
+and, on its Statistics tab, the match's statistics (below). Look around hides it (the button under the top bar, now
+Results, brings it back), New match goes back to the start screen and Quit leaves.
+
+### The finale and the story of the war
+
+The end of a match is played out (`game/scripts/MatchFinale.cs`, about nine seconds, skipped by any key or click): the
+screen closes to cinema bars, the camera swoops down to where the war ended and circles it while the match runs on at
+a quarter speed, the result comes up in large letters with what happened under it, then the camera rises over the
+winners' soldiers near there, who cheer (arms up and down, a jump now and then; `UnitRenderer.Cheering`, the look
+only) while the war's name is shown. Where it ended (`WarStory.Finale`): the last town hall to fall if one fell in the
+last 20 seconds (the Survival town the horde took), else the winner's town hall for a win by dominion or ascendancy,
+else the town hall of the side that gave up, else the biggest fight of the last minute. The match was decided and its
+replay saved before the finale starts, and the extra slow-motion ticks are never saved, so a replay ends where the
+match did. In a networked match the clock is everyone's, so the finale plays without slow motion; scripted runs
+(`--input`) skip it unless `--finale=on`, and `--finale=off` turns it off.
+
+The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), told by `src/Sim/WarStory.cs`
+(`WarStory.Tell`, `WarStoryTests`), which only reads the match:
+
+- **Its name**: how long it lasted in words (*The Twelve-Minute War*), *The Great War* once 400 have fallen in its
+  battles, *The Long War* past 90 minutes, *The Last Stand of the Settlers* in Survival, and *That No One Won* added
+  for a draw.
+- **Strength through the war**: a graph of each side's strength at every 30-second sample. Strength
+  (`StatSample.Strength`, `StatKind.Strength`) is what the side's soldiers alive cost in goods, all goods together (a
+  soldier that cost nothing, such as a tamed monster, half its hit points), and a third of what its finished buildings
+  cost. The chapters are marked on it with numbers, and the moment that decided the war with a band of gold.
+- **How it went**: at most 7 chapters in the order they happened, weighted last town hall falls first, then other town
+  halls falling and sides giving up (in a war of three or more), then the lead changing hands (a new strongest side at
+  least 15% stronger than the next) and armies broken (a side of at least 200 strength losing half of it between two
+  samples), each with the battle that did it if one ended then, and last the three biggest battles. Battles are each
+  side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
+  within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
+  fallen) or by where it lies on the map (*the battle in the north-west*, *in the heart of the land*); its winner is
+  the side whose report says it won, or the winner of the war if it was still being fought when the war ended.
+- **Heroes and veterans**: four units, heroes first and then by valour over the war, from the standouts of every battle
+  report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
+  lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
+- **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
+  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
+  (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
+  else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
+  of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
+  match the winner's strength is their whole team's.
+
+**Statistics** shows the tables and graphs below.
 
 ### Tutorial
 

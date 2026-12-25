@@ -131,6 +131,8 @@ public sealed partial class CombatSystem
     /// and every building in it hostile to <paramref name="by"/> (the wild's: every player's; a colossus's: its enemies')
     /// is scorched, by <paramref name="by"/>.
     /// </summary>
+    private readonly List<Building> _burning = new();
+
     private void Burn(BossMoveDef move, Fix64 x, int y, Fix64 z, int by)
     {
         int cx = x.FloorToInt(), cz = z.FloorToInt();
@@ -149,16 +151,17 @@ public sealed partial class CombatSystem
                 _sim.Fire.IgniteAround(bx, top, bz, by);
             }
         if (move.Burns <= 0) return;
-        // Gathered first: a scorched building can fall, which takes it out of the list.
-        var burning = new List<Building>();
+        // The buildings in the ring are gathered first: one burnt down is taken off the list being read.
+        _burning.Clear();
         foreach (var b in _sim.Buildings.All)
-            if (b.Owner >= 0 && b.Owner < Simulation.WildPlayer && b.Owner != by && Hostile(by, b.Owner) && b.ColumnDistance(cx, cz) <= r) burning.Add(b);
-        foreach (var b in burning)
+            if (b.Owner >= 0 && b.Owner < Simulation.WildPlayer && b.Owner != by && Hostile(by, b.Owner) && b.ColumnDistance(cx, cz) <= r) _burning.Add(b);
+        foreach (var b in _burning)
         {
-            if (b.Health <= 0) continue; // fell to an earlier scorch this tick
+            if (_sim.Buildings.Get(b.Id) != b) continue; // brought down with one burnt before it
             Scorch(b, move.Burns, by);
             BuildingsBurned++;
         }
+        _burning.Clear();
     }
 
     private void HashGrounding(Action<long> mix)
