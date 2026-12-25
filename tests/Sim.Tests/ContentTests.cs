@@ -593,7 +593,9 @@ public class ContentTests
         // And the conquest's two regions held by the Orcs.
         Assert.Contains(e.Errors, m => m.Contains("'border_marches' rival 1: \"faction\" is \"orcs\""));
         Assert.Contains(e.Errors, m => m.Contains("'ashen_throne' rival 1: \"faction\" is \"orcs\""));
-        Assert.Equal(50, e.Errors.Count);
+        // And the Orcs' ready-made blueprint.
+        Assert.Contains(e.Errors, m => m.StartsWith("blueprints.json: blueprint 'orc_beast_yard': \"faction\" names \"orcs\""));
+        Assert.Equal(51, e.Errors.Count);
     }
 
     [Fact]
