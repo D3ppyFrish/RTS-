@@ -171,6 +171,14 @@ public sealed class LightningSystem
         _sim.Combat.StrikeWater(x, y, z);
     }
 
+    /// <summary>A bolt called down on (x, y, z) by something else (Survival's Storm-caller): drawn and heard like any, harming nothing by itself.</summary>
+    internal Strike Bolt(int x, int y, int z)
+    {
+        var s = new Strike(_sim.Tick, x, y, z, false);
+        Remember(s);
+        return s;
+    }
+
     private void Remember(Strike s)
     {
         Struck++;

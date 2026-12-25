@@ -88,6 +88,9 @@
 // spread across the map found new lairs: every spread seconds (the first time after twice that) a lair whose pack is at full strength and not
 // fighting has a new pack born at its den, which goes off to a new den of its own in the same biome, up to
 // spreadTo lairs of the monster standing for each 512 by 512 blocks of map (twice count if left out).
+// rivals (optional): the kinds of monster this one fights over the land (see Living wilds in docs/rules.md): a pack
+// at home goes after one of them near it, kills of them feed it, and a den it empties becomes its own. Wild game
+// named there (deer) is its prey, hunted while the pack is below its fed size.
 // prizes (optional): what each faction gets for beating the monster, by faction id. A cleared lair leaves
 // a den that one player of a faction with a prize can use, once: { "building": id } puts that building (one
 // with "fromDen" in buildings.json) up on the den as a site to build, { "form": id } has the nearest unit
@@ -281,7 +284,7 @@
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "tracksBlood": true, "pen": true,
     "lair": { "lore": "The last of the pack lies still in the long grass. Their den is a hollow under a fallen oak, floored with bones gnawed white and the scraps of travellers who took the short way past it. Among the bones: a drover's lost stores, and the iron of spearheads the wolves outlived.",
       "pack": 4, "guard": 12, "leash": 20, "reward": { "food": 150, "iron": 20 },
-      "biome": "grassland", "count": 1, "atStarts": true, "roam": 32, "spread": 300, "spreadTo": 2,
+      "biome": "grassland", "count": 1, "atStarts": true, "roam": 32, "spread": 300, "spreadTo": 2, "rivals": [ "boar", "gnoll", "deer" ],
       "prizes": { "orcs": { "building": "wolf_lodge" }, "settlers": { "form": "wolfheart" } } },
     "ride": { "rider": "spearman", "becomes": "wolf_rider" } },
   { "id": "boar", "name": "Wild boar", "role": "monster",
@@ -289,7 +292,7 @@
     "speed": 6, "hp": 80, "model": "boar", "damage": 9, "attackTime": 1.25, "range": 1.25, "sight": 8,
     "attack": "pierce", "body": "beast", "armor": { "body": 2 }, "pen": true,
     "lair": { "lore": "The wallow is quiet at last, a churned mud hole under the beeches that stinks of musk. The herd fattened on acorns all autumn, and there is meat enough on them to feed a village for a week.",
-      "pack": 3, "guard": 10, "leash": 16, "reward": { "food": 200 }, "biome": "forest", "count": 2, "roam": 24, "spread": 360, "spreadTo": 3,
+      "pack": 3, "guard": 10, "leash": 16, "reward": { "food": 200 }, "biome": "forest", "count": 2, "roam": 24, "spread": 360, "spreadTo": 3, "rivals": [ "wolf" ],
       "prizes": { "orcs": { "building": "boar_pen" }, "settlers": { "building": "boar_pen" } } },
     "ride": { "rider": "spearman", "becomes": "tusker" } },
   { "id": "stone_giant", "name": "Stone giant", "role": "monster",
@@ -310,14 +313,14 @@
     "speed": 4, "hp": 140, "model": "bog_horror", "damage": 12, "attackTime": 1.25, "range": 1.5, "sight": 9,
     "attack": "slash", "armor": { "torso": 1 }, "regen": 2, "tracksBlood": true,
     "lair": { "lore": "The things sink back into the pools they came from and do not rise again. On the bank where they dragged their kills, under the reeds, is a cold green lantern that never goes out, and the bog is only a bog again.",
-      "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100,
+      "pack": 2, "guard": 9, "leash": 14, "reward": { "food": 120 }, "biome": "swamp", "count": 2, "lurk": true, "ambush": 100, "rivals": [ "giant_crab" ],
       "prizes": { "orcs": { "relic": "bog_lantern" }, "settlers": { "relic": "bog_lantern" } } } },
   { "id": "giant_crab", "name": "Giant crab", "role": "monster",
     "description": "A shore crab the size of a cart, in pairs on the beaches: slow, shelled hard all over, with claws that crush. Settlers make shields of its shell; Orcs set crab pots where it lived.",
     "speed": 3.5, "hp": 160, "model": "giant_crab", "damage": 10, "attackTime": 1.25, "range": 1.25, "sight": 7,
     "attack": "crush", "body": "beast", "armor": { "head": 3, "body": 5, "legs": 2 },
     "lair": { "lore": "The crabs lie on their backs at the tide line, claws still twitching. Their shells are as broad as a door and harder than oak, and under them is sweet white meat by the barrel.",
-      "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2,
+      "pack": 2, "guard": 8, "leash": 12, "reward": { "food": 150 }, "biome": "beach", "count": 2, "rivals": [ "bog_horror" ],
       "prizes": { "orcs": { "building": "crab_pots" }, "settlers": { "relic": "crab_shell" } } } },
   { "id": "cave_crawler", "name": "Cave crawler", "role": "monster",
     "description": "A pale, many-legged thing the size of a dog that nests in the cavern in swarms. Each bite is small, but they come quickly and many at once.",
@@ -350,7 +353,7 @@
     "speed": 6.5, "hp": 110, "model": "shade_stalker", "damage": 10, "attackTime": 1, "range": 1.25, "sight": 11,
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "tracksBlood": true,
     "lair": { "lore": "The stalkers fade like smoke when the last one falls, and the gloom round their den thins. Their den is a pit of black glass where the dark power seeped up; shadow crystal grows from its walls, and the gold of those they hunted lies in the dust.",
-      "pack": 3, "guard": 12, "leash": 18, "reward": { "crystal": 40, "gold": 20 }, "biome": "wilds", "count": 2,
+      "pack": 3, "guard": 12, "leash": 18, "reward": { "crystal": 40, "gold": 20 }, "biome": "wilds", "count": 2, "rivals": [ "wolf", "deer" ],
       "grow": 150, "growTo": 9, "spread": 300, "spreadTo": 3,
       "prizes": { "orcs": { "relic": "shade_pelt" }, "settlers": { "relic": "shade_pelt" } } } },
 
@@ -384,7 +387,7 @@
     "speed": 6, "hp": 120, "model": "gnoll", "damage": 10, "attackTime": 1.1, "range": 1.5, "sight": 11,
     "attack": "slash", "armor": { "torso": 1 },
     "lair": { "lore": "The totem of hides and skulls topples and the last of the pack scatters yipping into the long grass. The camp is a ring of lean-tos round a fire pit of cracked bones, and heaped behind them is everything the raiders carried off: sacks of grain, bundles of timber, stone and coin, tossed together with no thought of who it belonged to. On top of the heap lies the packlord's flail.",
-      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp",
+      "pack": 4, "guard": 12, "leash": 18, "reward": { "food": 120, "wood": 40, "gold": 40 }, "biome": "grassland", "count": 1, "totem": "gnoll_camp", "rivals": [ "wolf", "deer" ],
       "grow": 60, "growTo": 7,
       "raid": { "first": 900, "every": 300, "party": 4, "range": 160, "carry": 25, "give": 180 },
       "prizes": { "orcs": { "relic": "packlord_flail" }, "settlers": { "relic": "packlord_flail" } } } },
@@ -397,7 +400,7 @@
     "speed": 7, "hp": 160, "model": "werewolf", "damage": 14, "attackTime": 1, "range": 1.5, "sight": 12,
     "attack": "slash", "body": "beast", "armor": { "body": 1 }, "regen": 3, "nightRegen": true, "tracksBlood": true,
     "lair": { "lore": "The last of the pack falls, and as the light touches it the grey fur seems thinner, the shape under it almost a man's. Their den is a hollow under the roots of an old oak, strewn with the packs and purses of travellers who walked the forest road after dark. On a cord among the bones hangs a fang that gleams like silver.",
-      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1,
+      "pack": 3, "guard": 10, "leash": 16, "hunt": 80, "reward": { "food": 60, "gold": 60 }, "biome": "forest", "count": 1, "rivals": [ "boar", "deer" ],
       "prizes": { "orcs": { "relic": "moonfang" }, "settlers": { "relic": "moonfang" } } } },
 
   // The hydra: the map's roaming boss. It sleeps in its swamp until the twentieth minute, then crosses the map to each

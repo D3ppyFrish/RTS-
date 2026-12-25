@@ -779,9 +779,24 @@ public sealed partial class AiPlayer
     private const short Unscanned = -2;
     private short[]? _top;
     private int[]? _sea;
-    private bool[]? _landSeen;
-    private readonly List<int> _landQueue = new();
-    private readonly PriorityQueue<int, int> _seaQueue = new();
+    private readonly StepMap _landMap = new();
+    // SailFrom's ring of buckets: longer than the dearest step (a diagonal, 14), a power of two.
+    private const int SeaRing = 16;
+    private readonly int[][] _seaBuckets = NewSeaBuckets();
+    private readonly int[] _seaCount = new int[SeaRing];
+
+    private static int[][] NewSeaBuckets()
+    {
+        var b = new int[SeaRing][];
+        for (int i = 0; i < b.Length; i++) b[i] = new int[64];
+        return b;
+    }
+
+    private void PushSea(int b, int c)
+    {
+        if (_seaCount[b] == _seaBuckets[b].Length) Array.Resize(ref _seaBuckets[b], _seaBuckets[b].Length * 2);
+        _seaBuckets[b][_seaCount[b]++] = c;
+    }
 
     /// <summary>Begins a look at the water: what it found out before may have changed.</summary>
     private void Chart(Simulation sim)
@@ -826,24 +841,35 @@ public sealed partial class AiPlayer
         Array.Fill(_sea, -1);
         if (WaterTop(sim, x, z) < 0) return 0;
         int count = 0;
-        _seaQueue.Clear();
+        // Columns are settled in order of distance from a ring of buckets, one per distance (a step costs less than
+        // the ring is long, so a bucket is empty again before it is reused), not from a priority queue: the
+        // distances, and how many columns are reached, are the same.
+        Array.Clear(_seaCount);
         _sea[z * w.SizeX + x] = 0;
-        _seaQueue.Enqueue(z * w.SizeX + x, 0);
-        while (_seaQueue.TryDequeue(out int c, out int d))
+        PushSea(0, z * w.SizeX + x);
+        int pending = 1;
+        for (int d = 0; pending > 0; d++)
         {
-            if (d != _sea[c]) continue;
-            if (++count >= enough) return count;
-            int cx = c % w.SizeX, cz = c / w.SizeX, s = WaterTop(sim, cx, cz);
-            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            int b = d & (SeaRing - 1);
+            while (_seaCount[b] > 0)
             {
-                var (dx, dz) = WalkGraph.Dirs[k];
-                int nx = cx + dx, nz = cz + dz;
-                if (WaterTop(sim, nx, nz) != s) continue;
-                if (dx != 0 && dz != 0 && (WaterTop(sim, nx, cz) != s || WaterTop(sim, cx, nz) != s)) continue;
-                int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
-                if (_sea[nc] >= 0 && _sea[nc] <= nd) continue;
-                _sea[nc] = nd;
-                _seaQueue.Enqueue(nc, nd);
+                int c = _seaBuckets[b][--_seaCount[b]];
+                pending--;
+                if (d != _sea[c]) continue;
+                if (++count >= enough) return count;
+                int cz = c / w.SizeX, cx = c - cz * w.SizeX, s = WaterTop(sim, cx, cz);
+                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+                {
+                    var (dx, dz) = WalkGraph.Dirs[k];
+                    int nx = cx + dx, nz = cz + dz;
+                    if (WaterTop(sim, nx, nz) != s) continue;
+                    if (dx != 0 && dz != 0 && (WaterTop(sim, nx, cz) != s || WaterTop(sim, cx, nz) != s)) continue;
+                    int nc = nz * w.SizeX + nx, nd = d + WalkGraph.DirCost[k];
+                    if (_sea[nc] >= 0 && _sea[nc] <= nd) continue;
+                    _sea[nc] = nd;
+                    PushSea(nd & (SeaRing - 1), nc);
+                    pending++;
+                }
             }
         }
         return count;
@@ -966,31 +992,62 @@ public sealed partial class AiPlayer
 
     /// <summary>
     /// Steps (straight or diagonal, each one) on the walk graph from the node to within two columns of (gx, gz), if
-    /// that is at most <paramref name="limit"/>; else -1. (Within <paramref name="near"/> columns, if given.)
+    /// that is at most <paramref name="limit"/>; else -1.
     /// </summary>
     private int LandSteps(Simulation sim, int node, int gx, int gz, int limit, int near = 2)
     {
         var g = sim.Walkable;
         if (node < 0) return -1;
-        if (_landSeen == null || _landSeen.Length != g.NodeCount) _landSeen = new bool[g.NodeCount];
-        else foreach (int n in _landQueue) _landSeen[n] = false; // every node the last walk saw is in its queue
-        _landQueue.Clear();
-        _landQueue.Add(node);
-        _landSeen[node] = true;
-        int head = 0;
-        for (int steps = 0; steps <= limit && head < _landQueue.Count; steps++)
+        // The same count as a walk out from the node, step by step, until it reaches the square: found by an A* search
+        // toward the square instead (how far the square at least is never overstates the steps, and one step changes it
+        // by at most one), which leaves out every node that could only reach it in more than the limit.
+        var map = _landMap;
+        var steps = map.Steps;
+        if (steps.Length != g.NodeCount)
         {
-            int end = _landQueue.Count;
-            for (; head < end; head++)
+            map.Steps = steps = new int[g.NodeCount];
+            Array.Fill(steps, -1);
+        }
+        else foreach (int n in map.Done) steps[n] = -1;
+        map.Done.Clear();
+        int sizeX = g.SizeX;
+        static int Left(int x, int z, int gx, int gz, int near) => Math.Max(0, Math.Max(Math.Abs(x - gx), Math.Abs(z - gz)) - near);
+        int startColumn = node >> WalkGraph.LevelBits;
+        int f0 = Left(startColumn % sizeX, startColumn / sizeX, gx, gz, near);
+        if (f0 > limit) return -1;
+        var buckets = map.Buckets;
+        foreach (var list in buckets) list.Clear();
+        while (buckets.Count <= limit - f0) buckets.Add(new List<int>());
+        steps[node] = 0;
+        map.Done.Add(node);
+        buckets[0].Add(node);
+        Span<int> offsets = stackalloc int[8];
+        for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
+        for (int b = 0; b <= limit - f0; b++)
+        {
+            var bucket = buckets[b];
+            while (bucket.Count > 0)
             {
-                int n = _landQueue[head];
-                if (Math.Abs(g.ColumnX(n) - gx) <= near && Math.Abs(g.ColumnZ(n) - gz) <= near) return steps;
-                for (int d = 0; d < WalkGraph.Dirs.Length; d++)
+                int n = bucket[^1];
+                bucket.RemoveAt(bucket.Count - 1);
+                int at = steps[n];
+                int column = n >> WalkGraph.LevelBits, nz = column / sizeX, nx = column - nz * sizeX;
+                int left = Left(nx, nz, gx, gz, near);
+                if (at + left != b + f0) continue; // taken already by a shorter way
+                if (left == 0) return at;
+                uint edges = g.Edges(n);
+                int slot0 = n & ~(WalkGraph.MaxLevels - 1);
+                for (int d = 0; d < 8; d++, edges >>= 3)
                 {
-                    int m = g.Step(n, d);
-                    if (m < 0 || _landSeen[m]) continue;
-                    _landSeen[m] = true;
-                    _landQueue.Add(m);
+                    if ((edges & 4) == 0) continue;
+                    int m = slot0 + offsets[d] + (int)(edges & 3);
+                    if (steps[m] >= 0 && steps[m] <= at + 1) continue;
+                    var (sdx, sdz) = WalkGraph.Dirs[d];
+                    int f = at + 1 + Left(nx + sdx, nz + sdz, gx, gz, near);
+                    if (f > limit) continue;
+                    if (steps[m] < 0) map.Done.Add(m);
+                    steps[m] = at + 1;
+                    buckets[f - f0].Add(m);
                 }
             }
         }

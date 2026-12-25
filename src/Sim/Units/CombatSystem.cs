@@ -134,6 +134,9 @@ public sealed partial class CombatSystem
     private readonly int _cellsX, _cellsZ;
     private int _players = 1;
     private int[] _head = Array.Empty<int>();
+    // The cells of _head that BuildGrid filled, to empty them again next time; the grid's size then.
+    private int[] _usedCells = Array.Empty<int>();
+    private int _usedCount, _gridSize = -1;
     private int[] _next = Array.Empty<int>();
     // This tick's damage to each unit (by index), the nearest unit (id) to hit it and how far off that was
     // (squared), and the change to its morale from this tick's deaths. They all land together.
@@ -584,7 +587,7 @@ public sealed partial class CombatSystem
             t = u.IndexOf(u.Target[i]);
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
-            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Hostile(u.Owner[i], u.Owner[t]) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
+            if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
                 && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
@@ -625,7 +628,7 @@ public sealed partial class CombatSystem
         // A guard first goes for whoever hits its charge, and fights only near its charge.
         bool guarding = order == CombatOrder.Guard;
         if (guarding && by >= 0 && !NearCharge(i, by, LeashOf(i))) by = -1;
-        if (by >= 0 && !u.Delving[by] && Hostile(u.Owner[i], u.Owner[by]) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
+        if (by >= 0 && !u.Delving[by] && Foes(i, by) && !u.Subdued[by] && !TooClose(i, def, by) && (!guard || _sim.Cities.Repels(i, by)) && Within(i, by, hold ? Reach(i, def, by) : Sight(i, def, by) * AnswerRange)) t = by;
         else if (guarding && ChargeAttacker(i) is var at && at >= 0) t = at;
         // Bandits lying in wait by a road go for nobody on their own: they spring only on a caravan or cart (MonsterSystem.Bandits.cs).
         // Nor does an army lying in wait: it holds its fire until it springs its ambush (ArmySystem.Ambush.cs).
@@ -1205,6 +1208,7 @@ public sealed partial class CombatSystem
         if (!blocked) drunk += QuakeAt(i, def, t, dealt); // a hero relic's quake, if the blow fells t (CombatSystem.Relics.cs)
         if (def.Lightning) drunk += Conduct(i, def, t); // lightning through the water (CombatSystem.Elements.cs)
         DrinkLife(i, drunk); // a hero's lifesteal
+        SwearOath(i, t, drunk); // Survival's Blood oath (CombatSystem.Survival.cs)
         _shots.Add(new Shot(_sim.Tick, u.Id[i], u.X[i], u.Y[i], u.Z[i], u.X[t], u.Y[t], u.Z[t], def.IsRanged, def.Splash > Fix64.Zero,
             part, dealt, blocked, Target: u.Id[t]));
         Crater(u.X[t], u.Y[t], u.Z[t], def.Crater);
@@ -1281,6 +1285,7 @@ public sealed partial class CombatSystem
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
             if (!splash) damage = FinishOff(i, t, damage); // a hero's finisher (CombatSystem.HeroSkills.cs)
+            if (!splash) damage = Behead(i, t, damage); // Survival's Headsman (CombatSystem.Survival.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;
             if (!splash && damage > 0 && BraceOf(i) > 0) BracedShots++;
@@ -1361,6 +1366,7 @@ public sealed partial class CombatSystem
             if (boost != 0) m = m * (100 + boost) / 100;
             if (guard != 0) m = m * (100 - guard) / 100;
         }
+        m = SurvivalEdge(i, t, m); // a wave's twists in Survival (CombatSystem.Survival.cs)
         return Math.Max(1, (Fix64.FromInt(AttackOf(i, def)) * m).RoundToInt());
     }
 
@@ -1636,7 +1642,7 @@ public sealed partial class CombatSystem
             RaiseWarcry(killer); // a hero's warcry (CombatSystem.HeroSkills.cs)
             BearGrudge(d, killer);
             if (!monsters.IsWild(d)) continue;
-            monsters.Beaten(d, u.Owner[killer]);
+            monsters.Beaten(d, u.Owner[killer], killer);
             if (monsters.Tames(d, killer, PendingTamed(u.Owner[killer])))
             {
                 _tamed.Add((u.Id[d], u.Owner[killer]));
@@ -2229,8 +2235,17 @@ public sealed partial class CombatSystem
         for (int i = 0; i < u.Count; i++) players = Math.Max(players, u.Owner[i] + 1);
         _players = players;
         int size = _cellsX * _cellsZ * players;
-        if (_head.Length < size) _head = new int[size];
-        Array.Fill(_head, -1, 0, size);
+        // Only the cells filled last time are emptied again (on the vast map the grid is over a megabyte, emptied
+        // twice a tick); the whole grid only when its layout changes with the number of players.
+        if (size != _gridSize)
+        {
+            if (_head.Length < size) _head = new int[size];
+            Array.Fill(_head, -1, 0, size);
+            _gridSize = size;
+        }
+        else for (int k = 0; k < _usedCount; k++) _head[_usedCells[k]] = -1;
+        _usedCount = 0;
+        if (_usedCells.Length < u.Count) _usedCells = new int[u.Capacity];
         if (_next.Length < u.Capacity) _next = new int[u.Capacity];
         for (int i = u.Count - 1; i >= 0; i--)
         {
@@ -2239,6 +2254,7 @@ public sealed partial class CombatSystem
             int cx = Math.Clamp(u.X[i].FloorToInt() / CellSize, 0, _cellsX - 1);
             int cz = Math.Clamp(u.Z[i].FloorToInt() / CellSize, 0, _cellsZ - 1);
             int c = (cz * _cellsX + cx) * players + u.Owner[i];
+            if (_head[c] < 0) _usedCells[_usedCount++] = c;
             _next[i] = _head[c];
             _head[c] = i;
         }
@@ -2264,6 +2280,12 @@ public sealed partial class CombatSystem
 
     /// <summary>True if units of the two sides fight each other (different sides, not at peace: see <see cref="TruceSystem"/>).</summary>
     private bool Hostile(int a, int b) => _sim.Truces.Hostile(a, b);
+
+    /// <summary>
+    /// True if unit i fights unit t: their sides are at war, or both are the wild side's and of kinds at feud
+    /// (see MonsterSystem.Wilds.cs).
+    /// </summary>
+    private bool Foes(int i, int t) => Hostile(U.Owner[i], U.Owner[t]) || (U.Owner[i] == U.Owner[t] && _sim.Monsters.Feuds(i, t));
 
     private void Near(Fix64 x, int y, Fix64 z, Fix64 radius, int height, int owner, bool allies, List<int> result)
     {

@@ -184,10 +184,7 @@ public sealed partial class MonsterSystem
     {
         var ways = _sim.Boats.WaysTo(x, z);
         if (ways == null) return 0;
-        int n = 0;
-        for (int c = 0; c < ways.Length && n < MinSea; c++)
-            if (ways[c] >= 0) n++;
-        return n;
+        return ways.CountUpTo(MinSea);
     }
 
     /// <summary>

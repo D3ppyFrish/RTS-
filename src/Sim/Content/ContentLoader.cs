@@ -49,7 +49,7 @@ public static class ContentLoader
 
     /// <summary>The data files, in the order they are read.</summary>
     public static readonly IReadOnlyList<string> Files =
-        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json" };
+        new[] { "factions.json", "techs.json", "buildings.json", "units.json", "roles.json", "citystates.json", "relics.json", "ruins.json", "bands.json", "companies.json", "omens.json", "events.json", "waves.json", "quests.json", "achievements.json", "heroskills.json", "leaders.json", "missions.json", "boons.json", "twists.json", "conquest.json", "survivalboons.json", "wavetwists.json" };
 
     private const int Tps = Simulation.TicksPerSecond;
     private const int MaxSeconds = 3600;
@@ -177,6 +177,8 @@ public static class ContentLoader
                 ReadFile("boons.json", "boon", ReadBoon);
                 ReadFile("twists.json", "twist", ReadTwist);
                 ReadFile("conquest.json", "region", ReadRegion);
+                ReadFile("survivalboons.json", "survival boon", ReadSurvivalBoon);
+                ReadFile("wavetwists.json", "wave twist", ReadWaveTwist);
                 foreach (var resolve in _resolve) resolve();
                 CheckTree();
                 CheckFactions();
@@ -849,7 +851,7 @@ public static class ContentLoader
                 o.Error("should be an object: { \"pack\": 4, \"guard\": 12, \"leash\": 20, \"reward\": { \"food\": 150 } }");
                 return null;
             }
-            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise");
+            o.Keys("pack", "guard", "leash", "reward", "duskTree", "biome", "count", "atStarts", "prizes", "cavern", "roam", "grow", "growTo", "lurk", "ambush", "pass", "spread", "spreadTo", "cave", "totem", "lore", "raid", "hunt", "rampage", "sea", "barrow", "waylay", "necro", "perch", "warlord", "burrow", "vault", "guise", "rivals");
             int guard = o.Int("guard", 1, 64, 12);
             int leash = o.Int("leash", 1, 128, guard + 8);
             if (leash < guard) o.Error($"\"leash\" is {leash}, but the pack guards {guard} blocks around the den, so it should be at least that");
@@ -1284,6 +1286,19 @@ public static class ContentLoader
                     if (!_db.TryGetBuilding(totemId, out var t)) o.Error($"\"totem\" is \"{totemId}\", which is not a building");
                     else if (t.Kind != BuildingKind.Totem) o.Error($"\"totem\" is \"{totemId}\", which is not of kind totem");
                     else def.Totem = t;
+                });
+            if (o.Ids("rivals") is { Count: > 0 } rivalIds)
+                _resolve.Add(() =>
+                {
+                    var rivals = new List<UnitDef>();
+                    foreach (var rid in rivalIds)
+                    {
+                        if (!_db.TryGetUnit(rid, out var ru)) o.Error($"\"rivals\" names \"{rid}\", which is not a unit");
+                        else if (ru.Lair == null || ru.Role != UnitRole.Monster) o.Error($"\"rivals\" names \"{rid}\", which is not a monster with a \"lair\"");
+                        else if (ru.Lair == def) o.Error("\"rivals\" names the monster itself");
+                        else if (!rivals.Contains(ru)) rivals.Add(ru);
+                    }
+                    def.Rivals = rivals;
                 });
             if (!dusk) Prizes(o, def);
             return def;
@@ -2862,6 +2877,87 @@ public static class ContentLoader
             {
                 var list = new List<(UnitDef, int)>();
                 foreach (var (unit, n) in counts)
+                {
+                    if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
+                    else if (u.Role != UnitRole.Monster) o.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
+                    else list.Add((u, n));
+                }
+                def.Units = list.ToArray();
+            });
+        }
+
+        private void ReadSurvivalBoon(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "icon", "kind", "rare", "once", "percent", "reward", "damage", "radius", "every", "count", "unit");
+            if (id == null) return;
+            if (_db.SurvivalBoon(id) != null)
+            {
+                o.Error("another survival boon already has this id");
+                return;
+            }
+            var kind = o.Enum("kind", SurvivalBoonKind.Bounty, required: true);
+            bool pct = kind is SurvivalBoonKind.Bounty or SurvivalBoonKind.Bulwark or SurvivalBoonKind.BloodOath or SurvivalBoonKind.Headsman
+                or SurvivalBoonKind.Greed or SurvivalBoonKind.Respite;
+            bool blast = kind is SurvivalBoonKind.Burst or SurvivalBoonKind.Storm;
+            bool count = kind is SurvivalBoonKind.Grave or SurvivalBoonKind.Turncoat or SurvivalBoonKind.Muster;
+            var def = new SurvivalBoonDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Icon = o.Str("icon", false) ?? "",
+                Kind = kind,
+                Rare = o.Bool("rare"),
+                Once = o.Bool("once"),
+                Percent = pct ? o.Int("percent", 1, 500, 0, required: true) : 0,
+                Reward = kind == SurvivalBoonKind.Greed ? o.Int("reward", 0, 1000, 0, required: true) : 0,
+                Damage = blast ? o.Int("damage", 1, 2000, 0, required: true) : 0,
+                Radius = blast ? o.Int("radius", 0, 12, 0, required: true) : 0,
+                Every = kind is SurvivalBoonKind.Storm or SurvivalBoonKind.Grave ? o.Int("every", 1, 600, 0, required: true) : 0,
+                Count = count ? o.Int("count", 1, 60, 0, required: true) : 0,
+            };
+            if (!pct && o.E.TryGetProperty("percent", out _)) o.Error($"\"percent\" is not for a {o.Str("kind", false)} boon");
+            _db.Add(def);
+            var unit = kind is SurvivalBoonKind.Grave or SurvivalBoonKind.Muster ? o.Str("unit", true) : null;
+            if (unit == null) return;
+            _resolve.Add(() =>
+            {
+                if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"unit\" names \"{unit}\", which is not a unit");
+                else if (u.Role is UnitRole.Boat or UnitRole.Worker) o.Error($"\"unit\" names \"{unit}\", which is not a fighting unit");
+                else def.Unit = u;
+            });
+        }
+
+        private void ReadWaveTwist(Obj o)
+        {
+            var id = o.Id();
+            o.Keys("id", "name", "text", "kind", "from", "percent", "units");
+            if (id == null) return;
+            foreach (var other in _db.WaveTwists)
+                if (other.Id == id)
+                {
+                    o.Error("another wave twist already has this id");
+                    return;
+                }
+            var kind = o.Enum("kind", WaveTwistKind.Pincer, required: true);
+            var def = new WaveTwistDef
+            {
+                Id = id,
+                Name = o.Str("name", true) ?? id,
+                Text = o.Str("text", true) ?? "",
+                Kind = kind,
+                From = o.Int("from", 1, 100, 3),
+                Percent = kind is WaveTwistKind.Ironhide or WaveTwistKind.Frenzied or WaveTwistKind.Laden ? o.Int("percent", 1, 300, 0, required: true) : 0,
+            };
+            _db.Add(def);
+            if (kind != WaveTwistKind.Join) return;
+            var given = UnitCounts(o, "units", 20);
+            if (given.Count == 0) o.Error("a \"join\" twist needs \"units\": the monsters that come with the wave");
+            _resolve.Add(() =>
+            {
+                var list = new List<(UnitDef, int)>();
+                foreach (var (unit, n) in given)
                 {
                     if (!_db.TryGetUnit(unit, out var u)) o.Error($"\"units\" names \"{unit}\", which is not a unit");
                     else if (u.Role != UnitRole.Monster) o.Error($"\"units\" names \"{unit}\", which is not a wild monster (role \"monster\")");
@@ -4613,6 +4709,8 @@ public static class ContentLoader
                     h.Add(lair.Perch ? 1 : 0);
                     h.Add(lair.Totem?.Index ?? -1);
                     h.Add(lair.Hunt);
+                    h.Add(lair.Rivals.Count);
+                    foreach (var r in lair.Rivals) h.Add(r.Index);
                     if (lair.Burrow is { } burrowDef)
                     {
                         h.Add(211);
@@ -4857,6 +4955,18 @@ public static class ContentLoader
                 h.Add(t.Fog ? 1 : 0); h.Add(t.DayNight ? 1 : 0); h.Add(t.Awakening ? 1 : 0); h.Add(t.WorldEvents ? 1 : 0);
                 h.Add(t.RivalGoods); h.Add(t.RivalValor); h.Add(t.LevelUp); h.Add(t.Goods); h.Add(t.MoreOffered); h.Add(t.Banners);
                 foreach (var (u, n) in t.RivalUnits) { h.Add(u.Index); h.Add(n); }
+            }
+            h.Add(db.SurvivalBoons.Count);
+            foreach (var b in db.SurvivalBoons)
+            {
+                h.Add(b.Id); h.Add((int)b.Kind); h.Add(b.Rare ? 1 : 0); h.Add(b.Once ? 1 : 0); h.Add(b.Percent); h.Add(b.Reward);
+                h.Add(b.Damage); h.Add(b.Radius); h.Add(b.Every); h.Add(b.Count); h.Add(b.Unit?.Index ?? -1);
+            }
+            h.Add(db.WaveTwists.Count);
+            foreach (var t in db.WaveTwists)
+            {
+                h.Add(t.Id); h.Add((int)t.Kind); h.Add(t.From); h.Add(t.Percent);
+                foreach (var (u, n) in t.Units) { h.Add(u.Index); h.Add(n); }
             }
             h.Add(db.Regions.Count);
             foreach (var r in db.Regions)

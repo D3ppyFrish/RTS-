@@ -40,7 +40,7 @@ scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk in
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
-scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
@@ -292,6 +292,12 @@ dotnet run -c Release --project tools/MatchRunner -- --ai --levels=hard,hard --w
   --minutes=40 --fog --daynight --dominion --awakening --profile --runs=1
 ```
 
+On the vast map the whole-map searches were the stutters: so the ways over the water (`Ways`, from
+`BoatSystem.WaysTo`) are worked out only as far as something reads them, over the water as it was when they were
+asked for, and the path searches' distances to the nearest road (`PathService.RoadDistance`) are brought up to date
+only round the roads laid or taken up. Both give the same numbers as the whole-map search (`WaysTests`,
+`RoadDistanceTests`), so matches play out the same.
+
 `--conquest` plays a whole conquest headless (`tools/MatchRunner/ConquestPlay.cs`), a computer player standing in for
 the conqueror in every battle as the game sets it up: `--faction` (default settlers), `--level` (the stand-in's, default
 normal), `--difficulty` (squire, captain or warlord), `--seed` (the run's), `--route=short` to march on the last region
@@ -374,7 +380,7 @@ in `game/scripts/InputScript.cs`; `clickworld X,Y,Z` clicks a block wherever the
 clicks the minimap where that column is drawn; `clickunit [N]` clicks where your Nth newest unit is drawn (`scripts/ui-canopy-screenshots.sh` clicks spearmen under the trees with it); `dragworld` drags
 between two blocks; `waitmatch` waits for a match started from the start screen; in test mode `damage X,Z AMOUNT`
 knocks blocks out of the building on that column, as `scripts/ui-repair-screenshots.sh` does before its workers repair the wall,
-and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does;
+and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-lightning-screenshots.sh` does, and `lair MONSTER X,Z` puts down a lair of that monster with its pack, as `scripts/ui-living-wilds-screenshots.sh` does to set a wolf pack and a boar herd at feud;
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
 a flash of lightning at that strength (0 to 1, `off` lets it go), `env PROPERTY VALUE`

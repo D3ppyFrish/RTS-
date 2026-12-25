@@ -278,6 +278,9 @@ public sealed class PathService
 
     public int FieldCount => _byId.Count;
 
+    /// <summary>How far (tenths of a block, octile) column (x, z) is from the nearest road as the searches know it, for tests.</summary>
+    public int RoadDistance(int x, int z) => _roadDist[z * _g.SizeX + x];
+
     /// <summary>Total nodes settled since the start, for profiling.</summary>
     public long Expansions { get; private set; }
 
@@ -504,14 +507,24 @@ public sealed class PathService
     private void UpdateRoads()
     {
         if (_g.RoadVersion == _roadVersion) return;
+        int since = _roadVersion;
         _roadVersion = _g.RoadVersion;
         int sx = _g.SizeX, sz = _g.SizeZ;
         var d = _roadDist;
         if (_g.RoadNodes == 0)
         {
             Array.Fill(d, NoRoad);
+            _roadsKnown = false;
+            _g.DropRoadChanges(_roadVersion);
             return;
         }
+        // Only roads laid since the last time: the distances can only shrink, and only round the new roads, so they
+        // are spread out from those alone (the same distances the whole transform gives: a column nearer a new road
+        // than any old one is reached through columns that are too). Roads taken up: see SpreadNewRoads.
+        bool known = _roadsKnown && _g.RoadChangesSince(since, _roadChanged);
+        _g.DropRoadChanges(_roadVersion);
+        _roadsKnown = true;
+        if (known && SpreadNewRoads(d, sx, sz)) return;
         const int Far = NoRoad - 100;
         for (int c = 0; c < d.Length; c++) d[c] = _g.RoadColumn(c) ? (ushort)0 : (ushort)Far;
         for (int z = 0; z < sz; z++)
@@ -542,6 +555,117 @@ public sealed class PathService
                 }
                 d[c] = (ushort)Math.Min(v, Far);
             }
+    }
+
+    // True while _roadDist holds the distances for _roadVersion's roads (false while there are none: then it is all NoRoad).
+    private bool _roadsKnown;
+    private readonly List<int> _roadChanged = new();
+    private int[][] _roadBuckets = Array.Empty<int[]>();
+    private readonly int[] _roadCount = new int[16];
+
+    // The distances in d brought up to date for the roads laid and taken up in _roadChanged (see UpdateRoads), or
+    // false, with d part done, where that would reach over a quarter of the map.
+    // Taken up first: every column whose distance may have come by way of a road taken up (its distance is a step
+    // more than such a column's beside it) is cleared, and worked out again from the columns round it that are left;
+    // those keep a distance they still have by way of the roads left. Then the roads laid are spread out from.
+    private bool SpreadNewRoads(ushort[] d, int sx, int sz)
+    {
+        const int Far = NoRoad - 100;
+        if (_roadBuckets.Length == 0)
+        {
+            _roadBuckets = new int[16][];
+            for (int i = 0; i < 16; i++) _roadBuckets[i] = new int[64];
+        }
+        if (_roadMark.Length != d.Length) _roadMark = new bool[d.Length];
+        _marked.Clear();
+        foreach (int c in _roadChanged)
+            if (d[c] == 0 && !_g.RoadColumn(c) && !_roadMark[c])
+            {
+                _roadMark[c] = true;
+                _marked.Add(c);
+            }
+        // The columns that may lean on a road taken up, by the distances as they were.
+        for (int head = 0; head < _marked.Count; head++)
+        {
+            int p = _marked[head], pz = p / sx, px = p - pz * sx, vp = d[p];
+            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            {
+                var (dx, dz) = WalkGraph.Dirs[k];
+                int nx = px + dx, nz = pz + dz;
+                if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                int nc = nz * sx + nx;
+                if (_roadMark[nc] || d[nc] == 0 || d[nc] != vp + WalkGraph.DirCost[k]) continue;
+                _roadMark[nc] = true;
+                _marked.Add(nc);
+            }
+        }
+        _seeds.Clear();
+        foreach (int c in _marked) d[c] = Far;
+        foreach (int c in _marked)
+        {
+            int z = c / sx, x = c - z * sx, best = Far;
+            for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+            {
+                var (dx, dz) = WalkGraph.Dirs[k];
+                int nx = x + dx, nz = z + dz;
+                if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                int nc = nz * sx + nx;
+                if (!_roadMark[nc]) best = Math.Min(best, d[nc] + WalkGraph.DirCost[k]);
+            }
+            if (best < Far) _seeds.Add(((long)best << 32) | (uint)c);
+        }
+        foreach (int c in _marked) _roadMark[c] = false;
+        foreach (int c in _roadChanged)
+            if (_g.RoadColumn(c) && d[c] != 0) _seeds.Add(c); // a road laid: distance 0
+        _seeds.Sort();
+        Array.Clear(_roadCount);
+        int pending = 0, next = 0, settled = _marked.Count;
+        if (settled > d.Length / 4) return false;
+        for (int dist = _seeds.Count > 0 ? (int)(_seeds[0] >> 32) : 0; pending > 0 || next < _seeds.Count; dist++)
+        {
+            if (pending == 0 && (int)(_seeds[next] >> 32) > dist) dist = (int)(_seeds[next] >> 32);
+            for (; next < _seeds.Count && (int)(_seeds[next] >> 32) == dist; next++)
+            {
+                int c = (int)(uint)_seeds[next];
+                if (d[c] <= dist) continue;
+                d[c] = (ushort)dist;
+                PushRoad(dist & 15, c);
+                pending++;
+            }
+            int b = dist & 15;
+            while (_roadCount[b] > 0)
+            {
+                int c = _roadBuckets[b][--_roadCount[b]];
+                pending--;
+                if (d[c] != dist) continue;
+                // Most of the map nearer the new roads than any old one (the first roads in a land with few): the
+                // whole transform is quicker, and starts from the roads alone.
+                if (++settled > d.Length / 4) return false;
+                int z = c / sx, x = c - z * sx;
+                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
+                {
+                    var (dx, dz) = WalkGraph.Dirs[k];
+                    int nx = x + dx, nz = z + dz;
+                    if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz) continue;
+                    int nc = nz * sx + nx, nd = dist + WalkGraph.DirCost[k];
+                    if (d[nc] <= nd) continue;
+                    d[nc] = (ushort)nd;
+                    PushRoad(nd & 15, nc);
+                    pending++;
+                }
+            }
+        }
+        return true;
+    }
+
+    private bool[] _roadMark = Array.Empty<bool>();
+    private readonly List<int> _marked = new();
+    private readonly List<long> _seeds = new();
+
+    private void PushRoad(int b, int c)
+    {
+        if (_roadCount[b] == _roadBuckets[b].Length) Array.Resize(ref _roadBuckets[b], _roadBuckets[b].Length * 2);
+        _roadBuckets[b][_roadCount[b]++] = c;
     }
 
     /// <summary>Runs the current computation for up to <paramref name="budget"/> settled nodes; returns the work done.</summary>

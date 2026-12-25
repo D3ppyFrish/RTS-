@@ -58,6 +58,11 @@ public sealed class BloodSystem
     // Lookup only, never walked: the order of the list above is what counts. One entry a column (a plain
     // array, not a dictionary: a blood-tracking monster looks up every column in its sight each tick).
     private readonly ColumnSlots _slotOf;
+    // The slots of the fresh stains with a unit's blood (see FreshTrail), as of the oldest fresh tick and Version.
+    private int[] _trail = Array.Empty<int>();
+    private int _trailCount;
+    private long _trailTick = long.MinValue;
+    private int _trailVersion = -1;
 
     public BloodSystem(Simulation sim)
     {
@@ -192,11 +197,26 @@ public sealed class BloodSystem
         int r2 = radius * radius;
         // The best stain passing follow is the same whichever order the stains are looked at (the freshest, then the
         // nearest, then the lowest column), so look at whichever is fewer: the stains, or the columns round (x, z).
-        if (_count < (2 * radius + 1) * (2 * radius + 1))
+        // Most stains are old: the fresh ones with a unit's blood are listed once a tick (and again when a stain
+        // changes), and a tracker looks through that list when it is shorter than its sight's columns.
+        if (_trailTick != since || _trailVersion != Version)
         {
+            _trailCount = 0;
             for (int s = 0; s < _count; s++)
             {
                 if (_fresh[s] < since || _source[s] == 0) continue;
+                if (_trail.Length == _trailCount) Array.Resize(ref _trail, Math.Max(64, _trailCount * 2));
+                _trail[_trailCount++] = s;
+            }
+            _trailTick = since;
+            _trailVersion = Version;
+        }
+        if (_trailCount == 0) return 0;
+        if (_trailCount < (2 * radius + 1) * (2 * radius + 1))
+        {
+            for (int k = 0; k < _trailCount; k++)
+            {
+                int s = _trail[k];
                 int column = _column[s], cx = column / _sizeZ, cz = column % _sizeZ;
                 int dx = cx - x, dz = cz - z, d = dx * dx + dz * dz;
                 if (d > r2) continue;

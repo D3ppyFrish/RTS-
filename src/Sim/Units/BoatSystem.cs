@@ -48,17 +48,9 @@ public sealed partial class BoatSystem
     private readonly bool[] _wet;
     private int _version;
     // Ways over water, by goal: (kind, column). Looked up only, never iterated in a way that matters.
-    private readonly Dictionary<long, Field> _fields = new();
+    private readonly Dictionary<long, Ways> _fields = new();
     private int[] _load = Array.Empty<int>();
     private readonly List<int> _sources = new();
-
-    private sealed class Field
-    {
-        public int[] Dist = Array.Empty<int>();
-        public int Version;
-        public long Built;
-        public long Used;
-    }
 
     public BoatSystem(Simulation sim)
     {
@@ -189,10 +181,10 @@ public sealed partial class BoatSystem
     /// How far every column is from water column (x, z) by water (10 a straight step, 14 a diagonal; -1 for none),
     /// indexed z * SizeX + x, or null if (x, z) is not water. Read it at once: it is shared and may be worked out again.
     /// </summary>
-    public int[]? WaysTo(int x, int z) => SailField(x, z)?.Dist;
+    public Ways? WaysTo(int x, int z) => SailField(x, z);
 
     /// <summary>As <see cref="WaysTo(int, int)"/>, for a deep-draft ship when <paramref name="deep"/> (no river: see <see cref="UnitDef.Deep"/>).</summary>
-    public int[]? WaysTo(int x, int z, bool deep) => SailField(x, z, deep)?.Dist;
+    public Ways? WaysTo(int x, int z, bool deep) => SailField(x, z, deep);
 
     internal void Apply(UnloadCommand c)
     {
@@ -349,7 +341,7 @@ public sealed partial class BoatSystem
             : SailField(u.OrderX[i], u.OrderZ[i], deep);
         int x = u.X[i].FloorToInt(), z = u.Z[i].FloorToInt();
         int c = z * SizeX + x;
-        int d = field == null || !Navigable(x, z) ? -1 : field.Dist[c];
+        int d = field == null || !Navigable(x, z) ? -1 : field[c];
         if (d < 0)
         {
             // No way there by water.
@@ -369,7 +361,7 @@ public sealed partial class BoatSystem
             var (dx, dz) = WalkGraph.Dirs[k];
             int nx = x + dx, nz = z + dz;
             if (!Passes(x, z, nx, nz, deep)) continue;
-            int nd = field!.Dist[nz * SizeX + nx];
+            int nd = field![nz * SizeX + nx];
             if (nd < 0 || nd >= bestD) continue;
             best = k;
             bestD = nd;
@@ -422,7 +414,7 @@ public sealed partial class BoatSystem
 
     // --- Ways over water -------------------------------------------------------------------------------
 
-    private Field? SailField(int x, int z, bool deep = false)
+    private Ways? SailField(int x, int z, bool deep = false)
     {
         if (!Navigable(x, z)) return null;
         long key = DeepKey(deep) | ((long)z * SizeX + x);
@@ -454,7 +446,7 @@ public sealed partial class BoatSystem
     }
 
     // The water within r columns of (x, z), as the sources of a way over the water.
-    private Field? ReachField(int x, int z, int r, bool deep)
+    private Ways? ReachField(int x, int z, int r, bool deep)
     {
         long key = DeepKey(deep) | (2L << 40) | ((long)r << 32) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
@@ -471,7 +463,7 @@ public sealed partial class BoatSystem
             if (dx * dx + dz * dz <= r * r && Navigable(x + dx, z + dz)) _sources.Add((z + dz) * SizeX + x + dx);
     }
 
-    private Field? LandField(int x, int z, bool deep)
+    private Ways? LandField(int x, int z, bool deep)
     {
         long key = DeepKey(deep) | (1L << 40) | ((long)z * SizeX + x);
         if (_fields.TryGetValue(key, out var f) && Fresh(f)) { f.Used = _sim.Tick; return f; }
@@ -508,112 +500,33 @@ public sealed partial class BoatSystem
         }
     }
 
-    private bool Fresh(Field f) => f.Version == _version || _sim.Tick - f.Built < FieldRefresh;
+    private bool Fresh(Ways f) => f.Version == _version || _sim.Tick - f.Built < FieldRefresh;
 
-    private Field Get(long key, bool deep, Action sources)
+    private Ways Get(long key, bool deep, Action sources)
     {
         if (_fields.TryGetValue(key, out var f) && Fresh(f))
         {
             f.Used = _sim.Tick;
             return f;
         }
-        f ??= new Field();
+        f ??= new Ways();
         sources();
         Build(f, deep);
         _fields[key] = f;
         return f;
     }
 
-    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one. Columns are settled in order of
-    // distance from a ring of buckets, one per distance (a step costs less than the ring is long, so a bucket is
-    // empty again before it is reused): the distances are the shortest ones, however ties are settled.
-    private void Build(Field f, bool deep)
+    // Shortest ways by water to the sources: 10 a straight step, 14 a diagonal one, worked out as they are read (see Ways).
+    private void Build(Ways f, bool deep)
     {
         var w = _sim.World;
-        int n = w.SizeX * w.SizeZ;
-        if (f.Dist.Length != n) f.Dist = new int[n];
-        var dist = f.Dist;
-        Array.Fill(dist, -1);
-        Array.Clear(_bucketCount);
-        // Every column's water level (Dry off the water; for a deep-draft ship the river too), as Passes reads it.
-        int sx = w.SizeX, sz = w.SizeZ;
-        if (_level.Length != n) _level = new short[n];
-        if (deep && _river.Length != n)
-        {
-            _river = new bool[n];
-            for (int c = 0; c < n; c++) _river[c] = River(c % sx, c / sx);
-        }
-        // Kept from the last build while no column's water level has changed since (_version counts every change,
-        // see OnBlockChanged), for the same draft.
-        if (_levelVersion != _version || _levelDeep != deep)
-        {
-            for (int zz = 0, c = 0; zz < sz; zz++)
-            for (int xx = 0; xx < sx; xx++, c++)
-                _level[c] = (short)(deep && _river[c] ? -1 : Surface(xx, zz));
-            _levelVersion = _version;
-            _levelDeep = deep;
-        }
-        var level = _level;
-        int pending = 0;
-        foreach (int s in _sources)
-        {
-            if (dist[s] == 0) continue;
-            dist[s] = 0;
-            PushBucket(0, s);
-            pending++;
-        }
-        for (int d = 0; pending > 0; d++)
-        {
-            int b = d & (BucketRing - 1);
-            while (_bucketCount[b] > 0)
-            {
-                int c = _buckets[b][--_bucketCount[b]];
-                pending--;
-                if (dist[c] != d) continue;
-                int x = c % sx, z = c / sx, lv = level[c];
-                for (int k = 0; k < WalkGraph.Dirs.Length; k++)
-                {
-                    var (dx, dz) = WalkGraph.Dirs[k];
-                    int nx = x + dx, nz = z + dz;
-                    // As Passes: both at the same water level, and on a diagonal both columns between too.
-                    if ((uint)nx >= (uint)sx || (uint)nz >= (uint)sz || lv < 0) continue;
-                    int nc = nz * sx + nx;
-                    if (level[nc] != lv || (dx != 0 && dz != 0 && (level[z * sx + nx] != lv || level[nz * sx + x] != lv))) continue;
-                    int nd = d + WalkGraph.DirCost[k];
-                    if (dist[nc] >= 0 && dist[nc] <= nd) continue;
-                    dist[nc] = nd;
-                    PushBucket(nd & (BucketRing - 1), nc);
-                    pending++;
-                }
-            }
-        }
+        f.Begin(this, Levels(deep), _sources, w.SizeX, w.SizeZ);
         f.Version = _version;
         f.Built = f.Used = _sim.Tick;
     }
 
-    // Build's copy of the water levels, and which columns are river (the map's: it never changes).
-    private short[] _level = Array.Empty<short>();
-    private int _levelVersion = -1;
-    private bool _levelDeep;
+    // Which columns are river (the map's: it never changes), for deep-draft ships.
     private bool[] _river = Array.Empty<bool>();
-
-    // The ring of buckets for Build: longer than the dearest step (a diagonal, 14), a power of two.
-    private const int BucketRing = 16;
-    private readonly int[][] _buckets = CreateBuckets();
-    private readonly int[] _bucketCount = new int[BucketRing];
-
-    private static int[][] CreateBuckets()
-    {
-        var b = new int[BucketRing][];
-        for (int i = 0; i < b.Length; i++) b[i] = new int[256];
-        return b;
-    }
-
-    private void PushBucket(int b, int c)
-    {
-        if (_bucketCount[b] == _buckets[b].Length) Array.Resize(ref _buckets[b], _buckets[b].Length * 2);
-        _buckets[b][_bucketCount[b]++] = c;
-    }
 
     // Drops the ways nobody has used for a while (which are dropped does not change any result).
     private void Forget()

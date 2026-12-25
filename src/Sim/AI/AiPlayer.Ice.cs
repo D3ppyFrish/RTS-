@@ -355,6 +355,8 @@ public sealed partial class AiPlayer
         // The nodes a walk is to reach (see untilAny): those marked with the walk's id.
         public int[] Wanted = Array.Empty<int>();
         public int WantedId;
+        // LandSteps' queue by distance, kept between searches.
+        public readonly List<List<int>> Buckets = new();
     }
 
     /// <summary>
@@ -406,6 +408,8 @@ public sealed partial class AiPlayer
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
         int head = 0;
+        bool bounded = around.HasValue;
+        var (ox, oz, r) = around.GetValueOrDefault();
         for (; head < queue.Count; head++)
         {
             int n = queue[head];
@@ -418,14 +422,18 @@ public sealed partial class AiPlayer
             // As g.Step(n, d) for each direction in turn, read from the node's edges at once.
             uint edges = g.Edges(n);
             int slot0 = n & ~(WalkGraph.MaxLevels - 1);
+            // The node's column once (a step's column is one over from it), not two divisions for every step.
+            int nx = 0, nz = 0;
+            if (bounded && edges != 0) { int column = n >> WalkGraph.LevelBits; nz = column / g.SizeX; nx = column - nz * g.SizeX; }
             for (int d = 0; d < 8; d++, edges >>= 3)
             {
                 if ((edges & 4) == 0) continue;
                 int m = slot0 + offsets[d] + (int)(edges & 3);
                 if (into[m] >= 0) continue;
-                if (around is var (ox, oz, r))
+                if (bounded)
                 {
-                    int outside = Math.Max(Math.Abs(g.ColumnX(m) - ox), Math.Abs(g.ColumnZ(m) - oz)) - r;
+                    var (sdx, sdz) = WalkGraph.Dirs[d];
+                    int outside = Math.Max(Math.Abs(nx + sdx - ox), Math.Abs(nz + sdz - oz)) - r;
                     if (outside > 0 && (long)next + outside > within) continue;
                 }
                 into[m] = next;
@@ -468,12 +476,19 @@ public sealed partial class AiPlayer
         var steps = map.Steps;
         // How far the goal's square at least is (a step moves at most one column): never more than the true count,
         // and one step changes it by at most one, so the first end taken from the queue has its fewest steps.
-        int Left(int n) => Math.Max(0, Math.Max(Math.Abs(g.ColumnX(n) - gx), Math.Abs(g.ColumnZ(n) - gz)) - 2);
-        int f0 = Left(start);
-        var buckets = new List<List<int>>(); // by steps plus what is left, from f0; the last in first, the deepest
+        int sizeX = g.SizeX;
+        static int Left(int x, int z, int gx, int gz) => Math.Max(0, Math.Max(Math.Abs(x - gx), Math.Abs(z - gz)) - 2);
+        int startColumn = start >> WalkGraph.LevelBits;
+        int f0 = Left(startColumn % sizeX, startColumn / sizeX, gx, gz);
+        // By steps plus what is left, from f0; the last in first, the deepest. The lists are kept from the last search
+        // (emptied first), not made anew each time.
+        var buckets = map.Buckets;
+        foreach (var list in buckets) list.Clear();
+        int used = 0;
         void Push(int n, int f)
         {
             while (buckets.Count <= f - f0) buckets.Add(new List<int>());
+            used = Math.Max(used, f - f0 + 1);
             buckets[f - f0].Add(n);
         }
         steps[start] = 0;
@@ -481,7 +496,7 @@ public sealed partial class AiPlayer
         Push(start, f0);
         Span<int> offsets = stackalloc int[8];
         for (int d = 0; d < 8; d++) offsets[d] = g.StepOffset(d);
-        for (int b = 0; b < buckets.Count; b++)
+        for (int b = 0; b < used; b++)
         {
             var bucket = buckets[b];
             while (bucket.Count > 0)
@@ -489,7 +504,8 @@ public sealed partial class AiPlayer
                 int n = bucket[^1];
                 bucket.RemoveAt(bucket.Count - 1);
                 int at = steps[n];
-                if (at + Left(n) != b + f0) continue; // taken already by a shorter way
+                int column = n >> WalkGraph.LevelBits, nz = column / sizeX, nx = column - nz * sizeX;
+                if (at + Left(nx, nz, gx, gz) != b + f0) continue; // taken already by a shorter way
                 if (map.Wanted[n] == map.WantedId) return at;
                 uint edges = g.Edges(n);
                 int slot0 = n & ~(WalkGraph.MaxLevels - 1);
@@ -500,7 +516,8 @@ public sealed partial class AiPlayer
                     if (steps[m] >= 0 && steps[m] <= at + 1) continue;
                     if (steps[m] < 0) seen.Add(m);
                     steps[m] = at + 1;
-                    Push(m, at + 1 + Left(m));
+                    var (sdx, sdz) = WalkGraph.Dirs[d];
+                    Push(m, at + 1 + Left(nx + sdx, nz + sdz, gx, gz));
                 }
             }
         }

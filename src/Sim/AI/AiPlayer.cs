@@ -257,6 +257,7 @@ public sealed partial class AiPlayer
         if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
         for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p) || sim.Allies.Allied(Player, p);
         SeeRaiders(sim); // monsters out raiding its storehouses (AiPlayer.Raided.cs)
+        PickBoon(sim, issue); // Survival's boons (AiPlayer.Boons.cs)
         if ((sim.Tick + Player * 5) % ArmyTicks == 0)
         {
             AnswerTruces(sim, issue);
