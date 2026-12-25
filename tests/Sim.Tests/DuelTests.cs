@@ -197,6 +197,37 @@ public class DuelTests
     }
 
     [Fact]
+    public void AColossusBesideADuelLetsItsRingBe()
+    {
+        // The Marshal against a master ninja by the clan's shadow oni, with and without our iron colossus sweeping beside
+        // them: its moves pass the two duelists by, so the duel goes the same way, ending on the same tick.
+        (long End, int Winner) Duel(bool colossus)
+        {
+            var sim = TestWorlds.Sim(TestWorlds.Flat(96, 16, 96, Ground));
+            sim.Fog = false;
+            sim.DayNight = false;
+            sim.SetFaction(Me, "settlers");
+            sim.SetFaction(Rival, "kage");
+            int a = sim.SpawnUnit(Me, "marshal", 40, 40, Stand);
+            sim.SpawnUnit(Rival, "master_ninja", 46, 40, Stand);
+            sim.SpawnUnit(Rival, "shadow_oni", 50, 46, Stand); // theirs, a little way off
+            if (colossus) sim.SpawnUnit(Me, "iron_colossus", 38, 43, Stand);
+            for (int k = 0; k < 6; k++) // the fight round them
+            {
+                sim.SpawnUnit(Me, "spearman", 36 + k, 34, Stand);
+                sim.SpawnUnit(Rival, "spearman", 48 + k, 34, Stand);
+            }
+            Bold(sim, Me, a, HeroBoldness.Bold);
+            RunUntil(sim, () => sim.Combat.Duels.Count > 0, 3 * Tps);
+            Assert.Single(sim.Combat.Duels);
+            RunUntil(sim, () => sim.Combat.Duels.Count == 0, 45 * Tps);
+            var end = Assert.Single(sim.Combat.DuelEnds);
+            return (end.Tick, end.Winner);
+        }
+        Assert.Equal(Duel(false), Duel(true));
+    }
+
+    [Fact]
     public void DuelsPlayTheSameEveryTime()
     {
         ulong Run()

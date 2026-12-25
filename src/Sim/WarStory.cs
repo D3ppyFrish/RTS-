@@ -68,6 +68,8 @@ public sealed class WarStory
     public const int TownReach = 30;
     /// <summary>The least strength a side must have had for its fall to half to be a broken army.</summary>
     public const int MinBroken = 200;
+    /// <summary>The fewest fallen for a battle to be the one that decided the war.</summary>
+    public const int MinTurnFallen = 20;
 
     /// <summary>The war's name, such as <c>The Twelve-Minute War</c>.</summary>
     public string Name { get; private init; } = "";
@@ -114,6 +116,14 @@ public sealed class WarStory
     }
 
     /// <summary>The same with a capital letter.</summary>
+    /// <summary>A side as a whole: <c>the Settlers</c>, or in a team match <c>the Settlers and their allies</c>.</summary>
+    public static string Side(Simulation sim, int p)
+    {
+        foreach (int q in sim.Match.Players)
+            if (sim.Allies.Allied(p, q)) return The(sim, p) + " and their allies";
+        return The(sim, p);
+    }
+
     public static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
     /// <summary>Tells the story of the match as it stands (meant for when it is over).</summary>
@@ -166,8 +176,9 @@ public sealed class WarStory
             }
             if (sides.Count >= 2 && best >= 0 && secondP >= 0 && best != leader && bestS * 100 >= Math.Max(1, second) * LeadPercent && k > 0)
             {
-                // The first leader is just who started strongest; a change is a turning point.
-                if (leader >= 0)
+                // The first leader is just who started strongest; a change is a turning point. In a team match a lead
+                // passing between allies is not: they are on the same side.
+                if (leader >= 0 && !sim.Allies.Allied(best, leader))
                 {
                     var near = Near(battles, ticks[k - 1], ticks[k], best);
                     string why = near is { } nb ? $" after {nb.Name}" : "";
@@ -462,7 +473,14 @@ public sealed class WarStory
             if (d > swing) (swing, swingAt) = (d, k);
             if (k >= early && Margin(k) < 0) behindUntil = k;
         }
-        WarBattle? turn = swingAt > 0 ? Near(battles, ticks[swingAt - 1], ticks[swingAt], -1) : null;
+        // The battle that swung it: the biggest one the winner's side won as the margin grew most, if it was a real fight.
+        // A swing with no such battle (the winner's army simply grew) is told some other way.
+        WarBattle? turn = null;
+        if (swingAt > 0)
+            foreach (var b in battles)
+                if (b.End > ticks[swingAt - 1] - MatchStats.SampleTicks && b.End <= ticks[swingAt] && b.Fallen >= MinTurnFallen
+                    && b.Winner >= 0 && (b.Winner == winner || sim.Allies.Allied(winner, b.Winner)) && (turn == null || b.Fallen > turn.Value.Fallen))
+                    turn = b;
         if (behindUntil >= 0 && behindUntil + 1 < ticks.Count)
         {
             long back = ticks[behindUntil + 1];
@@ -473,7 +491,7 @@ public sealed class WarStory
         if (turn is { } t)
         {
             int lost = t.Fallen;
-            return ($"{Cap(t.Name)} at {Clock(t.End)} decided it: {lost} fell there, and {The(sim, rival)} never matched {The(sim, winner)} again." + tail, t.End);
+            return ($"{Cap(t.Name)} at {Clock(t.End)} decided it: {lost} fell there, and {Side(sim, rival)} never matched {Side(sim, winner)} again." + tail, t.End);
         }
         int ahead = 0;
         for (int k = 0; k < ticks.Count; k++)
