@@ -82,6 +82,12 @@ public partial class UnitRenderer : Node3D
     private const int FloatsPerInstance = 20;
 
     /// <summary>Each player's colour; the last is the wild monsters' (<see cref="Simulation.WildPlayer"/>).</summary>
+    /// <summary>
+    /// Set by the match's finale (<see cref="MatchFinale"/>): the sides whose units cheer while they are not fighting.
+    /// Null for none. The look only.
+    /// </summary>
+    public Func<int, bool>? Cheering { get; set; }
+
     public static readonly Color[] TeamColors =
     {
         new(0.2f, 0.45f, 0.95f), new(0.9f, 0.2f, 0.15f), new(0.25f, 0.75f, 0.3f), new(0.95f, 0.8f, 0.2f),
@@ -889,6 +895,14 @@ void fragment() {
                 yaw += Mathf.Sin(_time * 22f + id) * 0.12f;
             }
 
+            // The match won (see MatchFinale): the winners not in a fight cheer, arms up and down and now and then a jump.
+            float cheer = 0f;
+            if (Cheering != null && fight < 0.2f && !asleep && !defs[u.Def[i]].Machine && !defs[u.Def[i]].IsBoat && Cheering(u.Owner[i]))
+            {
+                float beat = _time * 3.1f + (id & 31) * 0.7f;
+                cheer = 0.55f + 0.45f * Mathf.Sin(beat);
+                y += 0.22f * Mathf.Max(0f, Mathf.Sin(beat * 0.5f + 1f)) * (((id >> 1) & 1) == 0 ? 1f : 0.45f);
+            }
             if (u.CarryAmount[i] > 0) Write(_loads, c, s, x * bs, y * bs, z * bs, LoadColor(u.Carry[i]));
             var at = new Vector3(x * bs, y * bs, z * bs);
             string model = _modelByOwnerDef[LookOwner(i) & 7][LookDef(i)];
@@ -990,7 +1004,7 @@ void fragment() {
                 if (_flinches.TryGetValue(id, out var knock))
                     (mo.Flinch, mo.FlinchX, mo.FlinchZ) = (knock.F, knock.X * c - knock.Z * s, knock.X * s + knock.Z * c);
                 else mo.Flinch = 0f;
-                mo.Flourish = _flourishes.GetValueOrDefault(id);
+                mo.Flourish = Math.Max(_flourishes.GetValueOrDefault(id), cheer);
                 if (_detail.Add(model, at, d2, yaw, team, in mo, _time, id))
                 {
                     // A stroke of an axe at a tree bites into the trunk where its head comes down.

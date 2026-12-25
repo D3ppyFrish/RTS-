@@ -43,8 +43,14 @@ public sealed class GameClock
     public bool Paused => _session?.Paused ?? _paused;
     public double Speed => Speeds[SpeedIndex];
 
+    /// <summary>
+    /// A share of the speed the clock runs at on top of it (1 for none): the match's finale (<see cref="MatchFinale"/>)
+    /// plays the last moments in slow motion. Not in a networked match, whose clock is everyone's.
+    /// </summary>
+    public double SlowMotion { get; set; } = 1;
+
     /// <summary>Game time that passes in <paramref name="realSeconds"/> of real time.</summary>
-    public double Scale(double realSeconds) => _session == null && _paused ? 0 : realSeconds * Speed;
+    public double Scale(double realSeconds) => _session == null && _paused ? 0 : realSeconds * Speed * (_session == null ? SlowMotion : 1);
 
     public void TogglePause()
     {

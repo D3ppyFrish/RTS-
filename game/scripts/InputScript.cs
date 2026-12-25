@@ -190,6 +190,9 @@ public sealed class InputScript
             case "wait":
                 _waitFrames = Int(parts, 1, 1);
                 return false;
+            case "skipfinale":
+                main.SkipFinale();
+                return true;
             case "ticks":
                 _waitUntilTick = (main.Sim?.Tick ?? 0) + Int(parts, 1, 1);
                 _tickTimeout = 600;

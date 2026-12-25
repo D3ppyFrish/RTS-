@@ -34,7 +34,8 @@ public partial class MatchEndPanel : CanvasLayer
     /// <param name="me">The player at the keyboard, marked "(you)" in the statistics.</param>
     /// <param name="achievements">The achievements the match earned (issue #407), each with the day it was first earned, or "New!".</param>
     public void Init(string title, Color color, string summary, string details, string? replayPath, string noReplay,
-        Rts.Sim.Simulation? sim = null, int me = -1, IReadOnlyList<(Rts.Sim.Content.AchievementDef Def, string When)>? achievements = null)
+        Rts.Sim.Simulation? sim = null, int me = -1, IReadOnlyList<(Rts.Sim.Content.AchievementDef Def, string When)>? achievements = null,
+        Rts.Sim.WarStory? story = null)
     {
         Layer = 5;
         var backdrop = new ColorRect { Color = new Color(0, 0, 0, 0.45f) };
@@ -44,14 +45,14 @@ public partial class MatchEndPanel : CanvasLayer
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
 
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(sim != null ? 780 : 560, 0) };
+        var panel = new PanelContainer { CustomMinimumSize = new Vector2(story != null ? 1100 : sim != null ? 780 : 560, 0) };
         panel.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Current.Fill, color.Darkened(0.2f), alpha: 0.96f, margin: 26));
         center.AddChild(panel);
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 12);
         panel.AddChild(column);
 
-        var heading = Hud.MakeLabel(title, 60);
+        var heading = Hud.MakeLabel(title, story != null ? 52 : 60);
         heading.Name = "end_title";
         heading.HorizontalAlignment = HorizontalAlignment.Center;
         heading.ThemeTypeVariation = UiStyle.Heading;
@@ -65,8 +66,41 @@ public partial class MatchEndPanel : CanvasLayer
         if (sim != null && sim.Match.Players.Count > 0)
         {
             var stats = new MatchStatsView();
-            column.AddChild(stats);
-            stats.Init(sim, me);
+            if (story != null)
+            {
+                // Two pages: the story of the war first, the numbers a click away.
+                var tabs = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                tabs.AddThemeConstantOverride("separation", 8);
+                column.AddChild(tabs);
+                var view = new WarStoryView();
+                var storyTab = MakeButton("end_tab_story", "The war", () => { }, Hud.AccentColour);
+                var statsTab = MakeButton("end_tab_stats", "Statistics", () => { }, Hud.PlainColour);
+                foreach (var t in new[] { storyTab, statsTab })
+                {
+                    t.CustomMinimumSize = new Vector2(140, 32);
+                    t.AddThemeFontSizeOverride("font_size", 15);
+                    tabs.AddChild(t);
+                }
+                void Page(bool war)
+                {
+                    view.Visible = war;
+                    stats.Visible = !war;
+                    Hud.Frame(storyTab, war ? Hud.AccentColour : Hud.PlainColour);
+                    Hud.Frame(statsTab, war ? Hud.PlainColour : Hud.AccentColour);
+                }
+                storyTab.Pressed += () => Page(true);
+                statsTab.Pressed += () => Page(false);
+                column.AddChild(view);
+                view.Init(sim, story, me);
+                column.AddChild(stats);
+                stats.Init(sim, me);
+                Page(true);
+            }
+            else
+            {
+                column.AddChild(stats);
+                stats.Init(sim, me);
+            }
         }
 
         if (achievements is { Count: > 0 })
