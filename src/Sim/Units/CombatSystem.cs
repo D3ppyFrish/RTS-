@@ -652,6 +652,7 @@ public sealed partial class CombatSystem
         if (t >= 0 && BlindedFrom(i, t)) t = -1; // nor sees far in the dark (CombatSystem.Darkness.cs)
         if (t < 0) return false;
         u.Target[i] = u.Id[t];
+        if (u.Target[i] != u.Spurned[i]) u.Spurned[i] = 0; // on to another enemy: the one it let be may be picked again later
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
         return true;

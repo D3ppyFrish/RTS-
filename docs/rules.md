@@ -530,7 +530,8 @@ All the numbers are first guesses for playtesting.
   (`RangedSearchHeight`): a cave crawler in the deep caves far under an army's feet is no one's to chase. An enemy a
   unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
   (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
-  no longer turns back and forth between such a foe and where it was going. An attack order on it still stands.
+  no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
+  the spurned one, which can be picked again later. An attack order on it still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an

@@ -778,4 +778,23 @@ public class CombatTests
         for (int t = 0; t < CombatSystem.DeathTicks; t++) sim.Step();
         Assert.Empty(sim.Combat.Deaths);
     }
+
+    /// <summary>
+    /// A unit lets be the foe it last gave up on (UnitStore.Spurned) and goes for another, and once it has taken on
+    /// that other it forgets the spurned one: with the other gone it goes back for it.
+    /// </summary>
+    [Fact]
+    public void A_spurned_foe_is_let_be_until_the_unit_takes_on_another()
+    {
+        var sim = Flat();
+        int me = sim.SpawnUnit(0, "spearman", 20, 20);
+        int near = sim.SpawnUnit(1, "worker", 23, 20);
+        int far = sim.SpawnUnit(1, "worker", 26, 20);
+        sim.Units.Spurned[Index(sim, me)] = near;
+        RunUntil(sim, () => sim.Units.Target[Index(sim, me)] != 0, 2 * Tps, "it picks a foe");
+        Assert.Equal(far, sim.Units.Target[Index(sim, me)]);
+        Assert.Equal(0, sim.Units.Spurned[Index(sim, me)]);
+        RunUntil(sim, () => !sim.Units.Exists(far), 60 * Tps, "it cuts down the far one");
+        RunUntil(sim, () => sim.Units.Target[Index(sim, me)] == near || !sim.Units.Exists(near), 10 * Tps, "it goes back for the near one");
+    }
 }

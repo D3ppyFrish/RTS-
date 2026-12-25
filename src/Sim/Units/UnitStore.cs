@@ -369,7 +369,8 @@ public sealed class UnitStore
     /// <summary>
     /// The enemy (id) it last gave up chasing, out of its reach or its leash (a werewolf up a cliff, a crawler in the
     /// caves far below): it does not pick that one again on its own, only answers it if it hits it, so it
-    /// no longer turns back and forth between that enemy and where it was going. 0 for none.
+    /// no longer turns back and forth between that enemy and where it was going. Cleared once it takes on another
+    /// enemy, so the one it let be can be picked again later. 0 for none.
     /// </summary>
     public int[] Spurned = Array.Empty<int>();
     /// <summary>
