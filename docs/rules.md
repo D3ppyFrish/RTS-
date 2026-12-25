@@ -526,6 +526,12 @@ All the numbers are first guesses for playtesting.
   but not one that only changes how it fights or what it is (stance, shield wall, a charge or forced march, a
   spell of its own, evolving, automation). Ships take plain orders only. Queues are kept by unit id, in order,
   and are part of the state hash.
+- **What a unit goes after on its own**: a melee unit only enemies within 3 levels of it, a ranged one only within 12
+  (`RangedSearchHeight`): a cave crawler in the deep caves far under an army's feet is no one's to chase. An enemy a
+  unit chased and let go (it got out of the leash, or out of reach, say up a cliff) is that unit's spurned foe
+  (`UnitStore.Spurned`): it does not pick that one again on its own, only answers it if it is hit by it, so an army
+  no longer turns back and forth between such a foe and where it was going. Once it takes on another enemy it forgets
+  the spurned one, which can be picked again later. An attack order on it still stands.
 - **Orders**: an attack order (`AttackCommand`, `AttackBuildingCommand`) sends units after their
   target wherever it goes; an attack-move (`AttackMoveCommand`) walks somewhere and fights what it meets
   on the way, then carries on; a plain move walks past enemies. A patrol (`PatrolCommand`) is an
@@ -5836,6 +5842,41 @@ the matches are Hard against Classic with fog of war; Hard plays the Settlers th
 it plays them balanced they are won in 23 to 34 minutes (20 to 27 before).
 All the numbers are first guesses for playtesting.
 
+## Colossi
+
+`src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
+(`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
+battle. So far the Settlers, the Orcs and the Gravebound have theirs; the other factions' come next. All numbers are
+first guesses for playtesting.
+
+| Colossus | Faction | Tech | Trained at | Fights | Weak to |
+| --- | --- | --- | --- | --- | --- |
+| Iron colossus | Settlers | The iron colossus (Smelting, Veterans' school) | Siege workshop | A great sweep round it (then stands open), a hammer fall on its foe, a furnace blast at the back line once wounded; soldiers near it hold their nerve | Sappers (+150%), siege engines (+50%) |
+| War mammoth | Orcs | War mammoths (Beast pens, Blood rage) | Barracks | Gores after a run, tramples round it (then stands blowing), tosses its foe, its tower's archers volley at the back line; frightens what it strikes | Spears (+80%) |
+| Bone colossus | Gravebound | The bone colossus (Soul-mending, The reaping) | Barracks | Reaps round it (then stands spent), the dead's hands grasp the back line and hold it; every death near it gives it back 3% of its life | Crushing blows (+60%); no healer mends it |
+
+- **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
+  minute to make.
+- **A boss's moves**: it fights with the telegraphed moves of the wild bosses (see Boss fights): a ring on the ground
+  before each lands, so the enemy can step out of it, and after its big move it stands cracked open for a moment, taking
+  more and open to a hero's crushing finisher. It is a boss to the powers too.
+- **Unshaken**: it never breaks and runs, is never frightened or put to sleep. The Dwarves' staggering blows still cost
+  it the move it was winding up.
+- **Its coming**: every player is told when one comes into the world, and the enemy within a few columns of its first
+  step are knocked off their feet.
+- **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
+  seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
+  clear; the bone colossus breaks apart and its bones get up as five skeletons. Every player is told it fell.
+- **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
+  the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
+  open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
+  most. The general's armies do the same.
+- **Computer players** research their faction's colossus tech late and train the colossus once they have an army of 10
+  soldiers, then send it with their waves.
+- **Look**: hand-sculpted low-poly models (`scripts/restyle/colossi.py`), dust thrown out by its first step, a shadow
+  lengthening along where it will fall, a slow topple and dust bursting up along its length when it lands
+  (`CombatRenderer.Colossi.cs`, `UnitRenderer.Topple`).
+
 ## Faction powers
 
 `src/Sim/Units/PowerSystem.cs`: each faction has one spectacular late-game move of its own (`"power"` in
@@ -6325,10 +6366,12 @@ played with Survival, and is not offered for network matches.
   bounty-riders; Soul-mending given, the only mending out there), *The Sealed Deep* (down into the deep caves to the
   nearest sealed vault, its sentinels beaten and it searched while crawlers and spiders come up at the barrow left
   behind; then the barrow held 3½ minutes against crawlers and a cave wyrm), *Red Moon over the Free Towns* (a blood
-  moon announced 45 seconds in; a city-state's town taken, then two held at once, werewolves and the queen's hired
-  marauders coming at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
+  moon announced 45 seconds in; a city-state's town taken with werewolves coming at the barrow, then two held at once,
+  then the queen's hired marauders broken as they come at the barrow) and *The Hollow Crown* (the Necropolis raised in the deep caves, the Black Crown and its
   goods given, against Ysolde Brightspear as a Hard computer rival; then kept standing five minutes, the match won by
   ascendancy, or her town brought down; a great starfall announced 7 minutes in). Each opens with a goal of its own.
+- A mission whose hero must come home alive (`"keepHero"`) and that is not about the warlord has no warlord's camp on
+  its map (`MonsterSystem.HerosJourney`): a small warband marching blind to a chapel or a vault cannot beat his camp.
 - Missions won are kept per computer (`user://campaign.cfg`); each campaign's first is always open, each other once the
   one before it in its campaign is won. Missions earn no achievements.
 - All numbers are first guesses for playtesting.
@@ -6361,10 +6404,53 @@ at once as they say (seed 1234 unless given, the computer only with `--ai`, fog 
 `--fog`, dominion only with `--dominion`, starting automated only with `--automation`), as the tests run it.
 
 The Surrender button under the top bar asks first, then gives up the match. When the match is over for
-you (you won, lost your last town hall or surrendered), the clock stops and `MatchEndPanel` shows
-Victory, Defeat or Draw, how it came about, the match time and the seed, and the match's statistics (below). Look
-around hides it (the button under the top bar, now Results, brings it back), New match goes back to the start screen
-and Quit leaves.
+you (you won, lost your last town hall or surrendered), the finale plays (below), then the clock stops and
+`MatchEndPanel` shows Victory, Defeat or Draw, how it came about, the match time and the seed, the story of the war
+and, on its Statistics tab, the match's statistics (below). Look around hides it (the button under the top bar, now
+Results, brings it back), New match goes back to the start screen and Quit leaves.
+
+### The finale and the story of the war
+
+The end of a match is played out (`game/scripts/MatchFinale.cs`, about nine seconds, skipped by any key or click): the
+screen closes to cinema bars, the camera swoops down to where the war ended and circles it while the match runs on at
+a quarter speed, the result comes up in large letters with what happened under it, then the camera rises over the
+winners' soldiers near there, who cheer (arms up and down, a jump now and then; `UnitRenderer.Cheering`, the look
+only) while the war's name is shown. Where it ended (`WarStory.Finale`): the last town hall to fall if one fell in the
+last 20 seconds (the Survival town the horde took), else the winner's town hall for a win by dominion or ascendancy,
+else the town hall of the side that gave up, else the biggest fight of the last minute. The match was decided and its
+replay saved before the finale starts, and the extra slow-motion ticks are never saved, so a replay ends where the
+match did. In a networked match the clock is everyone's, so the finale plays without slow motion; scripted runs
+(`--input`) skip it unless `--finale=on`, and `--finale=off` turns it off.
+
+The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), told by `src/Sim/WarStory.cs`
+(`WarStory.Tell`, `WarStoryTests`), which only reads the match:
+
+- **Its name**: how long it lasted in words (*The Twelve-Minute War*), *The Great War* once 400 have fallen in its
+  battles, *The Long War* past 90 minutes, *The Last Stand of the Settlers* in Survival, and *That No One Won* added
+  for a draw.
+- **Strength through the war**: a graph of each side's strength at every 30-second sample. Strength
+  (`StatSample.Strength`, `StatKind.Strength`) is what the side's soldiers alive cost in goods, all goods together (a
+  soldier that cost nothing, such as a tamed monster, half its hit points), and a third of what its finished buildings
+  cost. The chapters are marked on it with numbers, and the moment that decided the war with a band of gold.
+- **How it went**: at most 7 chapters in the order they happened, weighted last town hall falls first, then other town
+  halls falling and sides giving up (in a war of three or more), then the lead changing hands (a new strongest side at
+  least 15% stronger than the next) and armies broken (a side of at least 200 strength losing half of it between two
+  samples), each with the battle that did it if one ended then, and last the three biggest battles. Battles are each
+  side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
+  within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
+  fallen) or by where it lies on the map (*the battle in the north-west*, *in the heart of the land*); its winner is
+  the side whose report says it won, or the winner of the war if it was still being fought when the war ended.
+- **Heroes and veterans**: four units, heroes first and then by valour over the war, from the standouts of every battle
+  report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
+  lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
+- **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
+  came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
+  (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
+  else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
+  of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
+  match the winner's strength is their whole team's.
+
+**Statistics** shows the tables and graphs below.
 
 ### Tutorial
 

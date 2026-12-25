@@ -37,6 +37,7 @@ namespace Rts.Game;
 ///   --cam-yaw=DEG --cam-pitch=DEG --cam-distance=M   starting camera view
 ///   --lighting=LEVEL     how much the lighting does for this run: low, medium, high (the default) or ultra (see
 ///                        LightingQuality); all but low only show with the Forward+ renderer
+///   --grade=off          the picture as the renderer leaves it: no colour grade, no vignette (WorldLighting.Grade.cs)
 ///   --debug-draw=MODE    draw one of the renderer's own debug views instead of the picture (Viewport.DebugDrawEnum:
 ///                        Sdfgi, SdfgiProbes, Ssao, Ssil, DirectionalShadowAtlas, ...), to see what the lighting is doing
 ///   --benchmark[=SECONDS] dig 100 blocks per second while slowly orbiting, log frame times and quit
@@ -251,6 +252,7 @@ public partial class Main : Node3D
     private WorldLighting _lighting = null!;
     private Ambience _ambience = null!;
     private Atmosphere _atmosphere = null!;
+    private OuterSea _outerSea = null!;
     private UnitRenderer _unitRenderer = null!;
     /// <summary>Where units stand under the trees, for see-through canopies; null with --canopy=off.</summary>
     private CanopyMask? _canopy;
@@ -341,6 +343,7 @@ public partial class Main : Node3D
         if (_args.ContainsKey("hints")) GameSettings.ForceHints();
         if (_args.TryGetValue("lighting", out var lightingArg) && Enum.TryParse<LightingQuality>(lightingArg, ignoreCase: true, out var lightingQuality))
             GameSettings.ForceLighting(lightingQuality);
+        if (_args.TryGetValue("grade", out var gradeArg)) WorldLighting.GradeWanted = gradeArg != "off";
         if (_args.TryGetValue("debug-draw", out var debugDraw) && Enum.TryParse<Viewport.DebugDrawEnum>(debugDraw, ignoreCase: true, out var debugMode))
             GetViewport().DebugDraw = debugMode;
         // The player's hotkeys, kept the same way, and the node that turns each key pressed into its action's.
@@ -782,6 +785,10 @@ public partial class Main : Node3D
         _atmosphere = new Atmosphere();
         _match.AddChild(_atmosphere);
         _atmosphere.Init(_sim, _rig, _lighting, _terrain);
+        // The sea beyond the map's edge, out to the horizon (the look only).
+        _outerSea = new OuterSea();
+        _match.AddChild(_outerSea);
+        _outerSea.Init(_sim.World, _terrain);
         // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
         if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
         _sounds = new Sound.Sounds();
@@ -1155,7 +1162,9 @@ public partial class Main : Node3D
     {
         _ended = true;
         _accumulator = 0;
-        _clock.Pause();
+        // With the finale (MatchFinale) the match plays on a few seconds in slow motion; the clock stops after it.
+        bool finale = FinaleWanted();
+        if (!finale) _clock.Pause();
         // The fog of war lifts.
         _fog.Reveal();
         _terrain.SetFog(null, default);
@@ -1295,7 +1304,8 @@ public partial class Main : Node3D
 
         _endPanel = new MatchEndPanel { Name = "MatchEnd" };
         _match!.AddChild(_endPanel);
-        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements);
+        var war = Rts.Sim.WarStory.Tell(_sim);
+        _endPanel.Init(title, color, summary, $"Match time {time}   ·   Seed {_sim.Seed}", _replayPath, _noReplay, _sim, me, achievements, war);
         // Back from a conquest battle to its map, not a new match.
         if (ConquestPanel.ReopenOnMenu && _endPanel.FindChild("end_new", true, false) is Button toMap) toMap.Text = "To the conquest map";
         _endPanel.NewMatchPressed += NewMatch;
@@ -1309,8 +1319,50 @@ public partial class Main : Node3D
         };
         _endPanel.Closed += () => ShowEndPanel(false);
         _hud.MatchOver = true;
-        ShowEndPanel(true);
+        if (finale) PlayFinale(war, title, color);
+        else ShowEndPanel(true);
     }
+
+    private MatchFinale? _finale;
+
+    /// <summary>
+    /// The finale plays unless <c>--finale=off</c>; in scripted input runs (<c>--input</c>) only with <c>--finale=on</c>, so
+    /// their end of match panel comes up at once as before.
+    /// </summary>
+    private bool FinaleWanted() =>
+        _args.TryGetValue("finale", out var f) ? f is not ("off" or "0" or "false") : !_args.ContainsKey("input");
+
+    /// <summary>
+    /// The camera sweeps to where the war ended while the winners cheer (see <see cref="MatchFinale"/>), then the end of
+    /// match panel tells the story of the war. The HUD and the controls are off meanwhile.
+    /// </summary>
+    private void PlayFinale(Rts.Sim.WarStory story, string title, Color color)
+    {
+        _actionCam.TurnOff("the match is over");
+        _endPanel!.Visible = false;
+        _hud.Visible = false;
+        _control.SetProcessUnhandledInput(false);
+        int winner = story.Winner;
+        Func<int, bool>? cheer = winner >= 0 ? p => _sim.Match.Won(p) : null;
+        _unitRenderer.Cheering = cheer;
+        _finale = new MatchFinale { Name = "Finale" };
+        _match!.AddChild(_finale);
+        _finale.Init(_sim, _rig, _clock, story, title, color, cheer, slow: _session == null);
+        _finale.Finished += () =>
+        {
+            _clock.Pause();
+            _accumulator = 0;
+            _finale?.QueueFree();
+            _finale = null;
+            ShowEndPanel(true);
+        };
+    }
+
+    /// <summary>Skips the finale if it is playing (scripted input's <c>skipfinale</c>).</summary>
+    public void SkipFinale() => _finale?.Finish();
+
+    /// <summary>How long the finale has played, or -1 when none is playing (scripted <c>untilfinale</c>).</summary>
+    public double FinaleTime => _finale != null && !_finale.Done ? _finale.Time : -1;
 
     /// <summary>
     /// The achievements the match earned for the player at the keyboard (issue #407; see <see cref="Achievements"/>),
@@ -1359,6 +1411,7 @@ public partial class Main : Node3D
         _computer.Clear();
         _spawned.Clear();
         _endPanel = null;
+        _finale = null;
         _testPanel = null;
         _tutorial = null;
         _mission = null;
@@ -1728,9 +1781,9 @@ public partial class Main : Node3D
         var lairs = _sim.Monsters.Lairs.GroupBy(l => l.Monster.Id).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}");
         return $"tick={_sim.Tick} hash={_sim.StateHash():X16} computers={_computer.Count} paused={(_clock.Paused ? 1 : 0)} screen={screen} player={PlayerControl.LocalPlayer} result={Result()} " +
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
-               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
+               $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} {(_finale != null ? _finale.Describe() : "finale=none")} " +
                $"truce={TruceState()} deal={DealState()} {_hud.AlliesState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_outerSea.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

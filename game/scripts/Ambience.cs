@@ -160,7 +160,9 @@ public partial class Ambience : Node3D
         _terrain.SetWeather(look.Wind, _wet, _mud);
         _terrain.SetNight(_lighting.Light.Lanterns);
         _terrain.SetGlowGain(_lighting.GlowGain);
-        _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy);
+        _terrain.SetSky(light.SkyTop, light.SkyHorizon, light.Ambient, light.AmbientEnergy,
+            light.Sun, Mathf.Clamp(light.SunEnergy, 0f, 1f) * (1f - dark));
+        _terrain.SetMirror(_lighting.WaterMirrorSteps);
 
         var wind = new Vector3(WindTo.X, 0, WindTo.Y);
         foreach (var m in new[] { _smokeMat, _rainMat, _flameMat })
@@ -170,7 +172,9 @@ public partial class Ambience : Node3D
         }
         _flameMat.SetShaderParameter("glow", 1.1f + 0.9f * dark);
         float bright = Mathf.Clamp(light.SunEnergy * 0.5f + light.AmbientEnergy * 0.6f, 0.15f, 1.2f);
-        _smokeMat.SetShaderParameter("tint", new Color(0.78f, 0.78f, 0.8f) * bright);
+        // Smoke is drawn unlit: by night it takes the colour of the moonlit air, and is no brighter than the roofs it rises from.
+        var smoke = new Color(0.78f, 0.78f, 0.8f) * bright;
+        _smokeMat.SetShaderParameter("tint", smoke.Lerp(light.Ambient * (0.62f * bright), light.Lanterns));
         _rainMat.SetShaderParameter("amount", look.Rain);
         _rainMat.SetShaderParameter("tint", new Color(0.7f, 0.78f, 0.9f) * Mathf.Clamp(bright + 0.25f, 0.35f, 1.1f));
         _rain.Visible = look.Rain > 0.01f;

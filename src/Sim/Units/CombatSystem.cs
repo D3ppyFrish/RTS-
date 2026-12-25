@@ -88,6 +88,11 @@ public sealed partial class CombatSystem
     public const int MeleeHeight = 1;
     /// <summary>Most levels between a melee unit and an enemy it goes after on its own.</summary>
     public const int MeleeSearchHeight = 3;
+    /// <summary>
+    /// Most levels between a ranged unit and an enemy it goes after (or keeps after) on its own: a monster in the deep
+    /// caves far under its feet, through the rock, is nobody's to chase. An order to attack it still stands.
+    /// </summary>
+    public const int RangedSearchHeight = 12;
     /// <summary>A target a unit found itself is let go beyond this many times its sight.</summary>
     public static readonly Fix64 Leash = Fix64.FromRatio(3, 2);
     /// <summary>A unit answers a hit from an enemy up to this many times its sight away.</summary>
@@ -293,6 +298,7 @@ public sealed partial class CombatSystem
         HashScouting(Mix);
         HashHerbs(Mix);
         HashBosses(Mix);
+        HashColossi(Mix);
         HashGrounding(Mix);
         HashElements(Mix);
         HashOil(Mix);
@@ -399,6 +405,7 @@ public sealed partial class CombatSystem
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
         StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
+        StepColossi(); // colossi toppling onto whoever is under them (CombatSystem.Colossi.cs)
         MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
         Scatter(tick); // soldiers stepping out of a big shot's splash (CombatSystem.Openings.cs)
         for (int i = 0; i < u.Count; i++) StepUnit(i);
@@ -413,7 +420,7 @@ public sealed partial class CombatSystem
         StepRecovery();
         DrainBlocks();
         for (int i = 0; i < u.Count; i++)
-            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).Hero && !Def(i).Machine && !Def(i).Undead && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
+            if (u.Rout[i] == 0 && u.Molting[i] == 0 && u.Asleep[i] == 0 && u.Morale[i] <= BreakMorale && Def(i).Role != UnitRole.Monster && !Def(i).OneOfAKind && !Def(i).Machine && !Def(i).Undead && u.Called[i] == 0 && !HoldsFirm(i)) StartRout(i);
     }
 
     /// <summary>
@@ -588,7 +595,7 @@ public sealed partial class CombatSystem
             // A monster gone under the ground is out of everyone's reach (MonsterSystem.Burrows.cs).
             // One in disguise is let be unless it was named in an order (MonsterSystem.Skinchangers.cs).
             if (t >= 0 && !u.Delving[t] && (u.Guise[t] == 0 || order == CombatOrder.Attack) && Foes(i, t) && (!guard || _sim.Cities.Repels(i, t)) && !TooClose(i, def, t)
-                && (order == CombatOrder.Attack || (!u.Subdued[t] && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
+                && (order == CombatOrder.Attack || (!u.Subdued[t] && !OutOfDepth(i, def, t) && (Within(i, t, hold ? Reach(i, def, t) : Sight(i, def, t) * Leash)
                     || order == CombatOrder.Guard && !hold && TownGuard(i) && _sim.Vision.SeesUnit(u.Owner[i], t))))
                 && (order != CombatOrder.Guard || NearCharge(i, t, LeashOf(i)))
                 && !Veiled(i, t) // lost in the smoke (CombatSystem.Smoke.cs)
@@ -612,6 +619,8 @@ public sealed partial class CombatSystem
                 }
                 return true;
             }
+            // Chasing it and it got away (out of its leash): it lets that one be (see UnitStore.Spurned).
+            if (t >= 0 && u.Order[i] == UnitOrder.Chase && order != CombatOrder.Attack) u.Spurned[i] = u.Target[i];
             t = -1;
             u.Target[i] = 0;
             u.LosBlocked[i] = false;
@@ -645,6 +654,7 @@ public sealed partial class CombatSystem
         if (t >= 0 && BlindedFrom(i, t)) t = -1; // nor sees far in the dark (CombatSystem.Darkness.cs)
         if (t < 0) return false;
         u.Target[i] = u.Id[t];
+        if (u.Target[i] != u.Spurned[i]) u.Spurned[i] = 0; // on to another enemy: the one it let be may be picked again later
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
         return true;
@@ -716,6 +726,7 @@ public sealed partial class CombatSystem
                     int dy = u.Y[i] - u.Y[j];
                     // A flyer dives at what it goes after, however far below (UnitMovement.Flight.cs).
                     if (!def.IsRanged && !def.Flies && Math.Abs(dy) > MeleeSearchHeight) continue;
+                    if (def.IsRanged && !def.Flies && Math.Abs(dy) > RangedSearchHeight) continue;
                     // A unit outlined in faerie fire is in the light wherever it stands (CombatSystem.FaerieFire.cs).
                     Fix64 s = litPct > darkPct && (u.Glowing[j] > 0 || cond.Lights.Lit(u.X[j].FloorToInt(), u.Z[j].FloorToInt())) ? litSight : darkSight;
                     if (def.IsRanged && dy >= HighGround) s *= HighGroundBonus;
@@ -723,6 +734,8 @@ public sealed partial class CombatSystem
                     if (Fix64.Abs(dx) > s || Fix64.Abs(dz) > s) continue;
                     Fix64 d = dx * dx + dz * dz;
                     if (d > s * s || d < closest) continue;
+                    // Not the one it last gave up chasing: it answers that one only if it hits it (UnitStore.Spurned).
+                    if (u.Id[j] == u.Spurned[i]) continue;
                     // A monster lying in the water goes unnoticed until it is close (see MonsterSystem.Submerged).
                     // Blood in the water (CombatSystem.Scent.cs): a bleeding enemy its owner scents is gone after as far as it sees.
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
@@ -742,6 +755,10 @@ public sealed partial class CombatSystem
         }
         return best;
     }
+
+    /// <summary>True if unit i shoots and target t is further above or below it than it goes after on its own (see <see cref="RangedSearchHeight"/>).</summary>
+    private bool OutOfDepth(int i, UnitDef def, int t) =>
+        def.IsRanged && !def.Flies && Math.Abs(U.Y[i] - U.Y[t]) > RangedSearchHeight;
 
     /// <summary>How far unit i hits target t from: its range, a quarter more for a ranged unit on the high ground.</summary>
     private Fix64 Reach(int i, UnitDef def, int t) =>
@@ -1067,6 +1084,7 @@ public sealed partial class CombatSystem
     private void GiveUp(int i)
     {
         var u = U;
+        if (u.Target[i] != 0) u.Spurned[i] = u.Target[i]; // out of reach: not picked again on its own (UnitStore.Spurned)
         u.Target[i] = u.TargetBuilding[i] = u.BreachFor[i] = 0;
         u.ChaseRetry[i] = 0;
         u.LosBlocked[i] = false;
@@ -1251,6 +1269,7 @@ public sealed partial class CombatSystem
         {
             damage = HitDamage(i, def, t, part);
             damage = Opened(t, damage); // a boss cracked open after a move (CombatSystem.Bosses.cs)
+            damage = Brittle(def, t, damage); // what a colossus is weak to (CombatSystem.Colossi.cs)
             damage = GroundedDamage(t, damage); // a flyer brought down out of the air (CombatSystem.Dragon.cs)
             if (percent != 100) damage = Math.Max(1, damage * percent / 100); // a hero's strikes round the struck (CombatSystem.HeroSkills.cs)
             damage = Corroding(t, damage); // eaten by the Deepfolk's acid (CombatSystem.Acid.cs)
@@ -1616,6 +1635,7 @@ public sealed partial class CombatSystem
             Mourn(d, trophy);
             Avenge(d); // the Dwarves' Avenge the fallen (CombatSystem.Vengeance.cs)
             FallAsTree(d); // a treant falls as a tree (CombatSystem.Treants.cs)
+            ColossusDeath(d, killer); // a colossus topples, or one that feeds on death takes its share (CombatSystem.Colossi.cs)
             // A death leaves a pool where the unit fell. (Corpses, #74, will keep bleeding until hauled off.)
             if (Def(d).Bleeds) _sim.Blood.Spill(u.X[d], u.Y[d] - 1, u.Z[d], Rts.Sim.World.BloodSystem.Pool, u.Id[d]);
             Count(_losses, u.Owner[d]);

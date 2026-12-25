@@ -25,7 +25,7 @@ public sealed partial class CombatSystem
     private bool Frightened(int t)
     {
         var target = Def(t);
-        return target.Role != UnitRole.Monster && !target.Hero && !target.Machine && !target.IsBoat;
+        return target.Role != UnitRole.Monster && !target.OneOfAKind && !target.Machine && !target.IsBoat;
     }
 
     /// <summary>Unit i's blow has landed on unit t: t is to lose morale, if i's blows frighten and t can be frightened.</summary>

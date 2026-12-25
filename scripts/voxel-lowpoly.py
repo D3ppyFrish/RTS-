@@ -256,6 +256,9 @@ MODELS = {
     # The Gravebound, sculpted in voxels by scripts/restyle/gravebound.py: soul-fire eyes, gems and crystal, the lantern.
     'skeleton': {'glow': SOUL}, 'bone_archer': {'glow': SOUL}, 'grave_rider': {'glow': SOUL, 'tris': 4500},
     'gravecaller': {'glow': SOUL + ',78ff96'}, 'lich': {'glow': SOUL, 'tris': 4500},
+    # The colossi, sculpted in voxels by scripts/restyle/colossi.py: the furnace, the mammoth's eyes, the soul-fire.
+    'iron_colossus': {'glow': 'ff9628,ffde82', 'tris': 7000, 'smooth': 0.45}, 'war_mammoth': {'glow': 'ff3c1e', 'tris': 5500, 'smooth': 0.8},
+    'bone_colossus': {'glow': SOUL, 'tris': 7000, 'smooth': 0.45},
     'stone_giant': {'boxes': [(79, 182, 47, 82, 186, 50, 'ffb340'), (86, 182, 47, 89, 186, 50, 'ffb340')], 'tris': 4500, 'smooth': 0.9, 'k': 14, 'spread': 4},
 }
 

@@ -253,13 +253,23 @@ void fragment() {
 }
 ";
 
-    // Water: deep and clear, more opaque where it is seen at a low angle. Its surface (vertices marked in UV.x,
-    // see LowPolyMesher.BuildWater) rolls in slow, soft waves, and each triangle is lit flat, as a facet of
-    // low-poly water: the facets catch the sun (and the moon) in turn as the waves pass. Each facet mirrors the
-    // sky, the more the lower it is seen from: the sky as it is drawn (sky_top, sky_horizon, from WorldLighting),
-    // not the engine's own reflection of it, which is the sky as it lights the world (see WorldLighting.SetSky)
-    // and at night far brighter than the one seen. So the engine's ambient light is off here and added by hand.
-    private const string WaterCode = @"
+    // Water. Its surface (vertices marked in UV.x, see LowPolyMesher.BuildWater) rolls in slow, soft waves, and
+    // each triangle is lit flat, as a facet of low-poly water: the facets catch the sun (and the moon) in turn as
+    // the waves pass.
+    //
+    // What lies under it is read from the picture's depth (depth_tex): the water is clear and green over the
+    // shallows, where the bed shows through with the sun's ripples of light playing on it (caustic), and dark blue
+    // and closed over the deep. Where it runs out to nothing, against the shore and round whatever stands in it,
+    // there is foam: an edge that breathes in and out with the swell, and a thin line riding in ahead of it.
+    //
+    // Each facet mirrors what is above it, the more the lower it is seen from. The sky is the sky as it is drawn
+    // (sky_top, sky_horizon, from WorldLighting), not the engine's own reflection of it, which is the sky as it
+    // lights the world (see WorldLighting.SetSky) and at night far brighter than the one seen; so the engine's
+    // ambient light is off here and added by hand. On the full renderer the land is mirrored too (mirrored_land):
+    // the view, mirrored in the facet, is followed across the picture already drawn behind the water, and where it
+    // passes behind a tree, a wall or a hull, that is what the water shows. How far it is followed is the
+    // Lighting quality's to say (mirror_steps, none at Low). The compatibility renderer has the sky alone.
+    private static string WaterCodeFor(bool mirrors) => @"
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque, ambient_light_disabled;
 uniform float slice_y = 100000.0;
@@ -268,8 +278,14 @@ uniform vec3 sky_top : source_color = vec3(0.28, 0.5, 0.86);
 uniform vec3 sky_horizon : source_color = vec3(0.74, 0.84, 0.94);
 uniform vec3 ambient : source_color = vec3(0.68, 0.76, 0.88);
 uniform float ambient_energy = 0.55;
-varying float v_world_y;
+uniform vec3 sunlight : source_color = vec3(1.0, 0.97, 0.9);
+uniform float sunshine = 1.0;
+uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+" + (mirrors ? @"uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+uniform int mirror_steps = 0;
+" : "") + @"varying float v_world_y;
 varying float v_normal_y;
+varying float v_flat;
 varying vec3 v_world;
 " + FogCode + @"
 vec3 linear_of(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
@@ -278,13 +294,74 @@ float wave(vec2 p, float t) {
          + sin(p.y * 2.2 - p.x * 0.8 - t * 1.0) * 0.35
          + sin((p.x + p.y) * 3.4 + t * 2.1) * 0.2;
 }
+// Where in the camera's space the picture already drawn (everything but the water) is, at a point of the screen.
+vec3 scene_at(vec2 uv, mat4 inv_projection) {
+    float depth = texture(depth_tex, uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+    vec3 ndc = vec3(uv, depth) * 2.0 - 1.0;
+#else
+    vec3 ndc = vec3(uv * 2.0 - 1.0, depth);
+#endif
+    vec4 at = inv_projection * vec4(ndc, 1.0);
+    return at.xyz / at.w;
+}
+// The sun's light gathered by the waves into a web of bright lines on the bed: three sets of ripples crossing,
+// bright where they cancel.
+float caustic(vec2 p, float t) {
+    p *= 2.0;
+    float a = sin(p.x * 1.3 + sin(p.y * 1.7 + t * 0.9) * 1.4 + t * 0.6);
+    float b = sin(p.y * 1.5 - sin(p.x * 1.1 - t * 0.7) * 1.4 - t * 0.5);
+    float c = sin((p.x + p.y) * 0.9 + sin((p.x - p.y) * 1.3 + t * 0.8) * 1.2);
+    float web = 1.0 - abs(a + b + c) / 3.0;
+    web *= web * web;
+    return web * web * web;
+}
+" + (mirrors ? @"
+vec2 screen_of(vec3 at, mat4 projection) {
+    vec4 clip = projection * vec4(at, 1.0);
+    return clip.w <= 0.0 ? vec2(-1.0) : clip.xy / clip.w * 0.5 + 0.5;
+}
+// The land in the water: from a point of the surface the mirrored view (dir) is followed in steps that lengthen,
+// each looked up in the picture already drawn. The step that comes out behind something has found what the
+// water shows there; the gap back to the step before is halved a few times to find where. Its colour, and (a)
+// how surely: fading toward the edges of the picture, beyond which there is nothing to show, and far off.
+vec4 mirrored_land(vec3 from, vec3 dir, mat4 projection, mat4 inv_projection) {
+    if (mirror_steps <= 0 || dir.z > -0.02) return vec4(0.0);
+    const float reach = 70.0;
+    float t = 0.2, last = 0.0;
+    float grow = pow(reach / t, 1.0 / float(mirror_steps));
+    for (int i = 0; i < mirror_steps; i++) {
+        vec3 q = from + dir * t;
+        vec2 uv = screen_of(q, projection);
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0);
+        float behind = scene_at(uv, inv_projection).z - q.z;
+        if (behind > 0.0 && behind < 0.6 + (t - last) * 1.5) {
+            float lo = last, hi = t;
+            for (int k = 0; k < 4; k++) {
+                float mid = (lo + hi) * 0.5;
+                vec3 m = from + dir * mid;
+                if (scene_at(screen_of(m, projection), inv_projection).z - m.z > 0.0) hi = mid; else lo = mid;
+            }
+            vec2 found = screen_of(from + dir * hi, projection);
+            vec2 edge = smoothstep(vec2(0.0), vec2(0.08), found) * (1.0 - smoothstep(vec2(0.92), vec2(1.0), found));
+            return vec4(texture(screen_tex, found).rgb, edge.x * edge.y * (1.0 - smoothstep(reach * 0.5, reach, hi)));
+        }
+        last = t;
+        t *= grow;
+    }
+    return vec4(0.0);
+}
+" : "") + @"
 void vertex() {
     v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_world_y = v_world.y;
     v_normal_y = (MODEL_MATRIX * vec4(NORMAL, 0.0)).y;
     v_fog_xz = v_world.xz;
-    if (UV.x > 0.5) {
-        float h = wave(v_world.xz, TIME) * wave_height;
+    // UV.x is how much of the waves a point of the surface has: all of it on the map's water, less and then none on
+    // the sea beyond the map (OuterSea), which is marked flat (UV.y) where it lies flat.
+    v_flat = UV.y;
+    if (UV.x > 0.0) {
+        float h = wave(v_world.xz, TIME) * wave_height * UV.x;
         VERTEX.y += h;
         v_world.y += h;
     }
@@ -292,28 +369,65 @@ void vertex() {
 void fragment() {
     if (v_world_y > slice_y + 0.002 || (v_world_y > slice_y - 0.002 && v_normal_y < -0.5)) discard;
     vec2 fog = fog_at(v_fog_xz);
+    bool top = v_normal_y > 0.5;
+    // The sides and undersides of water (a fall, water cut by the height slice): its plain colour.
     vec3 c = mix(linear_of(COLOR.rgb), vec3(0.03, 0.27, 0.44), 0.6);
-    if (v_normal_y > 0.5) {
+    float clear = min(1.0, COLOR.a + 0.1);
+    float foam = 0.0;
+    vec3 ripples = vec3(0.0);
+    vec3 n = NORMAL;
+    if (top) {
         // The facet's own normal, from how its position changes across the screen: flat over the triangle.
-        vec3 n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+        n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
         if (dot(n, NORMAL) < 0.0) n = -n;
+        // Flat water far off: its own normal, which does not shimmer as one worked out a pixel at a time does.
+        if (v_flat > 0.999) n = normalize(NORMAL);
         NORMAL = n;
+        // What is under the water here, and how far down.
+        vec3 bed = (INV_VIEW_MATRIX * vec4(scene_at(SCREEN_UV, INV_PROJECTION_MATRIX), 1.0)).xyz;
+        float deep = max(0.0, v_world.y - bed.y);
+        float murk = 1.0 - exp(-deep * 2.4);
+        c = mix(vec3(0.05, 0.36, 0.37), vec3(0.012, 0.105, 0.27), murk);
         // Facets turned toward the light a touch lighter, as a painted low-poly sea.
         vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
         c *= 0.92 + 2.5 * clamp(wn.x * 0.6 + wn.z * 0.4, -0.08, 0.12);
+        clear = mix(0.3, 0.95, murk);
+        float near = 1.0 - smoothstep(70.0, 150.0, -VERTEX.z); // far off the foam and the ripples would only shimmer
+        float swell = sin(TIME * 0.9 + v_world.x * 1.1 + v_world.z * 0.8);
+        float edge = 0.055 + 0.03 * swell;
+        foam = 1.0 - smoothstep(edge * 0.75, edge, deep);
+        float line = 0.17 + 0.05 * sin(TIME * 0.7 - v_world.x * 0.7 + v_world.z * 0.9);
+        foam = max(foam, 0.6 * (1.0 - smoothstep(0.006, 0.02, abs(deep - line))));
+        foam *= near;
+        ripples = sunlight * sunshine * caustic(bed.xz, TIME) * (1.0 - murk) * (1.0 - murk) * smoothstep(0.03, 0.15, deep) * near * (1.0 - foam) * 0.3;
     }
-    float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-    float fresnel = pow(1.0 - facing, 4.0);
-    // The sky in the water: where the view, mirrored in the facet, meets the sky.
-    vec3 mirrored = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-    vec3 sky = mix(sky_horizon, sky_top, 1.0 - pow(1.0 - clamp(mirrored.y, 0.0, 1.0), 4.0));
-    float mirror = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
-    ALBEDO = fogged(c, fog);
-    ROUGHNESS = 0.25;
+    float facing = clamp(dot(n, VIEW), 0.0, 1.0);
+    float fresnel = pow(1.0 - facing, 5.0);
+    float mirror = top ? mix(0.2, 1.0, fresnel) * (1.0 - foam) : 0.03 + 0.97 * fresnel;
+    // What the facet mirrors: the waves tip the mirror half as far as they tip the facet, or the picture in it
+    // would break up; and it is the sky, where the view mirrored in it meets the sky, unless the land is found there.
+    vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    vec3 ray = reflect(-VIEW, top ? normalize(mix(up, n, 0.5)) : n);
+    vec3 mirrored = (INV_VIEW_MATRIX * vec4(ray, 0.0)).xyz;
+    vec3 seen = mix(sky_horizon, sky_top, 1.0 - pow(1.0 - clamp(mirrored.y, 0.0, 1.0), 4.0));
+" + (mirrors ? @"    if (top) {
+        vec4 land = mirrored_land(VERTEX, ray, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+        seen = mix(seen, land.rgb, land.a);
+        // The land shows in the water more plainly than the sky does: seen from above, the sky would be all but lost.
+        mirror = max(mirror, 0.5 * land.a * (1.0 - foam));
+    }
+" : "") + @"    vec3 body = mix(c, vec3(0.86, 0.9, 0.92), foam);
+    clear = max(clear, foam * 0.96);
+    // The mirror hides what is behind the water as surely as the water's own colour does: cover is how much of it
+    // is hidden, own the share of that which is the water's colour, lit; the rest is what it mirrors.
+    float cover = clear + mirror * (1.0 - clear);
+    float own = (1.0 - mirror) * clear / cover;
+    ALBEDO = fogged(body, fog) * own;
+    ROUGHNESS = mix(0.16, 1.0, foam);
     METALLIC = 0.0;
-    SPECULAR = 0.45 * fog.x;
-    EMISSION = UNSEEN * (1.0 - fog.x) + fogged(c * ambient * ambient_energy * (1.0 - mirror) + sky * mirror, fog);
-    ALPHA = mix(min(1.0, COLOR.a + 0.1), 1.0, fresnel * 0.5);
+    SPECULAR = mix(0.5, 0.1, foam) * fog.x;
+    EMISSION = UNSEEN * (1.0 - fog.x) + fogged(body * ambient * ambient_energy * own + seen * mirror / cover + ripples / cover, fog);
+    ALPHA = cover;
 }
 ";
 
@@ -363,7 +477,8 @@ void fragment() {
     public TerrainMaterials()
     {
         Opaque = new ShaderMaterial { Shader = _opaqueShader };
-        Water = new ShaderMaterial { Shader = new Shader { Code = WaterCode } };
+        _mirrors = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
+        Water = new ShaderMaterial { Shader = new Shader { Code = WaterCodeFor(_mirrors) } };
         Piece = new ShaderMaterial { Shader = new Shader { Code = PieceCode } };
         Chunk = new ShaderMaterial { Shader = new Shader { Code = ChunkCode } };
     }
@@ -388,19 +503,42 @@ void fragment() {
         Opaque.SetShaderParameter("mud", mud);
     }
 
-    /// <summary>The sky the water mirrors and the light it lies in (see <see cref="WorldLighting"/>).</summary>
-    public void SetSky(Color top, Color horizon, Color ambient, float ambientEnergy)
+    /// <summary>
+    /// The sky the water mirrors and the light it lies in (see <see cref="WorldLighting"/>): the sun's colour and,
+    /// 0 to 1, how brightly it shines into the shallows (nothing at night or under cloud).
+    /// </summary>
+    public void SetSky(Color top, Color horizon, Color ambient, float ambientEnergy, Color sun, float sunshine)
     {
-        if (top == _skyTop && horizon == _skyHorizon && ambient == _ambient && Mathf.IsEqualApprox(ambientEnergy, _ambientEnergy)) return;
-        (_skyTop, _skyHorizon, _ambient, _ambientEnergy) = (top, horizon, ambient, ambientEnergy);
+        if (top == _skyTop && horizon == _skyHorizon && ambient == _ambient && Mathf.IsEqualApprox(ambientEnergy, _ambientEnergy)
+            && sun == _sun && Mathf.IsEqualApprox(sunshine, _sunshine)) return;
+        (_skyTop, _skyHorizon, _ambient, _ambientEnergy, _sun, _sunshine) = (top, horizon, ambient, ambientEnergy, sun, sunshine);
         Water.SetShaderParameter("sky_top", top);
         Water.SetShaderParameter("sky_horizon", horizon);
         Water.SetShaderParameter("ambient", ambient);
         Water.SetShaderParameter("ambient_energy", ambientEnergy);
+        Water.SetShaderParameter("sunlight", sun);
+        Water.SetShaderParameter("sunshine", sunshine);
     }
 
-    private Color _skyTop, _skyHorizon, _ambient;
-    private float _ambientEnergy = -1f;
+    private Color _skyTop, _skyHorizon, _ambient, _sun;
+    private float _ambientEnergy = -1f, _sunshine = -1f;
+
+    /// <summary>
+    /// How far the water follows the view it mirrors to find the land in it (see <see cref="WaterCodeFor"/>): steps,
+    /// 0 for the sky alone. Only the full renderer mirrors the land at all.
+    /// </summary>
+    public void SetMirror(int steps)
+    {
+        if (!_mirrors || steps == _mirrorSteps) return;
+        _mirrorSteps = steps;
+        Water.SetShaderParameter("mirror_steps", steps);
+    }
+
+    /// <summary>The steps last given to <see cref="SetMirror"/>, 0 where the water mirrors the sky alone.</summary>
+    public int MirrorSteps => _mirrors ? Mathf.Max(0, _mirrorSteps) : 0;
+
+    private readonly bool _mirrors;
+    private int _mirrorSteps = -1;
 
     /// <summary>How much windows glow with lamplight (0 by day, 1 at night).</summary>
     public void SetNight(float glow)
