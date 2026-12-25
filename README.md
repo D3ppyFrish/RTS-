@@ -40,7 +40,7 @@ scripts/ui-dominion-screenshots.sh    # scripted ancient sites: soldiers walk in
 scripts/ui-ascendancy-screenshots.sh  # scripted great work (--great-work): the Hall of Legends in the deep caves, the crown countdown, the win
 scripts/ui-boss-screenshots.sh        # scripted boss fight: the stone giant's ground slam winding up, landing, the giant cracked open
 scripts/ui-landfall-screenshots.sh    # scripted Landfall start (--landfall): ships sailing in, everyone put ashore, the camp built
-scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten
+scripts/ui-survival-screenshots.sh   # scripted Survival (--survival): the first wave's warning, the wave coming for the town, the wave beaten, a boon picked, a twist
 scripts/ui-campaign-screenshots.sh   # scripted story missions: the campaign list, the first mission's landfall, the long road's ambush (--mission=ID), the ford's first wave
 scripts/ui-hollow-crown-screenshots.sh   # the second campaign: its tab, the Bell Beneath, Hask's dead rising, the sealed vault, the blood moon
 scripts/ui-conquest-screenshots.sh   # scripted conquest: the difficulty and faction pick, the dealt map, a battle won, a reward picked, the next battle with the honour guard
@@ -323,7 +323,9 @@ dotnet run -c Release --project tools/MatchRunner -- --battle --minutes=0.5 --ru
 
 With `--ai`, `--players=N` (2 to 7) plays a free-for-all of N computer players (issue #323): the map gets a
 start for every player, even players on the west coast and odd ones on the east, each coast's starts spread
-evenly from north to south. A command log records it as `players N`. For example, four sides:
+evenly from north to south. A command log records it as `players N`. `--teams=0,1,0,1` puts the players on teams,
+in player order (two against two here: evens on the west coast, odds on the east, so each team shares a coast; see
+[Allies](docs/rules.md#allies)), recorded as `teams 0 1 0 1`. For example, four sides:
 
 ```bash
 dotnet run -c Release --project tools/MatchRunner -- --ai --players=4 --levels=hard,normal,classic,easy --fog --minutes=40

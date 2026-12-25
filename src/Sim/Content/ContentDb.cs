@@ -40,6 +40,8 @@ public sealed class ContentDb
     private readonly List<ConquestRegionDef> _regions = new();
     private readonly List<BoonDef> _boons = new();
     private readonly List<ConquestTwistDef> _twists = new();
+    private readonly List<SurvivalBoonDef> _survivalBoons = new();
+    private readonly List<WaveTwistDef> _waveTwists = new();
 
     internal ContentDb() { }
 
@@ -109,6 +111,20 @@ public sealed class ContentDb
 
     /// <summary>The conquest's twists, dealt to the regions of a run, in the data's order (see <see cref="ConquestTwistDef"/>).</summary>
     public IReadOnlyList<ConquestTwistDef> Twists => _twists;
+
+    /// <summary>The boons of Survival, in the data's order (see <see cref="SurvivalBoonDef"/>).</summary>
+    public IReadOnlyList<SurvivalBoonDef> SurvivalBoons => _survivalBoons;
+
+    /// <summary>The twists on the waves of Survival, in the data's order (see <see cref="WaveTwistDef"/>).</summary>
+    public IReadOnlyList<WaveTwistDef> WaveTwists => _waveTwists;
+
+    /// <summary>The Survival boon with this id, or null.</summary>
+    public SurvivalBoonDef? SurvivalBoon(string id)
+    {
+        foreach (var b in _survivalBoons)
+            if (b.Id == id) return b;
+        return null;
+    }
 
     /// <summary>The conquest twist with this id, or null.</summary>
     public ConquestTwistDef? Twist(string id)
@@ -343,6 +359,18 @@ public sealed class ContentDb
     {
         def.Index = _missions.Count;
         _missions.Add(def);
+    }
+
+    internal void Add(SurvivalBoonDef def)
+    {
+        def.Index = _survivalBoons.Count;
+        _survivalBoons.Add(def);
+    }
+
+    internal void Add(WaveTwistDef def)
+    {
+        def.Index = _waveTwists.Count;
+        _waveTwists.Add(def);
     }
 
     internal void Add(WaveDef def)

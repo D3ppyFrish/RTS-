@@ -255,8 +255,9 @@ public sealed partial class AiPlayer
         long t = Clock(); // for Timings (AiPlayer.Timings.cs)
         var raw = issue;
         if (Smart) issue = c => { if (SpareRaiders(c) is { } kept) raw(kept); }; // raiders left to it (AiPlayer.Raids.cs)
-        for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p);
+        for (int p = 0; p < Simulation.WildPlayer; p++) _peace[p] = sim.Truces.AtPeace(Player, p) || sim.Allies.Allied(Player, p);
         SeeRaiders(sim); // monsters out raiding its storehouses (AiPlayer.Raided.cs)
+        PickBoon(sim, issue); // Survival's boons (AiPlayer.Boons.cs)
         if ((sim.Tick + Player * 5) % ArmyTicks == 0)
         {
             AnswerTruces(sim, issue);
@@ -325,7 +326,7 @@ public sealed partial class AiPlayer
     // By player: at peace with it this tick (see TruceSystem); refreshed at the start of every Think.
     private readonly bool[] _peace = new bool[Simulation.WildPlayer];
 
-    /// <summary>True if the side is a rival it fights: another player, not the wild side, not one it is at peace with.</summary>
+    /// <summary>True if the side is a rival it fights: another player, not the wild side, not one it is at peace or allied with.</summary>
     private bool Rival(int owner) => owner != Player && owner != Simulation.WildPlayer && !((uint)owner < (uint)_peace.Length && _peace[owner]);
 
     /// <summary>
@@ -882,6 +883,7 @@ public sealed partial class AiPlayer
         _wave.RemoveAll(id => !u.Exists(id));
         var home = Soldiers(sim);
         home.RemoveAll(_wave.Contains);
+        AllyStep(sim, hall, home, issue); // answering its allies' calls (AiPlayer.Allies.cs)
 
         // Defence: enemies near home are met by everyone at home, and by a wave that is still near.
         int threat = NearestEnemy(sim, hx, hz, DefendRadius, soldiersOnly: false);
@@ -1206,6 +1208,7 @@ public sealed partial class AiPlayer
         if (_treeParty.Count > 0) list.RemoveAll(_treeParty.Contains); // at the dusk tree (see AiPlayer.DuskTree.cs)
         if (JointOut) list.RemoveAll(id => InJoint(sim, id)); // in the armies of a joint attack (see AiPlayer.Joint.cs)
         if (_ambushArmy != 0 || _ambushForming.Count > 0) list.RemoveAll(id => InAmbush(sim, id)); // lying in wait (AiPlayer.Ambush.cs)
+        if (AidOut) list.RemoveAll(id => InAid(sim, id)); // out for an ally (AiPlayer.Allies.cs)
         return list;
     }
 

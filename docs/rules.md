@@ -5209,6 +5209,61 @@ caravans trade at the other's town halls.
   hash; `ui-trade-screenshots.sh` agrees a deal with the computer and sends a caravan to its hall. All numbers are
   first guesses for playtesting.
 
+## Allies
+
+`src/Sim/AllianceSystem.cs`, `src/Sim/AI/AiPlayer.Allies.cs`: computer players as teammates. Players can be put on
+teams before the match starts (`AllianceSystem.SetTeam`; the start screen's Side choice per rival, `--teams=0,1,0,1`
+in the game and the match runner, `teams 0 1 0 1` in a command log). By default every player is on a team of their
+own, a free-for-all, and nothing below happens.
+
+- **One side**: allies never fight each other (`TruceSystem.Hostile`), so no truces or deals are needed between them
+  (none can be offered). They share sight: whatever one sees and hears, its allies do (`VisionSystem.Stamp`/`Hear`),
+  and allied units are always seen. The match goes on while two sides that are not allies are in play; an ally going
+  out does not end it, and when the last enemy falls the whole team wins (`MatchSystem.Won`), those already out too.
+- **Calls to arms** (`AllyCallCommand`): a player calls one ally or every ally to **attack** a spot (an enemy town),
+  **hold** a spot, or **help** at their town; or asks one ally for up to 1000 of a good. A call waits 30 seconds for an
+  answer (`AllyAnswerCommand`: yes or no, a reason and the leader's line), and a new call of the same kind takes the
+  place of one still waiting. Calls are kept 2 minutes. **Join** and **aid** calls are news: an ally telling you it
+  joins your attack, or sends soldiers to your town unasked.
+- **Goods** (`GiftCommand`): a player sends an ally goods from their storage nearest their town hall into the ally's
+  storage nearest the ally's town hall, at once.
+- **Computer allies** (from Easy up; the Classic one keeps to its own plan and says so) answer every call:
+  - **Call to arms**: no, and why, when its own town is attacked, its soldiers are out already (aid out, or a wave of
+    its own for a call to attack), it has fewer than 4 soldiers to spare after its town guard, or there is no way there
+    on land for its army within three times the straight distance. Otherwise yes: its spare soldiers march out as an
+    army (aggressive, in formation). Called to attack, it gathers 30 columns short of the town and strikes when 3 of the
+    caller's soldiers are within 30 columns of it, or after 2 minutes, and comes home once the town is razed. Called to
+    hold, it holds the spot 3 minutes; called to help, it stays until no enemy is near for 20 seconds. A call for help
+    from the same ally while its aid is out sends the aid on to the new spot. The aid comes home when beaten (below its
+    retreat share), when its own town is attacked, or after 6 minutes.
+  - **Its own calls**: when the enemy at its town weighs more than 70% of its soldiers at home, it calls its allies to
+    help (at most once a minute), with its leader's plea. Launching a wave or a joint attack, it calls its allies to
+    attack the same town (at most once a minute).
+  - **Unasked**: every 5 seconds with soldiers to spare and none out, it helps an ally's town it sees with 3 or more
+    rival players' soldiers in it (monsters raiding it are the ally's own affair), or joins an ally's army of 6 or more
+    marching on a town, and tells the ally.
+  - **Goods**: asked, it gives what it has over 150 of the good (and over what it keeps in reserve), or says it is
+    short. Every 3 minutes, with more than 600 of food, wood or stone, it sends 100 to an ally with less than 30.
+  - **In character**: every answer carries one of its leader's `agree` or `refuse` lines, and a call for help its
+    `plea` line (`data/leaders.json`).
+- **Your armies help too**: an army set to **Defend the towns** goes to an ally's town hall within 120 columns of where
+  it waits once the enemy is there and your own towns are clear (`ArmySystem.AllyReach`), and the **general** sends
+  its defence to an allied town hall within 120 columns of one of yours when your towns are clear and it is not out to
+  take a town (`ArmySystem.DefendHome`).
+- **In the game**: on the start screen, with two or more rivals, each has a Side: Enemy (alone against everyone), Ally
+  or Enemy team (allied with the other rivals on it). In the match the Allies button under the top bar takes the place
+  of an ally's truce and trade buttons; it turns gold and says how many are calling when an ally waits for your answer.
+  Its menu: Attack here and Hold here (then click the spot), Help my town (your town hall nearest where you look), and
+  per ally Ask and Send buttons for food, wood, stone and gold (100 at a time) and, while it calls on you, Yes and No.
+  Alerts tell you of every call, answer (yes or no, why, and the leader's words) and gift. The match end says Victory
+  when your team wins, even if your own town fell.
+- `AllianceTests` checks that allies never fight while rivals do, the team win, an ally going out not ending the match,
+  shared sight, gifts, calls and answers and calls running out, the log, a computer ally giving goods or saying it is
+  short, a computer ally answering a call to arms (too few, then yes with an army holding the spot, sent on to a call
+  for help, then busy for a call to attack), and an army defending an ally's town; `ui-allies-screenshots.sh` shows
+  the start screen's sides and the Allies menu, sends goods, asks for them and calls for help. The match runner's
+  `--teams` prints the team's win and the calls, answers and gifts. All numbers are first guesses for playtesting.
+
 ## Winning and computer players
 
 `src/Sim/MatchSystem.cs`: every player given a town hall at the start is in the match. A player with no
@@ -6100,11 +6155,13 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   boss wave).
 - **The waves** are `data/waves.json` (`WaveDef`), in order: wolves, boar, gnoll raiders, bandits, then a cave wyrm (a
   boss wave), crawlers and spiders, the walking dead, pirates, shade stalkers and werewolves, then a stone giant (a boss,
-  armoured against everything but crushing blows).
-  After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm and
-  the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
-  the horde outgrows any town in the end: a Hard computer survivor falls between about 40 and 60 minutes in.
-- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave the player is told its name, what is in it and where
+  armoured against everything but crushing blows), with harpies and hornets before the dead and a warlord's marauders
+  before the shade stalkers. After the last, the waves marked `"repeat"` (blighted beasts, a raiders' warband, things of the night, the swarm,
+  blight horrors and the hydra, a boss) come round again, each round twice as many of every kind as the last (at most 60 of a kind), so
+  the horde outgrows any town in the end. The repeats are hardened too, once in their first round and once more every
+  round after (`HardenedOf`): each hardening strikes 40% harder and takes 15% less (at most 70% less, twists and all),
+  so the horde keeps growing in strength once its numbers stop. The wave button names it ("Hardened x2").
+- **Warning**: wave 1 comes 3 minutes in; 40 seconds before each wave (twice that with Long horns, half with a close twist) the player is told its name, what is in it and where
   from: one of the eight bearings round the town hall, a spot about 70 columns out (a third of a small map's width) that
   can be walked to from the hall, picked by the map's seed and never the last wave's bearing when another will do. A hall
   nothing can walk to gets no wave that time.
@@ -6116,6 +6173,40 @@ the state hash and is kept in replays and saved games ("survival P" in the log).
   does not hold the next back; with 120 monsters of the waves out the next waits until fewer are.
 - **Score**: each monster of the waves killed or beaten scores a tenth of its most hit points (at least 1), each wave
   beaten 100 times its number, a boss wave 500 more.
+- **Boons** (`data/survivalboons.json`, `SurvivalBoonDef`, `SurvivalSystem.Boons.cs`): once a wave is beaten, three
+  boons are dealt (every wave up to the tenth, every second wave after: `DealsAfter`) and the survivor picks one for the
+  rest of the run on the cards under the top bar (`PickBoonCommand`, "boon P N" in the log; the next deal waits until it
+  is picked). A boss wave beaten deals three rare boons in place of any not picked. Each boon changes how the run plays
+  rather than adding a few percent, and they combine:
+  - *Head money* (King's ransom, rare: three times): every monster of the waves killed pays a fifth of its score in gold.
+  - *Blasting powder* (Black powder, rare): the waves' monsters burst as they fall, hurting the others round them (at
+    most 50 however many are held, less the wave's ironhide and hardening), so a packed horde goes up in chains.
+  - *Gravecaller* (Legion of bone, rare): every fourth (second) monster of the waves killed rises where it fell as one of
+    the survivor's skeletons, at most 12 (20) at once.
+  - *Beast binder* (Great binding, rare): two (five) of each wave's strongest kind but a boss come out of the wild on the
+    survivor's side and fight their own pack, slinking back into the wild once the waves are beaten.
+  - *Call to arms*: as each wave comes, three of the faction's own spearmen (one more every tenth wave) join at the town
+    hall; they go home once the waves are beaten.
+  - *Stone ward*: the survivor's buildings take 30% less from the wild (at most 50% less).
+  - *Blood oath*: the survivor's units heal 15% of what they deal to the waves.
+  - *Headsman* (Executioner, rare): the survivor's blows finish off any monster of the waves (not a boss) at 15% (a
+    quarter) of its hit points or less.
+  - *Gilded horde*: a gamble, every wave after half as big again for two and a half times the goods and score.
+  - *Hearth fires* (taken once): every unit of the survivor's healed whole, bleeding stopped, when a wave is beaten.
+  - *Long horns*: every warning twice as early and every quiet 60% longer.
+  - *Storm caller* (rare, taken once): while a wave is out, lightning strikes its biggest monster every 10 seconds,
+    hurting everything of the waves round it (less their ironhide and hardening).
+  A boon is dealt until it is held twice; boons of a kind add up (headsman and blood oath to a limit). Every boon held
+  makes every wave after 6% bigger, so the horde grows with the survivor's strength.
+- **Twists** (`data/wavetwists.json`, `WaveTwistDef`, `SurvivalSystem.TwistsOf`): from wave 3 every wave but a boss's
+  comes with a twist (two from wave 16), named in the warning and on the wave button, picked by the seed from those its
+  number has reached and never one the last wave had: *pincer* (split between two bearings at once), *close* (half as far
+  out with half the warning), *ironhide* (40% less from every blow), *frenzied* (striking 40% harder), *teeming* (twice
+  its smallest kind), *laden* (twice the goods), or the newer enemies joining it: harpies, a warlord's marauders, a
+  necromancer and his dead, skinchangers, rockmaws, a blight horror.
+- **Best runs** are kept by the game (`SurvivalRecord`, `game/scripts/SurvivalBook.cs`, user://survival.cfg): the ten
+  best by waves beaten then score, with the faction and boons; the end panel says where a run placed and the start
+  screen's Survival box lists them.
 - **The end**: the match ends, won by nobody, once the survivor has no finished town hall left (a Landfall camp still
   being built keeps them in) or surrenders; the end panel says how far they got and the score.
 - All numbers are first guesses for playtesting.

@@ -2,7 +2,8 @@
 # Scripted-input screenshot test for Survival (--survival): you alone hold your town against waves of the wild. The first
 # shot is of the town with the wave button counting down to wave 1; the second of where wave 1 is told to come from,
 # 40 seconds before it comes; the third of the wolves coming for the town; the last after the wave is beaten, the next
-# counting down. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
+# counting down, with the three boon cards dealt; then with the boon taken in the row under the top bar; the last of
+# wave 3 told of, with its twist. Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-survival-screenshots.sh [OUT_DIR]
 set -euo pipefail
 OUT="$(realpath -m "${1:-screenshots/survival}")"
@@ -38,6 +39,17 @@ key minus*2
 wait 5
 print
 shot $OUT/ui-survival-after.png
+clickui boon_pick_1
+wait 5
+print
+shot $OUT/ui-survival-boon.png
+key plus*2
+untilwave beaten 2
+untilwave warned
+key minus*2
+wait 5
+print
+shot $OUT/ui-survival-twist.png
 "
 LOG="$OUT/ui-survival.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -46,7 +58,7 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
 fail() { echo "UI survival test failed: $1" >&2; exit 1; }
 field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 4 ] || fail "expected 4 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" survival)" -eq 0 ] || fail "player 0 should be holding out: ${UI[0]}"
 [ "$(field "${UI[0]}" waves_came)" -eq 0 ] || fail "no wave should have come yet: ${UI[0]}"
 [ "$(field "${UI[0]}" hall_up)" -eq 1 ] || fail "your town hall should be up: ${UI[0]}"
@@ -55,5 +67,10 @@ mapfile -t UI < <(grep '^UI ' "$LOG")
 [ "$(field "${UI[2]}" waves_came)" -eq 1 ] || fail "wave 1 should have come: ${UI[2]}"
 [ "$(field "${UI[3]}" waves_beaten)" -ge 1 ] || fail "wave 1 should be beaten: ${UI[3]}"
 [ "$(field "${UI[3]}" match_over)" -eq 0 ] || fail "the town should still stand: ${UI[3]}"
-[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 4 ] || fail "missing screenshots"
+[ "$(field "${UI[3]}" boons_offered)" -eq 3 ] || fail "three boons should be dealt once wave 1 is beaten: ${UI[3]}"
+[ "$(field "${UI[4]}" boons_held)" -eq 1 ] || fail "the boon clicked should be held: ${UI[4]}"
+[ "$(field "${UI[4]}" boons_offered)" -eq 0 ] || fail "no boons should be left to pick: ${UI[4]}"
+[ "$(field "${UI[5]}" waves_beaten)" -ge 2 ] || fail "wave 2 should be beaten: ${UI[5]}"
+[ "$(field "${UI[5]}" next_twists)" -ge 1 ] || fail "wave 3 should come with a twist: ${UI[5]}"
+[ "$(grep -c '^Saved screenshot' "$LOG")" -eq 6 ] || fail "missing screenshots"
 echo "UI survival screenshot test OK: $OUT"

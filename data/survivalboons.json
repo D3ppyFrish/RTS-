@@ -1,0 +1,56 @@
+// The boons of Survival (see World/SurvivalSystem.cs and "Survival" in docs/rules.md). Every time a wave is beaten the
+// survivor is dealt three of these by the map's seed and picks one; it lasts the rest of the run. After a boss wave the
+// three are dealt from the "rare" ones. Boons of the same kind held more than once add up (two Head money pay twice).
+// Every boon held makes every wave after 6% bigger: the horde grows with you. One boon is dealt until it is held twice; "once": not dealt again once held. "icon" is the picture shown for it.
+//   kind: what it does, and the numbers each kind takes:
+//     bounty      every monster of the waves killed pays "percent" percent of its score in gold (its score: a tenth of its hit points)
+//     burst       every monster of the waves that falls bursts: "damage" to the other monsters within "radius" columns, so they chain
+//     grave       every "every"th monster of the waves killed rises where it fell as one of your "unit" (at most "count" standing)
+//     turncoat    "count" of every wave's strongest kind (not a boss) come out of the wild on your side
+//     muster      when a wave comes "count" of your "unit" (your faction's own in its place) join at the town hall, one more every tenth
+//                 wave; they go home once the waves out are beaten
+//     bulwark     your buildings take "percent" percent less from the waves
+//     blood_oath  your units heal "percent" percent of the damage they deal to the waves
+//     headsman    your blows finish off a monster of the waves left at or under "percent" percent of its hit points (not a boss)
+//     storm       every "every" seconds a wave is out, lightning strikes its biggest monster: "damage" within "radius" columns
+//     greed       every wave after has "percent" percent more monsters, and leaves "reward" percent more goods and score
+//     hearth      when a wave is beaten every unit of yours is healed whole and in good heart
+//     respite     you are told of each wave twice as early, and the quiet after a wave is "percent" percent longer
+// All numbers are first guesses for playtesting.
+[
+  { "id": "head_money", "name": "Head money", "icon": "gold", "kind": "bounty", "percent": 20,
+    "text": "Every monster of the waves killed pays a fifth of its score in gold: a gnoll 2, a werewolf 3, a stone giant 48." },
+  { "id": "blasting_powder", "name": "Blasting powder", "icon": "flame", "kind": "burst", "damage": 25, "radius": 2,
+    "text": "Every monster of the waves bursts as it falls, 25 damage to the others within 2 columns. Packed hordes go up in chains." },
+  { "id": "gravecaller", "name": "Gravecaller", "icon": "grave_shroud", "kind": "grave", "every": 4, "count": 12, "unit": "skeleton",
+    "text": "Every fourth monster of the waves killed rises where it fell as a skeleton of yours (12 at most)." },
+  { "id": "beast_binder", "name": "Beast-binder", "icon": "paw", "kind": "turncoat", "count": 2,
+    "text": "Two of every wave's strongest kind come out of the wild on your side and fight their own pack, slinking off once it is beaten." },
+  { "id": "call_to_arms", "name": "Call to arms", "icon": "barracks", "kind": "muster", "count": 3, "unit": "spearman",
+    "text": "When a wave comes, 3 spearmen (your faction's own) join you at the town hall to fight it, one more every tenth wave. They go home once it is beaten." },
+  { "id": "stone_ward", "name": "Stone ward", "icon": "hewn_stone", "kind": "bulwark", "percent": 30,
+    "text": "Your buildings take 30% less from the waves. Walls hold, halls stand." },
+  { "id": "blood_oath", "name": "Blood oath", "icon": "blood_rage", "kind": "blood_oath", "percent": 15,
+    "text": "Your units heal 15% of the damage they deal to the waves. The longer they fight, the longer they live." },
+  { "id": "headsman", "name": "Headsman", "icon": "giant_slayer", "kind": "headsman", "percent": 15,
+    "text": "Your blows finish off any monster of the waves left at 15% of its hit points or less (not a boss)." },
+  { "id": "gilded_horde", "name": "Gilded horde", "icon": "crown", "kind": "greed", "percent": 50, "reward": 150,
+    "text": "A gamble: every wave after comes half as strong again, but leaves two and a half times the goods and score." },
+  { "id": "hearth_fires", "name": "Hearth fires", "icon": "hearth", "kind": "hearth", "once": true,
+    "text": "When a wave is beaten, every unit of yours is healed whole and in good heart, wounds and all." },
+  { "id": "long_horns", "name": "Long horns", "icon": "wardens_horn", "kind": "respite", "percent": 60,
+    "text": "You hear each wave twice as early, and the quiet after a wave lasts 60% longer. Time to build." },
+
+  { "id": "storm_caller", "name": "Storm-caller", "icon": "lightning_rod", "kind": "storm", "every": 10, "damage": 100, "radius": 2, "rare": true, "once": true,
+    "text": "Every 10 seconds a wave is out, lightning strikes its biggest monster: 100 damage to everything of the waves round it." },
+  { "id": "black_powder", "name": "Black powder", "icon": "flame", "kind": "burst", "damage": 40, "radius": 3, "rare": true,
+    "text": "Every monster of the waves bursts as it falls, 40 damage to the others within 3 columns." },
+  { "id": "legion_of_bone", "name": "Legion of bone", "icon": "necro_staff", "kind": "grave", "every": 2, "count": 20, "unit": "skeleton", "rare": true,
+    "text": "Every second monster of the waves killed rises as a skeleton of yours (20 at most)." },
+  { "id": "great_binding", "name": "The great binding", "icon": "paw", "kind": "turncoat", "count": 5, "rare": true,
+    "text": "Five of every wave's strongest kind come out of the wild on your side until it is beaten." },
+  { "id": "executioner", "name": "Executioner", "icon": "giant_slayer", "kind": "headsman", "percent": 25, "rare": true,
+    "text": "Your blows finish off any monster of the waves left at a quarter of its hit points or less (not a boss)." },
+  { "id": "kings_ransom", "name": "King's ransom", "icon": "gold", "kind": "bounty", "percent": 60, "rare": true,
+    "text": "Every monster of the waves killed pays three fifths of its score in gold." }
+]

@@ -127,7 +127,7 @@ public sealed class WarStory
         int rival = -1;
         long rivalOut = -1;
         foreach (int p in sides)
-            if (p != winner && (winner < 0 || sim.Truces.Hostile(winner, p)) && match.OutAt(p) >= rivalOut)
+            if (p != winner && (winner < 0 || !sim.Allies.Allied(winner, p)) && match.OutAt(p) >= rivalOut)
                 (rival, rivalOut) = (p, match.OutAt(p));
 
         var halls = Halls(sim);
@@ -428,8 +428,12 @@ public sealed class WarStory
         {
             int most = 0;
             foreach (int p in sides)
-                if (p != winner && sim.Truces.Hostile(winner, p) && (match.OutAt(p) < 0 || match.OutAt(p) >= ticks[k])) most = Math.Max(most, strength(p, k));
-            return strength(winner, k) - most;
+                if (p != winner && !sim.Allies.Allied(winner, p) && (match.OutAt(p) < 0 || match.OutAt(p) >= ticks[k])) most = Math.Max(most, strength(p, k));
+            // In a team match the winner's side is the winner and their allies together.
+            int mine = strength(winner, k);
+            foreach (int p in sides)
+                if (sim.Allies.Allied(winner, p)) mine += strength(p, k);
+            return mine - most;
         }
         int swingAt = -1, swing = 0, behindUntil = -1;
         int early = Math.Min((ticks.Count - 1) / 2, 3 * 60 * Tps / MatchStats.SampleTicks);
