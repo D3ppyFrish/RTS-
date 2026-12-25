@@ -487,6 +487,21 @@ public sealed class InputScript
             case "waitmatch":
                 _waitForMatch = 3600;
                 return false;
+            case "untilfinale" when parts.Length > 1:
+                // untilfinale SECONDS [FRAMES]: waits until the finale has played that long (or is over).
+                {
+                    double at = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
+                    _until = () => main.FinaleTime < 0 || main.FinaleTime >= at;
+                    _untilWhat = $"the finale at {at}s";
+                    _untilLeft = Int(parts, 2, 3600);
+                }
+                return false;
+            case "untilend":
+                // untilend [FRAMES]: waits until the match is over for you (the finale, if any, then starts).
+                _until = () => main.MatchEnded;
+                _untilWhat = "the match to end";
+                _untilLeft = Int(parts, 1, 3600);
+                return false;
             case "waitnet" when parts.Length > 1 && parts[1] is "away" or "back" or "caughtup":
                 _until = parts[1] switch
                 {

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scripted-input screenshot test for the end of a match (see MatchFinale.cs and WarStoryView.cs). Seed 1234: you are
 # the Settlers in the west, the Orcs' town hall stands in the east at 652..658 x 381..387. Forty of your units, a
-# marshal among them, are sent at the Orcs' hall through eighteen of their spearmen waiting in front of it: a battle,
-# then the hall falls. The finale plays (--finale=on): cinema bars, the camera swooping down to the falling hall in
+# marshal and sixteen knights with them, are sent at the Orcs' hall through six of their spearmen waiting in front of
+# it: a battle, then the hall falls. The finale plays (--finale=on): cinema bars, the camera swooping down to the falling hall in
 # slow motion with VICTORY over it, the winners cheering as it rises over them, the war's name. Then the end of
 # match panel opens on the story of the war (graph of strength, chapters, heroes and veterans, what decided it), and
 # its Statistics tab shows the old tables. Then a second match where you surrender at once, and the finale is
@@ -21,24 +21,27 @@ field() { [[ "$1" =~ (^| )$2=([^ ]+) ]] && echo "${BASH_REMATCH[2]}"; }
 
 STEPS="
 wait 10
-spawn spearman 636,384 18 1
+key f1
+spawn spearman 640,384 6 1
 spawn marshal 612,384 1 0
+spawn knight 616,388 16 0
 camera 615,384 0 70 40
 wait 5
 dragworld 596,g,372 632,g,396
 wait 2
 clickworld 655,g,384 right
 key plus*2
-untilend 4000
-wait 12
+untilend 6000
+untilfinale 1.7
 print
 shot $OUT/ui-finale-swoop.png
-wait 40
+untilfinale 4.2
 shot $OUT/ui-finale-victory.png
-wait 70
+untilfinale 7.6
 print
 shot $OUT/ui-finale-cheer.png
-wait 400
+untilfinale 99
+wait 20
 print
 shot $OUT/ui-finale-story.png
 clickui end_tab_stats
@@ -47,7 +50,7 @@ shot $OUT/ui-finale-stats.png
 "
 LOG="$OUT/ui-finale.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
-  godot --path game --rendering-driver opengl3 -- --seed=1234 --units=40 --focus=612,384 --finale=on --input="$STEPS" 2>&1 \
+  godot --path game --rendering-driver opengl3 -- --seed=1234 --test-mode --units=40 --focus=612,384 --finale=on --input="$STEPS" 2>&1 \
   | grep -E "^(UI|Saved|Screenshot|Input script|Match over|Finale|War story)" | tee "$LOG"
 
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click"

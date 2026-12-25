@@ -88,21 +88,12 @@ public partial class MatchFinale : CanvasLayer
         _title.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.03f, 0.02f, 0.8f));
         _title.Modulate = new Color(1, 1, 1, 0);
         column.AddChild(_title);
-        _caption = Hud.MakeLabel(story.FinalCaption, 28);
+        // The caption and then the war's name, in the bottom bar like a film's.
+        _caption = Lower(root, story.FinalCaption, 30, heading: false);
         _caption.Name = "finale_caption";
-        _caption.HorizontalAlignment = HorizontalAlignment.Center;
-        _caption.AddThemeConstantOverride("outline_size", 6);
-        _caption.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.7f));
-        _caption.Modulate = new Color(1, 1, 1, 0);
-        column.AddChild(_caption);
-        _name = Hud.MakeLabel(story.Name, 34);
+        _name = Lower(root, story.Name, 40, heading: true);
         _name.Name = "finale_name";
-        _name.ThemeTypeVariation = UiStyle.Heading;
-        _name.HorizontalAlignment = HorizontalAlignment.Center;
-        _name.AddThemeConstantOverride("outline_size", 8);
-        _name.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.75f));
-        _name.Modulate = new Color(1, 1, 1, 0);
-        column.AddChild(_name);
+        _name.AddThemeColorOverride("font_color", new Color(1f, 0.85f, 0.45f));
 
         _skip = Hud.MakeLabel("Click or press any key to skip", 15);
         _skip.Name = "finale_skip";
@@ -115,6 +106,21 @@ public partial class MatchFinale : CanvasLayer
         _skip.Modulate = new Color(1, 1, 1, 0);
         root.AddChild(_skip);
         GD.Print($"Finale: {_shotWhat} at {story.FinalX},{story.FinalZ}, \"{story.FinalCaption}\", {story.Name}");
+    }
+
+    private static Label Lower(Control root, string text, int size, bool heading)
+    {
+        var label = Hud.MakeLabel(text, size);
+        if (heading) label.ThemeTypeVariation = UiStyle.Heading;
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.AddThemeConstantOverride("outline_size", 6);
+        label.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.8f));
+        label.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+        label.MouseFilter = Control.MouseFilterEnum.Ignore;
+        label.Modulate = new Color(1, 1, 1, 0);
+        root.AddChild(label);
+        return label;
     }
 
     private static ColorRect Bar(Control root, bool top)
@@ -180,6 +186,8 @@ public partial class MatchFinale : CanvasLayer
         float bars = Smooth(Math.Clamp(t / 0.8f, 0f, 1f)) * size.Y * 0.11f;
         _top.OffsetBottom = bars;
         _bottom.OffsetTop = -bars;
+        _caption.OffsetTop = _name.OffsetTop = -bars;
+        _caption.OffsetBottom = _name.OffsetBottom = 0;
         // A flash of the result's colour as the title lands.
         float since = t - SwoopSeconds * 0.55f;
         _flash.Color = new Color(_flash.Color, since is > 0f and < 0.9f ? 0.22f * (1f - since / 0.9f) : 0f);

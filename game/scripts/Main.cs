@@ -1337,6 +1337,9 @@ public partial class Main : Node3D
     /// <summary>Skips the finale if it is playing (scripted input's <c>skipfinale</c>).</summary>
     public void SkipFinale() => _finale?.Finish();
 
+    /// <summary>How long the finale has played, or -1 when none is playing (scripted <c>untilfinale</c>).</summary>
+    public double FinaleTime => _finale != null && !_finale.Done ? _finale.Time : -1;
+
     /// <summary>
     /// The achievements the match earned for the player at the keyboard (issue #407; see <see cref="Achievements"/>),
     /// noted in <see cref="AchievementBook"/>, each with the day it was first earned or "New!". None for a watched

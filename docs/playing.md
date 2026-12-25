@@ -52,8 +52,12 @@ to look at the Heartscar (see [The dark power](rules.md#the-dark-power-the-awake
 waking come every 7 minutes or so from 12 minutes in, as violet alerts: a star falling with crystal in its crater,
 beasts and folk fleeing the heart, the sun going dark at noon. Click one to look there and hover it for its story (see
 [Omens of the waking](rules.md#omens-of-the-waking)). With **World events** ticked on the start screen (the default), something happens to the whole land every 10 minutes or so from 15 minutes in, announced ahead as an amber alert and on the world event button in the top bar: a great star falling with gold and crystal in its crater, a great herd of elk crossing the map, a blood moon rousing the wild's beasts (and doubling what their lairs pay), or a travelling fair whose offers you trade from the top bar while a unit of yours stands by it (see [World events](rules.md#world-events)). The Surrender button under the right end of the top bar gives up, and Save beside it (F10) saves the match to carry on with later. When the match is
-over for you, the clock stops, a panel says Victory or Defeat and how, with each side's statistics and a graph of the
-match (army, workers, goods gathered or kills, picked by the buttons over it), and the match is saved as a
+over for you, the finale plays: the camera swoops down in slow motion to where the war ended (the last town hall
+falling, the town that gave up), Victory or Defeat comes up over it, and the camera rises over the winners as they
+cheer (any key or click skips it). Then the clock stops and a panel tells the story of the war: its name, a graph of
+each side's strength with the turning points numbered, how it went, the heroes and veterans who stood out and what
+decided it; its Statistics tab has each side's statistics and a graph of the
+match (army, workers, goods gathered or kills, picked by the buttons over it). The match is saved as a
 replay (in `%APPDATA%\Godot\app_userdata\RTS\replays`; the panel has a button that opens the folder).
 Watch replay plays the match back from its start, the whole map showing, with a bar of controls at the bottom (Restart, Play/Pause, speeds up to 8x, Skip 1 min, Leave); the start screen lists the newest replays to watch too. New match goes back to the start screen. See [Start screen, match end and replays](rules.md#start-screen-match-end-and-replays).
 
