@@ -162,7 +162,8 @@ namespace Rts.Game;
 ///                         default four columns south of the camera focus, those with a shield blocking a blow
 ///                         between their own (issue #352)
 ///   --lab=MODE[:M,M...]   unit models put through their motions (scenery, in player 1's colour) in a row facing
-///                         south, four columns south of the camera focus: MODE is idle, walk, strike, work
+///                         south, four columns south of the camera focus: MODE is idle, walk, fly (on the wing,
+///                         diving now and then), land (landing, walking and taking off again), strike, work
 ///                         (hammering, chopping, hoeing and fishing, one after another along the row), die, cut
 ///                         (limbs held out and tinted, to see how a model is cut), bend (a rigged model put through
 ///                         its joints, each part tinted, to see what goes with which bone) or reel (standing,
@@ -1919,7 +1920,7 @@ public partial class Main : Node3D
     /// <summary>
     /// --lab=MODE[:MODEL,MODEL...]: unit models put through their motions (scenery, in player 1's colour) in a row two
     /// and a half columns apart facing south (+z), four columns south of the camera focus, twelve to a row: MODE is
-    /// idle, walk, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
+    /// idle, walk, fly, land, strike, work (hammering, chopping, hoeing and fishing, one after another along the row), tend (a
     /// healer's heal every two seconds), die,
     /// reel (everything in turn, see UnitRenderer.Poser), cut or bend (how a model is cut into limbs and rigged); with
     /// no models named, every fighting unit type's model. A model striking strikes as its unit type does, at its own pace.

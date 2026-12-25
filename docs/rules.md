@@ -2593,7 +2593,10 @@ areas, and Orcs who beat a wolf keep it.
   - **Automatic armies** clearing lairs leave it alone unless they have 16 shooters or more and the strength to win
     (`ArmySystem.CanBringDown`), or it is already their target.
   The game draws it as a sculpted wyvern (`scripts/restyle/dragon.py`) whose arms are its wings and flap as the harpy's
-  do, and its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
+  do in the air. On the ground it goes on all fours (`DetailedUnits.Wyvern.cs`, issue #578): its body tipped level over
+  crouched hind legs, its long neck rising forward with the head held level, the wrists of its folded wings planted as
+  forefeet with the elbows up like a bat's, stepping in diagonal pairs as it walks; it fights by rearing back with its
+  wings flung open and throwing itself down claws and jaws first, and rears up roaring over a kill. Its lair as a scorched hollow round a heap of gold (`UnitModels.Dens.cs`, `LowPolyDens.Dragon`). All numbers are
   first guesses for playtesting.
 - **The warlord hunts you** (`WarlordTests`; `warlord` in `data/units.json`, `warlord` in its lair, `LairDef.Warlord`,
   `WarlordDef`, `MonsterSystem.Warlord.cs`): a named raider chief with a war camp in the grassland, one on every map but in

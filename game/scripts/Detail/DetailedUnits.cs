@@ -76,6 +76,8 @@ public sealed class RigDef
     public float Bob = 2.4f;
     /// <summary>How hard the weapon arm (or the head) swings in a blow.</summary>
     public float Blow = 1f;
+    /// <summary>A wyvern rigged as a person whose arms are its wings: on the ground it goes on all fours (DetailedUnits.Wyvern.cs).</summary>
+    public bool Fours;
     /// <summary>Whether far out it is drawn in voxels four units across, for a model with no plain one (<see cref="UnitModels"/>).</summary>
     public bool Far;
     /// <summary>The file an imported model comes from, so it can be cut into limbs (see <see cref="Sculpted.CutLimbs"/>).</summary>
@@ -168,6 +170,8 @@ public partial class DetailedUnits : Node3D
         /// <summary>How far (metres) the free arm pulls back drawing a bow: a fifth of its shoulder's height.</summary>
         public float Pull;
         public float StrideMetres, LegSwing, ArmSwing, Lean, Bob, Blow;
+        /// <summary>On all fours on the ground (<see cref="RigDef.Fours"/>).</summary>
+        public bool Fours;
         /// <summary>The side (+1 or -1 along x) its weapon arm is on, and the side of the leg that leads the walk (<see cref="Role.LegA"/>).</summary>
         public float WeaponSide = 1f, LegSide = -1f;
         /// <summary>How high its hips are (metres); 0 with no legs of its own.</summary>
@@ -331,7 +335,7 @@ public partial class DetailedUnits : Node3D
             {
                 Roles = def.Roles, Pivots = pivots, Levels = levels.ToArray(),
                 StrideMetres = def.StrideBlocks * ChunkMesher.BlockSize, LegSwing = def.LegSwing, ArmSwing = def.ArmSwing,
-                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow,
+                Lean = def.Lean, Bob = def.Bob * Sculpt.UnitSize, Blow = def.Blow, Fours = def.Fours,
                 Skel = def.Bones is { } bones ? MakeSkel(bones) : null,
             };
         }
