@@ -6091,15 +6091,25 @@ use (the design doc's "Shape with magic"). A unit type has its spells in `data/u
   Forest button (Shift+L) show with a mage selected, the Flood button (Ctrl+Y) with a marsh shaman, greyed out with the wait while none of the selected is ready. All numbers are starting guesses to
   be tuned in playtests.
 - **How it looks** (`game/scripts/SpellRenderer.cs`, `CombatRenderer.Spells.cs`; none of it is part of the rules, where
-  a wall is there, and a chasm open, in the tick it is cast): the ground an earth wall and a chasm move is drawn
+  a wall is there, a chasm open, the water frozen, the ground flooded and a tree full-grown in the tick it is
+  cast): the ground, ice, water and trees a spell makes are drawn
   moving. The casters plant their staffs and haul (to raise a wall) or raise them and thrust them at the line
   (to open a chasm). A light in the caster's own colour runs the line from their end; the wall heaves up behind it
   with a little overshoot, in about a second, throwing dust from its foot and clods from its top, and when its time
   is up it slumps back unevenly into the ground under a cloud of dust. A chasm opens along a jagged crack of light:
   the ground caves in behind it, the middle of the line first, with those standing on it, dust blows up and stones
   roll off the lips; when it closes the ground comes up again under them, the edges first, and a seam of light
-  runs out along the crack as it shuts. With fog of war the ground moves only where you see: elsewhere the land
-  stays as you last saw it, and the light, dust and sound are held back like any shot's.
+  runs out along the crack as it shuts. An ice bridge freezes across from the casters' bank: a cold light runs
+  ahead over the water and the ice pops up behind it along a ragged front, throwing rime, in well under a second;
+  when its time is up it breaks into floes that tip, shrink and sink, leaving swells and spray. A flood's ground
+  sinks along the line from the shaman's end into a trench, and the pool's water wells up over it behind the
+  sinking, meeting its banks in a line of foam, with ripples running out; when it drains the water sinks away level
+  into its muddy bed, the ground comes back up from the shaman's end, and a wet patch dries where it was. Trees a spell grows shoot up out of the ground thin, with a bud
+  of leaves on the tip that swells into the crown, a grove's trees one after another away from its mages, leaves
+  blowing round them; a forester's sapling grows into its tree the same way without the magic's light, and so do
+  the trees that spring up round the wildwood queen and where a treant falls. With fog of war the ground moves
+  only where you see: elsewhere the land stays as you last saw it, and the light, dust and sound are held back
+  like any shot's.
 
 ## Elemental combos
 

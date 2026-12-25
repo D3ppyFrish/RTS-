@@ -74,6 +74,33 @@ public class ForesterTests
     }
 
     [Fact]
+    public void ASaplingThatGrowsIsNotedToBeDrawnGrowing()
+    {
+        var (sim, _, _) = Lodge();
+        // Up to the tick the first tree stands in.
+        var planted = new System.Collections.Generic.List<Sapling>();
+        for (int k = 0; k < 60 * Tps + EconomySystem.SaplingGrowTicks + 5 * Tps && sim.Economy.TreesGrown == 0; k++)
+        {
+            planted = sim.Economy.Saplings.ToList();
+            sim.Step();
+        }
+        Assert.True(sim.Economy.TreesGrown >= 1);
+        var tree = Assert.Single(sim.Spells.Sprung);
+        Assert.Equal(Sprout.Sapling, tree.How);
+        Assert.Equal(-1, tree.Owner);
+        Assert.Equal(sim.Tick - 1, tree.Tick);
+        Assert.Contains(planted, p => (p.X, p.Y, p.Z) == (tree.X, tree.Y, tree.Z));
+        // The foot of its trunk was the sapling; the rest of it open air.
+        int foot = tree.Blocks.IndexOf((tree.X, tree.Y, tree.Z));
+        Assert.True(foot >= 0);
+        Assert.Equal(BlockType.Leaves, tree.Was[foot]);
+        Assert.Equal(BlockType.Wood, sim.World.Get(tree.X, tree.Y, tree.Z));
+        Assert.All(tree.Was.Where((_, k) => k != foot), was => Assert.Equal(BlockType.Air, was));
+        sim.Run(SpellSystem.SproutTicks);
+        Assert.Empty(sim.Spells.Sprung);
+    }
+
+    [Fact]
     public void AGrownTreeIsFelledForWood()
     {
         var (sim, _, workers) = Lodge();
