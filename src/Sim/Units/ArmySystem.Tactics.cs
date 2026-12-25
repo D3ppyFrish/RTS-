@@ -20,6 +20,10 @@ public enum ArmyTactic : byte
     Kite = 16,
     /// <summary>One great foe (a monster, a boss) is most of the enemy: everyone fights it at once, from all sides.</summary>
     GangUp = 32,
+    /// <summary>An enemy colossus is near: those that hurt it most and the archers go at it, everyone near piles in while it is cracked open.</summary>
+    Topple = 64,
+    /// <summary>The army's own colossus is beset: its soldiers near turn on the foes at it, first those it is weak to.</summary>
+    Escort = 128,
 }
 
 /// <summary>
@@ -264,6 +268,11 @@ public sealed partial class ArmySystem
             if (!a.Committed && archers * 100 >= ours * KiteRangedPercent && mix.SlowMelee * 100 >= mix.Total * KitePercent) t |= ArmyTactic.Kite;
             if (mix.Big >= 0) t |= ArmyTactic.GangUp;
         }
+        // Colossi (ArmySystem.Colossi.cs): bringing down theirs, keeping ours.
+        int theirs = EnemyColossus(a);
+        if (theirs >= 0) t |= ArmyTactic.Topple;
+        int mine = OwnColossus(a, body);
+        if (mine >= 0 && Beset(a, mine)) t |= ArmyTactic.Escort;
         // A burrower tunnelling at it (MonsterSystem.Burrows.cs): it stops and braces where it stands, shields locked,
         // so the burst finds it standing its ground rather than strung out on the march.
         if (!a.Committed && !engaged && Burrower(a) is var (bx, bz))
@@ -290,7 +299,9 @@ public sealed partial class ArmySystem
         if (t == ArmyTactic.None) return false;
 
         if ((t & ArmyTactic.Hunt) != 0) HuntSoft(a, body);
-        if ((t & ArmyTactic.GangUp) != 0) GangUp(a, body, mix.Big);
+        if ((t & ArmyTactic.Escort) != 0) EscortColossus(a, body, mine);
+        if ((t & ArmyTactic.Topple) != 0) BringDownColossus(a, body, theirs);
+        if ((t & ArmyTactic.GangUp) != 0 && (mix.Big < 0 || mix.Big != theirs)) GangUp(a, body, mix.Big); // a colossus: only what hurts it
         if ((t & ArmyTactic.Kite) != 0) KeepAway(a, body, archerSpeed);
         if ((t & ArmyTactic.Rush) != 0) Rush(a, body, mix, (was & ArmyTactic.Rush) == 0);
         if ((t & ArmyTactic.Brace) != 0)

@@ -341,6 +341,15 @@ public sealed class UnitDef
     /// </summary>
     public BossDef? Boss { get; init; }
     /// <summary>
+    /// A colossus (<c>"colossus"</c>; see <c>CombatSystem.Colossi.cs</c> and "Colossi" in docs/rules.md): each faction's one
+    /// towering late unit. One of a kind as a hero is, it fights with a boss's telegraphed moves (<see cref="Boss"/>), never
+    /// runs, sleeps or is thrown about, everyone is told when it comes, and when it dies it topples, crushing whoever is under
+    /// it. Null for every other unit.
+    /// </summary>
+    public ColossusDef? Colossus { get; init; }
+    /// <summary>True if a player has at most one living unit of this type at once: a hero or a colossus.</summary>
+    public bool OneOfAKind => Hero || Colossus != null;
+    /// <summary>
     /// The monster is a dragon (<c>"dragon"</c>; see <c>MonsterSystem.Dragon.cs</c>): its den is a hoard that can be robbed,
     /// it wakes with warning and scorches the forests it flies over. Null for any other unit.
     /// </summary>
@@ -652,6 +661,36 @@ public sealed class BossMoveDef
     /// alight (in weather a fire can be lit in); 0 for a move that does not burn.
     /// </summary>
     public int Burns { get; init; }
+}
+
+/// <summary>
+/// A colossus (<c>"colossus"</c> on a unit; see <see cref="UnitDef.Colossus"/> and <c>CombatSystem.Colossi.cs</c>): how it
+/// falls, what comes out of it then, and what it does that the others do not.
+/// </summary>
+public sealed class ColossusDef
+{
+    /// <summary>Columns it reaches as it topples over (from where it stood, away from its killer): whoever is there is crushed.</summary>
+    public int FallLength { get; init; } = 6;
+    /// <summary>Columns either side of its line of fall that it crushes.</summary>
+    public Fix64 FallWidth { get; init; } = Fix64.FromRatio(3, 2);
+    /// <summary>Damage (crushing) to each unit it falls on, its own side's too.</summary>
+    public int FallDamage { get; init; } = 120;
+    /// <summary>Ticks from its death until it hits the ground (as long as it takes to topple).</summary>
+    public int FallTicks { get; init; } = 2 * Simulation.TicksPerSecond;
+    /// <summary>Ticks those it falls on are knocked down.</summary>
+    public int FallDown { get; init; } = 2 * Simulation.TicksPerSecond;
+    /// <summary>Who comes out of it once it has fallen (its crew, or its bones getting up), on its owner's side; null for nobody.</summary>
+    public UnitDef? Crew { get; internal set; }
+    /// <summary>How many of <see cref="Crew"/> come out.</summary>
+    public int CrewCount { get; init; }
+    /// <summary>Percent of its hit points it gets back for each death with life in it within <see cref="FeedRadius"/> (the Bone colossus).</summary>
+    public int Feeds { get; init; }
+    /// <summary>Columns a death has to be within to feed it (see <see cref="Feeds"/>).</summary>
+    public int FeedRadius { get; init; } = 8;
+    /// <summary>Percent more damage it takes from each kind of blow (slash, pierce, crush): what it is weak to, beside <see cref="UnitDef.WeakTo"/>.</summary>
+    public int[] Brittle { get; init; } = new int[3];
+    /// <summary>Columns round it that enemy soldiers are knocked down as it first comes into the world (its arrival).</summary>
+    public int ArriveRadius { get; init; } = 4;
 }
 
 /// <summary>A boss's fight (<c>"boss"</c> on a monster): see <see cref="UnitDef.Boss"/> and <c>CombatSystem.Bosses.cs</c>.</summary>

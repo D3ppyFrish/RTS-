@@ -333,6 +333,8 @@ public partial class BattleReportPanel : PanelContainer
             ArmyTactic.Rush => "Mostly archers: it closed on them fast.",
             ArmyTactic.Kite => "Slow melee: its archers kept out of reach and shot.",
             ArmyTactic.GangUp => "A great foe: everyone went at it from all sides.",
+            ArmyTactic.Topple => "Their colossus: what hurts it most went at it, and everyone piled in when it was cracked open.",
+            ArmyTactic.Escort => "Its colossus was beset: the soldiers by it turned on those at it.",
             _ => "It changed how it fights.",
         },
         ArmyNoteKind.Counter => (uint)n.Def < (uint)_sim.Content.Units.Count

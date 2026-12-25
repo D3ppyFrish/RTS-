@@ -352,6 +352,37 @@ public sealed class InputScript
                 _untilLeft = Int(parts, 2, 1800);
                 return false;
             }
+            case "killcolossus":
+            {
+                // killcolossus: the newest living colossus struck dead, so it topples (test mode scripts only; CombatSystem.Colossi.cs).
+                if (main.Sim is not { } sim) return true;
+                int last = -1;
+                for (int i = 0; i < sim.Units.Count; i++)
+                    if (sim.Combat.IsColossus(i)) last = i;
+                if (last >= 0) sim.Schedule(sim.Tick, new SandboxUnitsCommand(PlayerControl.LocalPlayer, new[] { sim.Units.Id[last] }, SandboxAction.Kill));
+                return true;
+            }
+            case "untilcolossus" when parts.Length > 1:
+            {
+                // untilcolossus STATE [TICKS]: until a colossus has just come (arrived), is going over (toppling) or has
+                // landed (landed) (CombatSystem.Colossi.cs).
+                string state = parts[1].ToLowerInvariant();
+                _until = () =>
+                {
+                    if (main.Sim is not { } sim) return false;
+                    var c = sim.Combat;
+                    return state switch
+                    {
+                        "arrived" => c.Arrivals.Count > 0,
+                        "toppling" => c.Topplings.Any(t => t.Lands > sim.Tick),
+                        "landed" => c.Topplings.Any(t => t.Lands <= sim.Tick),
+                        _ => true,
+                    };
+                };
+                _untilWhat = $"a colossus to be '{state}'";
+                _untilLeft = Int(parts, 2, 1800);
+                return false;
+            }
             case "hurtwarlord":
             {
                 // hurtwarlord: the newest warlord down to a fifth of his hit points, so he runs (test mode scripts only).

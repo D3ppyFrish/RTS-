@@ -97,11 +97,11 @@ public sealed partial class CombatSystem
         _ => 100,
     };
 
-    /// <summary>True if unit j is one a hero sizes up: another player's hero or a wild boss.</summary>
+    /// <summary>True if unit j is one a hero sizes up: another player's hero, a wild boss or a colossus.</summary>
     private bool Sizable(int j)
     {
         var d = Def(j);
-        return U.Illusion[j] == 0 && (d.Hero ? U.Owner[j] < Simulation.WildPlayer : d.Boss != null && U.Owner[j] == Simulation.WildPlayer);
+        return U.Illusion[j] == 0 && (d.Hero ? U.Owner[j] < Simulation.WildPlayer : d.Boss != null && (U.Owner[j] == Simulation.WildPlayer || d.Colossus != null));
     }
 
     /// <summary>A unit's might: its hit points times its damage a second (as an army weighs a unit).</summary>

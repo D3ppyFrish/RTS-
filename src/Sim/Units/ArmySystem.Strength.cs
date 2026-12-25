@@ -35,7 +35,7 @@ public sealed partial class ArmySystem
     /// <summary>Adds <paramref name="n"/> (1 or -1) soldiers of a kind to what a kept army is kept at. Heroes, one of a kind, are left out.</summary>
     private void Count(Army a, int def, int n)
     {
-        if (_sim.Content.Units[def].Hero) return;
+        if (_sim.Content.Units[def].OneOfAKind) return;
         for (int k = 0; k < a.Kinds.Count; k++)
         {
             var kind = a.Kinds[k];
@@ -57,12 +57,12 @@ public sealed partial class ArmySystem
     {
         var (have, training) = (0, 0);
         foreach (var m in a.Roll)
-            if (U.IndexOf(m.Id) is >= 0 and var i && !_sim.Content.Units[U.Def[i]].Hero) have++;
+            if (U.IndexOf(m.Id) is >= 0 and var i && !_sim.Content.Units[U.Def[i]].OneOfAKind) have++;
         foreach (var b in _sim.Buildings.All)
         {
             if (b.Owner != a.Owner || b.RallyArmy != a.Id) continue;
             foreach (int q in b.Queue)
-                if (!_sim.Content.Units[q].Hero) training++;
+                if (!_sim.Content.Units[q].OneOfAKind) training++;
         }
         return (have + training, training);
     }

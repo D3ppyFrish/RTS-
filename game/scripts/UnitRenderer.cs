@@ -318,6 +318,8 @@ public partial class UnitRenderer : Node3D
         public float PushX, PushZ;
         /// <summary>How high (blocks) over the ground a flyer was when it was shot down: it plummets that far first.</summary>
         public float Drop;
+        /// <summary>How much slower than a man it goes over: a colossus takes its whole fall (see CombatSystem.Colossi.cs).</summary>
+        public float Slow = 1f;
     }
     private readonly List<Corpse> _corpses = new();
 
@@ -1439,6 +1441,7 @@ void fragment() {
             });
         }
         _lastDeathTick = newest;
+        foreach (var c in _corpses) if (c.Slow == 1f) Topple(c);
         _corpses.RemoveAll(c => SinceDeath(c.Death, alpha) > CorpseSeconds + SinkSeconds);
         _flourishes.Clear();
         foreach (var c in _corpses)
@@ -1446,6 +1449,26 @@ void fragment() {
             if (c.Death.Ranged || c.Death.Killer == 0 || c.Death.Bled) continue;
             float f = Flourishing(SinceDeath(c.Death, alpha));
             if (f > 0f && (!_flourishes.TryGetValue(c.Death.Killer, out float had) || had < f)) _flourishes[c.Death.Killer] = f;
+        }
+    }
+
+    /// <summary>
+    /// A fallen colossus goes over as the core says it does (CombatSystem.Topplings): the way it falls, slowly enough to
+    /// land just as the core's fall lands and crushes whoever is under it, face first, not knocked back.
+    /// </summary>
+    private void Topple(Corpse c)
+    {
+        var def = _sim.Content.Units[c.Death.Def];
+        if (def.Colossus is not { } colossus) return;
+        foreach (var t in _sim.Combat.Topplings)
+        {
+            if (t.Id != c.Death.Id) continue;
+            float yaw = Mathf.Atan2(t.Dx.ToFloat(), t.Dz.ToFloat());
+            // A beast rolls over onto its side: turned a quarter so its flank goes over toward the fall.
+            c.Yaw = c.Side ? yaw - Mathf.Pi / 2 : yaw;
+            (c.Turn, c.Forward, c.PushX, c.PushZ) = (0f, true, 0f, 0f);
+            c.Slow = (DetailedUnits.StaggerSeconds + DetailedUnits.FallSeconds) / Math.Max(0.2f, colossus.FallTicks / (float)Simulation.TicksPerSecond);
+            return;
         }
     }
 
@@ -1472,6 +1495,7 @@ void fragment() {
             if (!_fog.Sees((int)MathF.Floor(x), (int)MathF.Floor(z))) continue;
             float t = SinceDeath(d, alpha);
             float lie = c.Boat ? 0.5f : c.Wreck ? 1.2f : 1.5f;
+            float falling = t * c.Slow; // how far through its fall, by a man's time: a colossus goes over slowly
             // Knocked back as it falls, sliding to a stop.
             float knock = t <= 0f ? 0f : 1f - (1f - Math.Min(1f, t / 0.45f)) * (1f - Math.Min(1f, t / 0.45f));
             x += c.PushX * knock;
@@ -1487,10 +1511,10 @@ void fragment() {
             float yaw = c.Yaw + c.Turn * Mathf.SmoothStep(0f, 0.45f, t);
             if (c.HeadOff && t > 0) HeadsOff++;
             var mo = c.Was;
-            mo.Death = new DetailedUnits.Death(Math.Max(0f, t), c.Forward, c.Side || c.Wreck || c.Boat, c.HeadOff && t > 0, lie);
+            mo.Death = new DetailedUnits.Death(Math.Max(0f, falling), c.Forward, c.Side || c.Wreck || c.Boat, c.HeadOff && t > 0, lie);
             if (detailed && _detail.Add(c.Model, at, at.DistanceSquaredTo(eye), yaw, team, in mo, _time, d.Id)) continue;
             var b = _batchByOwnerDef[d.Owner & 7][d.Def];
-            float topple = DetailedUnits.Toppled(t, lie);
+            float topple = DetailedUnits.Toppled(falling, lie);
             Write(b, Mathf.Cos(yaw), Mathf.Sin(yaw), at.X, at.Y, at.Z, team, tip: c.Forward ? topple : -topple);
         }
     }

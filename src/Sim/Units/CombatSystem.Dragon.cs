@@ -128,11 +128,12 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// A move that burns (<see cref="BossMoveDef.Burns"/>) lands round (x, z) on level y: the trees in its ring catch alight
-    /// and every building in it is scorched.
+    /// and every building in it hostile to <paramref name="by"/> (the wild's: every player's; a colossus's: its enemies')
+    /// is scorched, by <paramref name="by"/>.
     /// </summary>
     private readonly List<Building> _burning = new();
 
-    private void Burn(BossMoveDef move, Fix64 x, int y, Fix64 z)
+    private void Burn(BossMoveDef move, Fix64 x, int y, Fix64 z, int by)
     {
         int cx = x.FloorToInt(), cz = z.FloorToInt();
         int r = move.Radius.FloorToInt();
@@ -147,17 +148,17 @@ public sealed partial class CombatSystem
                 if (!w.InBounds(bx, 0, bz)) continue;
                 int top = _sim.Movement.GroundUnder(bx, bz) - 1;
                 if (top < y - MoveHeight || top > y + 12 || !FireSystem.CanBurn(w.Get(bx, top, bz))) continue;
-                _sim.Fire.IgniteAround(bx, top, bz, Simulation.WildPlayer);
+                _sim.Fire.IgniteAround(bx, top, bz, by);
             }
         if (move.Burns <= 0) return;
         // The buildings in the ring are gathered first: one burnt down is taken off the list being read.
         _burning.Clear();
         foreach (var b in _sim.Buildings.All)
-            if (b.Owner >= 0 && b.Owner < Simulation.WildPlayer && b.ColumnDistance(cx, cz) <= r) _burning.Add(b);
+            if (b.Owner >= 0 && b.Owner < Simulation.WildPlayer && b.Owner != by && Hostile(by, b.Owner) && b.ColumnDistance(cx, cz) <= r) _burning.Add(b);
         foreach (var b in _burning)
         {
             if (_sim.Buildings.Get(b.Id) != b) continue; // brought down with one burnt before it
-            Scorch(b, move.Burns, Simulation.WildPlayer);
+            Scorch(b, move.Burns, by);
             BuildingsBurned++;
         }
         _burning.Clear();

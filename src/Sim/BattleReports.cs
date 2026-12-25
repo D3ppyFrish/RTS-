@@ -429,7 +429,7 @@ public sealed class BattleReports
 
     private static IEnumerable<ArmyTactic> Tactics(ArmyTactic set)
     {
-        for (int bit = 1; bit <= (int)ArmyTactic.GangUp; bit <<= 1)
+        for (int bit = 1; bit <= (int)ArmyTactic.Escort; bit <<= 1)
             if (((int)set & bit) != 0) yield return (ArmyTactic)bit;
     }
 
