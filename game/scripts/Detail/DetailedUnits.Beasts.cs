@@ -1,0 +1,775 @@
+using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Godot;
+
+namespace Rts.Game.Detail;
+
+/// <summary>
+/// How beasts on four legs move (see <see cref="BeastSkeleton"/>): wolves, boars, deer, hounds, the pack pony. As
+/// for a rigged person (<see cref="PlaceSkel"/>), what a beast is doing is turned into a pose it aims for
+/// (<see cref="AimBeast"/>, a <see cref="BeastPose"/>) that says where things go: where each foot is on the ground,
+/// how its trunk is tipped and how its back is bent, where its neck carries its head, how its tail hangs. The pose it
+/// is drawn in follows on springs, and the legs are then worked out from it (<see cref="PlaceBeast"/>): each is two
+/// bones between its hip or shoulder and its foot, so its knee or hock folds as it must.
+///
+/// It goes at the gait its speed asks of legs its length (<see cref="PaceOf"/>): a walk, each foot in turn; a trot,
+/// on its diagonals; a canter; a gallop, hind feet then forefeet with a moment in the air after each pair, its back
+/// arching and stretching and its trunk rocking over them. A foot on the ground stays where it is put, so nothing
+/// slides (<see cref="Step"/>). Standing, it breathes, shifts, looks about and swishes its tail, and a grazer puts
+/// its head down to the ground now and then. It fights as its kind does (<see cref="BeastBlow"/>): a wolf crouches
+/// and springs, a boar or a stag lowers its head and throws it up, a pony rears. Struck, it is knocked the way of
+/// the blow; killed, its legs give way and it rolls onto its side, neck and tail gone limp.
+/// </summary>
+public partial class DetailedUnits
+{
+    /// <summary>A beast's bones, ready to pose (metres, in the unit's own frame as the model stands).</summary>
+    private sealed class Beast
+    {
+        public Vector3 Pelvis, Waist, NeckAt, Skull, Nose, TailAt;
+        public int Hind, Fore, Neck, Head, Tail = -1;
+        /// <summary>Its legs: the forelegs on the -x and the +x side, then the hind legs.</summary>
+        public readonly Limb[] Leg = new Limb[4];
+        /// <summary>The way each leg's middle joint points: a knee forward, a hock back.</summary>
+        public readonly Vector3[] Pole = new Vector3[4];
+        /// <summary>
+        /// Where each foot stands square: as far in front of or behind its own joint as its pair's are between them.
+        /// A model made in the middle of a stride stands as it was made, but walks about these.
+        /// </summary>
+        public readonly Vector3[] Square = new Vector3[4];
+        /// <summary>The bone above each part's, as a part (-1 for the hindquarters).</summary>
+        public int[] Above = Array.Empty<int>();
+        public BeastBone[] BoneOf = Array.Empty<BeastBone>();
+        /// <summary>The mean length of its legs, from hips to shoulders, half the width its feet stand apart, and half its body's.</summary>
+        public float LegLength, Spine, HalfWidth, Flank;
+        /// <summary>How far its tail points up from straight behind as it stands (radians).</summary>
+        public float TailRise;
+        /// <summary>How far its neck comes down to put its nose to the ground (radians).</summary>
+        public float Graze;
+        /// <summary>How steeply its neck rises from its shoulders to its skull as it stands (radians).</summary>
+        public float NeckRise;
+        public BeastBlow Blow;
+        public bool Grazes;
+    }
+
+    private static Beast MakeBeast(BeastSkeleton s)
+    {
+        const float u = Sculpt.UnitSize;
+        Vector3 J(BeastBone bone) => s.Joint[(int)bone] * u;
+        Vector3 E(BeastBone bone) => s.End[(int)bone] * u;
+        var b = new Beast
+        {
+            Pelvis = J(BeastBone.Hind), Waist = J(BeastBone.Fore), NeckAt = J(BeastBone.Neck), Skull = J(BeastBone.Head), Nose = E(BeastBone.Head),
+            Hind = s.Part[(int)BeastBone.Hind], Fore = s.Part[(int)BeastBone.Fore], Neck = s.Part[(int)BeastBone.Neck],
+            Head = s.Part[(int)BeastBone.Head], Tail = s.Part[(int)BeastBone.Tail], BoneOf = s.BoneOf,
+            Blow = s.Blow, Grazes = s.Grazes, Flank = s.Flank * u,
+        };
+        b.Above = new int[s.BoneOf.Length];
+        for (int p = 0; p < b.Above.Length; p++)
+            b.Above[p] = s.BoneOf[p] == BeastBone.Hind ? -1 : s.Part[(int)BeastSkeleton.Parent(s.BoneOf[p])];
+        if (b.Tail >= 0)
+        {
+            b.TailAt = J(BeastBone.Tail);
+            var d = E(BeastBone.Tail) - b.TailAt;
+            b.TailRise = MathF.Atan2(d.Y, -d.Z);
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            var upper = BeastBone.ForeUpL + 2 * k;
+            var leg = new Limb
+            {
+                Root = J(upper), Mid = J(upper + 1), End = E(upper + 1),
+                Upper = s.Part[(int)upper], Lower = s.Part[(int)upper + 1], Hand = -1,
+            };
+            // Bent the way it is made bent: the tool puts a foreleg's knee to the front of its line, and a hock is behind its own.
+            b.Pole[k] = Measure(ref leg, new Vector3(0f, 0f, k < 2 ? 1f : -1f), 0.012f);
+            leg.Way0 = (leg.End - leg.Root).Normalized();
+            b.Leg[k] = leg;
+            b.LegLength += (leg.L1 + leg.L2) / 4f;
+            b.HalfWidth += MathF.Abs(leg.End.X) / 4f;
+        }
+        for (int pair = 0; pair < 4; pair += 2)
+        {
+            ref var l = ref b.Leg[pair];
+            ref var r = ref b.Leg[pair + 1];
+            float ahead = (l.End.Z - l.Root.Z + r.End.Z - r.Root.Z) / 2f;
+            float ground = (l.End.Y + r.End.Y) / 2f;
+            b.Square[pair] = new Vector3(l.End.X, ground, l.Root.Z + ahead);
+            b.Square[pair + 1] = new Vector3(r.End.X, ground, r.Root.Z + ahead);
+        }
+        b.Spine = Math.Max(0.05f, ((b.Leg[0].Root + b.Leg[1].Root) / 2f).DistanceTo((b.Leg[2].Root + b.Leg[3].Root) / 2f));
+        if (b.Flank < b.HalfWidth) b.Flank = b.HalfWidth * 1.3f;
+        var carried = b.Skull - b.NeckAt;
+        b.NeckRise = MathF.Atan2(carried.Y, MathF.Max(1e-4f, carried.Z));
+        // Its nose to the ground: its neck swung down about its root as far as that takes.
+        var reach = b.Nose - b.NeckAt;
+        float long_ = MathF.Sqrt(reach.Y * reach.Y + reach.Z * reach.Z);
+        if (long_ > 1e-4f)
+        {
+            float now = MathF.Atan2(reach.Y, reach.Z);
+            float down = -MathF.Asin(Math.Clamp((b.NeckAt.Y - 0.05f * b.LegLength) / long_, 0f, 1f));
+            b.Graze = Math.Clamp(now - down, 0f, 1.7f);
+        }
+        return b;
+    }
+
+    /// <summary>
+    /// A pose of a beast (radians, metres). A foot is given from where it stands as the model was made, in the
+    /// unit's own frame (towards +x, up, forward). Its trunk is tipped (<see cref="Pitch"/>: nose down) and rolled
+    /// about its waist, which is also where its back bends: arched (<see cref="Arch"/>: humped, its feet gathered
+    /// under it; negative, hollow and stretched out), bent to a side, twisted. The neck turns on the forequarters and
+    /// the head on the neck (pitch: down); the tail on the hindquarters (pitch: lifted).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BeastPose
+    {
+        public float FootX0, FootY0, FootZ0, FootX1, FootY1, FootZ1, FootX2, FootY2, FootZ2, FootX3, FootY3, FootZ3;
+        /// <summary>How far its legs hang from it instead of standing on the ground (dying): then how far they are folded, thrown fore and aft, and drooped to the ground it lies on.</summary>
+        public float Loose, Fold, Splay, Droop;
+        public float Pitch, Roll, Arch, Bend, Twist;
+        public float NeckPitch, NeckYaw, HeadPitch, HeadYaw, HeadRoll;
+        public float TailPitch, TailYaw;
+        /// <summary>The waist moved in the unit's own frame (to its side, up, forward) and the whole unit turned.</summary>
+        public float X, Y, Z, Yaw;
+        public const int Count = 32;
+        public const int Body = 16, Head = 21, TailAt = 26, Root = 28;
+    }
+
+    private static void Follow(Puppet p, ref BeastPose want, in Feel feel, float dt)
+    {
+        var at = MemoryMarshal.CreateSpan(ref p.Beast.FootX0, BeastPose.Count);
+        var vel = MemoryMarshal.CreateSpan(ref p.BeastVel.FootX0, BeastPose.Count);
+        var to = MemoryMarshal.CreateSpan(ref want.FootX0, BeastPose.Count);
+        for (int k = 0; k < BeastPose.Count; k++)
+        {
+            float omega, damp;
+            if (k < BeastPose.Body) (omega, damp) = (feel.Legs, feel.LegsDamp);
+            else if (k < BeastPose.Head) (omega, damp) = (feel.Body, feel.BodyDamp);
+            else if (k < BeastPose.TailAt) (omega, damp) = (feel.Head, feel.HeadDamp);
+            // A tail is the loosest thing on it (the arms' numbers, which a beast has no other use for).
+            else if (k < BeastPose.Root) (omega, damp) = (feel.Arms, feel.ArmsDamp);
+            else (omega, damp) = (feel.Root, feel.RootDamp);
+            Spring(ref at[k], ref vel[k], to[k], omega, damp, dt);
+        }
+    }
+
+    // ---- Gaits -------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// How a beast's legs go at a speed: the ground a whole cycle covers (metres), the share of it each foot is on the
+    /// ground, the gait (0 a walk, 1 a trot, 2 a canter, 3 a gallop, and between), when in the cycle each foot comes
+    /// down (forelegs -x and +x, hind legs -x and +x), how high a foot is lifted and how far it crouches into its run.
+    /// </summary>
+    private readonly record struct Pace(float Stride, float Duty, float Gait, float Land0, float Land1, float Land2, float Land3, float Lift, float Crouch);
+
+    /// <summary>A number at a gait between its values at a walk, a trot, a canter and a gallop.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float At(float gait, float walk, float trot, float canter, float gallop) =>
+        gait <= 1f ? Mix(walk, trot, gait) : gait <= 2f ? Mix(trot, canter, gait - 1f) : Mix(canter, gallop, Math.Min(1f, gait - 2f));
+
+    /// <summary>
+    /// The pace of beast <paramref name="b"/> at <paramref name="speed"/> (metres a second). Short legs change up
+    /// sooner: the gait goes by the speed over the square root of the leg's length, as it does for real animals. A
+    /// walk puts each foot down in turn (hind, fore on the same side, then the other side's); a trot the diagonal
+    /// pairs together; a canter a hind foot, the other hind foot with the foreleg across from it, then the last
+    /// foreleg; a gallop the two hind feet one after the other, then the two forefeet, with a moment in the air
+    /// after each pair. The faster the gait, the longer the stride and the shorter each foot's time on the ground.
+    /// </summary>
+    private static Pace PaceOf(Beast b, float speed)
+    {
+        float leg = Math.Max(0.05f, b.LegLength);
+        float f = speed / MathF.Sqrt(9.8f * leg);
+        float gait = Mathf.SmoothStep(0.5f, 0.9f, f) + Mathf.SmoothStep(1f, 1.35f, f) + Mathf.SmoothStep(1.45f, 1.85f, f);
+        // A foot is on the ground for about a leg's length of it: all a leg can cover under a body a little crouched.
+        float duty = At(gait, 0.64f, 0.46f, 0.34f, 0.25f);
+        float stride = leg * At(gait, 0.85f, 0.9f, 0.92f, 0.95f) / duty;
+        // Faster than a gallop needs: longer strides in the air, the feet no longer on the ground.
+        if (f > 1.9f)
+        {
+            float more = MathF.Pow(f / 1.9f, 0.7f);
+            stride *= more;
+            duty /= more;
+        }
+        return new Pace(stride, duty, gait,
+            At(gait, 0.25f, 0.5f, 0.3f, 0.5f), At(gait, 0.75f, 1f, 0.6f, 0.6f), 0f, At(gait, 0.5f, 0.5f, 0.3f, 0.1f),
+            leg * At(gait, 0.13f, 0.2f, 0.26f, 0.3f), leg * At(gait, 0.02f, 0.03f, 0.05f, 0.06f));
+    }
+
+    // ---- The pose a beast aims for ------------------------------------------------------------------------
+
+    /// <summary>
+    /// A beast's body in a blow: its waist forward and up (in its waist's heights), its trunk's pitch and its back's
+    /// arch, its neck and head (pitch: down), its head turned and tilted, its forefeet off the ground (in leg
+    /// lengths), its tail lifted.
+    /// </summary>
+    private struct BeastStance
+    {
+        public float Z, Y, Pitch, Arch, Neck, Head, Turn, Tilt, Fore, Tail;
+
+        public static BeastStance Between(in BeastStance a, in BeastStance b, float t) => new()
+        {
+            Z = Mix(a.Z, b.Z, t), Y = Mix(a.Y, b.Y, t), Pitch = Mix(a.Pitch, b.Pitch, t), Arch = Mix(a.Arch, b.Arch, t),
+            Neck = Mix(a.Neck, b.Neck, t), Head = Mix(a.Head, b.Head, t), Turn = Mix(a.Turn, b.Turn, t), Tilt = Mix(a.Tilt, b.Tilt, t),
+            Fore = Mix(a.Fore, b.Fore, t), Tail = Mix(a.Tail, b.Tail, t),
+        };
+    }
+
+    private static BeastStance Bs(float z, float y, float pitch, float arch, float neck, float head, float fore = 0f, float turn = 0f,
+        float tilt = 0f, float tail = 0f) => new()
+    {
+        Z = z, Y = y, Pitch = pitch, Arch = arch, Neck = neck, Head = head, Fore = fore, Turn = turn, Tilt = tilt, Tail = tail,
+    };
+
+    /// <summary>
+    /// The three poses of a beast's blow: ready between blows, wound up for it, and as it lands.
+    /// <paramref name="stroke"/> picks one of its strokes; a <paramref name="finisher"/> is the heavy one that ends a fight;
+    /// its neck is <paramref name="lowered"/> that much further throughout.
+    /// </summary>
+    private static void BeastBlows(BeastBlow blow, int stroke, bool finisher, float lowered, out BeastStance ready, out BeastStance wound, out BeastStance hit)
+    {
+        Blows(blow, stroke, finisher, out ready, out wound, out hit);
+        ready.Neck += lowered;
+        wound.Neck += lowered;
+        hit.Neck += lowered;
+    }
+
+    /// <summary>How steeply a boar carries its neck (radians): what the blows with the head are made for.</summary>
+    private const float BoarNeck = 0.3f;
+
+    private static void Blows(BeastBlow blow, int stroke, bool finisher, out BeastStance ready, out BeastStance wound, out BeastStance hit)
+    {
+        // To one side or the other, or straight in.
+        float side = (stroke % 3) switch { 1 => 1f, 2 => -1f, _ => 0f };
+        switch (blow)
+        {
+            case BeastBlow.Gore:
+                // Head down behind its tusks or antlers; drawn back with it lower still; driven in and thrown up.
+                ready = Bs(0f, -0.04f, 0.07f, 0.03f, 0.38f, 0.10f, tail: 0.2f);
+                wound = Bs(-0.16f, -0.08f, 0.13f, 0.12f, 0.62f, 0.22f, turn: -0.25f * side, tail: 0.35f);
+                hit = finisher
+                    ? Bs(0.48f, 0.07f, -0.26f, -0.12f, -0.75f, -0.35f, 0.42f, 0.3f * side, 0.25f * side, 0.6f)
+                    : Bs(0.38f, 0.04f, -0.15f, -0.08f, -0.42f, -0.28f, 0.16f, 0.45f * side, 0.3f * side, 0.45f);
+                return;
+            case BeastBlow.Rear:
+                // Up on its hind legs, forefeet striking out.
+                ready = Bs(0f, 0f, 0f, 0f, 0.05f, 0f);
+                wound = Bs(-0.08f, -0.05f, -0.12f, 0.08f, 0.15f, 0.1f, 0.1f);
+                hit = Bs(0.12f, 0.12f, finisher ? -0.75f : -0.6f, -0.06f, 0.3f, 0.2f, finisher ? 1.1f : 0.9f, 0.2f * side, tail: 0.5f);
+                return;
+            default:
+                // Low on its feet, head level with its back; bunched back onto its haunches; sprung at the throat,
+                // forefeet off the ground, the head snapping down and across as the jaws close.
+                ready = Bs(0f, -0.07f, 0.05f, 0.05f, 0.24f, -0.14f, tail: 0.15f);
+                wound = Bs(-0.18f, -0.15f, -0.10f, 0.17f, 0.12f, -0.12f, turn: -0.2f * side, tail: -0.1f);
+                hit = finisher
+                    ? Bs(0.56f, 0.10f, -0.2f, -0.16f, -0.30f, 0.34f, 0.55f, 0.35f * side, 0.4f * side, 0.5f)
+                    : Bs(0.42f, 0.04f, -0.1f, -0.12f, -0.22f, 0.26f, 0.3f, 0.4f * side, 0.35f * side, 0.4f);
+                return;
+        }
+    }
+
+    /// <summary>A beast's body in its blow, by where it is between blows (as a person's, see <c>Striking</c>), and how tightly it is held.</summary>
+    private static BeastStance BeastStriking(Beast b, in Motion m, float time, int id, ref Feel feel)
+    {
+        float period = Math.Max(0.3f, m.Period);
+        float beat = Mathf.Sin(time * 5.2f + id * 1.7f);
+        float wind = Math.Min(0.44f, 0.42f * period), follow = Math.Min(0.46f, 0.44f * period);
+        const float Lead = 0.07f, Hold = 0.12f;
+        int next = m.Blow + 1;
+        BeastStance ready, wound, hit;
+        // A blow with the head is made from a neck carried low, as a boar's: a stag's comes down that far to make it.
+        float lowered = b.Blow == BeastBlow.Gore ? Math.Max(0f, b.NeckRise - BoarNeck) : 0f;
+        if (m.Since < follow && (m.Since < Hold || m.Until > wind))
+        {
+            // The blow has landed: held a moment in it, then back to the ready.
+            bool finisher = m.Blow == m.Finisher;
+            BeastBlows(b.Blow, m.Blow + id, finisher, lowered, out ready, out wound, out hit);
+            // Jaws shut on it: the head worried from side to side.
+            if (b.Blow == BeastBlow.Bite) hit.Turn += (finisher ? 0.4f : 0.2f) * MathF.Sin(m.Since * 38f);
+            if (m.Since < Hold)
+            {
+                (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, 34f, 0.55f, 34f, 46f);
+                return hit;
+            }
+            return BeastStance.Between(hit, ready, Ease(Seg(m.Since, Hold, follow)));
+        }
+        BeastBlows(b.Blow, next + id, next == m.Finisher, lowered, out ready, out wound, out hit);
+        // Ready: alive on its feet, weaving a little.
+        ready.Y += 0.012f * beat;
+        ready.Neck += 0.03f * beat;
+        ready.Turn += 0.1f * Mathf.Sin(time * 2.3f + id);
+        if (m.Until <= 0f) return BeastStance.Between(ready, wound, 0.55f); // waiting with the blow half wound up
+        if (m.Until <= Lead)
+        {
+            (feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp, feel.Root, feel.Legs) = (30f, 0.6f, 34f, 0.55f, 34f, 46f);
+            return hit;
+        }
+        if (m.Until <= wind) return BeastStance.Between(ready, wound, Ease(Seg(wind - m.Until, 0f, (wind - Lead) * 0.85f)));
+        return ready;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float Landing(in Pace pace, int leg) => leg switch { 0 => pace.Land0, 1 => pace.Land1, 2 => pace.Land2, _ => pace.Land3 };
+
+    /// <summary>
+    /// The pose a beast aims for doing <paramref name="m"/> (<paramref name="j"/>), how tightly it is held, and what
+    /// its stride adds to the pose it has come to (<paramref name="g"/>), <paramref name="phase"/> (radians) through
+    /// it: the stride is not followed on springs, since a foot on the ground has to be exactly where the ground is.
+    /// </summary>
+    private static void AimBeast(Rig rig, Beast b, in Motion m, float time, int id, float phase, in Pace pace, ref BeastPose j, ref BeastPose g, ref Feel feel)
+    {
+        float s = Math.Clamp(m.Stride, 0f, 1f), still = 1f - s;
+        float leg = b.LegLength, size = rig.Size;
+        var feet = MemoryMarshal.CreateSpan(ref j.FootX0, 12);
+        var steps = MemoryMarshal.CreateSpan(ref g.FootX0, 12);
+        // Half of them lead with the other side.
+        bool mirror = Chance(id, 3) > 0.5f;
+        float gait = pace.Gait;
+        if (s > 0f)
+        {
+            float u = phase / MathF.Tau;
+            u -= MathF.Floor(u);
+            float run = Math.Min(1f, gait / 3f), trotting = Math.Clamp(gait, 0f, 1f), bounding = Math.Clamp(gait - 1f, 0f, 2f) / 2f;
+            float foreDown = 0f, hindDown = 0f, onLeft = 0f, onRight = 0f;
+            for (int k = 0; k < 4; k++)
+            {
+                float ul = u - Landing(in pace, mirror ? k ^ 1 : k);
+                ul -= MathF.Floor(ul);
+                var (up, forward) = Step(ul, pace.Stride, pace.Duty, pace.Lift);
+                var rest = b.Leg[k].End;
+                var square = b.Square[k];
+                // About where it stands square, its feet a little under it as it runs.
+                steps[3 * k] = (square.X - rest.X - square.X * 0.3f * run) * s;
+                steps[3 * k + 1] = (square.Y - rest.Y + up) * s;
+                steps[3 * k + 2] = (square.Z - rest.Z + forward) * s;
+                // How much of its weight is on this foot: most in the middle of its time on the ground.
+                float on = ul < pace.Duty ? MathF.Sin(MathF.PI * ul / pace.Duty) : 0f;
+                on *= on;
+                if (k < 2) foreDown += on; else hindDown += on;
+                if (square.X < 0f) onLeft += on; else onRight += on;
+            }
+            // Each end of it down as its feet take its weight and up as they push off, so it rocks over them.
+            float rise = leg * At(gait, 0.012f, 0.04f, 0.05f, 0.055f);
+            float fore = rise * (pace.Duty - foreDown), hind = rise * (pace.Duty - hindDown);
+            g.Y = ((fore + hind) / 2f - pace.Crouch) * s;
+            g.Pitch = Math.Clamp((hind - fore) / b.Spine, -0.35f, 0.35f) * s;
+            // At a walk it sways over the side that bears it, and its back bends with its hips.
+            float sway = (onRight - onLeft) * (1f - 0.7f * trotting) * (1f - bounding);
+            g.X = leg * 0.035f * sway * s;
+            g.Roll = 0.035f * sway * s;
+            g.Bend = 0.07f * MathF.Sin(MathF.Tau * (u - (mirror ? 0.5f : 0f))) * (1f - bounding) * s;
+            // In a canter and a gallop its back humps as its feet gather under it in the air, and stretches out hollow
+            // as it flies from its hind feet to its forefeet.
+            g.Arch = At(gait, 0f, 0.02f, 0.2f, 0.34f) * MathF.Cos(MathF.Tau * (u - At(gait, 0.9f, 0.9f, 0.97f, 0.92f))) * s;
+            // Its head held steady over all that, low and reaching at a run, nodding with its forefeet at a walk.
+            float tips = g.Pitch + g.Arch * 0.5f;
+            g.NeckPitch = (-0.65f * tips + 0.12f * bounding + 0.05f * MathF.Cos(2f * MathF.Tau * u) * (1f - trotting)) * s;
+            g.HeadPitch = (-0.3f * tips - 0.1f * bounding) * s;
+            // Its tail out behind it at a run, waving with its stride (on a spring, so it trails).
+            float streams = Mathf.SmoothStep(0.5f, 2.5f, gait) * s;
+            j.TailPitch += Math.Clamp(0.15f - b.TailRise, -0.25f, 0.45f) * streams + 0.16f * MathF.Sin(2f * MathF.Tau * u - 0.6f) * s;
+            j.TailYaw += 0.26f * MathF.Sin(MathF.Tau * u - 1f) * s;
+        }
+        // Standing: its sides rising and falling, its weight shifting, looking about, its tail swishing, each in its own time.
+        float calm = still * (1f - m.Fight) * (1f - m.Flourish);
+        if (still > 0f)
+        {
+            float breath = Mathf.Sin(time * 2.1f + id * 1.3f);
+            float shift = Mathf.Sin(time * 0.53f + id * 2.1f);
+            j.Arch += 0.018f * breath * still;
+            j.Y += leg * 0.008f * breath * still;
+            j.X += leg * 0.045f * shift * still;
+            j.Roll += 0.03f * shift * still;
+            float look = Mathf.Sin(time * 0.37f + id * 0.9f) + 0.6f * Mathf.Sin(time * 0.83f + id * 1.9f);
+            j.NeckYaw += 0.3f * look * calm;
+            j.HeadYaw += 0.24f * look * calm;
+            j.HeadRoll += 0.07f * Mathf.Sin(time * 0.61f + id) * calm;
+            j.TailYaw += (0.2f * Mathf.Sin(time * 1.3f + id * 0.7f) + 0.14f * Mathf.Sin(time * 3.7f + id)) * still;
+            // Its head down to the ground now and then: a grazer at its grass a good while, a hunter at a scent.
+            float every = (b.Grazes ? 9f : 15f) + 6f * Chance(id, 11), lasts = b.Grazes ? 5f : 2.2f;
+            float into = (time + Chance(id, 12) * every) % every;
+            float down = Ease(Seg(into, 0f, 1.1f)) * (1f - Ease(Seg(into, lasts, lasts + 1.1f))) * calm;
+            if (down > 0f)
+            {
+                float busy = b.Grazes ? 0.07f * Mathf.Sin(time * 8f + id) : 0.05f * Mathf.Sin(time * 13f + id);
+                j.NeckPitch += b.Graze * 0.72f * down;
+                j.HeadPitch += (b.Graze * 0.2f + busy) * down;
+                j.NeckYaw *= 1f - 0.7f * down;
+                j.HeadYaw *= 1f - 0.7f * down;
+                j.Pitch += 0.05f * down;
+            }
+        }
+        if (m.Fight > 0f)
+        {
+            var st = BeastStriking(b, in m, time, id, ref feel);
+            float f = m.Fight;
+            j.Z += st.Z * size * f;
+            j.Y += st.Y * size * f;
+            j.Pitch = Mix(j.Pitch, st.Pitch, f);
+            j.Arch = Mix(j.Arch, st.Arch, f);
+            j.NeckPitch = Mix(j.NeckPitch, st.Neck, f);
+            j.HeadPitch = Mix(j.HeadPitch, st.Head, f);
+            j.NeckYaw = Mix(j.NeckYaw, st.Turn * 0.5f, f);
+            j.HeadYaw = Mix(j.HeadYaw, st.Turn * 0.5f, f);
+            j.HeadRoll = Mix(j.HeadRoll, st.Tilt, f);
+            j.TailPitch += st.Tail * f;
+            // Its forefeet up off the ground and tucked as it springs or rears; standing to fight, square on its feet.
+            for (int k = 0; k < 4; k++)
+            {
+                var rest = b.Leg[k].End;
+                var square = b.Square[k];
+                float brace = f * still;
+                feet[3 * k] += (square.X - rest.X + MathF.Sign(square.X) * 0.12f * b.HalfWidth) * brace;
+                feet[3 * k + 2] += (square.Z - rest.Z) * brace;
+                if (k >= 2 || st.Fore <= 0f) continue;
+                // One forefoot a little ahead of the other.
+                float lead = (k == 0) == mirror ? 1f : 0.75f;
+                feet[3 * k + 1] += st.Fore * leg * lead * f;
+                feet[3 * k + 2] += st.Fore * leg * 0.45f * lead * f;
+            }
+        }
+        // A blow that gets through knocks it the way it is struck: shoved and tipped over its feet, its head thrown.
+        if (m.Flinch > 0f)
+        {
+            float f = m.Flinch;
+            j.X += 0.14f * size * f * m.FlinchX;
+            j.Z += 0.12f * size * f * m.FlinchZ;
+            j.Roll -= 0.22f * f * m.FlinchX;
+            j.Pitch += 0.10f * f * m.FlinchZ;
+            j.Bend -= 0.2f * f * m.FlinchX;
+            j.Arch += 0.08f * f;
+            j.Y -= 0.05f * size * f;
+            j.NeckPitch -= 0.3f * f;
+            j.NeckYaw -= 0.45f * f * m.FlinchX;
+            j.HeadRoll += 0.3f * f * m.FlinchX;
+            j.TailPitch -= 0.5f * f;
+            (feel.Body, feel.Head, feel.HeadDamp) = (24f, 15f, 0.45f);
+        }
+        // Over a foe it has brought down: a hunter throws its head back and howls, a tusker tosses its head, a pony rears.
+        if (m.Flourish > 0f)
+        {
+            float f = m.Flourish;
+            switch (b.Blow)
+            {
+                case BeastBlow.Bite:
+                    j.NeckPitch = Mix(j.NeckPitch, -0.8f, f);
+                    j.HeadPitch = Mix(j.HeadPitch, -0.5f + 0.03f * Mathf.Sin(time * 17f), f);
+                    j.NeckYaw = Mix(j.NeckYaw, 0f, f);
+                    j.HeadYaw = Mix(j.HeadYaw, 0f, f);
+                    j.Pitch = Mix(j.Pitch, -0.07f, f);
+                    j.Arch = Mix(j.Arch, -0.06f, f);
+                    j.TailPitch += 0.35f * f;
+                    break;
+                case BeastBlow.Gore:
+                    float toss = Mathf.Sin(time * 8f + id);
+                    j.NeckPitch = Mix(j.NeckPitch, -0.3f + 0.3f * toss, f);
+                    j.HeadPitch = Mix(j.HeadPitch, -0.15f + 0.2f * toss, f);
+                    j.HeadYaw = Mix(j.HeadYaw, 0.25f * Mathf.Sin(time * 4f + id), f);
+                    j.Pitch = Mix(j.Pitch, -0.05f, f);
+                    j.TailPitch += 0.5f * f;
+                    // Stamping a forefoot.
+                    int stamp = mirror ? 1 : 0;
+                    float lifted = Math.Max(0f, Mathf.Sin(time * 8f + id + 1f));
+                    feet[3 * stamp + 1] += 0.3f * leg * lifted * f;
+                    feet[3 * stamp + 2] += 0.1f * leg * lifted * f;
+                    break;
+                default:
+                    j.Pitch = Mix(j.Pitch, -0.5f, f);
+                    j.Y += 0.1f * size * f;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        feet[3 * k + 1] += (0.8f + 0.15f * Mathf.Sin(time * 11f + k * 2.1f)) * leg * f;
+                        feet[3 * k + 2] += 0.4f * leg * f;
+                    }
+                    break;
+            }
+        }
+        if (m.Death is { } death) DyingBeast(b, death, id, ref j, ref feel);
+        if (Bend) Exercise(b, time, ref j);
+        if (Splay > 0f)
+            for (int k = 0; k < 4; k++) feet[3 * k] += MathF.Sign(b.Square[k].X) * Splay * 0.5f * leg;
+    }
+
+    /// <summary>The side (-1 or 1 along x) a dying beast goes down on: half of them on each.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float FallsTo(int id) => Chance(id, 5) > 0.5f ? 1f : -1f;
+
+    /// <summary>How far over a dying beast goes in all (radians): onto its side.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float BeastLies(Death death) => Math.Min(death.Lie, 1.5f) * 0.98f;
+
+    /// <summary>
+    /// A dying beast (see <see cref="Death"/>): rocked by the blow, its legs buckle under it (forelegs first if it
+    /// falls forward) as it goes over onto its side (<see cref="PlaceBeast"/> rolls it), so it comes down rather than
+    /// tips over; once it is well over they leave the ground and hang limp, thrown out fore and aft, those
+    /// uppermost sinking to the ground, its neck and head dropping to lie along it and its tail gone slack.
+    /// </summary>
+    private static void DyingBeast(Beast b, Death death, int id, ref BeastPose j, ref Feel feel)
+    {
+        float t = death.Seconds;
+        if (t <= 0f) return;
+        feel = new Feel
+        {
+            Legs = 20f, Body = 16f, Head = 10f, Arms = 8f, Root = 20f,
+            LegsDamp = 0.6f, BodyDamp = 0.55f, HeadDamp = 0.38f, ArmsDamp = 0.35f, RootDamp = 0.8f,
+        };
+        float land = StaggerSeconds + FallSeconds;
+        float most = BeastLies(death);
+        float gone = Toppled(t, most) / most;
+        float rock = Ease(Seg(t, 0f, 0.08f));
+        float buckle = Ease(Seg(t, StaggerSeconds * 0.4f, StaggerSeconds + FallSeconds * 0.7f));
+        float limp = Mathf.SmoothStep(0.3f, 0.85f, gone);
+        float down = Ease(Seg(t, land - 0.08f, land + 0.15f));
+        float side = FallsTo(id);
+        float r1 = Chance(id, 1), r2 = Chance(id, 2);
+        j.Loose = limp;
+        j.Fold = Mix(0.75f, 0.45f + 0.3f * r1, down) * limp;
+        j.Splay = Mix(0.1f, 0.3f + 0.25f * r2, down) * limp;
+        j.Droop = down;
+        // Its legs give way: down it comes, the end that was struck first.
+        j.Y = Mix(j.Y, -0.5f * b.LegLength, buckle);
+        j.Pitch = Mix(Mix(j.Pitch, death.Forward ? 0.1f : -0.1f, rock), death.Forward ? 0.22f : -0.12f, buckle) * (1f - down);
+        j.Roll *= 1f - buckle;
+        j.Arch = Mix(Mix(j.Arch, 0.14f, rock), -0.07f, down);
+        j.Bend = Mix(j.Bend, -0.12f * side, down);
+        j.Twist = 0f;
+        // Its neck and head: thrown back, then down along the ground on the side it lies on.
+        j.NeckPitch = Mix(Mix(j.NeckPitch, -0.35f, rock), 0.25f + 0.2f * r1, down);
+        j.NeckYaw = Mix(j.NeckYaw * (1f - rock), -0.4f * side, down);
+        j.HeadPitch = Mix(Mix(j.HeadPitch, -0.2f, rock), 0.15f, down);
+        j.HeadYaw = Mix(j.HeadYaw * (1f - rock), -0.3f * side, down);
+        j.HeadRoll = Mix(j.HeadRoll, 0f, buckle);
+        j.TailPitch = Mix(j.TailPitch, -0.6f, buckle);
+        j.TailYaw = Mix(j.TailYaw, -0.5f * side, down);
+        j.X *= 1f - buckle;
+        j.Z *= 1f - buckle;
+        // Whatever its feet were at is over: they are under it as it stood, as long as they hold the ground.
+        var feet = MemoryMarshal.CreateSpan(ref j.FootX0, 12);
+        for (int k = 0; k < 12; k++) feet[k] *= 1f - buckle;
+    }
+
+    /// <summary>
+    /// Looking at a rig (--lab=bend): the beast's joints put through their range in turn, so a badly placed one shows.
+    /// Its neck down to the ground and up, its head and tail swung, its back arched and bent, a squat, then each foot lifted high.
+    /// </summary>
+    private static void Exercise(Beast b, float time, ref BeastPose j)
+    {
+        float t = time % 10f;
+        static float Hump(float t, float from, float to) => t <= from || t >= to ? 0f : 0.5f - 0.5f * MathF.Cos(MathF.Tau * (t - from) / (to - from));
+        float leg = b.LegLength;
+        float neck = Hump(t, 0f, 2f), wag = Hump(t, 2f, 4f), back = Hump(t, 4f, 6f), squat = Hump(t, 6f, 7f);
+        j.NeckPitch += b.Graze * 0.8f * neck * (t < 1f ? 1f : 0f) - 0.6f * neck * (t >= 1f ? 1f : 0f);
+        float swing = wag * MathF.Sin(MathF.Tau * (t - 2f));
+        j.NeckYaw += 0.7f * swing;
+        j.HeadYaw += 0.5f * swing;
+        j.TailYaw += 0.9f * swing;
+        j.TailPitch += 0.7f * wag;
+        float bend = back * MathF.Sin(MathF.Tau * (t - 4f) / 2f);
+        j.Arch += 0.45f * bend;
+        j.Bend += 0.4f * back * MathF.Sin(MathF.Tau * (t - 4f));
+        j.Y -= 0.3f * leg * squat;
+        var feet = MemoryMarshal.CreateSpan(ref j.FootX0, 12);
+        for (int k = 0; k < 4; k++)
+        {
+            float lift = Hump(t, 7f + k * 0.75f, 7.75f + k * 0.75f);
+            feet[3 * k + 1] += 0.5f * leg * lift;
+            feet[3 * k + 2] += (k < 2 ? 0.3f : -0.1f) * leg * lift;
+        }
+    }
+
+    // ---- Drawing it ---------------------------------------------------------------------------------------
+
+    private void AddBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in Motion m, float time, int id)
+    {
+        if (!_puppets.TryGetValue(id, out var puppet)) _puppets[id] = puppet = new Puppet { Frame = -10, Phase = Chance(id, 7) * MathF.Tau };
+        bool fresh = puppet.Frame != _frameNo - 1 || puppet.Rig != rig, again = puppet.Frame == _frameNo;
+        // Its legs go round as fast as the ground goes by.
+        var pace = PaceOf(b, m.Speed);
+        if (!again) puppet.Phase = Mathf.PosMod(puppet.Phase + m.Speed * _delta * MathF.Tau / pace.Stride, MathF.Tau);
+        var want = default(BeastPose);
+        var stride = default(BeastPose);
+        var feel = Feel.Alive;
+        (feel.Arms, feel.ArmsDamp) = (13f, 0.4f);
+        AimBeast(rig, b, in m, time, id, puppet.Phase, in pace, ref want, ref stride, ref feel);
+        if (fresh)
+        {
+            // Not drawn last frame (new, or back in view): it takes up its pose as it is.
+            puppet.Beast = want;
+            puppet.BeastVel = default;
+            puppet.Rig = rig;
+        }
+        else if (!again) Follow(puppet, ref want, in feel, _delta);
+        puppet.Frame = _frameNo;
+        // The stride on top of the pose it has come to, as far as its legs are its own to go on (not once it is falling).
+        var pose = puppet.Beast;
+        float alive = 1f - Math.Clamp(pose.Loose, 0f, 1f);
+        if (alive > 0f)
+        {
+            var to = MemoryMarshal.CreateSpan(ref pose.FootX0, BeastPose.Count);
+            var add = MemoryMarshal.CreateSpan(ref stride.FootX0, BeastPose.Count);
+            for (int k = 0; k < BeastPose.Count; k++) to[k] += add[k] * alive;
+        }
+        PlaceBeast(rig, b, level, pos, yaw, team, in pose, in puppet.Beast, m.Death, id);
+    }
+
+    /// <summary>The trunk of a beast in pose <paramref name="j"/> tipped a further <paramref name="tip"/>: its hindquarters and forequarters, each turned about the waist.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Trunk(in BeastPose j, float tip, out M3 hind, out M3 fore)
+    {
+        var body = M3.Identity;
+        body.TurnZ(j.Roll);
+        body.TurnX(j.Pitch + tip);
+        hind = body;
+        hind.TurnY(-j.Bend * 0.5f);
+        hind.TurnX(-j.Arch * 0.5f);
+        fore = body;
+        fore.TurnY(j.Bend * 0.5f);
+        fore.TurnX(j.Arch * 0.5f);
+        fore.TurnZ(j.Twist);
+    }
+
+    /// <summary>
+    /// Writes the parts of beast <paramref name="rig"/> in pose <paramref name="j"/> standing at <paramref name="pos"/>
+    /// facing <paramref name="yaw"/>; a dead one (<paramref name="death"/>) rolled over onto its side about the feet
+    /// on that side as far as it has fallen. <paramref name="stand"/> is its pose without its stride: each end of it
+    /// comes down only as far as that needs to keep its feet on the ground (a lunge, a crouch), so its stride's own
+    /// rise and fall is as it was made.
+    /// </summary>
+    private void PlaceBeast(Rig rig, Beast b, Level level, Vector3 pos, float yaw, Color team, in BeastPose j, in BeastPose stand, Death? death, int id)
+    {
+        var heading = M3.Heading(yaw + j.Yaw);
+        var root = heading;
+        var at = pos;
+        float side = FallsTo(id);
+        if (death is { } d && d.Seconds > 0f)
+        {
+            float over = Toppled(d.Seconds, BeastLies(d)) * side;
+            root.TurnZ(over);
+            // About the feet on the side it falls to, its flank coming to rest on the ground.
+            var about = new Vector3(-side * b.HalfWidth, 0f, 0f);
+            float rest = Math.Abs(MathF.Sin(over)) * Math.Max(0f, b.Flank - b.HalfWidth);
+            at += heading.Of(about.X, about.Y + rest, about.Z) - root.Of(about.X, about.Y, about.Z);
+        }
+        int parts = rig.Roles.Length;
+        Span<M3> turn = stackalloc M3[parts];
+        Span<Vector3> joint = stackalloc Vector3[parts];
+        float loose = Math.Clamp(j.Loose, 0f, 1f);
+        // Its back humps up and sags down from its hips and shoulders, which stay where its legs hold them.
+        var waist = b.Waist + new Vector3(j.X, j.Y + 0.5f * b.Spine * MathF.Sin(0.5f * j.Arch), j.Z);
+        Trunk(in j, 0f, out var hind, out var fore);
+        var feet = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in j.FootX0), 12);
+        var standing = MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in stand.FootX0), 12);
+        // How far each end must come down for its feet to stay on the ground, their legs a little bent.
+        if (loose < 1f)
+        {
+            float foreSink = 0f, hindSink = 0f;
+            var waist0 = b.Waist + new Vector3(stand.X, stand.Y + 0.5f * b.Spine * MathF.Sin(0.5f * stand.Arch), stand.Z);
+            Trunk(in stand, 0f, out var hind0, out var fore0);
+            for (int k = 0; k < 4; k++)
+            {
+                ref var leg = ref b.Leg[k];
+                var from = waist0 + (k < 2 ? fore0 : hind0).Of(leg.Root - b.Waist);
+                var to = leg.End + new Vector3(standing[3 * k], standing[3 * k + 1], standing[3 * k + 2]);
+                float flat = new Vector2(to.X - from.X, to.Z - from.Z).LengthSquared();
+                float reach = (leg.L1 + leg.L2) * 0.985f;
+                float need = from.Y - (to.Y + MathF.Sqrt(MathF.Max(0f, reach * reach - flat)));
+                if (k < 2) foreSink = Math.Max(foreSink, need); else hindSink = Math.Max(hindSink, need);
+            }
+            float most = 0.6f * b.LegLength;
+            foreSink = Math.Min(foreSink, most) * (1f - loose);
+            hindSink = Math.Min(hindSink, most) * (1f - loose);
+            if (foreSink > 0f || hindSink > 0f)
+            {
+                // Its middle by the mean of the two, tipped by their difference.
+                waist.Y -= (foreSink + hindSink) / 2f;
+                Trunk(in j, MathF.Atan((foreSink - hindSink) / b.Spine), out hind, out fore);
+            }
+        }
+        turn[b.Hind] = hind;
+        joint[b.Hind] = waist + hind.Of(b.Pelvis - b.Waist);
+        turn[b.Fore] = fore;
+        joint[b.Fore] = waist;
+        // The legs: each foot on the ground where the pose puts it, or hanging from its joint (dying), the knee or hock where it must be.
+        for (int k = 0; k < 4; k++)
+        {
+            ref var leg = ref b.Leg[k];
+            var end = k < 2 ? fore : hind;
+            var top = waist + end.Of(leg.Root - b.Waist);
+            var foot = leg.End + new Vector3(feet[3 * k], feet[3 * k + 1], feet[3 * k + 2]);
+            if (loose > 0f)
+            {
+                // Limp: down from the body as it lies, forelegs thrown forward and hind legs back, the legs of its
+                // upper side sunk towards the ground.
+                bool upper = leg.End.X * side > 0f;
+                float out_ = (k < 2 ? 1f : -1f) * j.Splay * (upper ? 1.3f : 0.7f);
+                float droop = upper ? -side * 0.55f * j.Droop : side * 0.12f * j.Droop;
+                var way = new Vector3(droop, -1f, out_).Normalized();
+                var hang = top + end.Of(way) * ((leg.L1 + leg.L2) * (1f - 0.45f * Math.Clamp(j.Fold * (upper ? 1.2f : 0.8f), 0f, 1f)));
+                foot = foot.Lerp(hang, loose);
+            }
+            Solve(foot - top, leg.L1, leg.L2, end.Of(b.Pole[k]), end.Of(new Vector3(0f, 1f, 0f)), out var d1, out var d2, out var n);
+            var upperTurn = Frame(d1, n).Times(leg.UpperRest);
+            turn[leg.Upper] = upperTurn;
+            joint[leg.Upper] = top;
+            turn[leg.Lower] = Frame(d2, n).Times(leg.LowerRest);
+            joint[leg.Lower] = top + upperTurn.Of(leg.Mid - leg.Root);
+        }
+        // The neck on the forequarters, the head on the neck, the tail on the hindquarters.
+        var neck = fore;
+        neck.TurnY(j.NeckYaw);
+        neck.TurnX(j.NeckPitch);
+        var neckAt = waist + fore.Of(b.NeckAt - b.Waist);
+        turn[b.Neck] = neck;
+        joint[b.Neck] = neckAt;
+        var head = neck;
+        head.TurnY(j.HeadYaw);
+        head.TurnX(j.HeadPitch);
+        head.TurnZ(j.HeadRoll);
+        turn[b.Head] = head;
+        joint[b.Head] = neckAt + neck.Of(b.Skull - b.NeckAt);
+        if (b.Tail >= 0)
+        {
+            var tail = hind;
+            tail.TurnY(j.TailYaw);
+            tail.TurnX(j.TailPitch);
+            turn[b.Tail] = tail;
+            joint[b.Tail] = waist + hind.Of(b.TailAt - b.Waist);
+        }
+        // Each part about its joint, and, for its skin, how it is turned from the part above it.
+        bool tinted = Splay > 0f || Bend;
+        for (int p = 0; p < parts; p++)
+        {
+            var m = root.Times(turn[p]);
+            var o = at + root.Of(joint[p]);
+            if (level.Skinned)
+            {
+                var q = Quaternion.Identity;
+                int above = b.Above[p];
+                if (above >= 0)
+                {
+                    q = turn[p].T().Times(turn[above]).Quat();
+                    if (q.W < 0f) q = -q;
+                }
+                // Looking at how a model is cut (--lab=cut): each part in a colour of its own.
+                WriteSkinned(level.Parts[p], in m, o, tinted ? BeastTints[(int)b.BoneOf[p]] : team, q, tinted ? 2f : 1f);
+                if (level.Shadow != null) WriteSkinned(level.Shadow[p], in m, o, team, q);
+            }
+            else
+            {
+                // Voxels are kept about the model's feet, not the part's joint.
+                var pivot = rig.Pivots[p];
+                o -= m.Of(pivot.X, pivot.Y, pivot.Z);
+                Write(level.Parts[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+                if (level.Shadow != null) Write(level.Shadow[p], m.Xx, m.Xy, m.Xz, o.X, m.Yx, m.Yy, m.Yz, o.Y, m.Zx, m.Zy, m.Zz, o.Z, team);
+            }
+        }
+    }
+
+    /// <summary>The colours of scripts/rig-beast.py's map, by <see cref="BeastBone"/>.</summary>
+    private static readonly Color[] BeastTints =
+    {
+        new(1f, 1f, 1f), new(0.6f, 0.6f, 0.65f), new(0.67f, 0.47f, 1f), new(1f, 0.55f, 0.8f), new(1f, 0.6f, 0.15f),
+        new(0.3f, 0.45f, 1f), new(0.3f, 0.85f, 1f), new(0.15f, 0.25f, 0.8f), new(0f, 0.6f, 0.8f),
+        new(0.25f, 0.75f, 0.25f), new(0.75f, 0.95f, 0.35f), new(0.1f, 0.5f, 0.1f), new(0.55f, 0.75f, 0.15f),
+    };
+}

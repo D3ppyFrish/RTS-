@@ -37,7 +37,11 @@ public static partial class Sculpted
         public bool? WeaponLowX;
     }
 
-    /// <summary>Models drawn as one piece: beasts, riders on their mounts, fliers, machines; the treant, a tree.</summary>
+    /// <summary>
+    /// Models not cut into a person's limbs: beasts, riders on their mounts, fliers, machines; the treant, a tree. A
+    /// beast with a rig of its own (<c>NAME.beast.gz</c>, see <see cref="Beast"/>) moves on its four legs; the rest are
+    /// drawn as one piece.
+    /// </summary>
     private static readonly HashSet<string> Unlimbed = new()
     {
         "rider", "lancer", "outrider", "horselord", "dune_captain", "dune_lancer", "dune_outrider", "wolf_rider", "tusker", "giant_rider", "raptor_rider", "wild_huntsman",
@@ -73,6 +77,9 @@ public static partial class Sculpted
 
     internal const sbyte NoPart = -1;
 
+    /// <summary>Whether beasts with rigs of their own are given their bones (--beasts=off draws them in one piece, as they were).</summary>
+    public static bool Beasts = true;
+
     /// <summary>Models cut into limbs as the rigs were made.</summary>
     public static int LimbedCount { get; private set; }
 
@@ -88,6 +95,12 @@ public static partial class Sculpted
             if (def.Source is not { } src) continue;
             if (Unlimbed.Contains(name))
             {
+                // A beast on four legs with bones of its own (scripts/rig-beast.py): its legs, back, neck and tail move.
+                if (Beasts && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } body && Beast(name, def, src, body) is { } beast)
+                {
+                    rigs[name] = beast;
+                    continue;
+                }
                 // A low-poly beast or rider drawn as one piece.
                 if (def.Mesh is { } whole && Prepared(src.Path, src.Glows, src.Lit, lift: src.Lift) is { } one)
                     def.Meshes = step => step switch

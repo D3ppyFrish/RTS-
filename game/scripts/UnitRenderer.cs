@@ -1161,6 +1161,17 @@ void fragment() {
                 mo.Walk = Mathf.PosMod(t * pace, Mathf.Tau);
                 mo.Speed = LabSpeed;
                 return (mo, 0);
+            case "paces":
+            {
+                // From a slow walk up to the lab's speed, a step up every two and a half seconds: each gait of a beast in turn.
+                float u = Mathf.PosMod(t, 10f);
+                mo.Stride = 1f;
+                mo.Speed = LabSpeed * (0.2f + 0.25f * Mathf.SmoothStep(2.5f, 3f, u) + 0.25f * Mathf.SmoothStep(5f, 5.5f, u)
+                    + 0.3f * Mathf.SmoothStep(7.5f, 8f, u) - 0.8f * Mathf.SmoothStep(9.6f, 10f, u));
+                float gone = 0.2f * u + 0.25f * Math.Max(0f, u - 2.75f) + 0.25f * Math.Max(0f, u - 5.25f) + 0.3f * Math.Max(0f, u - 7.75f);
+                mo.Walk = Mathf.PosMod(gone * pace * LabSpeed / (4f * ChunkMesher.BlockSize), Mathf.Tau);
+                return (mo, 0);
+            }
             case "die":
             {
                 // Struck at 0.5 s into the loop (rocked first by a blow that does not kill), dying at 0.8 s.
