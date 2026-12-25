@@ -366,7 +366,10 @@ All the numbers are first guesses for playtesting.
   next sent on. Workers and sappers in a hole too deep for that dig out (below).
 - **Going as near as it can**: sent somewhere it cannot get to (across deep water, up a cliff), a unit goes to the
   nearest place it can walk to, but never onto a ledge or into a hole it could not walk off again; it would rather
-  stop short on the bank above.
+  stop short on the bank above. It finds that place however far the way bends (#593): the search for it heads
+  for the goal first, round a ravine or a long ridge, rather than spreading out evenly round the unit and
+  running out of room on its own side. A building's roof counts here too: a move order onto a building with no
+  height given aims for its roof, which nobody can reach, so the unit goes to the ground beside it.
 - **Digging out** (#37): a worker or sapper sent somewhere from a pit, hole or cave it cannot walk out of
   (64 places to stand or fewer) digs a stair out instead (as a sapper tunnels, at its own digging pace),
   to the nearest ground outside, and stops once it can walk on. An automatic worker then takes up work
