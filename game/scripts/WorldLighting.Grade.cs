@@ -51,7 +51,7 @@ public partial class WorldLighting
     // Storm: steel and teal, hard contrast, the colour drained. Fog: soft and pale, the blacks a little grey.
     private static readonly Grade NoonGrade = new(new Color(0.50f, 0.66f, 1f), 0.10f, new Color(1f, 0.94f, 0.80f), 0.06f, 0.14f, 0.12f, 0f, 1f);
     private static readonly Grade GoldenGrade = new(new Color(0.46f, 0.50f, 1f), 0.18f, new Color(1f, 0.74f, 0.46f), 0.14f, 0.16f, 0.26f, 0f, 1f);
-    private static readonly Grade NightGrade = new(new Color(0.22f, 0.42f, 1f), 0.26f, new Color(1f, 0.80f, 0.55f), 0.14f, 0.26f, 0.18f, 0f, 1.10f);
+    private static readonly Grade NightGrade = new(new Color(0.24f, 0.44f, 1f), 0.21f, new Color(1f, 0.80f, 0.55f), 0.14f, 0.24f, 0.10f, 0f, 1.08f);
     private static readonly Grade StormGrade = new(new Color(0.30f, 0.52f, 0.70f), 0.24f, new Color(0.84f, 0.93f, 1f), 0.10f, 0.40f, -0.05f, 0f, 1.15f);
     private static readonly Grade FogGrade = new(new Color(0.62f, 0.68f, 0.76f), 0.10f, new Color(1f, 0.98f, 0.94f), 0.04f, 0f, -0.06f, 0.02f, 1f);
     // The two skies that are omens: an eclipse (a cold violet dusk at midday, the colour gone out of things) and a
@@ -79,7 +79,7 @@ public partial class WorldLighting
         // The dark tones toward one colour, the bright toward another: by each colour's hue alone (its own
         // brightness taken out), so neither lightens nor darkens the picture. Pure black stays black.
         float dark = (1f - l) * (1f - l) * Mathf.SmoothStep(0f, 0.08f, l), bright = l * l;
-        c += Hue(g.Shade) * (g.ShadeBy * dark) + Hue(g.Glow) * (g.GlowBy * bright);
+        c = Pushed(Pushed(c, Hue(g.Shade), g.ShadeBy * dark), Hue(g.Glow), g.GlowBy * bright);
         // Contrast: an S through the middle, the ends held.
         c = new Vector3(Curve(c.X, g.Contrast), Curve(c.Y, g.Contrast), Curve(c.Z, g.Contrast));
         if (g.Gamma != 1f) c = new Vector3(Mathf.Pow(Mathf.Max(c.X, 0f), g.Gamma), Mathf.Pow(Mathf.Max(c.Y, 0f), g.Gamma), Mathf.Pow(Mathf.Max(c.Z, 0f), g.Gamma));
@@ -99,6 +99,22 @@ public partial class WorldLighting
         var v = new Vector3(c.R, c.G, c.B);
         float l = Luma(v);
         return v - new Vector3(l, l, l);
+    }
+
+    /// <summary>
+    /// A colour pushed toward a hue, less the more it is that hue already: a grey shadow takes the night's blue
+    /// whole, the sea by night (as blue as can be shown) takes none, where it would only lose what red and green
+    /// it has left and turn to ink.
+    /// </summary>
+    private static Vector3 Pushed(Vector3 c, Vector3 hue, float by)
+    {
+        float l = Luma(c);
+        var own = c - new Vector3(l, l, l);
+        float most = Mathf.Max(c.X, Mathf.Max(c.Y, c.Z)), least = Mathf.Min(c.X, Mathf.Min(c.Y, c.Z));
+        float rich = most > 0.0001f ? (most - least) / most : 0f;
+        float ownLength = own.Length(), hueLength = hue.Length();
+        float along = ownLength > 0.00001f && hueLength > 0.00001f ? Mathf.Max(0f, own.Dot(hue) / (ownLength * hueLength)) : 0f;
+        return c + hue * (by * (1f - along * rich));
     }
 
     private static float Curve(float v, float by)

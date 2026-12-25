@@ -101,6 +101,7 @@ public partial class WorldLighting : Node3D
         AddChild(new WorldEnvironment { Environment = _env });
         MakeAir();
         InitGrade();
+        InitFocus();
 
         _sun = new DirectionalLight3D
         {
@@ -194,6 +195,9 @@ public partial class WorldLighting : Node3D
         RenderingServer.DirectionalShadowAtlasSetSize(q == ShadowQuality.Low ? 2048 : 4096, true);
     }
 
+    /// <summary>How much of the sun's glint off shiny things the moon has.</summary>
+    private const float MoonGlint = 0.5f;
+
     /// <summary>Lights the world for the time of day at the last tick plus <paramref name="alpha"/> of the next.</summary>
     public void UpdateFrame(float alpha)
     {
@@ -212,6 +216,9 @@ public partial class WorldLighting : Node3D
         // stronger to keep the day as bright.
         _sun.LightEnergy = light.SunEnergy * (Traced ? Mathf.Lerp(1.2f, 1.15f, light.Lanterns) : 1f);
         _sun.ShadowOpacity = Mathf.Clamp(light.SunEnergy * 1.2f, 0.4f, 1f);
+        // The moon is lit bright enough to play by, but its glint off the water and the wet ground is a moon's, not
+        // a sun's: a silver path on the sea, not a white pillar.
+        _sun.LightSpecular = Mathf.Lerp(1f, MoonGlint, light.Lanterns);
         PlaceDisc(light);
 
         _env.AmbientLightColor = light.Ambient;
@@ -243,6 +250,7 @@ public partial class WorldLighting : Node3D
         KeepTraceFresh(delta, light);
         WatchFrameRate(delta);
         UpdateGrade(light, delta);
+        UpdateFocus();
     }
 
     /// <summary>

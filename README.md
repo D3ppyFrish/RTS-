@@ -150,13 +150,14 @@ or the first pool of lava (see [Day, night and weather](docs/rules.md#day-night-
 `--lighting=low|medium|high|ultra` sets the Options panel's Lighting for the run, whatever is saved (nothing is
 saved from it), and `--debug-draw=MODE` draws one of the renderer's debug views (`Sdfgi`, the field the traced
 light is cast through; `SdfgiProbes`, `Ssao`, `Ssil`, `Overdraw`, ...), and `--grade=off` leaves the picture as the
-renderer made it, with no colour grade and no vignette. The lighting beyond Low needs the full
+renderer made it, with no colour grade and no vignette, and `--soft-focus=off` keeps the far distance sharp
+with the camera in close. The lighting beyond Low needs the full
 renderer, which is what the game starts with; the screenshot scripts use the compatibility renderer
 (`--rendering-driver opengl3`), which draws Low whatever is picked. `scripts/ui-lighting-screenshots.sh` is the
 one that uses the full renderer: dawn, noon, dusk and night at each Lighting quality, torchlight throwing the
 soldiers' shadows, a held flash of lightning, the lava field by night, the water (the sea shore, the sea toward
 the setting sun, the swamp's trees mirrored in its channels), the town at dusk, by night and in a storm with and
-without the grade, and the traced light following a wall put
+without the grade, the moon's path on the night sea, the town from close with and without the soft focus, and the traced light following a wall put
 up in test mode (it needs a Vulkan driver; without a graphics card Mesa's lavapipe does, at a
 second or more a frame).
 Generated maps grow their trees twice the size of the first ones (`RegionGenerator.DefaultTreeScale`), a
@@ -387,7 +388,7 @@ and `lightning X,Z` calls down a bolt aimed at that column, as `scripts/ui-light
 for the look alone, changing nothing in the match: `lighting LEVEL` sets the Lighting quality, `hour H` lights the
 world as at that hour and `sky WEATHER` as in that weather (`off` gives each back to the match), `flash LEVEL` holds
 a flash of lightning at that strength (0 to 1, `off` lets it go), `grade on|off` turns the colour grade and
-the vignette on or off, `env PROPERTY VALUE`
+the vignette on or off, `softfocus on|off` the soft focus up close, `env PROPERTY VALUE`
 sets a property of the world's Environment by its engine name, `debugdraw MODE` draws a debug view, and `camera`
 takes a place by name (`start0`, `lava`, ...) or `here` in place of `X,Z`).
 `scripts/ui-screenshots.sh` uses it to box-select the starting units, order them to move, pause, and
@@ -533,6 +534,14 @@ a look (`Grade`: the colours the dark and the bright tones are drawn toward, con
 blended from the looks for noon, the golden hours, night, storm, fog, an eclipse and a blood moon by the hour and
 the weather (`GradeFor`), and written again only once the look has moved on (`grade_writes` in `print`). A canvas
 layer under the HUD darkens the corners of the screen.
+A colour already of the hue the grade pushes toward is pushed less (`Pushed`), so the night's blue shade deepens
+the land without turning a sea that is blue already to ink. With the camera within 30 metres of what it looks
+at, the land far behind goes softly out of focus (`WorldLighting.Focus.cs`: the engine's depth of field on the
+camera, far side only, at its softest from 12 metres in; Lighting at High or Ultra and the Options panel's
+Soft focus up close, `GameSettings.SoftFocus`; `soft_focus` in `print`).
+By night the water is rougher to the light (`moonlit` in the water's shader, from `TerrainMaterials.SetNight`)
+and the moon's highlights are turned down (`WorldLighting.MoonGlint`), so the moon lays a broad path on the sea
+where a low camera saw a white pillar.
 It is a look only: the rules, the mouse and everything standing on the ground still go by whole blocks, so
 a unit on a smoothed step can stand up to about a sixth of a metre off the drawn slope. The mouse is aimed
 about where the slopes are drawn (`VoxelRay.CastLowPoly`: the ray is marched in half blocks, a step's
