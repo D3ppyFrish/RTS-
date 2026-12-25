@@ -1135,7 +1135,7 @@
     "attack": "crush", "body": "beast", "armor": { "body": 3 }, "fear": 6,
     "gore": { "run": 6, "blow": 120, "down": 1 },
     "weakTo": { "line_infantry": 80 }, "rally": 10, "steady": 25,
-    "cost": { "food": 400, "wood": 150, "iron": 30 }, "trainTime": 70, "trainedAt": "barracks",
+    "cost": { "food": 300, "wood": 200, "iron": 30 }, "trainTime": 70, "trainedAt": "barracks",
     "requires": "orc_war_mammoth", "start": false,
     "colossus": { "fall": { "length": 6, "width": 2, "damage": 120, "seconds": 2, "down": 2 }, "crew": { "unit": "archer", "count": 3 }, "arrive": 4 },
     "boss": { "open": 50, "moves": [
@@ -1147,7 +1147,7 @@
     "description": "A colossus, one of a kind: a giant of thousands of bones bound into one by soul-fire, a ribcage you could ride through, a skull crowned in iron and an arm that ends in a scythe of fused bone. It reaps the ground round it and the dead's hands claw up out of the earth under your back line and hold it fast. Every death near it binds more bones to it: it gets back 3% of its life for each. After it reaps it stands spent for a moment. It is bone: crushing blows, hammers, clubs and stones hurt it more than half again, and no healer mends it. When it falls it breaks apart and its bones get up as skeletons. Needs The bone colossus.",
     "speed": 3.5, "hp": 1900, "model": "bone_colossus", "damage": 38, "attackTime": 1.8, "range": 2, "sight": 12, "splash": 2,
     "attack": "slash", "bleeds": false, "undead": true, "armor": { "head": 2, "torso": 2, "arms": 2, "legs": 2 }, "fear": 8,
-    "cost": { "stone": 200, "iron": 60 }, "mana": 250, "trainTime": 75, "trainedAt": "barracks",
+    "cost": { "stone": 260 }, "mana": 150, "trainTime": 75, "trainedAt": "barracks",
     "requires": "grave_bone_colossus", "start": false,
     "colossus": { "fall": { "length": 5, "width": 1.5, "damage": 80, "seconds": 2, "down": 2 }, "crew": { "unit": "skeleton", "count": 5 },
       "feeds": 3, "feedRadius": 8, "brittle": { "crush": 60 }, "arrive": 4 },

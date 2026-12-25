@@ -1185,22 +1185,23 @@ public sealed partial class AiPlayer
         bool trained = false, hero = false;
         foreach (var b in sim.Buildings.All)
         {
-            if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 2 || Docks(sim, b.Def)) continue;
-            // A hero first, once it can have one (see AiPlayer.Honour.cs).
+            if (b.Owner != Player || !b.Active || b.Def.Kind != BuildingKind.Barracks || b.Queue.Count >= 3 || Docks(sim, b.Def)) continue;
+            // A hero (or its colossus) first, once it can have one (see AiPlayer.Honour.cs), even with the queue kept full.
             if (!hero && TrainHonourHero(sim, b, issue))
             {
                 hero = trained = true;
                 continue;
             }
+            if (b.Queue.Count >= 2) continue;
             long total = 0;
             foreach (string id in b.Def.Trains)
-                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && (!anyAffordable || Affordable(sim, d.Cost)))
+                if (sim.Content.TryGetUnit(id, out var d) && sim.Economy.Unlocked(Player, d) && (!anyAffordable || Affordable(sim, d.Cost)) && !HeldBack(sim, d))
                     total += Weight(sim, d, seen, mine);
             if (total == 0) continue;
             long roll = _rng.Range(0, (int)Math.Min(total, int.MaxValue));
             foreach (string id in b.Def.Trains)
             {
-                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || (anyAffordable && !Affordable(sim, d.Cost))) continue;
+                if (!sim.Content.TryGetUnit(id, out var d) || !sim.Economy.Unlocked(Player, d) || (anyAffordable && !Affordable(sim, d.Cost)) || HeldBack(sim, d)) continue;
                 roll -= Weight(sim, d, seen, mine);
                 if (roll >= 0) continue;
                 if (Affordable(sim, d.Cost))

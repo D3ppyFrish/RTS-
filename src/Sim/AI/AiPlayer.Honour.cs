@@ -44,7 +44,50 @@ public sealed partial class AiPlayer
 
     /// <summary>Soldiers it has before it trains its faction's colossus (see <see cref="HonourHero"/>).</summary>
     public const int ColossusArmy = 10;
+    /// <summary>Soldiers it has before it holds back other training to save up for its colossus (see <see cref="SavingFor"/>): its army keeps growing until then.</summary>
+    public const int ColossusSaving = 24;
 
     /// <summary>True for a unit it trains on its own (see <see cref="TrainHonourHero"/>), not by the usual weights: one costing honour, a hero or a colossus.</summary>
     private static bool TrainedAlone(UnitDef d) => d.Honour > 0 || d.OneOfAKind;
+
+    // The colossus it is saving up for, worked out once a tick (see SavingFor).
+    private long _savingTick = -1;
+    private UnitDef? _saving;
+
+    /// <summary>
+    /// Its faction's colossus once it is unlocked, it has none (living or queued) and an army of <see cref="ColossusSaving"/>
+    /// soldiers, while it cannot yet pay for it: it saves up for it (see <see cref="HeldBack"/>). Null otherwise.
+    /// </summary>
+    private UnitDef? SavingFor(Simulation sim)
+    {
+        if (_savingTick == sim.Tick) return _saving;
+        _savingTick = sim.Tick;
+        _saving = null;
+        var econ = sim.Economy;
+        foreach (var d in sim.Content.Units)
+        {
+            if (d.Colossus == null || !econ.Unlocked(Player, d) || econ.HeroTaken(Player, d)) continue;
+            if (Affordable(sim, d.Cost) && d.Mana <= econ.Player(Player).Mana) break; // it can pay: nothing to save
+            if (Soldiers(sim).Count >= ColossusSaving) _saving = d;
+            break;
+        }
+        return _saving;
+    }
+
+    /// <summary>
+    /// True for a unit it does not train while it saves up for its colossus (<see cref="SavingFor"/>): one that would spend
+    /// a good (or mana) the colossus still needs more of. Without this its iron, mana and food all went on soldiers and no
+    /// computer player ever had enough in hand at once for a colossus.
+    /// </summary>
+    private bool HeldBack(Simulation sim, UnitDef d)
+    {
+        if (SavingFor(sim) is not { } saving || d == saving) return false;
+        var econ = sim.Economy;
+        if (d.Mana > 0 && saving.Mana > econ.Player(Player).Mana) return true;
+        var stock = econ.Stockpile(Player);
+        foreach (var c in d.Cost)
+            foreach (var need in saving.Cost)
+                if (need.Good == c.Good && stock[(int)c.Good] < need.Amount) return true;
+        return false;
+    }
 }
