@@ -4,7 +4,8 @@
 # bone colossus put down side by side. Shot as they come (the dust thrown out by their first steps: colossi_arrived >=
 # 3), close up standing in a line, as enemy spearmen close on the iron colossus (a move winding up: boss_windups >= 1), as the bone
 # colossus goes over (toppling >= 1) and once it has landed (colossi_fallen >= 1, its bones up as skeletons), then as
-# the war mammoth lands and its crew leap clear.
+# the war mammoth lands and its crew leap clear; then the Elves' elder treant, the Dwarves' rune golem and the Deepfolk's
+# brood mother side by side once she has hatched her first skitterlings (colossi_hatched >= 2), and close on her.
 # Saves PNGs to OUT_DIR and fails if the UI state is not as expected.
 # Usage: scripts/ui-colossus-screenshots.sh [OUT_DIR]
 set -euo pipefail
@@ -55,6 +56,20 @@ untilcolossus landed 200
 ticks 8
 print
 shot $OUT/ui-colossus-mammoth-falls.png
+spawn elder_treant 156,412 1 0
+spawn rune_golem 166,412 1 0
+spawn brood_mother 176,412 1 0
+key escape
+camera 166,412 22 20 26
+untilcolossus arrived 60
+ticks 30
+shot $OUT/ui-colossus-lineup2.png
+ticks 400
+print
+camera 166,412 30 22 28
+shot $OUT/ui-colossus-grove.png
+camera 176,412 30 30 24
+shot $OUT/ui-colossus-brood.png
 "
 LOG="$OUT/ui-colossus.log"
 xvfb-run -a -s "-screen 0 1600x900x24" \
@@ -62,11 +77,13 @@ xvfb-run -a -s "-screen 0 1600x900x24" \
   | grep -E "^(UI|Saved|Screenshot|Input script)" | tee "$LOG"
 ! grep -q '^Input script' "$LOG" || fail "a scripted step found nothing to click or waited in vain"
 mapfile -t UI < <(grep '^UI ' "$LOG")
-[ "${#UI[@]}" -eq 5 ] || fail "expected 5 UI lines, got ${#UI[@]}"
+[ "${#UI[@]}" -eq 6 ] || fail "expected 6 UI lines, got ${#UI[@]}"
 [ "$(field "${UI[0]}" colossi_arrived)" -ge 3 ] || fail "the three colossi did not come: ${UI[0]}"
 [ "$(field "${UI[1]}" boss_windups)" -ge 1 ] || fail "no colossus is winding up a move"
 [ "$(field "${UI[2]}" toppling)" -ge 1 ] || fail "the bone colossus is not toppling"
 [ "$(field "${UI[3]}" colossi_fallen)" -ge 1 ] || fail "the bone colossus did not fall"
 [ "$(field "${UI[4]}" colossi_fallen)" -ge 2 ] || fail "the war mammoth did not fall"
-for f in arrive lineup fight topple landed mammoth-falls; do [ -f "$OUT/ui-colossus-$f.png" ] || fail "missing ui-colossus-$f.png"; done
+[ "$(field "${UI[5]}" colossi_arrived)" -ge 6 ] || fail "the elder treant, rune golem and brood mother did not come: ${UI[5]}"
+[ "$(field "${UI[5]}" colossi_hatched)" -ge 2 ] || fail "the brood mother hatched nothing: ${UI[5]}"
+for f in arrive lineup fight topple landed mammoth-falls lineup2 grove brood; do [ -f "$OUT/ui-colossus-$f.png" ] || fail "missing ui-colossus-$f.png"; done
 echo "UI colossus screenshot test OK: $OUT"

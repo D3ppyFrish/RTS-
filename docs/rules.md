@@ -5846,14 +5846,17 @@ All the numbers are first guesses for playtesting.
 
 `src/Sim/Units/CombatSystem.Colossi.cs`, `src/Sim/Units/ArmySystem.Colossi.cs`: a faction's one towering late unit
 (`"colossus"` on a unit in `data/units.json`, `ColossusDef`), about five times a man's height, the showpiece of a late
-battle. So far the Settlers, the Orcs and the Gravebound have theirs; the other factions' come next. All numbers are
-first guesses for playtesting.
+battle. So far the Settlers, the Orcs, the Gravebound, the Elves, the Dwarves and the Deepfolk have theirs; the other
+factions' come next. All numbers are first guesses for playtesting.
 
 | Colossus | Faction | Tech | Trained at | Fights | Weak to |
 | --- | --- | --- | --- | --- | --- |
 | Iron colossus | Settlers | The iron colossus (Smelting, Veterans' school) | Siege workshop | A great sweep round it (then stands open), a hammer fall on its foe, a furnace blast at the back line once wounded; soldiers near it hold their nerve | Sappers (+150%), siege engines (+50%) |
 | War mammoth | Orcs | War mammoths (Beast pens, Blood rage) | Barracks | Gores after a run, tramples round it (then stands blowing), tosses its foe, its tower's archers volley at the back line; frightens what it strikes | Spears (+80%) |
 | Bone colossus | Gravebound | The bone colossus (Soul-mending, The reaping) | Barracks | Reaps round it (then stands spent), the dead's hands grasp the back line and hold it; every death near it gives it back 3% of its life | Crushing blows (+60%); no healer mends it |
+| Elder treant | Elves | The elder treant (Wake the wood, Barkskin) | Barracks | Sweeps its boughs round it (then stands rooted), stamps on its foe, roots come up under the back line and hold it; takes root and heals 2% a second standing its ground, and trees spring up round it while it stands still (up to 6) | Blades (+50%), sappers (+80%) |
+| Rune golem | Dwarves | The rune golem (Runes of warding, Smelting) | Barracks | Shakes the ground round it, throwing everyone down (then its runes dim and it stands open), brings its fists down on its foe, hurls boulders at the back line; heavily armoured, sees in the dark, dwarves near it hold firm | Casters (+120%), crushing blows (+30%) |
+| Brood mother | Deepfolk | The brood mother (Molting, Brood warrens) | Brood chamber | Thrashes round it (then stands heaving), shears its foe, sprays acid at the back line; two skitterlings hatch round her every 15 seconds while fewer than eight she hatched live; frightens what she strikes | Ranged units (+50%), arrows and bolts (+50%) |
 
 - **One of a kind**: a player has at most one living or in training, like a hero. It costs a great deal and takes over a
   minute to make.
@@ -5866,13 +5869,15 @@ first guesses for playtesting.
   step are knocked off their feet.
 - **Its fall**: when it dies it goes over, away from whoever struck it down, and two seconds later lands across six or
   seven columns, crushing and knocking down whoever is under it, its own side too. The war mammoth's crew of archers leap
-  clear; the bone colossus breaks apart and its bones get up as five skeletons. Every player is told it fell.
+  clear; the bone colossus breaks apart and its bones get up as five skeletons; two treants step out of the elder treant's
+  crown; six skitterlings spill out of the brood mother. Every player is told it fell.
 - **Armies**: an army that sees an enemy colossus brings it down (the tactic shows as "bringing down their colossus"):
   the soldiers that hurt it most, its weakness, the archers and the heroes go at it, and everyone piles in while it stands
   open. An army whose own colossus is beset guards it ("guarding its colossus"), going first at the foes that hurt it
   most. The general's armies do the same.
-- **Computer players** research their faction's colossus tech late and train the colossus once they have an army of 10
-  soldiers, then send it with their waves.
+- **Computer players** research their faction's colossus tech mid-game and train the colossus once they have an army of
+  10 soldiers, then send it with their waves. Once they have 24 soldiers and still cannot pay for it, they hold back
+  the training that would spend what it needs, to save up for it.
 - **Look**: hand-sculpted low-poly models (`scripts/restyle/colossi.py`), dust thrown out by its first step, a shadow
   lengthening along where it will fall, a slow topple and dust bursting up along its length when it lands
   (`CombatRenderer.Colossi.cs`, `UnitRenderer.Topple`).

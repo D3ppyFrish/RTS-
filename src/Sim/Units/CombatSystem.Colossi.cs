@@ -21,6 +21,9 @@ namespace Rts.Sim.Units;
 /// <see cref="ColossusDef.Brittle"/> percent more from a kind of blow (<see cref="Brittle"/>).</item>
 /// <item><b>Feeds</b> (<see cref="ColossusDef.Feeds"/>; the Bone colossus): each death with life in it near it gives it
 /// back a share of its hit points.</item>
+/// <item><b>Hatches</b> (<see cref="ColossusDef.Spawn"/>; the Brood mother): every <see cref="ColossusDef.SpawnTicks"/> it
+/// lives, <see cref="ColossusDef.SpawnCount"/> of its brood hatch round it, while fewer than <see cref="ColossusDef.SpawnMost"/>
+/// it hatched live (<see cref="Hatch"/>).</item>
 /// <item><b>Topples</b> (<see cref="Toppling"/>): when it dies it goes over, away from whoever struck it down, and
 /// <see cref="ColossusDef.FallTicks"/> later lands across <see cref="ColossusDef.FallLength"/> columns, crushing and
 /// knocking down everyone there, its own side too; then its crew (or its bones) get up out of it
@@ -53,6 +56,21 @@ public sealed partial class CombatSystem
     private readonly List<ColossusArrival> _arrivals = new();
     private readonly List<Toppling> _topplings = new();
     private readonly List<int> _feeders = new();
+    // Each hatching colossus's living brood, by its unit id (see Hatch).
+    private readonly SortedDictionary<int, List<int>> _broods = new();
+
+    /// <summary>Units hatched by colossi (<see cref="ColossusDef.Spawn"/>) since the match began.</summary>
+    public long ColossusHatched { get; private set; }
+
+    /// <summary>How many of the brood colossus i hatched are alive (see <see cref="ColossusDef.Spawn"/>).</summary>
+    public int BroodOf(int i)
+    {
+        if ((uint)i >= (uint)U.Count || !_broods.TryGetValue(U.Id[i], out var brood)) return 0;
+        int n = 0;
+        foreach (int id in brood)
+            if (U.IndexOf(id) is var k && k >= 0 && U.Hp[k] > 0) n++;
+        return n;
+    }
 
     /// <summary>The colossi that came into the world in the last <see cref="LandingTicks"/> ticks, oldest first.</summary>
     public IReadOnlyList<ColossusArrival> Arrivals => _arrivals;
@@ -173,9 +191,58 @@ public sealed partial class CombatSystem
         _arrivals.RemoveRange(0, old);
         for (int k = 0; k < _topplings.Count; k++)
             if (_topplings[k].Lands == tick) Topple(_topplings[k]);
+        if (_colossi.Count > 0) Hatch();
         _topplings.RemoveAll(t => t.Lands <= tick - ToppledTicks);
         if (tick % Tps == 0 && _colossi.Count > 0)
             _colossi.RemoveWhere(id => U.IndexOf(id) is var k && (k < 0 || U.Hp[k] <= 0));
+        if (tick % Tps == 0 && _broods.Count > 0)
+        {
+            _gone.Clear();
+            foreach (var (id, brood) in _broods)
+            {
+                brood.RemoveAll(b => U.IndexOf(b) is var k && (k < 0 || U.Hp[k] <= 0));
+                if (brood.Count == 0 && !_colossi.Contains(id)) _gone.Add(id);
+            }
+            foreach (int id in _gone) _broods.Remove(id);
+        }
+    }
+
+    private readonly List<int> _gone = new();
+
+    /// <summary>
+    /// Each colossus that hatches (<see cref="ColossusDef.Spawn"/>) and is due: its brood hatches round it, a column or two
+    /// off on standing ground, while fewer than <see cref="ColossusDef.SpawnMost"/> of what it hatched live. Not aboard,
+    /// nor while it is held asleep or underground.
+    /// </summary>
+    private void Hatch()
+    {
+        var u = U;
+        long tick = _sim.Tick;
+        foreach (int id in _colossi)
+        {
+            int i = u.IndexOf(id);
+            if (i < 0 || u.Hp[i] <= 0 || Def(i).Colossus is not { Spawn: { } spawn } c || c.SpawnCount <= 0) continue;
+            if ((tick + id) % c.SpawnTicks != 0 || u.Owner[i] >= Simulation.WildPlayer || u.Aboard[i] != 0) continue;
+            if (!_broods.TryGetValue(id, out var brood)) _broods[id] = brood = new List<int>();
+            brood.RemoveAll(b => u.IndexOf(b) is var k && (k < 0 || u.Hp[k] <= 0));
+            int room = Math.Min(c.SpawnCount, c.SpawnMost - brood.Count);
+            for (int n = 0; n < room; n++)
+            {
+                // Round it, a different side each time: east, west, south, north, then the corners.
+                var (ox, oz) = ((n + (int)(tick / c.SpawnTicks)) & 7) switch
+                {
+                    0 => (2, 0), 1 => (-2, 0), 2 => (0, 2), 3 => (0, -2), 4 => (2, 2), 5 => (-2, -2), 6 => (2, -2), _ => (-2, 2),
+                };
+                int x = u.X[i].FloorToInt() + ox, z = u.Z[i].FloorToInt() + oz;
+                if (x < 0 || z < 0 || x >= _sim.World.SizeX || z >= _sim.World.SizeZ) continue;
+                var (sx, sz, sy) = _sim.StandingGoal(x, z, u.Y[i]);
+                if (Math.Abs(sy - u.Y[i]) > 3) continue;
+                int made = _sim.SpawnUnit(u.Owner[i], spawn.Id, sx, sz, sy);
+                if (made < 0) continue;
+                brood.Add(made);
+                ColossusHatched++;
+            }
+        }
     }
 
     /// <summary>A toppling colossus lands: everyone along its line of fall is crushed and knocked down, then its crew gets up.</summary>
@@ -234,5 +301,12 @@ public sealed partial class CombatSystem
         }
         mix(ColossiArrived);
         mix(ColossusFed);
+        mix(_broods.Count);
+        foreach (var (id, brood) in _broods)
+        {
+            mix(id);
+            mix(brood.Count);
+            foreach (int b in brood) mix(b);
+        }
     }
 }
