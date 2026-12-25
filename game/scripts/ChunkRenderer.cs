@@ -367,6 +367,56 @@ public partial class ChunkRenderer : Node3D
 
     [ThreadStatic] private static BlockType[]? _wide;
 
+    /// <summary>
+    /// Blocks drawn as something other than what the world holds, for a moment (see <see cref="SetVeil"/>). Never
+    /// changed once set: a new one takes its place, so the workers read it without a lock.
+    /// </summary>
+    private volatile Dictionary<(int X, int Y, int Z), BlockType>? _veil;
+
+    /// <summary>
+    /// Has the chunks draw each block of <paramref name="shown"/> as the block given for it in place of the world's
+    /// own, until the next call (null or empty: everything as it is). For ground that the rules change at a stroke and
+    /// that is drawn rising or sinking into place (see <see cref="SpellRenderer"/>): the chunks go on drawing what was
+    /// there before while a piece of the new ground moves into place. <paramref name="changed"/> are the blocks whose
+    /// look this call changes: their chunks are drawn again. The low-poly look only.
+    /// </summary>
+    public static void SetVeil(Dictionary<(int X, int Y, int Z), BlockType>? shown, IEnumerable<(int X, int Y, int Z)> changed)
+    {
+        if (_current is not { } r) return;
+        r._veil = shown is { Count: > 0 } ? new Dictionary<(int X, int Y, int Z), BlockType>(shown) : null;
+        foreach (var (x, y, z) in changed)
+            if (r._world.InBounds(x, y, z)) r.MarkBlockDirty(x, y, z);
+    }
+
+    /// <summary>
+    /// Whether what is on screen of the chunks round block (x, y, z) (its own, and any other that draws a block within
+    /// <paramref name="reach"/> of it) shows the world as it is now: nothing of them is waiting to be drawn again.
+    /// </summary>
+    public static bool Fresh(int x, int y, int z, int reach = 1)
+    {
+        if (_current is not { } r) return true;
+        const int s = VoxelWorld.ChunkSize;
+        for (int cy = Math.Max(0, (y - reach) / s); cy <= Math.Min(r._world.ChunksY - 1, (y + reach) / s); cy++)
+        for (int cz = Math.Max(0, (z - reach) / s); cz <= Math.Min(r._world.ChunksZ - 1, (z + reach) / s); cz++)
+        for (int cx = Math.Max(0, (x - reach) / s); cx <= Math.Min(r._world.ChunksX - 1, (x + reach) / s); cx++)
+            if (r._chunks.TryGetValue((cx, cy, cz), out var chunk) && (chunk.Shown < 0 || chunk.Built[chunk.Shown] != chunk.Content))
+                return false;
+        return true;
+    }
+
+    /// <summary>Puts the veil's blocks into a chunk's copies (see <see cref="SetVeil"/>).</summary>
+    private static void ApplyVeil(Dictionary<(int X, int Y, int Z), BlockType> veil, (int, int, int) key, BlockType[] padded, BlockType[]? wide)
+    {
+        const int s = VoxelWorld.ChunkSize, p = VoxelWorld.PaddedSize, m = LowPolyMesher.Margin, w = LowPolyMesher.WideSize;
+        foreach (var ((x, y, z), b) in veil)
+        {
+            int lx = x - key.Item1 * s, ly = y - key.Item2 * s, lz = z - key.Item3 * s;
+            if (lx < -m - 1 || ly < -m - 1 || lz < -m - 1 || lx > s + m || ly > s + m || lz > s + m) continue;
+            if (wide != null) wide[((ly + m + 1) * w + lz + m + 1) * w + lx + m + 1] = b;
+            if (lx >= -1 && ly >= -1 && lz >= -1 && lx <= s && ly <= s && lz <= s) padded[((ly + 1) * p + lz + 1) * p + lx + 1] = b;
+        }
+    }
+
     private ChunkMeshData Build((int, int, int) key, ChunkLod lod)
     {
         // Far off, rock under the land is not seen: nothing is made for it, and all it would take is memory
@@ -380,6 +430,7 @@ public partial class ChunkRenderer : Node3D
             const int s = Rts.Sim.VoxelWorld.ChunkSize, m = LowPolyMesher.Margin;
             wide = _wide ??= new BlockType[LowPolyMesher.WideLength];
             _world.CopyBoxPadded(key.Item1 * s - m, key.Item2 * s - m, key.Item3 * s - m, s + 2 * m, wide);
+            if (_veil is { } veil) ApplyVeil(veil, key, padded, wide);
         }
         var data = ChunkMesher.BuildData(padded, key.Item1, key.Item2, key.Item3, lod, half, wide);
         _bufferPool.Add(padded);

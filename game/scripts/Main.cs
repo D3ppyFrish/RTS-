@@ -275,6 +275,9 @@ public partial class Main : Node3D
     private SpecialityRenderer _specialityRenderer = null!;
     private UnitIcons _unitIcons = null!;
     private FallingRenderer _fallingRenderer = null!;
+    private SpellRenderer _spellRenderer = null!;
+    /// <summary>The ground that magic moves, as it is drawn, once a match is on.</summary>
+    public SpellRenderer? GroundMagic => _match != null ? _spellRenderer : null;
     private Sound.Sounds _sounds = null!;
     private PlayerControl _control = null!;
     private Hud _hud = null!;
@@ -447,6 +450,7 @@ public partial class Main : Node3D
             // What a screenshot shows of the land is finished first, whatever the PC's speed.
             ChunkRenderer.Settling = _script.WantsDrawing;
         }
+        else if (_script != null) RenderingServer.RenderLoopEnabled = !_script.DrawingOff;
         if (_resume != null)
         {
             ContinueResume();
@@ -867,6 +871,12 @@ public partial class Main : Node3D
         _fallingRenderer = new FallingRenderer();
         _match.AddChild(_fallingRenderer);
         _fallingRenderer.Init(_sim, _fog, _terrain);
+        _spellRenderer = new SpellRenderer();
+        _match.AddChild(_spellRenderer);
+        _spellRenderer.Init(_sim, _terrain);
+        _combatRenderer.Follow(_spellRenderer);
+        _unitRenderer.Follow(_spellRenderer);
+        _sounds.Follow(_spellRenderer);
 
         _slice = new HeightSlice(WorldY);
         _slice.Changed += ApplySlice;
@@ -998,7 +1008,11 @@ public partial class Main : Node3D
         {
             // Skip: as many of the replay's ticks as fit in a few milliseconds a frame, until there.
             var watch = Stopwatch.StartNew();
-            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < 30 && _playback.Step()) _fallingRenderer.AfterTick();
+            while (_sim.Tick < _skipTo && watch.ElapsedMilliseconds < 30 && _playback.Step())
+            {
+                _fallingRenderer.AfterTick();
+                _spellRenderer.AfterTick();
+            }
             skipping = _sim.Tick < _skipTo && !_playback.AtEnd;
             _accumulator = 0;
         }
@@ -1007,6 +1021,7 @@ public partial class Main : Node3D
             while (_accumulator >= step && ticks < MaxTicksPerFrame && _playback.Step())
             {
                 _fallingRenderer.AfterTick();
+                _spellRenderer.AfterTick();
                 _sounds.AfterTick();
                 _accumulator -= step;
                 ticks++;
@@ -1030,6 +1045,7 @@ public partial class Main : Node3D
             }
             _sim.Step();
             _fallingRenderer.AfterTick();
+            _spellRenderer.AfterTick();
             _sounds.AfterTick();
             _accumulator -= step;
             ticks++;
@@ -1101,6 +1117,7 @@ public partial class Main : Node3D
         _specialityRenderer.UpdateFrame((float)delta);
         _unitIcons.UpdateFrame(alpha);
         _fallingRenderer.UpdateFrame(alpha, (float)delta, (float)_clock.Scale(1.0));
+        _spellRenderer.UpdateFrame(alpha);
         _hud.Refresh(delta);
 
         if (_benchmark != null)
@@ -1688,7 +1705,7 @@ public partial class Main : Node3D
                $"world={_sim.World.SizeX}x{_sim.World.SizeY}x{_sim.World.SizeZ} lair_kinds={string.Join(",", lairs)} elder_lairs={_sim.Monsters.Lairs.Count(l => l.Elder)} motherlodes={string.Join(";", _sim.Monsters.Motherlodes.Select(m => $"{m.X},{m.Z}"))} dens={_unitRenderer.DenCount} den_looks={_unitRenderer.DenLooks} " +
                $"replay={(_replayPath != null ? "saved" : "none")} {(_playback != null ? $"replay_end={_playback.End} " : "")}terrain_tool={(PlayerControl.TerrainTool ? 1 : 0)} {_actionCam.Describe()} " +
                $"truce={TruceState()} deal={DealState()} " +
-               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
+               $"falling={_sim.Physics.Falling.Count} trees_falling={_sim.Physics.FallingTrees.Count} swept={_sim.Physics.Swept} dust={_fallingRenderer.Effects} stumps={_fallingRenderer.Stumps} stumps_standing={_fallingRenderer.StumpsStanding} icons={_unitIcons.Shown} {_combatRenderer.Describe()} {_siegeRenderer.Describe()} {_spellRenderer.Describe()} conjured={_unitRenderer.Conjured} {_lighting.Describe()} {_townLife.Describe()} life_checks={_lifeChecks} life_changed={_lifeChanged} {_sounds.Describe()} {_hud.AlertFeed.Describe()} {_hud.Map.Describe()} {_hud.DescribeTabs()} {_control.Describe()}" +
                (_testPanel != null ? " " + _testPanel.Describe() : "") + (_tutorial != null ? " " + _tutorial.Describe() : " tutorial=0") + (_mission != null ? " " + _mission.Describe() : " mission=none") + $" conquest_battle={_sim.ConquestBattle?.Region.Id ?? "none"} conquest_given={_sim.Conquest.GuardIds.Count + _sim.Conquest.BoonUnits}" + " " + DescribeOptions() + DescribeNet();
     }
 

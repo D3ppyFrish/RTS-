@@ -423,6 +423,24 @@ public partial class DetailedUnits
                     hit = G(0.0f, 0.2f, A(-1.2f, 0.12f, -0.12f, 0.8f, -2.95f), A(-1.1f, 0.05f, -0.42f, 0.72f), 0.2f, 0.04f, -0.01f, 0.22f);
                 }
                 return;
+            case Strike.Conjure:
+                // At rest: the staff upright at its side, as a caster stands.
+                ready = G(0.05f, 0.02f, A(-0.9f, 0.30f, 0.15f, 0.55f, -3.05f), A(-0.9f, 0.30f, 0.15f, 0.55f), 0.14f);
+                if (stroke % 2 == 0)
+                {
+                    // Raising the ground: bowed over the staff driven down before it, both hands low on it; then the
+                    // whole body hauling upwards, the staff's head to the sky and the open hand lifting beside it.
+                    wound = G(0.0f, 0.36f, A(-0.8f, 0.10f, -0.20f, 0.85f, -2.85f), A(-0.75f, 0.10f, -0.45f, 0.8f), 0.40f, 0.06f, -0.09f, 0.32f);
+                    hit = G(0.0f, -0.24f, A(-2.75f, 0.22f, 0.05f, 0.95f, -3.3f), A(-2.5f, 0.50f, 0.20f, 0.92f), 0.30f, -0.05f, 0.05f, -0.36f);
+                }
+                else
+                {
+                    // Opening the ground: the staff's head slammed down before it; then both arms thrown wide and low,
+                    // tearing it apart, knees bent and feet wide.
+                    wound = G(0.0f, 0.44f, A(-1.0f, 0.05f, -0.20f, 0.97f, -1.9f), A(-0.9f, 0.05f, -0.45f, 0.9f), 0.44f, 0.12f, -0.10f, 0.36f);
+                    hit = G(0.0f, 0.12f, A(-1.2f, 1.05f, 0.55f, 0.97f, -2.5f, 0.6f), A(-1.2f, 1.05f, 0.55f, 0.97f), 0.52f, 0.02f, -0.07f, -0.12f);
+                }
+                return;
             case Strike.Hammer:
                 // Bent over the work, the other hand steadying it.
                 ready = G(0.15f, 0.30f, A(-1.1f, 0.20f, 0.05f, 0.6f, -2.6f), A(-0.9f, 0.20f, -0.35f, 0.65f), 0.36f, 0f, 0f, 0.25f);
@@ -454,6 +472,15 @@ public partial class DetailedUnits
     /// it; seconds after it that its hand stays held out, and that it then takes to come back to rest.
     /// </summary>
     public const float TendWind = 0.7f, TendLead = 0.1f, TendHold = 0.45f, TendBack = 0.55f;
+
+    /// <summary>
+    /// A caster moving the ground (<see cref="Strike.Conjure"/>): seconds from the cast that its staff is driven down,
+    /// that it then takes to haul the ground up (or tear it apart), that it holds it there, and that it takes to let go.
+    /// </summary>
+    public const float ConjurePlant = 0.14f, ConjureHeave = 0.5f, ConjureHold = 0.55f, ConjureBack = 0.6f;
+
+    /// <summary>Seconds a terrain spell's caster is taken up with it, from the cast.</summary>
+    public const float ConjureTime = ConjurePlant + ConjureHeave + ConjureHold + ConjureBack;
 
     /// <summary>The upper body of a rigged unit fighting or working as <paramref name="m"/> says, now.</summary>
     private static Guard2 Striking(in Motion m, bool shield, float time, int id, ref Feel feel)
@@ -512,6 +539,35 @@ public partial class DetailedUnits
                 var s = Guard2.Between(hold, jig, up);
                 s.W = s.W with { Blade = s.W.Blade + 0.04f * beat };
                 return s;
+            }
+            case Strike.Conjure:
+            {
+                // The spell is cast at a stroke, so there is no winding up to it: the staff goes down with the cast, and
+                // the caster then works the ground with its whole body for as long as the ground takes to move.
+                Strokes(Strike.Conjure, m.Blow, false, out var rest, out var plant, out var heave);
+                rest.Y += 0.006f * beat;
+                rest.W = rest.W with { Blade = rest.W.Blade + 0.03f * beat };
+                if (m.Since < ConjurePlant)
+                {
+                    (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Root) = (34f, 0.7f, 24f, 0.7f, 26f);
+                    return plant;
+                }
+                float since = m.Since - ConjurePlant;
+                if (since < ConjureHeave + ConjureHold)
+                {
+                    // Hauled up against the weight of it, and held there shaking with the strain.
+                    (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp) = (13f, 0.7f, 10f, 0.8f, 10f, 0.8f);
+                    float up = Seg(since, 0f, ConjureHeave);
+                    var now = Guard2.Between(plant, heave, up * up * (3f - 2f * up));
+                    float strain = up * (1f - Seg(since, ConjureHeave + ConjureHold * 0.6f, ConjureHeave + ConjureHold));
+                    float shake = Mathf.Sin(time * 41f + id) * 0.02f * strain;
+                    now.W = now.W with { Pitch = now.W.Pitch + shake, Blade = now.W.Blade + shake * 1.5f };
+                    now.F = now.F with { Pitch = now.F.Pitch - shake };
+                    now.Lean += shake * 0.4f;
+                    return now;
+                }
+                (feel.Arms, feel.ArmsDamp, feel.Body, feel.BodyDamp, feel.Head, feel.HeadDamp) = (10f, 0.85f, 9f, 0.9f, 9f, 0.8f);
+                return Guard2.Between(heave, rest, Ease(Seg(since, ConjureHeave + ConjureHold, ConjureHeave + ConjureHold + ConjureBack)));
             }
             case Strike.Tend:
             {
