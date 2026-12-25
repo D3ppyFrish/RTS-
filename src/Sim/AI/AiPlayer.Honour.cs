@@ -4,7 +4,7 @@ using Rts.Sim.Units;
 
 namespace Rts.Sim.AI;
 
-// Heroes trained at a barracks (Clan Kage's master ninja, paid for in clan honour; the Reptilians' swamp king), at every
+// Heroes and colossi trained at a barracks or siege workshop (Clan Kage's master ninja, paid for in clan honour; the Reptilians' swamp king), at every
 // level. Honour comes on its own as its waves kill rival workers and casters, its saboteurs sabotage and its scouts find
 // rival town halls. It trains no such hero by the usual weights (see Train and Weight); instead, a barracks that can
 // train one trains it as soon as the player has it unlocked, the honour (if any) and the goods for it and has none living
@@ -24,6 +24,7 @@ public sealed partial class AiPlayer
         {
             if (!sim.Content.TryGetUnit(id, out var d) || !TrainedAlone(d) || !econ.Unlocked(Player, d)) continue;
             if (d.Honour > 0 && !honour) continue;
+            if (d.Colossus != null && Soldiers(sim).Count < ColossusArmy) continue; // a colossus goes with an army, not instead of one
             if (!econ.HasHonour(Player, d.Honour) || (d.OneOfAKind && econ.HeroTaken(Player, d)) || !Affordable(sim, d.Cost)
                 || d.Mana > econ.Player(Player).Mana) continue; // the lich is raised for souls (mana) too
             return d;
@@ -41,6 +42,9 @@ public sealed partial class AiPlayer
         return true;
     }
 
-    /// <summary>True for a unit it trains on its own (see <see cref="TrainHonourHero"/>), not by the usual weights: one costing honour, or a hero.</summary>
-    private static bool TrainedAlone(UnitDef d) => d.Honour > 0 || d.Hero;
+    /// <summary>Soldiers it has before it trains its faction's colossus (see <see cref="HonourHero"/>).</summary>
+    public const int ColossusArmy = 10;
+
+    /// <summary>True for a unit it trains on its own (see <see cref="TrainHonourHero"/>), not by the usual weights: one costing honour, a hero or a colossus.</summary>
+    private static bool TrainedAlone(UnitDef d) => d.Honour > 0 || d.OneOfAKind;
 }

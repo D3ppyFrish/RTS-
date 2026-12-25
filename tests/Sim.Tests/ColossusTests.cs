@@ -4,6 +4,7 @@ using System.Linq;
 using Rts.Sim.Content;
 using Rts.Sim.Economy;
 using Rts.Sim.Units;
+using Rts.Sim.World;
 using Xunit;
 
 namespace Rts.Sim.Tests;
@@ -251,5 +252,52 @@ public class ColossusTests
         sim.Step();
         // The sapper, whose charges hurt it most, first.
         Assert.All(men.Skip(1), id => Assert.Equal(sapper, sim.Units.Target[I(sim, id)]));
+    }
+
+    /// <summary>
+    /// A computer player trains its faction's colossus, once, at every level: after its tech and once it has an army
+    /// (AiPlayer.ColossusArmy soldiers), at the building that trains it.
+    /// </summary>
+    [Theory]
+    [InlineData("settlers", "iron_colossus", "siege_workshop", "settler_iron_colossus")]
+    [InlineData("orcs", "war_mammoth", "barracks", "orc_war_mammoth")]
+    [InlineData("gravebound", "bone_colossus", "barracks", "grave_bone_colossus")]
+    public void AComputerPlayerTrainsItsColossusOnceItHasAnArmy(string faction, string unit, string at, string tech)
+    {
+        foreach (var level in new[] { AI.AiLevel.Classic, AI.AiLevel.Hard })
+        {
+            var sim = TestWorlds.Sim(TestWorlds.Flat(128, 16, 128, 3));
+            sim.SetFaction(0, faction);
+            sim.Map.Starts.Add(new StartArea(0, 24, 4, 64));
+            sim.Map.Starts.Add(new StartArea(1, 104, 4, 64));
+            sim.PlaceStartingBuildings();
+            var hall = sim.Economy.TownHall(0)!;
+            foreach (var g in new[] { Good.Food, Good.Wood, Good.Stone, Good.Iron, Good.Planks }) hall.Stock[(int)g] = 3000;
+            sim.Economy.Player(0).Mana = 1000;
+            Place(sim, 0, at, 24, 84);
+            var def = sim.Content.Unit(unit);
+            var ai = new AI.AiPlayer(0, 1, level);
+            var log = new List<Command>();
+            void Think(int ticks)
+            {
+                for (int t = 0; t < ticks; t++)
+                {
+                    ai.Think(sim, c =>
+                    {
+                        log.Add(c);
+                        sim.Schedule(sim.Tick, c);
+                    });
+                    sim.Step();
+                }
+            }
+            sim.Economy.Grant(0, sim.Content.Tech(tech));
+            Think(5 * Tps);
+            Assert.DoesNotContain(log, c => c is TrainCommand t && t.Unit == unit); // not without an army
+            string soldier = sim.Content.Units.First(u => u.Role == UnitRole.LineInfantry && sim.Economy.Unlocked(0, u) && u.Colossus == null).Id;
+            for (int k = 0; k < AI.AiPlayer.ColossusArmy; k++) sim.SpawnUnit(0, soldier, 30 + k % 5, 40 + k / 5, 4);
+            Think(100 * Tps);
+            Assert.True(Enumerable.Range(0, sim.Units.Count).Any(i => sim.Units.Def[i] == def.Index && sim.Units.Owner[i] == 0), $"{level}: a {unit} trained");
+            Assert.Single(log, c => c is TrainCommand t && t.Unit == unit);
+        }
     }
 }
