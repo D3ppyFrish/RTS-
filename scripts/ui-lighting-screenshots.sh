@@ -17,7 +17,7 @@
 #                    the sun's ripples of light on the sand under it, dark blue over the deep, foam along a
 #                    shoreline that follows the land (TerrainMaterials' water, LowPolyMesher.BuildWater)
 #   water-low.png    the same shore from low over the sea
-#   water-dusk.png   the sea from the water's edge toward the setting sun: the sky and the sun's glitter in it
+#   water-dusk.png   out over the sea toward the setting sun: the sky and the sun's glitter in it
 #   water-swamp.png  the swamp's channels on the east coast: the trees mirrored in the water (the run fails if
 #                    the water mirrors no land at High)
 #   a stone wall put up beside the town in test mode, before and after: the traced light draws its field of the
@@ -119,7 +119,7 @@ camera 100,384 100 18 24
 wait 12
 shot $OUT/water-low.png
 hour 19.7
-camera 56,376 323 10 22
+camera 36,384 323 16 30
 wait 24
 shot $OUT/water-dusk.png
 hour 13
