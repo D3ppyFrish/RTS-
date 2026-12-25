@@ -7,7 +7,7 @@ namespace Rts.Sim;
 /// Who is still in the match, and who won. Every player given a town hall at match start
 /// (<see cref="Simulation.PlaceStartingBuildings"/>) is in the match. A player with no finished town hall
 /// left standing is out (with <see cref="Simulation.Landfall"/>, one whose camp is still being built is in), and so is a player who surrenders (<see cref="SurrenderCommand"/>). When one
-/// player is left in, they win. If the last players go out on the same tick, the match ends in a draw. A
+/// player (or one team of allies, see <see cref="AllianceSystem"/>) is left in, they win. If the last players go out on the same tick, the match ends in a draw. A
 /// match with fewer than two players (a sandbox, most tests) never ends. Checked at the end of every tick. With
 /// <see cref="Simulation.Dominion"/> on, a player holding most of the ancient sites long enough wins at once
 /// (<see cref="World.DominionSystem"/>), and so does a player whose great work stands finished long enough
@@ -31,8 +31,14 @@ public sealed class MatchSystem
     public IReadOnlyList<int> Players => _players;
     /// <summary>True once the match has ended, with a winner or in a draw.</summary>
     public bool Over { get; private set; }
-    /// <summary>The player who won, or -1 (no result yet, or a draw).</summary>
+    /// <summary>
+    /// The player who won, or -1 (no result yet, or a draw). With teams (see <see cref="AllianceSystem"/>) the whole team
+    /// wins: this is the first of them still in (or the one who won it outright), and <see cref="Won"/> says who else did.
+    /// </summary>
     public int Winner { get; private set; } = -1;
+
+    /// <summary>True if the match is over and the player's side won it: the winner or one of the winner's allies.</summary>
+    public bool Won(int player) => Over && Winner >= 0 && (player == Winner || _sim.Allies.Allied(player, Winner));
     /// <summary>True if the winner won by dominion, holding most of the ancient sites (see <see cref="World.DominionSystem"/>).</summary>
     public bool ByDominion { get; private set; }
     /// <summary>True if the winner won by ascendancy, their great work standing long enough (see <see cref="World.AscendancySystem"/>).</summary>
@@ -89,7 +95,7 @@ public sealed class MatchSystem
     {
         if (Over || !InPlay(player)) return false;
         for (int k = 0; k < _players.Count; k++)
-            if (_players[k] != player && _outAt[k] < 0) _outAt[k] = _sim.Tick;
+            if (_players[k] != player && _outAt[k] < 0 && !_sim.Allies.Allied(player, _players[k])) _outAt[k] = _sim.Tick;
         Over = true;
         Winner = player;
         EndTick = _sim.Tick;
@@ -119,6 +125,8 @@ public sealed class MatchSystem
                 _outAt[k] = _sim.Tick;
                 continue;
             }
+            // Allies still in count as one side: the first of them stands for the team.
+            if (left > 0 && _sim.Allies.Allied(last, _players[k])) continue;
             left++;
             last = _players[k];
         }

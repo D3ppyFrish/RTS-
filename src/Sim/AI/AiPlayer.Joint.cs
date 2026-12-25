@@ -151,6 +151,7 @@ public sealed partial class AiPlayer
         _waves++;
         GazeAt(sim, foe.X, foe.Z, issue); // the crystal lens shows where it is going
         Say(sim, LeaderMoment.Attack, issue);
+        InviteAllies(sim, foe.X, foe.Z, issue); // its allies called to attack the town too (AiPlayer.Allies.cs)
         Note(sim, $"splits its wave of {wave.Count} into a joint attack of {armies} armies" + (feint ? $" and a feint of {feinters!.Count}" : "")
             + $" on their {foe.Kind} at {foe.X},{foe.Z}");
         return true;
