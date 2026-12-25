@@ -526,7 +526,13 @@ A generated map is an island, and the sea does not stop at its edge: `OuterSea.c
 water in the same material from the edge out to the horizon (found from the water standing on the map's rim,
 `SeaLevelAtEdge`; a handmade map with land at its edge gets none; `outer_sea` in `print`). It has the map's
 waves for its first 40 blocks, fading to flat by 168 (the share of the waves a point has is its UV.x), and its
-facets grow with the distance.
+facets grow with the distance. The map's bed carries on under it in the land's material (`BuildBed`, at the level
+and of the block most of the rim's sea lies on, `BedAtEdge`; `outer_bed` in `print`): a little of the sunlit bed
+shows through the map's water, and without one the sea past the edge was a deeper blue than the sea beside it.
+Along the map's edge the sheet has a point to every block, where the map's water has its own, moved by the same
+waves, and the map's water has no side at the edge of the world while the sea goes on beyond it
+(`ChunkRenderer.SeaBeyond`, `LowPolyMesher.SeaBeyond` in `BuildWater`): one surface, with no line where the map
+ends.
 
 The last thing done to the picture is its grade (`WorldLighting.Grade.cs`, the full renderer only): a 32-cubed
 table of colours the tone mapper looks every pixel up in (`Environment.AdjustmentColorCorrection`), written from
@@ -538,7 +544,9 @@ A colour already of the hue the grade pushes toward is pushed less (`Pushed`), s
 the land without turning a sea that is blue already to ink. With the camera within 30 metres of what it looks
 at, the land far behind goes softly out of focus (`WorldLighting.Focus.cs`: the engine's depth of field on the
 camera, far side only, at its softest from 12 metres in; Lighting at High or Ultra and the Options panel's
-Soft focus up close, `GameSettings.SoftFocus`; `soft_focus` in `print`).
+Soft focus up close, `GameSettings.SoftFocus`; `soft_focus` in `print`). Water is see-through and leaves no
+depth, so while the soft focus is on a sheet that draws nothing lies on the sea and marks its surface for the
+focus (`SeaAt`, `sea_marked` in `print`): without it the sea was focused as its bed, and soft round a ship.
 By night the water is rougher to the light (`moonlit` in the water's shader, from `TerrainMaterials.SetNight`)
 and the moon's highlights are turned down (`WorldLighting.MoonGlint`), so the moon lays a broad path on the sea
 where a low camera saw a white pillar.

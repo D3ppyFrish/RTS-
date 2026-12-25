@@ -752,6 +752,8 @@ public partial class Main : Node3D
                 if (float.TryParse(reach[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var metres))
                     ChunkRenderer.Reach[i] = metres;
         }
+        // The sea beyond the map's edge (OuterSea, made below): the map's water goes on into it.
+        _chunks.SeaBeyond = OuterSea.SeaLevelAtEdge(_sim.World);
         _chunks.Init(_fog.World, _terrain, () => _rig.Camera.GlobalPosition);
         _terrain.SetFog(_fog.Texture, new Vector2(WorldX, WorldZ) * ChunkMesher.BlockSize);
         if (watching != null || Spectating)
@@ -792,6 +794,7 @@ public partial class Main : Node3D
         _outerSea = new OuterSea();
         _match.AddChild(_outerSea);
         _outerSea.Init(_sim.World, _terrain);
+        _lighting.SeaAt(_outerSea.Level, _sim.World.SizeX, _sim.World.SizeZ);
         // Sound (issue #386): --sound=off, quiet or on sets the volume for this run.
         if (_args.TryGetValue("sound", out var soundArg)) Sound.SoundSettings.FromArgs(soundArg);
         _sounds = new Sound.Sounds();
