@@ -162,6 +162,14 @@ public sealed class ActionDirector
             int def = boss >= 0 ? u.Def[boss] : -1;
             shots.Add(new ActionShot(ActionKind.Boss, x, w.Y, z, Math.Max(10, w.Move.Radius.FloorToInt() * 2 + 6), BossScore + Near(shots, x, z), Fighting(shots, x, z), def));
         }
+        // A hero duel being fought: a moment of its own, close on the two (CombatSystem.Duels.cs).
+        foreach (var d in _sim.Combat.Duels)
+        {
+            int x = d.X.FloorToInt(), z = d.Z.FloorToInt();
+            if (sees != null && !sees(x, z)) continue;
+            int a = u.IndexOf(d.A);
+            shots.Add(new ActionShot(ActionKind.Duel, x, d.Y, z, CombatSystem.RingRadius * 2 + 6, BossScore + 10 + Near(shots, x, z), Fighting(shots, x, z), a >= 0 ? u.Def[a] : -1));
+        }
         foreach (var c in _sim.Powers.Calls)
         {
             // Coming down, and the first seconds after it lands; then it is just part of the fight round it.

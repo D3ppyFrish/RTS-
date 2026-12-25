@@ -302,6 +302,7 @@ public sealed partial class CombatSystem
         HashGrounding(Mix);
         HashElements(Mix);
         HashOil(Mix);
+        HashDuels(Mix);
         return h;
     }
 
@@ -404,6 +405,7 @@ public sealed partial class CombatSystem
         if (tick % Tps == 0) RecoverMorale();
         StepDeckFights(); // boarders and crews fighting on a boarded deck (CombatSystem.Boarding.cs)
         MarkFocus(); // who each side's archers are shooting, for focus fire (CombatSystem.Tactics.cs)
+        StepDuels(); // heroes calling each other out, duels ending and their rings cleared (CombatSystem.Duels.cs)
         StepBosses(); // bosses' telegraphed moves, wounds, and soldiers stepping out of the rings (CombatSystem.Bosses.cs)
         StepColossi(); // colossi toppling onto whoever is under them (CombatSystem.Colossi.cs)
         MarkOpenings(); // who has left itself open this tick, for reading the fight (CombatSystem.Openings.cs)
@@ -473,6 +475,8 @@ public sealed partial class CombatSystem
             return;
         }
         if (u.Cooldown[i] > 0) u.Cooldown[i]--;
+        // A hero in a duel fights its foe alone, whatever it was told (CombatSystem.Duels.cs).
+        if (_duels.Count > 0 && StepDuelist(i)) return;
         if (u.Kite[i] > 0)
         {
             // Stepping back from a melee enemy between shots: it walks on until it gets there (CombatSystem.BattleSense.cs).
@@ -523,6 +527,13 @@ public sealed partial class CombatSystem
             else if (u.Combat[i] == CombatOrder.Patrol && u.Order[i] == UnitOrder.Idle && Turn(i)) Resume(i);
             else if (u.Combat[i] == CombatOrder.PatrolArea && u.Order[i] == UnitOrder.Idle) PatrolArea(i);
             else if (u.Combat[i] == CombatOrder.Guard) Follow(i);
+            return;
+        }
+        // Nobody steps into a duel: a duelist is let be (CombatSystem.Duels.cs).
+        if (b == null && _duels.Count > 0 && DuelBars(i, t))
+        {
+            u.Target[i] = 0;
+            if (u.Order[i] == UnitOrder.Chase) Halt(i);
             return;
         }
         if (InReach(i, def, t, b))
@@ -741,6 +752,7 @@ public sealed partial class CombatSystem
                     if (d > Spot2 && (lying || _sim.Monsters.Hidden(j) || Lurking(j)) && !(scent && Scents(u.Owner[i], j))) continue;
                     if (ambushes && d > spotHidden && _sim.Armies.Hidden(j)) continue;
                     if (smoke && InSmoke(j)) continue;
+                    if (_duels.Count > 0 && DuelBars(i, j)) continue; // a duel is let be (CombatSystem.Duels.cs)
                     // Battle sense: a player's soldier weighs its enemies, not only how near (CombatSystem.BattleSense.cs).
                     if (sense) d = TargetWeight(i, def, j, d);
                     // A wild flyer picks off the easy prey first: workers, carts and stragglers before soldiers (CombatSystem.Flight.cs).
@@ -1260,7 +1272,7 @@ public sealed partial class CombatSystem
         // An army's soldier's first blow out of its ambush is a surprise too (CombatSystem.Ambush.cs).
         int ambush = splash ? 0 : Math.Max(Math.Max(_sim.Monsters.Spring(i), SpringLurker(i)), SpringAmbush(i));
         // A hero relic's ward turns the first blow aside now and then (CombatSystem.Relics.cs).
-        bool blocked = !splash && (Shielded(i, t) || WardTurns(i, t));
+        bool blocked = !splash && (Shielded(i, t) || WardTurns(i, t) || Parried(i, t)); // a duelist parries (CombatSystem.Duels.cs)
         // Out of the daylight, Clan Kage's Shadow dance turns some aside (CombatSystem.ShadowDance.cs).
         bool danced = !blocked && !splash && DancesAside(i, t);
         if (blocked) Blocks++;
@@ -1304,6 +1316,7 @@ public sealed partial class CombatSystem
             bool shed = !splash && ShedsTail(t, damage);
             if (shed) damage = 0;
             if (!splash) damage = FinishOff(i, t, damage); // a hero's finisher (CombatSystem.HeroSkills.cs)
+            if (!splash) damage = DuelFinish(i, t, damage); // a duel's finishing move (CombatSystem.Duels.cs)
             if (!splash) damage = Behead(i, t, damage); // Survival's Headsman (CombatSystem.Survival.cs)
             if (!splash && damage > 0 && FrenzyOf(i) > 0) FrenziedBlows++;
             if (!splash && damage > 0 && RageOf(i) > 0) RagingBlows++;

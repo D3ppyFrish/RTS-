@@ -807,6 +807,8 @@ public sealed class Simulation
         // Any other order to a hero that pulled out of a fight calls off its going back (Units/HeroSystem.Tactics.cs).
         if (command is UnitsCommand rejoined and not (HeroBoldnessCommand or StanceCommand or AutomateCommand or AutoCastCommand or PriorityCommand or QueueOrderCommand))
             Combat.CallOffRejoin(rejoined);
+        // A player's own move or stop walks its heroes out of a duel, yielding (Units/CombatSystem.Duels.cs).
+        if (command is MoveCommand or StopCommand && _issuing == 0 && !_startingQueued) Combat.Yield((UnitsCommand)command);
         switch (command)
         {
             case DigCommand d when BlockInfo.IsDiggable(World.Get(d.X, d.Y, d.Z)):
@@ -975,7 +977,15 @@ public sealed class Simulation
     }
 
     /// <summary>Applies a command at once, as if it had been scheduled for this tick (automation gives its orders this way).</summary>
-    internal void Issue(Command command) => Apply(command);
+    internal void Issue(Command command)
+    {
+        _issuing++;
+        try { Apply(command); }
+        finally { _issuing--; }
+    }
+
+    // Above 0 while the game itself gives an order (armies, hero tactics), not a player: a duel ignores those.
+    private int _issuing;
 
     private bool _startingQueued;
     private int _crowd;

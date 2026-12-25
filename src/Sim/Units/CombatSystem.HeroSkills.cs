@@ -25,8 +25,8 @@ public sealed partial class CombatSystem
     public long Warcries { get; private set; }
 
     /// <summary>A hero's finishing blow on a tick: who struck whom (unit ids), and where. For drawing; not part of the state.</summary>
-    /// <see cref="Boss"/> for a crushing blow on a boss (CombatSystem.Bosses.cs) rather than a kill.
-    public readonly record struct Finish(long Tick, int Attacker, int Target, Fix64 X, int Y, Fix64 Z, bool Boss = false);
+    /// <see cref="Boss"/> for a crushing blow on a boss (CombatSystem.Bosses.cs) rather than a kill; <see cref="Duel"/> for a duel's finishing move (CombatSystem.Duels.cs).
+    public readonly record struct Finish(long Tick, int Attacker, int Target, Fix64 X, int Y, Fix64 Z, bool Boss = false, bool Duel = false);
 
     private readonly List<Finish> _finishes = new();
     private readonly List<int> _struck = new();
