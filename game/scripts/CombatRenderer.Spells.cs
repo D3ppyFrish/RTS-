@@ -533,20 +533,17 @@ public partial class CombatRenderer
             var (bx, by, bz) = s.Blocks[(int)((long)k * count / n)];
             float r0 = Rand(fx.Seed, 200 + k * 7), r1 = Rand(fx.Seed, 201 + k * 7), r3 = Rand(fx.Seed, 203 + k * 7);
             float x = (bx + 0.2f + 0.6f * r0) * bs, z = (bz + 0.2f + 0.6f * r1) * bs, top = (by + 1) * bs;
-            float d = SpellRenderer.Since(s, x, z, t);
-            if (d <= 0f) continue;
-            // The water going: a ring closing in while the ground under it is on its way up.
-            float gone = 0.5f * SpellRenderer.DrainedBy * s.Move;
-            if (d < gone)
+            // The water going, all along the pool at once: a ring closing in on it as it falls away into its bed.
+            float going = SpellRenderer.Draining(s, x, z, t), gone = 0.3f * SpellRenderer.DrainedBy * s.Move;
+            if (going > 0f && going < gone && k % 2 == 0)
             {
-                float f = d / gone;
-                if (k % 2 == 0)
-                    DustRing(new Vector3(x, top - LowPolyMesher.WaterDrop * bs - SpellRenderer.WaterDown(false, d / Math.Max(0.01f, s.Move)) + 0.02f, z),
-                        Mathf.Lerp(1f, 0.25f, f) * bs, With(Foam, 0.26f * Math.Min(1f, d / 0.08f) * (1f - f * f)), 0.4f);
-                continue;
+                float f = going / gone;
+                DustRing(new Vector3(x, top - LowPolyMesher.WaterDrop * bs - SpellRenderer.WaterDown(false, going / Math.Max(0.01f, s.Move)) + 0.02f, z),
+                    Mathf.Lerp(1f, 0.25f, f) * bs, With(Foam, 0.26f * Math.Min(1f, going / 0.08f) * (1f - f * f)), 0.4f);
             }
-            // Out of the water: drops off it, and flecks of mud.
-            float outOf = d - gone;
+            // The ground coming back up through the bed, each stretch in its turn: drops off it, and flecks of mud.
+            float outOf = SpellRenderer.Since(s, x, z, t) - 0.35f * s.Move;
+            if (outOf <= 0f) continue;
             var on = new Vector3(x, top + 0.03f, z);
             if (k % 2 == 0) Spray(on, outOf, fx.Seed + (uint)k * 17u, N(3), 1.2f, 0.04f * bs * _spellBig, Foam);
             else Chips(on, Vector3.Forward, outOf, fx.Seed + (uint)k * 31u, 2, 1.1f, 0.05f * bs * _spellBig, fx, fx.Dark, Darker(fx.Chip, 0.5f), true, 0.6f);

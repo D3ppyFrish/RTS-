@@ -785,9 +785,12 @@ material; stones, planks, shingles and a shade per voxel are drawn by the shader
   chunks draw them and pop up out of the water behind a ragged front that races across from the casters' bank
   (`Since`: when each spot's turn comes); thawed, the same blocks are cut into floes that tip, shrink and go
   under. Flooded ground sinks along the line while the chunks draw its bed dry, and the pool has a water sheet of
-  its own for the moment (`SpellRenderer.Water.cs`: `BuildSheet` as `LowPolyMesher.BuildWater` makes water,
-  `MoveSheet`, `WaterDown`) that wells up behind the sinking ground and, when the flood's time is up, goes down
-  nearly level as the ground comes back. Trees that spring up are noted by the rules for a few ticks
+  its own for the moment (`SpellRenderer.Water.cs`: `BuildSheet` as `LowPolyMesher.BuildWater` makes water, its
+  shore carried a block out under the land the same way so it meets its banks in a line of foam; `MoveSheet`,
+  `WaterDown`, `Draining`) that wells up behind the sinking ground and, when the flood's time is up, goes down
+  nearly level from the first moment, ahead of the ground that comes back. Water a finger deep is all foam to the
+  water shader, so a draining sheet says how much of its foam to leave out in `UV2.x` (`v_calm` in
+  `TerrainMaterials.cs`; no other water has a second UV, and froths as before). Trees that spring up are noted by the rules for a few ticks
   (`SpellSystem.Sprung` in `src/Sim/Units/SpellSystem.Sprouts.cs`: a mage's grove, a tree out of the ground at a
   spot, a forester's sapling grown; a note for the drawing, not part of the state) and drawn growing by
   `SpellRenderer.Trees.cs`: each tree is meshed alone as `LowPolyFoliage` makes it (`BuildTrees`), its trunk pushed

@@ -86,7 +86,7 @@ wait 5
 shot $OUT/ui-reptilians-close.png
 camera 160,401 18 38 14
 untilspell drain 1 3000
-ticks 8
+ticks 1
 print
 shot $OUT/ui-reptilians-draining.png
 ticks 60
