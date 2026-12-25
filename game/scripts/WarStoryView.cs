@@ -253,17 +253,22 @@ public partial class WarStoryView : VBoxContainer
                 DrawCircle(points[^1], 4f, colour);
             }
             // The chapters: a tick at the time and a numbered badge over the graph.
-            float lastX = -100;
-            int row = 0;
-            for (int k = 0; k < Story.Beats.Count; k++)
+            // Badges at the same time stand side by side, leftward from the latest, so none hides another.
+            int n = Story.Beats.Count;
+            var at = new float[n];
+            for (int k = n - 1; k >= 0; k--)
+            {
+                at[k] = X(area, Story.Beats[k].Tick, end);
+                if (k < n - 1) at[k] = Math.Min(at[k], at[k + 1] - 22f);
+            }
+            for (int k = 0; k < n; k++)
             {
                 var b = Story.Beats[k];
                 float x = X(area, b.Tick, end);
-                row = x - lastX < 22 ? row + 1 : 0;
-                lastX = x;
                 var c = BeatColour(b, WarStoryView.Colour);
                 DrawDashed(new Vector2(x, area.Position.Y), new Vector2(x, area.End.Y), new Color(c, 0.5f));
-                DrawBadge(this, new Vector2(x, 12 + row * 4), 10f, k + 1, c);
+                if (Math.Abs(at[k] - x) > 1f) DrawLine(new Vector2(at[k], 20), new Vector2(x, area.Position.Y), new Color(c, 0.5f), 1f, true);
+                DrawBadge(this, new Vector2(at[k], 12), 10f, k + 1, c);
             }
         }
 

@@ -131,7 +131,7 @@ public sealed class WarStory
                 (rival, rivalOut) = (p, match.OutAt(p));
 
         var halls = Halls(sim);
-        var battles = FindBattles(sim, sides, halls);
+        var battles = FindBattles(sim, sides, halls, end, winner);
         var top = new List<WarBattle>(battles);
         top.Sort((a, b) => b.Fallen != a.Fallen ? b.Fallen.CompareTo(a.Fallen) : a.Start.CompareTo(b.Start));
         if (top.Count > MaxBattles) top.RemoveRange(MaxBattles, top.Count - MaxBattles);
@@ -233,7 +233,7 @@ public sealed class WarStory
             EndTick = end,
             Beats = told,
             Battles = top,
-            Standouts = FindStandouts(sim, sides),
+            Standouts = FindStandouts(sim, sides, winner),
             Decided = decided,
             DecidedAt = decidedAt,
             Finale = finale,
@@ -310,7 +310,7 @@ public sealed class WarStory
     }
 
     /// <summary>The battles of the war: each side's reports of them put together (two reports are the same battle if they overlap in time and place).</summary>
-    private static List<WarBattle> FindBattles(Simulation sim, List<int> sides, List<(int Owner, int X, int Z)> halls)
+    private static List<WarBattle> FindBattles(Simulation sim, List<int> sides, List<(int Owner, int X, int Z)> halls, long end, int warWinner)
     {
         var found = new List<(long Start, long End, int X, int Y, int Z, List<int> Sides, int Fallen, int Winner, int Loser)>();
         int reach = BattleReports.JoinRadius * 2;
@@ -344,6 +344,9 @@ public sealed class WarStory
                 var foes = f.Sides.FindAll(s => s != f.Loser && s < Simulation.WildPlayer);
                 if (foes.Count == 1) winner = foes[0];
             }
+            // Still being fought when the war ended: won by the side that won the war, whoever held the field.
+            if (warWinner >= 0 && f.End >= end - Tps && f.Sides.Exists(s => s == warWinner || sim.Allies.Allied(warWinner, s)))
+                winner = f.Sides.Contains(warWinner) ? warWinner : f.Sides.Find(s => sim.Allies.Allied(warWinner, s));
             f.Sides.Sort();
             battles.Add(new WarBattle(f.Start, f.End, f.X, f.Y, f.Z, "the battle " + Place(sim, f.X, f.Z, halls), f.Sides, f.Fallen, winner));
         }
@@ -362,7 +365,7 @@ public sealed class WarStory
     }
 
     /// <summary>The units that stood out most over the war: each one's standing in the battle reports added up, and the living by their valour now.</summary>
-    private static List<WarStandout> FindStandouts(Simulation sim, List<int> sides)
+    private static List<WarStandout> FindStandouts(Simulation sim, List<int> sides, int winner)
     {
         var u = sim.Units;
         var by = new SortedDictionary<int, WarStandout>();
@@ -390,11 +393,25 @@ public sealed class WarStory
             var s = kv.Value;
             // Gone from the units: fell (or left the war).
             if (u.IndexOf(s.Id) is var i && (i < 0 || u.Hp[i] <= 0)) s = s with { Alive = false };
-            if (s.Valor > 0 || s.Kills > 0) list.Add(s);
+            if (s.Valor > 0 || s.Kills > 0 || s.Hero) list.Add(s);
         }
-        list.Sort((a, b) => b.Valor != a.Valor ? b.Valor.CompareTo(a.Valor) : a.Id.CompareTo(b.Id));
-        if (list.Count > MaxStandouts) list.RemoveRange(MaxStandouts, list.Count - MaxStandouts);
-        return list;
+        // Heroes first, then by valour.
+        list.Sort((a, b) => a.Hero != b.Hero ? b.Hero.CompareTo(a.Hero) : b.Valor != a.Valor ? b.Valor.CompareTo(a.Valor) : a.Id.CompareTo(b.Id));
+        if (winner < 0)
+        {
+            if (list.Count > MaxStandouts) list.RemoveRange(MaxStandouts, list.Count - MaxStandouts);
+            return list;
+        }
+        // The winners' side first; of the losers only the one who stood out most, as the foe they will remember.
+        bool Won(int owner) => owner == winner || sim.Allies.Allied(winner, owner);
+        var told = new List<WarStandout>();
+        foreach (var s in list)
+            if (Won(s.Owner) && told.Count < MaxStandouts - 1) told.Add(s);
+        foreach (var s in list)
+            if (!Won(s.Owner)) { told.Add(s); break; }
+        foreach (var s in list)
+            if (Won(s.Owner) && told.Count < MaxStandouts && !told.Contains(s)) told.Add(s);
+        return told;
     }
 
     /// <summary>What decided the war, and when.</summary>
@@ -417,7 +434,9 @@ public sealed class WarStory
         if (rival >= 0 && match.OutAt(rival) >= 0 && !Exists(sim.Stats.HallFalls, f => f.Owner == rival && f.Tick == match.OutAt(rival)) && !match.ByDominion && !match.ByAscendancy)
         {
             int k = ticks.Count - 1, mine = k >= 0 ? strength(winner, k) : 0, theirs = k >= 0 ? strength(rival, k) : 0;
-            tail = $" {Cap(The(sim, rival))} gave up with {(mine > 0 ? theirs * 100 / mine : 0)}% of {Of(sim, winner)} strength.";
+            int pct = mine > 0 ? theirs * 100 / mine : 0;
+            tail = pct >= 100 ? $" {Cap(The(sim, rival))} gave up while still as strong as {The(sim, winner)}."
+                : $" {Cap(The(sim, rival))} gave up with {pct}% of {Of(sim, winner)} strength.";
         }
         if (match.ByDominion) tail = $" In the end {The(sim, winner)} held most of the ancient sites until the land was theirs.";
         if (match.ByAscendancy) tail = $" In the end {Of(sim, winner)} great work stood in the deep caves until none could stop it.";
@@ -456,7 +475,12 @@ public sealed class WarStory
             int lost = t.Fallen;
             return ($"{Cap(t.Name)} at {Clock(t.End)} decided it: {lost} fell there, and {The(sim, rival)} never matched {The(sim, winner)} again." + tail, t.End);
         }
-        return ($"{Cap(The(sim, winner))} were the stronger side for most of the war and never let it go." + tail, -1);
+        int ahead = 0;
+        for (int k = 0; k < ticks.Count; k++)
+            if (Margin(k) > 0) ahead++;
+        if (ahead * 2 > ticks.Count)
+            return ($"{Cap(The(sim, winner))} were the stronger side for most of the war and never let it go." + tail, -1);
+        return (tail.Length > 0 ? tail.TrimStart() : $"{Cap(The(sim, winner))} won, though neither side was ever far ahead.", -1);
     }
 
     private static WarBattle? Biggest(List<WarBattle> battles)

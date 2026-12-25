@@ -93,9 +93,38 @@ public class WarStoryTests
         Assert.NotEmpty(story.Standouts);
         Assert.Equal(0, story.Standouts[0].Owner);
         Assert.All(story.Standouts, s => Assert.True(s.Owner == 0 || !s.Alive)); // the losers all fell
-        Assert.True(story.Standouts[0].Valor >= story.Standouts[^1].Valor);
+        // The winners first; of the losers at most the one who stood out most.
+        Assert.True(story.Standouts.Count(s => s.Owner != 0) <= 1);
         // The beats are in the order they happened.
         Assert.Equal(story.Beats.OrderBy(b => b.Tick).Select(b => b.Tick), story.Beats.Select(b => b.Tick));
+    }
+
+    [Fact]
+    public void ABattleStillFoughtWhenTheWarEndsGoesToTheWinnerOfTheWar()
+    {
+        var sim = WithStarts(0, 1);
+        // The losers' spearmen are getting the better of it when their hall falls behind them.
+        for (int k = 0; k < 4; k++) sim.SpawnUnit(0, "spearman", 80 + k % 2, 44 + k / 2);
+        for (int k = 0; k < 12; k++) sim.SpawnUnit(1, "spearman", 84 + k % 4, 44 + k / 4);
+        sim.SpawnUnit(0, "marshal", 20, 30);
+        int Left(int owner)
+        {
+            int n = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+                if (sim.Units.Owner[i] == owner && sim.Units.Hp[i] > 0 && sim.Content.Units[sim.Units.Def[i]].Id == "spearman") n++;
+            return n;
+        }
+        for (int t = 0; t < 90 * Simulation.TicksPerSecond && Left(0) > 1; t++) sim.Step();
+        Assert.True(Left(0) <= 1 && Left(1) > Left(0));
+        Raze(sim, Hall(sim, 1));
+        sim.Step();
+        Assert.True(sim.Match.Over);
+
+        var story = WarStory.Tell(sim);
+        var battle = Assert.Single(story.Battles);
+        Assert.Equal(0, battle.Winner);
+        // A hero is told even with no kills of his own.
+        Assert.Contains(story.Standouts, s => s.Hero && s.Owner == 0);
     }
 
     [Fact]

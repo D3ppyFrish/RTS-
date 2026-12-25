@@ -6386,15 +6386,15 @@ The end of match panel opens on **The war** (`game/scripts/WarStoryView.cs`), to
   side's battle reports (see Battle reports) put together: two reports are one battle if they overlap in time and lie
   within 40 columns; it is named for where it was, at a side's town (within 30 columns of a town hall, standing or
   fallen) or by where it lies on the map (*the battle in the north-west*, *in the heart of the land*); its winner is
-  the side whose report says it won.
-- **Heroes and veterans**: the four units with the most valour over the war, from the standouts of every battle
+  the side whose report says it won, or the winner of the war if it was still being fought when the war ended.
+- **Heroes and veterans**: four units, heroes first and then by valour over the war, from the standouts of every battle
   report added up and the living by their valour now (veterans and heroes), with their kills, rank, and whether they
-  lived.
+  lived: the winner's side (and allies) first, and of the losers only the one who stood out most.
 - **What decided it**: a comeback if the winner was behind after the first part of the war (up to three minutes) and
   came back, naming the battle that turned it; else the battle in the biggest swing of strength toward the winner
   (*The battle at the Orcs' town at 14:20 decided it: 46 fell there, and the Orcs never matched the Settlers again*);
-  else that the winner was stronger all along. A surrender adds the share of the winner's strength the loser gave up
-  with; dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
+  else that the winner was stronger all along, if they were for more than half the samples. A surrender adds the share
+  of the winner's strength the loser gave up with (or that they gave up as strong as the winner); dominion and ascendancy say how it was won; Survival tells the waves held and the hardest fight. In a team
   match the winner's strength is their whole team's.
 
 **Statistics** shows the tables and graphs below.
