@@ -4009,7 +4009,7 @@ next (Glamour, below), then their teleporting (Fairy paths, below), then their c
     a spearman or a rider one to one.
     The Fey win by numbers and magic, not in the melee.
   - The **wisp** (ranged, 40 hit points, speed 5, 7 crushing damage every 1.2 seconds at 10 blocks) throws sparks of
-    witchfire a block further than an archer shoots. 20 food and 15 mana, most of its price in magic; it needs no Archery.
+    witchfire a block further than an archer shoots. 20 food and 15 mana, much of its price in magic; it needs no Archery.
   - The **enchanter** (caster, 40 hit points, 12 crushing damage every 2 seconds at 9 blocks, splashing 1.5 blocks)
     knows every terrain spell, Earth Wall, Ice Bridge, Chasm and Grow Forest (see Terrain magic). 25 food, 10 wood
     and 35 mana; needs Basic magic. Their mana is the Fey's army: a wood full of fairy rings pays for most of it.
@@ -4169,9 +4169,9 @@ the woods near their town hall as soon as they can pay for one: of the spots eve
 the one whose ring would count the most trees, at least 4, the nearest of those (`AI/AiPlayer.Nature.cs`,
 `FairyRing`); on Hard before their dock and their research, so the goods are not spent first; a second in other woods
 once the first is finished. They leave out Horse breeding (the sprite stands in for the rider), and with day and night
-off Moonlit revels and Will-o'-the-wisp, which work only by night (`AI/AiPlayer.Brood.cs`, `HasNoUse`). They research
-Glamour and Mischief early, right after Lurkers' strike and Strike from the shadows in the order (after Archery), then
-the rest after their other techs: Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp; once
+off Will-o'-the-wisp, which works only by night (`AI/AiPlayer.Brood.cs`, `HasNoUse`; Moonlit revels they keep, as the Erlking needs it). They research
+Glamour early, right after Lurkers' strike and Strike from the shadows in the order (after Archery), then
+the rest after their other techs: Wild woods, then Fairy paths, then the Wild Hunt, then Moonlit revels, then Enchanted sleep, then Faerie fire, then Mischief, then Ring dance, then Fairy tithe, then The quarry, then Will-o'-the-wisp; once
 they have it their barracks train wild huntsmen as any cavalry, with the mana for them. At every level, each of their enchanters that is
 ready to weave, with the mana for it, weaves its illusions as soon as it sees a rival soldier within 10 columns; their
 illusions standing idle with nothing to fight are sent on (an attack-move) at the nearest rival soldier they see within

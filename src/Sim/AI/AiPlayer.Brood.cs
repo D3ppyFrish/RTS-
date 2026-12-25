@@ -11,12 +11,12 @@ namespace Rts.Sim.AI;
 // - Horse breeding, for all three: they ride no horses (the scale guard, the shinobi and the sprite stand in for the
 //   rider), and nothing of theirs needs it. Any other tech of everyone's that opens nothing they can use goes the same way.
 // - Techs that only work by night or by day, with day and night off: the brood's Sun-warmed blood, the Fey's Moonlit
-//   revels and Will-o'-the-wisp.
+//   revels and Will-o'-the-wisp, unless something of theirs needs them (the Erlking, their colossus, needs Moonlit revels).
 // - The brood's Basking stones while its soldiers are never cold at home (day and night off and its town hall not up in
 //   the hills, which is when it lays no stones anyway, see AiPlayer.Basking.cs).
 // Each faction's first own tech comes early in the orders (see HardTechOrder and TechOrder): the brood's Lurkers' strike
 // right after Archery, as it opens their hero, the swamp king, whom it trains at once (see AiPlayer.Honour.cs); then Clan
-// Kage's Strike from the shadows, and the Fey's Glamour and Mischief.
+// Kage's Strike from the shadows, and the Fey's Glamour.
 public sealed partial class AiPlayer
 {
     /// <summary>
@@ -29,7 +29,7 @@ public sealed partial class AiPlayer
         bool brood = Brood(faction);
         if (!brood && faction.Honour == null && faction.Wellspring == null) return false;
         if (!sim.DayNight && tech.Effects.Count > 0 && tech.Effects.All(e => e.Type is TechEffectType.SunWarmed or TechEffectType.Moonlight or TechEffectType.WillOWisp))
-            return true; // no day or night to work by
+            return !OpensAnything(sim, tech, faction); // no day or night to work by, unless it opens more (the Erlking needs Moonlit revels)
         if (brood && OpensBasking(sim, tech) && !ColdAtHome(sim)) return true;
         return tech.Effects.Count == 0 && tech.Faction == null && !OpensAnything(sim, tech, faction);
     }

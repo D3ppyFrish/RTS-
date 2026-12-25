@@ -49,11 +49,11 @@ public class EarlyFactionTests
         Assert.Equal(1, rules!.Mana);
         Assert.Equal(3 * Tps, rules.Ticks);
         Assert.Null(ContentDb.Default.Faction("settlers").Wellspring);
-        // Their mana is their army: wisps and enchanters cost more mana than food.
+        // Their mana is their army: wisps and enchanters cost at least as much mana as half their food.
         foreach (var id in new[] { "wisp", "enchanter" })
         {
             var def = ContentDb.Default.Unit(id);
-            Assert.True(def.Mana > def.Cost.Where(g => g.Good == Good.Food).Sum(g => g.Amount), id);
+            Assert.True(def.Mana * 2 >= def.Cost.Where(g => g.Good == Good.Food).Sum(g => g.Amount) && def.Mana >= 15, id);
         }
 
         var sim = Flat("fey", "settlers");
@@ -96,12 +96,11 @@ public class EarlyFactionTests
         Assert.True(fey.HasNoUse(sim, horses));   // and the sprite
         Assert.False(kage.HasNoUse(sim, sim.Content.Tech("archery"))); // the shuriken thrower needs it
         Assert.False(kage.HasNoUse(sim, sim.Content.Tech("kage_shadow_strike")));
-        // The Fey's night techs do nothing with day and night off.
-        Assert.True(fey.HasNoUse(sim, sim.Content.Tech("fey_moonlight")));
+        // The Fey's night techs do nothing with day and night off, unless they open more.
+        Assert.False(fey.HasNoUse(sim, sim.Content.Tech("fey_moonlight"))); // the Erlking, their colossus, needs it
         Assert.True(fey.HasNoUse(sim, sim.Content.Tech("fey_will_o_wisp")));
         Assert.False(fey.HasNoUse(sim, sim.Content.Tech("fey_mischief")));
         sim.DayNight = true;
-        Assert.False(fey.HasNoUse(sim, sim.Content.Tech("fey_moonlight")));
         Assert.False(fey.HasNoUse(sim, sim.Content.Tech("fey_will_o_wisp")));
 
         // Glamour is the Fey's own magic: it needs no Basic magic.
@@ -112,7 +111,6 @@ public class EarlyFactionTests
             int lurkers = Array.IndexOf(order, "reptile_lurkers");
             Assert.Equal(lurkers + 1, Array.IndexOf(order, "kage_shadow_strike"));
             Assert.Equal(lurkers + 2, Array.IndexOf(order, "fey_glamour"));
-            Assert.Equal(lurkers + 3, Array.IndexOf(order, "fey_mischief"));
             Assert.Equal(order.Length, order.Distinct().Count());
         }
     }

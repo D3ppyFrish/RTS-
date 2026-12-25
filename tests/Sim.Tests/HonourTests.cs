@@ -185,7 +185,7 @@ public class HonourTests
         var hall = Place(sim, 0, "town_hall", 10, 10);
         hall.Stock[(int)Good.Food] = 1000;
         hall.Stock[(int)Good.Wood] = 1000;
-        hall.Stock[(int)Good.Iron] = 100;
+        hall.Stock[(int)Good.Stone] = 100; // the master ninja costs stone, not iron (EarlyFactionTests)
         var barracks = Place(sim, 0, "barracks", 24, 10);
 
         // Without the honour, none is trained.
